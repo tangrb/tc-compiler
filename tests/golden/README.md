@@ -1,4 +1,4 @@
-# Golden expectation layout (0.0.46)
+# Golden expectation layout (0.0.46 / 0.0.47)
 
 This directory is the **specification-derived** golden library.  It is not a
 copy of any compiler output.  Review metadata follows the test-plan requirements.

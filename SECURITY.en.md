@@ -1,6 +1,6 @@
 # Security Policy
 
-This branch is the **0.0.46 clean-sheet documentation/skeleton branch**. It does not contain an executable compiler, VM, AOT runtime, C host public library, or embedding API. Security issues here concern specification/design ambiguities, rules that could lead to unsafe future implementations, and repository/toolchain configuration.
+The repository contains the TC language compiler, reference VM, AOT toolchain, project model, debugger toolchain, and test infrastructure. The language, diagnostic, and ABI contracts are defined by `docs/TC语言及编译器标准-0.0.46.md`. Security issues include specification/design ambiguities, compiler/runtime/debugger implementation vulnerabilities, path and file-handling issues, and repository/toolchain configuration problems.
 
 ## Reporting
 
@@ -16,7 +16,7 @@ Please include:
 - issue type (spec ambiguity, safety issue, toolchain configuration);
 - for 32/64 issues, the word size and an example;
 - expected rule vs current text;
-- possible security impact (future UB, out-of-bounds, privilege bypass, etc.).
+- possible security impact (undefined behavior, out-of-bounds access, privilege bypass, debug-session disclosure, etc.).
 
 ## What to expect
 
@@ -29,9 +29,9 @@ Please include:
 
 **In scope**:
 
-- ambiguities in the specification/design that could lead to undefined behavior, memory unsafety, or safety-model bypass in a future implementation;
+- ambiguities in the specification/design that could lead to undefined behavior, memory unsafety, or safety-model bypass in an implementation;
 - gaps in the safety model (`unsafe`, `@fast`, pointer state, write protection);
-- repository configuration (dependencies, build skeleton) issues.
+- implementation or configuration issues in the compiler, VM, AOT runtime, debugger, test runner, or build/CI setup.
 
 **Out of scope**:
 

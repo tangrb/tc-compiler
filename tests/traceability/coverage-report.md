@@ -1,11 +1,9 @@
 # TC-Compiler 0.0.46 Structural Coverage Matrix
 
 > Generated from the 0.0.46 standard, design and test plan.
-> **Every row starts as `uncovered`; a row is `covered` only when it
-> carries at least one `case_ids` entry.** Named L0/S1/S2-S3/S4/S5/S6
-> rows from the unit, conformance and golden tables are explicitly
-> covered; every later-stage row remains visibly uncovered. Missing
-> coverage is explicit (test plan §3.6/§7.5).
+> **Every row starts as `uncovered`; a row becomes `covered` only when it
+> carries at least one `case_ids` entry.** Coverage comes from the named
+> stage tables; missing coverage remains explicit (test plan §3.6/§7.5).
 
 - Language version: `0.0.46`
 - Spec: docs/TC语言及编译器标准-0.0.46.md §12.3; §12.5.1; docs/TC开发测试计划-0.0.46.md 附录 A

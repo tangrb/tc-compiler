@@ -244,7 +244,7 @@ tool:
   repeat: 2
 expect:
   exit: 0
-  stdout_hex: "30 2e 30 2e 34 36 0a"
+  stdout_hex: "74 63 2d 76 6d 20 30 2e 30 2e 34 37 20 28 6c 61 6e 67 75 61 67 65 20 30 2e 30 2e 34 36 3b 20 72 65 66 65 72 65 6e 63 65 20 56 4d 29 0a"
   stderr_hex: ""
 ```
 

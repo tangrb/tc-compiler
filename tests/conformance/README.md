@@ -205,7 +205,7 @@ ctest --test-dir .tmp/build -R 'sem.unit|conformance.s2s3_cases|conformance.s4_c
 
 `adapter.selftest` uses fake tc-vm scripts to prove the adapter is fail-closed
 (wrong file, junk stderr, stdout, property path).  The adapter runs
-`tc-vm --syntax-only` and parses the stable diagnostic line;
+`tc-vm --static-only` for compile cases and parses the stable diagnostic line;
 compile cases require exactly one diagnostic (stage/code/primary/related).
 Acceptance cases are tool cases: exit 0, empty stdout/stderr, two runs
 byte-identical.  The property case generates deterministic random byte inputs
