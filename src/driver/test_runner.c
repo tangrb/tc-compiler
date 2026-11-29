@@ -318,6 +318,7 @@ static int dir_within(int dir_fd, int boundary_fd) {
         parent = tc_fd_openat(current, "..", O_RDONLY | O_DIRECTORY | O_CLOEXEC |
                                          O_NOFOLLOW);
         (void)close(current);
+        current = -1;
         if (parent < 0) {
             break;
         }

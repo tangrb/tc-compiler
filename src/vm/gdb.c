@@ -760,6 +760,9 @@ static int handle_memory_write(TcGdbSession *session, const uint8_t *data,
         ok = heap_write(session, address, bytes, (size_t)size);
     } else {
         host = memory_host(session, region, offset, size, &ok);
+        if (ok && host == NULL && size != 0u) {
+            ok = 0;
+        }
         if (ok) {
             if (host != NULL && size != 0u) {
                 memcpy(host, bytes, (size_t)size);
@@ -1933,8 +1936,8 @@ static int dispatch_packet(TcGdbSession *session, const uint8_t *data,
         }
         return send_error(session);
     }
-    if ((data[0] == 's' && len == 1u) || (data[0] == 'S' && len == 2u) ||
-        (data[0] == 'c' && len == 1u) || (data[0] == 'C' && len == 2u)) {
+    if ((data[0] == 's' && len == 1u) || (data[0] == 'S' && len == 3u) ||
+        (data[0] == 'c' && len == 1u) || (data[0] == 'C' && len == 3u)) {
         if (session->state == TC_GDB_TERMINATED) {
             return send_terminated_reply(session);
         }

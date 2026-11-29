@@ -15,7 +15,7 @@ VM, tool or generator behaviour.
 | `case_schema.py` | Strict metadata validation, kind inference, hex parsing |
 | `deciders.py` | compile / run / diff / unit / platform / tool / property |
 | `runner.py` | Discovery, fork worker, timeout, environment, CLI |
-| `selftest.py` | 23 named fake scenarios for all 7 deciders, schema, timeout/crash, IMPORT-stage, empty-suite and missing-path failure closure |
+| `selftest.py` | 51 named fake scenarios for all 7 deciders, schema, timeout/crash, IMPORT-stage, empty-suite and missing-path failure closure |
 
 Run the selftest with:
 

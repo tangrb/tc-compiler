@@ -84,6 +84,12 @@ static char *missing_source_anchor(const char *directory) {
             return current;
         }
         {
+            struct stat dir_st;
+            if (lstat(current, &dir_st) == 0 && S_ISDIR(dir_st.st_mode)) {
+                return current;
+            }
+        }
+        {
             char *parent = NULL;
             TcImplError impl = tc_path_directory(current, &parent);
             free(current);

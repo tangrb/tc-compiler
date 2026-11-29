@@ -55,9 +55,8 @@ def default_resource_absolute_paths(build_dir: Path | None) -> list[Path]:
     # Check only exact source/build forms of the seven default resources.
     # Debug metadata may legitimately mention other paths beneath these roots.
     paths = [
-        ROOT / "src" / "backend" / architecture / script
-        for architecture, script in zip(
-            ("aarch64", "arm32", "riscv32"), LINKER_SCRIPTS)
+        ROOT / "src" / "backend" / architecture / "link.ld"
+        for architecture in ("aarch64", "arm32", "riscv32")
     ]
     if build_dir is None:
         return paths

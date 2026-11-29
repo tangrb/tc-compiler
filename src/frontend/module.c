@@ -496,6 +496,8 @@ static int try_candidate_at(TcArena *arena, int dir_fd, const char *name,
     *out_identity = stored_identity;
     if (out_parent_fd != NULL) {
         *out_parent_fd = parent_fd;
+    } else if (parent_fd >= 0) {
+        (void)close(parent_fd);
     }
     return 1;
 }

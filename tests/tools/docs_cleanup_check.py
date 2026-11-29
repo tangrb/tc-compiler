@@ -47,9 +47,9 @@ SCANNED += [
 FORBIDDEN = [
     (r"首轮", "round-history wording"),
     (r"复核通过", "review-history wording"),
-    (r"reviewed commit", "commit pin"),
-    (r"evidence version", "evidence-version pin"),
-    (r"\bB1-\d+", "audit finding id"),
+    (r"[Rr]eviewed commit", "commit pin"),
+    (r"[Ee]vidence version", "evidence-version pin"),
+    (r"\bB[1-9]-\d+", "audit finding id"),
     (r"A1[–-]A9", "audit finding list"),
     (r"本轮实测", "per-round measurement log"),
     (r"审计发现", "audit-finding log"),

@@ -597,8 +597,14 @@ set_tests_properties(harness.conformance PROPERTIES WORKING_DIRECTORY ${CMAKE_SO
 get_filename_component(TC_TEST_CLANG_DIR "${TC_TARGET_CLANG}" DIRECTORY)
 get_filename_component(TC_TEST_LLD_DIR "${TC_LLD}" DIRECTORY)
 get_filename_component(TC_TEST_AR_DIR "${TC_LLVM_ARCHIVER}" DIRECTORY)
-set(TC_TEST_PATH
-    "${TC_TEST_CLANG_DIR}:${TC_TEST_LLD_DIR}:${TC_TEST_AR_DIR}:$ENV{PATH}")
+set(TC_TEST_PATH "")
+foreach(tc_test_tool_dir IN ITEMS
+        "${TC_TEST_CLANG_DIR}" "${TC_TEST_LLD_DIR}" "${TC_TEST_AR_DIR}")
+    if(NOT tc_test_tool_dir STREQUAL "")
+        string(APPEND TC_TEST_PATH "${tc_test_tool_dir}:")
+    endif()
+endforeach()
+string(APPEND TC_TEST_PATH "$ENV{PATH}")
 
 get_property(tc_test_names DIRECTORY PROPERTY TESTS)
 foreach(tc_test_name IN LISTS tc_test_names)

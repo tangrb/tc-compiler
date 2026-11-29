@@ -604,6 +604,8 @@ def check_aot(aot: str, cwd: Path) -> None:
                          f"--output={target_assembly}", str(target_source)], cwd)
         check(proc.returncode == 0,
               f"AOT target assembly {profile}: {proc.returncode} {proc.stderr!r}")
+        check(match is not None,
+              f"AOT target stats exposes code_bytes for {profile}")
         if proc.returncode != 0 or match is None:
             continue
         demand = assembly_demand(target_assembly, profile.startswith("riscv32"))

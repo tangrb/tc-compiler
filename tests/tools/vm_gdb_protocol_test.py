@@ -245,6 +245,7 @@ def protocol(tool: str, base: Path) -> None:
         memory_nodes = memory_xml.findall("memory")
         check([node.attrib["type"] for node in memory_nodes] ==
               ["ram", "ram", "rom", "ram", "rom"], "memory-map order and types")
+        frame_address = int(memory_nodes[0].attrib["start"], 16)
         static_address = int(memory_nodes[1].attrib["start"], 16)
         device_address = int(memory_nodes[2].attrib["start"], 16)
         heap_address = int(memory_nodes[3].attrib["start"], 16)
@@ -261,6 +262,9 @@ def protocol(tool: str, base: Path) -> None:
               f"heap patch write enabled: {heap_reply!r} at {heap_address:#x}")
         check(c.send_packet(f"m{heap_address:x},4".encode()) == b"01020304",
               "heap patch read reflects write")
+        check(c.send_packet(
+            f"M{frame_address + 0x1000:x},4:00000000".encode()) == b"E01",
+            "unbacked frame-region write is rejected")
         for address, name in ((device_address, "device"), (code_address, "code")):
             check(c.send_packet(f"M{address:x},4:00000000".encode()) == b"E01",
                   f"{name} memory write stays forbidden")

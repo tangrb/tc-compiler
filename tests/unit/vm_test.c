@@ -697,6 +697,18 @@ static void test_input(TcTypeTable *types) {
           TC_INPUT_IO);
 
     /* EOF / error / no token. */
+    {
+        char *huge = (char *)malloc(20000u);
+        CHECK(huge != NULL);
+        if (huge != NULL) {
+            memset(huge, '1', 19999u);
+            huge[0] = '1';
+            huge[1] = '.';
+            huge[19999] = '\0';
+            CHECK(read_token(types, 64, huge, 0, 0, f64, &bits) == TC_INPUT_IO);
+            free(huge);
+        }
+    }
     CHECK(read_token(types, 64, "   ", 0, 0, i32, &bits) == TC_INPUT_IO);
     CHECK(read_token(types, 64, "", 0, 0, i32, &bits) == TC_INPUT_IO);
     CHECK(read_token(types, 64, "1", 1, 0, i32, &bits) == TC_INPUT_IO);

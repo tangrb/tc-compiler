@@ -280,7 +280,9 @@ static void build_static_objects(IrBuild *b) {
                 }
                 size = tc_sem_type_size(an, type, &ok);
                 if (!ok) {
-                    an->impl = TC_IMPL_INTERNAL;
+                    if (an->impl == TC_IMPL_OK) {
+                        an->impl = TC_IMPL_INTERNAL;
+                    }
                     return;
                 }
                 memset(&object, 0, sizeof(object));
@@ -319,12 +321,16 @@ static void build_static_objects(IrBuild *b) {
                     an, module, member);
                 size = tc_sem_type_size(an, member->type, &ok);
                 if (value == NULL || !ok) {
-                    an->impl = TC_IMPL_INTERNAL;
+                    if (an->impl == TC_IMPL_OK) {
+                        an->impl = TC_IMPL_INTERNAL;
+                    }
                     return;
                 }
                 image = tc_ct_value_image(an, value, &ok);
                 if (!ok || image == NULL) {
-                    an->impl = TC_IMPL_INTERNAL;
+                    if (an->impl == TC_IMPL_OK) {
+                        an->impl = TC_IMPL_INTERNAL;
+                    }
                     return;
                 }
                 memset(&object, 0, sizeof(object));
@@ -480,7 +486,9 @@ static void build_consts(IrBuild *b) {
             }
             value = tc_ct_module_value_by_member(an, (uint32_t)mi, member);
             if (value == NULL) {
-                an->impl = TC_IMPL_INTERNAL;
+                if (an->impl == TC_IMPL_OK) {
+                    an->impl = TC_IMPL_INTERNAL;
+                }
                 return;
             }
             memset(&entry, 0, sizeof(entry));
@@ -491,7 +499,9 @@ static void build_consts(IrBuild *b) {
                 entry.bits = 0;
                 entry.init = tc_ct_value_image(an, value, &ok);
                 if (!ok) {
-                    an->impl = TC_IMPL_INTERNAL;
+                    if (an->impl == TC_IMPL_OK) {
+                        an->impl = TC_IMPL_INTERNAL;
+                    }
                     return;
                 }
             } else {

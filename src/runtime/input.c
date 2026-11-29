@@ -105,9 +105,14 @@ static int next_byte(TcInput *input, uint8_t *out) {
     return consume_byte(input, out);
 }
 
+#define TC_INPUT_MAX_TOKEN_BYTES 16384u
+
 static TcInputStatus append_token(TcInput *input, char byte) {
     if (input->token == NULL) {
         return TC_INPUT_OOM;
+    }
+    if (input->token_len >= TC_INPUT_MAX_TOKEN_BYTES) {
+        return TC_INPUT_IO;
     }
     if (input->token_len + 1u >= input->token_cap) {
         size_t cap = input->token_cap * 2u;
