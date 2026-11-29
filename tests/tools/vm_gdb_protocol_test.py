@@ -240,6 +240,8 @@ def protocol(tool: str, base: Path) -> None:
         check(gdb_memory[:1] == b"l" and
               ET.fromstring(gdb_memory[1:]).tag == "memory-map",
               "GDB memory-map qXfer syntax")
+        check(c.send_packet(b"qXfer:features:read:target.xml:0,0") == b"m",
+              "zero-length qXfer is an empty read, not OOM")
         memory_nodes = memory_xml.findall("memory")
         check([node.attrib["type"] for node in memory_nodes] ==
               ["ram", "ram", "rom", "ram", "rom"], "memory-map order and types")
@@ -740,6 +742,16 @@ def profile_views(tool: str, base: Path) -> None:
                   f"{profile} five-region 32-bit memory map")
             check(c.send_packet(f"m{BASE32:x},4".encode()) == b"00000000",
                   f"{profile} synthetic code reads as zero")
+            for node in nodes:
+                address = int(node.attrib["start"], 16)
+                reply = c.send_packet(f"m{address:x},4".encode())
+                check(reply != b"E01",
+                      f"{profile} {node.attrib['type']} region at "
+                      f"{address:#x} is readable: {reply!r}")
+            check(c.send_packet(f"Z1,{BASE32:x},4".encode()) == b"OK",
+                  f"{profile} hardware breakpoint maps to the breakpoint table")
+            check(c.send_packet(f"z1,{BASE32:x},4".encode()) == b"OK",
+                  f"{profile} hardware breakpoint removal")
             check(c.send_packet(f"Z0,{call_address:x},{bp_kind}".encode()) == b"OK",
                   f"{profile} instruction breakpoint kind {bp_kind}")
             check(c.send_packet(f"Z0,{call_address:x},3".encode()) == b"E01",
@@ -793,6 +805,43 @@ def cli_errors(tool: str, base: Path) -> None:
         stub.close()
 
 
+
+def void_call_stepping(tool: str, base: Path) -> None:
+    source = (
+        "#program\n"
+        "import lib\n"
+        "_ = call lib.f\n"
+        "_ = writeln int64, 42\n"
+    )
+    library = (
+        "#lib\n"
+        "public func f() void then\n"
+        "    _ = call Self.g\n"
+        "end\n"
+        "private func g() void then\n"
+        "    _ = writeln int64, 7\n"
+        "end\n"
+    )
+    stub = Stub(tool, base / "void-call-step", source=source, library=library)
+    try:
+        c = stub.client()
+        replies = []
+        for _ in range(40):
+            reply = c.send_packet(b"s")
+            replies.append(reply)
+            if reply.startswith(b"W"):
+                break
+        c.close()
+        stub.process.wait(timeout=10)
+        check(stub.process.returncode == 0,
+              f"void-call single-step exit: {stub.process.returncode}")
+        check(stub.stdout() == b"7\n42\n",
+              f"single-step must not skip caller continuation: {stub.stdout()!r}")
+        check(any(reply.startswith(b"W") for reply in replies),
+              f"single-step terminated: {replies!r}")
+    finally:
+        stub.close()
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("tool")
@@ -805,6 +854,7 @@ def main() -> int:
         base = Path(tmp)
         protocol(tool, base)
         last_instruction_termination(tool, base)
+        void_call_stepping(tool, base)
         profile_views(tool, base)
         detached(tool, base)
         stdio_descriptors(tool, base)

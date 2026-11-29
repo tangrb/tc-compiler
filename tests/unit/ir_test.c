@@ -1090,6 +1090,35 @@ static void test_ir_multi_function_bodies(void) {
     tc_analysis_destroy(an);
 }
 
+
+static void test_huge_padding_is_bounded(void) {
+    Fixture fixture;
+    TcAnalysisStatus status = TC_ANALYSIS_OK;
+    TcAnalysisDiag diag;
+    TcImplError impl = TC_IMPL_OK;
+    TcAnalysis *an;
+    static const char *const lib_text =
+        "#lib\n"
+        "public struct Huge then\n"
+        "  var x: int64 @padding(18446744073709551592)\n"
+        "end\n"
+        "public const h: Huge = make Huge, 1\n";
+    memset(&diag, 0, sizeof(diag));
+    if (!make_fixture(&fixture, "#program\nimport lib\n", lib_text)) {
+        printf("FAIL cannot create huge-padding fixture\n");
+        failures++;
+        return;
+    }
+    an = tc_analyze(fixture.root, 64, NULL, 0, &status, &diag, &impl);
+    /* The layout itself is legal; materializing its value image is an
+     * implementation limit.  It must fail cleanly instead of overflowing the
+     * front-end arena. */
+    CHECK(an == NULL || status != TC_ANALYSIS_OK);
+    CHECK(an == NULL || impl != TC_IMPL_OK);
+    tc_analysis_destroy(an);
+    free_fixture(&fixture);
+}
+
 int main(void) {
     test_ir_shape();
     test_ir_control_flow();
@@ -1101,6 +1130,7 @@ int main(void) {
     test_ir_print();
     test_ir_sem_only();
     test_ir_multi_function_bodies();
+    test_huge_padding_is_bounded();
     if (failures != 0) {
         printf("ir.unit: %d failure(s), %d checks\n", failures, checks);
         return 1;

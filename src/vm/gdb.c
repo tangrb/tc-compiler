@@ -651,21 +651,20 @@ static int handle_memory_read(TcGdbSession *session, const uint8_t *data,
     if (address >= session->vm->debug_code_base) {
         uint64_t code_size = (uint64_t)session->vm->debug_linemap->count * 4u;
         uint64_t displacement = address - session->vm->debug_code_base;
-        if (displacement >= code_size || size > code_size - displacement) {
-            return send_error(session);
-        }
-        if (size > (SIZE_MAX - 1u) / 2u ||
-            !text_reserve(&text, (size_t)size * 2u)) {
-            oom = text.failed;
+        if (displacement < code_size && size <= code_size - displacement) {
+            if (size > (SIZE_MAX - 1u) / 2u ||
+                !text_reserve(&text, (size_t)size * 2u)) {
+                oom = text.failed;
+                text_dispose(&text);
+                return oom ? fail_oom(session) : send_error(session);
+            }
+            memset(text.data, '0', (size_t)size * 2u);
+            text.len = (size_t)size * 2u;
+            text.data[text.len] = 0u;
+            ok = send_packet(session, text.data, text.len);
             text_dispose(&text);
-            return oom ? fail_oom(session) : send_error(session);
+            return ok;
         }
-        memset(text.data, '0', (size_t)size * 2u);
-        text.len = (size_t)size * 2u;
-        text.data[text.len] = 0u;
-        ok = send_packet(session, text.data, text.len);
-        text_dispose(&text);
-        return ok;
     }
     if (!memory_region(session, address, size, &region, &offset)) {
         return send_error(session);
@@ -932,7 +931,7 @@ static int handle_q_xfer(TcGdbSession *session, const uint8_t *data, size_t len)
         take = (size_t)length;
     }
     prefix = (size_t)offset + take < xml_len ? 'm' : 'l';
-    if ((take == 0u && prefix == 'm') || !text_append(&response, &prefix, 1u) ||
+    if (!text_append(&response, &prefix, 1u) ||
         !text_append(&response, xml + offset, take)) {
         text_dispose(&response);
         free(xml);
@@ -1926,11 +1925,11 @@ static int dispatch_packet(TcGdbSession *session, const uint8_t *data,
         return send_error(session);
     }
     if ((data[0] == 'Z' || data[0] == 'z') && len > 1u) {
-        if (data[1] == '0' && len > 3u && data[2] == ',') {
+        if ((data[1] == '0' || data[1] == '1') && len > 3u && data[2] == ',') {
             return handle_breakpoint(session, data[0] == 'Z', data + 3, len - 3u);
         }
-        if (data[1] >= '1' && data[1] <= '4') {
-            return send_text(session, "");
+        if (data[1] >= '2' && data[1] <= '4') {
+            return send_error(session);
         }
         return send_error(session);
     }

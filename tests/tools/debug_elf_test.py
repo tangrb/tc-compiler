@@ -397,8 +397,8 @@ def cli_checks(vm: str, aot: str, cwd: Path) -> None:
     existing_limited.write_bytes(b"keep")
     result = run(vm, [f"--gdb-elf-out={existing_limited}", "root.tc"], cwd, limit=8)
     check(result.returncode == 70 and result.stdout == b"" and
-          existing_limited.stat().st_size <= 8,
-          "existing-output ELF write failure stops before VM execution")
+          existing_limited.read_bytes() == b"keep",
+          "existing-output ELF write failure preserves the previous file")
     static_elf = cwd / "static.elf"
     result = run(vm, ["--static-only", f"--gdb-elf-out={static_elf}", "root.tc"], cwd)
     check(result.returncode == 0 and result.stdout == b"" and static_elf.exists(),

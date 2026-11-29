@@ -314,7 +314,8 @@ static int check_identities(InitContext *ctx) {
         }
     }
     if (fd_known[0] && fd_known[1] &&
-        same_identity(&fd_identity[0], &fd_identity[1])) {
+        same_identity(&fd_identity[0], &fd_identity[1]) &&
+        !(isatty(descriptors[0]) && isatty(descriptors[1]))) {
         alias = 1;
         ctx->stderr_safe = 0;
     }

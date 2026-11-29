@@ -85,7 +85,11 @@ static TcVmFlow debug_save_next(TcVm *vm, uint32_t frame_index, uint32_t block,
     }
     vm->debug_pc = vm->debug_code_base +
                    (uint64_t)vm->debug_linemap->count * 4u;
-    return TC_VM_FLOW_END;
+    /* At the end of a callee, a caller frame may still have instructions
+     * (or a caller of its own).  Only the outermost frame terminates the
+     * program; inner frames pause at the synthetic end address so the
+     * debugger can resume/unwind them. */
+    return frame_index == 0u ? TC_VM_FLOW_END : TC_VM_FLOW_PAUSE;
 }
 
 static int debug_boundary(TcVm *vm, uint32_t frame_index, uint32_t block,

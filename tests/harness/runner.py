@@ -448,7 +448,7 @@ class _ProcessTracker:
         for pid, info in table.items():
             children.setdefault(info.ppid, []).append(pid)
         with self._lock:
-            roots = [self.root_pid]
+            roots = [] if self._root_reaped else [self.root_pid]
             roots.extend(
                 pid for pid, identity in self._known.items()
                 if pid in table and table[pid].identity == identity

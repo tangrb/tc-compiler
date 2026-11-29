@@ -53,7 +53,13 @@ static TcArenaBlock *arena_new_block(TcArena *arena, size_t payload) {
     TcArenaBlock *block;
     /* The source-size and token-size limits are enforced at input/lexing.
      * Growable token/block arrays legitimately exceed any smaller per-block
-     * cap, so only an actual allocation failure is OOM. */
+     * cap, so only an actual allocation failure is OOM.  Sizes near SIZE_MAX
+     * can arise from legal type layouts; reject them before the header
+     * addition wraps. */
+    if (payload > SIZE_MAX - size ||
+        payload > SIZE_MAX - arena->total) {
+        return NULL;
+    }
     bytes = size + payload;
     block = (TcArenaBlock *)arena->alloc->alloc(arena->alloc->ctx, bytes);
     if (block == NULL) {
@@ -71,7 +77,8 @@ void *tc_arena_alloc(TcArena *arena, size_t size) {
     size_t need;
     uint8_t *base;
     void *result;
-    if (arena == NULL || size == 0) {
+    if (arena == NULL || size == 0 ||
+        size > SIZE_MAX - (TC_ARENA_ALIGN - 1u)) {
         return NULL;
     }
     need = align_up(size);

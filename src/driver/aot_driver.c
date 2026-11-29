@@ -272,6 +272,16 @@ static int same_identity(const struct stat *left, const struct stat *right) {
     return left->st_dev == right->st_dev && left->st_ino == right->st_ino;
 }
 
+/* A terminal can be opened as separate stdout/stderr streams that share a
+ * device identity; that is not an input/output clobber.  Other character
+ * devices (for example /dev/null) keep the stricter historical behavior. */
+static int same_data_identity(int left_fd, int right_fd,
+                              const struct stat *left,
+                              const struct stat *right) {
+    return same_identity(left, right) &&
+           !(isatty(left_fd) && isatty(right_fd));
+}
+
 static TcImplError open_error(void) {
     return errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
 }
@@ -427,8 +437,9 @@ static TcImplError check_stdio(const TcAotStdio *stdio,
                                size_t nextra_inputs, int protect_stdout) {
     TcImplError impl;
     if (stdio->descriptors[0].open && stdio->descriptors[2].open &&
-        same_identity(&stdio->descriptors[0].identity,
-                      &stdio->descriptors[2].identity)) {
+        same_data_identity(STDIN_FILENO, STDERR_FILENO,
+                           &stdio->descriptors[0].identity,
+                           &stdio->descriptors[2].identity)) {
         return TC_IMPL_USAGE;
     }
     impl = check_descriptor_inputs(stdio, 2u, analysis, extra_inputs,
@@ -439,11 +450,13 @@ static TcImplError check_stdio(const TcAotStdio *stdio,
     if (protect_stdout) {
         if (stdio->descriptors[1].open &&
             ((stdio->descriptors[0].open &&
-              same_identity(&stdio->descriptors[0].identity,
-                            &stdio->descriptors[1].identity)) ||
+              same_data_identity(STDIN_FILENO, STDOUT_FILENO,
+                                 &stdio->descriptors[0].identity,
+                                 &stdio->descriptors[1].identity)) ||
              (stdio->descriptors[2].open &&
-              same_identity(&stdio->descriptors[2].identity,
-                            &stdio->descriptors[1].identity)))) {
+              same_data_identity(STDERR_FILENO, STDOUT_FILENO,
+                                 &stdio->descriptors[2].identity,
+                                 &stdio->descriptors[1].identity)))) {
             return TC_IMPL_USAGE;
         }
         return check_descriptor_inputs(stdio, 1u, analysis, extra_inputs,

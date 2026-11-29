@@ -69,7 +69,9 @@
         "outputOnFailure": true
       },
       "execution": {
-        "noTestsAction": "error",
+        "noTestsAction": "error"
+      },
+      "filter": {
         "exclude": {
           "name": "conformance.s10_long_branch"
         }

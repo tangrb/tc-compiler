@@ -17,6 +17,7 @@ Implementation errors are never language diagnostics.
 from __future__ import annotations
 
 import os
+import pty
 import shlex
 import subprocess
 import sys
@@ -63,6 +64,31 @@ def run_closed(tool: str, args: list[str], cwd: Path,
         env=test_environment(),
     )
 
+
+
+def run_on_pty(tool: str, args: list[str], cwd: Path) -> tuple[int, bytes]:
+    master, slave = pty.openpty()
+    process = subprocess.Popen(
+        [tool, *args], cwd=cwd, stdin=slave, stdout=slave, stderr=slave,
+        close_fds=True, env=test_environment())
+    os.close(slave)
+    chunks: list[bytes] = []
+    try:
+        while True:
+            try:
+                chunk = os.read(master, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            chunks.append(chunk)
+        process.wait(timeout=20)
+    finally:
+        os.close(master)
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)
+    return process.returncode, b"".join(chunks)
 
 def tree_snapshot(cwd: Path) -> dict[str, bytes]:
     return {
@@ -269,6 +295,13 @@ def main() -> int:
         check(result.stdout == "tc 0.0.47 (language 0.0.46; project tool)\n",
               "tc exact dual-version output")
         check(result.stderr == "", "tc --version stderr empty")
+        code, terminal = run_on_pty(project_tool, ["--help"], project_cwd)
+        check(code == 0 and b"usage:" in terminal,
+              f"tc --help works on a pty: exit={code}; output={terminal!r}")
+        code, terminal = run_on_pty(
+            tools[0], [str(run_source)], project_cwd)
+        check(code == 0 and b"42" in terminal,
+              f"tc-vm runs on a pty: exit={code}; output={terminal!r}")
         for args in (["--help"], ["--version"]):
             result = run_closed(project_tool, args, project_cwd, 1)
             check(result.returncode == 70,

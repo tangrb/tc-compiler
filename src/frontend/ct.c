@@ -1200,6 +1200,8 @@ static int fill_image(TcAnalysis *an, const TcCtValue *value, uint8_t *bytes,
     return 1;
 }
 
+#define TC_CT_MAX_IMAGE_BYTES (64u * 1024u * 1024u)
+
 const TcInitImage *tc_ct_value_image(TcAnalysis *an, const TcCtValue *value,
                                      int *ok) {
     TcCtValue *mutable_value = (TcCtValue *)value;
@@ -1221,6 +1223,10 @@ const TcInitImage *tc_ct_value_image(TcAnalysis *an, const TcCtValue *value,
     }
     size = (size_t)tc_sem_type_size(an, value->type, &size_ok);
     if (!size_ok || size == 0) {
+        return NULL;
+    }
+    if (size > TC_CT_MAX_IMAGE_BYTES) {
+        an->impl = TC_IMPL_INTERNAL;
         return NULL;
     }
     image = (TcInitImage *)tc_arena_alloc0(&an->arena, sizeof(TcInitImage));

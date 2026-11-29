@@ -445,6 +445,10 @@ static TcResolveStatus resolve_path(int anchor_fd, int boundary_fd,
                 goto done;
             }
             target[length] = '\0';
+            if (++links > 40u) {
+                result = TC_RESOLVE_INVALID;
+                goto done;
+            }
             if (target[0] == '/') {
                 if (boundary_fd >= 0) {
                     result = TC_RESOLVE_USAGE;
@@ -467,10 +471,6 @@ static TcResolveStatus resolve_path(int anchor_fd, int boundary_fd,
                     queue = absolute;
                 }
                 continue;
-            }
-            if (++links > 40u) {
-                result = TC_RESOLVE_INVALID;
-                goto done;
             }
             joined = prepend_components(target, remainder);
             if (joined == NULL) {
@@ -617,7 +617,8 @@ static int check_output_aliases(TcTestRunner *runner) {
     output0 = runner->stdio_identity[STDOUT_FILENO].stat;
     valid1 = runner->stdio_identity[STDERR_FILENO].valid;
     output1 = runner->stdio_identity[STDERR_FILENO].stat;
-    if (valid_input && valid1 && same_identity(&input, &output1)) {
+    if (valid_input && valid1 && same_identity(&input, &output1) &&
+        !(isatty(STDIN_FILENO) && isatty(STDERR_FILENO))) {
         runner->error = TC_IMPL_USAGE;
         runner->detail[0] = '\0';
         runner->stderr_alias = 1;

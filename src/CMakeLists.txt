@@ -130,8 +130,12 @@ set(TC_RUNTIME_DEPENDENCIES
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/wide.h
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/semantics.h
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/format.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/frontend/input.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/frontend/num.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/alloc.h
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/input.h
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/profile.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/trap.h
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/common/rt_abi.h
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/common/rt_platform.h
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/common/rt_image.h)

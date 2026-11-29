@@ -14,6 +14,7 @@
 /* mkdtemp is BSD; mkstemp/unlink are POSIX; strict ISO C hides them. */
 #define _DEFAULT_SOURCE
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -533,6 +534,40 @@ static void test_module_instances(void) {
     tc_analysis_destroy(an);
 }
 
+
+static int open_descriptor_count(void) {
+    int count = 0;
+    int fd;
+    for (fd = 0; fd < 1024; fd++) {
+        if (fcntl(fd, F_GETFD) >= 0) {
+            count++;
+        }
+    }
+    return count;
+}
+
+static void test_circular_import_descriptors(void) {
+    char lib[8192];
+    size_t used = 0u;
+    int i;
+    int before;
+    int after;
+    TcAnalysisStatus status = TC_ANALYSIS_OK;
+    TcAnalysisDiag diag;
+    TcAnalysis *an;
+    used += (size_t)snprintf(lib + used, sizeof(lib) - used, "#lib\n");
+    for (i = 0; i < 200; i++) {
+        used += (size_t)snprintf(lib + used, sizeof(lib) - used,
+                                 "import root\n");
+    }
+    memset(&diag, 0, sizeof(diag));
+    before = open_descriptor_count();
+    an = analyze_lib_text(lib, 64, &status, &diag);
+    after = open_descriptor_count();
+    CHECK(after - before <= 2);
+    tc_analysis_destroy(an);
+}
+
 int main(void) {
     test_layout();
     test_type_identity();
@@ -541,6 +576,7 @@ int main(void) {
     test_annotation_cast_w32();
     test_module_order();
     test_module_instances();
+    test_circular_import_descriptors();
     if (failures != 0) {
         printf("sem.unit: %d failure(s), %d checks\n", failures, checks);
         return 1;

@@ -57,6 +57,13 @@ def main() -> int:
                   f"preset {name} builds beneath .tmp")
     check(test.get("fast", {}).get("filter", {}).get("include", {}).get("label") == "^fast$",
           "fast test preset selects the fast label")
+    ci_execution = test.get("ci", {}).get("execution", {})
+    ci_filter = test.get("ci", {}).get("filter", {})
+    check("exclude" not in ci_execution,
+          "ci test preset does not put exclude under execution")
+    check(ci_filter.get("exclude", {}).get("name") ==
+          "conformance.s10_long_branch",
+          "ci test preset excludes long_branch through filter")
     result = subprocess.run(
         ["ctest", "--test-dir", str(build_dir), "--show-only=json-v1"],
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
@@ -66,8 +73,13 @@ def main() -> int:
     report = json.loads(result.stdout.decode("utf-8"))
     tests = report.get("tests", [])
     check(bool(tests), "CTest registers tests")
-    check(len(tests) == TOTAL_CTESTS,
-          f"CTest registers {TOTAL_CTESTS} tests, got {len(tests)}")
+    cache_path = build_dir / "CMakeCache.txt"
+    aot_enabled = (not cache_path.is_file() or
+                   "TC_ENABLE_AOT_TESTS:BOOL=OFF" not in
+                   cache_path.read_text(encoding="utf-8", errors="replace"))
+    if aot_enabled:
+        check(len(tests) == TOTAL_CTESTS,
+              f"CTest registers {TOTAL_CTESTS} tests, got {len(tests)}")
     fast_count = 0
     names = [item.get("name", "") for item in tests]
     check(len(names) == len(set(names)), "CTest names are unique")

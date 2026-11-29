@@ -1147,6 +1147,9 @@ static int load_module(TcLoader *loader, const char *path, const char *identity,
             size_t stack_pos = 0;
             (void)close(resolved_fd);
             if (stack_index_of(loader, target, &stack_pos)) {
+                if (resolved_parent_fd >= 0) {
+                    (void)close(resolved_parent_fd);
+                }
                 cycle_diag(loader, id, edge, target);
                 continue;
             }

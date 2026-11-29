@@ -51,6 +51,14 @@ static void check_codec(void) {
     }
 
     {
+        static const char rle_frame[] = "$0* #7a";
+        CHECK(tc_gdb_rsp_decode((const uint8_t *)rle_frame,
+                                sizeof(rle_frame) - 1u, &packet) ==
+              TC_GDB_RSP_DECODE_OK);
+        CHECK(packet.len == 4u &&
+              memcmp(packet.data, "0000", 4u) == 0);
+    }
+    {
         static const char bad_frame[] = "$A#00";
         CHECK(tc_gdb_rsp_decode((const uint8_t *)bad_frame, sizeof(bad_frame) - 1u,
                                 &packet) == TC_GDB_RSP_DECODE_BAD_CHECKSUM);

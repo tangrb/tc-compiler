@@ -81,14 +81,12 @@ TcGdbRspDecodeStatus tc_gdb_rsp_decode(const uint8_t *frame, size_t frame_len,
                 return TC_GDB_RSP_DECODE_INVALID;
             }
             repeat = (size_t)frame[i + 2u] - 29u;
-            if (repeat - 1u > TC_GDB_RSP_PACKET_SIZE - decoded_len) {
+            if (repeat > TC_GDB_RSP_PACKET_SIZE - decoded_len) {
                 return TC_GDB_RSP_DECODE_TOO_LONG;
             }
-            if (repeat > 1u) {
-                memset(&out->data[decoded_len], out->data[decoded_len - 1u],
-                       repeat - 1u);
-            }
-            decoded_len += repeat - 1u;
+            memset(&out->data[decoded_len], out->data[decoded_len - 1u],
+                   repeat);
+            decoded_len += repeat;
             i += 2u;
             continue;
         } else {

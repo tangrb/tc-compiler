@@ -326,6 +326,12 @@ def relative_imports(tool: str, base: Path) -> None:
 
 
 def hardened_boundaries(tool: str, base: Path) -> None:
+    root = project(base / "include-absolute-loop", includes=["loop"])
+    (root / "loop").symlink_to(str(root / "loop"))
+    result = run(tool, root, timeout=5)
+    check(result.returncode == 2 and result.stdout == b"",
+          "absolute symlink include cycle is a usage error, not a hang")
+
     root = project(base / "tests-symlink")
     target = base / "tests-symlink-target"
     test(target, "smoke")

@@ -123,6 +123,13 @@ def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
 
 
 def registered_ctest_counts(build_dir: Path) -> tuple[int, int]:
+    cache_path = build_dir / "CMakeCache.txt"
+    if (cache_path.is_file() and
+            "TC_ENABLE_AOT_TESTS:BOOL=OFF" in
+            cache_path.read_text(encoding="utf-8", errors="replace")):
+        # The documented counts describe the full (AOT-enabled) suite; a
+        # deliberately reduced developer build must not make them stale.
+        return registered_ctest_count(), FAST_CTESTS
     if (build_dir / "CTestTestfile.cmake").is_file():
         return configured_ctest_counts(build_dir)
     return registered_ctest_count(), FAST_CTESTS

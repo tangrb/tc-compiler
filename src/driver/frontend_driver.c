@@ -638,8 +638,26 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
                                     : TC_DEBUG_CODE_BASE32));
             }
             if (impl == TC_IMPL_OK && options->gdb_elf_out_seen) {
-                impl = tc_vm_write_debug_elf(
-                    outputs.output[TC_AOT_OUTPUT_GDB_ELF].fd, linemap, &profile);
+                TcAotOutput *gdb_output =
+                    &outputs.output[TC_AOT_OUTPUT_GDB_ELF];
+                FILE *file = tc_aot_output_stage(gdb_output, 0);
+                if (file == NULL) {
+                    impl = TC_IMPL_IO;
+                } else {
+                    impl = tc_vm_write_debug_elf(fileno(file), linemap,
+                                                 &profile);
+                    if (fflush(file) != 0 || fsync(fileno(file)) != 0) {
+                        impl = TC_IMPL_IO;
+                    }
+                    if (fclose(file) != 0) {
+                        impl = TC_IMPL_IO;
+                    }
+                    gdb_output->staging_fd = -1;
+                    if (impl == TC_IMPL_OK &&
+                        tc_aot_output_commit(gdb_output) != TC_IMPL_OK) {
+                        impl = TC_IMPL_IO;
+                    }
+                }
             }
             tc_linemap_destroy(linemap);
             if (impl != TC_IMPL_OK) {
@@ -712,8 +730,24 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
             }
         }
         if (options->gdb_elf_out_seen) {
-            impl = tc_vm_write_debug_elf(
-                outputs.output[TC_AOT_OUTPUT_GDB_ELF].fd, linemap, &profile);
+            TcAotOutput *gdb_output = &outputs.output[TC_AOT_OUTPUT_GDB_ELF];
+            FILE *file = tc_aot_output_stage(gdb_output, 0);
+            if (file == NULL) {
+                impl = TC_IMPL_IO;
+            } else {
+                impl = tc_vm_write_debug_elf(fileno(file), linemap, &profile);
+                if (fflush(file) != 0 || fsync(fileno(file)) != 0) {
+                    impl = TC_IMPL_IO;
+                }
+                if (fclose(file) != 0) {
+                    impl = TC_IMPL_IO;
+                }
+                gdb_output->staging_fd = -1;
+                if (impl == TC_IMPL_OK &&
+                    tc_aot_output_commit(gdb_output) != TC_IMPL_OK) {
+                    impl = TC_IMPL_IO;
+                }
+            }
             if (impl != TC_IMPL_OK) {
                 tc_linemap_destroy(linemap);
                 result = print_impl_error(tool_name, impl, NULL);
