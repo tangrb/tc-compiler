@@ -66,7 +66,7 @@ It exposes synthetic IR addresses and `target.xml`/memory map, supports
 breakpoints/step/continue, monitor and extended restart, and provides an atomic
 stdout journal plus resumable stdin. Writes are rejected by default;
 `--gdb-allow-write` enables restricted writes. Evidence entry points are
-`gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol` (242 checks),
+`gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol` (421 checks),
 `vm.gdb.semantics` and `vm.gdb.e2e`; none of these debugger tests are fast.
 P4b adds `vm/debug_elf.c`, a private ELF/DWARF writer for
 `tc-vm --gdb-elf-out=<path>`. It reuses the shared line map and synthetic addresses,

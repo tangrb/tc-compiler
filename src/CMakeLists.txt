@@ -185,16 +185,88 @@ set(TC_RISCV32_RUNTIME_LIB
     ${TC_RISCV32_RUNTIME_DIR}/libtc_riscv32_runtime.a)
 set(TC_RISCV32_LINKER_SCRIPT
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/riscv32/link.ld)
+# Default AOT resources are addressed relative to the executable, never by
+# their build-tree locations.  Keep the original archive paths for local ABI
+# tests while staging the complete relocatable resource layout used by tc-aot.
+set(TC_AOT_RESOURCE_DIR ${CMAKE_CURRENT_BINARY_DIR}/driver/resources)
+set(TC_AARCH64_RUNTIME_RESOURCE
+    ${TC_AOT_RESOURCE_DIR}/runtimes/libtc_aarch64_runtime.a)
+set(TC_AARCH64_BAREMETAL_RUNTIME_RESOURCE
+    ${TC_AOT_RESOURCE_DIR}/runtimes/libtc_aarch64_baremetal_runtime.a)
+set(TC_ARM32_RUNTIME_RESOURCE
+    ${TC_AOT_RESOURCE_DIR}/runtimes/libtc_arm32_runtime.a)
+set(TC_RISCV32_RUNTIME_RESOURCE
+    ${TC_AOT_RESOURCE_DIR}/runtimes/libtc_riscv32_runtime.a)
+set(TC_AARCH64_LINKER_RESOURCE
+    ${TC_AOT_RESOURCE_DIR}/linker-scripts/aarch64.ld)
+set(TC_ARM32_LINKER_RESOURCE
+    ${TC_AOT_RESOURCE_DIR}/linker-scripts/arm32.ld)
+set(TC_RISCV32_LINKER_RESOURCE
+    ${TC_AOT_RESOURCE_DIR}/linker-scripts/riscv32.ld)
+
+# Custom commands stage these fixed paths beside tc-aot.
+add_custom_command(
+    OUTPUT ${TC_AARCH64_RUNTIME_RESOURCE}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/runtimes
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${TC_AARCH64_RUNTIME_LIB} ${TC_AARCH64_RUNTIME_RESOURCE}
+    DEPENDS ${TC_AARCH64_RUNTIME_LIB} VERBATIM)
+add_custom_command(
+    OUTPUT ${TC_AARCH64_BAREMETAL_RUNTIME_RESOURCE}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/runtimes
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${TC_AARCH64_BAREMETAL_RUNTIME_LIB}
+            ${TC_AARCH64_BAREMETAL_RUNTIME_RESOURCE}
+    DEPENDS ${TC_AARCH64_BAREMETAL_RUNTIME_LIB} VERBATIM)
+add_custom_command(
+    OUTPUT ${TC_ARM32_RUNTIME_RESOURCE}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/runtimes
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${TC_ARM32_RUNTIME_LIB} ${TC_ARM32_RUNTIME_RESOURCE}
+    DEPENDS ${TC_ARM32_RUNTIME_LIB} VERBATIM)
+add_custom_command(
+    OUTPUT ${TC_RISCV32_RUNTIME_RESOURCE}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/runtimes
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${TC_RISCV32_RUNTIME_LIB} ${TC_RISCV32_RUNTIME_RESOURCE}
+    DEPENDS ${TC_RISCV32_RUNTIME_LIB} VERBATIM)
+add_custom_command(
+    OUTPUT ${TC_AARCH64_LINKER_RESOURCE}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/linker-scripts
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${TC_AARCH64_LINKER_SCRIPT} ${TC_AARCH64_LINKER_RESOURCE}
+    DEPENDS ${TC_AARCH64_LINKER_SCRIPT} VERBATIM)
+add_custom_command(
+    OUTPUT ${TC_ARM32_LINKER_RESOURCE}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/linker-scripts
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${TC_ARM32_LINKER_SCRIPT} ${TC_ARM32_LINKER_RESOURCE}
+    DEPENDS ${TC_ARM32_LINKER_SCRIPT} VERBATIM)
+add_custom_command(
+    OUTPUT ${TC_RISCV32_LINKER_RESOURCE}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/linker-scripts
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${TC_RISCV32_LINKER_SCRIPT} ${TC_RISCV32_LINKER_RESOURCE}
+    DEPENDS ${TC_RISCV32_LINKER_SCRIPT} VERBATIM)
+add_custom_target(tc_aot_resources ALL
+    DEPENDS ${TC_AARCH64_RUNTIME_RESOURCE}
+            ${TC_AARCH64_BAREMETAL_RUNTIME_RESOURCE}
+            ${TC_ARM32_RUNTIME_RESOURCE}
+            ${TC_RISCV32_RUNTIME_RESOURCE}
+            ${TC_AARCH64_LINKER_RESOURCE}
+            ${TC_ARM32_LINKER_RESOURCE}
+            ${TC_RISCV32_LINKER_RESOURCE})
+
 target_compile_definitions(tc_core PRIVATE
-    TC_AARCH64_RUNTIME_LIB="${TC_AARCH64_RUNTIME_LIB}"
-    TC_AARCH64_BAREMETAL_RUNTIME_LIB="${TC_AARCH64_BAREMETAL_RUNTIME_LIB}"
-    TC_ARM32_RUNTIME_LIB="${TC_ARM32_RUNTIME_LIB}"
-    TC_RISCV32_RUNTIME_LIB="${TC_RISCV32_RUNTIME_LIB}"
-    TC_AARCH64_LINKER_SCRIPT="${TC_AARCH64_LINKER_SCRIPT}"
-    TC_ARM32_LINKER_SCRIPT="${TC_ARM32_LINKER_SCRIPT}"
-    TC_RISCV32_LINKER_SCRIPT="${TC_RISCV32_LINKER_SCRIPT}"
-    TC_TARGET_ASSEMBLER="${TC_TARGET_CLANG}"
-    TC_TARGET_LINKER="${TC_AARCH64_LINKER}")
+    TC_AARCH64_RUNTIME_LIB="resources/runtimes/libtc_aarch64_runtime.a"
+    TC_AARCH64_BAREMETAL_RUNTIME_LIB="resources/runtimes/libtc_aarch64_baremetal_runtime.a"
+    TC_ARM32_RUNTIME_LIB="resources/runtimes/libtc_arm32_runtime.a"
+    TC_RISCV32_RUNTIME_LIB="resources/runtimes/libtc_riscv32_runtime.a"
+    TC_AARCH64_LINKER_SCRIPT="resources/linker-scripts/aarch64.ld"
+    TC_ARM32_LINKER_SCRIPT="resources/linker-scripts/arm32.ld"
+    TC_RISCV32_LINKER_SCRIPT="resources/linker-scripts/riscv32.ld"
+    TC_TARGET_ASSEMBLER="clang"
+    TC_TARGET_LINKER="ld.lld")
 
 set(TC_AARCH64_FLAGS
     -target aarch64-none-elf -ffreestanding -nostdlib -O2 -std=c11

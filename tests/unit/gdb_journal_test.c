@@ -495,10 +495,27 @@ static void check_directory_validation(void) {
     CHECK(tc_gdb_journal_open(&journal, "") == TC_IMPL_USAGE);
     CHECK(journal == NULL);
     CHECK(fixture_init(&fixture));
+    CHECK(join_path(path, sizeof(path), fixture.path, "missing"));
+    CHECK(tc_gdb_journal_open(&journal, path) == TC_IMPL_IO);
+    CHECK(journal == NULL);
+    CHECK(join_path(intermediate, sizeof(intermediate), fixture.path, "missing"));
+    CHECK(join_path(path, sizeof(path), intermediate, "journal"));
+    CHECK(tc_gdb_journal_open(&journal, path) == TC_IMPL_IO);
+    CHECK(journal == NULL);
     CHECK(join_path(path, sizeof(path), fixture.path, "file"));
     CHECK(write_text(path, "not a directory"));
     CHECK(tc_gdb_journal_open(&journal, path) == TC_IMPL_USAGE);
     CHECK(journal == NULL);
+    CHECK(join_path(intermediate, sizeof(intermediate), fixture.path, "file"));
+    CHECK(join_path(path, sizeof(path), intermediate, "journal"));
+    CHECK(tc_gdb_journal_open(&journal, path) == TC_IMPL_IO);
+    CHECK(journal == NULL);
+    if (geteuid() != 0) {
+        CHECK(chmod(fixture.path, 0) == 0);
+        CHECK(tc_gdb_journal_open(&journal, fixture.path) == TC_IMPL_IO);
+        CHECK(journal == NULL);
+        CHECK(chmod(fixture.path, 0700) == 0);
+    }
     CHECK(join_path(path, sizeof(path), fixture.path, "link"));
     CHECK(symlink(fixture.path, path) == 0);
     CHECK(tc_gdb_journal_open(&journal, path) == TC_IMPL_USAGE);

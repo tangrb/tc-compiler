@@ -16,7 +16,9 @@ from __future__ import annotations
 import os
 import random
 import re
+import shutil
 import subprocess
+import tempfile
 
 TC_VM = r"@TC_VM_PATH@"
 TC_AOT = r"@TC_AOT_PATH@"
@@ -81,7 +83,9 @@ def _strict_diagnostics(text, case, mode):
     """
     matches = []
     harness = case["_harness"]
-    source = os.path.realpath(harness["source_path"])
+    source = os.path.realpath(
+        harness.get("diagnostic_source_path", harness["source_path"])
+    )
     case_file = os.path.realpath(harness.get("case_file", source))
     case_dir = os.path.dirname(case_file)
     reported_root = os.path.dirname(source)
@@ -176,7 +180,9 @@ def _parse_diagnostics(text, case, mode):
     """
     matches = _strict_diagnostics(text, case, mode)
     harness = case["_harness"]
-    source = os.path.realpath(harness["source_path"])
+    source = os.path.realpath(
+        harness.get("diagnostic_source_path", harness["source_path"])
+    )
     case_file = os.path.realpath(harness.get("case_file", source))
     case_dir = os.path.dirname(case_file)
     reported_root = os.path.dirname(source)
@@ -234,6 +240,26 @@ class Adapter:
             argv.append(f"--include={root}")
         argv.append(source)
         proc = _run(argv, timeout)
+        if (mode == "static" and proc.returncode == 2 and
+                b"root module must be #program" in proc.stderr):
+            with tempfile.TemporaryDirectory(
+                    prefix="library-root-", dir=harness["workdir"]) as root:
+                library = os.path.join(root, os.path.basename(source))
+                shutil.copyfile(source, library)
+                name = os.path.splitext(os.path.basename(source))[0]
+                wrapper = os.path.join(root, "program.tc")
+                with open(wrapper, "w", encoding="utf-8") as handle:
+                    handle.write(f"#program\nimport {name}\n")
+                harness["diagnostic_source_path"] = library
+                argv = [TC_VM, "--static-only"]
+                profile = case.get("profile")
+                if isinstance(profile, str) and profile not in {"common", "w64"}:
+                    argv.append(f"--profile={profile}")
+                roots = [os.path.dirname(source), *harness.get("include_roots", [])]
+                for include in dict.fromkeys(roots):
+                    argv.append(f"--include={include}")
+                argv.append(wrapper)
+                proc = _run(argv, timeout)
         if proc.stdout:
             raise RuntimeError(
                 f"tc-vm {argv[1]} wrote to stdout in static mode: "

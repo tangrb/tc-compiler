@@ -55,8 +55,15 @@ def main() -> int:
         check(seed.read_bytes() == original, "default reduction leaves source unchanged")
         check(not list(root.glob("tc_reduce_*.tc")), "candidate files are cleaned up")
 
+        oversized = root / "oversized.tc"
+        write(oversized, b"#" * (4 * 1024 * 1024 + 1))
+        result = run(reducer, [str(oversized), "--", vm, "--static-only", "{}"], root)
+        check(result.returncode == 71 and result.stdout == b"",
+              "oversized source exits 71 without running the tool")
+
         second = run(reducer, [str(seed), "--", vm, "--static-only"], root)
-        check(second.returncode == 0 and second.stdout == result.stdout,
+        check(second.returncode == 0 and second.stdout ==
+              b"#program\nconst BAD: int32 = div int32, 1, 0\n",
               "missing placeholder appends the candidate and is deterministic")
 
         output = root / "reduced.tc"
@@ -111,6 +118,16 @@ def main() -> int:
         check(result.stderr is None, "stderr alias check is silent")
         check(seed.read_bytes() == original, "stderr alias rejection does not write")
 
+        huge_timeout = "--timeout=" + "9" * 5000
+        with seed.open("r+b") as shared:
+            result = subprocess.run([reducer, str(seed), huge_timeout, "--", vm,
+                                     "--static-only", "{}"], cwd=root,
+                                    stdout=subprocess.PIPE, stderr=shared,
+                                    timeout=30, check=False)
+        check(result.returncode == 2, "oversized decimal timeout exits 2")
+        check(seed.read_bytes() == original,
+              "oversized timeout cannot write a traceback through stderr alias")
+
         imported = root / "imported.tc"
         write(imported, b"#lib\npublic func f() int32 then\n    1\nend\n")
         import_seed = root / "import_seed.tc"
@@ -120,6 +137,137 @@ def main() -> int:
         check(result.returncode == 2, "result aliasing an import exits 2")
         check(imported.read_bytes().startswith(b"#lib"), "import alias rejection preserves import")
 
+        escaped_project = root / "escaped-project"
+        escaped_include = escaped_project / 'inc"x#root\\tail'
+        escaped_include.mkdir(parents=True)
+        escaped_import = escaped_include / "lib.tc"
+        escaped_import_data = b"#lib\npublic func f() int32 then\n    _ = return 1\nend\n"
+        write(escaped_import, escaped_import_data)
+        write(escaped_project / "tc.project",
+              b'tc-project 1\nname = "escaped"\n'
+              b'include = "inc\\"x#root\\\\tail" # source root\n')
+        escaped_seed = escaped_project / "seed.tc"
+        write(escaped_seed, b"#program\nimport lib\n"
+                            b"const BAD: int32 = div int32, 1, 0\n")
+        with escaped_import.open("ab") as sink:
+            result = subprocess.run([reducer, str(escaped_seed), "--", vm, "{}"],
+                                    cwd=escaped_project, stdout=sink, stderr=subprocess.PIPE,
+                                    timeout=30, check=False)
+        check(result.returncode == 2, "escaped/comment manifest include stdout alias exits 2")
+        check(result.stderr == b"", "manifest include stdout alias is silent")
+        check(escaped_import.read_bytes() == escaped_import_data,
+              "manifest include stdout alias preserves the import")
+        result = run(reducer, [str(escaped_seed), f"--output={escaped_import}", "--",
+                               vm, "{}"], escaped_project)
+        check(result.returncode == 2, "escaped/comment manifest include result alias exits 2")
+        check(escaped_import.read_bytes() == escaped_import_data,
+              "manifest include result alias preserves the import")
+
+        header_comment_project = root / "header-comment-project"
+        header_comment_include = header_comment_project / "inc"
+        header_comment_include.mkdir(parents=True)
+        header_comment_import = header_comment_include / "lib.tc"
+        header_comment_import_data = (b"#lib\npublic func f() int32 then\n"
+                                      b"    _ = return 1\nend\n")
+        write(header_comment_import, header_comment_import_data)
+        write(header_comment_project / "tc.project",
+              b'tc-project 1 # accepted header comment\nname = "case"\n'
+              b'include = "inc"\n')
+        header_comment_seed = header_comment_project / "seed.tc"
+        write(header_comment_seed, b"#program\nimport lib\n"
+                                   b"const BAD: int32 = div int32, 1, 0\n")
+        result = run(reducer, [str(header_comment_seed),
+                               f"--output={header_comment_import}", "--", vm, "{}"],
+                     header_comment_project)
+        check(result.returncode == 2,
+              "header comment with non-default include result alias exits 2")
+        check(header_comment_import.read_bytes() == header_comment_import_data,
+              "header comment include result alias preserves import bytes")
+
+        continuation_helper = root / "continuation_helper.tc"
+        continuation_data = b"#lib\npublic const K: int32 = 1\n"
+        write(continuation_helper, continuation_data)
+        continuation_seed = root / "continuation.tc"
+        write(continuation_seed, b"#program\nimport \\\ncontinuation_helper\n"
+                                  b"const BAD: int32 = div int32, 1, 0\n")
+        result = run(reducer, [str(continuation_seed),
+                               f"--output={continuation_helper}", "--", vm,
+                               "--static-only", "{}"], root)
+        check(result.returncode == 2,
+              "continued import output alias exits 2")
+        check(continuation_helper.read_bytes() == continuation_data,
+              "continued import alias rejection preserves helper")
+
+        symlink_root = root / "symlink-project"
+        write(symlink_root / "outside/a.tc",
+              b"#lib\nimport helper\npublic const K: int32 = helper.K\n")
+        symlink_helper = symlink_root / "outside/helper.tc"
+        symlink_helper_data = b"#lib\npublic const K: int32 = 7\n"
+        write(symlink_helper, symlink_helper_data)
+        (symlink_root / "d1").mkdir(parents=True)
+        (symlink_root / "d1/link.tc").symlink_to("../outside/a.tc")
+        write(symlink_root / "tc.project",
+              b'tc-project 1\nname = "symlink"\ninclude = "d1"\n')
+        symlink_seed = symlink_root / "seed.tc"
+        write(symlink_seed, b"#program\nimport link\n"
+                            b"const BAD: int32 = div int32, 1, 0\n")
+        result = run(reducer, [str(symlink_seed), f"--output={symlink_helper}",
+                               "--", vm, "--static-only", "{}"], symlink_root)
+        check(result.returncode == 2,
+              "symlink import referent output alias exits 2")
+        check(symlink_helper.read_bytes() == symlink_helper_data,
+              "symlink import alias rejection preserves referent helper")
+
+        hardlink_root = root / "hardlink-project"
+        write(hardlink_root / "tc.project",
+              b'tc-project 1\nname = "hardlink"\ninclude = "d1"\ninclude = "d2"\n')
+        module_data = b"#lib\nimport helper\npublic const K: int32 = helper.K\n"
+        write(hardlink_root / "d1/a.tc", module_data)
+        (hardlink_root / "d2").mkdir(parents=True)
+        os.link(hardlink_root / "d1/a.tc", hardlink_root / "d2/b.tc")
+        hardlink_helper = hardlink_root / "d2/helper.tc"
+        hardlink_helper_data = b"#lib\npublic const K: int32 = 2\n"
+        write(hardlink_helper, hardlink_helper_data)
+        write(hardlink_root / "d1/helper.tc",
+              b"#lib\npublic const K: int32 = 1\n")
+        hardlink_seed = hardlink_root / "seed.tc"
+        write(hardlink_seed, b"#program\nimport a\nimport b\n"
+                             b"const BAD: int32 = div int32, 1, 0\n")
+        result = run(reducer, [str(hardlink_seed), f"--output={hardlink_helper}",
+                               "--", vm, "--static-only", "{}"], hardlink_root)
+        check(result.returncode == 2,
+              "hardlink second-parent import output alias exits 2")
+        check(hardlink_helper.read_bytes() == hardlink_helper_data,
+              "hardlink second-parent alias rejection preserves helper")
+
+        for descriptor, option in ((1, "stdout"), (2, "stderr")):
+            report = root / f"stream-output-{option}.log"
+            sentinel = b"parent-stream-sentinel\n"
+            write(report, sentinel)
+            with report.open("r+b") as stream:
+                result = subprocess.run(
+                    [reducer, str(seed), "--", vm, "--static-only",
+                     f"--dump-ir={report}", "{}"], cwd=root,
+                    stdout=stream if descriptor == 1 else subprocess.PIPE,
+                    stderr=subprocess.PIPE if descriptor == 1 else stream,
+                    timeout=30, check=False)
+            check(result.returncode == 2,
+                  f"child output aliasing reducer fd{descriptor} exits 2")
+            check(report.read_bytes() == sentinel,
+                  f"child output alias preserves reducer fd{descriptor}")
+
+        temporary_name = root / ".tc-reduce-result-1.tmp"
+        result = run(reducer, [str(seed), f"--output={temporary_name}", "--",
+                               vm, "--static-only", "{}"], root)
+        check(result.returncode == 0 and temporary_name.exists(),
+              "result name may match the first delivery temporary name")
+        check(temporary_name.read_bytes() ==
+              b"#program\nconst BAD: int32 = div int32, 1, 0\n",
+              "temporary-name collision still publishes reduced content")
+        check(not list(root.glob(".tc-reduce-result-*.tmp")) or
+              list(root.glob(".tc-reduce-result-*.tmp")) == [temporary_name],
+              "delivery leaves no temporary file beside the result")
+
         inplace = root / "inplace.tc"
         write(inplace, original)
         result = run(reducer, [str(inplace), f"--output={inplace}", "--", vm,
@@ -127,6 +275,35 @@ def main() -> int:
         check(result.returncode == 0, "explicit in-place output is allowed")
         check(inplace.read_bytes() == b"#program\nconst BAD: int32 = div int32, 1, 0\n",
               "explicit in-place output replaces the source atomically")
+
+        case_source = root / "case.tc"
+        write(case_source, original)
+        case_output = root / "CASE.tc"
+        result = run(reducer, [str(case_source), f"--output={case_output}", "--",
+                               vm, "--static-only", "{}"], root)
+        check(result.returncode == 0, "case-equivalent in-place output follows filesystem semantics")
+        check(case_output.read_bytes() ==
+              b"#program\nconst BAD: int32 = div int32, 1, 0\n",
+              "case-equivalent output receives the reduced source")
+        if os.path.samefile(case_source, case_output):
+            check(case_source.read_bytes() == case_output.read_bytes(),
+                  "case-insensitive in-place output replaces the source")
+
+        if os.path.normcase("A") == "A":
+            exact_source = root / "case-exact.tc"
+            exact_output = root / "CASE-EXACT.tc"
+            write(exact_source, original)
+            try:
+                os.link(exact_source, exact_output)
+            except FileExistsError:
+                pass
+            else:
+                result = run(reducer, [str(exact_source), f"--output={exact_output}",
+                                       "--", vm, "--static-only", "{}"], root)
+                check(result.returncode == 2,
+                      "case-sensitive hardlink with a different name is not in-place output")
+                check(exact_source.read_bytes() == original,
+                      "case-sensitive hardlink rejection preserves the source")
 
         collision = root / "collision"
         write(collision / "tc_reduce_1.tc", b"#lib\n")
@@ -168,7 +345,14 @@ def main() -> int:
 
         result = run(reducer, [str(seed), f"--output={output}", "--", vm,
                                "--static-only", "--stats-out={}".format(output), "{}"], root)
-        check(result.returncode == 2, "child output aliasing result exits 2")
+        check(result.returncode == 2, "seed child stats output aliasing result exits 2")
+        check(output.read_bytes() == b"#program\nconst BAD: int32 = div int32, 1, 0\n",
+              "seed child stats output rejection preserves result")
+        result = run(reducer, [str(seed), f"--output={output}", "--", vm,
+                               "--static-only", "--dump-ir={}".format(output), "{}"], root)
+        check(result.returncode == 2, "seed child dump output aliasing result exits 2")
+        check(output.read_bytes() == b"#program\nconst BAD: int32 = div int32, 1, 0\n",
+              "seed child dump output rejection preserves result")
         result = run(reducer, [str(seed), "--", vm, "--static-only",
                                "--dump-ir={}".format(seed), "{}"], root)
         check(result.returncode == 2, "child output aliasing source exits 2")
@@ -188,6 +372,13 @@ def main() -> int:
         result = run(reducer, [str(seed), f"--output={fifo}", "--", vm,
                                "--static-only", "{}"], root)
         check(result.returncode == 2, "FIFO result is rejected without blocking")
+
+        result_loop = root / "result-loop"
+        result_loop.symlink_to(result_loop.name)
+        result = run(reducer, [str(seed), f"--output={result_loop}", "--", vm,
+                               "--static-only", "{}"], root)
+        check(result.returncode == 2, "result symlink loop is a usage error")
+        check(result_loop.is_symlink(), "result symlink loop is preserved")
 
         result = run(reducer, [str(clean), "--", aot, "--profile=w32", "{}"], root)
         check(result.returncode == 70 and result.stdout == b"",
@@ -225,6 +416,55 @@ def main() -> int:
         os.mkfifo(stdin_fifo)
         result = run(reducer, [str(stdin_seed), f"--stdin={stdin_fifo}", "--", vm, "{}"], root)
         check(result.returncode == 70, "non-regular stdin exits 70 without blocking")
+
+        candidate_probe = root / "candidate-partial.tc"
+        candidate_script = r'''
+import errno
+import importlib.machinery
+import importlib.util
+import os
+import resource
+import signal
+import sys
+loader = importlib.machinery.SourceFileLoader("tc_reduce_probe", sys.argv[1])
+spec = importlib.util.spec_from_loader(loader.name, loader)
+module = importlib.util.module_from_spec(spec)
+loader.exec_module(module)
+target = sys.argv[2]
+mode = sys.argv[3]
+reducer = module.Reducer(target, None, None, None, "tc-vm", [])
+if mode == "write":
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (10, 10))
+else:
+    def fail_chmod(fd, permissions):
+        if mode == "replace":
+            os.unlink(target)
+            with open(target, "wb") as stream:
+                stream.write(b"replacement-sentinel")
+        raise OSError(errno.EIO, "injected candidate failure")
+    module.os.fchmod = fail_chmod
+try:
+    reducer.create_candidate(target, b"x" * 208)
+except module.ReduceFailure as exc:
+    sys.exit(0 if exc.code == 70 and reducer.cleanup_ok else 1)
+sys.exit(1)
+'''
+        for mode in ("write", "chmod", "replace"):
+            candidate_probe.unlink(missing_ok=True)
+            result = subprocess.run([sys.executable, "-c", candidate_script,
+                                     reducer, str(candidate_probe), mode], cwd=root,
+                                    capture_output=True, timeout=30, check=False)
+            check(result.returncode == 0,
+                  f"candidate {mode} failure is handled cleanly: "
+                  f"{result.returncode} {result.stderr!r}")
+            if mode == "replace":
+                check(candidate_probe.is_file() and
+                      candidate_probe.read_bytes() == b"replacement-sentinel",
+                      "candidate cleanup does not unlink a replacement inode")
+            else:
+                check(not candidate_probe.exists(),
+                      f"candidate {mode} failure removes the partial file")
 
         read_fd, write_fd = os.pipe()
         os.close(read_fd)

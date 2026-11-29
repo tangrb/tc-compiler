@@ -243,9 +243,9 @@ static TcImplError open_directory(const char *path, int *out_fd) {
         fd = tc_fd_openat(current, component, flags);
         if (fd < 0) {
             int error_number = errno;
-            if (error_number == ENOENT || error_number == ENOTDIR ||
-                error_number == ELOOP || error_number == ENAMETOOLONG ||
-                error_number == EINVAL) {
+            if ((error_number == ENOTDIR && *next == '\0') ||
+                (error_number == ELOOP && *next == '\0') ||
+                error_number == ENAMETOOLONG || error_number == EINVAL) {
                 result = TC_IMPL_USAGE;
             } else {
                 result = journal_error(error_number);

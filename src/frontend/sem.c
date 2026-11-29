@@ -4424,15 +4424,15 @@ static TcAnalysis *analyze_impl(const char *root_path,
         *out_impl = graph->impl;
         return an;
     }
+    if (graph->root_not_program) {
+        *out_status = TC_ANALYSIS_ROOT_NOT_PROGRAM;
+        *out_impl = TC_IMPL_USAGE;
+        return an;
+    }
     if (graph->has_lexsyn) {
         set_lexsyn_diag(an, &graph->lexsyn);
         *out_status = TC_ANALYSIS_DIAGNOSTIC;
         *out_diag = an->result_diag;
-        return an;
-    }
-    if (graph->root_not_program) {
-        *out_status = TC_ANALYSIS_ROOT_NOT_PROGRAM;
-        *out_impl = TC_IMPL_USAGE;
         return an;
     }
     an->nmodules = graph->nmodules;

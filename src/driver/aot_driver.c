@@ -22,6 +22,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+
 #include "base/fd.h"
 #include "backend/aarch64/emit.h"
 #include "backend/arm32/emit.h"
@@ -154,21 +158,109 @@ static int report_unavailable(const char *detail) {
 }
 
 
-static int run_tool(char *const argv[]) {
+static int run_tool(char *const argv[], const char *const *private_paths,
+                    const int *inherited_fds, size_t inherited_count,
+                    int input_fd, int output_fd) {
     pid_t pid;
     int status = 0;
+    int descriptors[2];
+    char captured[65537];
+    size_t captured_size = 0u;
+    size_t truncated = 0u;
+    if (pipe(descriptors) != 0) {
+        return -1;
+    }
+    descriptors[0] = tc_fd_relocate(descriptors[0]);
+    if (descriptors[0] < 0) {
+        close(descriptors[1]);
+        return -1;
+    }
+    descriptors[1] = tc_fd_relocate(descriptors[1]);
+    if (descriptors[1] < 0) {
+        close(descriptors[0]);
+        return -1;
+    }
     pid = fork();
     if (pid < 0) {
+        int error_number = errno;
+        close(descriptors[0]);
+        close(descriptors[1]);
+        errno = error_number;
         return -1;
     }
     if (pid == 0) {
+        close(descriptors[0]);
+        if (dup2(descriptors[1], STDERR_FILENO) < 0) {
+            _exit(127);
+        }
+        close(descriptors[1]);
+        if ((input_fd >= 0 && dup2(input_fd, STDIN_FILENO) < 0) ||
+            (output_fd >= 0 && dup2(output_fd, STDOUT_FILENO) < 0)) {
+            _exit(127);
+        }
+        {
+            size_t i;
+            for (i = 0u; i < inherited_count; ++i) {
+                int flags = fcntl(inherited_fds[i], F_GETFD);
+                if (flags < 0 ||
+                    fcntl(inherited_fds[i], F_SETFD, flags & ~FD_CLOEXEC) < 0) {
+                    _exit(127);
+                }
+            }
+        }
         execvp(argv[0], argv);
+        static const char message[] = "tc-aot: cannot execute external tool\n";
+        (void)write(STDERR_FILENO, message, sizeof(message) - 1u);
         _exit(127);
     }
+    close(descriptors[1]);
+    for (;;) {
+        ssize_t count = read(descriptors[0], captured + captured_size,
+                             sizeof(captured) - 1u - captured_size);
+        if (count > 0) {
+            captured_size += (size_t)count;
+            if (captured_size == sizeof(captured) - 1u) {
+                char discard[4096];
+                do {
+                    count = read(descriptors[0], discard, sizeof(discard));
+                } while (count > 0 || (count < 0 && errno == EINTR));
+                truncated = 1u;
+                break;
+            }
+        } else if (count == 0) {
+            break;
+        } else if (errno != EINTR) {
+            break;
+        }
+    }
+    close(descriptors[0]);
     while (waitpid(pid, &status, 0) < 0) {
         if (errno != EINTR) {
             return -1;
         }
+    }
+    captured[captured_size] = '\0';
+    if (private_paths != NULL) {
+        size_t i;
+        for (i = 0u; private_paths[i] != NULL; i++) {
+            size_t length = strlen(private_paths[i]);
+            char *match;
+            while (length >= sizeof("<temporary>") - 1u &&
+                   (match = strstr(captured, private_paths[i])) != NULL) {
+                size_t suffix = strlen(match + length);
+                memmove(match + sizeof("<temporary>") - 1u,
+                        match + length, suffix + 1u);
+                memcpy(match, "<temporary>", sizeof("<temporary>") - 1u);
+                captured_size -= length - (sizeof("<temporary>") - 1u);
+            }
+        }
+    }
+    if ((captured_size != 0u &&
+         tc_cli_write(stderr, "%s", captured) != 0) ||
+        (truncated &&
+         tc_cli_write(stderr, "tc-aot: external tool stderr truncated\n") != 0) ||
+        tc_cli_flush(stderr) != 0) {
+        return -1;
     }
     if (WIFEXITED(status)) {
         return WEXITSTATUS(status);
@@ -185,6 +277,9 @@ static TcImplError open_error(void) {
 }
 
 static TcImplError resolve_output_path(const char *path, char **out);
+static TcImplError prepare_output_resources(const TcCliOptions *options,
+                                            TcAotOutputs *outputs);
+static TcImplError open_aot_resource(const char *path, int *fd);
 
 
 static TcImplError input_matches(const char *path, const struct stat *identity,
@@ -223,6 +318,25 @@ static TcImplError input_matches(const char *path, const struct stat *identity,
 
 static TcImplError discard_output(TcAotOutput *output) {
     TcImplError impl = TC_IMPL_OK;
+    if (output->staging_fd >= 0) {
+        if (close(output->staging_fd) != 0) {
+            impl = open_error();
+        }
+        output->staging_fd = -1;
+    }
+    if (output->staging_path != NULL) {
+        struct stat st;
+        if (lstat(output->staging_path, &st) == 0) {
+            if (!same_identity(&st, &output->staging_identity) ||
+                unlink(output->staging_path) != 0) {
+                impl = TC_IMPL_IO;
+            }
+        } else if (errno != ENOENT) {
+            impl = TC_IMPL_IO;
+        }
+        free(output->staging_path);
+        output->staging_path = NULL;
+    }
     if (output->fd >= 0) {
         if (close(output->fd) != 0) {
             impl = open_error();
@@ -353,12 +467,10 @@ static void input_queue_destroy(TcInputQueue *queue) {
     memset(queue, 0, sizeof(*queue));
 }
 
-static int input_queue_seen(const TcInputQueue *queue,
-                            const struct stat *identity) {
+static int input_queue_seen(const TcInputQueue *queue, const char *canonical) {
     size_t i;
-    struct stat st;
     for (i = 0u; i < queue->count; i++) {
-        if (stat(queue->paths[i], &st) == 0 && same_identity(&st, identity)) {
+        if (strcmp(queue->paths[i], canonical) == 0) {
             return 1;
         }
     }
@@ -381,12 +493,13 @@ static TcImplError input_queue_add(TcInputQueue *queue, const char *path) {
     if (!S_ISREG(st.st_mode)) {
         return TC_IMPL_OK;
     }
-    if (input_queue_seen(queue, &st)) {
-        return TC_IMPL_OK;
-    }
     impl = tc_path_resolve(path, 0, &canonical, NULL);
     if (impl != TC_IMPL_OK) {
         return impl;
+    }
+    if (input_queue_seen(queue, canonical)) {
+        free(canonical);
+        return TC_IMPL_OK;
     }
     if (queue->count == queue->capacity) {
         capacity = queue->capacity == 0u ? 8u : queue->capacity * 2u;
@@ -639,6 +752,33 @@ static TcImplError check_output_identity(const TcAotStdio *stdio,
     return TC_IMPL_OK;
 }
 
+static int stdout_alias_path(const char *path) {
+    return strcmp(path, "/dev/stdout") == 0 || strcmp(path, "/dev/fd/1") == 0;
+}
+
+/* Descriptor aliases can report synthetic stat identities on macOS. */
+static TcImplError stdout_alias_identity(const TcAotStdio *stdio,
+                                         const char *path, struct stat *identity,
+                                         int *matches) {
+    int fd;
+    *matches = 0;
+    if (!stdio->descriptors[1].open) {
+        return TC_IMPL_OK;
+    }
+    fd = tc_fd_open(path, O_WRONLY | O_NONBLOCK | O_CLOEXEC, 0);
+    if (fd < 0) {
+        return open_error();
+    }
+    if (fstat(fd, identity) != 0) {
+        TcImplError impl = open_error();
+        close(fd);
+        return impl;
+    }
+    close(fd);
+    *matches = same_identity(identity, &stdio->descriptors[1].identity);
+    return TC_IMPL_OK;
+}
+
 static TcImplError resolve_output_path(const char *path, char **out) {
     char *absolute = NULL;
     char *target = NULL;
@@ -651,12 +791,35 @@ static TcImplError resolve_output_path(const char *path, char **out) {
     if (impl != TC_IMPL_OK) {
         return impl;
     }
+    if (stdout_alias_path(absolute)) {
+        *out = absolute;
+        return TC_IMPL_OK;
+    }
     {
         struct stat target_stat;
-        /* Descriptor aliases are not ordinary symlink chains. */
-        if (stat(absolute, &target_stat) == 0 &&
-            !S_ISREG(target_stat.st_mode)) {
-            *out = absolute;
+        struct stat resolved_stat;
+        if (stat(absolute, &target_stat) == 0) {
+            if (!S_ISREG(target_stat.st_mode)) {
+                *out = absolute;
+                return TC_IMPL_OK;
+            }
+            resolved = realpath(absolute, NULL);
+            if (resolved == NULL) {
+                free(absolute);
+                return errno == ENOMEM ? TC_IMPL_OOM
+                       : errno == ELOOP ? TC_IMPL_USAGE : TC_IMPL_IO;
+            }
+            if (stat(resolved, &resolved_stat) != 0) {
+                free(resolved);
+                free(absolute);
+                return TC_IMPL_IO;
+            }
+            if (!same_identity(&target_stat, &resolved_stat)) {
+                free(resolved);
+                free(absolute);
+                return TC_IMPL_IO;
+            }
+            *out = resolved;
             return TC_IMPL_OK;
         }
     }
@@ -761,6 +924,90 @@ static int open_output_fd(const char *path, int flags, int created,
     return output->fd;
 }
 
+FILE *tc_aot_output_stage(TcAotOutput *output, int executable) {
+    struct stat current;
+    char *temporary;
+    size_t length;
+    int fd;
+    mode_t mode;
+    if (output == NULL || output->path == NULL || output->streaming ||
+        output->staging_fd >= 0 || output->fd < 0 ||
+        fstat(output->fd, &current) != 0 ||
+        !same_identity(&current, &output->identity) || !S_ISREG(current.st_mode)) {
+        return NULL;
+    }
+    length = strlen(output->path);
+    if (length > SIZE_MAX - sizeof(".tc-tmp-XXXXXX")) {
+        return NULL;
+    }
+    temporary = (char *)malloc(length + sizeof(".tc-tmp-XXXXXX"));
+    if (temporary == NULL) {
+        return NULL;
+    }
+    memcpy(temporary, output->path, length);
+    memcpy(temporary + length, ".tc-tmp-XXXXXX", sizeof(".tc-tmp-XXXXXX"));
+    fd = tc_fd_relocate(mkstemp(temporary));
+    if (fd < 0) {
+        free(temporary);
+        return NULL;
+    }
+    mode = executable ? (mode_t)((current.st_mode & 0777) | 0111)
+                      : (mode_t)(current.st_mode & 0777);
+    if (fchmod(fd, mode) != 0) {
+        int error_number = errno;
+        close(fd);
+        unlink(temporary);
+        free(temporary);
+        errno = error_number;
+        return NULL;
+    }
+    if (fstat(fd, &output->staging_identity) != 0) {
+        int error_number = errno;
+        close(fd);
+        unlink(temporary);
+        free(temporary);
+        errno = error_number;
+        return NULL;
+    }
+    output->staging_fd = fd;
+    output->staging_path = temporary;
+    return fdopen(fd, "wb");
+}
+
+TcImplError tc_aot_output_commit(TcAotOutput *output) {
+    struct stat staged;
+    struct stat target;
+    struct stat current_staging;
+    struct stat reserved;
+    if (output == NULL || output->staging_path == NULL || output->fd < 0 ||
+        lstat(output->staging_path, &staged) != 0 ||
+        !S_ISREG(staged.st_mode) ||
+        !same_identity(&staged, &output->staging_identity)) {
+        return TC_IMPL_IO;
+    }
+    if (fstat(output->fd, &reserved) != 0 ||
+        !same_identity(&reserved, &output->identity) ||
+        lstat(output->staging_path, &current_staging) != 0 ||
+        !same_identity(&current_staging, &staged) ||
+        lstat(output->path, &target) != 0 ||
+        !same_identity(&target, &output->identity)) {
+        return TC_IMPL_IO;
+    }
+    if (close(output->fd) != 0) {
+        output->fd = -1;
+        return TC_IMPL_IO;
+    }
+    output->fd = -1;
+    if (rename(output->staging_path, output->path) != 0) {
+        return TC_IMPL_IO;
+    }
+    free(output->staging_path);
+    output->staging_path = NULL;
+    output->created = 0;
+    output->streaming = 0;
+    return TC_IMPL_OK;
+}
+
 static TcImplError preflight_one_output(const TcAotStdio *stdio,
                                         const TcAnalysis *analysis,
                                         TcAnalysisStatus analysis_status,
@@ -779,6 +1026,8 @@ static TcImplError preflight_one_output(const TcAotStdio *stdio,
     TcImplError impl;
     /* Prescan owns output->path. */
     output->fd = -1;
+    output->staging_fd = -1;
+    output->streaming = 0;
     output->created = 0;
     memset(&output->identity, 0, sizeof(output->identity));
     if (analysis_status != TC_ANALYSIS_OK && stdio->descriptors[2].open) {
@@ -804,7 +1053,19 @@ static TcImplError preflight_one_output(const TcAotStdio *stdio,
             return impl;
         }
     }
-    exists = stat(output->path, &path_stat) == 0;
+    if (allow_stdout && stdout_alias_path(output->path)) {
+        int matches;
+        impl = stdout_alias_identity(stdio, output->path, &path_stat, &matches);
+        if (impl != TC_IMPL_OK) {
+            return impl;
+        }
+        if (!matches) {
+            return TC_IMPL_USAGE;
+        }
+        exists = 1;
+    } else {
+        exists = stat(output->path, &path_stat) == 0;
+    }
     if (!exists) {
         if (errno == ELOOP) {
             return TC_IMPL_USAGE;
@@ -815,20 +1076,29 @@ static TcImplError preflight_one_output(const TcAotStdio *stdio,
         if (!create_output) {
             return TC_IMPL_OK;
         }
+    } else if (allow_stdout && stdio->descriptors[1].open &&
+               !S_ISDIR(path_stat.st_mode) && !S_ISSOCK(path_stat.st_mode) &&
+               same_identity(&path_stat, &stdio->descriptors[1].identity)) {
+        output->fd = fcntl(STDOUT_FILENO, F_DUPFD_CLOEXEC,
+                           STDERR_FILENO + 1);
+        if (output->fd < 0) {
+            return TC_IMPL_IO;
+        }
+        if (fstat(output->fd, &opened) != 0) {
+            TcImplError cleanup = discard_output(output);
+            return cleanup != TC_IMPL_OK ? cleanup : TC_IMPL_IO;
+        }
+        output->identity = opened;
+        output->streaming = 1;
+        stdout_alias = 1;
     } else if (!S_ISREG(path_stat.st_mode)) {
         if (S_ISDIR(path_stat.st_mode) || S_ISSOCK(path_stat.st_mode) ||
             !allow_stdout || !stdio->descriptors[1].open) {
             return TC_IMPL_USAGE;
         }
-        if (same_identity(&path_stat, &stdio->descriptors[1].identity)) {
-            output->fd = fcntl(STDOUT_FILENO, F_DUPFD_CLOEXEC,
-                               STDERR_FILENO + 1);
-            if (output->fd < 0) {
-                return TC_IMPL_IO;
-            }
-        } else if (open_output_fd(output->path,
-                                  O_WRONLY | O_NONBLOCK | O_CLOEXEC, 0,
-                                  output) < 0) {
+        if (open_output_fd(output->path,
+                           O_WRONLY | O_NONBLOCK | O_CLOEXEC, 0,
+                           output) < 0) {
             return errno == ENXIO ? TC_IMPL_USAGE : open_error();
         }
         if (fstat(output->fd, &opened) != 0) {
@@ -840,6 +1110,7 @@ static TcImplError preflight_one_output(const TcAotStdio *stdio,
             return cleanup != TC_IMPL_OK ? cleanup : TC_IMPL_USAGE;
         }
         output->identity = opened;
+        output->streaming = 1;
         stdout_alias = 1;
     }
     if (!stdout_alias) {
@@ -943,6 +1214,7 @@ TcImplError tc_aot_driver_guard(const TcAotStdio *stdio,
         TcImplError impl;
         TcImplError cleanup;
         output.fd = -1;
+        output.staging_fd = -1;
         impl = check_stdio(stdio, analysis, extra_inputs, nextra_inputs, 0);
         if (impl == TC_IMPL_OK) {
             impl = preflight_one_output(
@@ -963,6 +1235,11 @@ void tc_aot_outputs_init(TcAotOutputs *outputs) {
     memset(outputs, 0, sizeof(*outputs));
     for (i = 0u; i < TC_AOT_OUTPUT_COUNT; i++) {
         outputs->output[i].fd = -1;
+        outputs->output[i].staging_fd = -1;
+    }
+    for (i = 0u; i < sizeof(outputs->resource_fd) /
+                      sizeof(outputs->resource_fd[0]); i++) {
+        outputs->resource_fd[i] = -1;
     }
 }
 
@@ -977,6 +1254,19 @@ TcImplError tc_aot_outputs_discard(TcAotOutputs *outputs) {
         if (first == TC_IMPL_OK && impl != TC_IMPL_OK) {
             first = impl;
         }
+    }
+    for (i = 0u; i < outputs->resource_count; i++) {
+        free(outputs->resources[i]);
+        outputs->resources[i] = NULL;
+    }
+    outputs->resource_count = 0u;
+    for (i = 0u; i < sizeof(outputs->resource_fd) /
+                      sizeof(outputs->resource_fd[0]); i++) {
+        if (outputs->resource_fd[i] >= 0 && close(outputs->resource_fd[i]) != 0 &&
+            first == TC_IMPL_OK) {
+            first = open_error();
+        }
+        outputs->resource_fd[i] = -1;
     }
     return first;
 }
@@ -999,7 +1289,10 @@ TcImplError tc_aot_outputs_release_observations(TcAotOutputs *outputs) {
         return TC_IMPL_OK;
     }
     for (i = TC_AOT_OUTPUT_DUMP; i <= TC_AOT_OUTPUT_GDB_ELF; i++) {
-        TcImplError current = release_output(&outputs->output[i]);
+        TcAotOutput *output = &outputs->output[i];
+        TcImplError current =
+            output->staging_path != NULL ? discard_output(output)
+                                         : release_output(output);
         if (impl == TC_IMPL_OK && current != TC_IMPL_OK) {
             impl = current;
         }
@@ -1033,6 +1326,26 @@ TcImplError tc_aot_outputs_verify(const TcAotStdio *stdio,
     if (impl != TC_IMPL_OK) {
         return impl;
     }
+    for (i = 0u; i < outputs->resource_count; i++) {
+        size_t descriptor;
+        for (descriptor = 0u; descriptor < 3u; descriptor++) {
+            int matches;
+            if (!stdio->descriptors[descriptor].open) {
+                continue;
+            }
+            if (outputs->resource_fd[i] >= 0 &&
+                same_identity(&outputs->resource_identity[i],
+                              &stdio->descriptors[descriptor].identity)) {
+                return TC_IMPL_USAGE;
+            }
+            impl = input_matches(outputs->resources[i],
+                                 &stdio->descriptors[descriptor].identity,
+                                 NULL, &matches);
+            if (impl != TC_IMPL_OK || matches) {
+                return impl != TC_IMPL_OK ? impl : TC_IMPL_USAGE;
+            }
+        }
+    }
     for (i = 0u; i < TC_AOT_OUTPUT_COUNT; i++) {
         const TcAotOutput *output = &outputs->output[i];
         struct stat current;
@@ -1052,6 +1365,15 @@ TcImplError tc_aot_outputs_verify(const TcAotStdio *stdio,
                                      &output->identity, output->path);
         if (impl != TC_IMPL_OK) {
             return impl;
+        }
+        for (j = 0u; j < outputs->resource_count; j++) {
+            int matches = strcmp(outputs->resources[j], output->path) == 0 ||
+                          (outputs->resource_fd[j] >= 0 &&
+                           same_identity(&outputs->resource_identity[j],
+                                         &output->identity));
+            if (matches) {
+                return TC_IMPL_USAGE;
+            }
         }
         for (j = 0u; j < i; j++) {
             if (outputs_alias(output, &outputs->output[j])) {
@@ -1087,7 +1409,19 @@ static TcImplError prescan_output_targets(const TcAotStdio *stdio,
         if (impl != TC_IMPL_OK) {
             return impl;
         }
-        exists = stat(output->path, &st) == 0;
+        if (i == TC_AOT_OUTPUT_RESULT && stdout_alias_path(output->path)) {
+            int matches;
+            impl = stdout_alias_identity(stdio, output->path, &st, &matches);
+            if (impl != TC_IMPL_OK) {
+                return impl;
+            }
+            if (!matches) {
+                return TC_IMPL_USAGE;
+            }
+            exists = 1;
+        } else {
+            exists = stat(output->path, &st) == 0;
+        }
         if (!exists) {
             if (errno != ENOENT && errno != ENOTDIR) {
                 return errno == ELOOP ? TC_IMPL_USAGE : open_error();
@@ -1111,6 +1445,14 @@ static TcImplError prescan_output_targets(const TcAotStdio *stdio,
                                      &output->identity, output->path);
         if (impl != TC_IMPL_OK) {
             return impl;
+        }
+        for (j = 0u; j < outputs->resource_count; j++) {
+            int matches = strcmp(outputs->resources[j], output->path) == 0 ||
+                          (outputs->resource_fd[j] >= 0 && exists &&
+                           same_identity(&outputs->resource_identity[j], &st));
+            if (matches) {
+                return TC_IMPL_USAGE;
+            }
         }
         for (j = 0u; j < i; j++) {
             const TcAotOutput *prior = &outputs->output[j];
@@ -1152,19 +1494,30 @@ TcImplError tc_aot_outputs_preflight(const TcAotStdio *stdio,
         return TC_IMPL_INTERNAL;
     }
     tc_aot_outputs_init(outputs);
+    if (aot && create_result && options->emit_kind != NULL &&
+        (strcmp(options->emit_kind, "elf") == 0 ||
+         strcmp(options->emit_kind, "flat") == 0)) {
+        impl = prepare_output_resources(options, outputs);
+        if (impl != TC_IMPL_OK) {
+            TcImplError cleanup = tc_aot_outputs_discard(outputs);
+            return cleanup != TC_IMPL_OK ? cleanup : impl;
+        }
+    }
     impl = check_stdio(stdio, analysis, extra_inputs, nextra_inputs,
                        !aot || (create_result &&
                                 (options->output == NULL ||
                                  options->output[0] == '\0')));
     if (impl != TC_IMPL_OK) {
-        return impl;
+        TcImplError cleanup = tc_aot_outputs_discard(outputs);
+        return cleanup != TC_IMPL_OK ? cleanup : impl;
     }
     if (analysis_status != TC_ANALYSIS_OK && stdio->descriptors[2].open) {
         impl = check_potential_inputs(&stdio->descriptors[2].identity, NULL,
                                       analysis, source, include_roots,
                                       ninclude_roots);
         if (impl != TC_IMPL_OK) {
-            return impl;
+            TcImplError cleanup = tc_aot_outputs_discard(outputs);
+            return cleanup != TC_IMPL_OK ? cleanup : impl;
         }
     }
     if (options->dump_ir_seen) {
@@ -1229,94 +1582,198 @@ TcImplError tc_aot_outputs_preflight(const TcAotStdio *stdio,
     return TC_IMPL_OK;
 }
 
-static int copy_file_to_output(const char *source_path, TcAotOutput *output,
+static int copy_file_to_output(int input_fd, TcAotOutput *output,
                                int executable) {
-    int input_fd = tc_fd_open(source_path, O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);
-    FILE *input_file = input_fd < 0 ? NULL : fdopen(input_fd, "rb");
+    FILE *input_file = fdopen(input_fd, "rb");
     FILE *output_file;
     char buffer[8192];
     size_t bytes_read;
     struct stat current;
+    int staged = output->path != NULL && !output->streaming;
     if (input_file == NULL) {
-        if (input_fd >= 0) {
-            close(input_fd);
+        close(input_fd);
+        return -1;
+    }
+    if (fstat(input_fd, &current) != 0 || !S_ISREG(current.st_mode) ||
+        lseek(input_fd, 0, SEEK_SET) < 0) {
+        fclose(input_file);
+        return -1;
+    }
+    if (staged) {
+        output_file = tc_aot_output_stage(output, executable);
+        if (output_file == NULL) {
+            fclose(input_file);
+            return -1;
         }
-        return -1;
+    } else {
+        if (output->path != NULL) {
+            if (output->fd < 0 || fstat(output->fd, &current) != 0 ||
+                !same_identity(&current, &output->identity)) {
+                fclose(input_file);
+                return -1;
+            }
+        }
+        output_file = output->path == NULL ? stdout : fdopen(output->fd, "wb");
+        if (output_file == NULL) {
+            fclose(input_file);
+            return -1;
+        }
+        if (output->path != NULL) {
+            output->fd = -1;
+        }
     }
-    if (fstat(output->fd, &current) != 0 ||
-        !same_identity(&current, &output->identity) ||
-        (S_ISREG(current.st_mode) &&
-         (ftruncate(output->fd, 0) != 0 || lseek(output->fd, 0, SEEK_SET) < 0)) ||
-        (executable && S_ISREG(current.st_mode) &&
-         fchmod(output->fd, 0755) != 0)) {
-        fclose(input_file);
-        return -1;
-    }
-    output_file = fdopen(output->fd, "wb");
-    if (output_file == NULL) {
-        fclose(input_file);
-        return -1;
-    }
-    output->fd = -1;
     while ((bytes_read = fread(buffer, 1, sizeof(buffer), input_file)) != 0) {
         if (fwrite(buffer, 1, bytes_read, output_file) != bytes_read) {
             fclose(input_file);
             fclose(output_file);
+            if (staged) {
+                output->staging_fd = -1;
+            }
             return -1;
         }
     }
     if (ferror(input_file)) {
         fclose(input_file);
         fclose(output_file);
+        if (staged) {
+            output->staging_fd = -1;
+        }
         return -1;
     }
     fclose(input_file);
-    return fclose(output_file) == 0 ? 0 : -1;
+    if (staged && (fflush(output_file) != 0 || fsync(fileno(output_file)) != 0)) {
+        fclose(output_file);
+        output->staging_fd = -1;
+        return -1;
+    }
+    if (fclose(output_file) != 0) {
+        if (staged) {
+            output->staging_fd = -1;
+        }
+        return -1;
+    }
+    if (staged) {
+        output->staging_fd = -1;
+    }
+    return staged ? tc_aot_output_commit(output) == TC_IMPL_OK ? 0 : -1 : 0;
 }
 
-static int make_temp(char *path, size_t path_capacity, const char *suffix) {
-    const char *temporary_directory = getenv("TMPDIR");
+typedef struct {
+    int fd;
+    char path[512];
+    char raw_directory[512];
+    char *resolved;
+    struct stat identity;
+} TcAotTemp;
+
+static int make_temp(TcAotTemp *temporary, const char *directory,
+                     const char *suffix) {
+    const char *temporary_directory = directory;
     int file_descriptor;
+    temporary->fd = -1;
+    temporary->path[0] = '\0';
+    temporary->raw_directory[0] = '\0';
+    temporary->resolved = NULL;
+    if (temporary_directory == NULL || temporary_directory[0] == '\0') {
+        temporary_directory = getenv("TMPDIR");
+    }
     if (temporary_directory == NULL || temporary_directory[0] == '\0') {
         temporary_directory = "/tmp";
     }
-    if (snprintf(path, path_capacity, "%s/tc-aot-XXXXXX%s",
-                 temporary_directory, suffix) >= (int)path_capacity) {
+    if (snprintf(temporary->path, sizeof(temporary->path), "%s/tc-aot-XXXXXX%s",
+                 temporary_directory, suffix) >= (int)sizeof(temporary->path)) {
         return -1;
     }
-    file_descriptor = tc_fd_relocate(mkstemps(path, (int)strlen(suffix)));
+    file_descriptor = tc_fd_relocate(mkstemps(temporary->path, (int)strlen(suffix)));
     if (file_descriptor < 0) {
         return -1;
     }
-    close(file_descriptor);
+    if (fcntl(file_descriptor, F_SETFD, FD_CLOEXEC) < 0 ||
+        fstat(file_descriptor, &temporary->identity) != 0) {
+        int error_number = errno;
+        close(file_descriptor);
+        unlink(temporary->path);
+        errno = error_number;
+        return -1;
+    }
+    temporary->resolved = realpath(temporary->path, NULL);
+    if (temporary->resolved == NULL) {
+        int error_number = errno;
+        close(file_descriptor);
+        unlink(temporary->path);
+        errno = error_number;
+        return -1;
+    }
+    temporary->fd = file_descriptor;
     return 0;
+}
+
+static TcImplError unlink_temp(TcAotTemp *temporary, int keep) {
+    struct stat current;
+    if (keep || temporary->path[0] == '\0') {
+        return TC_IMPL_OK;
+    }
+    if (lstat(temporary->path, &current) != 0) {
+        return errno == ENOENT ? TC_IMPL_OK : open_error();
+    }
+    if (!same_identity(&current, &temporary->identity)) {
+        temporary->path[0] = '\0';
+        return TC_IMPL_OK;
+    }
+    if (unlink(temporary->path) != 0) {
+        return TC_IMPL_IO;
+    }
+    temporary->path[0] = '\0';
+    return TC_IMPL_OK;
+}
+
+static TcImplError cleanup_temp(TcAotTemp *temporary, int keep) {
+    TcImplError impl = TC_IMPL_OK;
+    if (temporary->fd >= 0) {
+        if (close(temporary->fd) != 0) {
+            impl = open_error();
+        }
+        temporary->fd = -1;
+    }
+    {
+        TcImplError removed = unlink_temp(temporary, keep);
+        if (impl == TC_IMPL_OK) {
+            impl = removed;
+        }
+    }
+    temporary->path[0] = '\0';
+    free(temporary->resolved);
+    temporary->resolved = NULL;
+    return impl;
 }
 
 static int emit_assembly_to(const TcIR *ir,
                             const TcPlatformProfile *profile,
                             const TcTargetInstance *instance,
                             const TcLineMap *linemap,
-                            const char *path, char *error_message,
+                            int output_fd, char *error_message,
                             size_t error_capacity, int *is_unsupported,
                             TcTargetStats *target_stats) {
     FILE *output_file;
-    int output_fd = -1;
     int unsupported = 0;
+    const char *io_detail = output_fd >= 0
+                                ? "temporary assembly file"
+                                : "cannot write assembly to stdout";
     int io_error = 0;
     int oom_error = 0;
     int ok = 0;
     *is_unsupported = 0;
-    if (path != NULL) {
-        output_fd = tc_fd_open(path, O_WRONLY | O_TRUNC | O_CLOEXEC, 0);
-        output_file = output_fd < 0 ? NULL : fdopen(output_fd, "wb");
-        if (output_file == NULL && output_fd >= 0) {
-            close(output_fd);
+    if (output_fd >= 0) {
+        int duplicated = tc_fd_relocate(dup(output_fd));
+        output_file = duplicated < 0 ? NULL : fdopen(duplicated, "wb");
+        if (output_file == NULL && duplicated >= 0) {
+            close(duplicated);
         }
     } else {
         output_file = stdout;
     }
     if (output_file == NULL) {
-        return report(TC_IMPL_IO, path);
+        return report(TC_IMPL_IO, io_detail);
     }
     if (instance->is_arm32) {
         TcArm32EmitStatus status =
@@ -1344,7 +1801,7 @@ static int emit_assembly_to(const TcIR *ir,
         ok = status == TC_AARCH64_EMIT_OK;
     }
     if (output_file != stdout && fclose(output_file) != 0) {
-        return report(TC_IMPL_IO, path);
+        return report(TC_IMPL_IO, io_detail);
     }
     if (output_file == stdout && tc_cli_flush(stdout) != 0) {
         return report(TC_IMPL_IO, "cannot write assembly to stdout");
@@ -1367,20 +1824,354 @@ static int emit_assembly_to(const TcIR *ir,
     return 0;
 }
 
-static const char *runtime_archive_path(const TcCliOptions *options,
-                                        const TcTargetInstance *instance) {
-    if (options->runtime_path != NULL) {
-        return options->runtime_path;
+/* Resolve a packaged resource from the actual executable, not the invocation
+ * directory or a compiled-in build path.  Symlinked launchers therefore use
+ * the resources beside the real tc-aot binary. */
+static TcImplError executable_path(char **out) {
+    char *path = NULL;
+#ifdef __APPLE__
+    uint32_t capacity = 0u;
+    if (_NSGetExecutablePath(NULL, &capacity) == 0 || capacity == 0u) {
+        return TC_IMPL_UNAVAILABLE;
     }
-    return instance->default_runtime;
+    path = (char *)malloc((size_t)capacity);
+    if (path == NULL) {
+        return TC_IMPL_OOM;
+    }
+    if (_NSGetExecutablePath(path, &capacity) != 0) {
+        free(path);
+        return TC_IMPL_UNAVAILABLE;
+    }
+#else
+    size_t capacity = 256u;
+    for (;;) {
+        ssize_t length;
+        char *fresh = (char *)realloc(path, capacity + 1u);
+        if (fresh == NULL) {
+            free(path);
+            return TC_IMPL_OOM;
+        }
+        path = fresh;
+        length = readlink("/proc/self/exe", path, capacity);
+        if (length < 0) {
+            int error = errno;
+            free(path);
+            return error == ENOMEM ? TC_IMPL_OOM : TC_IMPL_UNAVAILABLE;
+        }
+        if ((size_t)length < capacity) {
+            path[length] = '\0';
+            break;
+        }
+        if (capacity > ((size_t)-1) / 2u - 1u) {
+            free(path);
+            return TC_IMPL_OOM;
+        }
+        capacity *= 2u;
+    }
+#endif
+    {
+        char *resolved = realpath(path, NULL);
+        int error = errno;
+        free(path);
+        if (resolved == NULL) {
+            return error == ENOMEM ? TC_IMPL_OOM : TC_IMPL_UNAVAILABLE;
+        }
+        path = resolved;
+    }
+    *out = path;
+    return TC_IMPL_OK;
 }
 
-static const char *linker_script_path(const TcCliOptions *options,
-                                      const TcTargetInstance *instance) {
-    if (options->linker_script != NULL) {
-        return options->linker_script;
+static TcImplError resolve_aot_resource(const char *explicit_path,
+                                        const char *relative_path,
+                                        char **out) {
+    char *executable = NULL;
+    char *directory = NULL;
+    char *resource = NULL;
+    TcImplError impl;
+    *out = NULL;
+    if (explicit_path != NULL) {
+        *out = strdup(explicit_path);
+        return *out != NULL ? TC_IMPL_OK : TC_IMPL_OOM;
     }
-    return instance->default_linker_script;
+    if (relative_path == NULL || relative_path[0] == '\0' ||
+        relative_path[0] == '/') {
+        return TC_IMPL_INTERNAL;
+    }
+    impl = executable_path(&executable);
+    if (impl != TC_IMPL_OK) {
+        return impl;
+    }
+    impl = tc_path_directory(executable, &directory);
+    free(executable);
+    if (impl != TC_IMPL_OK) {
+        return impl;
+    }
+    resource = tc_path_join(directory, relative_path);
+    free(directory);
+    if (resource == NULL) {
+        return TC_IMPL_OOM;
+    }
+    *out = resource;
+    return TC_IMPL_OK;
+}
+
+static TcImplError open_aot_resource(const char *path, int *fd) {
+    struct stat st;
+    int opened = tc_fd_open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);
+    *fd = -1;
+    if (opened < 0) {
+        return errno == ENOENT || errno == ENOTDIR ? TC_IMPL_UNAVAILABLE
+                                                   : open_error();
+    }
+    if (fstat(opened, &st) != 0) {
+        TcImplError impl = open_error();
+        close(opened);
+        return impl;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        close(opened);
+        return TC_IMPL_UNAVAILABLE;
+    }
+    *fd = opened;
+    return TC_IMPL_OK;
+}
+
+static TcImplError add_output_resource(const char *path, TcAotOutputs *outputs) {
+    char *resolved = NULL;
+    TcImplError impl = resolve_output_path(path, &resolved);
+    size_t i;
+    if (impl != TC_IMPL_OK) {
+        return impl;
+    }
+    for (i = 0u; i < outputs->resource_count; i++) {
+        if (strcmp(outputs->resources[i], resolved) == 0) {
+            free(resolved);
+            return TC_IMPL_OK;
+        }
+    }
+    if (outputs->resource_count == sizeof(outputs->resources) /
+                                  sizeof(outputs->resources[0])) {
+        free(resolved);
+        return TC_IMPL_INTERNAL;
+    }
+    outputs->resources[outputs->resource_count++] = resolved;
+    return TC_IMPL_OK;
+}
+
+static TcImplError prepare_output_resources(const TcCliOptions *options,
+                                            TcAotOutputs *outputs) {
+    static const char *const defaults[] = {
+        TC_AARCH64_RUNTIME_LIB, TC_AARCH64_BAREMETAL_RUNTIME_LIB,
+        TC_ARM32_RUNTIME_LIB, TC_RISCV32_RUNTIME_LIB,
+        TC_AARCH64_LINKER_SCRIPT, TC_ARM32_LINKER_SCRIPT,
+        TC_RISCV32_LINKER_SCRIPT
+    };
+    size_t i;
+    TcImplError impl;
+    for (i = 0u; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
+        char *resolved = NULL;
+        int fd = -1;
+        if (defaults[i][0] == '\0') {
+            return TC_IMPL_INTERNAL;
+        }
+        impl = resolve_aot_resource(NULL, defaults[i], &resolved);
+        if (impl != TC_IMPL_OK) {
+            return impl;
+        }
+        impl = open_aot_resource(resolved, &fd);
+        if (impl == TC_IMPL_OK) {
+            size_t before = outputs->resource_count;
+            impl = add_output_resource(resolved, outputs);
+            if (impl == TC_IMPL_OK && outputs->resource_count != before) {
+                outputs->resource_fd[outputs->resource_count - 1u] = fd;
+                (void)fstat(fd, &outputs->resource_identity[outputs->resource_count - 1u]);
+                fd = -1;
+            }
+        } else if (impl == TC_IMPL_UNAVAILABLE) {
+            impl = TC_IMPL_OK;
+        }
+        if (fd >= 0) {
+            close(fd);
+        }
+        free(resolved);
+        if (impl != TC_IMPL_OK) {
+            return impl;
+        }
+    }
+    for (i = 0u; i < 2u; i++) {
+        const char *path = i == 0u ? options->runtime_path
+                                   : options->linker_script;
+        char *resolved = NULL;
+        int fd = -1;
+        size_t before;
+        if (path == NULL) {
+            continue;
+        }
+        impl = open_aot_resource(path, &fd);
+        if (impl != TC_IMPL_OK) {
+            return impl;
+        }
+        impl = resolve_output_path(path, &resolved);
+        if (impl != TC_IMPL_OK) {
+            close(fd);
+            return impl;
+        }
+        before = outputs->resource_count;
+        impl = add_output_resource(resolved, outputs);
+        free(resolved);
+        if (impl != TC_IMPL_OK) {
+            close(fd);
+            return impl;
+        }
+        if (outputs->resource_count != before) {
+            outputs->resource_fd[outputs->resource_count - 1u] = fd;
+            (void)fstat(fd, &outputs->resource_identity[outputs->resource_count - 1u]);
+        } else {
+            close(fd);
+        }
+    }
+    return TC_IMPL_OK;
+}
+
+static int find_output_resource(const TcAotOutputs *outputs, const char *path) {
+    size_t i;
+    for (i = 0u; i < outputs->resource_count; i++) {
+        if (strcmp(outputs->resources[i], path) == 0) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+static int resource_argument(int fd, char *buffer, size_t capacity) {
+    int length = snprintf(buffer, capacity, "/dev/fd/%d", fd);
+    return length > 0 && (size_t)length < capacity;
+}
+
+static TcImplError selected_resource_fd(const TcCliOptions *options,
+                                        const TcTargetInstance *instance,
+                                        TcAotOutputs *outputs, int which,
+                                        int *fd) {
+    char *resource = NULL;
+    char *canonical = NULL;
+    TcImplError impl = resolve_aot_resource(
+        which == 0 ? options->runtime_path : options->linker_script,
+        which == 0 ? instance->default_runtime : instance->default_linker_script,
+        &resource);
+    int index;
+    *fd = -1;
+    if (impl != TC_IMPL_OK) {
+        return impl;
+    }
+    impl = resolve_output_path(resource, &canonical);
+    free(resource);
+    if (impl != TC_IMPL_OK) {
+        return impl == TC_IMPL_IO ? TC_IMPL_UNAVAILABLE : impl;
+    }
+    index = find_output_resource(outputs, canonical);
+    free(canonical);
+    if (index < 0 || outputs->resource_fd[index] < 0) {
+        return TC_IMPL_UNAVAILABLE;
+    }
+    *fd = outputs->resource_fd[index];
+    return TC_IMPL_OK;
+}
+
+static int make_private_image(TcAotTemp *temporary, char *directory,
+                              size_t capacity, const char *suffix) {
+    const char *root = getenv("TMPDIR");
+    int length;
+    temporary->fd = -1;
+    temporary->path[0] = '\0';
+    temporary->raw_directory[0] = '\0';
+    temporary->resolved = NULL;
+    if (root == NULL || root[0] == '\0') {
+        root = "/tmp";
+    }
+    length = snprintf(directory, capacity, "%s/tc-aot-image-XXXXXX", root);
+    if (length < 0 || (size_t)length >= capacity || mkdtemp(directory) == NULL) {
+        return -1;
+    }
+    if ((size_t)length >= sizeof(temporary->raw_directory)) {
+        (void)rmdir(directory);
+        return -1;
+    }
+    memcpy(temporary->raw_directory, directory, (size_t)length + 1u);
+    {
+        char *resolved = realpath(directory, NULL);
+        size_t resolved_length;
+        if (resolved == NULL) {
+            (void)rmdir(directory);
+            return -1;
+        }
+        resolved_length = strlen(resolved);
+        if (resolved_length >= capacity) {
+            free(resolved);
+            (void)rmdir(directory);
+            return -1;
+        }
+        memcpy(directory, resolved, resolved_length + 1u);
+        free(resolved);
+    }
+    length = snprintf(temporary->path, sizeof(temporary->path), "%s/image%s",
+                      directory, suffix);
+    if (length < 0 || (size_t)length >= sizeof(temporary->path)) {
+        (void)rmdir(directory);
+        return -1;
+    }
+    temporary->fd = tc_fd_open(temporary->path,
+                               O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (temporary->fd < 0 || fstat(temporary->fd, &temporary->identity) != 0) {
+        if (temporary->fd >= 0) {
+            close(temporary->fd);
+            temporary->fd = -1;
+        }
+        (void)unlink(temporary->path);
+        (void)rmdir(directory);
+        return -1;
+    }
+    return 0;
+}
+
+static TcImplError unlink_temp_pair(TcAotTemp *first, TcAotTemp *second,
+                                    int keep) {
+    TcImplError impl = unlink_temp(first, keep);
+    TcImplError second_impl = unlink_temp(second, keep);
+    return impl == TC_IMPL_OK ? second_impl : impl;
+}
+
+static int report_temp_cleanup(TcAotOutput *output, TcImplError impl) {
+    if (discard_output_or_report(output) != 0) {
+        return TC_EXIT_UNAVAILABLE;
+    }
+    return report(impl, "cannot clean temporary file");
+}
+
+static TcImplError cleanup_private_image(TcAotTemp *temporary, char *directory,
+                                         int keep) {
+    TcImplError impl = cleanup_temp(temporary, keep);
+    if (!keep && directory[0] != '\0' && rmdir(directory) != 0 &&
+        errno != ENOENT) {
+        impl = TC_IMPL_IO;
+    }
+    directory[0] = '\0';
+    return impl;
+}
+
+static TcImplError remove_private_image(TcAotTemp *temporary, char *directory,
+                                        int keep) {
+    TcImplError impl = unlink_temp(temporary, keep);
+    if (impl != TC_IMPL_OK) {
+        return impl;
+    }
+    if (!keep && directory[0] != '\0') {
+        if (rmdir(directory) != 0 && errno != ENOENT) {
+            return TC_IMPL_IO;
+        }
+        directory[0] = '\0';
+    }
+    return TC_IMPL_OK;
 }
 
 static int finish_ir_stats(TcAotObserveStats *stats) {
@@ -1396,9 +2187,11 @@ static int run_aot(const TcAnalysis *analysis,
                    TcAotObserveStats *observe_stats) {
     const TcIR *ir;
     char error_message[512];
-    char asm_path[512];
-    char obj_path[512];
-    char out_path[512];
+    char image_directory[512];
+    TcAotTemp assembly = {-1, {0}, {0}, NULL, {0}};
+    TcAotTemp object = {-1, {0}, {0}, NULL, {0}};
+    TcAotTemp image = {-1, {0}, {0}, NULL, {0}};
+    const char *private_paths[7];
     int is_unsupported = 0;
     int exit_status;
     int keep_temporaries;
@@ -1409,6 +2202,7 @@ static int run_aot(const TcAnalysis *analysis,
     TcTargetInstance instance;
     TcAotOutput *output;
     TcTargetStats target_stats;
+    TcImplError cleanup_impl;
 
     if (analysis == NULL || profile == NULL || options == NULL ||
         outputs == NULL || observe_stats == NULL) {
@@ -1466,10 +2260,11 @@ static int run_aot(const TcAnalysis *analysis,
     }
     keep_temporaries = options->keep_temps;
     error_message[0] = '\0';
+    image_directory[0] = '\0';
 
     if (strcmp(emit_kind, "asm") == 0 && options->output == NULL) {
         int unsupported = 0;
-        int status = emit_assembly_to(ir, profile, &instance, linemap, NULL,
+        int status = emit_assembly_to(ir, profile, &instance, linemap, -1,
                                       error_message, sizeof(error_message),
                                       &unsupported,
                                       options->stats ? &target_stats : NULL);
@@ -1501,7 +2296,7 @@ static int run_aot(const TcAnalysis *analysis,
                    : report(TC_IMPL_USAGE,
                             "--output is required for --emit=obj/elf/flat");
     }
-    if (make_temp(asm_path, sizeof(asm_path), ".s") != 0) {
+    if (make_temp(&assembly, NULL, ".s") != 0) {
         if (discard_output_or_report(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
@@ -1513,7 +2308,7 @@ static int run_aot(const TcAnalysis *analysis,
         }
         return report(TC_IMPL_IO, "cannot create temporary assembly file");
     }
-    exit_status = emit_assembly_to(ir, profile, &instance, linemap, asm_path,
+    exit_status = emit_assembly_to(ir, profile, &instance, linemap, assembly.fd,
                                    error_message, sizeof(error_message),
                                    &is_unsupported,
                                    options->stats ? &target_stats : NULL);
@@ -1522,7 +2317,7 @@ static int run_aot(const TcAnalysis *analysis,
         if (discard_output_or_report(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
-        unlink(asm_path);
+        cleanup_temp(&assembly, keep_temporaries);
         stats_status = finish_ir_stats(observe_stats);
         if (stats_status != 0) {
             return stats_status;
@@ -1537,7 +2332,7 @@ static int run_aot(const TcAnalysis *analysis,
         int stats_status = tc_observe_stats_finish_aot(
             observe_stats, options->stats ? &target_stats : NULL);
         if (stats_status != 0) {
-            unlink(asm_path);
+            cleanup_temp(&assembly, keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
@@ -1545,31 +2340,42 @@ static int run_aot(const TcAnalysis *analysis,
         }
     }
     if (strcmp(emit_kind, "asm") == 0) {
-        if (copy_file_to_output(asm_path, output, 0) != 0) {
-            unlink(asm_path);
+        cleanup_impl = unlink_temp(&assembly, keep_temporaries);
+        if (cleanup_impl != TC_IMPL_OK) {
+            (void)cleanup_temp(&assembly, keep_temporaries);
+            return report_temp_cleanup(output, cleanup_impl);
+        }
+        if (copy_file_to_output(assembly.fd, output, 0) != 0) {
+            assembly.fd = -1;
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            return report(TC_IMPL_IO, options->output);
+            return report(TC_IMPL_IO, "cannot publish output");
         }
-        if (!keep_temporaries) {
-            unlink(asm_path);
-        }
+        assembly.fd = -1;
+        cleanup_temp(&assembly, keep_temporaries);
         if (release_output(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
         return 0;
     }
 
-    if (make_temp(obj_path, sizeof(obj_path), ".o") != 0) {
-        unlink(asm_path);
+    if (make_temp(&object, NULL, ".o") != 0) {
+        cleanup_temp(&assembly, keep_temporaries);
         if (discard_output_or_report(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
         return report(TC_IMPL_IO, "cannot create temporary object file");
     }
+    private_paths[0] = assembly.path;
+    private_paths[1] = assembly.resolved;
+    private_paths[2] = object.path;
+    private_paths[3] = object.resolved;
+    private_paths[4] = image_directory;
+    private_paths[5] = image.raw_directory;
+    private_paths[6] = NULL;
     {
-        char *argv[16];
+        char *argv[20];
         size_t argument_count = 0;
         const char *const *flag;
         int status;
@@ -1585,34 +2391,52 @@ static int run_aot(const TcAnalysis *analysis,
             argv[argument_count++] = "-gdwarf-4";
             argv[argument_count++] = "-fdebug-compilation-dir=.";
         }
-        argv[argument_count++] = asm_path;
+        argv[argument_count++] = "-x";
+        argv[argument_count++] = "assembler";
+        argv[argument_count++] = "-";
         argv[argument_count++] = "-o";
-        argv[argument_count++] = obj_path;
+        argv[argument_count++] = "-";
         argv[argument_count] = NULL;
-        status = run_tool(argv);
+        if (lseek(assembly.fd, 0, SEEK_SET) < 0) {
+            status = -1;
+        } else {
+            status = run_tool(argv, private_paths, NULL, 0u,
+                              assembly.fd, object.fd);
+        }
         if (status != 0) {
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            unlink(asm_path);
-            unlink(obj_path);
+            cleanup_temp(&assembly, keep_temporaries);
+            cleanup_temp(&object, keep_temporaries);
             return report(TC_IMPL_UNAVAILABLE,
                           "clang could not assemble the emitted .s");
         }
     }
+    cleanup_impl = unlink_temp_pair(&assembly, &object, keep_temporaries);
+    if (cleanup_impl != TC_IMPL_OK) {
+        (void)cleanup_temp(&assembly, keep_temporaries);
+        (void)cleanup_temp(&object, keep_temporaries);
+        return report_temp_cleanup(output, cleanup_impl);
+    }
+    if (close(assembly.fd) != 0) {
+        cleanup_impl = open_error();
+        assembly.fd = -1;
+        (void)cleanup_temp(&object, keep_temporaries);
+        return report_temp_cleanup(output, cleanup_impl);
+    }
+    assembly.fd = -1;
     if (strcmp(emit_kind, "obj") == 0) {
-        if (copy_file_to_output(obj_path, output, 0) != 0) {
-            unlink(asm_path);
-            unlink(obj_path);
+        if (copy_file_to_output(object.fd, output, 0) != 0) {
+            object.fd = -1;
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            return report(TC_IMPL_IO, options->output);
+            return report(TC_IMPL_IO, "cannot publish output");
         }
-        if (!keep_temporaries) {
-            unlink(asm_path);
-            unlink(obj_path);
-        }
+        object.fd = -1;
+        cleanup_temp(&assembly, keep_temporaries);
+        cleanup_temp(&object, keep_temporaries);
         if (release_output(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
@@ -1620,38 +2444,59 @@ static int run_aot(const TcAnalysis *analysis,
     }
 
     {
-        const char *runtime_archive =
-            runtime_archive_path(options, &instance);
-        const char *linker_script = linker_script_path(options, &instance);
+        int runtime_fd = -1;
+        int script_fd = -1;
+        char runtime_argument[64];
+        char script_argument[64];
+        char object_argument[64];
         char *argv[24];
         size_t argument_index = 0;
         const char *const *flag;
+        TcImplError impl;
         int status;
-        if (runtime_archive == NULL || runtime_archive[0] == '\0' ||
-            access(runtime_archive, R_OK) != 0) {
+        int flat = strcmp(emit_kind, "flat") == 0;
+        int inherited_fds[3];
+        impl = selected_resource_fd(options, &instance, outputs, 0, &runtime_fd);
+        if (impl != TC_IMPL_OK) {
+            cleanup_temp(&assembly, keep_temporaries);
+            cleanup_temp(&object, keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            unlink(asm_path);
-            unlink(obj_path);
             return report_unavailable("target runtime archive is unavailable");
         }
-        if (linker_script == NULL || linker_script[0] == '\0' ||
-            access(linker_script, R_OK) != 0) {
+        impl = selected_resource_fd(options, &instance, outputs, 1, &script_fd);
+        if (impl != TC_IMPL_OK) {
+            cleanup_temp(&assembly, keep_temporaries);
+            cleanup_temp(&object, keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            unlink(asm_path);
-            unlink(obj_path);
             return report_unavailable("target linker script is unavailable");
         }
-        int flat = strcmp(emit_kind, "flat") == 0;
-        if (make_temp(out_path, sizeof(out_path), flat ? ".bin" : ".elf") != 0) {
+        inherited_fds[0] = script_fd;
+        inherited_fds[1] = object.fd;
+        inherited_fds[2] = runtime_fd;
+        if (!resource_argument(runtime_fd, runtime_argument,
+                               sizeof(runtime_argument)) ||
+            !resource_argument(script_fd, script_argument,
+                               sizeof(script_argument)) ||
+            !resource_argument(object.fd, object_argument,
+                               sizeof(object_argument))) {
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            unlink(asm_path);
-            unlink(obj_path);
+            cleanup_temp(&assembly, keep_temporaries);
+            cleanup_temp(&object, keep_temporaries);
+            return report(TC_IMPL_INTERNAL, "cannot address linker inputs");
+        }
+        if (make_private_image(&image, image_directory,
+                               sizeof(image_directory), flat ? ".bin" : ".elf") != 0) {
+            if (discard_output_or_report(output) != 0) {
+                return TC_EXIT_UNAVAILABLE;
+            }
+            cleanup_temp(&assembly, keep_temporaries);
+            cleanup_temp(&object, keep_temporaries);
             return report(TC_IMPL_IO, "cannot create temporary image file");
         }
         argv[argument_index++] = (char *)linker;
@@ -1670,37 +2515,52 @@ static int run_aot(const TcAnalysis *analysis,
             argv[argument_index++] = "--oformat=binary";
         }
         argv[argument_index++] = "-T";
-        argv[argument_index++] = (char *)linker_script;
+        argv[argument_index++] = script_argument;
         argv[argument_index++] = "-o";
-        argv[argument_index++] = out_path;
-        argv[argument_index++] = obj_path;
-        argv[argument_index++] = (char *)runtime_archive;
+        argv[argument_index++] = "-";
+        argv[argument_index++] = object_argument;
+        argv[argument_index++] = runtime_argument;
         argv[argument_index] = NULL;
-        status = run_tool(argv);
+        status = run_tool(argv, private_paths, inherited_fds, 3u, -1, image.fd);
         if (status != 0) {
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            unlink(asm_path);
-            unlink(obj_path);
-            unlink(out_path);
+            cleanup_temp(&assembly, keep_temporaries);
+            cleanup_temp(&object, keep_temporaries);
+            cleanup_private_image(&image, image_directory, keep_temporaries);
             return report(TC_IMPL_UNAVAILABLE,
                           "ld.lld could not link the target image");
         }
-        if (copy_file_to_output(out_path, output, !flat) != 0) {
+        if (close(object.fd) != 0) {
+            cleanup_impl = open_error();
+            object.fd = -1;
+            (void)cleanup_private_image(&image, image_directory,
+                                        keep_temporaries);
+            return report_temp_cleanup(output, cleanup_impl);
+        }
+        object.fd = -1;
+        cleanup_impl = remove_private_image(&image, image_directory,
+                                            keep_temporaries);
+        if (cleanup_impl != TC_IMPL_OK) {
+            (void)cleanup_private_image(&image, image_directory,
+                                        keep_temporaries);
+            return report_temp_cleanup(output, cleanup_impl);
+        }
+        if (copy_file_to_output(image.fd, output, !flat) != 0) {
+            image.fd = -1;
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            unlink(asm_path);
-            unlink(obj_path);
-            unlink(out_path);
-            return report(TC_IMPL_IO, options->output);
+            cleanup_temp(&assembly, keep_temporaries);
+            cleanup_temp(&object, keep_temporaries);
+            cleanup_private_image(&image, image_directory, keep_temporaries);
+            return report(TC_IMPL_IO, "cannot publish output");
         }
-        if (!keep_temporaries) {
-            unlink(asm_path);
-            unlink(obj_path);
-            unlink(out_path);
-        }
+        image.fd = -1;
+        cleanup_temp(&assembly, keep_temporaries);
+        cleanup_temp(&object, keep_temporaries);
+        cleanup_private_image(&image, image_directory, keep_temporaries);
     }
     if (release_output(output) != 0) {
         return TC_EXIT_UNAVAILABLE;
@@ -1808,7 +2668,7 @@ int tc_aot_driver_run_with_stdio(const TcAotStdio *stdio,
                                         extra_inputs, nextra_inputs, &outputs);
     impl = result == TC_EXIT_OK ? tc_aot_outputs_release(&outputs)
                                 : tc_aot_outputs_discard(&outputs);
-    return impl == TC_IMPL_OK ? result : tc_impl_error_exit(impl);
+    return impl == TC_IMPL_OK ? result : report(impl, "cannot release output");
 }
 
 int tc_aot_driver_run_with_inputs(const TcAnalysis *analysis,

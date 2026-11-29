@@ -202,6 +202,17 @@ def main() -> int:
         source.write_text("#program\nvar x: int32 = copy int32, 1\n", encoding="utf-8")
         bad = cwd / "bad.tc"
         bad.write_text("#program\nvar x: int32 = 1 ;\n", encoding="utf-8")
+        library = cwd / "library.tc"
+        library.write_text("#lib\npublic const K: int32 = 9\n", encoding="utf-8")
+        bad_library = cwd / "bad_library.tc"
+        bad_library.write_text(
+            "#lib\npublic const K: int32 = 1 ;\n", encoding="utf-8"
+        )
+        library_import = cwd / "library_import.tc"
+        library_import.write_text(
+            "#program\nimport library\n_ = writeln int32, library.K\n",
+            encoding="utf-8",
+        )
         run_source = cwd / "run_main.tc"
         run_source.write_text(
             "#program\n_ = writeln int32, 42\n", encoding="utf-8"
@@ -291,6 +302,125 @@ def main() -> int:
                   "tc init report failure keeps committed files")
         check(tree_snapshot(project_cwd) == project_before,
               "closed-descriptor non-init project commands must not change files")
+
+        with tempfile.TemporaryDirectory(
+                prefix="tc-cli-usage-alias-", dir=TMP_ROOT) as alias_tmp:
+            project = Path(alias_tmp)
+            (project / "src").mkdir()
+            (project / "tests/smoke").mkdir(parents=True)
+            (project / "inc").mkdir()
+            alias_manifest = project / "tc.project"
+            alias_manifest.write_text('tc-project 1\nname = "demo"\n'
+                                      'entry = "src/main.tc"\ninclude = "inc"\n')
+            alias_source = project / "src/main.tc"
+            alias_source.write_text("#program\n_ = writeln int32, 1\n")
+            alias_test_source = project / "tests/smoke/main.tc"
+            alias_test_source.write_text("#program\nimport lib\n"
+                                         "_ = writeln int32, 1\n")
+            alias_imported = project / "inc/lib.tc"
+            alias_imported.write_text("#lib\npublic func f() int32 then\n"
+                                      "    _ = return 1\nend\n")
+            alias_link = project / "tests/a/sub"
+            alias_link.mkdir(parents=True)
+            alias_link_source = alias_link / "main.tc"
+            alias_link_source.write_text("#program\nimport helper\n"
+                                         "_ = writeln int32, helper.K\n")
+            alias_link_sidecar = alias_link / "stdout.bin"
+            alias_link_sidecar.write_bytes(b"1\n")
+            alias_link_imported = alias_link / "helper.tc"
+            alias_link_imported.write_text("#lib\npublic const K: int32 = 1\n")
+            (project / "tests/link").symlink_to("a/sub", target_is_directory=True)
+            linked = run(project_tool, ["--test", "link"], project)
+            check(linked.returncode == 0 and
+                  linked.stdout.endswith("ok   tests/link\n1 passed, 0 failed\n"),
+                  f"tc --test accepts beneath test symlink: {linked!r}")
+            init_target = project / ".gitignore"
+            init_target.write_bytes(b"keep\n")
+            init_source = project / "demo/src/main.tc"
+            init_source.parent.mkdir(parents=True)
+            init_source.write_bytes(b"#program\n_ = writeln int32, 1\n")
+            for target, args in (
+                    (alias_manifest, ["--test", "--bogus"]),
+                    (alias_source, ["--test", "--bogus"]),
+                    (alias_test_source, ["--test", "--bogus"]),
+                    (alias_imported, ["--test", "--bogus"]),
+                    (alias_link_source, ["--test", "--bogus"]),
+                    (alias_link_sidecar, ["--test", "--bogus"]),
+                    (alias_link_imported, ["--test", "--bogus"]),
+                    (alias_manifest, ["--init-project", "demo", "extra"]),
+                    (init_target, ["--init-project", "demo", "extra"]),
+                    (init_source, ["--init-project", "demo", "extra"])):
+                original = target.read_bytes()
+                with target.open("r+b") as shared:
+                    result = subprocess.run(
+                        [project_tool, *args], cwd=project,
+                        stdout=subprocess.PIPE, stderr=shared,
+                        timeout=20, check=False, env=test_environment())
+                check(result.returncode == 2,
+                      f"tc {args!r} stderr alias {target.name} exits 2")
+                check(result.stdout == b"" and result.stderr is None,
+                      f"tc {args!r} stderr alias {target.name} is silent")
+                check(target.read_bytes() == original,
+                      f"tc {args!r} stderr alias {target.name} preserves input")
+
+            for target in (alias_manifest, alias_source, alias_test_source,
+                           alias_imported, alias_link_source, alias_link_sidecar,
+                           alias_link_imported):
+                for args in (["--help"], ["--version"]):
+                    original = target.read_bytes()
+                    with target.open("r+b") as shared:
+                        result = subprocess.run(
+                            [project_tool, *args], cwd=project,
+                            stdout=shared, stderr=subprocess.PIPE,
+                            timeout=20, check=False, env=test_environment())
+                    check(result.returncode == 2,
+                          f"tc {args!r} stdout alias {target.name} exits 2")
+                    check(result.stderr == b"",
+                          f"tc {args!r} stdout alias {target.name} is silent")
+                    check(target.read_bytes() == original,
+                          f"tc {args!r} stdout alias {target.name} preserves input")
+
+            hardlink_project = Path(alias_tmp) / "hardlink"
+            (hardlink_project / "d1").mkdir(parents=True)
+            (hardlink_project / "d2").mkdir()
+            (hardlink_project / "tests/case").mkdir(parents=True)
+            (hardlink_project / "tc.project").write_text(
+                'tc-project 1\nname = "hardlink"\nentry = "main.tc"\n'
+                'include = "d1"\ninclude = "d2"\n')
+            hardlink_source = ("#program\nimport a\nimport b\n"
+                               "_ = writeln int32, a.K + b.K\n")
+            (hardlink_project / "main.tc").write_text(hardlink_source)
+            (hardlink_project / "tests/case/main.tc").write_text(hardlink_source)
+            module = ("#lib\nimport helper\n"
+                      "public const K: int32 = helper.K\n")
+            (hardlink_project / "d1/a.tc").write_text(module)
+            os.link(hardlink_project / "d1/a.tc",
+                    hardlink_project / "d2/b.tc")
+            (hardlink_project / "d1/helper.tc").write_text(
+                "#lib\npublic const K: int32 = 1\n")
+            second_helper = hardlink_project / "d2/helper.tc"
+            second_helper.write_text("#lib\npublic const K: int32 = 2\n")
+            for target in (hardlink_project / "d1/helper.tc", second_helper):
+                original = target.read_bytes()
+                with target.open("r+b") as shared:
+                    result = subprocess.run(
+                        [project_tool, "--help"], cwd=hardlink_project,
+                        stdout=shared, stderr=subprocess.PIPE,
+                        timeout=20, check=False, env=test_environment())
+                check(result.returncode == 2 and result.stderr == b"" and
+                      target.read_bytes() == original,
+                      f"tc help hardlink import alias {target.parent.name} "
+                      "is rejected")
+                with target.open("r+b") as shared:
+                    result = subprocess.run(
+                        [project_tool, "--test", "--bogus"],
+                        cwd=hardlink_project, stdout=subprocess.PIPE,
+                        stderr=shared, timeout=20, check=False,
+                        env=test_environment())
+                check(result.returncode == 2 and result.stdout == b"" and
+                      target.read_bytes() == original,
+                      f"tc usage hardlink import alias {target.parent.name} "
+                      "is rejected")
 
         versions = {
             "tc-vm": "tc-vm 0.0.47 (language 0.0.46; reference VM)\n",
@@ -532,6 +662,90 @@ def main() -> int:
             )
             check("TC_CE_SYNTAX" in r.stderr, f"{name} --syntax-only bad code")
             check("error[LEX]" in r.stderr, f"{name} --syntax-only bad stage")
+
+            for extra in ([], ["--sem-only"], ["--static-only"]):
+                r = run(tool, [*extra, str(library)], cwd)
+                mode = " ".join(extra) or "default"
+                check(
+                    r.returncode == 2 and r.stdout == "" and
+                    "root module must be #program" in r.stderr and
+                    DIAG_PREFIX not in r.stderr,
+                    f"{name} valid root #lib {mode} is usage without "
+                    f"language diagnostics: {r.returncode} {r.stderr!r}",
+                )
+            r = run(tool, ["--syntax-only", str(library)], cwd)
+            check(
+                r.returncode == 0 and r.stdout == "" and r.stderr == "",
+                f"{name} --syntax-only accepts library grammar without "
+                f"claiming a valid program: {r.returncode} {r.stderr!r}",
+            )
+
+            for extra in ([], ["--sem-only"], ["--static-only"]):
+                r = run(tool, [*extra, str(bad_library)], cwd)
+                mode = " ".join(extra) or "default"
+                check(
+                    r.returncode == 2 and r.stdout == "" and
+                    "root module must be #program" in r.stderr and
+                    DIAG_PREFIX not in r.stderr,
+                    f"{name} invalid root #lib {mode} applies root usage "
+                    f"priority: {r.returncode} {r.stderr!r}",
+                )
+            r = run(tool, ["--syntax-only", str(bad_library)], cwd)
+            check(
+                r.returncode == 1 and r.stdout == "" and
+                "error[LEX]: TC_CE_SYNTAX" in r.stderr and
+                "root module must be #program" not in r.stderr,
+                f"{name} --syntax-only invalid root #lib preserves LEX/SYN "
+                f"priority: {r.returncode} {r.stderr!r}",
+            )
+
+            for label, raw in (
+                    ("library-eof", b"#lib"),
+                    ("library-comment-eof", b"#lib///x"),
+                    ("library-continuation-eof", b"#lib\\\n"),
+                    ("library-continuation-crlf-eof", b"#lib\\\r\n")):
+                incomplete_mode = cwd / f"{label}.tc"
+                incomplete_mode.write_bytes(raw)
+                for extra in ([], ["--sem-only"], ["--static-only"],
+                              ["--syntax-only"]):
+                    r = run(tool, [*extra, str(incomplete_mode)], cwd)
+                    mode = " ".join(extra) or "default"
+                    check(
+                        r.returncode == 1 and r.stdout == "" and
+                        "error[SYN]: TC_CE_SYNTAX" in r.stderr and
+                        "root module must be #program" not in r.stderr,
+                        f"{name} unterminated {label} {mode} preserves SYN "
+                        f"priority: {r.returncode} {r.stderr!r}")
+
+            for label, raw in (
+                    ("comment-nul", b"///\x00\n#lib\n"),
+                    ("comment-invalid-utf8", b"///\xff\n#lib\n")):
+                invalid_comment = cwd / f"{label}.tc"
+                invalid_comment.write_bytes(raw)
+                for extra in ([], ["--sem-only"], ["--static-only"],
+                              ["--syntax-only"]):
+                    r = run(tool, [*extra, str(invalid_comment)], cwd)
+                    mode = " ".join(extra) or "default"
+                    check(
+                        r.returncode == 1 and r.stdout == "" and
+                        "error[LEX]: TC_CE_SYNTAX" in r.stderr and
+                        "root module must be #program" not in r.stderr,
+                        f"{name} pre-mode {label} {mode} preserves lexical "
+                        f"priority: {r.returncode} {r.stderr!r}")
+
+            r = run(tool, ["--static-only", str(library_import)], cwd)
+            check(r.returncode == 0 and r.stdout == "" and r.stderr == "",
+                  f"{name} imported #lib remains valid: {r.returncode} {r.stderr!r}")
+            r = run(tool, [str(library_import)], cwd)
+            if name == "tc-vm":
+                check(r.returncode == 0 and r.stdout == "9\n" and r.stderr == "",
+                      f"{name} executes a valid imported library: "
+                      f"{r.returncode} {r.stdout!r} {r.stderr!r}")
+            else:
+                check(r.returncode == 0 and "tc_main:" in r.stdout and
+                      r.stderr == "",
+                      f"{name} emits a valid imported library: "
+                      f"{r.returncode} {r.stderr!r}")
 
             r = run(tool, [str(bad)], cwd)
             check(r.returncode == 1, f"{name} default bad exit {r.returncode}")

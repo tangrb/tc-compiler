@@ -68,8 +68,8 @@ P1/P2/P3/P4a/P4b/T1/T2/T3/T4/T5/T6 测试入口为 `project.manifest`、`project
 `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、
 `vm.gdb.e2e`、`t4.diag`、`toolchain.diag_json`、`toolchain.presets`、
 `toolchain.reduce` 与 `release.t6_repro`，可用
-`ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce)|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(t6_repro|s10_audit|audit_selftest)'
---output-on-failure` 运行。当前注册 99 项，收尾检查 51 项；P0–P5、T0–T6、
+`ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce)|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)'
+--output-on-failure` 运行。当前注册 100 项，收尾检查 51 项；P0–P5、T0–T6、
 P4b 正式验收与 G11 均已完成，G0–G11 全部通过。
 AOT 差分/工具链测试需要 `clang`、`llvm-ar`、`ld.lld`、`qemu-system-aarch64`、
 `qemu-system-arm` 与 `qemu-system-riscv32`；P4a 另需 `llvm-dwarfdump`，T2/T3 另需 `gdb`。

@@ -23,6 +23,12 @@
 
 #define TC_MODULE_NO_TARGET UINT32_MAX
 
+enum {
+    TC_ROOT_MODE_NONE = 0,
+    TC_ROOT_MODE_PROGRAM = 1,
+    TC_ROOT_MODE_LIBRARY = 2
+};
+
 typedef struct {
     uint32_t id;             /* module_order index */
     const char *path;         /* canonical referent path */
@@ -71,6 +77,9 @@ TcModuleGraph *tc_module_graph_load_source(
     const TcModuleRootSource *source, const char *const *include_roots,
     size_t ninclude_roots, TcPathContext *paths);
 void tc_module_graph_destroy(TcModuleGraph *graph);
+
+TcImplError tc_module_detect_root_mode(const uint8_t *bytes, size_t size,
+                                       int *out_mode);
 
 /* Resolve `import name` for `importer_path`, writing the canonical path to the
  * arena and returning 1.  Returns 0 when no candidate file exists. */

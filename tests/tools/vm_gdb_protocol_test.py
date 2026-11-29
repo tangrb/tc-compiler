@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import resource
 import selectors
+import shutil
 import signal
 import socket
 import subprocess
@@ -36,6 +37,10 @@ LIBRARY = """#lib
 public func f(x: int32) int32 then
 var y: int32 = add int32, x, 1
 _ = return y
+end
+"""
+EMPTY_LIBRARY = """#lib
+public func empty() void then
 end
 """
 INPUT_SOURCE = """#program
@@ -69,7 +74,8 @@ class Stub:
     def __init__(self, tool: str, root: Path, source: str = SOURCE,
                  *, profile: str = "aarch64-linux-user",
                  allow_write: bool = False, limit: int | None = None,
-                 ephemeral: bool = False, stdin=subprocess.DEVNULL):
+                 ephemeral: bool = False, stdin=subprocess.DEVNULL,
+                 close_stdin: bool = False, library: str | None = None):
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         self.journal = root / "journal"
@@ -77,7 +83,9 @@ class Stub:
         write(root / "tc.project", 'tc-project 1\nname = "vm-gdb"\n')
         write(root / "main.tc", source)
         if source == SOURCE:
-            write(root / "lib.tc", LIBRARY)
+            library = LIBRARY
+        if library is not None:
+            write(root / "lib.tc", library)
         if ephemeral:
             self.port = 0
         else:
@@ -91,14 +99,17 @@ class Stub:
             args.append("--gdb-allow-write")
         args.append("main.tc")
 
-        def limits() -> None:
-            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-            resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+        def setup() -> None:
+            if close_stdin:
+                os.close(0)
+            if limit is not None:
+                signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+                resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
 
         self.process = subprocess.Popen(
             args, cwd=root, env=environment(root), stdin=stdin,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            preexec_fn=limits if limit is not None else None)
+            preexec_fn=setup if limit is not None or close_stdin else None)
         selector = selectors.DefaultSelector()
         selector.register(self.process.stderr, selectors.EVENT_READ)
         deadline = time.monotonic() + 15
@@ -153,6 +164,32 @@ def reg_value(client: GdbClient, number: int) -> int:
     return int.from_bytes(bytes.fromhex(reply.decode()), "little")
 
 
+def open_descriptors(pid: int) -> dict[int, str]:
+    proc = Path(f"/proc/{pid}/fd")
+    if proc.is_dir():
+        descriptors = {}
+        for entry in proc.iterdir():
+            try:
+                descriptors[int(entry.name)] = os.readlink(entry)
+            except (FileNotFoundError, ProcessLookupError, ValueError):
+                continue
+        return descriptors
+    executable = shutil.which("lsof")
+    check(executable is not None, "neither /proc nor lsof can inspect stub descriptors")
+    result = subprocess.run(
+        [executable, "-a", "-p", str(pid), "-d", "0,1,2,3,4,5,6,7", "-F", "ft"],
+        capture_output=True, text=True, timeout=10)
+    check(result.returncode == 0, f"lsof failed: {result.stderr!r}")
+    descriptors = {}
+    current = None
+    for line in result.stdout.splitlines():
+        if line.startswith("f"):
+            current = int(line[1:])
+        elif line.startswith("t") and current is not None:
+            descriptors[current] = line[1:]
+    return descriptors
+
+
 def protocol(tool: str, base: Path) -> None:
     root = base / "protocol"
     stub = Stub(tool, root, allow_write=True)
@@ -162,6 +199,8 @@ def protocol(tool: str, base: Path) -> None:
         call_index = next(i for i, item in enumerate(entries)
                           if item["module"] == "main.tc" and item["insn"] == 1)
         call_address = BASE + 4 * call_index
+        top_address = BASE + 4 * next(i for i, item in enumerate(entries)
+                                      if item["module"] == "main.tc" and item["insn"] == 0)
         c = stub.client()
         check(c.send_packet(b"qSupported") ==
               b"PacketSize=4000;vContSupported+;QStartNoAckMode+;"
@@ -172,6 +211,19 @@ def protocol(tool: str, base: Path) -> None:
             b"qXfer:features:read+;qXfer:memory-map:read+",
             "qSupported accepts negotiated feature list")
         check(c.send_packet(b"?") == b"T05thread:1;", "initial stop reason")
+        check(c.send_packet(b"vKill") == b"E01", "stopped vKill is rejected")
+        check(stub.process.poll() is None, "stopped vKill exited the stub")
+        check(c.send_packet(b"k") == b"E01", "stopped kill is rejected")
+        check(stub.process.poll() is None, "stopped kill exited the stub")
+        check(c.send_packet(b"?") == b"T05thread:1;", "rejected kill preserved state")
+        check(c.send_packet(b"\x03") == b"",
+              "escaped interrupt is an unknown packet, not an out-of-band stop")
+        check(c.send_packet(b"Q}#") == b"",
+              "escaped frame delimiter remains packet data")
+        check(c.send_packet(b"Q#$") == b"",
+              "escaped frame start remains packet data")
+        check(c.send_packet(b"?") == b"T05thread:1;",
+              "escaped reserved bytes preserved stopped state")
         check(c.send_packet(b"R00") == b"E01", "restart requires extended mode")
         xml = c.q_xfer("features:read:target.xml", length=97)
         gdb_xml = c.send_packet(b"qXfer:features:read:target.xml:0,1000")
@@ -234,6 +286,19 @@ def protocol(tool: str, base: Path) -> None:
         check("func=f" in c.monitor("monitor frames"), "callee frame view")
         c.monitor("monitor ir")
         c.monitor("monitor vreg 0")
+        check(c.send_packet(
+            f"P20={top_address.to_bytes(8, 'little').hex()}".encode()) == b"E01",
+            "cross-frame PC write is rejected")
+        check(reg_value(c, 0x22) != top_address,
+              "rejected cross-frame PC write preserved synthetic PC")
+        current_address = reg_value(c, 0x22)
+        check(c.send_packet(
+            f"P20={current_address.to_bytes(8, 'little').hex()}".encode()) == b"OK",
+            "PC write accepts the current frame instruction boundary")
+        check(c.send_packet(b"s") == b"T05thread:1;", "same-frame PC write single-step")
+        check(reg_value(c, 0x22) == current_address + 4,
+              "same-frame PC write advanced exactly one IR instruction")
+        check(reg_value(c, 0x23) == 1, "same-frame PC write preserved call depth")
         check(b"org.tc.ir" in xml and b"tc_ir_pc" in xml, "TC target feature")
         check(c.send_packet(b"qRcmd,zz") == b"E01", "odd monitor hex rejected")
         check(c.send_packet(b"qRcmd,zzzz") == b"E01", "unknown monitor command")
@@ -283,6 +348,8 @@ def protocol(tool: str, base: Path) -> None:
         check(c.send_packet(b"c") == b"T05thread:1;", "caller return breakpoint stop")
         check(reg_value(c, 0x22) == next_address, "caller return breakpoint PC")
         check(reg_value(c, 0x23) == 0, "caller return breakpoint depth")
+        check(c.send_packet(f"z0,{next_address:x}".encode()) == b"OK",
+              "remove caller return breakpoint before next")
         c.send_packet(b"R00", expect_reply=False)
         check(c.send_packet(b"s") == b"T05thread:1;", "finish setup call step")
         check(c.send_packet(b"s") == b"T05thread:1;", "finish setup callee step")
@@ -309,6 +376,51 @@ def protocol(tool: str, base: Path) -> None:
         stub.close()
 
 
+def last_instruction_termination(tool: str, base: Path) -> None:
+    cases = [
+        ("ordinary", "#program\n_ = writeln int32, 1\n", None, b"1\n", b"W00", b"W00", 0),
+        ("direct-call", "#program\nimport lib\n_ = call lib.empty\n",
+         EMPTY_LIBRARY, b"", b"W00", b"W00", 0),
+        ("indirect-call",
+         "#program\nimport lib\nvar fp: fnptr<void> = funcaddr lib.empty\n"
+         "unsafe then\n_ = call_indirect fp\nend\n", EMPTY_LIBRARY, b"", b"W00", b"W00", 0),
+        ("trap", "#program\n_ = read int32\n", None, b"", b"W01", b"T0bthread:1;", 1),
+    ]
+    for name, source, library, output, next_reply, step_reply, process_status in cases:
+        for mode in ("next", "step"):
+            root = base / f"last-{name}-{mode}"
+            stub = Stub(tool, root, source, library=library)
+            try:
+                entries = linemap(tool, root)["entries"]
+                address = BASE + 4 * (len(entries) - 1)
+                c = stub.client()
+                check(c.send_packet(f"Z0,{address:x}".encode()) == b"OK",
+                      f"{name} {mode} last-instruction breakpoint")
+                check(c.send_packet(b"c") == b"T05thread:1;",
+                      f"{name} {mode} last-instruction stop")
+                if mode == "next":
+                    c.monitor("monitor next")
+                    check(c.send_packet(b"?") == next_reply,
+                          f"{name} next reports immediate natural termination")
+                else:
+                    check(c.send_packet(b"s") == step_reply,
+                          f"{name} step reports immediate natural termination")
+                check(c.send_packet(b"qRcmd,6d6f6e69746f72206972") == b"E01",
+                      f"{name} {mode} terminated state has no current instruction")
+                check(c.send_packet(b"?") == next_reply,
+                      f"{name} {mode} termination reason is stable")
+                check(c.send_packet(b"vKill") == b"OK",
+                      f"{name} {mode} terminated kill")
+                c.close()
+                stub.process.wait(timeout=10)
+                check(stub.process.returncode == process_status,
+                      f"{name} {mode} stub exit status")
+                check(stub.stdout() == output,
+                      f"{name} {mode} committed output")
+            finally:
+                stub.close()
+
+
 def detached(tool: str, base: Path) -> None:
     root = base / "detached"
     stub = Stub(tool, root)
@@ -324,6 +436,27 @@ def detached(tool: str, base: Path) -> None:
             attempt.settimeout(0.2)
             check(attempt.connect_ex(("127.0.0.1", stub.port)) != 0,
                   "detached stub kept listening")
+    finally:
+        stub.close()
+
+
+def stdio_descriptors(tool: str, base: Path) -> None:
+    root = base / "stdio"
+    stub = Stub(tool, root, close_stdin=True)
+    try:
+        c = stub.client()
+        descriptors = open_descriptors(stub.process.pid)
+        check(0 not in descriptors, "listener or client reused closed stdin")
+        check(1 in descriptors and 2 in descriptors, "stdout/stderr identities were not retained")
+        check(any(kind == "socket" or kind.startswith(("IPv4", "IPv6"))
+                  for fd, kind in descriptors.items() if fd >= 3),
+              f"internal sockets were not relocated above stdio: {descriptors!r}")
+        check(c.send_packet(b"qC") == b"QC1", "relocated listener accepted a client")
+        check(c.send_packet(b"c") == b"W00", "closed-stdin stub reached natural termination")
+        c.send_packet(b"vKill")
+        c.close()
+        stub.process.wait(timeout=10)
+        check(stub.process.returncode == 0, "closed-stdin stub exit status")
     finally:
         stub.close()
 
@@ -349,6 +482,8 @@ def input_restart(tool: str, base: Path) -> None:
             pass
         finally:
             c._socket.settimeout(5)
+        check(c.send_packet(b"vKill") == b"E01", "running vKill is rejected")
+        check(stub.process.poll() is None, "running vKill exited the stub")
         c.send_packet_nowait(b"m0,1")
         c.send_interrupt()
         check(c.recv_packet() == b"T02thread:1;", "blocked input interrupt")
@@ -386,6 +521,76 @@ def input_restart(tool: str, base: Path) -> None:
         stub.close()
 
 
+def coalesced_interrupt(tool: str, base: Path) -> None:
+    root = base / "coalesced-interrupt"
+    stub = Stub(tool, root, INPUT_SOURCE, stdin=subprocess.PIPE)
+    try:
+        c = stub.client()
+        c._send_all(_encode_frame(b"c") + b"\x03")
+        check(c.recv_packet() == b"T02thread:1;",
+              "coalesced interrupt stops execution before blocked input")
+        check(c.send_packet(b"?") == b"T02thread:1;",
+              "coalesced interrupt reason preserved")
+        c.close()
+    finally:
+        stub.close()
+
+
+def coalesced_packets(tool: str, base: Path) -> None:
+    root = base / "coalesced-packets"
+    stub = Stub(tool, root)
+    try:
+        c = stub.client()
+        c._send_all(_encode_frame(b"qC") + _encode_frame(b"qC"))
+        check(c._read_byte() == ord("+"), "first coalesced packet was acknowledged")
+        check(c.recv_packet() == b"QC1", "first coalesced packet replied")
+        check(c._read_byte() == ord("+"), "pending coalesced packet was acknowledged")
+        check(c.recv_packet() == b"QC1",
+              "pending coalesced packet replied without another poll wakeup")
+        check(c.send_packet(b"?") == b"T05thread:1;",
+              "coalesced packet processing preserved stopped state")
+        c.close()
+    finally:
+        stub.close()
+
+
+def input_eof_restart(tool: str, base: Path) -> None:
+    root = base / "input-eof"
+    root.mkdir(parents=True)
+    input_file = root / "input.bin"
+    input_file.write_bytes(b"1\n")
+    with input_file.open("rb") as stream:
+        stub = Stub(tool, root, INPUT_SOURCE, stdin=stream)
+        try:
+            c = stub.client()
+            check(c.send_packet(b"!") == b"OK", "EOF restart extended mode")
+            entries = linemap(tool, root)["entries"]
+            second_read = BASE + 4 * next(i for i, item in enumerate(entries)
+                                          if item["module"] == "main.tc" and item["insn"] == 2)
+            check(c.send_packet(b"c") == b"T0bthread:1;", "EOF traps at second read")
+            check(stub.stdout() == b"1\n", "input before EOF was committed once")
+            with input_file.open("ab") as output:
+                output.write(b"2\n")
+                output.flush()
+            c.send_packet(b"R00", expect_reply=False)
+            check(c.send_packet(f"Z0,{second_read:x}".encode()) == b"OK",
+                  "post-EOF restart second-read breakpoint")
+            check(c.send_packet(b"c") == b"T05thread:1;",
+                  "restart polled appended input after clearing EOF")
+            check(stub.stdout() == b"1\n2\n",
+                  "restart consumed appended input without replaying committed input")
+            check(c.send_packet(f"z0,{second_read:x}".encode()) == b"OK",
+                  "remove post-EOF restart breakpoint")
+            check(c.send_packet(b"c") == b"T0bthread:1;",
+                  "appended input was consumed before the next EOF")
+            check(c.send_packet(b"vKill") == b"OK", "terminated EOF restart kill")
+            c.close()
+            stub.process.wait(timeout=10)
+            check(stub.process.returncode == 1, "EOF restart trap exit status")
+        finally:
+            stub.close()
+
+
 def malformed(tool: str, base: Path) -> None:
     root = base / "malformed"
     stub = Stub(tool, root)
@@ -401,6 +606,15 @@ def malformed(tool: str, base: Path) -> None:
         check(c.recv_packet() == b"QC1", "fragmented frame decoded")
         check(c.send_packet(b"qRcmd," + b"ir 0x0#}".hex().encode()) == b"E01",
               "escaped monitor payload decoded")
+        for payload in (b"#", b"$", b"}", b"*", b"A#B$C}D*E"):
+            check(c.send_packet(payload) == b"",
+                  f"escaped payload remained inside the RSP frame: {payload!r}")
+        check(c.send_packet(b"qC") == b"QC1", "valid packet follows escaped payloads")
+        c._send_all(b"$qC##0")
+        check(c._read_byte() == ord("-"),
+              "extra checksum hash requests retransmission")
+        check(c.send_packet(b"qC") == b"QC1",
+              "valid packet follows malformed checksum delimiter")
         for _ in range(3):
             c._send_all(b"$qC#00")
             check(c._read_byte() == ord("-"), "repeated bad checksum requests retransmission")
@@ -411,8 +625,24 @@ def malformed(tool: str, base: Path) -> None:
         check(c.recv_packet() == b"QC1", "garbage bytes resynchronize")
         c._send_all(b"$" + b"a" * 16385 + b"#00")
         check(c.send_packet(b"qC") == b"QC1", "oversized frame resynchronization")
-        c._ack = False
+        for size in (17000, 33000):
+            c._send_all(b"$" + b"a" * size)
+            c._socket.settimeout(1)
+            try:
+                check(c.send_packet(b"qC") == b"QC1",
+                      f"unterminated oversized frame ({size}) resynchronizes at a new dollar sign")
+            finally:
+                c._socket.settimeout(5)
+        c.enable_no_ack()
         c._send_all(b"$qC#00")
+        c._socket.settimeout(0.15)
+        try:
+            unexpected = c._socket.recv(1)
+            raise AssertionError(f"no-ack bad checksum replied: {unexpected!r}")
+        except socket.timeout:
+            pass
+        finally:
+            c._socket.settimeout(5)
         check(c.send_packet(b"qC") == b"QC1", "no-ack bad checksum silently discarded")
         c = stub.client()
         regions = c.monitor("regions")
@@ -503,6 +733,8 @@ def profile_views(tool: str, base: Path) -> None:
             memory_xml = ET.fromstring(c.q_xfer("memory-map:read", length=113))
             nodes = memory_xml.findall("memory")
             check(len(nodes) == 5 and
+                  [node.attrib["type"] for node in nodes] ==
+                  ["ram", "ram", "rom", "ram", "rom"] and
                   all(int(node.attrib["start"], 16) <= 0xFFFFFFFF and
                       int(node.attrib["length"], 16) > 0 for node in nodes),
                   f"{profile} five-region 32-bit memory map")
@@ -542,6 +774,7 @@ def cli_errors(tool: str, base: Path) -> None:
         (["--gdb-stdout-journal=journal", "main.tc"], 2),
         (["--gdb-allow-write", "main.tc"], 2),
         (["--gdb", "main.tc"], 70),
+        (["--gdb", "--gdb-stdout-journal=missing", "main.tc"], 70),
         (["--gdb", "--syntax-only", "--gdb-stdout-journal=journal", "main.tc"], 2),
     ]
     for args, expected in cases:
@@ -571,9 +804,14 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="vm-gdb-protocol-", dir=ROOT / ".tmp") as tmp:
         base = Path(tmp)
         protocol(tool, base)
+        last_instruction_termination(tool, base)
         profile_views(tool, base)
         detached(tool, base)
+        stdio_descriptors(tool, base)
         input_restart(tool, base)
+        coalesced_interrupt(tool, base)
+        coalesced_packets(tool, base)
+        input_eof_restart(tool, base)
         malformed(tool, base)
         journal_failure(tool, base)
         cli_errors(tool, base)

@@ -46,7 +46,7 @@ RTOS, interrupts and concurrency move to 0.0.48.
   breakpoints/step/continue, monitor, extended restart, an atomic stdout journal
   and resumable stdin. `--gdb-allow-write` enables restricted writes. Evidence
   entry points are `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol`
-  (242 checks), `vm.gdb.semantics` and `vm.gdb.e2e`. P4b adds
+  (421 checks), `vm.gdb.semantics` and `vm.gdb.e2e`. P4b adds
   `tc-vm --gdb-elf-out=<path>`: a private internal writer emits symbols and
   DWARF v4 lines without external tools for AArch64, ARM32 and RISC-V32 profiles.
   Independent semantic decoding covers all four profiles, and `toolchain.debug_elf`
@@ -95,7 +95,7 @@ RTOS, interrupts and concurrency move to 0.0.48.
   implementation-limit/robustness/checked/scale/far-branch regressions.
 - **Not implemented**: the optional optimization pipeline (SSA/regalloc/
   inlining); the 0.0.46 baseline stays zero-pass.
-- **Current verification**: 99 registered 0.0.47 CTests and 51 closing checks.
+- **Current verification**: 100 registered 0.0.47 CTests and 51 closing checks.
   P0–P5, T0–T6, P4b formal acceptance and G11 are complete, and fixed Linux CI
   real-gdb signed evidence across all four profiles passed the release audit.
   The accepted 0.0.46 baseline remains harness 873/873 and coverage 636/636.
@@ -154,6 +154,17 @@ cmake -S . -B .tmp/build
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 ```
+
+By default, `tc-aot` resolves four runtime archives from `resources/runtimes/`
+and three linker scripts from `resources/linker-scripts/` beside the actual
+executable. CMake stages the same relative layout in
+`.tmp/build/src/driver/resources/` without a build-tree absolute-path fallback.
+Each per-platform `tc-<platform>.tar.gz` release package contains
+`tc`/`tc-vm`/`tc-aot` and the complete `resources/` tree and
+remains usable after the whole package is moved. `release.layout` verifies
+default ELF generation for all four profiles outside the source/build trees,
+explicit `--runtime`/`--linker-script` overrides, and missing-resource failures.
+Diagnostics report resource unavailability without exposing host paths.
 
 The S7/S8/S9/S10 differential/toolchain tests require `clang`, `llvm-ar` (or the
 matching target ar), `ld.lld`, `qemu-system-aarch64`, `qemu-system-arm` and

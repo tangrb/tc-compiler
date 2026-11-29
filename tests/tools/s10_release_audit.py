@@ -40,11 +40,47 @@ def read(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
+def strip_cmake_comments(text: str) -> str:
+    def blank(match: re.Match[str]) -> str:
+        return "".join("\n" if char == "\n" else " "
+                       for char in match.group(0))
+
+    text = re.sub(r"#\[(?P<equals>=*)\[.*?\](?P=equals)\]", blank, text,
+                  flags=re.S)
+    lines = []
+    for line in text.splitlines(keepends=True):
+        chars = list(line)
+        quoted = False
+        escaped = False
+        for index, char in enumerate(chars):
+            if quoted:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    quoted = False
+            elif char == '"':
+                quoted = True
+            elif char == "#":
+                for comment in range(index, len(chars)):
+                    if chars[comment] == "\n":
+                        break
+                    chars[comment] = " "
+                break
+        lines.append("".join(chars))
+    return "".join(lines)
+
+
+def cmake(relative: str) -> str:
+    return strip_cmake_comments(read(relative))
+
+
 def tool(name: str, env: str) -> str:
     value = os.environ.get(env)
     if value:
         return value
-    local = ROOT / "build" / "src" / "driver" / name
+    local = ROOT / ".tmp" / "build" / "src" / "driver" / name
     if local.is_file() and os.access(local, os.X_OK):
         return str(local)
     found = shutil.which(name)
@@ -110,28 +146,109 @@ def check_codes(failures: list[str]) -> None:
 
 
 def check_release_surface(failures: list[str]) -> None:
-    cmake = read("src/CMakeLists.txt")
-    if "add_library(tc_core STATIC" not in cmake:
+    cmake_text = cmake("src/CMakeLists.txt")
+    if "add_library(tc_core STATIC" not in cmake_text:
         failures.append(f"{CASE_ID}: tc_core is not a static private library")
-    if "C_VISIBILITY_PRESET hidden" not in cmake:
+    if "C_VISIBILITY_PRESET hidden" not in cmake_text:
         failures.append(f"{CASE_ID}: tc_core symbols are not hidden")
     if re.search(
             r"target_include_directories\s*\(\s*tc_core\s+[^)]*\b(?:PUBLIC|INTERFACE)\b",
-            cmake, re.S):
+            cmake_text, re.S):
         failures.append(f"{CASE_ID}: tc_core exposes internal include requirements")
     for relative in ("CMakeLists.txt", "src/CMakeLists.txt",
                      "src/driver/CMakeLists.txt", "tests/CMakeLists.txt"):
-        text = read(relative)
+        text = cmake(relative)
         if re.search(r"(?m)^\s*install\s*\(", text):
             failures.append(f"{CASE_ID}: {relative} contains an install rule")
-    host = read("src/CMakeLists.txt") + read("CMakeLists.txt")
+    host = cmake_text + cmake("CMakeLists.txt")
     if re.search(r"add_library\([^)]*SHARED", host):
         failures.append(f"{CASE_ID}: a shared host library is built")
-    driver = read("src/driver/CMakeLists.txt")
+    driver = cmake("src/driver/CMakeLists.txt")
     if driver.count("add_executable(") != 3:
         failures.append(
             f"{CASE_ID}: src/driver builds {driver.count('add_executable(')} "
             "executables, expected 3")
+    resources = {
+        "TC_AARCH64_RUNTIME_LIB": "resources/runtimes/libtc_aarch64_runtime.a",
+        "TC_AARCH64_BAREMETAL_RUNTIME_LIB":
+            "resources/runtimes/libtc_aarch64_baremetal_runtime.a",
+        "TC_ARM32_RUNTIME_LIB": "resources/runtimes/libtc_arm32_runtime.a",
+        "TC_RISCV32_RUNTIME_LIB": "resources/runtimes/libtc_riscv32_runtime.a",
+        "TC_AARCH64_LINKER_SCRIPT": "resources/linker-scripts/aarch64.ld",
+        "TC_ARM32_LINKER_SCRIPT": "resources/linker-scripts/arm32.ld",
+        "TC_RISCV32_LINKER_SCRIPT": "resources/linker-scripts/riscv32.ld",
+    }
+    for macro, relative in resources.items():
+        if f'{macro}="{relative}"' not in cmake_text:
+            failures.append(
+                f"{CASE_ID}: {macro} is not the portable relative resource "
+                f"path {relative}"
+            )
+    for macro, command in (("TC_TARGET_ASSEMBLER", "clang"),
+                           ("TC_TARGET_LINKER", "ld.lld")):
+        if f'{macro}="{command}"' not in cmake_text:
+            failures.append(
+                f"{CASE_ID}: {macro} is not the portable command {command}")
+    if not re.search(
+            r"\bset\s*\(\s*TC_AOT_RESOURCE_DIR\s+"
+            r"\$\{CMAKE_CURRENT_BINARY_DIR\}/driver/resources\s*\)",
+            cmake_text):
+        failures.append(
+            f"{CASE_ID}: AOT resources do not stage beside tc-aot")
+    staged = {
+        "TC_AARCH64_RUNTIME_RESOURCE": resources["TC_AARCH64_RUNTIME_LIB"],
+        "TC_AARCH64_BAREMETAL_RUNTIME_RESOURCE":
+            resources["TC_AARCH64_BAREMETAL_RUNTIME_LIB"],
+        "TC_ARM32_RUNTIME_RESOURCE": resources["TC_ARM32_RUNTIME_LIB"],
+        "TC_RISCV32_RUNTIME_RESOURCE": resources["TC_RISCV32_RUNTIME_LIB"],
+        "TC_AARCH64_LINKER_RESOURCE": resources["TC_AARCH64_LINKER_SCRIPT"],
+        "TC_ARM32_LINKER_RESOURCE": resources["TC_ARM32_LINKER_SCRIPT"],
+        "TC_RISCV32_LINKER_RESOURCE": resources["TC_RISCV32_LINKER_SCRIPT"],
+    }
+    commands = re.findall(r"add_custom_command\s*\((.*?)\)", cmake_text, re.S)
+    for variable, relative in staged.items():
+        staged_suffix = relative.split("/", 1)[1]
+        if not re.search(
+                rf"\bset\s*\(\s*{variable}\s+[^)]*"
+                rf"{re.escape(staged_suffix)}\s*\)",
+                cmake_text, re.S):
+            failures.append(
+                f"{CASE_ID}: {variable} does not stage {relative}")
+        if not any(
+                re.search(rf"\bOUTPUT\s+\$\{{{variable}\}}(?=\s|$)", command) and
+                "copy_if_different" in command
+                for command in commands):
+            failures.append(
+                f"{CASE_ID}: no copy command stages {variable}")
+    targets = re.findall(r"add_custom_target\s*\((.*?)\)", cmake_text, re.S)
+    resource_target = next(
+        (body for body in targets
+         if re.match(r"\s*tc_aot_resources\b", body)), "")
+    if not re.match(r"\s*tc_aot_resources\s+ALL\b", resource_target):
+        failures.append(f"{CASE_ID}: tc_aot_resources is not an ALL target")
+    dependencies = (resource_target.split("DEPENDS", 1)[1]
+                    if "DEPENDS" in resource_target else "")
+    for variable in staged:
+        if f"${{{variable}}}" not in dependencies:
+            failures.append(
+                f"{CASE_ID}: tc_aot_resources does not depend on {variable}")
+    if not re.search(
+            r"add_dependencies\s*\(\s*tc-aot\b[^)]*\btc_aot_resources\b",
+            driver, re.S):
+        failures.append(f"{CASE_ID}: tc-aot does not depend on staged resources")
+    tests = cmake("tests/CMakeLists.txt")
+    if not re.search(r"add_test\s*\(\s*NAME\s+release\.layout\b", tests, re.S):
+        failures.append(f"{CASE_ID}: relocated release-layout test is not registered")
+    workflow = read(".github/workflows/release.yml")
+    for needle in ("dist/package/tc",
+                   "dist/package/tc-vm",
+                   "dist/package/tc-aot",
+                   "cp -R build/src/driver/resources dist/package/resources",
+                   "tests/tools/release_layout_test.py",
+                   "COPYFILE_DISABLE=1 tar -czf dist/tc-${{ matrix.platform }}.tar.gz -C dist/package .",
+                   "path: dist/tc-${{ matrix.platform }}.tar.gz"):
+        if needle not in workflow:
+            failures.append(f"{CASE_ID}: release workflow lacks {needle!r}")
     for name in ("tc", "tc-vm", "tc-aot"):
         if f"add_executable({name} " not in driver:
             failures.append(f"{CASE_ID}: missing CLI entry point {name}")
@@ -169,8 +286,8 @@ def check_debug_reproducibility(failures: list[str]) -> None:
     for flag in ("-gdwarf-4", "-fdebug-compilation-dir=."):
         if flag not in driver:
             failures.append(f"{CASE_ID}: debug toolchain lacks {flag}")
-    cmake = read("tests/CMakeLists.txt")
-    if "determinism/t6_reproducibility.py" not in cmake:
+    tests = cmake("tests/CMakeLists.txt")
+    if "determinism/t6_reproducibility.py" not in tests:
         failures.append(f"{CASE_ID}: T6 reproducibility gate is not registered")
 
 
@@ -352,6 +469,13 @@ def check_g11_evidence(failures: list[str], artifact_dir: Path,
 def selftest() -> int:
     original_read = read
 
+    def comment_first(text: str, pattern: str) -> str:
+        match = re.search(pattern, text, re.S)
+        if match is None:
+            return text
+        commented = "\n".join(f"# {line}" for line in match.group(0).splitlines())
+        return text[:match.start()] + commented + text[match.end():]
+
     def run_with_read(target: str, replacement, checker) -> list[str]:
         failures: list[str] = []
 
@@ -386,6 +510,55 @@ def selftest() -> int:
         ("src/CMakeLists.txt",
          lambda text: text.replace("target_include_directories(tc_core PRIVATE",
                                    "target_include_directories(tc_core PUBLIC"),
+         check_release_surface),
+        ("src/CMakeLists.txt",
+         lambda text: text.replace(
+             'TC_AARCH64_RUNTIME_LIB="resources/runtimes/libtc_aarch64_runtime.a"',
+             'TC_AARCH64_RUNTIME_LIB="/build/src/aarch64-runtime/libtc_aarch64_runtime.a"'),
+         check_release_surface),
+        ("src/CMakeLists.txt",
+         lambda text: text.replace('TC_TARGET_LINKER="ld.lld"',
+                                   'TC_TARGET_LINKER="/build/bin/ld.lld"'),
+         check_release_surface),
+        ("src/CMakeLists.txt",
+         lambda text: comment_first(
+             text, r"add_custom_command\s*\(\s*OUTPUT\s+"
+                   r"\$\{TC_AARCH64_RUNTIME_RESOURCE\}.*?\)"),
+         check_release_surface),
+        ("src/CMakeLists.txt",
+         lambda text: text.replace(
+             "${CMAKE_CURRENT_BINARY_DIR}/driver/resources",
+             "/tmp/release-resources"),
+         check_release_surface),
+        ("src/driver/CMakeLists.txt",
+         lambda text: comment_first(
+             text, r"add_dependencies\s*\(\s*tc-aot\b.*?\)"),
+         check_release_surface),
+        ("src/driver/CMakeLists.txt",
+         lambda text: text.replace(
+             "tc_riscv32_runtime tc_aot_resources)", "tc_riscv32_runtime)"),
+         check_release_surface),
+        ("tests/CMakeLists.txt",
+         lambda text: comment_first(
+             text, r"add_test\s*\(\s*NAME\s+release\.layout\b.*?\)"),
+         check_release_surface),
+        ("tests/CMakeLists.txt",
+         lambda text: re.sub(
+             r"add_test\s*\(\s*NAME\s+release\.layout\b.*?\)", "",
+             text, count=1, flags=re.S),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "cp -R build/src/driver/resources dist/package/resources", ""),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "COPYFILE_DISABLE=1 tar -czf dist/tc-${{ matrix.platform }}.tar.gz -C dist/package .",
+             ""),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "path: dist/tc-${{ matrix.platform }}.tar.gz", "path: dist/"),
          check_release_surface),
         ("CMakeLists.txt",
          lambda text: text.replace("VERSION 0.0.47", "VERSION 0.0.470"),
@@ -426,7 +599,38 @@ def selftest() -> int:
     if output is not None or not failures:
         print("release audit selftest: nm failure was not rejected")
         return 1
-    print("release audit selftest: all mutations rejected")
+
+    original_is_file = Path.is_file
+    original_access = os.access
+    original_which = shutil.which
+    original_aot = os.environ.get("TC_AOT")
+    current = ROOT / ".tmp" / "build" / "src" / "driver" / "tc-aot"
+    stale = ROOT / "build" / "src" / "driver" / "tc-aot"
+    try:
+        os.environ.pop("TC_AOT", None)
+        Path.is_file = lambda path: path in (current, stale)
+        os.access = lambda path, mode: True
+        shutil.which = lambda name: f"/receiver/bin/{name}"
+        if tool("tc-aot", "TC_AOT") != str(current):
+            print("release audit selftest: .tmp/build was not preferred")
+            return 1
+        Path.is_file = lambda path: path == stale
+        if tool("tc-aot", "TC_AOT") != "/receiver/bin/tc-aot":
+            print("release audit selftest: stale build tree was selected")
+            return 1
+        os.environ["TC_AOT"] = "/explicit/tc-aot"
+        if tool("tc-aot", "TC_AOT") != "/explicit/tc-aot":
+            print("release audit selftest: TC_AOT did not take priority")
+            return 1
+    finally:
+        Path.is_file = original_is_file
+        os.access = original_access
+        shutil.which = original_which
+        if original_aot is None:
+            os.environ.pop("TC_AOT", None)
+        else:
+            os.environ["TC_AOT"] = original_aot
+    print("release audit selftest: all mutations rejected; tool discovery verified")
     return 0
 
 

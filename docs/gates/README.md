@@ -21,7 +21,7 @@
 ## 当前结论
 
 - G0–G11 全部通过；G10 完成 0.0.46 阶段出口，G11 完成 0.0.47 阶段出口。
-- 0.0.47 的 P0–P5、T0–T6、P4b 正式验收均已完成；当前注册 99 项 CTest、51 项收尾检查。
+- 0.0.47 的 P0–P5、T0–T6、P4b 正式验收均已完成；当前注册 100 项 CTest、51 项收尾检查。
 - 固定 Linux CI 的四 profile 真实 gdb 签名证据已通过发布审计；本地、SKIP 或不完整证据不能关闭 G11。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与
   [tests/README](../../tests/README.md)。
@@ -35,7 +35,7 @@
 | T1 观测 | `t1.observe` |
 | T3 GDBstub | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e` |
 | P4b / G11 调试 ELF 与签名证据 | `toolchain.debug_elf`、`toolchain.g11_evidence`、`release.s10_audit` |
-| T4–T6 诊断、测试基建与可复现发布 | `t4.diag`、`toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce`、`release.t6_repro` |
+| T4–T6 诊断、测试基建与可复现发布 | `t4.diag`、`toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce`、`release.t6_repro`、`release.layout` |
 
 规范依据始终是 [标准](../TC语言及编译器标准-0.0.46.md)、
 [设计](../TC原生编译器设计说明书-0.0.46.md) 与

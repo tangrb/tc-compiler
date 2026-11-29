@@ -66,7 +66,7 @@ jobs:
         # The 30000-instruction far-branch case peaks near 5 GB RSS during the
         # AOT build; hosted runners are killed by macOS or lose the agent
         # under that pressure. It still runs in local full verification.
-        run: python3 tests/run.py --build-dir build --no-build -- -E conformance.s10_long_branch
+        run: python3 tests/run.py --preset ci --build-dir build --no-build -- -E conformance.s10_long_branch
 
   gdb-evidence:
     # Manual signed-evidence job for the frozen Linux toolchain.
@@ -132,7 +132,12 @@ jobs:
           sudo apt-get install -y -qq clang lld llvm gh
           mkdir -p .tmp
           sudo chown "$(id -u):$(id -g)" .tmp
-          TMPDIR="$PWD/.tmp" python3 tests/tools/s10_release_audit.py \
+          TMPDIR="$PWD/.tmp" \
+          TC_PROJECT="$PWD/build/src/driver/tc" \
+          TC_VM="$PWD/build/src/driver/tc-vm" \
+          TC_AOT="$PWD/build/src/driver/tc-aot" \
+          TC_AOT_LINKER="$(command -v ld.lld)" \
+          python3 tests/tools/s10_release_audit.py \
             --check \
             --require-g11-evidence=build/gdb-e2e \
             --g11-repo="$GITHUB_REPOSITORY"

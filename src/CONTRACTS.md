@@ -143,12 +143,17 @@ contract check.
   returnable usage error.
 - Output identity is `(st_dev, st_ino)`, including root/import/manifest inputs.
   Non-regular outputs are opened without blocking and the returned descriptor
-  is checked. Missing outputs use `O_CREAT|O_EXCL|O_NOFOLLOW` reservations; the
-  same reserved descriptor is used for delivery after an identity recheck.
-  Final output symlink chains allow missing referents, resolve relative targets
-  and reject cycles before reservation. A replaced reservation is preserved and
-  makes cleanup fail with 70. Observation outputs commit independently of the
-  formal AOT result; a trap or external-tool failure does not revoke them. A
+  is checked. Missing outputs use `O_CREAT|O_EXCL|O_NOFOLLOW` reservations.
+  Regular AOT results and stream observations are written to same-directory
+  private staging files, flushed and synced, then atomically renamed only after
+  both the reservation and requested pathname still have the original identity.
+  Failure preserves an existing output and removes a newly reserved target and
+  staging file. Final output symlink chains allow missing referents, resolve
+  relative targets and reject cycles before reservation. A replaced reservation
+  is preserved and makes cleanup fail with 70. Observation outputs commit
+  independently of the formal AOT result; a trap or external-tool failure does
+  not revoke them. A result path naming the original stdout is duplicated and
+  streamed without truncation, including when stdout is a regular file. A
   preflight error is printed only after its diagnostic descriptor is proven
   safe, otherwise the mapped implementation status is returned silently.
 - When analysis fails before the graph can enumerate all loaded modules, a
@@ -366,8 +371,15 @@ contract check.
   UB checks.
 - **Artifacts**: `tc-aot --emit=asm|obj|elf|flat` binds one target/profile per build;
   the ELF is static, has no interpreter/dynamic section/undefined symbols, and
-  ICF is disabled.  Toolchain or platform-instance failures exit 70 without
-  publishing an artifact.
+  ICF is disabled. Default runtime archives and linker scripts resolve relative
+  to the real executable. Before output reservation they are canonicalized for
+  alias protection; selected resources are opened nonblocking, verified as
+  regular files, retained by descriptor and passed to clang/lld as `/dev/fd/<n>`
+  data arguments. Temporary assembly and object files retain their original
+  descriptors, and the linker image is created inside a private temporary
+  directory. Child stderr is bounded, drained before wait, and redacted only for
+  private temporary paths before diagnostics are forwarded. Toolchain or
+  platform-instance failures exit 70 without publishing an artifact.
 
 ## Front end (implemented; not a frozen cross-module contract)
 

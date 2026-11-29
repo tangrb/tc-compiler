@@ -1,5 +1,6 @@
 #include "vm/gdb_rsp.h"
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +21,7 @@ static size_t failures;
     } while (0)
 
 static void check_codec(void) {
-    static const uint8_t payload[] = {'A', '#', '$', '}', '*', 0u, 0xffu};
+    static const uint8_t payload[] = {'A', '#', '$', '}', '*', 0x03u, 0u, 0xffu};
     uint8_t frame[128];
     uint8_t decoded[128];
     char hex[32];
@@ -34,6 +35,20 @@ static void check_codec(void) {
     CHECK(tc_gdb_rsp_decode(frame, frame_len, &packet) == TC_GDB_RSP_DECODE_OK);
     CHECK(packet.len == sizeof(payload));
     CHECK(memcmp(packet.data, payload, sizeof(payload)) == 0);
+
+    {
+        static const uint8_t interrupt_payload[] = {0x03u};
+        uint8_t interrupt_frame[8];
+        size_t interrupt_len = tc_gdb_rsp_frame(
+            interrupt_payload, sizeof(interrupt_payload), interrupt_frame,
+            sizeof(interrupt_frame));
+        CHECK(interrupt_len == 6u);
+        CHECK(interrupt_len == 6u && interrupt_frame[1] == (uint8_t)'}' &&
+              interrupt_frame[2] == 0x23u);
+        CHECK(tc_gdb_rsp_decode(interrupt_frame, interrupt_len, &packet) ==
+              TC_GDB_RSP_DECODE_OK);
+        CHECK(packet.len == 1u && packet.data[0] == 0x03u);
+    }
 
     {
         static const char bad_frame[] = "$A#00";
@@ -96,14 +111,41 @@ static void check_target_xml(void) {
 }
 
 static void check_memory_map(void) {
+    static const TcRegionKind order[TC_REGION_COUNT] = {
+        TC_REG_FRAME, TC_REG_STATIC, TC_REG_DEVICE, TC_REG_HEAP, TC_REG_CODE
+    };
+    static const char *const types[TC_REGION_COUNT] = {
+        [TC_REG_FRAME] = "ram",
+        [TC_REG_STATIC] = "ram",
+        [TC_REG_DEVICE] = "rom",
+        [TC_REG_HEAP] = "ram",
+        [TC_REG_CODE] = "rom"
+    };
     TcPlatformProfile profile;
     char xml[4096];
+    size_t i;
     CHECK(tc_profile_init_aarch64_linux_user(&profile));
     CHECK(tc_gdb_rsp_memory_map_xml(&profile, xml, sizeof(xml)) == 0);
     CHECK(strstr(xml, "<memory-map>") != NULL);
-    CHECK(strstr(xml, "type=\"ram\"") != NULL);
-    CHECK(strstr(xml, "type=\"rom\"") != NULL);
     CHECK(strstr(xml, "property") == NULL);
+    {
+        const char *cursor = xml;
+        for (i = 0u; i < TC_REGION_COUNT; i++) {
+            TcRegionKind region = order[i];
+            char expected[128];
+            const char *node;
+            (void)snprintf(expected, sizeof(expected),
+                "  <memory type=\"%s\" start=\"0x%" PRIx64
+                "\" length=\"0x%" PRIx64 "\"/>\n",
+                types[region], profile.region[region].base,
+                profile.region[region].size);
+            node = strstr(cursor, expected);
+            CHECK(node != NULL);
+            if (node != NULL) {
+                cursor = node + strlen(expected);
+            }
+        }
+    }
 }
 
 int main(void) {

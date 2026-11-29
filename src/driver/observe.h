@@ -15,6 +15,7 @@ typedef struct {
     FILE *file;
     int failed;
     int close_file;
+    TcAotOutput *output;
 } TcObserveStream;
 
 typedef struct {

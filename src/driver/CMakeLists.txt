@@ -12,5 +12,5 @@ add_executable(tc-aot tc-aot.c)
 target_link_libraries(tc-aot PRIVATE tc_core)
 target_include_directories(tc-aot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 add_dependencies(tc-aot tc_aarch64_runtime tc_arm32_runtime
-                 tc_riscv32_runtime)
+                 tc_riscv32_runtime tc_aot_resources)
 target_compile_options(tc-aot PRIVATE -Wall -Wextra -Werror -Wpedantic)

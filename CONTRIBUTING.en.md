@@ -74,8 +74,8 @@ The P1/P2/P3/P4a/P4b/T1/T2/T3/T4/T5/T6 test entry points are
 `p4a.debug`, `toolchain.debug_elf`, `toolchain.g11_evidence`, `t1.observe`, `t2.debug`, `t2.gdb`, `gdb_journal.unit`, `gdb_rsp.unit`,
 `vm.gdb.protocol`, `vm.gdb.semantics`, `vm.gdb.e2e`, `t4.diag`,
 `toolchain.diag_json`, `toolchain.presets`, `toolchain.reduce` and `release.t6_repro`, runnable with
-`ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce)|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(t6_repro|s10_audit|audit_selftest)'
---output-on-failure`. There are 99 registered tests and 51 closing checks.
+`ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce)|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)'
+--output-on-failure`. There are 100 registered tests and 51 closing checks.
 P0–P5, T0–T6, P4b formal acceptance and G11 are complete, and G0–G11 PASS.
 The S7/S8/S9/S10 differential/toolchain tests need `clang`, `llvm-ar`, `ld.lld`,
 `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32`; P4a also needs

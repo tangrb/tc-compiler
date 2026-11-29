@@ -332,6 +332,21 @@ def check_traps(vm: str, cwd: Path) -> None:
     check("first_trap=TC_RE_" in stats.read_text(encoding="utf-8"),
           "trap stats first_trap")
 
+    complete_trace = trace.read_bytes()
+    footer_at = complete_trace.rfind(b'{"type":"footer"')
+    check(footer_at >= 0, "trap trace has a footer to fail after the trap record")
+    if footer_at >= 0:
+        failed_footer = cwd / "trap-footer-failure.jsonl"
+        failed_footer.write_bytes(b"previous observation\n")
+        proc = run(vm, [f"--trace-out={failed_footer}", "--trace=trap",
+                        "--trace-format=jsonl", str(source)], cwd,
+                   limit=footer_at)
+        check(proc.returncode == 70 and b"tc_error_io" in proc.stderr,
+              "trace footer failure overrides an already committed trap: "
+              f"{proc.returncode} {proc.stderr!r}")
+        check(failed_footer.read_bytes() == b"previous observation\n",
+              "failed observation preserves the previous complete file")
+
     root = write(cwd, "root.tc", engine.program(
         "import lib", "var x: int32 = call lib.f, 3",
     ))
@@ -471,11 +486,36 @@ def check_output_safety(vm: str, aot: str, cwd: Path) -> None:
     trace = cwd / "limited-io.jsonl"
     proc = run(vm, [f"--trace-out={trace}", "--trace=ir", "--trace-format=jsonl",
                     str(source)], cwd, limit=96)
-    check(proc.returncode == 70 and proc.stdout == b"7\n",
-          "trace sink failure preserves execution and maps to tool I/O: "
+    check(proc.returncode == 70 and proc.stdout == b"",
+          "trace sink failure stops before later program output and maps to tool I/O: "
           f"{proc.returncode} {proc.stdout!r} {proc.stderr!r}")
-    check(b'"type":"footer"' not in trace.read_bytes(),
-          "failed trace sink has no footer")
+    check(not trace.exists(),
+          "failed new trace sink leaves no partial file")
+
+    stop_source = write(cwd, "stop.tc", engine.program(
+        "_ = writeln int32, 1",
+        "_ = writeln int32, 2",
+    ))
+    stop_trace = cwd / "stop.trace"
+    header = b"# tc-trace 3 tc-vm aarch64-linux-user stop.tc\n"
+    proc = run(vm, [f"--trace-out={stop_trace}", "--trace=ir",
+                    str(stop_source)], cwd, limit=len(header))
+    check(proc.returncode == 70 and proc.stdout == b"1\n" and
+          b"tc_error_io" in proc.stderr,
+          "trace failure completes the current instruction and stops the next: "
+          f"{proc.returncode} {proc.stdout!r} {proc.stderr!r}")
+    check(not stop_trace.exists(),
+          "failed new instruction trace leaves no partial file")
+
+    empty_trace = cwd / "empty.trace"
+    proc = run(vm, [f"--trace-out={empty_trace}", "--trace=ir",
+                    str(stop_source)], cwd, limit=0)
+    check(proc.returncode == 70 and proc.stdout == b"" and
+          b"tc_error_io" in proc.stderr,
+          "trace header failure stops before the first instruction: "
+          f"{proc.returncode} {proc.stdout!r} {proc.stderr!r}")
+    check(not empty_trace.exists(),
+          "failed new trace header leaves no file and executes no instructions")
 
     explicit = cwd / "explicit.s"
     proc = run_merged(aot, ["--emit=asm", f"--output={explicit}",
@@ -521,6 +561,17 @@ def check_aot(aot: str, cwd: Path) -> None:
                     re.MULTILINE) is not None, f"AOT target stats {text!r}")
     check("units:\n" in dump.read_text(encoding="utf-8"), "AOT IR dump")
 
+    limited_output = cwd / "limited.s"
+    proc = run(aot, ["--emit=asm", f"--output={limited_output}",
+                     str(source)], cwd, limit=0)
+    check(proc.returncode == 70 and proc.stdout == b"" and
+          proc.stderr == b"tc-aot: tc_error_io: host I/O failed: "
+                         b"temporary assembly file\n",
+          f"AOT temporary I/O uses a stable logical detail: "
+          f"{proc.returncode} {proc.stdout!r} {proc.stderr!r}")
+    check(not limited_output.exists(),
+          "failed AOT temporary output is not published")
+
     static_stats = cwd / "static.stats"
     proc = run(aot, ["--static-only", "--stats", f"--stats-out={static_stats}",
                      str(source)], cwd)
@@ -561,7 +612,7 @@ def check_aot(aot: str, cwd: Path) -> None:
               f"code_bytes equals emitted code demand for {profile}: "
               f"stats={match.group(1)} assembly={demand}")
         check(0 < actual <= demand,
-              f"assembled .text fits code demand for {profile}: "
+              f"assembled .text is nonempty and fits code demand for {profile}: "
               f"elf={actual} demand={demand}")
 
 

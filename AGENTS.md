@@ -54,7 +54,7 @@ RTOS/中断/并发移交 0.0.48。
   `--gdb-stdout-journal=<dir>`；支持合成 IR 地址、`target.xml`/内存映射、
   断点/单步/继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin，
   `--gdb-allow-write` 才开放受限写入。证据入口为 `gdb_journal.unit`、
-  `gdb_rsp.unit`、`vm.gdb.protocol`（242 checks）、`vm.gdb.semantics` 与
+  `gdb_rsp.unit`、`vm.gdb.protocol`（421 checks）、`vm.gdb.semantics` 与
   `vm.gdb.e2e`。P4b 完成 `tc-vm --gdb-elf-out=<path>`：私有内部 writer 生成
   只含符号与 DWARF v4 行表的 ELF，支持 AArch64、ARM32 与 RISC-V32 档案；
   四种档案均经独立语义解码，`toolchain.debug_elf` 已在四种 profile 通过真实 gdb
@@ -68,7 +68,7 @@ RTOS/中断/并发移交 0.0.48。
 - 版本：工具链为 0.0.47，语言与契约仍为 0.0.46/1；工具链版本不参与语言契约检查。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G11 PASS；G10 完成 0.0.46 阶段出口，G11 完成 0.0.47 阶段出口。
-  已注册 CTest 总数 99，收尾检查 51 项，见 `docs/gates/README.md`。
+  已注册 CTest 总数 100，收尾检查 51 项，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

@@ -27,7 +27,9 @@ EXIT_UNAVAILABLE = 70
 EXIT_INTERNAL = 71
 MAX_SOURCE = 4 * 1024 * 1024
 MAX_DIAG = 4 * 1024 * 1024
-IMPORT_RE = re.compile(rb"\bimport\s+([A-Za-z_][A-Za-z0-9_]*)")
+IMPORT_RE = re.compile(
+    rb"\bimport(?:[ \t]|\\\r?\n)+([A-Za-z_][A-Za-z0-9_]*)"
+)
 INTEGER_RE = re.compile(rb"(?<![A-Za-z0-9_])[0-9]+(?![A-Za-z0-9_])")
 FLOAT_RE = re.compile(
     rb"(?<![A-Za-z0-9_])(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?![A-Za-z0-9_])"
@@ -92,6 +94,7 @@ class Reducer:
         self.include_roots: list[str] = []
         self.protected_ids: set[tuple[int, int]] = set()
         self.protected_paths: set[str] = set()
+        self.case_sensitive_directories: dict[str, bool] = {}
         self.import_names: set[str] = set()
         self.result_mode = "stdout"
         self.result_path: Optional[str] = None
@@ -127,24 +130,128 @@ class Reducer:
             return None
         return st.st_dev, st.st_ino
 
-    @staticmethod
-    def path_name_key(path: str) -> str:
+    def path_name_key(self, path: str) -> str:
         parent = os.path.realpath(os.path.dirname(os.path.abspath(path)))
-        return os.path.normcase(os.path.join(parent, os.path.basename(path)))
+        sensitive = self.case_sensitive_directories.get(parent)
+        if sensitive is None:
+            sensitive = self._probe_case_sensitivity(parent)
+            self.case_sensitive_directories[parent] = sensitive
+        name = os.path.basename(path)
+        if not sensitive:
+            name = name.casefold()
+        return os.path.normcase(os.path.join(parent, name))
+
+    def _probe_case_sensitivity(self, parent: str) -> bool:
+        fd = -1
+        original = ""
+        alternate = ""
+        original_identity: Optional[tuple[int, int]] = None
+        alternate_identity: Optional[tuple[int, int]] = None
+        try:
+            fd, original = tempfile.mkstemp(prefix=".tc-reduce-case-Aa-", dir=parent)
+            st = os.fstat(fd)
+            original_identity = (st.st_dev, st.st_ino)
+            os.close(fd)
+            fd = -1
+            alternate = os.path.join(parent, os.path.basename(original).swapcase())
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            try:
+                alternate_fd = os.open(alternate, flags, 0o600)
+            except FileExistsError:
+                return False
+            try:
+                st = os.fstat(alternate_fd)
+                alternate_identity = (st.st_dev, st.st_ino)
+            finally:
+                os.close(alternate_fd)
+            return True
+        except OSError:
+            return True
+        finally:
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError:
+                    self.cleanup_ok = False
+            for path, ident in ((original, original_identity),
+                                (alternate, alternate_identity)):
+                if not path or ident is None:
+                    continue
+                try:
+                    st = os.lstat(path)
+                    if (st.st_dev, st.st_ino) != ident:
+                        self.cleanup_ok = False
+                    else:
+                        os.unlink(path)
+                except FileNotFoundError:
+                    self.cleanup_ok = False
+                except OSError:
+                    self.cleanup_ok = False
 
     @staticmethod
     def read_file(path: str, limit: int = MAX_SOURCE) -> bytes:
         try:
             st = os.stat(path)
-            if not stat.S_ISREG(st.st_mode) or st.st_size < 0 or st.st_size > limit:
+            if not stat.S_ISREG(st.st_mode) or st.st_size < 0:
                 raise OSError(errno.EINVAL)
+            if st.st_size > limit:
+                raise ReduceFailure(EXIT_INTERNAL, "input exceeds implementation limit")
             with open(path, "rb") as stream:
                 data = stream.read(limit + 1)
+        except ReduceFailure:
+            raise
         except OSError as exc:
             raise ReduceFailure(EXIT_UNAVAILABLE, "cannot read input") from exc
         if len(data) > limit:
             raise ReduceFailure(EXIT_INTERNAL, "input exceeds implementation limit")
         return data
+
+    @staticmethod
+    def strip_manifest_comment(line: str) -> str:
+        quoted = False
+        index = 0
+        while index < len(line):
+            char = line[index]
+            if char == '"':
+                quoted = not quoted
+            elif char == "\\" and quoted and index + 1 < len(line):
+                index += 1
+            elif char == "#" and not quoted:
+                return line[:index]
+            index += 1
+        return line
+
+    @staticmethod
+    def parse_manifest_include(line: str) -> Optional[str]:
+        if "=" not in line:
+            return None
+        key, value = line.split("=", 1)
+        if key.strip(" \t") != "include":
+            return None
+        value = value.strip(" \t")
+        if not value.startswith('"'):
+            return None
+        decoded: list[str] = []
+        index = 1
+        while index < len(value):
+            char = value[index]
+            if char == "\\":
+                index += 1
+                if index >= len(value) or value[index] not in ('"', "\\"):
+                    return None
+                decoded.append(value[index])
+            elif char == '"':
+                remainder = value[index + 1:].strip(" \t")
+                if remainder and not remainder.startswith("#"):
+                    return None
+                result = "".join(decoded)
+                return result if result and not os.path.isabs(result) else None
+            else:
+                decoded.append(char)
+            index += 1
+        return None
 
     def parse_manifest(self) -> None:
         directory = os.path.dirname(self.source)
@@ -166,17 +273,19 @@ class Reducer:
                         text = stream.read().decode("utf-8", "surrogateescape")
                 except OSError:
                     return
+                if text.startswith("\ufeff"):
+                    text = text[1:]
+                header_seen = False
                 for raw_line in text.splitlines():
-                    line = raw_line.strip()
-                    if not line or line.startswith("#") or "=" not in line:
+                    line = self.strip_manifest_comment(raw_line).strip(" \t")
+                    if not line or line.startswith("#"):
                         continue
-                    key, value = line.split("=", 1)
-                    key = key.strip()
-                    value = value.strip()
-                    if key != "include":
+                    if not header_seen:
+                        if re.fullmatch(r"tc-project[ \t]+1[ \t]*", line) is None:
+                            return
+                        header_seen = True
                         continue
-                    if len(value) >= 2 and value[0] == value[-1] == '"':
-                        value = value[1:-1]
+                    value = self.parse_manifest_include(line)
                     if value:
                         root = value if os.path.isabs(value) else os.path.join(directory, value)
                         self.include_roots.append(os.path.realpath(root))
@@ -212,20 +321,21 @@ class Reducer:
         self.protected_paths.add(self.source)
         self.protected_paths.add(self.path_name_key(self.source))
         queue: list[tuple[str, bytes]] = [(self.source, data)]
-        visited: set[tuple[int, int]] = set()
+        visited: set[str] = set()
         while queue:
             path, content = queue.pop(0)
+            canonical = os.path.realpath(path)
+            if canonical in visited:
+                continue
+            visited.add(canonical)
             ident = self.identity(path)
             if ident is not None:
-                if ident in visited:
-                    continue
-                visited.add(ident)
                 self.protected_ids.add(ident)
-            self.protected_paths.add(os.path.realpath(path))
+            self.protected_paths.add(canonical)
             for name in self.scan_imports(content):
                 self.import_names.add(name)
                 filename = name + ".tc"
-                for root in [os.path.dirname(path), *self.include_roots]:
+                for root in [os.path.dirname(canonical), *self.include_roots]:
                     candidate = os.path.join(root, filename)
                     self.protected_paths.add(os.path.realpath(candidate))
                     self.protected_paths.add(self.path_name_key(candidate))
@@ -241,7 +351,7 @@ class Reducer:
                     except OSError:
                         continue
                     if len(child) <= MAX_SOURCE:
-                        queue.append((candidate, child))
+                        queue.append((os.path.realpath(candidate), child))
 
     def resolve_tool(self) -> None:
         resolved = shutil.which(self.tool_arg)
@@ -379,7 +489,11 @@ class Reducer:
             self.fail(EXIT_USAGE, "result aliases stderr")
         try:
             st = os.stat(raw)
-        except OSError:
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                self.fail(EXIT_USAGE, "result path contains a symlink loop")
+            if exc.errno not in (errno.ENOENT, errno.ENOTDIR):
+                raise ReduceFailure(EXIT_UNAVAILABLE, "cannot inspect result target") from exc
             st = None
         if st is not None and fd1 is not None and (st.st_dev, st.st_ino) == fd1:
             self.result_mode = "fd1"
@@ -413,7 +527,8 @@ class Reducer:
                 try:
                     probe_stat = os.stat(expected)
                 except OSError as exc:
-                    raise ReduceFailure(EXIT_UNAVAILABLE, "cannot inspect result target") from exc
+                    code = EXIT_USAGE if exc.errno == errno.ELOOP else EXIT_UNAVAILABLE
+                    raise ReduceFailure(code, "cannot inspect result target") from exc
                 probe_ident = (probe_stat.st_dev, probe_stat.st_ino)
                 if not stat.S_ISREG(probe_stat.st_mode):
                     self.fail(EXIT_USAGE, "result is not a regular file")
@@ -421,7 +536,8 @@ class Reducer:
                     self.fail(EXIT_USAGE, "result aliases an input")
                 self.result_identity = probe_ident
             except OSError as exc:
-                raise ReduceFailure(EXIT_UNAVAILABLE, "cannot probe result target") from exc
+                code = EXIT_USAGE if exc.errno == errno.ELOOP else EXIT_UNAVAILABLE
+                raise ReduceFailure(code, "cannot probe result target") from exc
             else:
                 probe_ident: Optional[tuple[int, int]] = None
                 try:
@@ -478,6 +594,8 @@ class Reducer:
     def preflight_child_outputs(self, candidate: str) -> None:
         seen_paths: set[str] = set()
         seen_ids: set[tuple[int, int]] = set()
+        stream_ids = {identity for identity in (self.fd_identity(1), self.fd_identity(2))
+                      if identity is not None}
         candidate_id = self.identity(candidate)
         for option, value in self.child_output_specs:
             if not value:
@@ -502,6 +620,8 @@ class Reducer:
                 if not stat.S_ISREG(st.st_mode):
                     self.fail(EXIT_USAGE, "child output is not a regular file")
                 ident = (st.st_dev, st.st_ino)
+                if ident in stream_ids:
+                    self.fail(EXIT_USAGE, "child output aliases a standard stream")
                 if ident in self.protected_ids or ident == candidate_id:
                     self.fail(EXIT_USAGE, "child output aliases an input")
                 if ident in seen_ids:
@@ -539,25 +659,30 @@ class Reducer:
             raise
         except OSError as exc:
             raise ReduceFailure(EXIT_UNAVAILABLE, "cannot create candidate") from exc
+        ident: Optional[tuple[int, int]] = None
         try:
+            st = os.fstat(fd)
+            ident = (st.st_dev, st.st_ino)
             os.fchmod(fd, 0o600)
             view = memoryview(content)
             while view:
                 wrote = os.write(fd, view)
                 view = view[wrote:]
-            st = os.fstat(fd)
-            return fd, (st.st_dev, st.st_ino)
+            return fd, ident
         except OSError as exc:
             try:
                 os.close(fd)
             except OSError:
                 pass
-            try:
-                now = os.lstat(path)
-                if (now.st_dev, now.st_ino) == (st.st_dev, st.st_ino):
-                    os.unlink(path)
-            except (OSError, UnboundLocalError):
-                pass
+            if ident is not None:
+                try:
+                    now = os.lstat(path)
+                    if (now.st_dev, now.st_ino) == ident:
+                        os.unlink(path)
+                except FileNotFoundError:
+                    self.cleanup_ok = False
+                except OSError:
+                    self.cleanup_ok = False
             raise ReduceFailure(EXIT_UNAVAILABLE, "cannot write candidate") from exc
 
     def remove_candidate(self, path: str, ident: tuple[int, int]) -> None:
@@ -1087,6 +1212,9 @@ class Reducer:
         while True:
             temp_path = os.path.join(directory, f".tc-reduce-result-{self.result_serial}.tmp")
             self.result_serial += 1
+            if (self.result_name_key is not None and
+                    self.path_name_key(temp_path) == self.result_name_key):
+                continue
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
             if hasattr(os, "O_NOFOLLOW"):
                 flags |= os.O_NOFOLLOW
@@ -1176,6 +1304,7 @@ class Reducer:
         self.preflight_stdio()
         self.validate_tool_args()
         self.resolve_tool()
+        self.preflight_child_outputs(self.source)
         self.stderr_safe = True
         if self.timeout is not None and self.timeout > 0:
             self.deadline = time.monotonic() + self.timeout
@@ -1216,7 +1345,10 @@ class Reducer:
 def parse_timeout(value: str) -> int:
     if not value or not value.isascii() or not value.isdigit():
         raise ReduceFailure(EXIT_USAGE, "invalid timeout")
-    parsed = int(value, 10)
+    digits = value.lstrip("0")
+    if len(digits) > 20:
+        raise ReduceFailure(EXIT_USAGE, "timeout overflow")
+    parsed = int(digits or "0", 10)
     if parsed > 0xFFFFFFFFFFFFFFFF:
         raise ReduceFailure(EXIT_USAGE, "timeout overflow")
     return parsed
@@ -1278,6 +1410,8 @@ def main(argv: list[str]) -> int:
         return EXIT_UNAVAILABLE
     except OSError:
         return EXIT_UNAVAILABLE
+    except Exception:
+        return EXIT_INTERNAL
     finally:
         if reducer is not None:
             reducer.cleanup()

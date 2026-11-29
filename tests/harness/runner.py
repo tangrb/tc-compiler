@@ -13,13 +13,20 @@ import fnmatch
 import importlib
 import importlib.util
 import json
+import math
 import multiprocessing
 import os
-import shutil
+import select
+import signal
+import stat
+import struct
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
+from collections import namedtuple
 
 try:
     from . import case_schema, deciders
@@ -31,19 +38,53 @@ except ImportError:  # script execution
 
 DEFAULT_TIMEOUT_S = 10.0
 CAPTURE_LIMIT = 8192
+MAX_FRAME_BYTES = 1024 * 1024
+TERM_GRACE_S = 0.1
+PROCESS_POLL_S = 0.02
+MAX_POLL_MS = 2_147_483_647
+MAX_JOIN_S = 1.0
+_ProcessInfo = namedtuple("_ProcessInfo", "ppid pgid identity")
+_DIRECTORY_FLAGS = (
+    os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW |
+    getattr(os, "O_CLOEXEC", 0)
+)
+_PARENT_DIRECTORY_FLAGS = (
+    os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) |
+    getattr(os, "O_CLOEXEC", 0)
+)
 
 
 # --------------------------------------------------------------------------
 # Public execution API
 
 
+def _validate_timeout(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("timeout must be a positive finite number")
+    try:
+        timeout = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("timeout must be a positive finite number") from exc
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be a positive finite number")
+    return timeout
+
+
 def execute_case(case, adapter, default_timeout=DEFAULT_TIMEOUT_S,
                  suite_root=None, case_file=None):
     """Execute one validated case and return a JSON-able report dict."""
-    timeout = float(case.get("timeout_s", default_timeout))
+    timeout = _validate_timeout(case.get("timeout_s", default_timeout))
     workdir = tempfile.mkdtemp(prefix="tc-harness-")
+    workdir_fd = parent_fd = None
     try:
+        # Keep the original directory identities across fork.  Paths are only
+        # hints to the adapter; validation and cleanup use these descriptors.
+        workdir_fd = os.open(workdir, _DIRECTORY_FLAGS)
+        parent_fd = os.open(
+            os.path.dirname(workdir), _PARENT_DIRECTORY_FLAGS
+        )
         prepared = _prepare_case(case, workdir, suite_root, case_file, timeout)
+        prepared["_harness"]["workdir_fd"] = workdir_fd
         if adapter is None:
             decision = DecisionRecord(
                 "not_implemented", {"reason": "no adapter configured"}
@@ -52,7 +93,98 @@ def execute_case(case, adapter, default_timeout=DEFAULT_TIMEOUT_S,
         payload = _execute_in_worker(prepared, adapter, timeout)
         return _report(case, _payload_decision(payload))
     finally:
-        shutil.rmtree(workdir, ignore_errors=True)
+        _cleanup_workdir(workdir, workdir_fd, parent_fd)
+        for descriptor in (workdir_fd, parent_fd):
+            if descriptor is not None:
+                try:
+                    os.close(descriptor)
+                except OSError:
+                    pass
+
+
+def _cleanup_workdir(workdir, root_fd, parent_fd):
+    """Remove only the original temporary directory, never a path replacement."""
+    try:
+        opened_root = root_fd is None
+        if opened_root:
+            if not stat.S_ISDIR(os.lstat(workdir).st_mode):
+                return
+            root_fd = os.open(workdir, _DIRECTORY_FLAGS)
+        try:
+            identity = os.fstat(root_fd)
+            _clear_directory(root_fd)
+            opened_parent = parent_fd is None
+            if opened_parent:
+                parent_fd = os.open(
+                    os.path.dirname(workdir), _PARENT_DIRECTORY_FLAGS
+                )
+            try:
+                _remove_original_root(
+                    parent_fd, os.path.basename(workdir), identity
+                )
+            finally:
+                if opened_parent:
+                    os.close(parent_fd)
+        finally:
+            if opened_root:
+                os.close(root_fd)
+    except OSError:
+        # Cleanup is best effort, but every operation above is fd-relative and
+        # refuses symlinks so a replacement path cannot redirect deletion.
+        pass
+
+
+def _clear_directory(directory_fd):
+    for name in os.listdir(directory_fd):
+        try:
+            mode = os.stat(
+                name, dir_fd=directory_fd, follow_symlinks=False
+            ).st_mode
+        except FileNotFoundError:
+            continue
+        if stat.S_ISDIR(mode):
+            child_fd = os.open(name, _DIRECTORY_FLAGS, dir_fd=directory_fd)
+            try:
+                _clear_directory(child_fd)
+            finally:
+                os.close(child_fd)
+            os.rmdir(name, dir_fd=directory_fd)
+        else:
+            os.unlink(name, dir_fd=directory_fd)
+
+
+def _remove_original_root(parent_fd, basename, identity):
+    def matches(name):
+        try:
+            current = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        return (current.st_dev, current.st_ino) == (
+            identity.st_dev, identity.st_ino
+        )
+
+    if matches(basename):
+        _remove_original_entry(parent_fd, basename, identity)
+        return
+    # An adapter may rename the root before exiting.  Its descriptor still
+    # identifies the one directory this case owns, even if its name changed.
+    for name in sorted(os.listdir(parent_fd)):
+        if matches(name):
+            _remove_original_entry(parent_fd, name, identity)
+
+
+def _remove_original_entry(parent_fd, name, identity):
+    child_fd = os.open(name, _DIRECTORY_FLAGS, dir_fd=parent_fd)
+    try:
+        current = os.fstat(child_fd)
+        if (current.st_dev, current.st_ino) != (
+            identity.st_dev, identity.st_ino
+        ):
+            return
+        _clear_directory(child_fd)
+    finally:
+        os.close(child_fd)
+    os.rmdir(name, dir_fd=parent_fd)
 
 
 def _report(case, decision):
@@ -124,45 +256,135 @@ def _prepare_case(case, workdir, suite_root, case_file, timeout):
 
 
 def _execute_in_worker(prepared, adapter, timeout):
+    timeout = _validate_timeout(timeout)
     context = _fork_context()
     parent_conn, child_conn = context.Pipe(duplex=False)
+    ready_parent, ready_child = context.Pipe(duplex=False)
     process = context.Process(
-        target=_worker_main, args=(child_conn, prepared, adapter)
+        target=_worker_entry,
+        args=(child_conn, ready_child, prepared, adapter),
     )
-    process.start()
+    tracker = None
+    try:
+        process.start()
+        tracker = _ProcessTracker(process.pid)
+    except BaseException:
+        parent_conn.close()
+        child_conn.close()
+        ready_parent.close()
+        ready_child.close()
+        _terminate(process, tracker)
+        raise
     child_conn.close()
+    ready_child.close()
     deadline = time.monotonic() + timeout
     try:
-        remaining = max(0.0, deadline - time.monotonic())
-        if not parent_conn.poll(remaining):
-            _terminate(process)
-            return {
-                "decision": {
-                    "status": "fail",
-                    "details": {
-                        "reason": f"case timed out after {timeout:g}s",
-                        "timeout_s": timeout,
-                    },
-                }
-            }
         try:
-            payload = parent_conn.recv()
-        except EOFError:
-            _terminate(process)
-            return {
-                "decision": {
-                    "status": "fail",
-                    "details": {"reason": _crash_reason(process)},
-                }
-            }
-        process.join(0.5)
-        if process.is_alive():
-            _terminate(process)
+            # The child calls setsid() before this acknowledgement.  Descendant
+            # identities are sampled independently of process-group membership.
+            _read_exact(ready_parent.fileno(), 1, deadline)
+            payload = _recv_frame(parent_conn, deadline)
+        except TimeoutError:
+            return _failure_decision(
+                f"case timed out after {timeout:g}s", timeout_s=timeout
+            )
+        except (EOFError, OSError):
+            _terminate(process, tracker)
+            return _failure_decision(_crash_reason(process))
+        except Exception as exc:
+            _terminate(process, tracker)
+            return _failure_decision(f"worker returned a malformed frame: {exc}")
+
+        try:
+            tracker.remember()
+            while process.is_alive():
+                process.join(min(_remaining(deadline), MAX_JOIN_S))
+        except TimeoutError:
+            return _failure_decision(
+                f"case timed out after {timeout:g}s", timeout_s=timeout
+            )
+        tracker.mark_reaped()
+        if process.exitcode != 0:
+            reason = _exit_reason(process)
+            return _failure_decision(f"{reason} after sending a decision record")
         return payload
     finally:
         parent_conn.close()
-        if process.is_alive():
-            _terminate(process)
+        ready_parent.close()
+        _terminate(process, tracker)
+        if tracker is not None:
+            tracker.stop()
+
+
+def _failure_decision(reason, **details):
+    return {"decision": {"status": "fail", "details": {"reason": reason, **details}}}
+
+
+def _remaining(deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError
+    return remaining
+
+
+def _reject_json_constant(value):
+    raise ValueError(f"invalid JSON constant {value}")
+
+
+def _recv_frame(connection, deadline):
+    """Read one bounded UTF-8 JSON frame without running arbitrary reducers."""
+    descriptor = connection.fileno()
+    _remaining(deadline)
+    header = _read_exact(descriptor, 4, deadline)
+    length = struct.unpack("!I", header)[0]
+    if length <= 0 or length > MAX_FRAME_BYTES:
+        raise ValueError(f"invalid worker frame length {length}")
+    _remaining(deadline)
+    data = _read_exact(descriptor, length, deadline)
+    _remaining(deadline)
+    payload = json.loads(
+        data.decode("utf-8"), parse_constant=_reject_json_constant
+    )
+    _remaining(deadline)
+    return payload
+
+
+def _send_frame(connection, payload):
+    """Write the same bounded JSON format consumed by the parent."""
+    data = json.dumps(
+        payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+    ).encode("utf-8")
+    if len(data) <= 0 or len(data) > MAX_FRAME_BYTES:
+        raise ValueError(f"invalid worker frame length {len(data)}")
+    descriptor = connection.fileno()
+    frame = memoryview(struct.pack("!I", len(data)) + data)
+    while frame:
+        written = os.write(descriptor, frame)
+        if written <= 0:
+            raise OSError("worker frame write made no progress")
+        frame = frame[written:]
+
+
+def _read_exact(descriptor, length, deadline):
+    chunks = bytearray()
+    poller = select.poll()
+    poller.register(descriptor, select.POLLIN)
+    while len(chunks) < length:
+        remaining = _remaining(deadline)
+        # poll(2) accepts a C int milliseconds count.  Recheck the deadline
+        # after each bounded wait so large finite case timeouts remain valid.
+        if remaining >= MAX_POLL_MS / 1000:
+            timeout_ms = MAX_POLL_MS
+        else:
+            timeout_ms = max(1, math.ceil(remaining * 1000))
+        if not poller.poll(timeout_ms):
+            raise TimeoutError
+        chunk = os.read(descriptor, min(65536, length - len(chunks)))
+        if not chunk:
+            raise EOFError
+        chunks.extend(chunk)
+    _remaining(deadline)
+    return bytes(chunks)
 
 
 def _fork_context():
@@ -174,17 +396,138 @@ def _fork_context():
         ) from exc
 
 
-def _terminate(process):
-    if process.is_alive():
-        process.terminate()
-        process.join(1.0)
-    if process.is_alive() and hasattr(process, "kill"):
-        process.kill()
-        process.join(1.0)
+def _process_table():
+    """Return pid -> parent/group/start identity for descendant tracking."""
+    try:
+        result = subprocess.run(
+            ["ps", "-axo", "pid=,ppid=,pgid=,lstart="],
+            capture_output=True, text=True, check=False, timeout=2.0,
+            env={**os.environ, "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    if result.returncode != 0:
+        return {}
+    table = {}
+    for line in result.stdout.splitlines():
+        fields = line.split(None, 6)
+        if len(fields) != 7:
+            continue
+        try:
+            pid, ppid = int(fields[0]), int(fields[1])
+            pgid = int(fields[2])
+        except ValueError:
+            continue
+        if pid > 0:
+            table[pid] = _ProcessInfo(ppid, pgid, " ".join(fields[3:]))
+    return table
 
 
-def _crash_reason(process):
-    process.join(0.2)
+class _ProcessTracker:
+    """Remember worker descendants and revalidate identity before signalling."""
+
+    def __init__(self, root_pid):
+        self.root_pid = root_pid
+        self._known = {}
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._root_reaped = False
+        self.remember()
+        self._thread = threading.Thread(
+            target=self._watch, name="tc-harness-descendants", daemon=True
+        )
+        self._thread.start()
+
+    def _watch(self):
+        while not self._stop.wait(PROCESS_POLL_S):
+            self.remember()
+
+    def remember(self):
+        table = _process_table()
+        children = {}
+        for pid, info in table.items():
+            children.setdefault(info.ppid, []).append(pid)
+        with self._lock:
+            roots = [self.root_pid]
+            roots.extend(
+                pid for pid, identity in self._known.items()
+                if pid in table and table[pid].identity == identity
+            )
+            track_group = not self._root_reaped
+        pending = list(roots)
+        visited = set()
+        discovered = {}
+        while pending:
+            parent = pending.pop()
+            if parent in visited:
+                continue
+            visited.add(parent)
+            for pid in children.get(parent, []):
+                if pid == self.root_pid or pid in visited:
+                    continue
+                discovered[pid] = table[pid].identity
+                pending.append(pid)
+        if track_group:
+            # Group membership still proves ancestry after the leader exits or
+            # a child is reparented.  The unreaped worker pid cannot be reused.
+            for pid, info in table.items():
+                if pid != self.root_pid and info.pgid == self.root_pid:
+                    discovered[pid] = info.identity
+        with self._lock:
+            for pid, identity in discovered.items():
+                self._known.setdefault(pid, identity)
+
+    def identities(self):
+        with self._lock:
+            return dict(self._known)
+
+    def mark_reaped(self):
+        with self._lock:
+            self._root_reaped = True
+
+    def stop(self):
+        self._stop.set()
+        self._thread.join()
+
+
+def _signal_descendants(tracker, sig):
+    table = _process_table()
+    for pid, identity in sorted(tracker.identities().items()):
+        current = table.get(pid)
+        if current is None or current.identity != identity:
+            continue
+        try:
+            os.kill(pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
+def _terminate(process, tracker=None):
+    owns_tracker = tracker is None
+    if tracker is None:
+        tracker = _ProcessTracker(process.pid)
+    try:
+        tracker.remember()
+        _signal_descendants(tracker, signal.SIGTERM)
+        if process.is_alive():
+            process.terminate()
+        process.join(TERM_GRACE_S)
+        if not process.is_alive():
+            tracker.mark_reaped()
+        tracker.remember()
+        _signal_descendants(tracker, signal.SIGKILL)
+        if process.is_alive():
+            process.kill()
+        process.join()
+        tracker.mark_reaped()
+        tracker.remember()
+        _signal_descendants(tracker, signal.SIGKILL)
+    finally:
+        if owns_tracker:
+            tracker.stop()
+
+
+def _exit_reason(process):
     code = process.exitcode
     if code is None:
         return "worker crashed without a decision record"
@@ -193,23 +536,52 @@ def _crash_reason(process):
     return f"worker exited with status {code} without a decision record"
 
 
+def _crash_reason(process):
+    return _exit_reason(process)
+
+
+def _worker_entry(connection, ready_connection, case, adapter):
+    os.setsid()
+    try:
+        os.write(ready_connection.fileno(), b"R")
+    finally:
+        ready_connection.close()
+    _worker_main(connection, case, adapter)
+
+
+def _open_capture(name, root_fd):
+    descriptor = os.open(
+        name,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW |
+        getattr(os, "O_CLOEXEC", 0),
+        0o600, dir_fd=root_fd,
+    )
+    return os.fdopen(descriptor, "wb")
+
+
 def _worker_main(connection, case, adapter):
-    workdir = case["_harness"]["workdir"]
+    harness = case["_harness"]
+    workdir = harness["workdir"]
     out_path = os.path.join(workdir, ".harness.stdout")
     err_path = os.path.join(workdir, ".harness.stderr")
+    workdir_fd = harness.get("workdir_fd")
+    opened_workdir = workdir_fd is None
+    if opened_workdir:
+        workdir_fd = os.open(workdir, _DIRECTORY_FLAGS)
     inherited_path = os.environ.get("PATH")
-    os.chdir(workdir)
-    os.environ.clear()
-    fixed = {"LC_ALL": "C", "LANG": "C", "TZ": "UTC"}
-    if inherited_path:
-        fixed["PATH"] = inherited_path
-    os.environ.update(fixed)
     payload = {}
     saved_out = saved_err = None
     try:
+        os.fchdir(workdir_fd)
+        os.environ.clear()
+        fixed = {"LC_ALL": "C", "LANG": "C", "TZ": "UTC"}
+        if inherited_path:
+            fixed["PATH"] = inherited_path
+        os.environ.update(fixed)
         saved_out = os.dup(1)
         saved_err = os.dup(2)
-        with open(out_path, "wb") as out, open(err_path, "wb") as err:
+        with _open_capture(".harness.stdout", workdir_fd) as out, \
+                _open_capture(".harness.stderr", workdir_fd) as err:
             os.dup2(out.fileno(), 1)
             os.dup2(err.fileno(), 2)
             try:
@@ -237,19 +609,38 @@ def _worker_main(connection, case, adapter):
             except OSError:
                 pass
             os.close(saved_err)
-        payload["captured_stdout"] = _read_capture(out_path)
-        payload["captured_stderr"] = _read_capture(err_path)
+        payload["captured_stdout"] = _read_capture(out_path, workdir_fd)
+        payload["captured_stderr"] = _read_capture(err_path, workdir_fd)
+        if opened_workdir:
+            os.close(workdir_fd)
     try:
-        connection.send(payload)
-    except BaseException:
-        pass
+        _send_frame(connection, payload)
+    except BaseException as exc:
+        # A result that cannot be represented as bounded JSON is a worker
+        # failure.  Send a small, plain failure record instead of its payload.
+        failure = {
+            "exception": f"worker result serialization failed: {type(exc).__name__}: {exc}",
+            "traceback": traceback.format_exc(limit=8),
+        }
+        try:
+            _send_frame(connection, failure)
+        except BaseException:
+            pass
     finally:
         connection.close()
 
 
-def _read_capture(path):
+def _read_capture(path, root_fd=None):
     try:
-        with open(path, "rb") as handle:
+        if root_fd is None:
+            handle = open(path, "rb")
+        else:
+            descriptor = os.open(
+                os.path.basename(path), os.O_RDONLY | os.O_NOFOLLOW |
+                getattr(os, "O_CLOEXEC", 0), dir_fd=root_fd,
+            )
+            handle = os.fdopen(descriptor, "rb")
+        with handle:
             data = handle.read(CAPTURE_LIMIT + 1)
     except OSError:
         return ""
@@ -289,18 +680,47 @@ def discover_cases(inputs):
     return sorted(found.items())
 
 
+def _expand_profiles(case):
+    """Expand plural metadata into the single-profile adapter contract."""
+    if "profile" in case:
+        return [case]
+    profiles = case["profiles"]
+    expanded = []
+    for profile in profiles:
+        item = copy.deepcopy(case)
+        del item["profiles"]
+        item["profile"] = profile
+        if len(profiles) > 1:
+            suffix = f"@{profile}"
+            if not item["id"].endswith(suffix):
+                for width in ("@w32", "@w64"):
+                    position = item["id"].find(width)
+                    if position < 0:
+                        continue
+                    tail = item["id"][position + len(width):]
+                    if tail in ("", "-release", "-checked"):
+                        item["id"] = item["id"][:position] + suffix + tail
+                        break
+                else:
+                    item["id"] += suffix
+        expanded.append(item)
+    return expanded
+
+
 def load_cases(entries):
     cases = []
     errors = []
     for path, root in entries:
         try:
             case = case_schema.parse_case_file(path)
-        except case_schema.SchemaError as exc:
+            if "timeout_s" in case:
+                _validate_timeout(case["timeout_s"])
+        except (case_schema.SchemaError, ValueError) as exc:
             errors.append(f"{os.path.abspath(path)}: {exc}")
             continue
         case["_origin"] = os.path.abspath(path)
         case["_suite_root"] = root
-        cases.append(case)
+        cases.extend(_expand_profiles(case))
     seen = {}
     for case in cases:
         previous = seen.get(case["id"])
@@ -331,6 +751,15 @@ def filter_cases(cases, pattern):
 
 
 def load_adapter(spec):
+    try:
+        return _load_adapter(spec)
+    except (Exception, SystemExit) as exc:
+        raise RuntimeError(
+            f"adapter load error: {type(exc).__name__}: {exc}"
+        ) from exc
+
+
+def _load_adapter(spec):
     if spec is None:
         return None
     if ":" in spec and not os.path.exists(spec):
@@ -445,8 +874,10 @@ def _validate_case_paths(cases):
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.timeout_s <= 0:
-        parser.error("--timeout-s must be positive")
+    try:
+        args.timeout_s = _validate_timeout(args.timeout_s)
+    except ValueError as exc:
+        parser.error(f"--timeout-s {exc}")
     try:
         entries = discover_cases(args.paths)
     except FileNotFoundError as exc:
@@ -489,7 +920,7 @@ def main(argv=None):
         return 0
     try:
         adapter = load_adapter(args.adapter)
-    except (RuntimeError, OSError) as exc:
+    except (RuntimeError, OSError, SystemExit) as exc:
         print(f"tc-harness: {exc}", file=sys.stderr)
         _write_report(
             args.json_out,

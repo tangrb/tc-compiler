@@ -42,6 +42,14 @@ add_executable(tc_debug_fixture unit/debug_fixture.c)
 target_link_libraries(tc_debug_fixture PRIVATE tc_core)
 target_include_directories(tc_debug_fixture PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_debug_fixture PRIVATE -Wall -Wextra -Werror -Wpedantic)
+# This fixture invokes the linked AOT driver directly, so give it the same
+# executable-relative resource layout as tc-aot.
+set(TC_AOT_RESOURCE_DIR ${PROJECT_BINARY_DIR}/src/driver/resources)
+add_dependencies(tc_debug_fixture tc_aot_resources)
+add_custom_command(TARGET tc_debug_fixture POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${TC_AOT_RESOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/resources
+    VERBATIM)
 
 add_executable(tc_ct_test unit/ct_test.c)
 target_link_libraries(tc_ct_test PRIVATE tc_core)
@@ -113,7 +121,7 @@ add_test(NAME vm.gdb.semantics
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/vm_gdb_semantics_test.py
                  $<TARGET_FILE:tc-vm>)
 set_tests_properties(gdb_journal.unit gdb_rsp.unit vm.gdb.protocol vm.gdb.semantics
-                    PROPERTIES LABELS "unit;toolchain;fast" TIMEOUT 180)
+                    PROPERTIES TIMEOUT 180)
 add_test(NAME aot.unit COMMAND tc_aot_test)
 add_test(NAME oom.unit COMMAND tc_oom_test)
 add_test(NAME project.manifest
@@ -173,7 +181,8 @@ add_test(NAME conformance.s6_static_cases
 add_test(
     NAME docs.cleanup
     COMMAND ${Python3_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/docs_cleanup_check.py)
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/docs_cleanup_check.py
+            ${PROJECT_BINARY_DIR})
 
 add_test(
     NAME cli.contract
@@ -200,15 +209,6 @@ add_test(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/reduce_test.py
             ${PROJECT_BINARY_DIR}/src/driver/tc-reduce
             $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>)
-set_tests_properties(t1.observe t4.diag toolchain.diag_json
-                    PROPERTIES LABELS "unit;toolchain;fast")
-set_tests_properties(contract.unit cli.contract t1.observe t4.diag toolchain.diag_json
-                    oom.unit release.audit_selftest
-                    toolchain.g11_evidence
-                    project.manifest project.init project.init_fault
-                    project.test_runner
-                    project.paths_unit project.paths
-                    PROPERTIES LABELS "unit;toolchain;fast")
 
 # --- traceability / golden / harness checks ----------------------------------
 
@@ -283,19 +283,23 @@ if(TC_ENABLE_AOT_TESTS)
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/debug_elf_test.py
                      $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>
                      ${TC_LLVM_DWARFDUMP} "${TC_GDB}")
-    set_tests_properties(toolchain.debug_elf PROPERTIES LABELS "toolchain;aot" TIMEOUT 120)
+    set_tests_properties(toolchain.debug_elf PROPERTIES TIMEOUT 120)
+    add_test(NAME release.layout
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/release_layout_test.py
+                     $<TARGET_FILE:tc-aot> $<TARGET_FILE:tc> $<TARGET_FILE:tc-vm>
+                     ${TC_LLD})
+    set_tests_properties(release.layout PROPERTIES TIMEOUT 180)
     add_test(NAME p4a.debug
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/p4a_debug_cases.py
                      --check $<TARGET_FILE:tc_debug_fixture>
                      ${TC_LLVM_DWARFDUMP})
-    set_tests_properties(p4a.debug PROPERTIES LABELS "toolchain;aot")
     add_test(NAME t2.debug
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/t2_debug_test.py
                      $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>
                      ${TC_LLVM_DWARFDUMP})
-    set_tests_properties(t2.debug PROPERTIES LABELS "toolchain;aot")
     add_test(NAME t2.gdb
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/t2_gdb_test.py
@@ -311,18 +315,16 @@ if(TC_ENABLE_AOT_TESTS)
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/t2_gdb_test.py
                      $<TARGET_FILE:tc-aot> ${TC_QEMU_SYSTEM_RISCV32}
                      "${TC_GDB}" --profile=riscv32-baremetal)
-    set_tests_properties(t2.gdb t2.gdb.arm32 t2.gdb.riscv32
-                         PROPERTIES LABELS "toolchain;aot")
+
     add_test(NAME vm.gdb.e2e
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/vm_gdb_e2e.py
                      $<TARGET_FILE:tc-vm> "${TC_GDB}")
-    set_tests_properties(vm.gdb.e2e PROPERTIES LABELS "toolchain;aot" TIMEOUT 120)
+    set_tests_properties(vm.gdb.e2e PROPERTIES TIMEOUT 120)
     add_test(NAME project.paths_aot
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/project/path_aot_test.py --check
                      $<TARGET_FILE:tc-aot> ${TC_LLD} ${TC_QEMU_SYSTEM_AARCH64})
-    set_tests_properties(project.paths_aot PROPERTIES LABELS "toolchain;aot")
     add_test(NAME conformance.s7_diff
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/diff/s7_cases.py
@@ -477,7 +479,7 @@ if(TC_ENABLE_AOT_TESTS)
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/s10_release_audit.py
                      --check)
-    set_tests_properties(release.s10_audit PROPERTIES LABELS "toolchain;aot;slow")
+
     set_tests_properties(
         conformance.s7_diff conformance.s7_fuzz conformance.s7_abi
         conformance.s7_tools determinism.s7 conformance.s7_static_parity
@@ -587,6 +589,16 @@ add_test(
             --json-out ${CMAKE_BINARY_DIR}/harness-report.json)
 set_tests_properties(harness.conformance PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
+# tc-aot resolves the assembler and linker from PATH so a relocated release
+# bundle does not embed build-machine tool paths.  Tests must therefore see the
+# same tools CMake selected, ahead of any host default (for example Apple clang,
+# which cannot assemble the freestanding targets).
+get_filename_component(TC_TEST_CLANG_DIR "${TC_TARGET_CLANG}" DIRECTORY)
+get_filename_component(TC_TEST_LLD_DIR "${TC_LLD}" DIRECTORY)
+get_filename_component(TC_TEST_AR_DIR "${TC_LLVM_ARCHIVER}" DIRECTORY)
+set(TC_TEST_PATH
+    "${TC_TEST_CLANG_DIR}:${TC_TEST_LLD_DIR}:${TC_TEST_AR_DIR}:$ENV{PATH}")
+
 get_property(tc_test_names DIRECTORY PROPERTY TESTS)
 foreach(tc_test_name IN LISTS tc_test_names)
     set(tc_labels "")
@@ -600,9 +612,13 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit toolchain)
     elseif(tc_test_name STREQUAL "cli.contract")
         list(APPEND tc_labels unit toolchain)
+    elseif(tc_test_name STREQUAL "toolchain.diag_json")
+        list(APPEND tc_labels unit toolchain)
     elseif(tc_test_name MATCHES "^toolchain\\.")
         list(APPEND tc_labels toolchain)
-    elseif(tc_test_name MATCHES "^(t1|t2|t4|p4a)\\.")
+    elseif(tc_test_name MATCHES "^(t1|t4)\\.")
+        list(APPEND tc_labels unit toolchain)
+    elseif(tc_test_name MATCHES "^(t2|p4a)\\.")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^conformance\\.")
         list(APPEND tc_labels conformance)
@@ -627,7 +643,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^conformance\\.s(7|8|9|10)_" OR
        tc_test_name STREQUAL "conformance.abi_reverse" OR
        tc_test_name MATCHES "^determinism\\.s(7|8|9|10)$" OR
-       tc_test_name MATCHES "^release\\.(t6_repro|s10_audit)$")
+       tc_test_name MATCHES "^release\\.(layout|t6_repro|s10_audit)$")
         set(tc_is_aot TRUE)
         list(APPEND tc_labels aot)
     endif()
@@ -648,9 +664,13 @@ foreach(tc_test_name IN LISTS tc_test_names)
     set_tests_properties(${tc_test_name} PROPERTIES LABELS "${tc_labels}")
 
     get_test_property(${tc_test_name} ENVIRONMENT tc_test_environment)
-    if(tc_test_environment STREQUAL "tc_test_environment-NOTFOUND")
-        set(tc_test_environment "")
+    if(tc_test_environment STREQUAL "NOTFOUND")
+        set(tc_test_environment "PATH=${TC_TEST_PATH}")
+    else()
+        set(tc_test_environment
+            "${tc_test_environment};PATH=${TC_TEST_PATH}")
     endif()
     set_tests_properties(${tc_test_name} PROPERTIES
-        ENVIRONMENT "${tc_test_environment};TMPDIR=${PROJECT_SOURCE_DIR}/.tmp")
+        ENVIRONMENT
+        "${tc_test_environment};TMPDIR=${PROJECT_SOURCE_DIR}/.tmp")
 endforeach()

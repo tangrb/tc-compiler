@@ -11,6 +11,7 @@
 #include <limits.h>
 #include <poll.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,14 +41,14 @@
 #define TC_TEST_STDOUT_WINDOW (32u * 1024u)
 #define TC_TEST_IO_CHUNK (64u * 1024u)
 
-typedef enum {
-    TC_RESOLVE_FOUND = 0,
-    TC_RESOLVE_MISSING,
-    TC_RESOLVE_USAGE,
-    TC_RESOLVE_INVALID,
-    TC_RESOLVE_IO,
-    TC_RESOLVE_OOM
-} TcResolveStatus;
+typedef TcTestResolveStatus TcResolveStatus;
+
+#define TC_RESOLVE_FOUND TC_TEST_RESOLVE_FOUND
+#define TC_RESOLVE_MISSING TC_TEST_RESOLVE_MISSING
+#define TC_RESOLVE_USAGE TC_TEST_RESOLVE_USAGE
+#define TC_RESOLVE_INVALID TC_TEST_RESOLVE_INVALID
+#define TC_RESOLVE_IO TC_TEST_RESOLVE_IO
+#define TC_RESOLVE_OOM TC_TEST_RESOLVE_OOM
 
 typedef struct {
     char *name;
@@ -68,6 +69,11 @@ typedef struct {
     struct stat stat;
     int valid;
 } TcIdentity;
+
+typedef struct {
+    struct stat stat;
+    struct stat parent_stat;
+} TcImportVisit;
 
 typedef struct {
     TcProjectManifest *manifest;
@@ -290,7 +296,7 @@ static char *fd_path(int fd, struct stat *expected) {
 }
 
 static int dir_within(int dir_fd, int boundary_fd) {
-    int current = dup(dir_fd);
+    int current = tc_fd_relocate(dup(dir_fd));
     struct stat boundary;
     int result = 0;
     if (current < 0 || fstat(boundary_fd, &boundary) != 0) {
@@ -362,7 +368,7 @@ static TcResolveStatus resolve_error(int error_number) {
 static TcResolveStatus resolve_path(int anchor_fd, int boundary_fd,
                                     const char *path, int *out_fd,
                                     int *out_missing) {
-    int current = dup(anchor_fd);
+    int current = tc_fd_relocate(dup(anchor_fd));
     char *queue;
     unsigned links = 0u;
     TcResolveStatus result = TC_RESOLVE_IO;
@@ -544,6 +550,18 @@ static TcResolveStatus resolve_beneath(int anchor_fd, int boundary_fd,
     return resolve_path(anchor_fd, boundary_fd, path, out_fd, out_missing);
 }
 
+TcTestResolveStatus tc_test_runner_resolve_beneath(int anchor_fd,
+                                                   int boundary_fd,
+                                                   const char *path,
+                                                   int *out_fd,
+                                                   int *out_missing) {
+    return resolve_path(anchor_fd, boundary_fd, path, out_fd, out_missing);
+}
+
+char *tc_test_runner_fd_path(int fd, struct stat *expected) {
+    return fd_path(fd, expected);
+}
+
 static int runner_fail(TcTestRunner *runner, TcImplError error,
                        const char *detail) {
     if (runner->error == TC_IMPL_OK) {
@@ -620,22 +638,63 @@ static int check_output_aliases(TcTestRunner *runner) {
     return 1;
 }
 
+static int refresh_stdio_identity(TcTestRunner *runner) {
+    int fd;
+    for (fd = 0; fd < 3; fd++) {
+        struct stat st;
+        if (fstat(fd, &st) != 0) {
+            return runner_fail(runner, TC_IMPL_IO,
+                               "cannot inspect standard descriptor");
+        }
+        runner->stdio_identity[fd].stat = st;
+        runner->stdio_identity[fd].valid = 1;
+    }
+    return check_output_aliases(runner);
+}
+
 typedef struct {
     int file_fd;
     int parent_fd;
 } TcImportScan;
 
-static TcImplError import_scan_parent(int fd, int *out_parent_fd,
-                                      TcTestRunner *runner) {
+static TcImplError import_scan_parent(int fd, int search_fd, const char *name,
+                                      int *out_parent_fd, TcTestRunner *runner) {
     struct stat st;
-    char *canonical;
+    struct stat opened_stat;
+    struct stat directory_stat;
+    char *directory = NULL;
+    char *candidate = NULL;
+    char *canonical = NULL;
     int parent_fd = -1;
     int status;
+    TcImplError path_error;
     *out_parent_fd = -1;
     errno = 0;
-    canonical = fd_path(fd, &st);
-    if (canonical == NULL) {
+    directory = fd_path(search_fd, &directory_stat);
+    if (directory == NULL) {
         TcImplError error = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+        (void)runner_fail(runner, error,
+                          error == TC_IMPL_OOM ? "out of memory"
+                                                : "cannot bind source parent");
+        return error;
+    }
+    candidate = tc_path_join(directory, name);
+    free(directory);
+    if (candidate == NULL) {
+        return runner_fail(runner, TC_IMPL_OOM, "out of memory");
+    }
+    path_error = tc_path_resolve(candidate, 0, &canonical, NULL);
+    free(candidate);
+    if (path_error != TC_IMPL_OK) {
+        (void)runner_fail(runner, path_error,
+                          path_error == TC_IMPL_OOM ? "out of memory"
+                                                    : "cannot bind source parent");
+        return path_error;
+    }
+    if (fstat(fd, &opened_stat) != 0 || stat(canonical, &st) != 0 ||
+        !same_identity(&opened_stat, &st)) {
+        TcImplError error = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+        free(canonical);
         (void)runner_fail(runner, error,
                           error == TC_IMPL_OOM ? "out of memory"
                                                 : "cannot bind source parent");
@@ -664,7 +723,7 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                              int *root_fds, size_t nroot_fds,
                              TcImportScan **queue,
                              size_t *count, size_t *capacity,
-                             TcIdentity **visited, size_t *nvisited,
+                             TcImportVisit **visited, size_t *nvisited,
                              size_t *visited_capacity) {
     size_t offset = 0u;
     int ok = 1;
@@ -714,7 +773,9 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
         size_t root;
         size_t visited_index;
         int fd;
+        int candidate_parent_fd = -1;
         struct stat st;
+        struct stat candidate_parent_stat;
         if (keyword->kind != TC_TOK_IMPORT || name->kind != TC_TOK_IDENT) {
             continue;
         }
@@ -760,23 +821,45 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                 (void)close(fd);
                 continue;
             }
+            {
+                TcImplError parent_error = import_scan_parent(
+                    fd, search_fd, named, &candidate_parent_fd, runner);
+                if (parent_error != TC_IMPL_OK) {
+                    (void)close(fd);
+                    ok = 0;
+                    break;
+                }
+            }
+            if (fstat(candidate_parent_fd, &candidate_parent_stat) != 0) {
+                int error_number = errno;
+                (void)close(fd);
+                (void)close(candidate_parent_fd);
+                ok = runner_fail(runner, error_number == ENOMEM
+                                               ? TC_IMPL_OOM : TC_IMPL_IO,
+                                 "cannot inspect import parent");
+                break;
+            }
             for (visited_index = 0u; visited_index < *nvisited;
                  visited_index++) {
-                if (same_identity(&(*visited)[visited_index].stat, &st)) {
+                if (same_identity(&(*visited)[visited_index].stat, &st) &&
+                    same_identity(&(*visited)[visited_index].parent_stat,
+                                  &candidate_parent_stat)) {
                     break;
                 }
             }
             if (visited_index != *nvisited) {
                 (void)close(fd);
+                (void)close(candidate_parent_fd);
                 continue;
             }
             if (*nvisited == *visited_capacity) {
                 size_t next = *visited_capacity == 0u
                                   ? 16u : *visited_capacity * 2u;
-                TcIdentity *fresh = (TcIdentity *)realloc(
+                TcImportVisit *fresh = (TcImportVisit *)realloc(
                     *visited, next * sizeof(*fresh));
                 if (fresh == NULL) {
                     (void)close(fd);
+                    (void)close(candidate_parent_fd);
                     ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
                     break;
                 }
@@ -784,7 +867,7 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                 *visited_capacity = next;
             }
             (*visited)[*nvisited].stat = st;
-            (*visited)[*nvisited].valid = 1;
+            (*visited)[*nvisited].parent_stat = candidate_parent_stat;
             (*nvisited)++;
             if (*count == *capacity) {
                 size_t next = *capacity == 0u ? 16u : *capacity * 2u;
@@ -792,21 +875,14 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                     *queue, next * sizeof(*fresh));
                 if (fresh == NULL) {
                     (void)close(fd);
+                    (void)close(candidate_parent_fd);
                     ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
                     break;
                 }
                 *queue = fresh;
                 *capacity = next;
             }
-            {
-                TcImplError parent_error = import_scan_parent(
-                    fd, &(*queue)[*count].parent_fd, runner);
-                if (parent_error != TC_IMPL_OK) {
-                    (void)close(fd);
-                    ok = 0;
-                    break;
-                }
-            }
+            (*queue)[*count].parent_fd = candidate_parent_fd;
             (*queue)[*count].file_fd = fd;
             (*count)++;
         }
@@ -860,17 +936,17 @@ static int preflight_output_aliases(TcTestRunner *runner) {
     size_t count = 0u;
     size_t capacity = 0u;
     size_t cursor = 0u;
-    TcIdentity *visited = NULL;
+    TcImportVisit *visited = NULL;
     size_t nvisited = 0u;
     size_t visited_capacity = 0u;
     size_t i;
     int ok = 1;
-    for (i = 0u; i < runner->nselected_names; i++) {
+    for (i = 0u; i < runner->ntests; i++) {
         int dir_fd = -1;
         int main_fd = -1;
         int missing = 0;
         TcResolveStatus status = resolve_beneath(
-            runner->tests_fd, runner->tests_fd, runner->selected_names[i],
+            runner->tests_fd, runner->tests_fd, runner->tests[i].name,
             &dir_fd, &missing);
         if (status != TC_RESOLVE_FOUND) {
             TcImplError error = status == TC_RESOLVE_OOM ? TC_IMPL_OOM
@@ -893,7 +969,7 @@ static int preflight_output_aliases(TcTestRunner *runner) {
             root_fds = fresh;
             root_capacity = next;
         }
-        root_fds[nroot_fds] = dup(dir_fd);
+        root_fds[nroot_fds] = tc_fd_relocate(dup(dir_fd));
         if (root_fds[nroot_fds] < 0) {
             int error_number = errno;
             (void)close(dir_fd);
@@ -934,12 +1010,18 @@ static int preflight_output_aliases(TcTestRunner *runner) {
                     goto done;
                 }
                 if (status == TC_RESOLVE_FOUND) {
+                    runner->tests[i].sidecar_state[sidecar] = 2;
+                    runner->tests[i].sidecar_stat[sidecar] = st;
                     if (!add_identity(runner, &st)) {
                         (void)close(fd);
                         (void)close(dir_fd);
                         ok = 0;
                         goto done;
                     }
+                } else {
+                    runner->tests[i].sidecar_state[sidecar] = 1;
+                    memset(&runner->tests[i].sidecar_stat[sidecar], 0,
+                           sizeof(runner->tests[i].sidecar_stat[sidecar]));
                 }
                 if (fd >= 0) {
                     (void)close(fd);
@@ -994,7 +1076,7 @@ static int preflight_output_aliases(TcTestRunner *runner) {
                 }
                 queue[count].file_fd = main_fd;
                 TcImplError parent_error = import_scan_parent(
-                    main_fd, &queue[count].parent_fd, runner);
+                    main_fd, dir_fd, "main.tc", &queue[count].parent_fd, runner);
                 if (parent_error != TC_IMPL_OK) {
                     (void)close(main_fd);
                     (void)close(dir_fd);
@@ -1022,7 +1104,7 @@ static int preflight_output_aliases(TcTestRunner *runner) {
             root_fds = fresh;
             root_capacity = next;
         }
-        root_fds[nroot_fds] = dup(runner->include_fds[i]);
+        root_fds[nroot_fds] = tc_fd_relocate(dup(runner->include_fds[i]));
         if (root_fds[nroot_fds] < 0) {
             int error_number = errno;
             ok = runner_fail(runner, error_number == ENOMEM ? TC_IMPL_OOM
@@ -1295,50 +1377,12 @@ static int read_small_file(int fd, unsigned char **out, size_t *out_size,
     return 1;
 }
 
-static int mode_token(const unsigned char *bytes, size_t at, size_t end,
-                      const char *token, size_t length) {
-    return at + length <= end && memcmp(bytes + at, token, length) == 0 &&
-           (at + length == end ||
-            !((bytes[at + length] >= 'A' && bytes[at + length] <= 'Z') ||
-              (bytes[at + length] >= 'a' && bytes[at + length] <= 'z') ||
-              (bytes[at + length] >= '0' && bytes[at + length] <= '9') ||
-              bytes[at + length] == '_' || bytes[at + length] >= 0x80u));
-}
-
 static int detect_mode(const unsigned char *bytes, size_t size) {
-    size_t at = 0u;
-    while (at < size) {
-        size_t end = at;
-        size_t start;
-        while (end < size && bytes[end] != '\n' && bytes[end] != '\r') {
-            end++;
-        }
-        start = at;
-        while (start < end && (bytes[start] == ' ' || bytes[start] == '\t')) {
-            start++;
-        }
-        if (start + 3u <= end && bytes[start] == '/' &&
-            bytes[start + 1u] == '/' && bytes[start + 2u] == '/') {
-            start = end;
-        }
-        if (start < end) {
-            if (mode_token(bytes, start, end, "#program", 8u)) {
-                return 1;
-            }
-            if (mode_token(bytes, start, end, "#lib", 4u)) {
-                return 2;
-            }
-            return 0;
-        }
-        if (end == size) {
-            break;
-        }
-        if (bytes[end] == '\r' && end + 1u < size && bytes[end + 1u] == '\n') {
-            end++;
-        }
-        at = end + 1u;
+    int mode = TC_ROOT_MODE_NONE;
+    if (tc_module_detect_root_mode(bytes, size, &mode) != TC_IMPL_OK) {
+        return TC_ROOT_MODE_NONE;
     }
-    return 0;
+    return mode;
 }
 
 static int name_selected(const TcTestRunner *runner, const char *name) {
@@ -1567,7 +1611,7 @@ static int discover_tests(TcTestRunner *runner) {
     size_t known_count = 0u;
     size_t known_capacity = 0u;
     size_t i;
-    int scan_fd = dup(runner->tests_fd);
+    int scan_fd = tc_fd_relocate(dup(runner->tests_fd));
     if (scan_fd < 0) {
         return runner_fail(runner, TC_IMPL_IO, "cannot duplicate tests fd");
     }
@@ -1969,6 +2013,9 @@ static void destroy_runner(TcTestRunner *runner) {
     }
 }
 
+static int verify_sidecars(TcTestRunner *runner, const TcTestCase *test,
+                           int test_dir_fd);
+
 static int print_runner_error(TcTestRunner *runner) {
     const char *symbol;
     const char *name;
@@ -1976,6 +2023,10 @@ static int print_runner_error(TcTestRunner *runner) {
     int failed;
     if (runner->error == TC_IMPL_OK || runner->stderr_alias ||
         !runner->preflight_done) {
+        return 1;
+    }
+    (void)verify_sidecars(runner, NULL, -1);
+    if (runner->stderr_alias) {
         return 1;
     }
     symbol = tc_impl_error_symbol(runner->error);
@@ -2298,8 +2349,128 @@ static int empty_snapshot(TcSnapshot *snapshot, TcTestRunner *runner) {
     return 1;
 }
 
-static int open_sidecar(TcTestRunner *runner, int test_dir_fd,
-                        unsigned index, TcSnapshot *snapshot,
+static int sidecar_aliases_output(TcTestRunner *runner,
+                                  const struct stat *sidecar) {
+    if ((runner->stdio_identity[STDOUT_FILENO].valid &&
+         same_identity(sidecar, &runner->stdio_identity[STDOUT_FILENO].stat)) ||
+        (runner->stdio_identity[STDERR_FILENO].valid &&
+         same_identity(sidecar, &runner->stdio_identity[STDERR_FILENO].stat))) {
+        runner->error = TC_IMPL_USAGE;
+        runner->detail[0] = '\0';
+        runner->stderr_alias = 1;
+        return 1;
+    }
+    return 0;
+}
+
+static int verify_sidecars(TcTestRunner *runner, const TcTestCase *test,
+                           int test_dir_fd) {
+    size_t count = test != NULL ? 1u : runner->ntests;
+    size_t i;
+    if (!refresh_stdio_identity(runner)) {
+        return 0;
+    }
+    for (i = 0u; i < count; i++) {
+        const TcTestCase *current = test != NULL ? test : &runner->tests[i];
+        int opened_dir = -1;
+        int close_dir = 0;
+        int missing = 0;
+        struct stat dir_stat;
+        TcResolveStatus status;
+        unsigned sidecar;
+        if (test_dir_fd < 0) {
+            status = resolve_beneath(runner->tests_fd, runner->tests_fd,
+                                     current->name, &opened_dir, &missing);
+            if (status != TC_RESOLVE_FOUND) {
+                return runner_fail(runner, status == TC_RESOLVE_OOM
+                                               ? TC_IMPL_OOM : TC_IMPL_INTERNAL,
+                                   "test directory identity changed");
+            }
+            test_dir_fd = opened_dir;
+            close_dir = 1;
+        }
+        if (fstat(test_dir_fd, &dir_stat) != 0) {
+            if (close_dir) {
+                (void)close(opened_dir);
+            }
+            return runner_fail(runner, TC_IMPL_IO,
+                               "cannot inspect test directory");
+        }
+        if (!same_identity(&dir_stat, &current->dir_stat)) {
+            if (close_dir) {
+                (void)close(opened_dir);
+            }
+            return runner_fail(runner, TC_IMPL_INTERNAL,
+                               "test directory identity changed");
+        }
+        for (sidecar = 0u; sidecar < 4u; sidecar++) {
+            int fd = -1;
+            struct stat st;
+            int state = current->sidecar_state[sidecar];
+            status = resolve_beneath(test_dir_fd, test_dir_fd,
+                                     sidecar_names[sidecar], &fd, &missing);
+            if (status == TC_RESOLVE_OOM || status == TC_RESOLVE_IO) {
+                if (fd >= 0) {
+                    (void)close(fd);
+                }
+                if (close_dir) {
+                    (void)close(opened_dir);
+                }
+                return runner_fail(runner, status == TC_RESOLVE_OOM
+                                               ? TC_IMPL_OOM : TC_IMPL_IO,
+                                   "cannot recheck sidecar");
+            }
+            if (status == TC_RESOLVE_FOUND) {
+                if (fstat(fd, &st) != 0) {
+                    int error_number = errno;
+                    (void)close(fd);
+                    if (close_dir) {
+                        (void)close(opened_dir);
+                    }
+                    return runner_fail(runner, error_number == ENOMEM
+                                                   ? TC_IMPL_OOM : TC_IMPL_IO,
+                                       "cannot inspect sidecar");
+                }
+                if (sidecar_aliases_output(runner, &st)) {
+                    (void)close(fd);
+                    if (close_dir) {
+                        (void)close(opened_dir);
+                    }
+                    return 0;
+                }
+                if (state != 2 || !same_identity(&st,
+                                                 &current->sidecar_stat[sidecar])) {
+                    (void)close(fd);
+                    if (close_dir) {
+                        (void)close(opened_dir);
+                    }
+                    return runner_fail(runner, TC_IMPL_INTERNAL,
+                                       "sidecar identity changed");
+                }
+            } else if (state != 0 && state != 1) {
+                if (fd >= 0) {
+                    (void)close(fd);
+                }
+                if (close_dir) {
+                    (void)close(opened_dir);
+                }
+                return runner_fail(runner, TC_IMPL_INTERNAL,
+                                   "sidecar identity changed");
+            }
+            if (fd >= 0) {
+                (void)close(fd);
+            }
+        }
+        if (close_dir) {
+            (void)close(opened_dir);
+            test_dir_fd = -1;
+        }
+    }
+    return check_output_aliases(runner);
+}
+
+static int open_sidecar(TcTestRunner *runner, const TcTestCase *test,
+                        int test_dir_fd, unsigned index, TcSnapshot *snapshot,
                         struct stat *identity, int *present) {
     int fd = -1;
     int missing = 0;
@@ -2339,6 +2510,16 @@ static int open_sidecar(TcTestRunner *runner, int test_dir_fd,
         (void)close(fd);
         return runner_fail(runner, TC_IMPL_IO,
                            "sidecar is not a regular file");
+    }
+    if (sidecar_aliases_output(runner, identity)) {
+        (void)close(fd);
+        return 0;
+    }
+    if (test->sidecar_state[index] != 2 ||
+        !same_identity(identity, &test->sidecar_stat[index])) {
+        (void)close(fd);
+        return runner_fail(runner, TC_IMPL_INTERNAL,
+                           "sidecar identity changed");
     }
     *present = 1;
     if (!add_identity(runner, identity)) {
@@ -2415,9 +2596,10 @@ static int load_sidecars(TcTestRunner *runner, TcTestCase *test,
     int has_explicit_exit = 0;
     memset(snapshots, 0, 4u * sizeof(*snapshots));
     for (i = 0u; i < 4u; i++) {
+        struct stat identity;
         snapshots[i].fd = -1;
-        if (!open_sidecar(runner, test_dir_fd, i, &snapshots[i],
-                          &test->sidecar_stat[i], &present[i])) {
+        if (!open_sidecar(runner, test, test_dir_fd, i, &snapshots[i],
+                          &identity, &present[i])) {
             return 0;
         }
         if (!present[i]) {
@@ -2770,7 +2952,11 @@ static int print_failure_detail(TcTestRunner *runner, const TcTestCase *test,
                                 const TcWorkerResult *result,
                                 const TcCapture *capture) {
     char line[1024];
-    int failed = tc_cli_write(stderr, "detail %s: %s\n", test->logical,
+    int failed;
+    if (!verify_sidecars(runner, NULL, -1)) {
+        return 0;
+    }
+    failed = tc_cli_write(stderr, "detail %s: %s\n", test->logical,
                               reason);
     if (failed == 0 && has_result && !compile_error) {
         const char *got_trap = trap_symbol(result->trap);
@@ -2870,7 +3056,8 @@ static int valid_worker_result(const TcWorkerResult *result,
     }
     if (result->status == 2u) {
         return result->impl == TC_IMPL_OOM || result->impl == TC_IMPL_IO ||
-               result->impl == TC_IMPL_UNAVAILABLE;
+               result->impl == TC_IMPL_UNAVAILABLE ||
+               result->impl == TC_IMPL_INTERNAL;
     }
     return result->impl == TC_IMPL_INTERNAL;
 }
@@ -2885,6 +3072,18 @@ static int read_worker_result(int fd, TcWorkerResult *result) {
         got = read(fd, &extra, 1u);
     } while (got < 0 && errno == EINTR);
     return got == 0;
+}
+
+static int report_write(TcTestRunner *runner, const char *format, ...) {
+    va_list args;
+    int failed;
+    if (!verify_sidecars(runner, NULL, -1)) {
+        return 0;
+    }
+    va_start(args, format);
+    failed = vfprintf(stdout, format, args);
+    va_end(args);
+    return failed >= 0 && tc_cli_flush(stdout) == 0;
 }
 
 static int execute_test(TcTestRunner *runner, TcTestCase *test,
@@ -2939,7 +3138,8 @@ static int execute_test(TcTestRunner *runner, TcTestCase *test,
     if (!reopen_test(runner, test, &test_dir_fd, &main_fd, &parent_fd) ||
         !load_sidecars(runner, test, test_dir_fd, snapshots, present,
                        &expected_exit, &has_expected_trap, expected_trap,
-                       sizeof(expected_trap))) {
+                       sizeof(expected_trap)) ||
+        !verify_sidecars(runner, test, test_dir_fd)) {
         goto cleanup;
     }
     if (!snapshot_from_fd(&main_snapshot, main_fd, TC_TEST_MAX_MAIN,
@@ -3193,11 +3393,34 @@ static int execute_test(TcTestRunner *runner, TcTestCase *test,
                     worker_io = 1;
                     runner_fail(runner, (TcImplError)result.impl,
                                 "test worker environment failure");
+                } else if (result.impl == TC_IMPL_INTERNAL) {
+                    worker_internal = 1;
+                    if (capture.stderr_size != 0u) {
+                        size_t length = capture.stderr_size;
+                        if (length >= sizeof(worker_detail)) {
+                            length = sizeof(worker_detail) - 1u;
+                        }
+                        memcpy(worker_detail, capture.stderr, length);
+                        worker_detail[length] = '\0';
+                        while (length != 0u &&
+                               (worker_detail[length - 1u] == '\n' ||
+                                worker_detail[length - 1u] == '\r')) {
+                            worker_detail[--length] = '\0';
+                        }
+                    }
+                    if (worker_detail[0] == '\0') {
+                        (void)snprintf(worker_detail, sizeof(worker_detail),
+                                       "test worker failed internally (impl %u)",
+                                       (unsigned int)result.impl);
+                    }
                 } else {
                     worker_internal = 1;
                     (void)snprintf(worker_detail, sizeof(worker_detail),
-                                   "test worker failed internally (impl %u)",
-                                   (unsigned int)result.impl);
+                                   "test worker result is invalid (status %u, "
+                                   "impl %u, wait status %#x)",
+                                   (unsigned int)result.status,
+                                   (unsigned int)result.impl,
+                                   (unsigned int)worker_status);
                 }
             }
         }
@@ -3262,8 +3485,7 @@ static int execute_test(TcTestRunner *runner, TcTestCase *test,
         test_failed = 1;
     }
     if (test_failed) {
-        if (tc_cli_write(stdout, "FAIL %s: %s\n", test->logical, reason) != 0 ||
-            tc_cli_flush(stdout) != 0) {
+        if (!report_write(runner, "FAIL %s: %s\n", test->logical, reason)) {
             runner_fail(runner, TC_IMPL_IO, "cannot write test report");
             goto cleanup;
         }
@@ -3276,8 +3498,7 @@ static int execute_test(TcTestRunner *runner, TcTestCase *test,
         }
         (*failed_count)++;
     } else {
-        if (tc_cli_write(stdout, "ok   %s\n", test->logical) != 0 ||
-            tc_cli_flush(stdout) != 0) {
+        if (!report_write(runner, "ok   %s\n", test->logical)) {
             runner_fail(runner, TC_IMPL_IO, "cannot write test report");
             goto cleanup;
         }
@@ -3357,14 +3578,11 @@ int tc_test_runner_run(const char *const *test_names, size_t ntest_names,
         }
     }
     if (ok && runner.error == TC_IMPL_OK) {
-        if (tc_cli_write(stdout, "project \"%s\" (%s)\n",
-                         runner.manifest->name, runner.manifest->profile) !=
-                0 ||
-            tc_cli_flush(stdout) != 0) {
+        if (!report_write(&runner, "project \"%s\" (%s)\n",
+                          runner.manifest->name, runner.manifest->profile)) {
             runner_fail(&runner, TC_IMPL_IO, "cannot write test header");
         } else if (runner.ntests == 0u) {
-            if (tc_cli_write(stdout, "0 tests\n") != 0 ||
-                tc_cli_flush(stdout) != 0) {
+            if (!report_write(&runner, "0 tests\n")) {
                 runner_fail(&runner, TC_IMPL_IO, "cannot write test summary");
             }
         } else {
@@ -3374,9 +3592,8 @@ int tc_test_runner_run(const char *const *test_names, size_t ntest_names,
                 }
             }
             if (runner.error == TC_IMPL_OK &&
-                (tc_cli_write(stdout, "%zu passed, %zu failed\n", passed,
-                              failed) != 0 ||
-                 tc_cli_flush(stdout) != 0)) {
+                !report_write(&runner, "%zu passed, %zu failed\n", passed,
+                              failed)) {
                 runner_fail(&runner, TC_IMPL_IO, "cannot write test summary");
             }
         }

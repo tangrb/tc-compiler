@@ -112,7 +112,7 @@ TcGdbRspDecodeStatus tc_gdb_rsp_decode(const uint8_t *frame, size_t frame_len,
 
 static int frame_byte_size(uint8_t c, size_t *size) {
     if (c == (uint8_t)'#' || c == (uint8_t)'$' || c == (uint8_t)'}' ||
-        c == (uint8_t)'*') {
+        c == (uint8_t)'*' || c == 0x03u) {
         *size = 2u;
     } else {
         *size = 1u;
@@ -372,7 +372,11 @@ int tc_gdb_rsp_memory_map_xml(const TcPlatformProfile *profile, char *out,
         TC_REG_FRAME, TC_REG_STATIC, TC_REG_DEVICE, TC_REG_HEAP, TC_REG_CODE
     };
     static const char *const types[TC_REGION_COUNT] = {
-        "ram", "ram", "rom", "rom", "ram"
+        [TC_REG_FRAME] = "ram",
+        [TC_REG_STATIC] = "ram",
+        [TC_REG_DEVICE] = "rom",
+        [TC_REG_HEAP] = "ram",
+        [TC_REG_CODE] = "rom"
     };
     size_t len = 0;
     size_t i;

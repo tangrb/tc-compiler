@@ -27,12 +27,16 @@ def parse(text):
     return _Parser(text).parse()
 
 
-def _strip_comment(line, lineno):
+def _scan(content):
+    """Return outside-quote characters and the terminal quote/depth state."""
+    events = []
     quote = None
     escaped = False
+    depth = 0
+    node_start = True
     i = 0
-    while i < len(line):
-        ch = line[i]
+    while i < len(content):
+        ch = content[i]
         if quote == '"':
             if escaped:
                 escaped = False
@@ -42,21 +46,52 @@ def _strip_comment(line, lineno):
                 quote = None
         elif quote == "'":
             if ch == "'":
-                if i + 1 < len(line) and line[i + 1] == "'":
+                if i + 1 < len(content) and content[i + 1] == "'":
                     i += 1
                 else:
                     quote = None
-        elif ch in "\"'":
+        elif node_start and ch in "\"'":
             quote = ch
-        elif ch == "#" and (i == 0 or line[i - 1].isspace()):
-            return line[:i].rstrip()
+            node_start = False
+        elif ch.isspace():
+            pass
+        else:
+            if ch in "[{":
+                depth += 1
+                node_start = True
+            elif ch in "]}":
+                depth -= 1
+                node_start = False
+            elif ch == ",":
+                node_start = True
+            elif ch == "-" and node_start and (
+                i + 1 == len(content) or content[i + 1].isspace()
+            ):
+                node_start = True
+            elif ch == ":" and (
+                i + 1 == len(content) or content[i + 1].isspace()
+            ):
+                node_start = True
+            else:
+                node_start = False
+            events.append((i, ch, depth))
         i += 1
+    return events, quote is not None, depth
+
+
+def _strip_comment(line, lineno):
+    events, _, _ = _scan(line)
+    for i, ch, _ in events:
+        if ch == "#" and (i == 0 or line[i - 1].isspace()):
+            return line[:i].rstrip()
     return line.rstrip()
 
 
 class _Parser:
     def __init__(self, text):
         self.lines = []
+        self.document_started = False
+        self.document_ended = False
         self.raw = text.splitlines()
         for lineno, raw in enumerate(self.raw, 1):
             if "\t" in raw[: len(raw) - len(raw.lstrip(" \t"))]:
@@ -65,14 +100,24 @@ class _Parser:
             stripped = body.lstrip(" ")
             if not stripped or stripped.startswith("#"):
                 continue
-            if stripped in ("---", "..."):
-                if stripped == "..." and not self.lines:
-                    raise YamlError("document end without content", lineno)
-                continue
             indent = len(body) - len(stripped)
             content = _strip_comment(stripped, lineno)
             if not content:
                 continue
+            if indent == 0 and content == "---":
+                if self.document_started or self.lines:
+                    raise YamlError("multiple documents are not supported", lineno)
+                self.document_started = True
+                continue
+            if indent == 0 and content == "...":
+                if not self.lines:
+                    raise YamlError("document end without content", lineno)
+                if self.document_ended:
+                    raise YamlError("multiple document ends are not supported", lineno)
+                self.document_ended = True
+                continue
+            if self.document_ended:
+                raise YamlError("content after document end", lineno)
             self.lines.append((lineno, indent, content))
         self.index = 0
 
@@ -185,35 +230,11 @@ def _is_sequence_item(content):
 
 def _entry_colon(content):
     """Return index of a top-level mapping colon, or -1."""
-    quote = None
-    depth = 0
-    escaped = False
-    i = 0
-    while i < len(content):
-        ch = content[i]
-        if quote == '"':
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                quote = None
-        elif quote == "'":
-            if ch == "'":
-                if i + 1 < len(content) and content[i + 1] == "'":
-                    i += 1
-                else:
-                    quote = None
-        elif ch in "\"'":
-            quote = ch
-        elif ch in "[{":
-            depth += 1
-        elif ch in "]}":
-            depth -= 1
-        elif ch == ":" and depth == 0:
+    events, _, _ = _scan(content)
+    for i, ch, depth in events:
+        if ch == ":" and depth == 0:
             if i + 1 == len(content) or content[i + 1].isspace():
                 return i
-        i += 1
     return -1
 
 
@@ -232,38 +253,12 @@ def _split_entry(content):
 def _split_flow(content, lineno):
     parts = []
     start = 0
-    quote = None
-    depth = 0
-    escaped = False
-    i = 0
-    while i < len(content):
-        ch = content[i]
-        if quote == '"':
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                quote = None
-        elif quote == "'":
-            if ch == "'":
-                if i + 1 < len(content) and content[i + 1] == "'":
-                    i += 1
-                else:
-                    quote = None
-        elif ch in "\"'":
-            quote = ch
-        elif ch in "[{":
-            depth += 1
-        elif ch in "]}":
-            depth -= 1
-            if depth < 0:
-                raise YamlError("unbalanced flow collection", lineno)
-        elif ch == "," and depth == 0:
+    events, unterminated_quote, depth = _scan(content)
+    for i, ch, event_depth in events:
+        if ch == "," and event_depth == 0:
             parts.append(content[start:i].strip())
             start = i + 1
-        i += 1
-    if quote is not None or depth != 0:
+    if unterminated_quote or depth != 0:
         raise YamlError("unterminated flow collection or quote", lineno)
     parts.append(content[start:].strip())
     if parts and parts[-1] == "" and len(parts) > 1:

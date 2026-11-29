@@ -32,7 +32,7 @@ G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证�
   `--gdb-stdout-journal=<dir>`；提供合成 IR 地址、`target.xml`/内存映射、
   断点/单步/继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin。
   `--gdb-allow-write` 才允许受限写入；证据入口为 `gdb_journal.unit`、
-  `gdb_rsp.unit`、`vm.gdb.protocol`（242 checks）、`vm.gdb.semantics` 与
+  `gdb_rsp.unit`、`vm.gdb.protocol`（421 checks）、`vm.gdb.semantics` 与
   `vm.gdb.e2e`。P4b 已实现 `tc-vm --gdb-elf-out=<path>`：私有内部 writer
   直接生成只含符号与 DWARF v4 行表的 ELF，支持 AArch64、ARM32 与 RISC-V32 档案，
   不调用外部工具；四种档案均经独立语义解码，`toolchain.debug_elf` 已在四种
@@ -71,7 +71,7 @@ G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证�
   发布审计、生成式 ABI/布局/内存/浮点 fuzz、实现边界/鲁棒性/checked/规模/
   长跳转回归。
 - **未实现**：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- **当前验证**：0.0.47 CTest 注册总数 99，收尾检查 51 项；P0–P5、T0–T6、
+- **当前验证**：0.0.47 CTest 注册总数 100，收尾检查 51 项；P0–P5、T0–T6、
   P4b 正式验收与 G11 均已完成，固定 Linux CI 四种 profile 的真实 gdb 签名证据
   已通过发布审计。0.0.46 已验收 harness 873/873、覆盖矩阵 636/636；
   **G0–G11 PASS，G11 完成 0.0.47 阶段出口**。详见 [门禁状态](docs/gates/README.md)。
@@ -124,6 +124,14 @@ cmake -S . -B .tmp/build
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 ```
+
+`tc-aot` 默认从实际可执行文件旁的 `resources/runtimes/`（四个 runtime archive）与
+`resources/linker-scripts/`（三个 linker script）解析资源；CMake 在
+`.tmp/build/src/driver/resources/` 生成相同相对布局，不记录构建树绝对路径回退。
+每平台发布包 `tc-<platform>.tar.gz` 包含 `tc`/`tc-vm`/`tc-aot` 与完整
+`resources/`，移动整包后仍可生成 ELF；
+`release.layout` 验证脱离源码/构建树后的四种 profile 默认 ELF、显式
+`--runtime`/`--linker-script` 覆盖及缺失资源失败。诊断只报告资源不可用，不泄露宿主路径。
 
 S7/S8/S9/S10 差分/工具链测试默认要求 `clang`、`llvm-ar`（或对应 target ar）、
 `ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与 `qemu-system-riscv32`；

@@ -11,10 +11,12 @@ Deciders return a DecisionRecord.  Every failure path is closed: exceptions,
 malformed results, missing output and unknown statuses become ``fail``.
 """
 
+import copy
 import hashlib
 import json
 import os
 import re
+import stat
 from dataclasses import dataclass, field
 
 try:
@@ -37,6 +39,10 @@ COMPARE_FIELDS = {
     "exit_status": "exit",
     "termination": "termination",
 }
+_DIRECTORY_FLAGS = (
+    os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW |
+    getattr(os, "O_CLOEXEC", 0)
+)
 
 
 @dataclass
@@ -521,7 +527,8 @@ def decide_platform(case, adapter):
     try:
         data = _platform_data(result)
         workdir = _workdir(case)
-        artifacts = _check_artifacts(case, data, workdir)
+        root_fd = _workdir_fd(case)
+        artifacts = _check_artifacts(case, data, workdir, root_fd)
         symbols = _check_symbols(case, data)
         problems = []
         expect = case["expect"]
@@ -601,30 +608,102 @@ def _workdir(case):
     return harness["workdir"]
 
 
-def _check_artifacts(case, data, workdir):
+def _workdir_fd(case):
+    harness = case.get("_harness")
+    if not isinstance(harness, dict):
+        raise _AdapterFailure("internal error: case has no harness metadata")
+    descriptor = harness.get("workdir_fd")
+    if descriptor is None:
+        return None
+    if (
+        isinstance(descriptor, bool) or not isinstance(descriptor, int)
+        or descriptor < 0
+    ):
+        raise _AdapterFailure("internal error: invalid work directory descriptor")
+    return descriptor
+
+
+def _check_artifacts(case, data, workdir, root_fd=None):
     expected = case["expect"].get("artifacts", [])
     actual = data.get("artifacts", [])
     if not isinstance(actual, list):
         raise _AdapterFailure("malformed adapter result: artifacts is not a list")
     paths = []
     for relative in list(expected) + actual:
-        if not isinstance(relative, str) or not relative:
-            raise _AdapterFailure("malformed artifact path")
-        full = _artifact_path(workdir, relative)
-        if not os.path.isfile(full):
-            raise _AdapterFailure(f"expected artifact does not exist: {relative}")
+        artifact_fd = _open_artifact(workdir, relative, root_fd)
+        os.close(artifact_fd)
         paths.append(relative)
     return sorted(set(paths))
 
 
-def _artifact_path(workdir, relative):
+def _artifact_components(relative):
+    if not isinstance(relative, str) or not relative:
+        raise _AdapterFailure("malformed artifact path")
     if os.path.isabs(relative):
         raise _AdapterFailure(f"artifact path must be relative: {relative}")
-    full = os.path.normpath(os.path.join(workdir, relative))
-    root = os.path.normpath(workdir)
-    if os.path.commonpath([root, full]) != root:
-        raise _AdapterFailure(f"artifact path escapes work directory: {relative}")
-    return full
+    if "\0" in relative:
+        raise _AdapterFailure("malformed artifact path")
+    components = relative.split(os.sep)
+    if ".." in components:
+        raise _AdapterFailure(
+            f"artifact path must not contain '..': {relative}"
+        )
+    components = [part for part in components if part not in ("", ".")]
+    if not components:
+        raise _AdapterFailure("malformed artifact path")
+    return components
+
+
+def _open_artifact(workdir, relative, root_fd=None):
+    """Open a regular artifact beneath the pre-adapter directory descriptor."""
+    components = _artifact_components(relative)
+    file_flags = (
+        os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0) |
+        getattr(os, "O_CLOEXEC", 0)
+    )
+    directories = []
+    artifact_fd = None
+    try:
+        if root_fd is None:
+            directory_fd = os.open(workdir, _DIRECTORY_FLAGS)
+        else:
+            directory_fd = os.dup(root_fd)
+        directories.append(directory_fd)
+        for component in components[:-1]:
+            directory_fd = os.open(
+                component, _DIRECTORY_FLAGS, dir_fd=directory_fd
+            )
+            directories.append(directory_fd)
+        artifact_fd = os.open(
+            components[-1], file_flags, dir_fd=directory_fd
+        )
+    except (FileNotFoundError, NotADirectoryError) as exc:
+        raise _AdapterFailure(
+            f"expected artifact does not exist: {relative}"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise _AdapterFailure(
+            f"cannot safely open expected artifact {relative}: {exc}"
+        ) from exc
+    finally:
+        for directory_fd in reversed(directories):
+            try:
+                os.close(directory_fd)
+            except OSError:
+                pass
+    try:
+        mode = os.fstat(artifact_fd).st_mode
+    except OSError as exc:
+        os.close(artifact_fd)
+        raise _AdapterFailure(
+            f"cannot inspect expected artifact {relative}: {exc}"
+        ) from exc
+    if not stat.S_ISREG(mode):
+        os.close(artifact_fd)
+        raise _AdapterFailure(
+            f"expected artifact is not a regular file: {relative}"
+        )
+    return artifact_fd
 
 
 def _check_symbols(case, data):
@@ -646,45 +725,127 @@ def _check_symbols(case, data):
 # Tool decider
 
 
+def _tool_repeat_case(case, index):
+    run_case = copy.deepcopy(case)
+    harness = dict(run_case["_harness"])
+    workdir = _workdir(run_case)
+    name = f".harness-tool-run-{index + 1}"
+    run_workdir = os.path.join(workdir, name)
+    parent_fd = harness.get("workdir_fd")
+    if parent_fd is None:
+        os.mkdir(run_workdir, 0o700)
+        run_fd = os.open(run_workdir, _DIRECTORY_FLAGS)
+    else:
+        os.mkdir(name, 0o700, dir_fd=parent_fd)
+        run_fd = os.open(name, _DIRECTORY_FLAGS, dir_fd=parent_fd)
+    harness["workdir"] = run_workdir
+    harness["workdir_fd"] = run_fd
+    run_case["_harness"] = harness
+    return run_case
+
+
+def _tool_repeat_once(case, adapter, index, repeat, cwd_fd):
+    run_case = None
+    run_fd = None
+    outcome = None
+    failure = None
+    restored = False
+    try:
+        try:
+            run_case = _tool_repeat_case(case, index)
+            run_fd = _workdir_fd(run_case)
+            if run_fd is None:
+                raise _AdapterFailure(
+                    "internal error: tool repeat has no directory fd"
+                )
+            os.fchdir(run_fd)
+            result, error = _adapter_call(run_case, adapter, "tool")
+        except OSError as exc:
+            failure = _fail(f"cannot enter tool run {index + 1}/{repeat}: {exc}")
+        except _AdapterFailure as exc:
+            failure = _fail(str(exc))
+        if failure is None:
+            try:
+                os.fchdir(cwd_fd)
+                restored = True
+            except OSError as exc:
+                failure = _fail(
+                    f"cannot restore cwd after tool run {index + 1}/{repeat}: {exc}"
+                )
+        if failure is None:
+            if error:
+                outcome = error
+            else:
+                try:
+                    outcome = _tool_run(result, run_case, run_fd)
+                except _AdapterFailure as exc:
+                    failure = _fail(str(exc))
+    finally:
+        if run_fd is not None:
+            try:
+                os.close(run_fd)
+            except OSError:
+                pass
+        if not restored:
+            try:
+                os.fchdir(cwd_fd)
+            except OSError as exc:
+                if failure is None:
+                    failure = _fail(
+                        f"cannot restore cwd after tool run {index + 1}/{repeat}: {exc}"
+                    )
+    return failure if failure is not None else outcome
+
+
 def decide_tool(case, adapter):
     tool = case["tool"]
     repeat = tool.get("repeat", 2)
+    cwd_fd = None
+    try:
+        cwd_fd = os.open(".", _DIRECTORY_FLAGS)
+    except OSError as exc:
+        return _fail(f"cannot preserve tool working directory: {exc}")
     runs = []
-    for index in range(repeat):
-        result, error = _adapter_call(case, adapter, "tool")
-        if error:
-            if index == 0:
-                return error
-            return _fail(
-                f"tool run {index + 1}/{repeat} was not implemented",
-                runs=len(runs),
-            )
+    try:
+        for index in range(repeat):
+            outcome = _tool_repeat_once(case, adapter, index, repeat, cwd_fd)
+            if isinstance(outcome, DecisionRecord):
+                if outcome.status == "not_implemented":
+                    if index == 0:
+                        return outcome
+                    return _fail(
+                        f"tool run {index + 1}/{repeat} was not implemented",
+                        runs=len(runs),
+                    )
+                return outcome
+            run = outcome
+            if run["exit"] != case["expect"]["exit"]:
+                return _fail(
+                    f"exit expected {case['expect']['exit']!r}, got {run['exit']!r}",
+                    run=index + 1,
+                )
+            expected_stdout = case["expect"].get("stdout_hex")
+            if expected_stdout is not None:
+                expected = hex_to_bytes(expected_stdout, "expect.stdout_hex")
+                if run["stdout"] != expected:
+                    return _fail(
+                        f"stdout expected {expected.hex()}, got {run['stdout'].hex()}",
+                        run=index + 1,
+                    )
+            expected_stderr = case["expect"].get("stderr_hex")
+            if expected_stderr is not None:
+                expected = hex_to_bytes(expected_stderr, "expect.stderr_hex")
+                if run["stderr"] != expected:
+                    return _fail(
+                        f"stderr expected {expected.hex()}, got {run['stderr'].hex()}",
+                        run=index + 1,
+                    )
+            runs.append(run)
+    finally:
         try:
-            run = _tool_run(result, case)
-        except _AdapterFailure as exc:
-            return _fail(str(exc))
-        if run["exit"] != case["expect"]["exit"]:
-            return _fail(
-                f"exit expected {case['expect']['exit']!r}, got {run['exit']!r}",
-                run=index + 1,
-            )
-        expected_stdout = case["expect"].get("stdout_hex")
-        if expected_stdout is not None:
-            expected = hex_to_bytes(expected_stdout, "expect.stdout_hex")
-            if run["stdout"] != expected:
-                return _fail(
-                    f"stdout expected {expected.hex()}, got {run['stdout'].hex()}",
-                    run=index + 1,
-                )
-        expected_stderr = case["expect"].get("stderr_hex")
-        if expected_stderr is not None:
-            expected = hex_to_bytes(expected_stderr, "expect.stderr_hex")
-            if run["stderr"] != expected:
-                return _fail(
-                    f"stderr expected {expected.hex()}, got {run['stderr'].hex()}",
-                    run=index + 1,
-                )
-        runs.append(run)
+            os.close(cwd_fd)
+        except OSError:
+            pass
     for index in range(1, len(runs)):
         if runs[index] != runs[0]:
             return _fail(
@@ -694,7 +855,7 @@ def decide_tool(case, adapter):
     return _pass(runs=len(runs))
 
 
-def _tool_run(result, case):
+def _tool_run(result, case, root_fd=None):
     if not isinstance(result, dict):
         raise _AdapterFailure("malformed adapter result: expected a mapping")
     if "exit" not in result:
@@ -711,23 +872,24 @@ def _tool_run(result, case):
         raise _AdapterFailure("malformed adapter result: artifacts is not a list")
     expected_artifacts = case["expect"].get("artifacts", [])
     for relative in list(expected_artifacts) + actual_artifacts:
-        if not isinstance(relative, str) or not relative:
-            raise _AdapterFailure("malformed artifact path")
-        full = _artifact_path(workdir, relative)
-        if not os.path.isfile(full):
-            raise _AdapterFailure(f"expected artifact does not exist: {relative}")
-        artifacts[relative] = _sha256_file(full)
+        artifacts[relative] = _sha256_file(workdir, relative, root_fd)
     return {
         "exit": exit_status, "stdout": stdout, "stderr": stderr,
         "artifacts": artifacts,
     }
 
 
-def _sha256_file(path):
+def _sha256_file(workdir, relative, root_fd=None):
+    artifact_fd = _open_artifact(workdir, relative, root_fd)
     digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(65536), b""):
-            digest.update(chunk)
+    try:
+        with os.fdopen(artifact_fd, "rb") as handle:
+            artifact_fd = None
+            for chunk in iter(lambda: handle.read(65536), b""):
+                digest.update(chunk)
+    finally:
+        if artifact_fd is not None:
+            os.close(artifact_fd)
     return digest.hexdigest()
 
 

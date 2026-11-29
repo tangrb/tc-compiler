@@ -23,6 +23,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include "base/fd.h"
 #include "diagnostic/diagnostic.h"
 #include "ir/print.h"
 #include "runtime/input.h"
@@ -89,7 +90,6 @@ typedef struct TcGdbSession {
     TcGdbState state;
     TcGdbMonitorMode monitor_mode;
     uint32_t monitor_frame;
-    uint64_t monitor_target_pc;
     int monitor_have_target;
     uint8_t rx[8192];
     size_t rx_len;
@@ -99,6 +99,7 @@ typedef struct TcGdbSession {
     uint8_t frame[TC_GDB_RSP_PACKET_SIZE * 2u + 8u];
     size_t frame_len;
     size_t frame_hash;
+    int rx_escaped;
     int thread_listed;
     uint64_t port;
 } TcGdbSession;
@@ -854,9 +855,7 @@ static int handle_register_write(TcGdbSession *session, const uint8_t *data,
     entry = &session->vm->debug_linemap->entries[
         (value - session->vm->debug_code_base) / 4u];
     frame = &session->vm->frames[session->vm->debug_frame];
-    if (entry->bb >= frame->unit->nblocks ||
-        entry->insn >= frame->unit->blocks[entry->bb].n ||
-        &frame->unit->blocks[entry->bb].instrs[entry->insn] != entry->instr) {
+    if (!frame->valid || entry->func_id != frame->func_id) {
         return send_error(session);
     }
     frame->resume_block = entry->bb;
@@ -1837,7 +1836,6 @@ static int handle_monitor(TcGdbSession *session, const uint8_t *data, size_t len
                     }
                 } else if (session->vm->depth > start_frame) {
                     session->monitor_have_target = 1;
-                    session->monitor_target_pc = session->vm->debug_pc;
                     result = continue_execution(session, 0, 0);
                 }
             }
@@ -1876,9 +1874,6 @@ static int dispatch_packet(TcGdbSession *session, const uint8_t *data,
                            size_t len) {
     if (len == 0u) {
         return send_text(session, "");
-    }
-    if (data[0] == 0x03u) {
-        return 1;
     }
     if (len >= 10u && memcmp(data, "qSupported", 10u) == 0) {
         return send_text(session,
@@ -2026,11 +2021,17 @@ static int dispatch_packet(TcGdbSession *session, const uint8_t *data,
         return send_ok(session);
     }
     if (data[0] == 'k' && len == 1u) {
+        if (session->state != TC_GDB_TERMINATED) {
+            return send_error(session);
+        }
         session->exiting = 1;
         session->closing = 1;
         return 1;
     }
     if (memcmp(data, "vKill", 5u) == 0 && len == 5u) {
+        if (session->state != TC_GDB_TERMINATED) {
+            return send_error(session);
+        }
         session->exiting = 1;
         session->closing = 1;
         return send_ok(session);
@@ -2046,6 +2047,8 @@ static void close_client(TcGdbSession *session) {
     session->connected = 0;
     session->rx_len = 0u;
     session->frame_len = 0u;
+    session->frame_hash = SIZE_MAX;
+    session->rx_escaped = 0;
     session->discarding = 0;
     session->no_ack = 0;
     session->extended = 0;
@@ -2057,31 +2060,37 @@ static void close_client(TcGdbSession *session) {
 }
 
 static int service_nonblocking(TcGdbSession *session) {
-    uint8_t bytes[4096];
     for (;;) {
-        ssize_t count = recv(session->client, bytes, sizeof(bytes), MSG_DONTWAIT);
+        ssize_t count;
         size_t pos = 0u;
+        if (session->rx_len == 0u) {
+            count = recv(session->client, session->rx, sizeof(session->rx),
+                         MSG_DONTWAIT);
+            if (count > 0) {
+                session->rx_len = (size_t)count;
+            }
+        } else {
+            count = (ssize_t)session->rx_len;
+        }
         if (count > 0) {
             while (pos < (size_t)count && session->connected &&
                    !session->detached && !session->exiting) {
-                uint8_t ch = bytes[pos++];
-                if (ch == 0x03u) {
+                uint8_t ch = session->rx[pos++];
+                if (ch == 0x03u && !session->rx_escaped) {
                     if (session->state == TC_GDB_RUNNING) {
                         session->stop_reason_interrupt = 1;
                     }
                     continue;
                 }
                 if (session->discarding) {
-                    if (session->frame_len == 0u) {
-                        if (ch == '#') {
-                            session->frame_len = 1u;
-                        }
+                    if (ch == '$' && !session->rx_escaped) {
+                        session->discarding = 0;
+                        session->frame[0] = '$';
+                        session->frame_len = 1u;
+                        session->frame_hash = SIZE_MAX;
+                        session->rx_escaped = 0;
                     } else {
-                        session->frame_len++;
-                        if (session->frame_len == 3u) {
-                            session->frame_len = 0u;
-                            session->discarding = 0;
-                        }
+                        session->rx_escaped = !session->rx_escaped && ch == '}';
                     }
                     continue;
                 }
@@ -2094,13 +2103,28 @@ static int service_nonblocking(TcGdbSession *session) {
                     session->frame_hash = SIZE_MAX;
                     continue;
                 }
+                if (ch == '$' && !session->rx_escaped) {
+                    session->frame[0] = '$';
+                    session->frame_len = 1u;
+                    session->frame_hash = SIZE_MAX;
+                    session->rx_escaped = 0;
+                    continue;
+                }
                 if (session->frame_len >= sizeof(session->frame)) {
                     session->discarding = 1;
                     session->frame_len = 0u;
+                    session->rx_escaped = 0;
                     continue;
                 }
+                int escaped = session->rx_escaped;
                 session->frame[session->frame_len++] = ch;
-                if (ch == '#') {
+                if (escaped) {
+                    session->rx_escaped = 0;
+                } else if (ch == '}') {
+                    session->rx_escaped = 1;
+                }
+                if (ch == '#' && !escaped &&
+                    session->frame_hash == SIZE_MAX) {
                     session->frame_hash = session->frame_len - 2u;
                 }
                 if (session->frame_hash != SIZE_MAX &&
@@ -2114,15 +2138,22 @@ static int service_nonblocking(TcGdbSession *session) {
                         if (!send_ack(session, '+')) {
                             return 0;
                         }
-                        if (session->state == TC_GDB_RUNNING) {
-                            if ((packet.len == 1u && packet.data[0] == 'k') ||
-                                (packet.len == 5u && memcmp(packet.data, "vKill", 5u) == 0) ||
-                                (packet.len == 1u && packet.data[0] == 'D' &&
-                                 !session->extended)) {
-                                (void)dispatch_packet(session, packet.data, packet.len);
+                        if (session->state != TC_GDB_RUNNING ||
+                            (packet.len == 1u && packet.data[0] == 'k') ||
+                            (packet.len == 5u && memcmp(packet.data, "vKill", 5u) == 0) ||
+                            (packet.len == 1u && packet.data[0] == 'D' &&
+                             !session->extended)) {
+                            size_t pending = session->rx_len - pos;
+                            if (pending != 0u) {
+                                memmove(session->rx, session->rx + pos, pending);
                             }
-                        } else {
+                            session->rx_len = pending;
+                            session->frame_len = 0u;
+                            session->frame_hash = SIZE_MAX;
+                            session->rx_escaped = 0;
                             (void)dispatch_packet(session, packet.data, packet.len);
+                            return session->connected && !session->detached &&
+                                       !session->exiting ? 1 : 0;
                         }
                     } else if (status == TC_GDB_RSP_DECODE_TOO_LONG) {
                         session->frame_len = 0u;
@@ -2140,8 +2171,10 @@ static int service_nonblocking(TcGdbSession *session) {
                     }
                     session->frame_len = 0u;
                     session->frame_hash = SIZE_MAX;
+                    session->rx_escaped = 0;
                 }
             }
+            session->rx_len = 0u;
             continue;
         }
         if (count == 0) {
@@ -2302,11 +2335,9 @@ static unsigned debug_boundary(void *ctx, TcVm *vm, uint32_t frame_index,
         flags |= TC_VM_DEBUG_INTERRUPT;
     }
     if (session->monitor_mode == TC_GDB_MONITOR_NEXT) {
-        if (session->monitor_have_target) {
-            if (frame_index == session->monitor_frame &&
-                address == session->monitor_target_pc) {
-                flags |= TC_VM_DEBUG_STOP;
-            }
+        if (session->monitor_have_target &&
+            frame_index == session->monitor_frame) {
+            flags |= TC_VM_DEBUG_STOP;
         }
     } else if (session->monitor_mode == TC_GDB_MONITOR_FINISH) {
         if (frame_index < session->monitor_frame) {
@@ -2330,7 +2361,7 @@ static int accept_client(TcGdbSession *session) {
             session->exiting = 1;
             return 0;
         }
-        session->client = accept(session->listener, NULL, NULL);
+        session->client = tc_fd_relocate(accept(session->listener, NULL, NULL));
         if (session->client >= 0) {
             session->connected = 1;
             session->closing = 0;
@@ -2395,7 +2426,7 @@ static int open_listener(TcGdbSession *session, unsigned requested) {
     struct sockaddr_in address;
     socklen_t length = sizeof(address);
     int yes = 1;
-    session->listener = socket(AF_INET, SOCK_STREAM, 0);
+    session->listener = tc_fd_relocate(socket(AF_INET, SOCK_STREAM, 0));
     if (session->listener < 0) {
         return 0;
     }
@@ -2555,7 +2586,8 @@ TcVmStatus tc_vm_run_gdb(const TcIR *ir, const TcPlatformProfile *profile,
             if (session.state == TC_GDB_RUNNING) {
                 session.state = TC_GDB_STOPPED;
             }
-            if (session.connected && session.client >= 0 && !session.detached) {
+            if (session.connected && session.client >= 0 && !session.detached &&
+                session.rx_len == 0u) {
                 struct pollfd pfd;
                 pfd.fd = session.client;
                 pfd.events = POLLIN;

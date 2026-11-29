@@ -19,7 +19,7 @@ text/jsonl/limit/output、VM/AOT `--stats`、结构化 trap 上下文、显式�
 与确定性观测输出；T2 新增 `t2.debug` 与 `t2.gdb`/`t2.gdb.arm32`/`t2.gdb.riscv32`，覆盖 VM/AOT `--dump-linemap`、
 公开 `tc-aot --debug`、全 IR 行表映射、VM 合成地址、稳定键序/external、trace 多对一、
 跨根确定性、输出安全，以及 qemu gdbstub 上真实 gdb 的 `info line`、源码断点与单步；
-T3 新增 `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`（242 checks）、
+T3 新增 `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`（421 checks）、
 `vm.gdb.semantics` 与 `vm.gdb.e2e`，覆盖原子 stdout journal、可恢复 stdin、
 协议、只读/受限写入、AArch64/w32/ARM32/RISC-V32 合成地址与 `target.xml`、
 断点/单步/继续、monitor、extended restart、trap/退出一致性与真实 gdb 端到端调试。
@@ -29,7 +29,9 @@ P4b 新增 `toolchain.debug_elf`，覆盖四种档案的独立 ELF/DWARF 解码�
 T4 新增 `t4.diag` 与 `toolchain.diag_json`，覆盖稳定 JSONL schema、80 码映射与文本诊断
 同序；T5 新增 `toolchain.presets` 与 `toolchain.reduce`，覆盖 presets、固定标签、统一
 运行器、认证、指纹保持、身份保护、超时、stdin 快照与原子交付；T6 新增
-`release.t6_repro`，覆盖三架构调试 `asm/obj/elf/flat` 的重复与跨根字节一致性。
+`release.t6_repro`，覆盖三架构调试 `asm/obj/elf/flat` 的重复与跨根字节一致性；
+发布布局回归 `release.layout` 将三入口与全部资源移出源码/构建树，验证四种 profile
+默认 ELF、显式资源覆盖、缺失资源退出 70 与诊断不泄露绝对路径。
 所有临时脚本、fixture 与编译产物置于项目 `.tmp/`，版本控制测试源仍位于 `tests/`。
 T3 的 journal/RSP/协议/语义测试为 `unit`/`toolchain`/`slow`，`vm.gdb.e2e` 为
 `unit`/`toolchain`/`aot` 且不属于 fast；
@@ -138,7 +140,7 @@ provenance 源提交；发布审计可通过 `--require-g11-evidence=<artifact-d
 手动 CI 作业要求输入钉住的容器 digest，并为 `result.json` 与 `transcript.log` 生成 attestation。
 固定 Linux CI 真实签名证据已通过发布审计，P4b 正式验收与 G11 均已完成。
 
-0.0.47 CTest 注册总数 99，收尾检查 51 项；P0–P5、T0–T6、P4b 正式验收与
+0.0.47 CTest 注册总数 100，收尾检查 51 项；P0–P5、T0–T6、P4b 正式验收与
 G11 均已完成，G0–G11 全部通过。
 0.0.46 harness 873/873
 （608 编译、131 工具、133 运行、1 属性）；单元检查 frontend 688、sem 102、ct 370、

@@ -768,7 +768,11 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
                 tool_error = impl;
             }
         }
-        if (vm_result.trapped) {
+        if (vm_status == TC_VM_STATUS_IMPL) {
+            result = print_impl_error(
+                tool_name, vm_impl != TC_IMPL_OK ? vm_impl : TC_IMPL_INTERNAL,
+                NULL);
+        } else if (vm_result.trapped) {
             if (linemap == NULL) {
                 impl = tc_linemap_build(ir, &linemap);
                 if (impl != TC_IMPL_OK) {
@@ -807,7 +811,7 @@ done:
     impl = result == TC_EXIT_OK ? tc_aot_outputs_release(&outputs)
                                 : tc_aot_outputs_discard(&outputs);
     if (impl != TC_IMPL_OK) {
-        return tc_impl_error_exit(impl);
+        return print_impl_error(tool_name, impl, "cannot release outputs");
     }
     return result;
 }

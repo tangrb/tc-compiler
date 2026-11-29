@@ -34,8 +34,12 @@ int tc_aot_driver_run_with_inputs(const TcAnalysis *analysis,
 typedef struct {
     int fd;
     int created;
+    int streaming;
+    int staging_fd;
+    char *staging_path;
     char *path;
     struct stat identity;
+    struct stat staging_identity;
 } TcAotOutput;
 
 #define TC_AOT_OUTPUT_DUMP 0u
@@ -48,12 +52,18 @@ typedef struct {
 
 struct TcAotOutputs {
     TcAotOutput output[TC_AOT_OUTPUT_COUNT];
+    char *resources[9];
+    size_t resource_count;
+    int resource_fd[9];
+    struct stat resource_identity[9];
 };
 
 void tc_aot_outputs_init(TcAotOutputs *outputs);
 TcImplError tc_aot_outputs_discard(TcAotOutputs *outputs);
 TcImplError tc_aot_outputs_release(TcAotOutputs *outputs);
 TcImplError tc_aot_outputs_release_observations(TcAotOutputs *outputs);
+FILE *tc_aot_output_stage(TcAotOutput *output, int executable);
+TcImplError tc_aot_output_commit(TcAotOutput *output);
 TcImplError tc_aot_outputs_verify(const TcAotStdio *stdio,
                                   const TcAnalysis *analysis,
                                   const char *const *extra_inputs,

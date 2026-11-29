@@ -15,6 +15,13 @@ FAST_FORBIDDEN = re.compile(
     r"(^|\.)(gdb|qemu|aot_debug|debug_smoke|codegen_invariance)|"
     r"long_branch|longterm|frontend_scale|fuzz|release\.s10_audit"
 )
+FIXED_LABELS = {
+    "t1.observe": {"unit", "toolchain", "fast"},
+    "t4.diag": {"unit", "toolchain", "fast"},
+    "toolchain.diag_json": {"unit", "toolchain", "fast"},
+}
+TOTAL_CTESTS = 100
+FAST_CTESTS = 48
 CHECKS = 0
 FAILS = 0
 
@@ -59,6 +66,9 @@ def main() -> int:
     report = json.loads(result.stdout.decode("utf-8"))
     tests = report.get("tests", [])
     check(bool(tests), "CTest registers tests")
+    check(len(tests) == TOTAL_CTESTS,
+          f"CTest registers {TOTAL_CTESTS} tests, got {len(tests)}")
+    fast_count = 0
     names = [item.get("name", "") for item in tests]
     check(len(names) == len(set(names)), "CTest names are unique")
     for required in ("toolchain.reduce", "toolchain.presets"):
@@ -73,11 +83,26 @@ def main() -> int:
         labels = set(filter(None, raw_labels))
         check(bool(labels), f"{name} has at least one label")
         check(labels <= ALLOWED, f"{name} uses only fixed labels")
+        if name in FIXED_LABELS:
+            check(labels == FIXED_LABELS[name],
+                  f"{name} has fixed labels {sorted(FIXED_LABELS[name])}")
         check(not ("fast" in labels and "slow" in labels),
               f"{name} fast and slow are mutually exclusive")
+        raw_environment = properties.get("ENVIRONMENT", [])
+        if isinstance(raw_environment, str):
+            raw_environment = raw_environment.split(";")
+        for entry in raw_environment:
+            if not isinstance(entry, str):
+                continue
+            check(entry != "NOTFOUND" and "=" in entry and
+                  bool(entry.split("=", 1)[0]),
+                  f"{name} environment entry {entry!r} is NAME=value")
         if "fast" in labels:
+            fast_count += 1
             check("aot" not in labels, f"{name} fast does not require AOT tooling")
             check(not FAST_FORBIDDEN.search(name), f"{name} fast excludes slow/tooling cases")
+    check(fast_count == FAST_CTESTS,
+          f"fast label selects {FAST_CTESTS} tests, got {fast_count}")
     runner = subprocess.run(
         [sys.executable, str(ROOT / "tests" / "run.py"), "--list",
          "--build-dir", str(build_dir)],

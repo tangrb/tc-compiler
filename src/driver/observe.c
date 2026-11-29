@@ -49,17 +49,27 @@ static int stream_begin(TcAotOutput *output, FILE *default_stream,
         return output->fd >= 0 ? TC_IMPL_INTERNAL : TC_IMPL_OK;
     }
     if (output->fd < 0 || fstat(output->fd, &current) != 0 ||
-        !same_identity(&current, &output->identity) ||
-        !S_ISREG(current.st_mode) || ftruncate(output->fd, 0) != 0 ||
-        lseek(output->fd, 0, SEEK_SET) < 0) {
+        !same_identity(&current, &output->identity)) {
         return TC_IMPL_IO;
     }
-    stream->file = fdopen(output->fd, "w");
-    if (stream->file == NULL) {
-        return TC_IMPL_IO;
+    if (output->streaming) {
+        stream->file = fdopen(output->fd, "w");
+        if (stream->file == NULL) {
+            return TC_IMPL_IO;
+        }
+        output->fd = -1;
+        stream->close_file = 1;
+    } else {
+        if (!S_ISREG(current.st_mode)) {
+            return TC_IMPL_IO;
+        }
+        stream->file = tc_aot_output_stage(output, 0);
+        if (stream->file == NULL) {
+            return TC_IMPL_IO;
+        }
+        stream->close_file = 1;
     }
-    output->fd = -1;
-    stream->close_file = 1;
+    stream->output = output;
     return TC_IMPL_OK;
 }
 
@@ -69,14 +79,32 @@ TcImplError tc_observe_stream_finish(TcObserveStream *stream) {
         return TC_IMPL_INTERNAL;
     }
     if (stream->file != NULL) {
+        if (ferror(stream->file)) {
+            failed = 1;
+        }
         if (fflush(stream->file) != 0) {
+            failed = 1;
+        }
+        if (stream->output != NULL && !stream->output->streaming &&
+            stream->close_file && fsync(fileno(stream->file)) != 0) {
             failed = 1;
         }
         if (stream->close_file && fclose(stream->file) != 0) {
             failed = 1;
         }
+        if (stream->output != NULL && stream->close_file) {
+            stream->output->staging_fd = -1;
+        }
     }
     stream->file = NULL;
+    if (stream->output != NULL && !stream->output->streaming &&
+        !failed && !stream->failed &&
+        tc_aot_output_commit(stream->output) != TC_IMPL_OK) {
+        failed = 1;
+    }
+    if (stream->failed) {
+        failed = 1;
+    }
     return failed ? TC_IMPL_IO : TC_IMPL_OK;
 }
 
@@ -115,6 +143,9 @@ TcImplError tc_observe_dump_linemap(const TcLineMap *linemap,
     }
     impl = tc_linemap_write_json(linemap, stream.file, include_vm_addr,
                                  vm_code_base);
+    if (impl != TC_IMPL_OK || ferror(stream.file)) {
+        stream.failed = 1;
+    }
     if (tc_observe_stream_finish(&stream) != TC_IMPL_OK && impl == TC_IMPL_OK) {
         impl = TC_IMPL_IO;
     }
@@ -213,6 +244,7 @@ TcImplError tc_observe_stats_begin_ir(const TcIR *ir,
         /* Keep the stream open so target fields can precede op counts. */
         return TC_IMPL_OK;
     }
+    stats->stream.failed = 1;
     (void)tc_observe_stream_finish(&stats->stream);
     return impl;
 }
@@ -253,6 +285,9 @@ TcImplError tc_observe_stats_finish_aot(TcAotObserveStats *stats,
             impl = write_op_counts(stats->stream.file, counts, count);
         }
         free(counts);
+    }
+    if (impl != TC_IMPL_OK || ferror(stats->stream.file)) {
+        stats->stream.failed = 1;
     }
     if (tc_observe_stream_finish(&stats->stream) != TC_IMPL_OK) {
         impl = TC_IMPL_IO;
@@ -318,6 +353,9 @@ TcImplError tc_observe_stats_vm(const TcCliOptions *options,
         if (impl == TC_IMPL_OK) {
             impl = write_op_counts(stream.file, counts, count);
         }
+    }
+    if (impl != TC_IMPL_OK || ferror(stream.file)) {
+        stream.failed = 1;
     }
     if (tc_observe_stream_finish(&stream) != TC_IMPL_OK) {
         impl = TC_IMPL_IO;

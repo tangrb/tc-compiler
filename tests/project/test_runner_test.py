@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 PROGRAM = "#program\n_ = writeln int32, 1\n"
 BAD_PROGRAM = "#program\nvar x: int32 = \n"
@@ -246,8 +247,16 @@ def discovery_and_modes(tool: str, base: Path) -> None:
     test(root, "a-lib", source="#lib\nvar x: int32 = \n")
     test(root, "z-bad", source=BAD_PROGRAM)
     result = run(tool, root)
-    check(result.returncode == 2 and result.stdout == b"",
+    check(result.returncode == 2 and result.stdout == b"" and
+          b"root module must be #program" in result.stderr and
+          b"error[" not in result.stderr,
           "root #lib precheck precedes later lexical error and header")
+    test(root, "valid-lib", source=LIBRARY)
+    result = run(tool, root, ["valid-lib"])
+    check(result.returncode == 2 and result.stdout == b"" and
+          b"root module must be #program" in result.stderr and
+          b"error[" not in result.stderr,
+          "valid root #lib is a usage error without a language diagnostic")
     (root / "tests/a-lib/main.tc").unlink()
     test(root, "a-program")
     result = run(tool, root, ["a-program"])
@@ -258,6 +267,41 @@ def discovery_and_modes(tool: str, base: Path) -> None:
     result = run(tool, root, ["duplicate-mode"])
     check(result.returncode == 1 and b"compile error" in result.stdout,
           "later #lib is a SYN failure")
+
+    test(root, "malformed-mode", source="#lib;\n")
+    result = run(tool, root, ["malformed-mode"])
+    check(result.returncode == 1 and b"compile error" in result.stdout and
+          b"root module must be #program" not in result.stderr,
+          "malformed mode line is delegated to the compiler")
+
+    for name, source in (
+        ("comment-nul", b"///\x00\n#lib\n"),
+        ("comment-invalid-utf8", b"///\xff\n#lib\n"),
+    ):
+        test(root, name, source=source)
+        result = run(tool, root, [name])
+        check(result.returncode == 1 and
+              b"FAIL tests/" + name.encode() + b": compile error\n"
+              in result.stdout and
+              b"error[LEX]: TC_CE_SYNTAX" in result.stderr,
+              f"pre-mode lexical error in {name} is delegated to worker: "
+              f"exit={result.returncode}; stdout={result.stdout!r}; "
+              f"stderr={result.stderr!r}")
+        check(b"root module must be #program" not in result.stderr,
+              f"pre-mode lexical error in {name} is not a root usage error")
+
+    test(root, "unicode-comment", source=(
+        "/// café\n#program\n_ = writeln int32, 1\n"))
+    result = run(tool, root, ["unicode-comment"])
+    check_clean(tool, root, result, (
+        b'project "runner-test" (aarch64-linux-user)\n'
+        b'ok   tests/unicode-comment\n1 passed, 0 failed\n'))
+
+    test(root, "lib-before-comment-error", source=b"#lib\n///\x00\n")
+    result = run(tool, root, ["lib-before-comment-error"])
+    check(result.returncode == 2 and result.stdout == b"" and
+          b"root module must be #program" in result.stderr,
+          "root #lib still precedes lexical errors after the mode line")
 
 
 def relative_imports(tool: str, base: Path) -> None:
@@ -441,6 +485,24 @@ def limits_and_capture(tool: str, base: Path) -> None:
     check(result.returncode == 71 and result.stdout == b"",
           "oversize main implementation limit precedes later usage error")
 
+    root = project(base / "worker-internal")
+    test(root, "long-token", source=(
+        "#program\nvar x: int32 = " + "a" * 20000 + "\n"))
+    result = run(tool, root, ["long-token"])
+    check(result.returncode == 71 and result.stdout == (
+        b'project "runner-test" (aarch64-linux-user)\n'),
+        f"worker INTERNAL is a host failure after header: "
+        f"exit={result.returncode}; stdout={result.stdout!r}; "
+        f"stderr={result.stderr!r}")
+    check(b"tc_error_internal" in result.stderr and
+          b"internal contract violation" in result.stderr and
+          b"tests/long-token/main.tc" in result.stderr,
+          f"worker INTERNAL preserves the implementation-failure reason: "
+          f"{result.stderr!r}")
+    check(b"worker result is invalid" not in result.stderr and
+          b"malformed" not in result.stderr,
+          "legal worker INTERNAL is not reported as protocol corruption")
+
     root = project(base / "capture")
     large_source = """#program
 var i: int32 = copy int32, 0
@@ -467,6 +529,37 @@ _ = br_if more, loop
 
 
 def output_aliases(tool: str, base: Path) -> None:
+    root = project(base / "empty-residual-sidecars")
+    directory = root / "tests/empty"
+    directory.mkdir(parents=True)
+    residual = {
+        "stdout.bin": b"keep stdout",
+        "stdin.bin": b"keep stdin",
+        "trap": b"not a valid trap",
+        "exit": b"not a valid exit",
+    }
+    for name, contents in residual.items():
+        write(directory / name, contents)
+    result = run(tool, root)
+    check_clean(tool, root, result, (
+        b'project "runner-test" (aarch64-linux-user)\n0 tests\n'))
+    zero_report = (
+        b'project "runner-test" (aarch64-linux-user)\n0 tests\n')
+    for name, contents in residual.items():
+        with (directory / name).open("wb") as output:
+            result = run(tool, root, ["empty"], stdout=output,
+                         stderr=subprocess.PIPE)
+        check(result.returncode == 0 and result.stdout is None and
+              result.stderr == b"" and (directory / name).read_bytes() == zero_report,
+              f"empty directory residual {name} is not an fd1 alias")
+        write(directory / name, contents)
+        with (directory / name).open("rb") as error_output:
+            result = run(tool, root, ["empty"], stdout=subprocess.PIPE,
+                         stderr=error_output)
+        check(result.returncode == 0 and result.stdout == zero_report and
+              (directory / name).read_bytes() == contents,
+              f"empty directory residual {name} is not an fd2 alias")
+
     root = project(base / "aliases")
     directory = test(root, "smoke")
     with (root / "tests/smoke/stdout.bin").open("rb") as output:
@@ -536,6 +629,112 @@ def output_aliases(tool: str, base: Path) -> None:
           "oversized import identity is protected before source-size failure")
 
 
+    root = project(base / "hardlink-import-alias", includes=["d1", "d2"])
+    directory = test(root, "case", source=(
+        "#program\nimport a\nimport b\nconst SUM: int32 = add int32, a.K, b.K\n"
+        "_ = writeln int32, SUM\n"),
+        stdout=b"3\n")
+    module = "#lib\nimport helper\npublic const K: int32 = helper.K\n"
+    write(root / "d1/a.tc", module)
+    (root / "d2").mkdir(parents=True)
+    os.link(root / "d1/a.tc", root / "d2/b.tc")
+    write(root / "d1/helper.tc", "#lib\npublic const K: int32 = 1\n")
+    second_helper = root / "d2/helper.tc"
+    write(second_helper, "#lib\npublic const K: int32 = 2\n")
+    result = run(tool, root, ["case"])
+    check(result.returncode == 0 and result.stdout.endswith(b"1 passed, 0 failed\n"),
+          f"hardlink imports retain distinct referent parents: {result!r}")
+    for helper in (root / "d1/helper.tc", second_helper):
+        before = helper.read_bytes()
+        with helper.open("r+b") as error_output:
+            result = run(tool, root, ["case"], stdout=subprocess.PIPE,
+                         stderr=error_output)
+        check(result.returncode == 2 and result.stdout == b"" and
+              helper.read_bytes() == before,
+              f"hardlink import alias {helper.parent.name} is rejected")
+
+    root = project(base / "hardlink-symlink-import-alias", includes=["d1", "d2"])
+    test(root, "case", source=(
+        "#program\nimport a\nimport b\nconst SUM: int32 = add int32, a.K, b.K\n"
+        "_ = writeln int32, SUM\n"), stdout=b"3\n")
+    write(root / "outside1/shared.tc", module)
+    (root / "outside2").mkdir(parents=True)
+    os.link(root / "outside1/shared.tc", root / "outside2/shared.tc")
+    write(root / "outside1/helper.tc", "#lib\npublic const K: int32 = 1\n")
+    second_helper = root / "outside2/helper.tc"
+    write(second_helper, "#lib\npublic const K: int32 = 2\n")
+    for directory, outside in (("d1", "outside1"), ("d2", "outside2")):
+        (root / directory).mkdir(parents=True)
+        name = "a.tc" if directory == "d1" else "b.tc"
+        (root / directory / name).symlink_to(
+            os.path.relpath(root / outside / "shared.tc", root / directory))
+    result = run(tool, root, ["case"])
+    check(result.returncode == 0 and result.stdout.endswith(b"1 passed, 0 failed\n"),
+          f"hardlink symlink imports retain distinct parents: {result!r}")
+    for helper in (root / "outside1/helper.tc", second_helper):
+        before = helper.read_bytes()
+        with helper.open("r+b") as error_output:
+            result = run(tool, root, ["case"], stdout=subprocess.PIPE,
+                         stderr=error_output)
+        check(result.returncode == 2 and result.stdout == b"" and
+              helper.read_bytes() == before,
+              f"hardlink symlink alias {helper.parent.name} is rejected")
+
+
+def sidecar_replacement_race(tool: str, base: Path) -> None:
+    for descriptor in (1, 2):
+        root = project(base / f"sidecar-race-fd{descriptor}")
+        test(root, "a-hang", source=FOREVER, stdout=b"")
+        directory = test(root, "z-target")
+        sidecar = directory / "stdout.bin"
+        original = sidecar.read_bytes()
+        report_path = root / "report.out"
+        label = "stdout" if descriptor == 1 else "stderr"
+        with sidecar.open("rb") as original_stream, report_path.open("wb") as report:
+            process = subprocess.Popen(
+                [tool, "--test", "--test-timeout=1"], cwd=root,
+                stdin=subprocess.DEVNULL,
+                stdout=report if descriptor == 1 else subprocess.PIPE,
+                stderr=subprocess.PIPE if descriptor == 1 else report)
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                children = subprocess.run(
+                    ["pgrep", "-P", str(process.pid)],
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    text=True).stdout.split()
+                if children:
+                    break
+                if process.poll() is not None:
+                    break
+                time.sleep(0.01)
+            check(bool(children),
+                  f"sidecar race fd{descriptor}: worker starts after preflight")
+            if children:
+                sidecar.unlink()
+                os.link(report_path, sidecar)
+                protected = report_path.read_bytes()
+            else:
+                protected = b""
+            captured_stdout, captured_stderr = process.communicate(timeout=10)
+            original_after = original_stream.read()
+        check(process.returncode == 2,
+              f"sidecar race fd{descriptor}: replacement is a silent usage error")
+        check(report_path.read_bytes() == protected,
+              f"sidecar race fd{descriptor}: report output is not modified")
+        check(sidecar.read_bytes() == protected,
+              f"sidecar race fd{descriptor}: replacement is not written")
+        check(original_after == original,
+              f"sidecar race fd{descriptor}: original sidecar inode is preserved")
+        if descriptor == 1:
+            check(captured_stdout is None and captured_stderr == b"",
+                  f"sidecar race fd{descriptor}: aliased stdout stays silent")
+        else:
+            check(captured_stdout == (b'project "runner-test" '
+                                      b'(aarch64-linux-user)\n') and
+                  captured_stderr is None,
+                  f"sidecar race fd{descriptor}: aliased stderr stays silent")
+
+
 def report_write_failure(tool: str, base: Path) -> None:
     root = project(base / "report-write-failure")
     test(root, "case", source=FOREVER, stdout=b"")
@@ -574,6 +773,22 @@ def invalid_utf8_and_cli(tool: str, base: Path) -> None:
         check(result.returncode == 2 and b'project "' not in result.stdout,
               f"invalid test CLI args rejected: {args}")
 
+    for descriptor in (0, 1, 2):
+        def close_descriptor(value=descriptor):
+            os.close(value)
+
+        result = subprocess.run(
+            [tool, "--help"], cwd=root, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, preexec_fn=close_descriptor, timeout=30)
+        if descriptor == 1:
+            check(result.returncode == 70 and result.stdout == b"" and
+                  result.stderr == b"",
+                  "help with closed stdout fails silently through the I/O channel")
+        else:
+            check(result.returncode == 0 and
+                  result.stdout.startswith(b"usage: tc ") and not result.stderr,
+                  f"help preserves closed fd{descriptor} without reusing it")
+
     import ctypes
     invalid = Path(os.fsdecode(b"bad-\xff"))
     try:
@@ -604,6 +819,7 @@ def main() -> int:
         hardened_boundaries(tool, base)
         limits_and_capture(tool, base)
         output_aliases(tool, base)
+        sidecar_replacement_race(tool, base)
         report_write_failure(tool, base)
         invalid_utf8_and_cli(tool, base)
     if FAILS:

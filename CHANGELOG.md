@@ -52,7 +52,7 @@
   断点/单步/继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin。
   默认只读，`--gdb-allow-write` 开放受限写入。
 - **T3 测试**：新增并注册 `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`
-  （242 checks）、`vm.gdb.semantics` 与 `vm.gdb.e2e`；均不属于 fast。
+  （421 checks）、`vm.gdb.semantics` 与 `vm.gdb.e2e`；均不属于 fast。
 - **T4 诊断 JSON**：新增 `--diag-format=json`，输出键序稳定的 JSONL 诊断与 note，
   保持文本模式的诊断顺序、码与退出码。
 - **T4 测试**：新增并注册 `t4.diag` 与 `toolchain.diag_json`，覆盖 schema golden、
@@ -65,6 +65,11 @@
 - **T6 可复现发布**：固定调试产物根相对路径与 `DW_AT_comp_dir=.`；新增
   `release.t6_repro`，验证 AArch64、ARM32 与 RISC-V32 的调试 `asm/obj/elf/flat`
   连续构建及同构同深度跨根构建逐字节一致；发布审计新增对应工具链检查。
+- **可移植发布布局**：`tc-aot` 从实际可执行文件旁的 `resources/runtimes/` 与
+  `resources/linker-scripts/` 解析默认资源，不保留构建树绝对路径回退；发布打包
+  `tc`/`tc-vm`/`tc-aot` 与全部资源打包为每平台独立的 `tc-<platform>.tar.gz`，
+  `release.layout` 在脱离源码和构建树后验证四种
+  profile 的默认 ELF 生成、显式资源覆盖与缺失资源的路径安全失败。
 - **统一实现级错误**：所有入口共用 `TcImplError` 退出码映射；宿主 IO、能力不可用
   与实际 OOM 退出 70，用法错误退出 2，内部契约破坏与实现上限退出 71。
 - **契约验证**：三入口精确版本输出、`tc` 参数/终止符/uint64 超时语法、
@@ -81,7 +86,7 @@
 
 ### 状态
 
-- 0.0.47 CTest 注册总数 99，收尾检查 51 项；G0–G11 PASS。
+- 0.0.47 CTest 注册总数 100，收尾检查 51 项；G0–G11 PASS。
 - P0–P5、T0–T6、P4b 正式验收与 G11 均已完成；固定 Linux CI 四种 profile 的
   真实 gdb 签名证据已通过发布审计。
   `tc --init-project`、编译器路径消费与 `tc --test` 已可用；VM/AOT `--dump-linemap`
@@ -104,8 +109,6 @@
 
 - **G10 PASS，0.0.46 阶段出口完成**：S8 AArch64 全量语义/ABI、S9
   freestanding/ARM32、S10 `riscv32-baremetal` 与长期回归均已通过门禁。
-- 当前验证：Debug/Release/ASan+UBSan `ctest` **71/71**；harness **873/873**；
-  覆盖矩阵 **636/636**；`docs.cleanup`、`release.s10_audit`、golden 全部通过。
 
 ### Added
 
@@ -195,7 +198,7 @@
   在超过 1 MiB 距离时使用 auipc/jalr，避免汇编器 fixup 越界；AArch64/ARM32
   条件远分支改为条件跳过 + 无条件转移。三个目标的复位入口在 `tc_main` 前清零
   BSS，使 ELF 与 flat 镜像都从确定的零运行时状态开始；ARM32 1 MiB 代码窗口
-  仍是明确实现边界。全量 `ctest` 增至 71 项。
+  仍是明确实现边界。
 - **工具能力**：`--syntax-only`（LEX/SYN）、`--sem-only`（LEX/SYN/IMPORT/SEM）与
   `--static-only`（含 CT 与 IR 最终化）部分检查；普通 `tc-vm` 调用执行参考 VM，
   首个 trap 以 `error[RT]` 报告并退出 1；普通 `tc-aot` 调用发射目标汇编，
@@ -207,13 +210,7 @@
   确定性套件、S8 全量差分/ABI/C 互操作/生成式 fuzz/checked/一致性/产物/确定性/
   静态变异套件、W=32/64 运行时 golden、S9 裸机/ARM32/互操作/静态一致/
   分档案/确定性套件、AAPCS64/AAPCS32 双向 interop、ABI mutation 审计与容量报告、
-  adapter 失败关闭自测；当前 Debug/Release/ASan `ctest` 71/71，
-  harness 873/873（608 编译、131 工具、133 运行、1 属性），单元检查 frontend 688、
-  sem 102、ct 370、ir 674、vm 413、aot 81；S9 ARM32 差分 29 个固定用例 +
-  296 个 S6/S8 语料，C 调用者 AAPCS32 14 例、AAPCS64 33 例，反向 ABI 19 例，
-  1037 个静态源 × 2 个裸机档案；S10 RISC-V 29 个固定用例 + 296 个 S6/S8
-  语料、32 个 C caller/14 个反向 ABI 用例、1037 个静态源、149×2 个长期回归
-  静态源与 15 个 fuzz 用例；5/5 ABI mutant 被 interop 发现。
+  adapter 失败关闭自测。
 
 ### Changed
 

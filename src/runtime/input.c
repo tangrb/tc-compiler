@@ -443,6 +443,7 @@ int tc_input_restart(TcInput *input) {
     input->replay_pos = 0u;
     input->pos = 0u;
     input->len = 0u;
+    input->eof = 0;
     input->token_len = 0;
     if (input->token != NULL) {
         input->token[0] = '\0';

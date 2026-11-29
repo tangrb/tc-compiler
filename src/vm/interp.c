@@ -60,8 +60,8 @@ static void debug_save(TcVm *vm, uint32_t frame_index, uint32_t block,
     vm->debug_frame = frame_index;
 }
 
-static int debug_save_next(TcVm *vm, uint32_t frame_index, uint32_t block,
-                           size_t pc) {
+static TcVmFlow debug_save_next(TcVm *vm, uint32_t frame_index, uint32_t block,
+                                size_t pc) {
     TcVmFrame *frame = &vm->frames[frame_index];
     debug_save(vm, frame_index, block, pc);
     vm->current_instr = NULL;
@@ -75,17 +75,17 @@ static int debug_save_next(TcVm *vm, uint32_t frame_index, uint32_t block,
             vm->current_instr = &instructions->instrs[pc];
             vm->current_span = vm->current_instr->span;
             if (!tc_vm_debug_address(vm, vm->current_instr, &address)) {
-                return 0;
+                return TC_VM_FLOW_FAIL;
             }
             vm->debug_pc = address;
-            return 1;
+            return TC_VM_FLOW_PAUSE;
         }
         block++;
         pc = 0u;
     }
     vm->debug_pc = vm->debug_code_base +
                    (uint64_t)vm->debug_linemap->count * 4u;
-    return 1;
+    return TC_VM_FLOW_END;
 }
 
 static int debug_boundary(TcVm *vm, uint32_t frame_index, uint32_t block,
@@ -415,6 +415,10 @@ TcVmFlow tc_vm_execute(TcVm *vm, uint32_t frame_index, TcVmValue *ret,
         const TcInstr *instr;
         int jumped = 0;
 
+        if (vm->trace_failed) {
+            tc_vm_impl(vm, TC_IMPL_IO);
+            return TC_VM_FLOW_FAIL;
+        }
         if (block >= unit->nblocks) {
             return TC_VM_FLOW_END;
         }
@@ -996,14 +1000,15 @@ TcVmFlow tc_vm_execute(TcVm *vm, uint32_t frame_index, TcVmValue *ret,
         if (!jumped) {
             pc++;
         }
+        if (vm->trace_failed) {
+            tc_vm_impl(vm, TC_IMPL_IO);
+            return TC_VM_FLOW_FAIL;
+        }
         if (vm->debug != NULL) {
             frame = &vm->frames[frame_index];
             frame->debug_counted = 0;
             if (vm->debug_single || vm->debug_stop != 0u) {
-                if (!debug_save_next(vm, frame_index, block, pc)) {
-                    return TC_VM_FLOW_FAIL;
-                }
-                return TC_VM_FLOW_PAUSE;
+                return debug_save_next(vm, frame_index, block, pc);
             }
         }
     }
@@ -1080,11 +1085,8 @@ TcVmFlow tc_vm_execute_resume(TcVm *vm, uint32_t frame_index, int single) {
         vm->debug_frame = frame_index;
         if (vm->debug_single || vm->debug_stop != 0u) {
             TcVmFrame *caller = &vm->frames[frame_index];
-            if (!debug_save_next(vm, frame_index, caller->resume_block,
-                                 caller->resume_pc)) {
-                return TC_VM_FLOW_FAIL;
-            }
-            return TC_VM_FLOW_PAUSE;
+            return debug_save_next(vm, frame_index, caller->resume_block,
+                                   caller->resume_pc);
         }
     }
 }

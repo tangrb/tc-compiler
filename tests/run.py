@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -13,20 +14,56 @@ ROOT = Path(__file__).resolve().parents[1]
 TMP = ROOT / ".tmp"
 
 
-def run(command: list[str]) -> int:
+def run(command: list[str], *, capture: bool = False):
     env = dict(os.environ)
     env["TMPDIR"] = str(TMP)
     try:
-        return subprocess.run(command, cwd=ROOT, env=env, check=False).returncode
+        result = subprocess.run(
+            command, cwd=ROOT, env=env, check=False,
+            stdout=subprocess.PIPE if capture else None,
+        )
+        return result if capture else result.returncode
     except OSError as exc:
         print(f"tests/run.py: cannot execute {command[0]}: {exc}", file=sys.stderr)
-        return 70
+        return None if capture else 70
+
+
+def _selected_test_count(command: list[str]) -> tuple[int, int | None]:
+    """Query the exact CTest selection before allowing a test run."""
+    result = run(command + ["--show-only=json-v1"], capture=True)
+    if result is None:
+        return 70, None
+    if result.returncode != 0:
+        return result.returncode, None
+    try:
+        tests = json.loads(result.stdout.decode("utf-8"))["tests"]
+        if not isinstance(tests, list):
+            raise TypeError("tests is not a list")
+    except (KeyError, TypeError, ValueError, UnicodeError) as exc:
+        print(f"tests/run.py: cannot inspect CTest selection: {exc}", file=sys.stderr)
+        return 2, None
+    count = len(tests)
+    if count == 0:
+        print("tests/run.py: no tests selected", file=sys.stderr)
+        return 2, count
+    return 0, count
+
+
+def _query_only_argument(arguments: list[str]) -> str | None:
+    """Reject CTest modes that exit successfully without executing tests."""
+    for argument in arguments:
+        if argument in {"-N", "--help", "-h", "--version", "--print-labels"}:
+            return argument
+        if argument == "--show-only" or argument.startswith("--show-only="):
+            return argument
+    return None
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="tests/run.py")
-    parser.add_argument("--preset", default="fast",
-                        choices=("fast", "ci", "release"))
+    parser.add_argument("--preset", choices=("fast", "ci", "release"),
+                        help="preset for preset-managed builds; defaults to fast, "
+                             "or all tests with --build-dir")
     parser.add_argument("--build-dir")
     parser.add_argument("--label", action="append", default=[])
     parser.add_argument("--list", action="store_true")
@@ -35,16 +72,25 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--jobs", type=int)
     parser.add_argument("ctest_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
-    TMP.mkdir(exist_ok=True)
+    preset = args.preset or ("fast" if args.build_dir is None else "ci")
     ctest_args = args.ctest_args
     if ctest_args and ctest_args[0] == "--":
         ctest_args = ctest_args[1:]
+    query_only = _query_only_argument(ctest_args)
+    if query_only is not None:
+        print(
+            f"tests/run.py: {query_only} does not execute tests; "
+            "use --list for a CTest query",
+            file=sys.stderr,
+        )
+        return 2
+    TMP.mkdir(exist_ok=True)
     if args.list:
         if args.build_dir:
             build_dir = str((ROOT / args.build_dir).resolve())
             command = ["ctest", "--test-dir", build_dir, "--show-only=json-v1"]
         else:
-            command = ["ctest", "--preset", args.preset, "--show-only=json-v1"]
+            command = ["ctest", "--preset", preset, "--show-only=json-v1"]
         return run(command)
     if args.build_dir:
         build_dir = str((ROOT / args.build_dir).resolve())
@@ -53,26 +99,32 @@ def main(argv: list[str]) -> int:
             if status != 0:
                 return status
     else:
-        status = run(["cmake", "--preset", args.preset])
+        status = run(["cmake", "--preset", preset])
         if status != 0:
             return status
     if args.configure_only:
         return 0
     if not args.no_build:
         build_command = (["cmake", "--build", build_dir] if args.build_dir else
-                         ["cmake", "--build", "--preset", args.preset])
+                         ["cmake", "--build", "--preset", preset])
         if args.jobs is not None:
             build_command.extend(["-j", str(args.jobs)])
         status = run(build_command)
         if status != 0:
             return status
     test_command = (["ctest", "--test-dir", build_dir] if args.build_dir else
-                    ["ctest", "--preset", args.preset])
-    labels = args.label or (["fast"] if args.preset == "fast" else [])
+                    ["ctest", "--preset", preset])
+    # A caller-supplied build directory has no implicit fast filter.  This is
+    # essential for CI, which excludes only the resource-heavy long-branch case.
+    labels = args.label or (["fast"] if args.build_dir is None and
+                            preset == "fast" else [])
     for label in labels:
         test_command.extend(["-L", label])
     test_command.extend(["--output-on-failure"])
     test_command.extend(ctest_args)
+    status, _ = _selected_test_count(test_command)
+    if status != 0:
+        return status
     return run(test_command)
 
 

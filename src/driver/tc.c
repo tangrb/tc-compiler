@@ -1,19 +1,348 @@
+#define _GNU_SOURCE
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE
+#endif
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
+#include "base/fd.h"
+#include "base/path.h"
 #include "base/version.h"
 #include "contract/contract.h"
 #include "diagnostic/diagnostic.h"
+#include "driver/aot_driver.h"
 #include "driver/cli.h"
 #include "driver/test_runner.h"
 #include "project/init.h"
+#include "project/manifest.h"
 
 typedef enum {
     TC_PROJECT_NONE,
     TC_PROJECT_INIT,
     TC_PROJECT_TEST
 } TcProjectOperation;
+
+typedef struct {
+    char **items;
+    size_t count;
+} TcPathList;
+
+static TcAotStdio tc_stdio;
+static const char *usage_init_name;
+
+static TcImplError path_list_add(TcPathList *list, char *owned_path) {
+    char **fresh;
+    if (list->count == SIZE_MAX / sizeof(*fresh)) {
+        free(owned_path);
+        return TC_IMPL_OOM;
+    }
+    fresh = (char **)realloc(list->items,
+                             (list->count + 1u) * sizeof(*fresh));
+    if (fresh == NULL) {
+        free(owned_path);
+        return TC_IMPL_OOM;
+    }
+    list->items = fresh;
+    list->items[list->count++] = owned_path;
+    return TC_IMPL_OK;
+}
+
+static TcImplError path_list_join(TcPathList *list, const char *root,
+                                  const char *relative) {
+    char *path = tc_path_join(root, relative);
+    if (path == NULL) {
+        return TC_IMPL_OOM;
+    }
+    return path_list_add(list, path);
+}
+
+static void path_list_destroy(TcPathList *list) {
+    size_t i;
+    for (i = 0u; i < list->count; i++) {
+        free(list->items[i]);
+    }
+    free(list->items);
+    memset(list, 0, sizeof(*list));
+}
+
+static TcImplError collect_init_inputs(TcPathList *inputs) {
+    static const char *const paths[] = {
+        "tc.project",
+        "src",
+        "src/main.tc",
+        "tests",
+        "tests/smoke",
+        "tests/smoke/main.tc",
+        "tests/smoke/stdout.bin",
+        ".gitignore",
+        ".gitattributes"
+    };
+    char *root = realpath(".", NULL);
+    TcImplError impl = TC_IMPL_OK;
+    size_t i;
+    if (root == NULL) {
+        return errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+    }
+    for (i = 0u; i < sizeof(paths) / sizeof(paths[0]); i++) {
+        impl = path_list_join(inputs, root, paths[i]);
+        if (impl != TC_IMPL_OK) {
+            break;
+        }
+    }
+    if (impl == TC_IMPL_OK && usage_init_name != NULL) {
+        static const char *const target_paths[] = {
+            "tc.project", "src", "src/main.tc", "tests", "tests/smoke",
+            "tests/smoke/main.tc", "tests/smoke/stdout.bin", ".gitignore",
+            ".gitattributes"
+        };
+        char *target = tc_path_join(root, usage_init_name);
+        if (target == NULL) {
+            impl = TC_IMPL_OOM;
+        } else {
+            impl = path_list_add(inputs, target);
+        }
+        for (i = 0u; impl == TC_IMPL_OK &&
+                        i < sizeof(target_paths) / sizeof(target_paths[0]); i++) {
+            impl = path_list_join(inputs, target, target_paths[i]);
+        }
+    }
+    free(root);
+    return impl;
+}
+
+static TcImplError collect_beneath_input(int dir_fd, const char *name,
+                                         TcPathList *inputs, TcPathList *sources,
+                                         int is_source) {
+    int fd = -1;
+    int missing = 0;
+    int regular = 0;
+    struct stat st;
+    char *canonical;
+    int path_error;
+    TcTestResolveStatus status = tc_test_runner_resolve_beneath(
+        dir_fd, dir_fd, name, &fd, &missing);
+    TcImplError impl = TC_IMPL_OK;
+    if (status == TC_TEST_RESOLVE_OOM) {
+        return TC_IMPL_OOM;
+    }
+    if (status == TC_TEST_RESOLVE_IO) {
+        return TC_IMPL_IO;
+    }
+    if (status != TC_TEST_RESOLVE_FOUND) {
+        return TC_IMPL_OK;
+    }
+    if (fstat(fd, &st) != 0) {
+        impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+        (void)close(fd);
+        return impl;
+    }
+    regular = S_ISREG(st.st_mode);
+    canonical = tc_test_runner_fd_path(fd, &st);
+    path_error = errno;
+    if (close(fd) != 0 && impl == TC_IMPL_OK) {
+        impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+    }
+    if (canonical == NULL) {
+        return impl != TC_IMPL_OK ? impl
+                                  : path_error == ENOMEM ? TC_IMPL_OOM
+                                                         : TC_IMPL_IO;
+    }
+    if (is_source && !regular) {
+        free(canonical);
+        return TC_IMPL_OK;
+    }
+    impl = path_list_add(inputs, canonical);
+    if (impl == TC_IMPL_OK && is_source) {
+        char *copy = strdup(canonical);
+        if (copy == NULL) {
+            impl = TC_IMPL_OOM;
+        } else {
+            impl = path_list_add(sources, copy);
+        }
+    }
+    return impl;
+}
+
+static TcImplError collect_test_inputs(TcPathList *inputs, TcPathList *sources,
+                                       const char *tests) {
+    static const char *const sidecars[] = {
+        "stdout.bin", "stdin.bin", "trap", "exit"
+    };
+    struct stat st;
+    DIR *directory;
+    int tests_fd;
+    int scan_fd;
+    TcImplError impl = TC_IMPL_OK;
+    size_t i;
+    if (lstat(tests, &st) != 0) {
+        return errno == ENOENT || errno == ENOTDIR
+                   ? TC_IMPL_OK
+                   : errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+    }
+    if (!S_ISDIR(st.st_mode)) {
+        return TC_IMPL_OK;
+    }
+    tests_fd = tc_fd_open(tests, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    if (tests_fd < 0) {
+        return errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+    }
+    scan_fd = tc_fd_relocate(dup(tests_fd));
+    if (scan_fd < 0) {
+        impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+        (void)close(tests_fd);
+        return impl;
+    }
+    directory = fdopendir(scan_fd);
+    if (directory == NULL) {
+        impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+        (void)close(scan_fd);
+        (void)close(tests_fd);
+        return impl;
+    }
+    for (;;) {
+        struct dirent *entry;
+        int dir_fd = -1;
+        int missing = 0;
+        TcTestResolveStatus status;
+        errno = 0;
+        entry = readdir(directory);
+        if (entry == NULL) {
+            if (errno != 0) {
+                impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+            }
+            break;
+        }
+        if (strcmp(entry->d_name, ".") == 0 ||
+            strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        status = tc_test_runner_resolve_beneath(
+            tests_fd, tests_fd, entry->d_name, &dir_fd, &missing);
+        if (status == TC_TEST_RESOLVE_OOM || status == TC_TEST_RESOLVE_IO) {
+            impl = status == TC_TEST_RESOLVE_OOM ? TC_IMPL_OOM : TC_IMPL_IO;
+            break;
+        }
+        if (status != TC_TEST_RESOLVE_FOUND) {
+            continue;
+        }
+        if (fstat(dir_fd, &st) != 0) {
+            impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+            (void)close(dir_fd);
+            break;
+        }
+        if (!S_ISDIR(st.st_mode)) {
+            (void)close(dir_fd);
+            continue;
+        }
+        for (i = 0u; impl == TC_IMPL_OK &&
+                        i < sizeof(sidecars) / sizeof(sidecars[0]); i++) {
+            impl = collect_beneath_input(dir_fd, sidecars[i], inputs, NULL, 0);
+        }
+        if (impl == TC_IMPL_OK) {
+            impl = collect_beneath_input(dir_fd, "main.tc", inputs, sources, 1);
+        }
+        if (close(dir_fd) != 0 && impl == TC_IMPL_OK) {
+            impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+        }
+        if (impl != TC_IMPL_OK) {
+            break;
+        }
+    }
+    if (closedir(directory) != 0 && impl == TC_IMPL_OK) {
+        impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+    }
+    (void)close(tests_fd);
+    return impl;
+}
+
+static TcImplError collect_project_inputs(TcPathList *inputs, TcPathList *sources,
+                                          TcPathList *includes) {
+    TcProjectManifest *manifest = NULL;
+    TcProjectError error;
+    TcImplError impl = TC_IMPL_OK;
+    int found = tc_project_discover(".", &manifest, &error);
+    size_t i;
+    if (!found) {
+        char *manifest_path = NULL;
+        int located = tc_project_manifest_locate(".", &manifest_path, &error);
+        if (located == 1) {
+            impl = path_list_add(inputs, manifest_path);
+        } else if (located < 0) {
+            impl = error.impl;
+        }
+        return impl;
+    }
+    if (!manifest->manifest_present) {
+        tc_project_manifest_destroy(manifest);
+        return TC_IMPL_OK;
+    }
+    impl = path_list_join(inputs, manifest->root, "tc.project");
+    if (impl == TC_IMPL_OK) {
+        impl = path_list_join(sources, manifest->root, manifest->entry);
+    }
+    if (impl == TC_IMPL_OK) {
+        impl = path_list_join(inputs, manifest->root, manifest->entry);
+    }
+    for (i = 0u; impl == TC_IMPL_OK && i < manifest->ninclude_roots; i++) {
+        impl = path_list_join(includes, manifest->root, manifest->includes[i]);
+    }
+    if (impl == TC_IMPL_OK) {
+        char *tests = tc_path_join(manifest->root, "tests");
+        if (tests == NULL) {
+            tc_project_manifest_destroy(manifest);
+            return TC_IMPL_OOM;
+        }
+        impl = path_list_add(inputs, tests);
+        if (impl == TC_IMPL_OK) {
+            impl = collect_test_inputs(inputs, sources, tests);
+        }
+    }
+    tc_project_manifest_destroy(manifest);
+    return impl;
+}
+
+static TcImplError guard_usage_output(void) {
+    TcPathList inputs = {0};
+    TcPathList sources = {0};
+    TcPathList includes = {0};
+    TcImplError impl = collect_init_inputs(&inputs);
+    size_t i;
+    if (impl == TC_IMPL_OK) {
+        impl = collect_project_inputs(&inputs, &sources, &includes);
+    }
+    if (impl == TC_IMPL_OK) {
+        if (sources.count == 0u) {
+            impl = tc_aot_driver_guard(
+                &tc_stdio, NULL, TC_ANALYSIS_IMPL, NULL,
+                (const char *const *)inputs.items, inputs.count,
+                NULL, (const char *const *)includes.items, includes.count,
+                0, 0);
+        } else {
+            for (i = 0u; i < sources.count; i++) {
+                impl = tc_aot_driver_guard(
+                    &tc_stdio, NULL, TC_ANALYSIS_IMPL, NULL,
+                    (const char *const *)inputs.items, inputs.count,
+                    sources.items[i],
+                    (const char *const *)includes.items, includes.count,
+                    0, 0);
+                if (impl != TC_IMPL_OK) {
+                    break;
+                }
+            }
+        }
+    }
+    path_list_destroy(&includes);
+    path_list_destroy(&sources);
+    path_list_destroy(&inputs);
+    return impl;
+}
 
 static int print_usage(FILE *stream) {
     return tc_cli_write(stream,
@@ -25,6 +354,10 @@ static int print_usage(FILE *stream) {
 
 static int usage_error(const char *detail) {
     int failed = 0;
+    TcImplError guard = guard_usage_output();
+    if (guard != TC_IMPL_OK) {
+        return tc_impl_error_exit(guard);
+    }
     if (detail != NULL) {
         failed = tc_cli_write(stderr, "tc: %s\n", detail);
     }
@@ -76,6 +409,12 @@ static int run(int argc, char **argv) {
         if (argc != 2) {
             return usage_error("--help must be used alone");
         }
+        {
+            TcImplError guard = guard_usage_output();
+            if (guard != TC_IMPL_OK) {
+                return tc_impl_error_exit(guard);
+            }
+        }
         if (print_usage(stdout) != 0 || tc_cli_flush(stdout) != 0) {
             return tc_impl_error_exit(TC_IMPL_IO);
         }
@@ -84,6 +423,12 @@ static int run(int argc, char **argv) {
     if (strcmp(argv[1], "--version") == 0) {
         if (argc != 2) {
             return usage_error("--version must be used alone");
+        }
+        {
+            TcImplError guard = guard_usage_output();
+            if (guard != TC_IMPL_OK) {
+                return tc_impl_error_exit(guard);
+            }
         }
         if (tc_cli_write(stdout, "tc %s (language %s; project tool)\n",
                          TC_TOOLCHAIN_VERSION, TC_LANGUAGE_VERSION) != 0 ||
@@ -142,6 +487,7 @@ static int run(int argc, char **argv) {
                 return usage_error("--init-project accepts exactly one project name");
             }
             project_name = arg;
+            usage_init_name = arg;
         } else {
             argv[2 + ntest_names++] = arg;
         }
@@ -159,6 +505,7 @@ static int run(int argc, char **argv) {
 int main(int argc, char **argv) {
     const char *violation;
     tc_cli_ignore_sigpipe();
+    tc_aot_stdio_capture(&tc_stdio);
     violation = tc_contract_check();
     if (violation != NULL) {
         if (tc_cli_write(stderr, "tc: tc_error_internal: %s\n", violation) !=

@@ -17,7 +17,7 @@ class GdbProtocolError(GdbClientError):
 def _encode_frame(payload: bytes) -> bytes:
     escaped = bytearray()
     for value in payload:
-        if value in b"#$}*":
+        if value in b"#$}*\x03":
             escaped.append(ord("}"))
             escaped.append(value ^ 0x20)
         else:

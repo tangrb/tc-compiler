@@ -69,7 +69,7 @@
   extended restart, an atomic stdout journal and resumable stdin. The default is
   read-only; `--gdb-allow-write` enables restricted writes.
 - **T3 tests**: register `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol`
-  (242 checks), `vm.gdb.semantics` and `vm.gdb.e2e`; none are fast.
+  (421 checks), `vm.gdb.semantics` and `vm.gdb.e2e`; none are fast.
 - **T4 diagnostic JSONL**: VM/AOT `--diag-format=json` emits stable,
   deterministic records from the same ordered diagnostics and runtime traps as text,
   preserving diagnostic codes and additional location/context fields.
@@ -86,6 +86,13 @@
   absolute source roots.
 - **T6 tests**: register `release.t6_repro` and extend the release audit's static
   reproducibility checks and mutation self-tests.
+- **Portable release layout**: `tc-aot` resolves default resources from
+  `resources/runtimes/` and `resources/linker-scripts/` beside the actual
+  executable, with no build-tree absolute-path fallback. Releases package all
+  three entry points and every resource into a per-platform
+  `tc-<platform>.tar.gz`; `release.layout` verifies default ELF
+  generation for all four profiles after relocation, explicit resource
+  overrides, and path-safe missing-resource failures.
 - **Unified implementation errors**: every entry point shares the `TcImplError`
   exit mapping. Host I/O, unavailable capabilities and actual OOM exit 70;
   usage exits 2; internal contract violations and documented limits exit 71.
@@ -109,7 +116,7 @@
 
 ### Status
 
-- There are 99 registered 0.0.47 CTests (48 fast) and 51 closing checks; G0–G11 PASS.
+- There are 100 registered 0.0.47 CTests (48 fast) and 51 closing checks; G0–G11 PASS.
 - P0–P5, T0–T6, P4b formal acceptance and G11 are complete. Fixed Linux CI real-gdb
   signed evidence across all four profiles passed the release audit. `tc --init-project`,
   compiler path consumption and `tc --test` are available. VM/AOT
@@ -138,9 +145,6 @@
 - **G10 PASS; the 0.0.46 phase exit is complete**: S8 AArch64 semantics/ABI,
   S9 freestanding/ARM32 and S10 `riscv32-baremetal` plus long-term regression
   all passed their gates.
-- Current verification: Debug/Release/ASan+UBSan `ctest` **71/71**; harness
-  **873/873**; coverage **636/636**; `docs.cleanup`, `release.s10_audit` and
-  golden checks all pass.
 
 ### Added
 
@@ -251,8 +255,8 @@
   `D=63/64`, device-window end, empty input, flat execution, long trap-record
   paths) and a RISC-V static-mutation suite; the trap/exit record buffer grows
   to 8192 bytes so practical paths retain `TC-EXIT`; C interop harnesses use
-  `-mstrict-align` for unaligned packed composites. The full `ctest` suite grows
-  to 71 tests. The front-end arena no longer rejects a single allocation above
+  `-mstrict-align` for unaligned packed composites. The front-end arena no longer
+  rejects a single allocation above
   4 MiB (a legal source crossing the 32768-token growth step was misreported as
   OOM); an 800-case switch regression covers the boundary, 39 checked-build UB
   fixtures are rerun on RISC-V for VM/AOT agreement, and a 30000-instruction
@@ -276,16 +280,7 @@
   determinism/static-mutation suites, W=32/64 runtime goldens, S9 bare-metal/
   ARM32/interop/static-parity/profile-isolation/determinism suites, AAPCS64/
   AAPCS32 bidirectional interop, ABI mutation audit, capacity report,
-  determinism suites and a fail-closed adapter self-test; currently 71/71
-  `ctest` and 873/873 harness cases (608 compile, 131 tool,
-  133 run, 1 property) in Debug/Release/ASan builds; unit checks: frontend 688,
-  sem 102, ct 370, ir 674, vm 413, aot 81; S9 ARM32 differential: 29 fixed
-  cases plus 296 S6/S8 corpus cases, 14 C-caller AAPCS32 cases, 33 C-caller
-  AAPCS64 cases, 19 reverse ABI cases and 1037 static sources under each of two
-  bare-metal profiles; the S10 RISC-V suite adds 29 fixed cases plus 296 S6/S8
-  corpus cases, 32 C-caller/14 reverse ABI cases, 1037 static sources, 149×2
-  long-term static sources and 15 fuzz cases; 5/5 ABI mutants were found by
-  interop.
+  determinism suites and a fail-closed adapter self-test.
 
 ### Changed
 

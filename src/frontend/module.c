@@ -5,6 +5,7 @@
 #define _GNU_SOURCE
 
 #include "base/fd.h"
+#include "frontend/lex.h"
 #include "frontend/module.h"
 
 #include <errno.h>
@@ -214,7 +215,7 @@ static char *actual_entry_name(int dir_fd, const struct stat *target,
             return NULL;
         }
     }
-    scan_fd = dup(dir_fd);
+    scan_fd = tc_fd_relocate(dup(dir_fd));
     if (scan_fd < 0) {
         return NULL;
     }
@@ -796,6 +797,90 @@ static int copy_lexsyn(TcModuleGraph *graph, const TcFrontendDiag *diag,
     return 1;
 }
 
+TcImplError tc_module_detect_root_mode(const uint8_t *bytes, size_t size,
+                                       int *out_mode) {
+    size_t at = 0u;
+    *out_mode = TC_ROOT_MODE_NONE;
+    while (at < size) {
+        TcArena arena;
+        TcLexResult lex;
+        size_t chunk_start = at;
+        size_t end = at;
+        size_t chunk_end;
+        size_t start;
+        int has_line_end = 0;
+        int impl;
+        for (;;) {
+            while (end < size && bytes[end] != '\n' && bytes[end] != '\r') {
+                end++;
+            }
+            if (end < size && end > chunk_start && bytes[end - 1u] == '\\') {
+                if (bytes[end] == '\r' && end + 1u < size &&
+                    bytes[end + 1u] == '\n') {
+                    end += 2u;
+                } else {
+                    end++;
+                }
+                continue;
+            }
+            break;
+        }
+        chunk_end = end;
+        if (end < size) {
+            if (bytes[end] == '\r' && end + 1u < size &&
+                bytes[end + 1u] == '\n') {
+                chunk_end = end + 2u;
+            } else {
+                chunk_end = end + 1u;
+            }
+        }
+        memset(&lex, 0, sizeof(lex));
+        tc_arena_init(&arena, NULL);
+        impl = tc_lex("", bytes + chunk_start, chunk_end - chunk_start,
+                      &arena, &lex);
+        if (impl != 0) {
+            tc_arena_destroy(&arena);
+            return lex.impl != TC_IMPL_OK ? lex.impl : TC_IMPL_INTERNAL;
+        }
+        if (lex.has_diag) {
+            tc_arena_destroy(&arena);
+            return TC_IMPL_OK;
+        }
+        for (start = 0u; start < lex.count; start++) {
+            if (lex.tokens[start].kind == TC_TOK_NL) {
+                has_line_end = 1;
+            }
+        }
+        start = 0u;
+        while (start < lex.count &&
+               (lex.tokens[start].kind == TC_TOK_NL ||
+                lex.tokens[start].kind == TC_TOK_EOF)) {
+            start++;
+        }
+        if (start < lex.count) {
+            TcTokenKind kind = lex.tokens[start].kind;
+            start++;
+            while (start < lex.count &&
+                   (lex.tokens[start].kind == TC_TOK_NL ||
+                    lex.tokens[start].kind == TC_TOK_EOF)) {
+                start++;
+            }
+            if (start == lex.count && has_line_end) {
+                if (kind == TC_TOK_PROGRAM) {
+                    *out_mode = TC_ROOT_MODE_PROGRAM;
+                } else if (kind == TC_TOK_LIB) {
+                    *out_mode = TC_ROOT_MODE_LIBRARY;
+                }
+            }
+            tc_arena_destroy(&arena);
+            return TC_IMPL_OK;
+        }
+        tc_arena_destroy(&arena);
+        at = chunk_end;
+    }
+    return TC_IMPL_OK;
+}
+
 static int parse_module_file(TcLoader *loader, const char *display_path,
                              int fd, int is_root, TcParseModule **out_parse) {
     TcSourceBytes source;
@@ -803,12 +888,28 @@ static int parse_module_file(TcLoader *loader, const char *display_path,
     TcImplError impl = TC_IMPL_OK;
     TcImplError read_error;
     TcParseModule *parse = NULL;
+    int root_mode = TC_ROOT_MODE_NONE;
     int parsed;
     read_error = tc_source_read_fd(fd, &source);
     if (read_error != TC_IMPL_OK) {
         loader->graph->impl = read_error;
         loader->failed = 1;
         return 0;
+    }
+    if (is_root) {
+        impl = tc_module_detect_root_mode(source.bytes, source.size, &root_mode);
+        if (impl != TC_IMPL_OK) {
+            tc_source_free(&source);
+            loader->graph->impl = impl;
+            loader->failed = 1;
+            return 0;
+        }
+        if (root_mode == TC_ROOT_MODE_LIBRARY) {
+            tc_source_free(&source);
+            loader->graph->root_not_program = 1;
+            loader->failed = 1;
+            return 0;
+        }
     }
     parsed = tc_parse_source(display_path, source.bytes, source.size, &parse,
                              &diag, &impl);
@@ -1112,7 +1213,7 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
     loader.nroots = ninclude_roots;
     graph->paths = paths;
     if (source != NULL) {
-        root_fd = dup(source->fd);
+        root_fd = tc_fd_relocate(dup(source->fd));
         parent_fd = source->parent_fd;
         root_bound = strdup(source->path);
         root_identity = strdup(source->identity);
@@ -1142,7 +1243,7 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
         }
     }
     if (graph->impl == TC_IMPL_OK) {
-        load_fd = dup(root_fd);
+        load_fd = tc_fd_relocate(dup(root_fd));
         if (load_fd < 0) {
             graph->impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
         } else {

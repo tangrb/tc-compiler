@@ -733,6 +733,59 @@ static void test_input(TcTypeTable *types) {
         CHECK_EQ_INT(input.last_eof, 0);
         tc_input_destroy(&input);
     }
+
+    {
+        FakeSrc src;
+        TcIoSrc seam;
+        TcInput input;
+        src.bytes = (const uint8_t *)"1\n2\n3\n";
+        src.size = 6;
+        src.pos = 0;
+        src.chunk = 0;
+        src.error = 0;
+        seam.read = fake_read;
+        seam.ctx = &src;
+        tc_input_init(&input, &seam, tc_allocator_libc());
+        CHECK(tc_input_read_scalar(&input, 64, i32, &bits) == TC_INPUT_OK);
+        CHECK_EQ_INT(bits, 1);
+        CHECK(tc_input_read_scalar(&input, 64, i32, &bits) == TC_INPUT_OK);
+        CHECK_EQ_INT(bits, 2);
+        CHECK(tc_input_restart(&input) == 0);
+        CHECK_EQ_INT(input.replay_len, 2);
+        CHECK_EQ_INT(input.consumed, 0);
+        src.error = 1;
+        CHECK(tc_input_read_scalar(&input, 64, i32, &bits) == TC_INPUT_OK);
+        CHECK_EQ_INT(bits, 3);
+        CHECK_EQ_INT(src.pos, 6);
+        CHECK(tc_input_read_scalar(&input, 64, i32, &bits) == TC_INPUT_IO);
+        tc_input_destroy(&input);
+    }
+
+    {
+        FakeSrc src;
+        TcIoSrc seam;
+        TcInput input;
+        src.bytes = (const uint8_t *)"1\n";
+        src.size = 2;
+        src.pos = 0;
+        src.chunk = 0;
+        src.error = 0;
+        seam.read = fake_read;
+        seam.ctx = &src;
+        tc_input_init(&input, &seam, tc_allocator_libc());
+        CHECK(tc_input_read_scalar(&input, 64, i32, &bits) == TC_INPUT_OK);
+        CHECK_EQ_INT(bits, 1);
+        CHECK(tc_input_read_scalar(&input, 64, i32, &bits) == TC_INPUT_IO);
+        CHECK_EQ_INT(input.eof, 1);
+        src.bytes = (const uint8_t *)"2\n";
+        src.size = 2;
+        src.pos = 0;
+        CHECK(tc_input_restart(&input) == 0);
+        CHECK_EQ_INT(input.eof, 0);
+        CHECK(tc_input_read_scalar(&input, 64, i32, &bits) == TC_INPUT_OK);
+        CHECK_EQ_INT(bits, 2);
+        tc_input_destroy(&input);
+    }
 }
 
 /* ------------------------------------------------------------------------- */

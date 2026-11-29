@@ -35,7 +35,7 @@ English: [README.en.md](README.en.md)。
   （默认 0，仅 loopback）与强制 `--gdb-stdout-journal=<dir>`，支持合成 IR 地址、
   `target.xml`/内存映射、断点/单步/继续、monitor、extended restart、原子 stdout
   journal 与可恢复 stdin；`--gdb-allow-write` 才开放受限写入，证据入口为
-  `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`（242 checks）、
+  `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`（421 checks）、
   `vm.gdb.semantics` 与 `vm.gdb.e2e`。P4b 已实现 `tc-vm --gdb-elf-out=<path>`，
   由私有 writer 生成符号与 DWARF v4 行表，四种档案均经独立语义解码；
   `toolchain.debug_elf` 已在四种 profile 通过真实 gdb 调试 ELF、源级断点、
@@ -46,7 +46,7 @@ English: [README.en.md](README.en.md)。
   G11 签名证据基础设施与固定 Linux CI 真实 gdb 证据校验均已完成，P4b 正式验收
   与 G11 均通过；语言/契约保持 0.0.46/1，RTOS、中断与并发移交 0.0.48。
 - S0–S10 已实现并通过 G0–G10；**G10 完成 0.0.46 阶段出口**。0.0.47 G11 PASS，
-  G0–G11 全部通过；CTest 注册总数为 99，收尾检查 51 项。
+  G0–G11 全部通过；CTest 注册总数为 100，收尾检查 51 项。
   0.0.46 覆盖矩阵为 636/636。
 - 已实现：前端、CT/IR、运行时语义核与参考 VM（32/64 档案）、W=64 AArch64、
   W=32 ARM32 与 W=32 RISC-V 全量后端/工具链（全量 ABI、checked build、

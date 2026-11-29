@@ -11,7 +11,9 @@ and therefore names the forbidden categories, so it is not scanned itself.
 
 from __future__ import annotations
 
+import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,10 +32,11 @@ SCANNED = [
     "docs/gates/README.en.md",
     "src/README.md",
     "src/CONTRACTS.md",
-    "tests/README.md",
-    "tests/unit/README.md",
-    "tests/conformance/README.md",
-    "tests/traceability/README.md",
+]
+
+SCANNED += [
+    str(path.relative_to(REPO))
+    for path in sorted((REPO / "tests").rglob("README*.md"))
 ]
 
 SCANNED += [
@@ -55,10 +58,117 @@ FORBIDDEN = [
 ]
 
 MAX_GATE_LINES = 120
+CLOSING_CHECKS = 51
+FAST_CTESTS = 48
+
+
+def strip_cmake_comments(text: str) -> str:
+    def blank(match: re.Match[str]) -> str:
+        return "".join("\n" if char == "\n" else " "
+                       for char in match.group(0))
+
+    text = re.sub(r"#\[(?P<equals>=*)\[.*?\](?P=equals)\]", blank, text,
+                  flags=re.S)
+    lines = []
+    for line in text.splitlines(keepends=True):
+        chars = list(line)
+        quoted = False
+        escaped = False
+        for index, char in enumerate(chars):
+            if quoted:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    quoted = False
+            elif char == '"':
+                quoted = True
+            elif char == "#":
+                for comment in range(index, len(chars)):
+                    if chars[comment] == "\n":
+                        break
+                    chars[comment] = " "
+                break
+        lines.append("".join(chars))
+    return "".join(lines)
+
+
+def registered_ctest_count() -> int:
+    cmake = strip_cmake_comments(
+        (REPO / "tests" / "CMakeLists.txt").read_text(encoding="utf-8"))
+    names = re.findall(r"\badd_test\s*\(\s*NAME\s+([^\s)]+)", cmake)
+    if not names or len(names) != len(set(names)):
+        raise ValueError("CTest registration names are missing or duplicated")
+    return len(names)
+
+
+def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
+    result = subprocess.run(
+        ["ctest", "--test-dir", str(build_dir), "--show-only=json-v1"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    if result.returncode != 0:
+        raise ValueError(result.stderr.decode("utf-8", "replace").strip())
+    tests = json.loads(result.stdout.decode("utf-8")).get("tests", [])
+    fast = 0
+    for test in tests:
+        properties = {item["name"]: item["value"]
+                      for item in test.get("properties", [])}
+        labels = properties.get("LABELS", [])
+        if isinstance(labels, str):
+            labels = labels.split(";")
+        if "fast" in labels:
+            fast += 1
+    return len(tests), fast
+
+
+def registered_ctest_counts(build_dir: Path) -> tuple[int, int]:
+    if (build_dir / "CTestTestfile.cmake").is_file():
+        return configured_ctest_counts(build_dir)
+    return registered_ctest_count(), FAST_CTESTS
+
+
+def check_current_counts(text: str, relative: str, ctest_count: int,
+                         fast_ctests: int, failures: list[str]) -> None:
+    patterns = (
+        (r"CTest 注册总数(?:为)?\s*(\d+)", "CTest"),
+        (r"当前注册\s*(\d+)\s*项(?:\s*CTest)?", "CTest"),
+        (r"(\d+)\s+registered\s+(?:0\.0\.47\s+)?(?:CTests?|tests)\b",
+         "CTest"),
+        (r"(\d+)\s+CTests?\s+and\s+\d+\s+closing checks are registered",
+         "CTest"),
+        (r"\b(\d+)\s+fast\b", "fast CTests"),
+        (r"收尾检查\s*(\d+)\s*项", "closing checks"),
+        (r"(\d+)\s+closing checks", "closing checks"),
+    )
+    for pattern, kind in patterns:
+        for match in re.finditer(pattern, text):
+            actual = int(match.group(1))
+            expected = {
+                "CTest": ctest_count,
+                "fast CTests": fast_ctests,
+                "closing checks": CLOSING_CHECKS,
+            }[kind]
+            line = text.count("\n", 0, match.start()) + 1
+            if actual != expected:
+                failures.append(
+                    f"{relative}:{line}: stale {kind} count {actual}; "
+                    f"expected {expected}"
+                )
 
 
 def main() -> int:
+    if len(sys.argv) > 2:
+        print(f"usage: {sys.argv[0]} [BUILD_DIR]", file=sys.stderr)
+        return 2
+    build_dir = Path(sys.argv[1]).resolve() if len(sys.argv) == 2 else \
+        REPO / ".tmp" / "build"
     failures = []
+    try:
+        ctest_count, fast_ctests = registered_ctest_counts(build_dir)
+    except (OSError, ValueError) as error:
+        print(f"FAIL cannot derive CTest registration count: {error}")
+        return 1
     for rel in SCANNED:
         path = REPO / rel
         if not path.is_file():
@@ -69,6 +179,7 @@ def main() -> int:
             for match in re.finditer(pattern, text):
                 line = text.count("\n", 0, match.start()) + 1
                 failures.append(f"{rel}:{line}: {label}: {match.group(0)!r}")
+        check_current_counts(text, rel, ctest_count, fast_ctests, failures)
     for gate in sorted((REPO / "docs" / "gates").glob("TC-G*门禁报告-*.md")):
         lines = len(gate.read_text(encoding="utf-8").splitlines())
         if lines > MAX_GATE_LINES:
@@ -80,7 +191,12 @@ def main() -> int:
         path = REPO / changelog
         if not path.is_file():
             continue
-        versions = re.findall(r"^## \[([^\]]+)\]", path.read_text(encoding="utf-8"),
+        text = path.read_text(encoding="utf-8")
+        if re.search(r"当前验证|Current verification", text):
+            failures.append(
+                f"{changelog}: historical release entry uses current-verification wording"
+            )
+        versions = re.findall(r"^## \[([^\]]+)\]", text,
                               re.MULTILINE)
         if len(versions) != len(set(versions)):
             failures.append(f"{changelog}: duplicate release headings {versions}")

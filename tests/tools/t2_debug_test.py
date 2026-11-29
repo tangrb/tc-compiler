@@ -299,7 +299,10 @@ def collect_cross_root(aot: str, root: Path) -> dict[str, tuple[bytes, bytes]]:
     artifacts: dict[str, tuple[bytes, bytes]] = {}
     for emit in ("asm", "obj", "elf", "flat"):
         for path in temporary.iterdir():
-            path.unlink()
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
         output = root / f"cross.{emit}"
         run([aot, "--debug", "--profile=aarch64-baremetal",
              f"--emit={emit}", f"--output={output}", "--keep-temps",
