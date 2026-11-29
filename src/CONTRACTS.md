@@ -258,7 +258,9 @@ contract check.
 - Sidecars are validated strictly as `stdout.bin`, `stdin.bin`, `trap`, `exit`.
   Main input is capped at 4 MiB (71); text sidecars at 4 KiB (2). Worker stdin is
   always a private snapshot or immediate EOF. stdout is compared exactly and
-  streamed to a private capture; stderr keeps its first 64 KiB plus total size.
+  streamed to a private capture that retains at most 1 MiB (differences beyond
+  it report the retained window as unavailable); stderr keeps its first 64 KiB
+  plus total size.
   Timeout starts at the worker boundary, uses a saturated monotonic deadline,
   kills only an unreaped worker, discards stdout and retains stderr.
 - Original fd0/fd1/fd2 identities are recorded before internal descriptors are
