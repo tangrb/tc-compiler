@@ -125,6 +125,7 @@ typedef struct {
     int actual_fd;
     uint64_t expected_size;
     uint64_t actual_size;
+    uint64_t actual_stored;
     uint64_t compared;
     uint64_t first_difference;
     int has_difference;
@@ -2815,15 +2816,25 @@ static void destroy_capture(TcCapture *capture) {
 }
 
 #define TC_TEST_STDOUT_RETAIN 32768u
+#define TC_TEST_STDOUT_STORE (1024u * 1024u)
 
 static int capture_stdout(TcCapture *capture, const unsigned char *bytes,
                           size_t size) {
     size_t consumed = 0u;
+    size_t writable = 0u;
     int retain = !capture->has_difference ||
                  capture->actual_size <=
                      capture->first_difference + TC_TEST_STDOUT_RETAIN;
-    if (retain && !write_all_fd(capture->actual_fd, bytes, size)) {
-        return 0;
+    if (retain && capture->actual_stored < TC_TEST_STDOUT_STORE) {
+        writable = size;
+        if (writable > TC_TEST_STDOUT_STORE - capture->actual_stored) {
+            writable = TC_TEST_STDOUT_STORE - capture->actual_stored;
+        }
+        if (writable != 0u &&
+            !write_all_fd(capture->actual_fd, bytes, writable)) {
+            return 0;
+        }
+        capture->actual_stored += (uint64_t)writable;
     }
     capture->actual_size += (uint64_t)size;
     if (!retain) {
@@ -3005,14 +3016,25 @@ static int print_failure_detail(TcTestRunner *runner, const TcTestCase *test,
                                        want_start, want_end,
                                        capture->expected_size) ? 0 : 1;
         }
-        (void)snprintf(label, sizeof(label),
-                       "--- actual stdout [%llu,%llu) ---\n",
-                       (unsigned long long)got_start,
-                       (unsigned long long)got_end);
-        if (failed == 0) {
-            failed = print_raw_section(stderr, label, capture->actual_fd,
-                                       got_start, got_end,
-                                       capture->actual_size) ? 0 : 1;
+        if (got_start >= capture->actual_stored &&
+            capture->actual_size != 0u) {
+            failed = tc_cli_write(stderr,
+                                  "--- actual stdout unavailable: "
+                                  "only the first %llu bytes were retained ---\n",
+                                  (unsigned long long)capture->actual_stored);
+        } else {
+            if (got_end > capture->actual_stored) {
+                got_end = capture->actual_stored;
+            }
+            (void)snprintf(label, sizeof(label),
+                           "--- actual stdout [%llu,%llu) ---\n",
+                           (unsigned long long)got_start,
+                           (unsigned long long)got_end);
+            if (failed == 0) {
+                failed = print_raw_section(stderr, label, capture->actual_fd,
+                                           got_start, got_end,
+                                           capture->actual_size) ? 0 : 1;
+            }
         }
     }
     if (failed == 0 && capture != NULL &&
