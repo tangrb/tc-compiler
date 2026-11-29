@@ -19,7 +19,7 @@ text/jsonl/limit/output、VM/AOT `--stats`、结构化 trap 上下文、显式�
 与确定性观测输出；T2 新增 `t2.debug` 与 `t2.gdb`/`t2.gdb.arm32`/`t2.gdb.riscv32`，覆盖 VM/AOT `--dump-linemap`、
 公开 `tc-aot --debug`、全 IR 行表映射、VM 合成地址、稳定键序/external、trace 多对一、
 跨根确定性、输出安全，以及 qemu gdbstub 上真实 gdb 的 `info line`、源码断点与单步；
-T3 新增 `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`（421 checks）、
+T3 新增 `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`（451 checks）、
 `vm.gdb.semantics` 与 `vm.gdb.e2e`，覆盖原子 stdout journal、可恢复 stdin、
 协议、只读/受限写入、AArch64/w32/ARM32/RISC-V32 合成地址与 `target.xml`、
 断点/单步/继续、monitor、extended restart、trap/退出一致性与真实 gdb 端到端调试。

@@ -28,7 +28,11 @@ RTOS, interrupts and concurrency move to 0.0.48.
   directories and actual entry names; source reads are nonblocking and bounded.
   `tc --test` implements one-level discovery/filtering, fd-anchored beneath
   resolution, strict sidecar validation, private read-only snapshots, serial fork
-  workers, timeouts, stream capture, structured results, reports and exit mapping.
+  workers, timeouts, stream capture (at most 1 MiB of actual stdout is retained;
+  comparison still uses the full stream), structured results, reports and exit
+  mapping. Shared stdio identities on a TTY are no longer mistaken for an
+  input/output alias; help/version stay available on a tty even with an unrelated
+  unreadable test tree.
   P4a adds the shared deterministic line map and private AOT debug emission:
   `.file`/`.asciz`/`.loc`, source comments, a minimal DWARF v4 CU and clang's
   `.debug_line`, with input/output identity and stdio guards before publication.
@@ -46,7 +50,7 @@ RTOS, interrupts and concurrency move to 0.0.48.
   breakpoints/step/continue, monitor, extended restart, an atomic stdout journal
   and resumable stdin. `--gdb-allow-write` enables restricted writes. Evidence
   entry points are `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol`
-  (421 checks), `vm.gdb.semantics` and `vm.gdb.e2e`. P4b adds
+  (451 checks), `vm.gdb.semantics` and `vm.gdb.e2e`. P4b adds
   `tc-vm --gdb-elf-out=<path>`: a private internal writer emits symbols and
   DWARF v4 lines without external tools for AArch64, ARM32 and RISC-V32 profiles.
   Independent semantic decoding covers all four profiles, and `toolchain.debug_elf`
@@ -231,7 +235,8 @@ mapping is `TC_IMPL_OK`→0, `TC_IMPL_USAGE`→2,
 `TC_IMPL_IO`/`TC_IMPL_UNAVAILABLE`/`TC_IMPL_OOM`→70, `TC_IMPL_INTERNAL`→71.
 OOM prints exactly `<tool>: TC_ERR_OUT_OF_MEMORY: OutOfMemory: memory allocation failed`.
 Documented limits: 4 MiB source,
-16 KiB token, 256 type/block nesting levels; exceeding them returns
+16 KiB token for source and runtime input, 64 MiB CT constant image,
+256 type/block nesting levels; exceeding them returns
 `tc_error_internal` (exit 71). Built-in profiles define their frame region/stack
 (default `D`: 512 hosted, 256 `aarch64-baremetal`/`w32`,
 32 `arm32-baremetal`, 64 `riscv32-baremetal`). VM frames are host-backed; AOT

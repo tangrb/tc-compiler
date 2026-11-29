@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.0.47] - 2026-11-28
+## [0.0.47] - 2026-11-30
 
 ### Added
 
@@ -102,6 +102,21 @@
   不再将缺失或畸形结果、异常终止和非程序根统一归并为泛化内部错误；环境 IO 退出映射不变。
 - `tc --test` 在每条 worker 清理路径释放 fd 派生的测试 include 根，避免泄漏检测将成功运行
   改写为退出 1。
+
+### Hardened
+
+- stdio 身份检查只对同一 terminal 的共享 stdin/stdout/stderr 豁免；常规文件、
+  `/dev/null` 与其它数据身份仍按别名拒绝。`--help`/`--version` 在 tty 上不受无关
+  不可读测试目录阻断，重定向 stdout 仍 fail-closed。
+- `tc --test` 的实际 stdout 捕获上限为 1 MiB；完整流仍逐字节比较，差异位于保留窗口外
+  时明确报告实际窗口不可用。运行时标量输入 token 上限为 16 KiB，CT 常量镜像
+  上限为 64 MiB。
+- AOT 输出使用短同目录 staging 名，输出模式遵循 umask；长 canonical TMPDIR、
+  未使用的不可读默认资源与无 `/proc` 的 Linux 回退均按当前契约处理。
+- GDB stub 修正 32 位内存区读取、入口断点 step-over、内层 frame 单步、硬件断点 Z1、
+  RSP run-length 解码与零长度 qXfer；`--gdb-elf-out` 写入失败保留既有文件。
+- release workflow actions 固定到 commit SHA；fast/CI preset 的计数与排除规则保持
+  99/100 的口径。
 
 ## [0.0.46] - 2026-11-19
 

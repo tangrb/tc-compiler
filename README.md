@@ -18,7 +18,8 @@ G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证�
   include 根与缺省 profile，并按父目录 fd 锚定模块身份；诊断、IR、VM trap 与 AOT
   源字符串使用工程根相对显示路径，源文件与 import 候选按绑定 fd 非阻塞有界读取。
   `tc --test` 已实现一层发现/筛选、fd 锚定 beneath 解析、严格侧车校验、私有只读
-  快照、串行 fork worker、超时、流捕获、结构化结果、报告与退出映射。
+  快照、串行 fork worker、超时、流捕获（实际 stdout 保留至多 1 MiB，完整比较不变）、
+  结构化结果、报告与退出映射；tty 上共享 stdio 身份不再误判为输入/输出别名。
   P4a 已实现共享确定性行表与私有 AOT 调试发射：`.file`/`.asciz`/`.loc`、源注释、
   最小 DWARF v4 CU 与 clang `.debug_line`；诊断、输入/输出身份与 stdio 保护在发布前完成。
   T1 已实现 VM/AOT `--dump-ir[=<path>]`、VM `--trace=ir,call,mem,io,trap`
@@ -32,7 +33,7 @@ G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证�
   `--gdb-stdout-journal=<dir>`；提供合成 IR 地址、`target.xml`/内存映射、
   断点/单步/继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin。
   `--gdb-allow-write` 才允许受限写入；证据入口为 `gdb_journal.unit`、
-  `gdb_rsp.unit`、`vm.gdb.protocol`（421 checks）、`vm.gdb.semantics` 与
+  `gdb_rsp.unit`、`vm.gdb.protocol`（451 checks）、`vm.gdb.semantics` 与
   `vm.gdb.e2e`。P4b 已实现 `tc-vm --gdb-elf-out=<path>`：私有内部 writer
   直接生成只含符号与 DWARF v4 行表的 ELF，支持 AArch64、ARM32 与 RISC-V32 档案，
   不调用外部工具；四种档案均经独立语义解码，`toolchain.debug_elf` 已在四种
@@ -183,7 +184,8 @@ clang 与 llvm-ar（或对应 target ar），且不用于门禁构建。
 实现级错误不伪装成语言诊断，统一映射为：`TC_IMPL_OK`→0、`TC_IMPL_USAGE`→2、
 `TC_IMPL_IO`/`TC_IMPL_UNAVAILABLE`/`TC_IMPL_OOM`→70、`TC_IMPL_INTERNAL`→71。
 OOM 固定输出 `<tool>: TC_ERR_OUT_OF_MEMORY: OutOfMemory: memory allocation failed`。
-实现上限：单源文件 4 MiB、单 Token 16 KiB、类型/块嵌套 256 层；
+实现上限：单源文件 4 MiB、单 Token 16 KiB（源码与运行时输入）、
+CT 常量镜像 64 MiB、类型/块嵌套 256 层；
 超出返回 `tc_error_internal`（退出 71）。内置档案的帧区/栈按平台实例定义
 （默认 `D`：hosted 512、`aarch64-baremetal`/`w32` 256、`arm32-baremetal` 32、
 `riscv32-baremetal` 64）。VM 的帧由宿主内存承载；AOT 额外检查

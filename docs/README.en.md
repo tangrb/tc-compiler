@@ -44,7 +44,7 @@ Chinese: [README.md](README.md).
   `target.xml`/memory map, breakpoints/step/continue, monitor, extended restart,
   an atomic stdout journal and resumable stdin; restricted writes require
   `--gdb-allow-write`. Evidence entry points are `gdb_journal.unit`, `gdb_rsp.unit`,
-  `vm.gdb.protocol` (421 checks), `vm.gdb.semantics` and `vm.gdb.e2e`.
+  `vm.gdb.protocol` (451 checks), `vm.gdb.semantics` and `vm.gdb.e2e`.
   P4b adds `tc-vm --gdb-elf-out=<path>`, with independent ELF/DWARF decoding for
   all four profiles. `toolchain.debug_elf` passes real-gdb debug ELF, source
   breakpoints, 64-bit `tc_ir_pc` reads, IR single-step and program-semantic

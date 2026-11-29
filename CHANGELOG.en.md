@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.0.47] - 2026-11-28
+## [0.0.47] - 2026-11-30
 
 ### Added
 
@@ -137,6 +137,25 @@
   environment-I/O exit mapping is unchanged.
 - `tc --test` releases the fd-derived test include root on every worker cleanup
   path so leak detection no longer turns successful runs into exit status 1.
+
+### Hardened
+
+- stdio identity checks exempt only a shared terminal identity; regular files,
+  `/dev/null` and other data identities remain aliases. `--help`/`--version` work
+  on a tty despite an unrelated unreadable test tree; redirected stdout stays
+  fail-closed.
+- `tc --test` retains at most 1 MiB of actual stdout while still comparing the
+  full stream; differences beyond the window report the actual window as
+  unavailable. Runtime scalar input tokens are capped at 16 KiB and CT constant
+  images at 64 MiB.
+- AOT outputs use short same-directory staging names and honor the creation
+  umask; long canonical TMPDIR values, unreadable unused default resources and
+  Linux without `/proc` follow the current contracts.
+- The GDB stub corrects 32-bit region reads, entry-breakpoint step-over, inner
+  frame stepping, hardware breakpoint Z1, RSP run-length decoding and
+  zero-length qXfer; `--gdb-elf-out` preserves an existing file on write failure.
+- Release workflow actions are pinned to commit SHAs; fast/CI presets keep the
+  99/100 selection contract.
 
 ## [0.0.46] - 2026-11-19
 

@@ -35,7 +35,7 @@ English: [README.en.md](README.en.md)。
   （默认 0，仅 loopback）与强制 `--gdb-stdout-journal=<dir>`，支持合成 IR 地址、
   `target.xml`/内存映射、断点/单步/继续、monitor、extended restart、原子 stdout
   journal 与可恢复 stdin；`--gdb-allow-write` 才开放受限写入，证据入口为
-  `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`（421 checks）、
+  `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`（451 checks）、
   `vm.gdb.semantics` 与 `vm.gdb.e2e`。P4b 已实现 `tc-vm --gdb-elf-out=<path>`，
   由私有 writer 生成符号与 DWARF v4 行表，四种档案均经独立语义解码；
   `toolchain.debug_elf` 已在四种 profile 通过真实 gdb 调试 ELF、源级断点、

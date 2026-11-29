@@ -440,10 +440,10 @@ tc --init-project [--] project_name
 - `stdin.bin` 以只读文件描述符直接作为 worker stdin（或等价地并发写入），不因大输入
   阻塞父进程的 stdout/stderr 排空。
 - 父进程并发排空 stdout/stderr；stdout 与 `stdout.bin` 流式逐字节比较，比较始终使用
-  完整字节，并记录首个差异位置及总字节数。为失败详情只保留首个差异前至多 32 KiB 与
-  差异后至多 32 KiB；仅长度不同而在 EOF 发现差异时保留期望/实际末尾至多各 32 KiB。
-  更早字节在首个差异确定前用固定 32 KiB 滑动窗口淘汰，差异确定后不再扩展上下文。
-  stderr 只保留前 64 KiB 与总字节数，其余继续排空后丢弃。捕获上限不改变通过判定。
+  完整字节，并记录首个差异位置及总字节数。实际 stdout 只保留前至多 1 MiB；差异位置
+  在保留窗口内时，失败详情仍按 32 KiB 窗口提供上下文；差异在窗口外时不输出实际字节段，
+  明确报告实际窗口不可用。该上限不改变通过判定。stderr 只保留前 64 KiB 与总字节数，
+  其余继续排空后丢弃。
 - 失败详情的固定 stderr 格式如下；`<test>`、`<reason>` 与 stdout 的 `FAIL` 行完全相同。
   方括号段是否出现由对应失败类型决定，原始字节不转义、不换行转换；每个原始段后由父进程
   固定追加一个 LF，即使原始字节已以 LF 结束。`<want>`/`<got>` 的 trap 值为 `none` 或
@@ -460,6 +460,8 @@ tc --init-project [--] project_name
   <原始字节>
   --- actual stdout [<start>,<end>) ---
   <原始字节>
+  # 或，当差异在保留窗口外：
+  --- actual stdout unavailable: only the first <stored> bytes were retained ---
   [stderr]
   --- stderr [0,<kept>) ---
   <原始字节>
@@ -467,18 +469,20 @@ tc --init-project [--] project_name
 
   普通运行失败始终有 `[result]` 段；stdout 不一致时还有 `[stdout]` 段；stderr 非空或
   编译失败时有 `[stderr]` 段。compile 失败无 `[result]` 段；timeout 只有 detail 行与
-  非空 `[stderr]` 段，不输出超时前 stdout。stdout 上下文区间为 `[start,end)`，期望与
-  实际分别计算：普通字节差异对长度为 `L` 的一侧使用
-  `start = min(max(first_difference-16384,0), max(L-32768,0))`、
-  `end = min(start+32768,L)`，在 32 KiB 窗口内尽量保留差异两侧上下文；仅长度不同
-  而在 EOF 发现差异时，两侧统一使用 `start = max(0,L-32768)`、`end = L`，保留各自末尾。
-  因此普通差异与 EOF 差异两侧区间都可以不同。每个区间若 `start < end`，区间后省略 `L-end`
-  字节并追加 `... truncated: <L-end> bytes omitted`；stderr 保留 `kept = min(total,65536)`，
+  非空 `[stderr]` 段，不输出超时前 stdout。stdout 上下文区间为 `[start,end)`，期望侧
+  始终使用完整 sidecar，实际侧先取 `stored = min(total,1MiB)`：普通字节差异对长度为 `L`
+  的一侧使用 `start = min(max(first_difference-16384,0), max(L-32768,0))`、
+  `end = min(start+32768,L)`；仅长度不同而在 EOF 发现差异时，使用
+  `start = max(0,L-32768)`、`end = L`。实际侧若 `start >= stored`，不输出区间，改为
+  `--- actual stdout unavailable: only the first <stored> bytes were retained ---`；
+  否则将 `end` 截到 `stored`，并在区间后按实际总长追加省略行。期望与实际区间都可以不同。
+  每个区间若 `start < end`，区间后省略 `L-end` 字节并追加
+  `... truncated: <L-end> bytes omitted`；stderr 保留 `kept = min(total,65536)`，
   非空时原始段后省略 `total-kept` 字节并追加
   `... truncated: <total-kept> bytes omitted`。省略数为 0 时不输出截断行；每个截断行
-  以一个 LF 结束。stdout 两个上下文最多各 32 KiB，合计最多 64 KiB；固定标签、结果行与
-  截断行另计，每个失败测试的固定报告结构允许超过 128 KiB。失败详情整体仍按执行顺序写
-  stderr，编译诊断作为 `[stderr]` 原始段的一部分，不另加诊断包装。
+  以一个 LF 结束。stdout 期望上下文最多 32 KiB；实际捕获最多 1 MiB，展示窗口最多 32 KiB；
+  固定标签、结果行与截断行另计。失败详情整体仍按执行顺序写 stderr，编译诊断作为
+  `[stderr]` 原始段的一部分，不另加诊断包装。
 - TC 生成的路径字段 root 相对，不含绝对路径；测试程序输出本身按原字节保留（报告截断
   除外），不做路径改写。
 - 不生成 build 产物；不向 `tests/` 写文件。worker 的管道/临时捕获文件位于工程外，

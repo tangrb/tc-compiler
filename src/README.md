@@ -48,7 +48,8 @@ AOT source strings consume those display paths. Module identity uses bound paren
 directories and actual entry names, and root/import sources are parsed from their
 bound descriptors with nonblocking bounded reads. `driver/test_runner.c` implements
 one-level discovery/filtering, fd-anchored beneath resolution, strict sidecars,
-private read-only snapshots, serial fork workers, timeouts, stream capture,
+private read-only snapshots, serial fork workers, timeouts, bounded stream
+capture (at most 1 MiB of actual stdout, with full-stream comparison),
 structured results, reports and exit mapping. P4a adds the shared deterministic
 line map, private AOT `.file`/`.asciz`/`.loc` and source-comment emission, and a
 minimal DWARF v4 CU with clang-generated `.debug_line`. T1 adds VM/AOT
@@ -66,7 +67,7 @@ It exposes synthetic IR addresses and `target.xml`/memory map, supports
 breakpoints/step/continue, monitor and extended restart, and provides an atomic
 stdout journal plus resumable stdin. Writes are rejected by default;
 `--gdb-allow-write` enables restricted writes. Evidence entry points are
-`gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol` (421 checks),
+`gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol` (451 checks),
 `vm.gdb.semantics` and `vm.gdb.e2e`; none of these debugger tests are fast.
 P4b adds `vm/debug_elf.c`, a private ELF/DWARF writer for
 `tc-vm --gdb-elf-out=<path>`. It reuses the shared line map and synthetic addresses,
@@ -148,7 +149,7 @@ IR from parse IR + SEM + CT).  `ir/`, `runtime/`, `vm/`, `backend/` and
   or run user programs itself. Its `--init-project` operation creates missing project
   targets with pre-write identity checks and rollback; `--test` discovers and runs
   project tests with strict sidecars, private read-only snapshots, fork workers,
-  timeout/stream capture, structured results, reports and exit mapping.
+  timeout/bounded stream capture, structured results, reports and exit mapping.
   `--syntax-only`, `--sem-only` and `--static-only` are partial checks:
   exit 0 never claims a
   valid program.  A normal `tc-vm` invocation executes the finalized program on
@@ -169,7 +170,7 @@ IR from parse IR + SEM + CT).  `ir/`, `runtime/`, `vm/`, `backend/` and
 - CT runs only after SEM is clean.  It owns `analysis->ct`; IR finalization owns
   `analysis->ir`.  After the type table freeze, only read-only type lookups are
   allowed (`tc_type_*_find`), never interning.
-- Documented limits: 4 MiB source, 16 KiB token (identifier/annotation/float), 256 type/block nesting
+- Documented limits: 4 MiB source, 16 KiB token (source and runtime input), 64 MiB CT constant image, 256 type/block nesting
   levels.  Exceeding them returns `tc_error_internal` (exit 71); it is never a
   language diagnostic.
 - Do not reintroduce a C host public library, embedding API, host ABI, or

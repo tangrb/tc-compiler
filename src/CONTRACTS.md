@@ -148,8 +148,10 @@ contract check.
   private staging files, flushed and synced, then atomically renamed only after
   both the reservation and requested pathname still have the original identity.
   Failure preserves an existing output and removes a newly reserved target and
-  staging file. Final output symlink chains allow missing referents, resolve
-  relative targets and reject cycles before reservation. A replaced reservation
+  staging file. New reservations use `0666 & umask`; executable staging adds an
+  execute bit only where the corresponding read bit survived the umask. Final
+  output symlink chains allow missing referents, resolve relative targets and
+  reject cycles before reservation. A replaced reservation
   is preserved and makes cleanup fail with 70. Observation outputs commit
   independently of the formal AOT result; a trap or external-tool failure does
   not revoke them. A result path naming the original stdout is duplicated and
@@ -283,6 +285,11 @@ contract check.
 - Test failure precedence is compile diagnostic, timeout, trap mismatch, exit
   mismatch, then stdout mismatch. Reports contain no PID, temporary path or
   elapsed time. A timeout reason preserves the original ASCII seconds argument.
+- Current performance/cleanup boundaries: every report line revalidates all
+  sidecar identities so a replacement stops output immediately; this is O(N^2)
+  for N tests and intentional. A SIGTERM/SIGINT delivered before publication can
+  leave a newly reserved zero-byte output because reservation cleanup is not
+  signal-driven.
 
 首诊比较键序：一般位置为 `origin`（标准 §12.2 #9，操作数内部优先）→
 `same_site_rank`（#4，同 origin 类内专用码）→ `clause_rank`（#5）；在

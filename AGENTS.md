@@ -6,7 +6,8 @@
 两份设计已达到冻结条件；P0–P5、T0–T6、P4b 正式验收与 G11 均已完成。
 当前私有入口为 `tc`/`tc-vm`/`tc-aot`；`tc --init-project` 已实现完整模板、原子写入、
 回滚与身份检查；`tc --test` 已实现一层发现/筛选、fd 锚定 beneath 解析、严格侧车、
-私有只读快照、fork worker、超时、流捕获、结构化结果、报告与退出映射。
+私有只读快照、fork worker、超时、有界流捕获（实际 stdout 至多 1 MiB，完整比较不变）、
+结构化结果、报告与退出映射。
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 RTOS/中断/并发移交 0.0.48。
 
@@ -41,9 +42,10 @@ RTOS/中断/并发移交 0.0.48。
   解析与最近根发现 API；P2 完成 manifest/include/profile 的编译器消费、canonical 与显示
   路径分离、父目录 fd 锚定的模块身份、非阻塞有界源读取和 import 候选绑定。诊断、IR、
   VM trap 与 AOT 源字符串均使用工程根相对显示路径。P3 完成 `tc --test` 的一层发现/
-  筛选、fd 锚定 beneath 解析、严格侧车、私有只读快照、fork worker、超时、流捕获、
-  结构化结果、报告与退出映射；P4a 完成共享确定性行表、私有 AOT `.loc`/源注释与
-  最小 DWARF v4 CU（clang 生成 `.debug_line`），并在发布诊断/产物前保护 stdio、
+  筛选、fd 锚定 beneath 解析、严格侧车、私有只读快照、fork worker、超时、
+  有界流捕获（实际 stdout 至多 1 MiB，完整比较不变）、结构化结果、报告与退出映射；
+  P4a 完成共享确定性行表、私有 AOT `.loc`/源注释与最小 DWARF v4 CU
+  （clang 生成 `.debug_line`），并在发布诊断/产物前保护 stdio、
   项目输入与输出保留身份。T1 完成 VM/AOT `--dump-ir`、VM `--trace=ir,call,mem,io,trap`
   （text/jsonl、limit/output）、VM/AOT `--stats`、结构化 trap 上下文、显式输出身份/
   预留保护与确定性观测输出，证据入口为 `t1.observe`。T2 完成 VM/AOT
@@ -54,7 +56,7 @@ RTOS/中断/并发移交 0.0.48。
   `--gdb-stdout-journal=<dir>`；支持合成 IR 地址、`target.xml`/内存映射、
   断点/单步/继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin，
   `--gdb-allow-write` 才开放受限写入。证据入口为 `gdb_journal.unit`、
-  `gdb_rsp.unit`、`vm.gdb.protocol`（421 checks）、`vm.gdb.semantics` 与
+  `gdb_rsp.unit`、`vm.gdb.protocol`（451 checks）、`vm.gdb.semantics` 与
   `vm.gdb.e2e`。P4b 完成 `tc-vm --gdb-elf-out=<path>`：私有内部 writer 生成
   只含符号与 DWARF v4 行表的 ELF，支持 AArch64、ARM32 与 RISC-V32 档案；
   四种档案均经独立语义解码，`toolchain.debug_elf` 已在四种 profile 通过真实 gdb
