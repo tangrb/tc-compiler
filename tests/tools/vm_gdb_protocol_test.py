@@ -454,7 +454,8 @@ def stdio_descriptors(tool: str, base: Path) -> None:
         descriptors = open_descriptors(stub.process.pid)
         check(0 not in descriptors, "listener or client reused closed stdin")
         check(1 in descriptors and 2 in descriptors, "stdout/stderr identities were not retained")
-        check(any(kind == "socket" or kind.startswith(("IPv4", "IPv6"))
+        check(any(kind.startswith("socket") or
+                  kind.startswith(("IPv4", "IPv6"))
                   for fd, kind in descriptors.items() if fd >= 3),
               f"internal sockets were not relocated above stdio: {descriptors!r}")
         check(c.send_packet(b"qC") == b"QC1", "relocated listener accepted a client")

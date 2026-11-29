@@ -429,6 +429,7 @@ import sys
 loader = importlib.machinery.SourceFileLoader("tc_reduce_probe", sys.argv[1])
 spec = importlib.util.spec_from_loader(loader.name, loader)
 module = importlib.util.module_from_spec(spec)
+sys.modules[loader.name] = module
 loader.exec_module(module)
 target = sys.argv[2]
 mode = sys.argv[3]
