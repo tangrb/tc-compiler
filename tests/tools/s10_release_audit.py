@@ -205,7 +205,12 @@ def check_release_surface(failures: list[str]) -> None:
         "TC_ARM32_LINKER_RESOURCE": resources["TC_ARM32_LINKER_SCRIPT"],
         "TC_RISCV32_LINKER_RESOURCE": resources["TC_RISCV32_LINKER_SCRIPT"],
     }
-    commands = re.findall(r"add_custom_command\s*\((.*?)\)", cmake_text, re.S)
+    targets = re.findall(r"add_custom_target\s*\((.*?)\)", cmake_text, re.S)
+    resource_target = next(
+        (body for body in targets
+         if re.match(r"\s*tc_aot_resources\b", body)), "")
+    if not re.match(r"\s*tc_aot_resources\s+ALL\b", resource_target):
+        failures.append(f"{CASE_ID}: tc_aot_resources is not an ALL target")
     for variable, relative in staged.items():
         staged_suffix = relative.split("/", 1)[1]
         if not re.search(
@@ -214,24 +219,19 @@ def check_release_surface(failures: list[str]) -> None:
                 cmake_text, re.S):
             failures.append(
                 f"{CASE_ID}: {variable} does not stage {relative}")
-        if not any(
-                re.search(rf"\bOUTPUT\s+\$\{{{variable}\}}(?=\s|$)", command) and
-                "copy_if_different" in command
-                for command in commands):
+        if not re.search(
+                rf"copy_if_different[^)]*\$\{{{variable}\}}|"
+                rf"\$\{{{variable}\}}[^)]*copy_if_different",
+                resource_target, re.S):
             failures.append(
                 f"{CASE_ID}: no copy command stages {variable}")
-    targets = re.findall(r"add_custom_target\s*\((.*?)\)", cmake_text, re.S)
-    resource_target = next(
-        (body for body in targets
-         if re.match(r"\s*tc_aot_resources\b", body)), "")
-    if not re.match(r"\s*tc_aot_resources\s+ALL\b", resource_target):
-        failures.append(f"{CASE_ID}: tc_aot_resources is not an ALL target")
     dependencies = (resource_target.split("DEPENDS", 1)[1]
                     if "DEPENDS" in resource_target else "")
-    for variable in staged:
-        if f"${{{variable}}}" not in dependencies:
+    for target in ("tc_aarch64_runtime", "tc_arm32_runtime",
+                   "tc_riscv32_runtime"):
+        if not re.search(rf"\b{target}\b", dependencies):
             failures.append(
-                f"{CASE_ID}: tc_aot_resources does not depend on {variable}")
+                f"{CASE_ID}: tc_aot_resources does not depend on {target}")
     if not re.search(
             r"add_dependencies\s*\(\s*tc-aot\b[^)]*\btc_aot_resources\b",
             driver, re.S):
@@ -521,9 +521,9 @@ def selftest() -> int:
                                    'TC_TARGET_LINKER="/build/bin/ld.lld"'),
          check_release_surface),
         ("src/CMakeLists.txt",
-         lambda text: comment_first(
-             text, r"add_custom_command\s*\(\s*OUTPUT\s+"
-                   r"\$\{TC_AARCH64_RUNTIME_RESOURCE\}.*?\)"),
+         lambda text: text.replace(
+             "            ${TC_AARCH64_RUNTIME_LIB} "
+             "${TC_AARCH64_RUNTIME_RESOURCE}\n", ""),
          check_release_surface),
         ("src/CMakeLists.txt",
          lambda text: text.replace(

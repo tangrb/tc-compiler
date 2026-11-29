@@ -356,7 +356,9 @@ static int usage_error(const char *detail) {
     int failed = 0;
     TcImplError guard = guard_usage_output();
     if (guard != TC_IMPL_OK) {
-        return tc_impl_error_exit(guard);
+        /* A determined usage error stays 2; an unrelated host-I/O failure in
+         * the output-safety scan must not replace it with 70. */
+        return tc_impl_error_exit(guard == TC_IMPL_IO ? TC_IMPL_USAGE : guard);
     }
     if (detail != NULL) {
         failed = tc_cli_write(stderr, "tc: %s\n", detail);

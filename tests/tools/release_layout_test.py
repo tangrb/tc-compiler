@@ -147,6 +147,18 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
         finally:
             fifo.unlink(missing_ok=True)
 
+    unused_runtime = resources / "runtimes" / RUNTIMES[2]
+    unused_mode = unused_runtime.stat().st_mode
+    unused_runtime.chmod(0)
+    unused_output = project / "unused-resource.elf"
+    try:
+        result = invoke([*common, f"--output={unused_output}"], project)
+        if result.returncode != 0:
+            failures.append("unreadable unused default resource blocked the build: "
+                            f"{result.returncode} {result.stderr!r}")
+    finally:
+        unused_runtime.chmod(unused_mode)
+
     option_runtime = project / "--unresolved-symbols=ignore-all"
     shutil.copy2(runtime, option_runtime)
     option_output = project / "option-runtime.elf"
@@ -273,7 +285,7 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
                      f"--ld={unlimited_ld}", f"--output={new_limited}"], project)
     if result.returncode != 70 or new_limited.exists():
         failures.append("failed new artifact left a partial reservation")
-    if list(project.glob("*.tc-tmp-*")):
+    if list(project.glob(".tc-tmp-*")) or list(project.glob("*.tc-tmp-*")):
         failures.append("failed artifact publication left staging files")
 
     bad_ld = project / "bad-ld.py"
@@ -342,6 +354,14 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
     if bad_object.exists():
         failures.append("failed assembler published an output")
 
+    long_name = "a" * 240 + ".s"
+    long_target = project / long_name
+    result = invoke([str(dist / "tc-aot"), "--emit=asm",
+                     f"--output={long_target}", str(source)], project)
+    if result.returncode != 0 or not long_target.is_file():
+        failures.append("long basename output failed: "
+                        f"{result.returncode} {result.stderr!r}")
+
     stdout_path = project / "regular-stdout.o"
     with stdout_path.open("wb") as stream:
         result = subprocess.run(
@@ -363,9 +383,11 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
         current = current / (f"segment-{index:02d}-" + "x" * 24)
         current.mkdir(parents=True)
     long_tmp = project / "long-tmp"
-    long_tmp.symlink_to(actual_tmp, target_is_directory=True)
-    long_output = project / "long-tmp.o"
-    result = invoke([str(dist / "tc-aot"), "--emit=obj", f"--output={long_output}",
+    long_tmp.symlink_to(current, target_is_directory=True)
+    if len(str(current.resolve())) <= 512:
+        failures.append("long TMPDIR fixture is not actually longer than 512 bytes")
+    long_output = project / "long-tmp.elf"
+    result = invoke([str(dist / "tc-aot"), "--emit=elf", f"--output={long_output}",
                      str(source)], project, tmpdir=long_tmp)
     if result.returncode != 0:
         failures.append("long canonical TMPDIR failed instead of emitting safely: "
@@ -448,7 +470,9 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
         failures.append("child stderr forwarding failure was ignored: "
                         f"{result.returncode} {result.stdout!r} {result.stderr!r}")
 
-    leftovers = list(project.glob("tc-aot-*")) + list(project.glob("*.tc-tmp-*"))
+    leftovers = (list(project.glob("tc-aot-*")) +
+                 list(project.glob("*.tc-tmp-*")) +
+                 list(project.glob(".tc-tmp-*")))
     if leftovers:
         failures.append(f"successful publication left temporary files: "
                         f"{[str(path.relative_to(project)) for path in leftovers]}")

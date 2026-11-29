@@ -208,58 +208,31 @@ set(TC_ARM32_LINKER_RESOURCE
 set(TC_RISCV32_LINKER_RESOURCE
     ${TC_AOT_RESOURCE_DIR}/linker-scripts/riscv32.ld)
 
-# Custom commands stage these fixed paths beside tc-aot.
-add_custom_command(
-    OUTPUT ${TC_AARCH64_RUNTIME_RESOURCE}
+# Stage the fixed relocatable layout beside tc-aot.  The copy runs as
+# commands of one target so multi-config generators (for example Xcode's new
+# build system) do not see the archive-producing custom commands attached to
+# two unrelated targets.
+add_custom_target(tc_aot_resources ALL
     COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/runtimes
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/linker-scripts
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${TC_AARCH64_RUNTIME_LIB} ${TC_AARCH64_RUNTIME_RESOURCE}
-    DEPENDS ${TC_AARCH64_RUNTIME_LIB} VERBATIM)
-add_custom_command(
-    OUTPUT ${TC_AARCH64_BAREMETAL_RUNTIME_RESOURCE}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/runtimes
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${TC_AARCH64_BAREMETAL_RUNTIME_LIB}
             ${TC_AARCH64_BAREMETAL_RUNTIME_RESOURCE}
-    DEPENDS ${TC_AARCH64_BAREMETAL_RUNTIME_LIB} VERBATIM)
-add_custom_command(
-    OUTPUT ${TC_ARM32_RUNTIME_RESOURCE}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/runtimes
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${TC_ARM32_RUNTIME_LIB} ${TC_ARM32_RUNTIME_RESOURCE}
-    DEPENDS ${TC_ARM32_RUNTIME_LIB} VERBATIM)
-add_custom_command(
-    OUTPUT ${TC_RISCV32_RUNTIME_RESOURCE}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/runtimes
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${TC_RISCV32_RUNTIME_LIB} ${TC_RISCV32_RUNTIME_RESOURCE}
-    DEPENDS ${TC_RISCV32_RUNTIME_LIB} VERBATIM)
-add_custom_command(
-    OUTPUT ${TC_AARCH64_LINKER_RESOURCE}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/linker-scripts
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${TC_AARCH64_LINKER_SCRIPT} ${TC_AARCH64_LINKER_RESOURCE}
-    DEPENDS ${TC_AARCH64_LINKER_SCRIPT} VERBATIM)
-add_custom_command(
-    OUTPUT ${TC_ARM32_LINKER_RESOURCE}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/linker-scripts
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${TC_ARM32_LINKER_SCRIPT} ${TC_ARM32_LINKER_RESOURCE}
-    DEPENDS ${TC_ARM32_LINKER_SCRIPT} VERBATIM)
-add_custom_command(
-    OUTPUT ${TC_RISCV32_LINKER_RESOURCE}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/linker-scripts
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${TC_RISCV32_LINKER_SCRIPT} ${TC_RISCV32_LINKER_RESOURCE}
-    DEPENDS ${TC_RISCV32_LINKER_SCRIPT} VERBATIM)
-add_custom_target(tc_aot_resources ALL
-    DEPENDS ${TC_AARCH64_RUNTIME_RESOURCE}
-            ${TC_AARCH64_BAREMETAL_RUNTIME_RESOURCE}
-            ${TC_ARM32_RUNTIME_RESOURCE}
-            ${TC_RISCV32_RUNTIME_RESOURCE}
-            ${TC_AARCH64_LINKER_RESOURCE}
-            ${TC_ARM32_LINKER_RESOURCE}
-            ${TC_RISCV32_LINKER_RESOURCE})
+    DEPENDS tc_aarch64_runtime tc_arm32_runtime tc_riscv32_runtime
+    COMMENT "Staging relocatable AOT resources beside tc-aot"
+    VERBATIM)
 
 target_compile_definitions(tc_core PRIVATE
     TC_AARCH64_RUNTIME_LIB="resources/runtimes/libtc_aarch64_runtime.a"

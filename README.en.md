@@ -165,6 +165,8 @@ remains usable after the whole package is moved. `release.layout` verifies
 default ELF generation for all four profiles outside the source/build trees,
 explicit `--runtime`/`--linker-script` overrides, and missing-resource failures.
 Diagnostics report resource unavailability without exposing host paths.
+The release archive does not bundle the compiler toolchain; `tc-aot` resolves
+`clang` and `ld.lld` from `PATH`, so both must be installed and visible there.
 
 The S7/S8/S9/S10 differential/toolchain tests require `clang`, `llvm-ar` (or the
 matching target ar), `ld.lld`, `qemu-system-aarch64`, `qemu-system-arm` and

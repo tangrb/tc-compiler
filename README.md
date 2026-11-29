@@ -132,6 +132,7 @@ ctest --test-dir .tmp/build --output-on-failure
 `resources/`，移动整包后仍可生成 ELF；
 `release.layout` 验证脱离源码/构建树后的四种 profile 默认 ELF、显式
 `--runtime`/`--linker-script` 覆盖及缺失资源失败。诊断只报告资源不可用，不泄露宿主路径。
+发布包不包含编译器工具链；`tc-aot` 从 `PATH` 解析 `clang` 与 `ld.lld`，使用前需确保二者已安装并位于 `PATH`。
 
 S7/S8/S9/S10 差分/工具链测试默认要求 `clang`、`llvm-ar`（或对应 target ar）、
 `ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与 `qemu-system-riscv32`；

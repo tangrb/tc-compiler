@@ -14,6 +14,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -940,7 +941,6 @@ static int open_output_fd(const char *path, int flags, int created,
 FILE *tc_aot_output_stage(TcAotOutput *output, int executable) {
     struct stat current;
     char *temporary;
-    size_t length;
     int fd;
     mode_t mode;
     if (output == NULL || output->path == NULL || output->streaming ||
@@ -949,16 +949,26 @@ FILE *tc_aot_output_stage(TcAotOutput *output, int executable) {
         !same_identity(&current, &output->identity) || !S_ISREG(current.st_mode)) {
         return NULL;
     }
-    length = strlen(output->path);
-    if (length > SIZE_MAX - sizeof(".tc-tmp-XXXXXX")) {
-        return NULL;
+    {
+        const char *slash = strrchr(output->path, '/');
+        size_t directory_length = slash != NULL
+                                      ? (size_t)(slash - output->path) + 1u
+                                      : 0u;
+        static const char suffix[] = ".tc-tmp-XXXXXX";
+        if (directory_length > SIZE_MAX - sizeof(suffix) - 1u) {
+            return NULL;
+        }
+        temporary = (char *)malloc(directory_length + sizeof(suffix) + 1u);
+        if (temporary == NULL) {
+            return NULL;
+        }
+        if (directory_length != 0u) {
+            memcpy(temporary, output->path, directory_length);
+        } else {
+            temporary[directory_length++] = '.';
+        }
+        memcpy(temporary + directory_length, suffix, sizeof(suffix));
     }
-    temporary = (char *)malloc(length + sizeof(".tc-tmp-XXXXXX"));
-    if (temporary == NULL) {
-        return NULL;
-    }
-    memcpy(temporary, output->path, length);
-    memcpy(temporary + length, ".tc-tmp-XXXXXX", sizeof(".tc-tmp-XXXXXX"));
     fd = tc_fd_relocate(mkstemp(temporary));
     if (fd < 0) {
         free(temporary);
@@ -1673,8 +1683,8 @@ static int copy_file_to_output(int input_fd, TcAotOutput *output,
 
 typedef struct {
     int fd;
-    char path[512];
-    char raw_directory[512];
+    char path[PATH_MAX];
+    char raw_directory[PATH_MAX];
     char *resolved;
     struct stat identity;
 } TcAotTemp;
@@ -2001,7 +2011,9 @@ static TcImplError prepare_output_resources(const TcCliOptions *options,
                 (void)fstat(fd, &outputs->resource_identity[outputs->resource_count - 1u]);
                 fd = -1;
             }
-        } else if (impl == TC_IMPL_UNAVAILABLE) {
+        } else if (impl == TC_IMPL_UNAVAILABLE || impl == TC_IMPL_IO) {
+            /* An unrelated default resource may be unreadable or absent; only
+             * the selected profile's resources must be available. */
             impl = TC_IMPL_OK;
         }
         if (fd >= 0) {
@@ -2200,7 +2212,7 @@ static int run_aot(const TcAnalysis *analysis,
                    TcAotObserveStats *observe_stats) {
     const TcIR *ir;
     char error_message[512];
-    char image_directory[512];
+    char image_directory[PATH_MAX];
     TcAotTemp assembly = {-1, {0}, {0}, NULL, {0}};
     TcAotTemp object = {-1, {0}, {0}, NULL, {0}};
     TcAotTemp image = {-1, {0}, {0}, NULL, {0}};

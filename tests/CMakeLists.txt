@@ -46,6 +46,13 @@ target_compile_options(tc_debug_fixture PRIVATE -Wall -Wextra -Werror -Wpedantic
 # executable-relative resource layout as tc-aot.
 set(TC_AOT_RESOURCE_DIR ${PROJECT_BINARY_DIR}/src/driver/resources)
 add_dependencies(tc_debug_fixture tc_aot_resources)
+add_custom_target(tc_debug_fixture_resources ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${TC_AOT_RESOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/resources
+    DEPENDS tc_aot_resources
+    COMMENT "Refreshing tc_debug_fixture resources"
+    VERBATIM)
+add_dependencies(tc_debug_fixture tc_debug_fixture_resources)
 add_custom_command(TARGET tc_debug_fixture POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${TC_AOT_RESOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/resources
