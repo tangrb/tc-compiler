@@ -508,6 +508,24 @@ def verify_dist(dist: Path, work: Path, resource_paths: list[Path], lld: Path,
                             f"{result.stderr.decode('utf-8', 'replace').strip()}")
         else:
             check_elf(output, profile, failures)
+    private = project / "private.elf"
+    real_clang = shutil.which(clang) or clang
+    private_env = dict(os.environ, LC_ALL="C", LANG="C", TZ="UTC",
+                       TMPDIR=str(project),
+                       PATH=f"{Path(real_clang).parent}:{lld.parent}:"
+                            f"{os.environ.get('PATH', '')}")
+    result = subprocess.run(
+        [str(dist / "tc-aot"), "--profile=aarch64-baremetal", "--emit=elf",
+         f"--output={private}", f"--include={project}", str(source)],
+        cwd=project, env=private_env, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, timeout=60, check=False,
+        preexec_fn=lambda: os.umask(0o077))
+    if result.returncode != 0 or not private.is_file():
+        failures.append("umask-private ELF generation failed: "
+                        f"{result.returncode} {result.stderr!r}")
+    elif (private.stat().st_mode & 0o777) != 0o700:
+        failures.append("umask-private ELF mode is "
+                        f"{private.stat().st_mode & 0o777:#o}, expected 0o700")
     try:
         calls = tool_log.read_text(encoding="utf-8").splitlines()
     except OSError as error:

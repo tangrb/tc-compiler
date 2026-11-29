@@ -977,8 +977,20 @@ FILE *tc_aot_output_stage(TcAotOutput *output, int executable) {
         free(temporary);
         return NULL;
     }
-    mode = executable ? (mode_t)((current.st_mode & 0777) | 0111)
-                      : (mode_t)(current.st_mode & 0777);
+    mode = (mode_t)(current.st_mode & 0777);
+    if (executable) {
+        /* Add execute permission where the corresponding read bit survived
+         * the creation umask; do not widen a private artifact. */
+        if ((mode & 0400) != 0) {
+            mode |= 0100;
+        }
+        if ((mode & 0040) != 0) {
+            mode |= 0010;
+        }
+        if ((mode & 0004) != 0) {
+            mode |= 0001;
+        }
+    }
     if (fchmod(fd, mode) != 0) {
         int error_number = errno;
         close(fd);
