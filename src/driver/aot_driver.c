@@ -1202,6 +1202,27 @@ TcImplError tc_aot_driver_stderr_guard(const TcAotStdio *stdio,
                                   source, include_roots, ninclude_roots);
 }
 
+TcImplError tc_aot_driver_guard_source(const TcAotStdio *stdio,
+                                       const char *source,
+                                       const char *const *include_roots,
+                                       size_t ninclude_roots) {
+    size_t descriptor;
+    if (stdio == NULL || source == NULL) {
+        return TC_IMPL_OK;
+    }
+    for (descriptor = 1u; descriptor <= 2u; descriptor++) {
+        if (stdio->descriptors[descriptor].open) {
+            TcImplError impl = check_potential_inputs(
+                &stdio->descriptors[descriptor].identity, NULL, NULL, source,
+                include_roots, ninclude_roots);
+            if (impl != TC_IMPL_OK) {
+                return impl;
+            }
+        }
+    }
+    return TC_IMPL_OK;
+}
+
 TcImplError tc_aot_driver_guard(const TcAotStdio *stdio,
                                 const TcAnalysis *analysis,
                                 TcAnalysisStatus analysis_status,

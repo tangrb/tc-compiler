@@ -325,16 +325,15 @@ static TcImplError guard_usage_output(void) {
                 NULL, (const char *const *)includes.items, includes.count,
                 0, 0);
         } else {
-            for (i = 0u; i < sources.count; i++) {
-                impl = tc_aot_driver_guard(
-                    &tc_stdio, NULL, TC_ANALYSIS_IMPL, NULL,
-                    (const char *const *)inputs.items, inputs.count,
-                    sources.items[i],
-                    (const char *const *)includes.items, includes.count,
-                    0, 0);
-                if (impl != TC_IMPL_OK) {
-                    break;
-                }
+            impl = tc_aot_driver_guard(
+                &tc_stdio, NULL, TC_ANALYSIS_IMPL, NULL,
+                (const char *const *)inputs.items, inputs.count,
+                NULL, (const char *const *)includes.items, includes.count,
+                0, 0);
+            for (i = 0u; impl == TC_IMPL_OK && i < sources.count; i++) {
+                impl = tc_aot_driver_guard_source(
+                    &tc_stdio, sources.items[i],
+                    (const char *const *)includes.items, includes.count);
             }
         }
     }

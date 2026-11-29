@@ -102,6 +102,10 @@ TcImplError tc_aot_driver_stderr_guard(const TcAotStdio *stdio,
                                        const char *source,
                                        const char *const *include_roots,
                                        size_t ninclude_roots);
+TcImplError tc_aot_driver_guard_source(const TcAotStdio *stdio,
+                                       const char *source,
+                                       const char *const *include_roots,
+                                       size_t ninclude_roots);
 TcImplError tc_aot_driver_guard(const TcAotStdio *stdio,
                                 const TcAnalysis *analysis,
                                 TcAnalysisStatus analysis_status,
