@@ -20,6 +20,9 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#ifdef __linux__
+#include <sys/auxv.h>
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -1899,6 +1902,17 @@ static TcImplError executable_path(char **out) {
         length = readlink("/proc/self/exe", path, capacity);
         if (length < 0) {
             int error = errno;
+#ifdef __linux__
+            if (error == ENOENT || error == EACCES) {
+                const char *execfn = (const char *)getauxval(AT_EXECFN);
+                char *fallback = execfn != NULL ? realpath(execfn, NULL) : NULL;
+                if (fallback != NULL) {
+                    free(path);
+                    *out = fallback;
+                    return TC_IMPL_OK;
+                }
+            }
+#endif
             free(path);
             return error == ENOMEM ? TC_IMPL_OOM : TC_IMPL_UNAVAILABLE;
         }
