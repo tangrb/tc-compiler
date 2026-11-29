@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "base/fd.h"
 #include "base/path.h"
@@ -412,6 +413,11 @@ static int run(int argc, char **argv) {
         }
         {
             TcImplError guard = guard_usage_output();
+            if (guard == TC_IMPL_IO && isatty(STDOUT_FILENO)) {
+                /* A terminal cannot alias a project input; an unrelated
+                 * unreadable test tree must not hide help/version. */
+                guard = TC_IMPL_OK;
+            }
             if (guard != TC_IMPL_OK) {
                 return tc_impl_error_exit(guard);
             }
@@ -427,6 +433,11 @@ static int run(int argc, char **argv) {
         }
         {
             TcImplError guard = guard_usage_output();
+            if (guard == TC_IMPL_IO && isatty(STDOUT_FILENO)) {
+                /* A terminal cannot alias a project input; an unrelated
+                 * unreadable test tree must not hide help/version. */
+                guard = TC_IMPL_OK;
+            }
             if (guard != TC_IMPL_OK) {
                 return tc_impl_error_exit(guard);
             }

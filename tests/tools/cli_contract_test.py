@@ -298,6 +298,16 @@ def main() -> int:
         code, terminal = run_on_pty(project_tool, ["--help"], project_cwd)
         check(code == 0 and b"usage:" in terminal,
               f"tc --help works on a pty: exit={code}; output={terminal!r}")
+        unreadable = cwd / "unreadable-project"
+        (unreadable / "tests").mkdir(parents=True)
+        (unreadable / "tests").chmod(0)
+        try:
+            code, terminal = run_on_pty(project_tool, ["--help"], unreadable)
+        finally:
+            (unreadable / "tests").chmod(0o755)
+        check(code == 0 and b"usage:" in terminal,
+              "tc --help survives an unreadable test tree on a pty: "
+              f"exit={code}; output={terminal!r}")
         code, terminal = run_on_pty(
             tools[0], [str(run_source)], project_cwd)
         check(code == 0 and b"42" in terminal,
