@@ -2070,7 +2070,9 @@ static int find_output_resource(const TcAotOutputs *outputs, const char *path) {
 }
 
 static int resource_argument(int fd, char *buffer, size_t capacity) {
-    int length = snprintf(buffer, capacity, "/dev/fd/%d", fd);
+    const char *directory =
+        access("/dev/fd", F_OK) == 0 ? "/dev/fd" : "/proc/self/fd";
+    int length = snprintf(buffer, capacity, "%s/%d", directory, fd);
     return length > 0 && (size_t)length < capacity;
 }
 

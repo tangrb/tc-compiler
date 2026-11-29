@@ -2814,13 +2814,21 @@ static void destroy_capture(TcCapture *capture) {
     capture->actual_fd = -1;
 }
 
+#define TC_TEST_STDOUT_RETAIN 32768u
+
 static int capture_stdout(TcCapture *capture, const unsigned char *bytes,
                           size_t size) {
     size_t consumed = 0u;
-    if (!write_all_fd(capture->actual_fd, bytes, size)) {
+    int retain = !capture->has_difference ||
+                 capture->actual_size <=
+                     capture->first_difference + TC_TEST_STDOUT_RETAIN;
+    if (retain && !write_all_fd(capture->actual_fd, bytes, size)) {
         return 0;
     }
     capture->actual_size += (uint64_t)size;
+    if (!retain) {
+        return 1;
+    }
     while (consumed < size && !capture->has_difference) {
         unsigned char expected[TC_TEST_IO_CHUNK];
         size_t remaining = size - consumed;
