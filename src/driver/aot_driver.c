@@ -836,6 +836,7 @@ static TcImplError resolve_output_path(const char *path, char **out) {
                 free(absolute);
                 return TC_IMPL_IO;
             }
+            free(absolute);
             *out = resolved;
             return TC_IMPL_OK;
         }
