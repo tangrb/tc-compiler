@@ -1,4 +1,5 @@
 /* TC 0.0.46 driver: static stages plus tc-vm execution. */
+#define _POSIX_C_SOURCE 200809L
 #include "driver/frontend_driver.h"
 
 #include <signal.h>
