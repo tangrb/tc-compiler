@@ -74,7 +74,8 @@ RTOS/中断/并发移交 0.0.48。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
 - 实现级退出码只由 `tc_impl_error_exit` 映射：OK→0、USAGE→2、IO/UNAVAILABLE/OOM→70、
   INTERNAL→71；源/输出 IO、能力不可用与实际 OOM 不得映射为 71。
-- 文档化实现上限：单源文件 4 MiB、单 Token 16 KiB、类型/块嵌套 256 层；
+- 文档化实现上限：单源文件 4 MiB、单 Token 16 KiB（源码与运行时输入）、
+  CT 常量镜像 64 MiB、类型/块嵌套 256 层；
   超出是 `tc_error_internal`（退出 71），不是语言诊断。AOT 还检查
   `frame_total*(D+1) <= stack_size`（VM 宿主帧不受此限），ARM32 代码窗口
   1 MiB；单函数 30000 指令有 far-branch 回归，更大规模受宿主/工具链资源影响，

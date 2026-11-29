@@ -387,7 +387,8 @@ The LEX/SYN pipeline lives under `src/frontend/`:
 
 | Area | Files | Facts |
 | --- | --- | --- |
-| Input/arena/limits | `frontend/input.h`, `input.c` | source read is an API error on failure; documented limits (4 MiB source, 16 KiB token (identifier/annotation/float), 256 nesting) are implementation errors, never language codes; arena-owned parse lifetime |
+| Input/arena/limits | `frontend/input.h`, `input.c` | source read is an API error on failure; documented limits (4 MiB source, 16 KiB token for source and runtime input
+(identifier/annotation/float), 64 MiB CT constant image, 256 nesting) are implementation errors, never language codes; arena-owned parse lifetime |
 | Exact literals | `frontend/num.h`, `num.c` | decimal -> binary32/64 with roundTiesToEven using integer arithmetic only; reports rounded-to-zero / rounded-to-infinity for `TC_CE_LITERAL_LEX_RANGE` |
 | LEX | `frontend/lex.h`, `lex.c` | UTF-8 decode, BOM/U+0000/non-ASCII rejection, `///` comments, `\` continuation, longest-match tokens, mnemonics/suffixes, annotations, DISCARD, INT/FLOAT values, token spans |
 | SYN | `frontend/parse.h`, `parse.c` | EBNF §14; flat one-op-per-line parse IR; source names and type syntax retained for SEM; `TcFieldRef`-shaped paths; named args; `switch` targets; spans and end positions; all six SYN-specific codes plus `TC_CE_SYNTAX` |
