@@ -31,7 +31,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Ubuntu 24.04's qemu 8.2 hangs before the first PL011 byte on
       # aarch64 virt baremetal ELFs (empty uart1, all CPU/serial variants);
@@ -80,7 +80,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Collect real GDB evidence
         env:
@@ -115,12 +115,12 @@ jobs:
             '
 
       - name: Attest result.json
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: build/gdb-e2e/result.json
 
       - name: Attest transcript.log
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: build/gdb-e2e/transcript.log
 
@@ -143,7 +143,7 @@ jobs:
             --g11-repo="$GITHUB_REPOSITORY"
 
       - name: Upload GDB evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gdb-e2e-evidence
           path: build/gdb-e2e/
