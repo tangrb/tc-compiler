@@ -3,6 +3,7 @@
 
 #include "frontend/ct.h"
 #include "frontend/irgen.h"
+#include "runtime/semantics.h"
 
 #include <limits.h>
 #include <math.h>
@@ -4861,6 +4862,14 @@ static uint64_t const_sign_extend(uint64_t bits, unsigned width) {
     return bits & mask;
 }
 
+static int64_t const_sign_extend_i64(uint64_t bits, unsigned width) {
+    uint64_t extended = const_sign_extend(bits, width);
+    if (extended <= (uint64_t)INT64_MAX) {
+        return (int64_t)extended;
+    }
+    return -1 - (int64_t)(UINT64_MAX - extended);
+}
+
 static float const_bits_to_f32(uint64_t bits) {
     uint32_t raw = (uint32_t)bits;
     float value;
@@ -5340,7 +5349,7 @@ static int const_int_cast_fits(const TcConstInt *source,
     }
     smask = const_mask(sw);
     if (type_is_signed_integer(source->type)) {
-        int64_t value = (int64_t)const_sign_extend(source->bits, sw);
+        int64_t value = const_sign_extend_i64(source->bits, sw);
         if (type_is_signed_integer(target)) {
             int64_t max = tw == 64
                               ? INT64_MAX
@@ -5620,8 +5629,7 @@ static int eval_to_float(const TcConstInt *source, const TcType *target,
             return 0;
         }
         if (type_is_signed_integer(source->type)) {
-            int64_t value =
-                (int64_t)const_sign_extend(source->bits, width);
+            int64_t value = const_sign_extend_i64(source->bits, width);
             *out = target_width == 32 ? const_f32_to_bits((float)value)
                                       : const_f64_to_bits((double)value);
         } else {
@@ -5907,16 +5915,16 @@ static int eval_const_instr_int(Sem *s, const TcParseInstr *instr,
         case TC_SUB:
         case TC_MUL:
             if (type_is_signed_integer(type)) {
-                int64_t sa = (int64_t)const_sign_extend(a.bits, width);
-                int64_t sb = (int64_t)const_sign_extend(b.bits, width);
+                int64_t sa = const_sign_extend_i64(a.bits, width);
+                int64_t sb = const_sign_extend_i64(b.bits, width);
                 int64_t result;
                 int overflow;
                 if (instr->op == TC_ADD) {
-                    overflow = __builtin_add_overflow(sa, sb, &result);
+                    overflow = tc_sem_i64_add_overflow(sa, sb, &result);
                 } else if (instr->op == TC_SUB) {
-                    overflow = __builtin_sub_overflow(sa, sb, &result);
+                    overflow = tc_sem_i64_sub_overflow(sa, sb, &result);
                 } else {
-                    overflow = __builtin_mul_overflow(sa, sb, &result);
+                    overflow = tc_sem_i64_mul_overflow(sa, sb, &result);
                 }
                 if (overflow || !const_signed_fits_width(result, width)) {
                     return 0;
@@ -5944,8 +5952,8 @@ static int eval_const_instr_int(Sem *s, const TcParseInstr *instr,
             }
             if (type_is_signed_integer(type)) {
                 uint64_t min_bits = (uint64_t)1u << (width - 1u);
-                sa = (int64_t)const_sign_extend(a.bits, width);
-                sb = (int64_t)const_sign_extend(b.bits, width);
+                sa = const_sign_extend_i64(a.bits, width);
+                sb = const_sign_extend_i64(b.bits, width);
                 if (sb == 0) {
                     return 0;
                 }
@@ -5967,7 +5975,7 @@ static int eval_const_instr_int(Sem *s, const TcParseInstr *instr,
         case TC_SHR: {
             uint64_t count = b.bits;
             if (type_is_signed_integer(type)) {
-                sb = (int64_t)const_sign_extend(b.bits, width);
+                sb = const_sign_extend_i64(b.bits, width);
                 if (sb < 0) {
                     return 0;
                 }
@@ -5982,12 +5990,16 @@ static int eval_const_instr_int(Sem *s, const TcParseInstr *instr,
             }
             if (instr->op == TC_SHL) {
                 if (type_is_signed_integer(type)) {
-                    sa = (int64_t)const_sign_extend(a.bits, width);
-                    int64_t smax =
-                        (int64_t)(((uint64_t)1u << (width - 1u)) - 1u);
-                    int64_t smin =
-                        (int64_t)(UINT64_MAX << (width - 1u));
-                    if (sa > (smax >> count) || sa < (smin >> count)) {
+                    uint64_t magnitude;
+                    uint64_t limit = UINT64_C(1) << (width - 1u);
+                    sa = const_sign_extend_i64(a.bits, width);
+                    magnitude = sa < 0 ? (UINT64_C(0) - (uint64_t)sa)
+                                       : (uint64_t)sa;
+                    if (count != 0 && magnitude > (limit >> count)) {
+                        return 0;
+                    }
+                    if (sa >= 0 && count != 0 &&
+                        magnitude > ((limit - 1u) >> count)) {
                         return 0;
                     }
                 } else {
@@ -5998,8 +6010,13 @@ static int eval_const_instr_int(Sem *s, const TcParseInstr *instr,
                 }
                 out->bits = (a.bits << count) & mask;
             } else if (type_is_signed_integer(type)) {
-                sa = (int64_t)const_sign_extend(a.bits, width);
-                out->bits = (uint64_t)(sa >> count) & mask;
+                uint64_t ua = a.bits & mask;
+                uint64_t result = ua >> count;
+                if (count != 0 &&
+                    (ua & (UINT64_C(1) << (width - 1u))) != 0) {
+                    result |= mask ^ (mask >> count);
+                }
+                out->bits = result & mask;
             } else {
                 out->bits = (a.bits >> count) & mask;
             }
@@ -6076,7 +6093,7 @@ static int eval_const_instr_int(Sem *s, const TcParseInstr *instr,
             if (instr->op == TC_NEG) {
                 out->bits = (0u - a.bits) & mask;
             } else {
-                sa = (int64_t)const_sign_extend(a.bits, width);
+                sa = const_sign_extend_i64(a.bits, width);
                 out->bits = (sa < 0 ? (0u - a.bits) : a.bits) & mask;
             }
         }
@@ -6138,8 +6155,8 @@ static int eval_const_instr_int(Sem *s, const TcParseInstr *instr,
                 return 0;
             }
             if (type_is_signed_integer(type)) {
-                int64_t sa = (int64_t)const_sign_extend(a.bits, width);
-                int64_t sb = (int64_t)const_sign_extend(rhs.bits, width);
+                int64_t sa = const_sign_extend_i64(a.bits, width);
+                int64_t sb = const_sign_extend_i64(rhs.bits, width);
                 switch (instr->op) {
                 case TC_EQ: result = sa == sb; break;
                 case TC_NE: result = sa != sb; break;
@@ -6571,10 +6588,8 @@ static void check_param_annotations(Sem *s, const TcParseParam *param,
                 lo_value.bits &= mask;
                 hi_value.bits &= mask;
                 if (type_is_signed_integer(param_type)) {
-                    int64_t l = (int64_t)const_sign_extend(lo_value.bits,
-                                                           width);
-                    int64_t h = (int64_t)const_sign_extend(hi_value.bits,
-                                                           width);
+                    int64_t l = const_sign_extend_i64(lo_value.bits, width);
+                    int64_t h = const_sign_extend_i64(hi_value.bits, width);
                     bad_order = l > h;
                 } else {
                     bad_order = lo_value.bits > hi_value.bits;

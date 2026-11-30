@@ -52,9 +52,16 @@ int64_t __divdi3(int64_t dividend, int64_t divisor) {
     uint64_t quotient =
         udivmod64(magnitude_dividend, magnitude_divisor, &remainder);
     if (dividend_negative != divisor_negative) {
-        return (int64_t)((uint64_t)0 - quotient);
+        uint64_t bits = (uint64_t)0 - quotient;
+        if (bits <= (uint64_t)INT64_MAX) {
+            return (int64_t)bits;
+        }
+        return -1 - (int64_t)(UINT64_MAX - bits);
     }
-    return (int64_t)quotient;
+    if (quotient <= (uint64_t)INT64_MAX) {
+        return (int64_t)quotient;
+    }
+    return INT64_MIN;
 }
 
 int64_t __moddi3(int64_t dividend, int64_t divisor) {
@@ -71,5 +78,8 @@ int64_t __moddi3(int64_t dividend, int64_t divisor) {
     if (dividend_negative) {
         remainder = (uint64_t)0 - remainder;
     }
-    return (int64_t)remainder;
+    if (remainder <= (uint64_t)INT64_MAX) {
+        return (int64_t)remainder;
+    }
+    return -1 - (int64_t)(UINT64_MAX - remainder);
 }

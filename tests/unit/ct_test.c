@@ -423,6 +423,24 @@ static const CtVector VECTORS[] = {
      "end\n",
      NULL, "P", "make P, a: 1, b: 2, c: 3", 64, CT_OK, 0,
      "0102000000000000000300"},
+    /* Portable signed shift boundaries. */
+    {"TC-CT-UNIT-0149", NULL, NULL, "int64", "shr int64, -1, 63", 64,
+     CT_OK, 0xffffffffffffffffull, NULL},
+    {"TC-CT-UNIT-0150", NULL, NULL, "int64",
+     "shr int64, -9223372036854775808, 63", 64, CT_OK,
+     0xffffffffffffffffull, NULL},
+    {"TC-CT-UNIT-0151", NULL, NULL, "int64",
+     "shl int64, -4611686018427387904, 1", 64, CT_OK,
+     0x8000000000000000ull, NULL},
+    {"TC-CT-UNIT-0152", NULL, NULL, "int64",
+     "shl int64, -4611686018427387905, 1", 64, TC_CE_CONST_OVERFLOW, 0,
+     NULL},
+    {"TC-CT-UNIT-0153", NULL, NULL, "int64",
+     "shl int64, 4611686018427387903, 1", 64, CT_OK,
+     0x7ffffffffffffffeull, NULL},
+    {"TC-CT-UNIT-0154", NULL, NULL, "int64",
+     "shl int64, 4611686018427387904, 1", 64, TC_CE_CONST_OVERFLOW, 0,
+     NULL},
 };
 
 static int write_text_file(const char *path, const char *text) {

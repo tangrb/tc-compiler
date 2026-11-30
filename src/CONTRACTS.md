@@ -88,13 +88,24 @@ contract check.
 - The host tools require a POSIX 2008 environment. Feature-test macros are local
   to the translation units that need them: use `_POSIX_C_SOURCE=200809L` for
   POSIX interfaces (including `mkdtemp`), `_DARWIN_C_SOURCE` for macOS
-  interfaces, and `_GNU_SOURCE` on Linux for AOT `mkstemps` and the
-  `getauxval(AT_EXECFN)` fallback. Linux `/proc`, macOS
-  `F_GETPATH`/`_NSGetExecutablePath`, and `flock` are platform-specific
-  interfaces, not portable C or POSIX promises.
-- The allowed compiler extensions are Clang overflow and count-leading-zero
-  builtins, `__attribute__((format/noreturn/aligned))`, and register-constrained
-  inline assembly in the AArch64, ARM32 and RISC-V 32 platform seams.
+  interfaces, and `_GNU_SOURCE` on Linux only for the `getauxval(AT_EXECFN)`
+  fallback. Linux `/proc`, macOS `F_GETPATH`/`_NSGetExecutablePath`, `/dev/fd`,
+  macOS `st_gen`, and `flock` are platform-specific interfaces, not portable C
+  or POSIX promises. `flock` is retained for the GDB journal because POSIX
+  record locks are process-associated and do not provide the required
+  open-file-description exclusion between descriptors in one process.
+- AOT temporary files use POSIX `mkstemp`, `linkat` and `unlink`; the hard link
+  preserves the `.s`/`.o` suffix and fails rather than replacing an existing
+  pathname. GDB journal publication uses the same no-replace `linkat` commit.
+  `mkstemps`, `renameatx_np` and `MSG_NOSIGNAL` are not used; the GDB entry point
+  ignores `SIGPIPE` before serving clients.
+- The allowed compiler extensions are `__attribute__((format(printf, ...)))`
+  and register-constrained inline assembly in the AArch64, ARM32 and RISC-V 32
+  platform seams. Overflow checks, count-leading-zero operations, signed shifts
+  and VM address arithmetic use portable C11 integer operations; signed
+  bit-pattern conversions avoid out-of-range implementation-defined casts. Wide
+  floating-point comparisons use `TcWide`. `_Noreturn` and `_Alignas` replace
+  the corresponding compiler attributes.
 - TC source syntax, semantics and diagnostics are defined by
   `docs/TC语言及编译器标准-0.0.46.md`; the language and contract versions remain
   0.0.46/1.

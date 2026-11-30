@@ -1,10 +1,11 @@
 /* TC 0.0.46 exact wide-integer helpers for the semantic core.
  *
  * The deterministic floating-point core compares exact products and shifted
- * mantissas that need up to 128 bits.  `__int128` is not available on every
- * target (32-bit ARM, for example), so the core uses this dependency-free
- * two-limb type on every build.  The operations are exact: `shl_checked` and
- * `add_checked` report overflow past 128 bits instead of wrapping.
+ * mantissas that need up to 128 bits.  A native 128-bit integer extension is not
+ * available on every target (32-bit ARM, for example), so the core uses this
+ * dependency-free two-limb type on every build.  The operations are exact:
+ * `shl_checked` and `add_checked` report overflow past 128 bits instead of
+ * wrapping.
  */
 #ifndef TC_RUNTIME_WIDE_H
 #define TC_RUNTIME_WIDE_H

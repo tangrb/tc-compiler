@@ -195,7 +195,7 @@ void tc_rt_platform_record(const char *bytes, size_t size) {
     }
 }
 
-__attribute__((noreturn)) void tc_rt_platform_exit(uint32_t status) {
+_Noreturn void tc_rt_platform_exit(uint32_t status) {
     if (status == 0) {
         *TC_TEST_BASE = 0x00005555u;
     } else {

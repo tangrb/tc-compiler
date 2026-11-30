@@ -54,12 +54,18 @@ static int64_t sign_extend(uint64_t bits, unsigned width) {
         return 0;
     }
     if (width >= 64u) {
-        return (int64_t)bits;
+        if (bits <= (uint64_t)INT64_MAX) {
+            return (int64_t)bits;
+        }
+        return -1 - (int64_t)(UINT64_MAX - bits);
     }
     mask = low_mask(width);
     sign = UINT64_C(1) << (width - 1u);
     bits &= mask;
-    return (int64_t)((bits ^ sign) - sign);
+    if ((bits & sign) != 0) {
+        return -1 - (int64_t)(mask - bits);
+    }
+    return (int64_t)bits;
 }
 
 static int signed_fits(int64_t value, unsigned width) {
@@ -88,6 +94,40 @@ static int is_integer_type(const TcType *type) {
 /* Integer operations.                                                       */
 /* ------------------------------------------------------------------------- */
 
+int tc_sem_i64_add_overflow(int64_t a, int64_t b, int64_t *out) {
+    if ((b > 0 && a > INT64_MAX - b) ||
+        (b < 0 && a < INT64_MIN - b)) {
+        return 1;
+    }
+    *out = a + b;
+    return 0;
+}
+
+int tc_sem_i64_sub_overflow(int64_t a, int64_t b, int64_t *out) {
+    if ((b < 0 && a > INT64_MAX + b) ||
+        (b > 0 && a < INT64_MIN + b)) {
+        return 1;
+    }
+    *out = a - b;
+    return 0;
+}
+
+int tc_sem_i64_mul_overflow(int64_t a, int64_t b, int64_t *out) {
+    if (a > 0) {
+        if ((b > 0 && a > INT64_MAX / b) ||
+            (b < 0 && b < INT64_MIN / a)) {
+            return 1;
+        }
+    } else if (a < 0) {
+        if ((b > 0 && a < INT64_MIN / b) ||
+            (b < 0 && a < INT64_MAX / b)) {
+            return 1;
+        }
+    }
+    *out = a * b;
+    return 0;
+}
+
 static int integer_binop(unsigned W, const TcType *type, TcOpcode op,
                          TcOpMode mode, uint64_t a, uint64_t b, uint64_t *out,
                          TcErrorKind *trap) {
@@ -108,11 +148,11 @@ static int integer_binop(unsigned W, const TcType *type, TcOpcode op,
             int64_t result = 0;
             int overflow;
             if (op == TC_ADD) {
-                overflow = __builtin_add_overflow(sa, sb, &result);
+                overflow = tc_sem_i64_add_overflow(sa, sb, &result);
             } else if (op == TC_SUB) {
-                overflow = __builtin_sub_overflow(sa, sb, &result);
+                overflow = tc_sem_i64_sub_overflow(sa, sb, &result);
             } else {
-                overflow = __builtin_mul_overflow(sa, sb, &result);
+                overflow = tc_sem_i64_mul_overflow(sa, sb, &result);
             }
             if (overflow || !signed_fits(result, width)) {
                 *trap = TC_EK_INTEGER_OVERFLOW;
@@ -462,11 +502,57 @@ uint64_t tc_sem_inf_bits(unsigned width, int negative) {
 }
 
 static int tc_bit_length64(uint64_t value) {
-    return value == 0 ? 0 : 64 - __builtin_clzll(value);
+    int length = 0;
+    if (value >= (UINT64_C(1) << 32)) {
+        length += 32;
+        value >>= 32;
+    }
+    if (value >= (UINT64_C(1) << 16)) {
+        length += 16;
+        value >>= 16;
+    }
+    if (value >= (UINT64_C(1) << 8)) {
+        length += 8;
+        value >>= 8;
+    }
+    if (value >= (UINT64_C(1) << 4)) {
+        length += 4;
+        value >>= 4;
+    }
+    if (value >= (UINT64_C(1) << 2)) {
+        length += 2;
+        value >>= 2;
+    }
+    if (value >= (UINT64_C(1) << 1)) {
+        length += 1;
+        value >>= 1;
+    }
+    return length + (int)(value != 0);
 }
 
 static int tc_bit_length32(uint32_t value) {
-    return value == 0 ? 0 : 32 - __builtin_clz(value);
+    int length = 0;
+    if (value >= (UINT32_C(1) << 16)) {
+        length += 16;
+        value >>= 16;
+    }
+    if (value >= (UINT32_C(1) << 8)) {
+        length += 8;
+        value >>= 8;
+    }
+    if (value >= (UINT32_C(1) << 4)) {
+        length += 4;
+        value >>= 4;
+    }
+    if (value >= (UINT32_C(1) << 2)) {
+        length += 2;
+        value >>= 2;
+    }
+    if (value >= (UINT32_C(1) << 1)) {
+        length += 1;
+        value >>= 1;
+    }
+    return length + (int)(value != 0);
 }
 
 /* Exact floating-point remainder of finite operands (standard §6.3.3: the

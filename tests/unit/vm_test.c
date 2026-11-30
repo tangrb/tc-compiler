@@ -307,7 +307,37 @@ static void test_integer_semantics(TcTypeTable *types) {
     const TcType *u64 = tc_type_scalar(types, TC_TY_U64);
     const TcType *isize = tc_type_scalar(types, TC_TY_ISIZE);
     uint64_t out = 0;
+    int64_t signed_out = 0;
     TcErrorKind trap = (TcErrorKind)0;
+
+    CHECK(!tc_sem_i64_add_overflow(INT64_MAX, 0, &signed_out));
+    CHECK_EQ_INT(signed_out, INT64_MAX);
+    CHECK(!tc_sem_i64_add_overflow(INT64_MIN, 0, &signed_out));
+    CHECK_EQ_INT(signed_out, INT64_MIN);
+    CHECK(tc_sem_i64_add_overflow(INT64_MAX, 1, &signed_out));
+    CHECK(tc_sem_i64_add_overflow(INT64_MIN, -1, &signed_out));
+    CHECK(!tc_sem_i64_sub_overflow(INT64_MIN, INT64_MIN, &signed_out));
+    CHECK_EQ_INT(signed_out, 0);
+    CHECK(!tc_sem_i64_sub_overflow(INT64_MAX, 0, &signed_out));
+    CHECK_EQ_INT(signed_out, INT64_MAX);
+    CHECK(!tc_sem_i64_sub_overflow(INT64_MIN, -1, &signed_out));
+    CHECK_EQ_INT(signed_out, INT64_MIN + 1);
+    CHECK(tc_sem_i64_sub_overflow(INT64_MAX, -1, &signed_out));
+    CHECK(tc_sem_i64_sub_overflow(0, INT64_MIN, &signed_out));
+    CHECK(tc_sem_i64_sub_overflow(INT64_MIN, 1, &signed_out));
+    CHECK(!tc_sem_i64_mul_overflow(INT64_MIN, 1, &signed_out));
+    CHECK_EQ_INT(signed_out, INT64_MIN);
+    CHECK(!tc_sem_i64_mul_overflow(INT64_MIN, 0, &signed_out));
+    CHECK_EQ_INT(signed_out, 0);
+    CHECK(!tc_sem_i64_mul_overflow(INT64_MAX, -1, &signed_out));
+    CHECK_EQ_INT(signed_out, -INT64_MAX);
+    CHECK(!tc_sem_i64_mul_overflow(-INT64_C(3037000499),
+                                   INT64_C(3037000499), &signed_out));
+    CHECK_EQ_INT(signed_out, -INT64_C(9223372030926249001));
+    CHECK(tc_sem_i64_mul_overflow(INT64_MIN, -1, &signed_out));
+    CHECK(tc_sem_i64_mul_overflow(INT64_MAX, 2, &signed_out));
+    CHECK(tc_sem_i64_mul_overflow(-INT64_C(3037000500),
+                                 INT64_C(3037000500), &signed_out));
 
     /* Strict signed overflow (standard §6.3). */
     CHECK(!tc_sem_int_binop(64, i8, TC_ADD, TC_STRICT, 127, 1, &out, &trap));
@@ -321,6 +351,18 @@ static void test_integer_semantics(TcTypeTable *types) {
     CHECK_EQ_INT(trap, TC_EK_INTEGER_OVERFLOW);
     CHECK(!tc_sem_int_unop(64, i8, TC_ABS, TC_STRICT, 0x80, &out, &trap));
     CHECK_EQ_INT(trap, TC_EK_INTEGER_OVERFLOW);
+    CHECK(!tc_sem_int_binop(64, i64, TC_ADD, TC_STRICT, INT64_MAX, 1, &out,
+                            &trap));
+    CHECK_EQ_INT(trap, TC_EK_INTEGER_OVERFLOW);
+    CHECK(!tc_sem_int_binop(64, i64, TC_SUB, TC_STRICT, INT64_MIN, 1, &out,
+                            &trap));
+    CHECK_EQ_INT(trap, TC_EK_INTEGER_OVERFLOW);
+    CHECK(!tc_sem_int_binop(64, i64, TC_MUL, TC_STRICT, INT64_MIN,
+                            UINT64_MAX, &out, &trap));
+    CHECK_EQ_INT(trap, TC_EK_INTEGER_OVERFLOW);
+    CHECK(tc_sem_int_binop(64, i64, TC_MUL, TC_STRICT, INT64_MAX,
+                           UINT64_MAX, &out, &trap));
+    CHECK_EQ_INT(out, UINT64_C(0x8000000000000001));
 
     /* .wrap modulo 2^n and unsigned fixed modulo. */
     CHECK(tc_sem_int_binop(64, i8, TC_ADD, TC_WRAP, 127, 1, &out, &trap));
@@ -1060,6 +1102,7 @@ static void test_program_access_boundaries(Harness *h, TcTypeTable *types) {
     char source[768];
     uint64_t out = 0;
     uint64_t base;
+    unsigned region;
 
     memset(&vm, 0, sizeof(vm));
     memset(&result, 0, sizeof(result));
@@ -1083,6 +1126,53 @@ static void test_program_access_boundaries(Harness *h, TcTypeTable *types) {
     CHECK_EQ_INT(out, 0x1004u);
     CHECK(tc_vm_ptr_arith(&vm, 0x1004u, 1u, i32, 0, &out));
     CHECK_EQ_INT(out, 0x1000u);
+
+    CHECK(tc_vm_ptrdiff(&vm, INT64_MAX, 0, &out));
+    CHECK_EQ_INT(out, INT64_MAX);
+    CHECK(tc_vm_ptrdiff(&vm, 0, UINT64_C(1) << 63, &out));
+    CHECK_EQ_INT(out, UINT64_C(1) << 63);
+    CHECK(tc_vm_ptrdiff(&vm, 0, INT64_MAX, &out));
+    CHECK_EQ_INT(out, UINT64_C(0) - INT64_MAX);
+    CHECK(!tc_vm_ptrdiff(&vm, UINT64_C(1) << 63, 0, &out));
+    CHECK_EQ_INT(result.kind, TC_EK_PTRDIFF_OVERFLOW);
+    result.trapped = 0;
+    CHECK(!tc_vm_ptrdiff(&vm, 0, (UINT64_C(1) << 63) + 1u, &out));
+    CHECK_EQ_INT(result.kind, TC_EK_PTRDIFF_OVERFLOW);
+    result.trapped = 0;
+    CHECK(!tc_vm_ptrdiff(&vm, UINT64_MAX, 0, &out));
+    CHECK_EQ_INT(result.kind, TC_EK_PTRDIFF_OVERFLOW);
+    result.trapped = 0;
+    vm.W = 32;
+    vm.addr_mask = UINT32_MAX;
+    CHECK(tc_vm_ptrdiff(&vm, INT32_MAX, 0, &out));
+    CHECK_EQ_INT(out, INT32_MAX);
+    CHECK(tc_vm_ptrdiff(&vm, 0, UINT64_C(1) << 31, &out));
+    CHECK_EQ_INT(out, UINT64_C(1) << 31);
+    CHECK(!tc_vm_ptrdiff(&vm, UINT64_C(1) << 31, 0, &out));
+    CHECK_EQ_INT(result.kind, TC_EK_PTRDIFF_OVERFLOW);
+    result.trapped = 0;
+    CHECK(!tc_vm_ptrdiff(&vm, UINT64_C(1) << 32, 0, &out));
+    CHECK_EQ_INT(result.kind, TC_EK_PTRDIFF_OVERFLOW);
+    result.trapped = 0;
+    object.start = UINT32_MAX - 3u;
+    object.size = 4u;
+    for (region = 0; region < TC_REG_COUNT; region++) {
+        profile.region[region].size = 0u;
+    }
+    CHECK(tc_vm_ptr_arith(&vm, UINT64_C(1) << 32, 1u, i32, 0, &out));
+    CHECK_EQ_INT(out, UINT32_MAX - 3u);
+    CHECK(!tc_vm_ptr_arith(&vm, UINT64_C(1) << 32, 0u, i32, 1, &out));
+    CHECK_EQ_INT(result.kind, TC_EK_ADDR_UNAVAILABLE);
+    result.trapped = 0;
+    object.start = 0x1000u;
+    object.size = 4u;
+    vm.W = 64;
+    vm.addr_mask = UINT64_MAX;
+    CHECK(!tc_vm_ptr_arith(&vm, 0x1000u, UINT64_C(1) << 62, i32, 1, &out));
+    CHECK_EQ_INT(result.kind, TC_EK_ADDR_UNAVAILABLE);
+    result.trapped = 0;
+    CHECK(!tc_vm_memmove(&vm, 0x1000u, 0x1000u, UINT64_MAX, i32));
+    CHECK_EQ_INT(result.kind, TC_EK_ADDR_UNAVAILABLE);
 
     harness_cleanup(h);
     CHECK(harness_init(h, 64, TC_DEV_REJECT, 0, 0));

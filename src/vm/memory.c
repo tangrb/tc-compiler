@@ -1032,7 +1032,6 @@ int tc_vm_store_value(TcVm *vm, uint64_t address, const TcType *type,
 int tc_vm_memmove(TcVm *vm, uint64_t dst, uint64_t src, uint64_t count,
                   const TcType *type) {
     uint64_t size;
-    unsigned __int128 bytes128;
     uint64_t bytes;
     uint8_t *dst_host = NULL;
     uint8_t *src_host = NULL;
@@ -1046,11 +1045,10 @@ int tc_vm_memmove(TcVm *vm, uint64_t dst, uint64_t src, uint64_t count,
     if (!ok || size == 0) {
         return tc_vm_impl(vm, TC_IMPL_INTERNAL);
     }
-    bytes128 = (unsigned __int128)count * size;
-    if (bytes128 > (unsigned __int128)vm->addr_mask) {
+    if (count > vm->addr_mask / size) {
         return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
     }
-    bytes = (uint64_t)bytes128;
+    bytes = count * size;
     if (bytes == 0) {
         int dst_past = 0;
         int src_past = 0;
@@ -1124,8 +1122,8 @@ int tc_vm_ptr_arith(TcVm *vm, uint64_t ptr, uint64_t count,
                     const TcType *element, int add, uint64_t *out) {
     TcRegionKind region;
     uint64_t size;
-    unsigned __int128 delta;
-    __int128 result;
+    uint64_t delta;
+    uint64_t result;
     int ok = 0;
 
     if (ptr == 0) {
@@ -1135,13 +1133,23 @@ int tc_vm_ptr_arith(TcVm *vm, uint64_t ptr, uint64_t count,
     if (!ok || size == 0) {
         return tc_vm_impl(vm, TC_IMPL_INTERNAL);
     }
-    delta = (unsigned __int128)count * size;
-    if (delta > (unsigned __int128)INT64_MAX) {
+    if (count > (uint64_t)INT64_MAX / size) {
         return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
     }
-    result = (__int128)ptr + (add ? (__int128)delta : -(__int128)delta);
-    if (result < 0 || (unsigned __int128)result > (unsigned __int128)vm->addr_mask) {
-        return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
+    delta = count * size;
+    if (add) {
+        if (ptr > vm->addr_mask || delta > vm->addr_mask - ptr) {
+            return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
+        }
+        result = ptr + delta;
+    } else {
+        if (delta > ptr) {
+            return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
+        }
+        result = ptr - delta;
+        if (result > vm->addr_mask) {
+            return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
+        }
     }
     if (!region_of_address(vm, ptr, &region)) {
         if (ptr_arith_in_bounds(vm, ptr, (uint64_t)result, count, add)) {
@@ -1195,13 +1203,22 @@ int tc_vm_ptr_arith(TcVm *vm, uint64_t ptr, uint64_t count,
 }
 
 int tc_vm_ptrdiff(TcVm *vm, uint64_t a, uint64_t b, uint64_t *out) {
-    __int128 diff = (__int128)a - (__int128)b;
-    __int128 min = -((__int128)1 << (vm->W - 1u));
-    __int128 max = ((__int128)1 << (vm->W - 1u)) - 1;
-    if (diff < min || diff > max) {
-        return tc_vm_trap(vm, NULL, TC_EK_PTRDIFF_OVERFLOW);
+    uint64_t magnitude;
+    uint64_t min_magnitude = UINT64_C(1) << (vm->W - 1u);
+    uint64_t max_magnitude = min_magnitude - 1u;
+    if (a >= b) {
+        magnitude = a - b;
+        if (magnitude > max_magnitude) {
+            return tc_vm_trap(vm, NULL, TC_EK_PTRDIFF_OVERFLOW);
+        }
+        *out = magnitude & vm->addr_mask;
+    } else {
+        magnitude = b - a;
+        if (magnitude > min_magnitude) {
+            return tc_vm_trap(vm, NULL, TC_EK_PTRDIFF_OVERFLOW);
+        }
+        *out = (UINT64_C(0) - magnitude) & vm->addr_mask;
     }
-    *out = (uint64_t)diff & vm->addr_mask;
     return 1;
 }
 

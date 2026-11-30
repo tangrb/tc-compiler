@@ -69,19 +69,12 @@ static int open_readonly(int fd, const char *name) {
 /* A successful link is the no-replace commit point on systems without an
  * atomic exclusive rename.  Its source is a private regular file. */
 static int commit_new(int directory_fd, const char *temporary,
-                      const char *final_name, int record_commit) {
-#ifdef __APPLE__
-    (void)record_commit;
-    return renameatx_np(directory_fd, temporary, directory_fd, final_name,
-                        RENAME_EXCL) == 0;
-#else
-    (void)record_commit;
+                      const char *final_name) {
     if (linkat(directory_fd, temporary, directory_fd, final_name, 0) != 0) {
         return 0;
     }
     (void)unlinkat(directory_fd, temporary, 0);
     return 1;
-#endif
 }
 
 static int write_all(int fd, const uint8_t *bytes, size_t size) {
@@ -522,7 +515,7 @@ static TcImplError create_high_water(int directory_fd, uint64_t high_water,
     }
     if (error == TC_IMPL_OK) {
         int committed = exclusive ? commit_new(directory_fd, temporary,
-                                               JOURNAL_NEXT, 0)
+                                               JOURNAL_NEXT)
                                   : renameat(directory_fd, temporary,
                                              directory_fd, JOURNAL_NEXT) == 0;
         if (!committed) {
@@ -585,7 +578,7 @@ static TcImplError run_probe(int directory_fd) {
         error = journal_error(errno);
     }
     if (error == TC_IMPL_OK &&
-        !commit_new(directory_fd, temporary, final_name, 0)) {
+        !commit_new(directory_fd, temporary, final_name)) {
         error = journal_error(errno);
     }
     if (error == TC_IMPL_OK) {
@@ -742,7 +735,7 @@ int tc_gdb_journal_write(TcGdbJournal *journal, const uint8_t *bytes, size_t siz
         (void)remove_identity(journal->directory_fd, temporary, &identity);
         return -1;
     }
-    if (!commit_new(journal->directory_fd, temporary, final_name, 1)) {
+    if (!commit_new(journal->directory_fd, temporary, final_name)) {
         journal->failed = 1;
         (void)remove_identity(journal->directory_fd, temporary, &identity);
         return -1;

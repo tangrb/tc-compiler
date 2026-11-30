@@ -52,7 +52,14 @@ int64_t tc_arm32_ldivmod64(int64_t dividend, int64_t divisor,
     }
     *remainder = magnitude_remainder;
     if (dividend_negative != divisor_negative) {
-        return (int64_t)((uint64_t)0 - magnitude_quotient);
+        uint64_t bits = (uint64_t)0 - magnitude_quotient;
+        if (bits <= (uint64_t)INT64_MAX) {
+            return (int64_t)bits;
+        }
+        return -1 - (int64_t)(UINT64_MAX - bits);
     }
-    return (int64_t)magnitude_quotient;
+    if (magnitude_quotient <= (uint64_t)INT64_MAX) {
+        return (int64_t)magnitude_quotient;
+    }
+    return INT64_MIN;
 }

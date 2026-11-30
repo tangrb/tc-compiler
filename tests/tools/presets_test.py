@@ -92,22 +92,40 @@ def main() -> int:
 
     gnu_sources = []
     default_sources = []
+    forbidden_sources = []
+    non_format_attributes = []
     macro_pattern = re.compile(r"^\s*#\s*define\s+(_GNU_SOURCE|_DEFAULT_SOURCE)\b",
                                re.MULTILINE)
+    forbidden_pattern = re.compile(
+        r"\b(?:__builtin_(?:add|sub|mul)_overflow|__builtin_clz(?:ll)?|"
+        r"__int128|mkstemps|renameatx_np|MSG_NOSIGNAL)\b|"
+        r"__attribute__\s*\(\(\s*(?:noreturn|aligned)\b"
+    )
+    attribute_pattern = re.compile(r"__attribute__\s*\(\(\s*([a-z_]+)")
     for directory in (ROOT / "src", ROOT / "tests"):
         for source in sorted(directory.rglob("*")):
             if source.suffix not in {".c", ".h"}:
                 continue
-            macros = macro_pattern.findall(source.read_text(encoding="utf-8"))
+            text = source.read_text(encoding="utf-8")
+            macros = macro_pattern.findall(text)
             relative = source.relative_to(ROOT).as_posix()
             if "_GNU_SOURCE" in macros:
                 gnu_sources.append(relative)
             if "_DEFAULT_SOURCE" in macros:
                 default_sources.append(relative)
+            if forbidden_pattern.search(text):
+                forbidden_sources.append(relative)
+            for attribute in attribute_pattern.findall(text):
+                if attribute != "format":
+                    non_format_attributes.append(f"{relative}: {attribute}")
     check(gnu_sources == ["src/driver/aot_driver.c"],
-          "GNU feature exposure is limited to AOT temporary names and the Linux executable-path fallback")
+          "GNU feature exposure is limited to the Linux executable-path fallback")
     check(default_sources == [],
           "translation units do not enable the broad glibc default feature set")
+    check(forbidden_sources == [],
+          f"portable C11/POSIX replacements are not bypassed: {forbidden_sources}")
+    check(non_format_attributes == [],
+          f"compiler attributes are limited to format checking: {non_format_attributes}")
 
     result = subprocess.run(
         ["ctest", "--test-dir", str(build_dir), "--show-only=json-v1"],

@@ -51,6 +51,11 @@ typedef TcTestResolveStatus TcResolveStatus;
 #define TC_RESOLVE_OOM TC_TEST_RESOLVE_OOM
 
 typedef struct {
+    int64_t value;
+    int64_t nanoseconds;
+} TcFileGeneration;
+
+typedef struct {
     char *name;
     char *logical;
     char *canonical;
@@ -59,7 +64,7 @@ typedef struct {
     struct stat main_stat;
     uint64_t main_size;
     uint64_t main_hash;
-    int64_t main_generation;
+    TcFileGeneration main_generation;
     int mode;
     int sidecar_state[4];
     struct stat sidecar_stat[4];
@@ -105,7 +110,7 @@ typedef struct {
     int fd;
     uint64_t size;
     uint64_t hash;
-    int64_t generation;
+    TcFileGeneration generation;
     struct stat stat;
 } TcSnapshot;
 
@@ -246,13 +251,20 @@ static int hash_fd(int fd, uint64_t limit, uint64_t *hash_out,
     return 1;
 }
 
-static int64_t file_generation(const struct stat *st) {
+static TcFileGeneration file_generation(const struct stat *st) {
+    TcFileGeneration generation;
 #ifdef __APPLE__
-    return (int64_t)st->st_gen;
+    generation.value = (int64_t)st->st_gen;
+    generation.nanoseconds = 0;
 #else
-    return (int64_t)st->st_mtim.tv_sec * INT64_C(1000000000) +
-           (int64_t)st->st_mtim.tv_nsec;
+    generation.value = (int64_t)st->st_mtim.tv_sec;
+    generation.nanoseconds = (int64_t)st->st_mtim.tv_nsec;
 #endif
+    return generation;
+}
+
+static int same_file_generation(TcFileGeneration a, TcFileGeneration b) {
+    return a.value == b.value && a.nanoseconds == b.nanoseconds;
 }
 
 static int stat_changed(const struct stat *before, const struct stat *after,
@@ -261,7 +273,7 @@ static int stat_changed(const struct stat *before, const struct stat *after,
         return 1;
     }
     return check_generation &&
-           file_generation(before) != file_generation(after);
+           !same_file_generation(file_generation(before), file_generation(after));
 }
 
 static char *fd_path(int fd, struct stat *expected) {
@@ -2744,7 +2756,8 @@ static int reopen_test(TcTestRunner *runner, const TcTestCase *test,
                                "cannot fingerprint reopened main.tc");
         }
         if (size != test->main_size || hash != test->main_hash ||
-            file_generation(&main_stat) != test->main_generation) {
+            !same_file_generation(file_generation(&main_stat),
+                                  test->main_generation)) {
             (void)close(*main_fd);
             *main_fd = -1;
             (void)close(*test_dir_fd);
@@ -3180,7 +3193,7 @@ static int execute_test(TcTestRunner *runner, TcTestCase *test,
     }
     if (main_snapshot.size != test->main_size ||
         main_snapshot.hash != test->main_hash ||
-        main_snapshot.generation != test->main_generation) {
+        !same_file_generation(main_snapshot.generation, test->main_generation)) {
         runner_fail(runner, TC_IMPL_INTERNAL, "main.tc snapshot changed");
         goto cleanup;
     }

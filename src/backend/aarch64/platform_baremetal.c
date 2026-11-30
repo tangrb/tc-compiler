@@ -197,7 +197,7 @@ void tc_rt_platform_record(const char *bytes, size_t size) {
     }
 }
 
-__attribute__((noreturn)) void tc_rt_platform_exit(uint32_t status) {
+_Noreturn void tc_rt_platform_exit(uint32_t status) {
     register unsigned long x0 __asm__("x0") = (unsigned long)TC_PSCI_SYSTEM_OFF;
     (void)status;
     __asm__ volatile("hvc #0" : "+r"(x0) : : "memory");

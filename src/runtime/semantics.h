@@ -28,6 +28,10 @@ unsigned tc_sem_type_width(const TcType *type, unsigned W);
 /* Result width mask (low `width` bits). */
 uint64_t tc_sem_mask(unsigned width);
 
+int tc_sem_i64_add_overflow(int64_t a, int64_t b, int64_t *out);
+int tc_sem_i64_sub_overflow(int64_t a, int64_t b, int64_t *out);
+int tc_sem_i64_mul_overflow(int64_t a, int64_t b, int64_t *out);
+
 /* Integer arithmetic/bit operations.  `type` is the instruction type T. */
 int tc_sem_int_binop(unsigned W, const TcType *type, TcOpcode op, TcOpMode mode,
                      uint64_t a, uint64_t b, uint64_t *out, TcErrorKind *trap);

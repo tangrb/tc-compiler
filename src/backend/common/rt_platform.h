@@ -38,6 +38,6 @@ int tc_rt_platform_read(char *bytes, size_t capacity, size_t *n, int *eof);
 void tc_rt_platform_record(const char *bytes, size_t size);
 
 /* Terminate the image with the environment-defined status.  Never returns. */
-__attribute__((noreturn)) void tc_rt_platform_exit(uint32_t status);
+_Noreturn void tc_rt_platform_exit(uint32_t status);
 
 #endif /* TC_BACKEND_COMMON_RT_PLATFORM_H */

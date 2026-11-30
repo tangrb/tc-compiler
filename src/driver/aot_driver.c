@@ -5,7 +5,7 @@
  * front end authoritative: it only runs after LEX/SYN/IMPORT/SEM/CT and IR
  * finalization succeeded, and it never reports a language diagnostic.
  */
-/* fork/exec/execvp/waitpid are POSIX; mkstemps and Linux getauxval are extensions. */
+/* fork/exec/execvp/waitpid are POSIX; Linux getauxval is an extension. */
 #define _POSIX_C_SOURCE 200809L
 #if defined(__linux__)
 #define _GNU_SOURCE
@@ -1733,6 +1733,7 @@ typedef struct {
 static int make_temp(TcAotTemp *temporary, const char *directory,
                      const char *suffix) {
     const char *temporary_directory = directory;
+    char base_path[PATH_MAX];
     int file_descriptor;
     temporary->fd = -1;
     temporary->path[0] = '\0';
@@ -1744,12 +1745,29 @@ static int make_temp(TcAotTemp *temporary, const char *directory,
     if (temporary_directory == NULL || temporary_directory[0] == '\0') {
         temporary_directory = "/tmp";
     }
-    if (snprintf(temporary->path, sizeof(temporary->path), "%s/tc-aot-XXXXXX%s",
-                 temporary_directory, suffix) >= (int)sizeof(temporary->path)) {
+    if (snprintf(base_path, sizeof(base_path), "%s/tc-aot-XXXXXX",
+                 temporary_directory) >= (int)sizeof(base_path) ||
+        snprintf(temporary->path, sizeof(temporary->path), "%s%s", base_path,
+                 suffix) >= (int)sizeof(temporary->path)) {
         return -1;
     }
-    file_descriptor = tc_fd_relocate(mkstemps(temporary->path, (int)strlen(suffix)));
+    file_descriptor = tc_fd_relocate(mkstemp(base_path));
     if (file_descriptor < 0) {
+        return -1;
+    }
+    if (linkat(AT_FDCWD, base_path, AT_FDCWD, temporary->path, 0) != 0) {
+        int error_number = errno;
+        close(file_descriptor);
+        unlink(base_path);
+        errno = error_number;
+        return -1;
+    }
+    if (unlink(base_path) != 0) {
+        int error_number = errno;
+        close(file_descriptor);
+        unlink(temporary->path);
+        unlink(base_path);
+        errno = error_number;
         return -1;
     }
     if (fcntl(file_descriptor, F_SETFD, FD_CLOEXEC) < 0 ||

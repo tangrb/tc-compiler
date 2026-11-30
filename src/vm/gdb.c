@@ -249,8 +249,7 @@ static void heap_read_overlay(const TcGdbSession *session, uint64_t address,
 static int send_all(TcGdbSession *session, const uint8_t *bytes, size_t size) {
     size_t sent = 0u;
     while (sent < size) {
-        ssize_t count = send(session->client, bytes + sent, size - sent,
-                             MSG_NOSIGNAL);
+        ssize_t count = send(session->client, bytes + sent, size - sent, 0);
         if (count > 0) {
             sent += (size_t)count;
             continue;

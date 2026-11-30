@@ -263,8 +263,10 @@ void tc_riscv32_move_immediate(TcRiscv32Emitter *emitter, unsigned reg,
                                uint32_t value) {
     const char *name = tc_riscv32_reg_name(reg);
     if (value <= 2047u || value >= UINT32_C(0xfffff800)) {
-        tc_riscv32_write(emitter, "  addi %s, zero, %d\n", name,
-                         (int32_t)value);
+        int32_t immediate = value <= INT32_MAX
+                                ? (int32_t)value
+                                : -1 - (int32_t)(UINT32_MAX - value);
+        tc_riscv32_write(emitter, "  addi %s, zero, %d\n", name, immediate);
         return;
     }
     {

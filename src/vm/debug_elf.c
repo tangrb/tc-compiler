@@ -161,8 +161,8 @@ static int buffer_sleb(Buffer *buffer, int64_t value) {
     int more = 1;
     while (more) {
         uint8_t byte = (uint8_t)((uint64_t)value & 0x7fu);
-        value = (int64_t)(((uint64_t)value >> 7u) |
-                          (value < 0 ? UINT64_MAX << 57u : 0u));
+        value = value < 0 ? -1 - ((-1 - value) / INT64_C(128))
+                          : value / INT64_C(128);
         if ((value == 0 && (byte & 0x40u) == 0u) ||
             (value == -1 && (byte & 0x40u) != 0u)) {
             more = 0;

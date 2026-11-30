@@ -76,7 +76,7 @@ int tc_rt_platform_read(char *bytes, size_t capacity, size_t *n, int *eof) {
     return tc_rt_image_input(bytes, capacity, n, eof);
 }
 
-__attribute__((noreturn)) void tc_rt_platform_exit(uint32_t status) {
+_Noreturn void tc_rt_platform_exit(uint32_t status) {
     struct {
         uint32_t reason;
         uint32_t exit_code;

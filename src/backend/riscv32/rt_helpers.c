@@ -12,14 +12,13 @@
 #include "runtime/semantics.h"
 #include "runtime/trap.h"
 
-void tc_rt_trap(uint32_t code, uint32_t line, uint32_t column,
-                const char *file) __attribute__((noreturn));
+_Noreturn void tc_rt_trap(uint32_t code, uint32_t line, uint32_t column,
+                          const char *file);
 
 static void zero_type(TcType *type);
 
-__attribute__((noreturn)) static void raise_trap(uint32_t kind, uint32_t line,
-                                                 uint32_t column,
-                                                 const char *file) {
+static _Noreturn void raise_trap(uint32_t kind, uint32_t line,
+                                 uint32_t column, const char *file) {
     if (kind == 0u) {
         kind = (uint32_t)TC_EK_TRAP;
     }

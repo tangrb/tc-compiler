@@ -127,7 +127,7 @@ static void record_emit(char *buffer, size_t length) {
     }
 }
 
-__attribute__((noreturn)) void tc_rt_runtime_exit(uint32_t status) {
+_Noreturn void tc_rt_runtime_exit(uint32_t status) {
     char buffer[64];
     size_t length = 0;
     length = record_append(buffer, sizeof(buffer), length, "TC-EXIT ");
@@ -141,8 +141,8 @@ __attribute__((noreturn)) void tc_rt_runtime_exit(uint32_t status) {
  * budget while the trap is being reported. */
 static char tc_rt_trap_record[TC_RT_RECORD_BUFFER_SIZE];
 
-__attribute__((noreturn)) void tc_rt_trap(uint32_t code, uint32_t line,
-                                          uint32_t column, const char *file) {
+_Noreturn void tc_rt_trap(uint32_t code, uint32_t line,
+                          uint32_t column, const char *file) {
     char *buffer = tc_rt_trap_record;
     const size_t capacity = sizeof(tc_rt_trap_record);
     uint32_t profile_status = (uint32_t)__tc_rt_trap_status;
@@ -178,8 +178,7 @@ typedef struct TcRtAllocBlock {
     struct TcRtAllocBlock *next;
 } TcRtAllocBlock;
 
-static unsigned char tc_alloc_arena[TC_RT_ALLOC_ARENA_SIZE]
-    __attribute__((aligned(16)));
+static _Alignas(16) unsigned char tc_alloc_arena[TC_RT_ALLOC_ARENA_SIZE];
 
 static TcRtAllocBlock *tc_alloc_head = NULL;
 
@@ -668,10 +667,8 @@ void tc_rt_program_init(void) {
 /* Memory access.                                                            */
 /* ------------------------------------------------------------------------- */
 
-__attribute__((noreturn)) static void span_trap(TcErrorKind kind,
-                                                uint32_t line,
-                                                uint32_t column,
-                                                const char *file) {
+static _Noreturn void span_trap(TcErrorKind kind, uint32_t line,
+                                uint32_t column, const char *file) {
     tc_rt_trap((uint32_t)kind, line, column, file);
 }
 
