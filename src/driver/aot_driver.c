@@ -6,6 +6,7 @@
  * finalization succeeded, and it never reports a language diagnostic.
  */
 /* fork/exec/execvp/waitpid are POSIX; Linux getauxval is an extension. */
+#define _XOPEN_SOURCE 700
 #define _POSIX_C_SOURCE 200809L
 #if defined(__linux__)
 #define _GNU_SOURCE

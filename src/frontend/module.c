@@ -1,6 +1,7 @@
 /* TC 0.0.46 module discovery (standard §4.5/§4.11.1). */
 
-/* strdup/realpath/stat require POSIX 2008 exposure. */
+/* strdup/realpath/stat require X/Open 700 exposure. */
+#define _XOPEN_SOURCE 700
 #define _POSIX_C_SOURCE 200809L
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE

@@ -94,8 +94,12 @@ def main() -> int:
     default_sources = []
     forbidden_sources = []
     non_format_attributes = []
+    missing_xopen_sources = []
     macro_pattern = re.compile(r"^\s*#\s*define\s+(_GNU_SOURCE|_DEFAULT_SOURCE)\b",
                                re.MULTILINE)
+    xopen_pattern = re.compile(r"^\s*#\s*define\s+_XOPEN_SOURCE\s+700\b",
+                               re.MULTILINE)
+    realpath_pattern = re.compile(r"\brealpath\s*\(")
     forbidden_pattern = re.compile(
         r"\b(?:__builtin_(?:add|sub|mul)_overflow|__builtin_clz(?:ll)?|"
         r"__int128|mkstemps|renameatx_np|MSG_NOSIGNAL)\b|"
@@ -115,6 +119,8 @@ def main() -> int:
                 default_sources.append(relative)
             if forbidden_pattern.search(text):
                 forbidden_sources.append(relative)
+            if realpath_pattern.search(text) and not xopen_pattern.search(text):
+                missing_xopen_sources.append(relative)
             for attribute in attribute_pattern.findall(text):
                 if attribute != "format":
                     non_format_attributes.append(f"{relative}: {attribute}")
@@ -124,6 +130,8 @@ def main() -> int:
           "translation units do not enable the broad glibc default feature set")
     check(forbidden_sources == [],
           f"portable C11/POSIX replacements are not bypassed: {forbidden_sources}")
+    check(missing_xopen_sources == [],
+          f"realpath users enable X/Open 700 declarations: {missing_xopen_sources}")
     check(non_format_attributes == [],
           f"compiler attributes are limited to format checking: {non_format_attributes}")
 

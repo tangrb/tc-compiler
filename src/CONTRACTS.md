@@ -87,13 +87,14 @@ contract check.
   `-std=c11`.
 - The host tools require a POSIX 2008 environment. Feature-test macros are local
   to the translation units that need them: use `_POSIX_C_SOURCE=200809L` for
-  POSIX interfaces (including `mkdtemp`), `_DARWIN_C_SOURCE` for macOS
-  interfaces, and `_GNU_SOURCE` on Linux only for the `getauxval(AT_EXECFN)`
-  fallback. Linux `/proc`, macOS `F_GETPATH`/`_NSGetExecutablePath`, `/dev/fd`,
-  macOS `st_gen`, and `flock` are platform-specific interfaces, not portable C
-  or POSIX promises. `flock` is retained for the GDB journal because POSIX
-  record locks are process-associated and do not provide the required
-  open-file-description exclusion between descriptors in one process.
+  POSIX interfaces (including `mkdtemp`), `_XOPEN_SOURCE=700` where `realpath`
+  is used, `_DARWIN_C_SOURCE` for macOS interfaces, and `_GNU_SOURCE` on Linux
+  only for the `getauxval(AT_EXECFN)` fallback. Linux `/proc`, macOS
+  `F_GETPATH`/`_NSGetExecutablePath`, `/dev/fd`, macOS `st_gen`, and `flock` are
+  platform-specific interfaces, not portable C or POSIX promises. `flock` is
+  retained for the GDB journal because POSIX record locks are process-associated
+  and do not provide the required open-file-description exclusion between
+  descriptors in one process.
 - AOT temporary files use POSIX `mkstemp`, `linkat` and `unlink`; the hard link
   preserves the `.s`/`.o` suffix and fails rather than replacing an existing
   pathname. GDB journal publication uses the same no-replace `linkat` commit.
