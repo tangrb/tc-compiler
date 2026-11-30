@@ -706,8 +706,8 @@ src/
   vm/         interp memory pointer_state
   backend/
     aarch64/  lower emit_asm frame layout regalloc(后期)
-    arm32/    32 位目标（AAPCS32；目标待定）
-    riscv32/  32 位目标（ILP32；目标待定）
+    arm32/    32 位目标（AAPCS32/ILP32 softfp；Cortex-M7 MPS2 AN500）
+    riscv32/  32 位目标（RV32IMAFDC/ILP32 soft-float；virt）
     common/   target_desc abi toolchain_driver
   driver/     tc-vm tc-aot
 tests/

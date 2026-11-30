@@ -9,8 +9,8 @@
  *
  * A platform implementation is freestanding: no libc, no host loader and no
  * device-side import resolution.  The build selects the word size from the
- * target pointer width; the two supported profiles are W=64 (AArch64) and
- * W=32 (ARM32).
+ * target pointer width; supported targets are W=64 (AArch64) and W=32
+ * (ARM32 and RISC-V32).
  */
 #ifndef TC_BACKEND_COMMON_RT_PLATFORM_H
 #define TC_BACKEND_COMMON_RT_PLATFORM_H
