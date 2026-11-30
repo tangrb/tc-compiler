@@ -249,6 +249,20 @@ def check_release_surface(failures: list[str]) -> None:
                    "path: dist/tc-${{ matrix.platform }}.tar.gz"):
         if needle not in workflow:
             failures.append(f"{CASE_ID}: release workflow lacks {needle!r}")
+    for needle in ("workflow_run:", 'workflows: ["CI"]', "needs: gate",
+                   "attestations: read",
+                   "workflow_run.head_repository.full_name == github.repository",
+                   "tests/run.py --preset release --build-dir build --no-build",
+                   "--require-g11-evidence=build/gdb-e2e",
+                   "      - name: Run release audit\n"
+                   "        env:\n"
+                   "          GH_TOKEN: ${{ github.token }}",
+                   "  publish:\n    if: github.event_name == 'workflow_run'",
+                   "tag_name: ${{ github.event.workflow_run.head_branch }}",
+                   'gh run download "$run_id" --name gdb-e2e-evidence'):
+        if needle not in workflow:
+            failures.append(
+                f"{CASE_ID}: release workflow lacks gate {needle!r}")
     for name in ("tc", "tc-vm", "tc-aot"):
         if f"add_executable({name} " not in driver:
             failures.append(f"{CASE_ID}: missing CLI entry point {name}")
@@ -546,6 +560,28 @@ def selftest() -> int:
          lambda text: re.sub(
              r"add_test\s*\(\s*NAME\s+release\.layout\b.*?\)", "",
              text, count=1, flags=re.S),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("  build:\n    needs: gate\n",
+                                   "  build:\n", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "github.event.workflow_run.head_repository.full_name == github.repository &&\n",
+             "", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "      - name: Run release audit\n"
+             "        env:\n"
+             "          GH_TOKEN: ${{ github.token }}\n",
+             "      - name: Run release audit\n"
+             "        env:\n", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "  publish:\n    if: github.event_name == 'workflow_run'\n",
+             "  publish:\n    if: true\n", 1),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace(

@@ -856,7 +856,13 @@ static void store_call_result(TcA64Emitter *emitter, const TcInstr *instr,
         return;
     }
     if (plan.kind == TC_A64_RET_INDIRECT) {
-        return; /* the callee wrote into the provided buffer */
+        if (emitter->profile->checked_build &&
+            instr->dst.kind != TC_OP_DISCARD) {
+            TcOperand dst = instr->dst;
+            tc_a64_operand_address(emitter, &dst, 17u);
+            tc_a64_define_range(emitter, 17u, size);
+        }
+        return;
     }
     if (instr->dst.kind == TC_OP_DISCARD) {
         return;

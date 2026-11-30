@@ -15,19 +15,15 @@
 #define TC_CMSDK_UART0_BASE UINT32_C(0x40004000)
 
 #define TC_SEMIHOST_SYS_WRITE0 0x04
+#define TC_SEMIHOST_SYS_WRITEC 0x03
 #define TC_SEMIHOST_SYS_EXIT_EXTENDED 0x20
 #define TC_SEMIHOST_ADP_STOPPED_APPLICATION_EXIT 0x20000u
 
 static long semihosting_call(unsigned long op, unsigned long arg) {
     register unsigned long r0 __asm__("r0") = op;
     register unsigned long r1 __asm__("r1") = arg;
-    __asm__ volatile("bkpt 0xAB" : "+r"(r0) : "r"(r1) : "memory");
+    __asm__ volatile("bkpt 0xAB" : "+r"(r0), "+r"(r1) : : "memory", "r2", "r3");
     return (long)r0;
-}
-
-static void semihosting_write0(const char *text) {
-    (void)semihosting_call(TC_SEMIHOST_SYS_WRITE0,
-                           (unsigned long)(uintptr_t)text);
 }
 
 static void uart_init(void) {
@@ -46,20 +42,26 @@ static void uart_putc(char c) {
 }
 
 void tc_rt_platform_stdout(const char *bytes, size_t size) {
-    char chunk[128];
     size_t offset = 0;
     while (offset < size) {
-        size_t take = size - offset;
-        size_t i;
-        if (take > sizeof(chunk) - 1u) {
-            take = sizeof(chunk) - 1u;
+        char chunk[128];
+        size_t take = 0;
+        while (offset + take < size && take < sizeof(chunk) - 1u &&
+               bytes[offset + take] != '\0') {
+            chunk[take] = bytes[offset + take];
+            take++;
         }
-        for (i = 0; i < take; i++) {
-            chunk[i] = bytes[offset + i];
+        if (take != 0u) {
+            chunk[take] = '\0';
+            (void)semihosting_call(TC_SEMIHOST_SYS_WRITE0,
+                                   (unsigned long)(uintptr_t)chunk);
+            offset += take;
+        } else {
+            chunk[0] = '\0';
+            (void)semihosting_call(TC_SEMIHOST_SYS_WRITEC,
+                                   (unsigned long)(uintptr_t)chunk);
+            offset++;
         }
-        chunk[take] = '\0';
-        semihosting_write0(chunk);
-        offset += take;
     }
 }
 

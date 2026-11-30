@@ -780,7 +780,7 @@ static TcImplError stdout_alias_identity(const TcAotStdio *stdio,
     int fd;
     *matches = 0;
     if (!stdio->descriptors[1].open) {
-        return TC_IMPL_OK;
+        return TC_IMPL_IO;
     }
     fd = tc_fd_open(path, O_WRONLY | O_NONBLOCK | O_CLOEXEC, 0);
     if (fd < 0) {

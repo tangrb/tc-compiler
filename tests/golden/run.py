@@ -5,7 +5,10 @@ Each `kind: run` golden under `w64/` and `w32/` is run with `tc-vm` under the
 matching profile and compared byte-for-byte with the reviewed expectation:
 stdout bytes, the first `TC_RE_*` trap, and the exit status.  `kind: observe`
 uses `tc-aot` from the same build directory and compares static observation
-output.  The two profile libraries are never compared with each other.
+output.  Diagnostic goldens under `common/` are compiled through a program
+root, importing library sources when necessary, and compared by stage, code,
+primary position and diagnostic count.  The two profile libraries are never
+compared with each other.
 
 Usage: python3 tests/golden/run.py <tc-vm>
 """
@@ -29,6 +32,11 @@ RT_RE = re.compile(
     r"^(?P<file>.*):(?P<line>[0-9]+):(?P<column>[0-9]+): "
     r"error\[RT\]: (?P<code>TC_RE_[A-Z0-9_]+): (?P<name>[^:\n]*?)"
     r"(?: \[[^\n]*\])?$"
+)
+DIAG_RE = re.compile(
+    r"^(?P<file>.*):(?P<line>[0-9]+):(?P<column>[0-9]+): "
+    r"error\[(?P<stage>LEX|SYN|LEX/SYN|SEM|CT|IMPORT)\]: "
+    r"(?P<code>TC_CE_[A-Z0-9_]+):"
 )
 
 
@@ -63,6 +71,66 @@ def run_observe(vm: str, data: dict) -> list[str]:
             problems.append("stats output is missing")
         elif stats.read_text(encoding="utf-8") != expect["stats"]:
             problems.append("stats differ")
+        return problems
+
+
+def run_diagnostic(vm: str, data: dict) -> list[str]:
+    with tempfile.TemporaryDirectory(prefix="tc-golden-diagnostic-", dir=TMP_ROOT) as tmp:
+        root = Path(tmp)
+        source_name = data["source_file"]
+        source = root / source_name
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text(data["source"], encoding="utf-8")
+        if data["source"].startswith("#lib\n"):
+            entry = root / "root.tc"
+            entry.write_text(
+                f"#program\nimport {source.stem}\n", encoding="utf-8")
+        else:
+            entry = source
+        argv = [str(Path(vm).with_name("tc-aot")),
+                "--profile=aarch64-linux-user", "--static-only",
+                f"--include={root}", str(entry)]
+        proc = subprocess.run(
+            argv, capture_output=True, timeout=30,
+            env={"LC_ALL": "C", "LANG": "C", "TZ": "UTC",
+                 "TMPDIR": str(TMP_ROOT),
+                 "PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+        )
+        lines = proc.stderr.decode("utf-8", "replace").splitlines()
+        diagnostics = [match for line in lines
+                       if (match := DIAG_RE.match(line))]
+        unexpected = [line for line in lines
+                      if line.strip() and not DIAG_RE.match(line)]
+        expect = data["expect"]
+        problems = [f"unexpected stderr {unexpected!r}"] if unexpected else []
+        if proc.returncode != 1:
+            problems.append(f"exit {proc.returncode} != 1")
+        if proc.stdout:
+            problems.append(f"unexpected stdout {proc.stdout!r}")
+        if len(diagnostics) != 1:
+            problems.append(f"diagnostic count {len(diagnostics)} != 1")
+        else:
+            diagnostic = diagnostics[0]
+            primary = expect["primary"]
+            try:
+                actual_file = Path(diagnostic.group("file")).resolve().relative_to(
+                    root).as_posix()
+            except ValueError:
+                actual_file = diagnostic.group("file")
+            actual = {
+                "file": actual_file,
+                "line": int(diagnostic.group("line")),
+                "column": int(diagnostic.group("column")),
+            }
+            expected = {"file": primary.get("file", source_name), **primary}
+            if actual != expected:
+                problems.append(f"primary {actual!r} != {expected!r}")
+            if diagnostic.group("stage") != expect["stage"]:
+                problems.append(
+                    f"stage {diagnostic.group('stage')!r} != {expect['stage']!r}")
+            if diagnostic.group("code") != expect["code"]:
+                problems.append(
+                    f"code {diagnostic.group('code')!r} != {expect['code']!r}")
         return problems
 
 
@@ -159,10 +227,24 @@ def main() -> int:
             if problems:
                 print(f"FAIL {data.get('id')} ({path.name}): {'; '.join(problems)}")
                 failures += 1
+    for path in sorted((HERE / "common").glob("*.golden.yaml")):
+        try:
+            data = parse_yaml(path.read_text(encoding="utf-8"))
+        except (OSError, YamlError) as exc:
+            print(f"FAIL {path}: cannot parse: {exc}")
+            failures += 1
+            continue
+        if not isinstance(data, dict) or data.get("kind") != "diagnostic":
+            continue
+        checked += 1
+        problems = run_diagnostic(tool, data)
+        if problems:
+            print(f"FAIL {data.get('id')} ({path.name}): {'; '.join(problems)}")
+            failures += 1
     if failures:
-        print(f"golden.run: {failures} failure(s) of {checked} runtime/observation golden(s)")
+        print(f"golden.run: {failures} failure(s) of {checked} golden(s)")
         return 1
-    print(f"golden.run: {checked} runtime/observation golden(s) passed")
+    print(f"golden.run: {checked} golden(s) passed")
     return 0
 
 

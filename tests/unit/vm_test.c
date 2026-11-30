@@ -20,6 +20,7 @@
 #include "runtime/format.h"
 #include "runtime/input.h"
 #include "runtime/semantics.h"
+#include "vm/internal.h"
 #include "vm/vm.h"
 
 static int failures = 0;
@@ -1046,6 +1047,113 @@ static void test_program_device(Harness *h) {
     expect_clean_run(h, source, "0\n");
 }
 
+static void test_program_access_boundaries(Harness *h, TcTypeTable *types) {
+    TcVm vm;
+    TcPlatformProfile profile;
+    TcVmObject object;
+    TcVmResult result;
+    TcImplError impl;
+    const TcType *i32 = tc_type_scalar(types, TC_TY_I32);
+    char source[768];
+    uint64_t out = 0;
+    uint64_t base;
+
+    memset(&vm, 0, sizeof(vm));
+    memset(&result, 0, sizeof(result));
+    CHECK(tc_profile_init_aarch64_linux_user(&profile));
+    profile.region[TC_REG_STATIC].base = 0x1000u;
+    profile.region[TC_REG_STATIC].size = 4u;
+    memset(&object, 0, sizeof(object));
+    object.start = 0x1000u;
+    object.size = 4u;
+    object.type = i32;
+    vm.profile = &profile;
+    vm.W = 64;
+    vm.addr_mask = UINT64_MAX;
+    vm.result = &result;
+    vm.out_impl = &impl;
+    vm.objects = &object;
+    vm.nobjects = 1u;
+    CHECK(tc_vm_ptr_arith(&vm, 0x1004u, 0u, i32, 1, &out));
+    CHECK_EQ_INT(out, 0x1004u);
+    CHECK(tc_vm_ptr_arith(&vm, 0x1004u, 0u, i32, 0, &out));
+    CHECK_EQ_INT(out, 0x1004u);
+    CHECK(tc_vm_ptr_arith(&vm, 0x1004u, 1u, i32, 0, &out));
+    CHECK_EQ_INT(out, 0x1000u);
+
+    harness_cleanup(h);
+    CHECK(harness_init(h, 64, TC_DEV_REJECT, 0, 0));
+    base = h->profile.region[TC_REG_CODE].base;
+    snprintf(source, sizeof(source),
+             "#program\n"
+             "var x: int32 = copy int32, 7\n"
+             "var dst: ptr<int32> = addr int32, x\n"
+             "unsafe then\n"
+             "var a: usize = copy usize, 0x%llxu\n"
+             "var fp: ptr<int32> = bitcast ptr<int32>, a\n"
+             "_ = memmove int32, dst, fp, 0\n"
+             "end\n"
+             "_ = writeln int32, x\n",
+             (unsigned long long)base);
+    expect_trap(h, source, TC_EK_ADDR_UNAVAILABLE, 7);
+
+    harness_cleanup(h);
+    CHECK(harness_init(h, 64, TC_DEV_REJECT, 0, 0));
+    base = h->profile.region[TC_REG_DEVICE].base;
+    snprintf(source, sizeof(source),
+             "#program\n"
+             "var x: int32 = copy int32, 7\n"
+             "var dst: ptr<int32> = addr int32, x\n"
+             "unsafe then\n"
+             "var a: usize = copy usize, 0x%llxu\n"
+             "var dev: ptr<int32> = bitcast ptr<int32>, a\n"
+             "_ = memmove int32, dst, dev, 0\n"
+             "end\n"
+             "_ = writeln int32, x\n",
+             (unsigned long long)base);
+    expect_trap(h, source, TC_EK_ADDR_UNAVAILABLE, 7);
+
+    harness_cleanup(h);
+    CHECK(harness_init(h, 64, TC_DEV_READ, 0, 0));
+    base = h->profile.region[TC_REG_DEVICE].base;
+    snprintf(source, sizeof(source),
+             "#program\n"
+             "var a: usize = copy usize, 0x%llxu\n"
+             "var amount: usize = copy usize, %llu\n"
+             "unsafe then\n"
+             "var p: ptr<int32> = bitcast ptr<int32>, a\n"
+             "var q: ptr<int32> = ptradd int32, p, amount\n"
+             "end\n",
+             (unsigned long long)base,
+             (unsigned long long)(h->profile.region[TC_REG_DEVICE].size / 4u));
+    expect_trap(h, source, TC_EK_ADDR_UNAVAILABLE, 6);
+
+    snprintf(source, sizeof(source),
+             "#program\n"
+             "var x: int32 = copy int32, 7\n"
+             "var src: int32 = copy int32, 9\n"
+             "var dst: ptr<int32> = addr int32, x\n"
+             "var sp: ptr<int32> = addr int32, src\n"
+             "unsafe then\n"
+             "_ = memmove int32, dst, sp, 0\n"
+             "end\n"
+             "_ = writeln int32, x\n");
+    expect_clean_run(h, source, "7\n");
+
+    harness_cleanup(h);
+    CHECK(harness_init(h, 64, TC_DEV_REJECT, 1, 0));
+    expect_clean_run(h, source, "7\n");
+    snprintf(source, sizeof(source),
+             "#program\n"
+             "var x: int32 = copy int32, 7\n"
+             "var dst: ptr<int32> = addr int32, x\n"
+             "unsafe then\n"
+             "var past: ptr<int32> = ptradd int32, dst, 1\n"
+             "_ = memmove int32, dst, past, 0\n"
+             "end\n");
+    expect_trap(h, source, TC_EK_ADDR_UNAVAILABLE, 6);
+}
+
 static void test_program_io_states(Harness *h) {
     const char *source =
         "#program\n"
@@ -1161,6 +1269,7 @@ int main(void) {
     test_program_depth();
     test_program_trap_positions(&h);
     test_program_device(&h);
+    test_program_access_boundaries(&h, types);
     test_program_io_states(&h);
     test_program_w32_w64(&h);
     harness_cleanup(&h);

@@ -709,7 +709,7 @@ static uint64_t check_access(uint64_t address, uint64_t size,
     }
     if (region == TC_REG_DEVICE) {
         uint64_t relative = address - __tc_rt_device_base;
-        if (relative > __tc_rt_device_size ||
+        if (relative >= __tc_rt_device_size ||
             size > __tc_rt_device_size - relative ||
             !device_allows(__tc_rt_device_policy, write, volatile_access)) {
             span_trap(TC_EK_ADDR_UNAVAILABLE, line, column, file);
@@ -799,6 +799,9 @@ void tc_rt_load(uintptr_t dst, uintptr_t address, size_t size,
                                     line, column, file);
     TcRegionKind region;
     if (locate_address(pointer, &region, NULL) && region == TC_REG_DEVICE) {
+        if (size != 1u && size != 2u && size != 4u && size != 8u) {
+            span_trap(TC_EK_ADDR_UNAVAILABLE, line, column, file);
+        }
         device_load((uint64_t)dst, pointer, (uint64_t)size);
     } else {
         tc_rt_memcpy((void *)(uintptr_t)dst, (const void *)(uintptr_t)pointer,
@@ -814,6 +817,9 @@ void tc_rt_store(uintptr_t address, uintptr_t src, size_t size,
                                     line, column, file);
     TcRegionKind region;
     if (locate_address(pointer, &region, NULL) && region == TC_REG_DEVICE) {
+        if (size != 1u && size != 2u && size != 4u && size != 8u) {
+            span_trap(TC_EK_ADDR_UNAVAILABLE, line, column, file);
+        }
         device_store(pointer, (uint64_t)src, (uint64_t)size);
         return;
     }
@@ -832,6 +838,10 @@ void tc_rt_memmove(uintptr_t dst, uintptr_t src, uintptr_t count,
     uint64_t bytes;
     int dst_past = 0;
     int src_past = 0;
+    TcRegionKind dst_region;
+    TcRegionKind src_region;
+    int dst_located;
+    int src_located;
     uint64_t dst_start = 0;
     uint64_t src_start = 0;
     uint64_t dst_size = 0;
@@ -849,10 +859,35 @@ void tc_rt_memmove(uintptr_t dst, uintptr_t src, uintptr_t count,
     }
     bytes = (uint64_t)count * (uint64_t)element_size;
     if (bytes == 0) {
+        dst_located = locate_address((uint64_t)dst, &dst_region, NULL);
+        src_located = locate_address((uint64_t)src, &src_region, NULL);
+        if ((dst_located &&
+             (dst_region == TC_REG_CODE || dst_region == TC_REG_HEAP)) ||
+            (src_located &&
+             (src_region == TC_REG_CODE || src_region == TC_REG_HEAP))) {
+            span_trap(TC_EK_ADDR_UNAVAILABLE, line, column, file);
+        }
+        if (dst_located && dst_region == TC_REG_DEVICE) {
+            uint64_t relative = (uint64_t)dst - __tc_rt_device_base;
+            if (relative >= __tc_rt_device_size ||
+                !device_allows(__tc_rt_device_policy, 1, 0)) {
+                span_trap(TC_EK_ADDR_UNAVAILABLE, line, column, file);
+            }
+        }
+        if (src_located && src_region == TC_REG_DEVICE) {
+            uint64_t relative = (uint64_t)src - __tc_rt_device_base;
+            if (relative >= __tc_rt_device_size ||
+                !device_allows(__tc_rt_device_policy, 0, 0)) {
+                span_trap(TC_EK_ADDR_UNAVAILABLE, line, column, file);
+            }
+        }
         dst_found = object_lookup((uint64_t)dst, type_id, 1, &dst_past,
                                   &dst_start, &dst_size, &dst_writable);
         src_found = object_lookup((uint64_t)src, type_id, 1, &src_past,
                                   &src_start, &src_size, &src_writable);
+        if (dst_found && !dst_writable) {
+            span_trap(TC_EK_WRITE_PROTECTED, line, column, file);
+        }
         (void)dst_start;
         (void)src_start;
         (void)dst_size;
@@ -915,7 +950,7 @@ uintptr_t tc_rt_ptradd(uintptr_t pointer, uintptr_t count,
             span_trap(TC_EK_ADDR_UNAVAILABLE, line, column, file);
         }
         relative = result - __tc_rt_device_base;
-        if (relative > __tc_rt_device_size) {
+        if (relative >= __tc_rt_device_size) {
             span_trap(TC_EK_ADDR_UNAVAILABLE, line, column, file);
         }
         return (uintptr_t)result;

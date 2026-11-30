@@ -502,6 +502,23 @@ def main() -> int:
                 check(closed.returncode == 70,
                       f"{name} closed assembly stdout exit "
                       f"{closed.returncode}")
+                for emit in ("asm", "obj"):
+                    for alias in ("/dev/stdout", "/dev/fd/1"):
+                        closed = run_closed(
+                            tool,
+                            [f"--emit={emit}", f"--output={alias}", str(source)],
+                            cwd,
+                            1,
+                        )
+                        check(
+                            closed.returncode == 70,
+                            f"{name} closed fd1 {emit} output {alias} exit "
+                            f"{closed.returncode}",
+                        )
+                        check(
+                            closed.stdout == b"",
+                            f"{name} closed fd1 {emit} output {alias} stdout empty",
+                        )
 
             r = run(tool, [], cwd)
             check(r.returncode == 2, f"{name} missing source exit {r.returncode}")

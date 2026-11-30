@@ -369,6 +369,112 @@ def check_device_policies(directory: Path, failures: list[str]) -> None:
                     f"{result.trap} != {want_trap}")
 
 
+def check_device_aggregate(directory: Path, failures: list[str]) -> None:
+    prefix = (
+        "struct S then",
+        "    var a: uint8",
+        "    var b: uint8",
+        "    var c: uint8",
+        "end",
+        "var value: S = make S, 1, 2, 3",
+        "var a: usize = copy usize, 0x09000000",
+        "unsafe then",
+        "var p: ptr<S> = bitcast ptr<S>, a",
+    )
+    for label, operation in (
+        ("load", "var loaded: S = load S, p"),
+        ("store", "_ = store S, p, value"),
+        ("volatile load", "var loaded: S = load.volatile S, p"),
+        ("volatile store", "_ = store.volatile S, p, value"),
+    ):
+        source = program(*prefix, operation, "end")
+        code, _out, stderr, elf = build(directory, source, "--device=readwrite")
+        if code != 0:
+            failures.append(
+                f"TC-PLAT-S9-0004: aggregate {label} build failed: "
+                f"{stderr.strip()}")
+            continue
+        result = run_elf(elf, b"", directory)
+        if result.trap != "TC_RE_ADDR_UNAVAILABLE":
+            failures.append(
+                f"TC-PLAT-S9-0004: aggregate {label}: trap "
+                f"{result.trap} != TC_RE_ADDR_UNAVAILABLE")
+
+    source = program(
+        "var value: uint8 = copy uint8, 0",
+        "var a: usize = copy usize, 0x09000000",
+        "unsafe then",
+        "var p: ptr<uint8> = bitcast ptr<uint8>, a",
+        "var dst: ptr<uint8> = addr uint8, value",
+        "_ = memmove uint8, dst, p, 3",
+        "end",
+        "_ = writeln int32, 1",
+    )
+    code, _out, stderr, elf = build(directory, source, "--device=readwrite")
+    if code != 0:
+        failures.append(
+            f"TC-PLAT-S9-0004: device memmove build failed: {stderr.strip()}")
+    else:
+        result = run_elf(elf, b"", directory)
+        if result.trap is not None or result.stdout != b"1\n":
+            failures.append(
+                f"TC-PLAT-S9-0004: device memmove: expected success, "
+                f"got trap {result.trap} stdout {result.stdout!r}")
+
+    for label, operation in (
+        ("null source", "_ = memmove uint8, dst, nil, 0"),
+        ("null destination", "_ = memmove uint8, nil, dst, 0"),
+    ):
+        source = program(
+            "var value: uint8 = copy uint8, 0",
+            "var dst: ptr<uint8> = addr uint8, value",
+            "var zero: usize = copy usize, 0",
+            "unsafe then",
+            "var nil: ptr<uint8> = bitcast ptr<uint8>, zero",
+            operation,
+            "end",
+        )
+        code, _out, stderr, elf = build(directory, source, "--device=readwrite")
+        if code != 0:
+            failures.append(
+                f"TC-PLAT-S9-0004: empty {label} build failed: {stderr.strip()}")
+            continue
+        result = run_elf(elf, b"", directory)
+        if result.trap != "TC_RE_NULL_POINTER":
+            failures.append(
+                f"TC-PLAT-S9-0004: empty {label}: trap "
+                f"{result.trap} != TC_RE_NULL_POINTER")
+
+    for label, source, policy in (
+        ("ptradd endpoint", program(
+            "var a: usize = copy usize, 0x09000000",
+            "unsafe then",
+            "var p: ptr<uint8> = bitcast ptr<uint8>, a",
+            "var q: ptr<uint8> = ptradd uint8, p, 1048576",
+            "end",
+        ), "--device=readwrite"),
+        ("empty memmove", program(
+            "var value: uint8 = copy uint8, 0",
+            "var a: usize = copy usize, 0x09000000",
+            "unsafe then",
+            "var p: ptr<uint8> = bitcast ptr<uint8>, a",
+            "var dst: ptr<uint8> = addr uint8, value",
+            "_ = memmove uint8, dst, p, 0",
+            "end",
+        ), "--device=reject"),
+    ):
+        code, _out, stderr, elf = build(directory, source, policy)
+        if code != 0:
+            failures.append(
+                f"TC-PLAT-S9-0004: device {label} build failed: {stderr.strip()}")
+            continue
+        result = run_elf(elf, b"", directory)
+        if result.trap != "TC_RE_ADDR_UNAVAILABLE":
+            failures.append(
+                f"TC-PLAT-S9-0004: device {label}: trap "
+                f"{result.trap} != TC_RE_ADDR_UNAVAILABLE")
+
+
 def check_static_initializer(directory: Path, failures: list[str]) -> None:
     write(directory, "lib.tc",
           library("public static var V: int32 = 0x12345678"))
@@ -442,6 +548,7 @@ def main() -> int:
         check_trap(directory / "trap", failures)
         check_input(directory / "input", failures)
         check_device_policies(directory / "device", failures)
+        check_device_aggregate(directory / "device-aggregate", failures)
         check_static_initializer(directory / "static", failures)
         check_relocatable(directory / "obj", failures)
         check_flat(directory / "flat", failures)

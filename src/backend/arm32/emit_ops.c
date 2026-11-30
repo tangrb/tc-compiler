@@ -436,7 +436,12 @@ static void store_call_result(TcArm32Emitter *emitter, const TcInstr *instr,
         return;
     }
     if (plan->kind == TC_ARM32_RET_INDIRECT) {
-        return; /* the callee wrote into the provided buffer */
+        if (emitter->profile->checked_build &&
+            instr->dst.kind != TC_OP_DISCARD) {
+            tc_arm32_operand_address(emitter, &instr->dst, TC_ARM32_TMP0);
+            tc_arm32_define_range(emitter, TC_ARM32_TMP0, size);
+        }
+        return;
     }
     if (instr->dst.kind == TC_OP_DISCARD) {
         return;

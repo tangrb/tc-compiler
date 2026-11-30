@@ -1540,6 +1540,51 @@ def _byref_field_indirect_case():
 
 EXTRA = EXTRA + [_byref_field_indirect_case()]
 
+def _checked_indirect_aggregate_return_case():
+    return engine.case(
+        "TC-DIFF-S8-0054",
+        "§13.3 checked call_indirect defines an indirect composite result",
+        checked=True,
+        files={
+            "root.tc": P(
+                "import lib",
+                "var i: lib.Big = make lib.Big, 7, 4, 1",
+                "var o: lib.Outer = make lib.Outer, 1, i, 9",
+                "var fp: fnptr<lib.Big, lib.Big> = funcaddr lib.id",
+                "unsafe then",
+                "o.big = call_indirect fp, i",
+                "end",
+                "var r: int64 = call lib.sum, o.big",
+                "_ = writeln int64, r",
+            ),
+            "lib.tc": L(
+                "public struct Big then",
+                "var a: int64",
+                "var b: int64",
+                "var c: int8",
+                "end",
+                "public struct Outer then",
+                "var tag: int8",
+                "var big: Big",
+                "var tail: int32",
+                "end",
+                "public func id(x: Big) Big then",
+                "_ = return x",
+                "end",
+                "public func sum(x: Big) int64 then",
+                "var r: int64 = add int64, x.a, x.b",
+                "var c: int64 = cast int64, x.c",
+                "var s: int64 = add int64, r, c",
+                "_ = return s",
+                "end",
+            ),
+        },
+        out="12\n",
+    )
+
+
+EXTRA = EXTRA + [_checked_indirect_aggregate_return_case()]
+
 CASES = CASES + EXTRA
 
 

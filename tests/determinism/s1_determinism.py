@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 FAILS = 0
+HARNESS_TIMEOUT_S = 300
 
 
 def check(condition: bool, message: str) -> None:
@@ -91,7 +92,7 @@ def main() -> int:
                 str(out),
             ],
             _env(seed),
-            timeout=120,
+            timeout=HARNESS_TIMEOUT_S,
         )
         check(proc.returncode == 0, f"runner failed with hash seed {seed}")
         reports.append(out.read_bytes())
@@ -113,7 +114,7 @@ def main() -> int:
             str(reversed_out),
         ],
         _env("7"),
-        timeout=120,
+        timeout=HARNESS_TIMEOUT_S,
     )
     check(proc.returncode == 0, "runner failed for reversed case order")
     check(

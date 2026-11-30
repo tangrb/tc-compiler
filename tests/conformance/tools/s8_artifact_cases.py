@@ -14,7 +14,8 @@ S8 artifact deliverables without executing TC code:
   - ICF/entry merging disabled: two functions with identical bodies keep
     distinct entry addresses (standard §3.13.3);
   - `--emit=obj` publishes a relocatable object and `--emit=asm` references
-    the runtime helpers used by the lowered program.
+    the runtime helpers used by the lowered program;
+  - the semihosting stdout seam preserves embedded NUL bytes.
 
 Run:
     python3 tests/conformance/tools/s8_artifact_cases.py --check
@@ -36,6 +37,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 
+from diff import arm32_engine as platform_engine  # noqa: E402
 from diff import engine  # noqa: E402
 
 CASE_ID = "TC-ART-S8-0001"
@@ -341,6 +343,124 @@ def check_artifacts(tmp: Path, failures: list[str]) -> None:
                 failures.append("artifact: checked build lacks define tracking")
 
 
+def check_semihosting_stdout(tmp: Path, failures: list[str]) -> None:
+    clang = llvm_tool("clang")
+    if clang is None:
+        raise RuntimeError("clang is required for the semihosting stdout test")
+    targets = (
+        {
+            "name": "aarch64",
+            "triple": "aarch64-none-elf",
+            "platform": ROOT / "src/backend/aarch64/platform_semihost.c",
+            "start": """.text
+.global _start
+_start:
+    ldr x0, =0x47f00000
+    mov sp, x0
+    bl run
+""",
+            "emulation": "aarch64linux",
+            "link_flags": ["-Ttext=0x40000000"],
+            "qemu": engine.qemu_path(),
+            "machine": "virt",
+            "cpu": "cortex-a53",
+        },
+        {
+            "name": "arm32",
+            "triple": "arm-none-eabi",
+            "compile_flags": ["-mthumb", "-O2"],
+            "platform": ROOT / "src/backend/arm32/platform_mps2.c",
+            "start": """.syntax unified
+.cpu cortex-m7
+.thumb
+.section .vectors,"ax",%progbits
+.word 0x00400000
+.word _start
+.text
+.global _start
+.thumb_func
+_start:
+    ldr r0, =0x00400000
+    mov sp, r0
+    bl run
+""",
+            "emulation": "armelf",
+            "link_flags": [],
+            "qemu": platform_engine.qemu_arm_path(),
+            "machine": "mps2-an500",
+            "cpu": "cortex-m7",
+        },
+    )
+    for target in targets:
+        name = target["name"]
+        directory = tmp / f"semihosting-{name}"
+        directory.mkdir()
+        harness = write(directory, "harness.c", """#include <stddef.h>
+#include <stdint.h>
+void tc_rt_platform_stdout(const char *bytes, size_t size);
+void tc_rt_platform_exit(uint32_t status);
+const uint8_t __tc_input_image[9] = {0};
+__attribute__((noreturn)) void run(void) {
+    static const char output[] = {'A', '\\0', 'B'};
+    tc_rt_platform_stdout(output, sizeof(output));
+    tc_rt_platform_exit(0);
+}
+""")
+        start = write(directory, "start.S", target["start"])
+        elf = directory / "stdout.elf"
+        common = [clang, f"--target={target['triple']}", "-std=c11",
+                  "-ffreestanding", "-fno-builtin", "-fno-stack-protector",
+                  *target.get("compile_flags", []),
+                  f"-I{ROOT / 'src'}", "-c"]
+        objects = []
+        for source in (start, harness, target["platform"]):
+            output = directory / f"{source.stem}.o"
+            proc = subprocess.run([*common, str(source), "-o", str(output)],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  timeout=60)
+            if proc.returncode != 0:
+                failures.append(
+                    f"{name} semihosting stdout harness compile failed: "
+                    f"{proc.stderr.decode('utf-8', 'replace').strip()}")
+                break
+            objects.append(str(output))
+        if len(objects) != 3:
+            continue
+        link_flags = list(target["link_flags"])
+        if name == "arm32":
+            script = write(directory, "link.ld", """SECTIONS {
+    . = 0;
+    .vectors : { *(.vectors) }
+    . = 0x100;
+    .text : { *(.text*) }
+    .rodata : { *(.rodata*) }
+    .data : { *(.data*) }
+    .bss : { *(.bss*) *(COMMON) }
+}
+""")
+            link_flags.append(f"-T{script}")
+        argv = [engine.lld_path(), "-m", target["emulation"],
+                *link_flags, "-e", "_start", *objects, "-o", str(elf)]
+        proc = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              timeout=60)
+        if proc.returncode != 0:
+            failures.append(
+                f"{name} semihosting stdout harness build failed: "
+                f"{proc.stderr.decode('utf-8', 'replace').strip()}")
+            continue
+        proc = subprocess.run(
+            [target["qemu"], "-M", target["machine"], "-cpu", target["cpu"],
+             "-display", "none", "-monitor", "none",
+             "-semihosting-config", "enable=on,target=native,chardev=semio",
+             "-chardev", "stdio,id=semio", "-kernel", str(elf)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        if proc.returncode not in (0, 1) or proc.stdout != b"A\0B" or proc.stderr:
+            failures.append(
+                f"{name} semihosting stdout did not preserve embedded NUL: "
+                f"exit {proc.returncode}, stdout {proc.stdout!r}, "
+                f"stderr {proc.stderr!r}")
+
+
 def check_implementation_limits(tmp: Path, failures: list[str]) -> None:
     """The documented implementation limits are implementation errors (exit
     71), not language diagnostics, in both tools: the profile static region,
@@ -481,6 +601,7 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="tc-s8-artifact-"))
     try:
         check_artifacts(tmp, failures)
+        check_semihosting_stdout(tmp, failures)
         check_implementation_limits(tmp, failures)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
         failures.append(f"artifact: {exc}")

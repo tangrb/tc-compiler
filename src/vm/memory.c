@@ -1054,10 +1054,22 @@ int tc_vm_memmove(TcVm *vm, uint64_t dst, uint64_t src, uint64_t count,
     if (bytes == 0) {
         int dst_past = 0;
         int src_past = 0;
-        TcVmObject *dobj = find_object(vm, dst, type, 1, &dst_past);
-        TcVmObject *sobj = find_object(vm, src, type, 1, &src_past);
-        int dst_ok = dobj != NULL && !dst_past;
-        int src_ok = sobj != NULL && !src_past;
+        TcVmObject *dobj;
+        TcVmObject *sobj;
+        TcVmAccess dst_access;
+        TcVmAccess src_access;
+        int dst_ok;
+        int src_ok;
+        if (!resolve_access(vm, dst, 0u, type, &dst_access) ||
+            !resolve_access(vm, src, 0u, type, &src_access) ||
+            !access_allowed(vm, &dst_access, 1, 0) ||
+            !access_allowed(vm, &src_access, 0, 0)) {
+            return 0;
+        }
+        dobj = find_object(vm, dst, type, 1, &dst_past);
+        sobj = find_object(vm, src, type, 1, &src_past);
+        dst_ok = dobj != NULL && !dst_past;
+        src_ok = sobj != NULL && !src_past;
         if ((!dst_ok || !src_ok) && vm->profile->checked_build) {
             return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
         }
@@ -1127,11 +1139,15 @@ int tc_vm_ptr_arith(TcVm *vm, uint64_t ptr, uint64_t count,
     if (delta > (unsigned __int128)INT64_MAX) {
         return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
     }
-    if (!region_of_address(vm, ptr, &region)) {
-        return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
-    }
     result = (__int128)ptr + (add ? (__int128)delta : -(__int128)delta);
     if (result < 0 || (unsigned __int128)result > (unsigned __int128)vm->addr_mask) {
+        return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
+    }
+    if (!region_of_address(vm, ptr, &region)) {
+        if (ptr_arith_in_bounds(vm, ptr, (uint64_t)result, count, add)) {
+            *out = (uint64_t)result;
+            return 1;
+        }
         return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
     }
     if (region == TC_REG_DEVICE) {
@@ -1140,7 +1156,7 @@ int tc_vm_ptr_arith(TcVm *vm, uint64_t ptr, uint64_t count,
             return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
         }
         if ((uint64_t)result < desc->base ||
-            (uint64_t)result - desc->base > desc->size) {
+            (uint64_t)result - desc->base >= desc->size) {
             return tc_vm_trap(vm, NULL, TC_EK_ADDR_UNAVAILABLE);
         }
         *out = (uint64_t)result;
