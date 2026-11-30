@@ -313,7 +313,7 @@ def collect_cross_root(aot: str, root: Path) -> dict[str, tuple[bytes, bytes]]:
         if emit == "asm":
             assembly = final
         else:
-            candidates = [path for path in temporary.glob("tc-aot-*.s")
+            candidates = [path for path in temporary.glob("tc-aot-*/assembly.s")
                           if b".loc " in path.read_bytes()]
             check(len(candidates) == 1,
                   f"cross-root {emit} intermediate assembly count")

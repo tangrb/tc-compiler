@@ -193,7 +193,7 @@ def collect_cross_root(helper: str, dwarfdump: str, root: Path) -> dict:
         if emit == "flat":
             check(b".debug_info" not in data and b".debug_line" not in data,
                   "flat image has no DWARF sections")
-        assemblies = list((root / "tmp").glob("tc-aot-*.s"))
+        assemblies = list((root / "tmp").glob("tc-aot-*/assembly.s"))
         check(bool(assemblies), f"cross-root {emit}: intermediate assembly")
         if emit == "asm":
             assembly_data = data

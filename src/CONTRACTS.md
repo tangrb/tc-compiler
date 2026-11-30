@@ -95,11 +95,14 @@ contract check.
   retained for the GDB journal because POSIX record locks are process-associated
   and do not provide the required open-file-description exclusion between
   descriptors in one process.
-- AOT temporary files use POSIX `mkstemp`, `linkat` and `unlink`; the hard link
-  preserves the `.s`/`.o` suffix and fails rather than replacing an existing
-  pathname. GDB journal publication uses the same no-replace `linkat` commit.
-  `mkstemps`, `renameatx_np` and `MSG_NOSIGNAL` are not used; the GDB entry point
-  ignores `SIGPIPE` before serving clients.
+- AOT compilation creates a per-invocation `0700` workspace with `mkdtemp`.
+  Assembly, object and image entries use fixed basenames and directory-fd-relative
+  `openat` with `O_CREAT|O_EXCL|O_NOFOLLOW`; external tools receive file
+  descriptors rather than temporary pathnames. Cleanup uses identity-checked
+  `fstatat`/`unlinkat` and removes the workspace before publishing output;
+  `--keep-temps` retains the workspace. GDB journal publication uses a no-replace
+  `linkat` commit. `mkstemps`, `renameatx_np` and `MSG_NOSIGNAL` are not used; the
+  GDB entry point ignores `SIGPIPE` before serving clients.
 - The allowed compiler extensions are `__attribute__((format(printf, ...)))`
   and register-constrained inline assembly in the AArch64, ARM32 and RISC-V 32
   platform seams. Overflow checks, count-leading-zero operations, signed shifts
@@ -416,9 +419,9 @@ contract check.
   to the real executable. Before output reservation they are canonicalized for
   alias protection; selected resources are opened nonblocking, verified as
   regular files, retained by descriptor and passed to clang/lld as `/dev/fd/<n>`
-  data arguments. Temporary assembly and object files retain their original
-  descriptors, and the linker image is created inside a private temporary
-  directory. Child stderr is bounded, drained before wait, and redacted only for
+  data arguments. Temporary assembly, object and image files are created in the
+  per-invocation private workspace and retain their original descriptors.
+  Child stderr is bounded, drained before wait, and redacted only for
   private temporary paths before diagnostics are forwarded. Toolchain or
   platform-instance failures exit 70 without publishing an artifact.
 

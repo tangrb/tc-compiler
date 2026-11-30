@@ -209,7 +209,7 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
         "#!/usr/bin/env python3\n"
         "import glob, os, sys, time\n"
         "time.sleep(0.25)\n"
-        f"for path in glob.glob({str(project / 'tc-aot-*.o')!r}):\n"
+        f"for path in glob.glob({str(project / 'tc-aot-*' / 'object.o')!r}):\n"
         "    os.unlink(path)\n"
         f"    os.symlink({str(victim)!r}, path)\n"
         f"os.execv({clang!r}, [{clang!r}, *sys.argv[1:]])\n",
@@ -222,8 +222,46 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
         failures.append("temporary object pathname replacement overwrote its victim")
     if not temp_output.is_file() or temp_output.read_bytes()[:4] != b"\x7fELF":
         failures.append("fd-anchored temporary object did not publish")
-    for path in project.glob("tc-aot-*.o"):
+    for path in project.glob("tc-aot-*/object.o"):
         path.unlink()
+
+    blocked_tmp = project / "blocked-tmp"
+    blocked_tmp.mkdir()
+    blocked_paths = [blocked_tmp / "tc-aot-XXXXXX.s",
+                     blocked_tmp / "tc-aot-XXXXXX.o"]
+    for path in blocked_paths:
+        path.write_bytes(b"FIXED-PATH-BLOCKER\n")
+    blocked_output = project / "blocked-temp.o"
+    result = invoke([str(dist / "tc-aot"), "--emit=obj",
+                     f"--output={blocked_output}", str(source)], project,
+                    tmpdir=blocked_tmp)
+    if result.returncode != 0 or not blocked_output.is_file():
+        failures.append("fixed temporary pathname blocked AOT compilation: "
+                        f"{result.returncode} {result.stderr!r}")
+    if any(path.read_bytes() != b"FIXED-PATH-BLOCKER\n"
+           for path in blocked_paths):
+        failures.append("fixed temporary pathname blocker was overwritten")
+    if any(path.is_dir() for path in blocked_tmp.glob("tc-aot-*")):
+        failures.append("successful AOT compilation left a private workspace")
+
+    kept_tmp = project / "kept-tmp"
+    kept_tmp.mkdir()
+    kept_output = project / "kept-temp.o"
+    result = invoke([str(dist / "tc-aot"), "--emit=obj", "--keep-temps",
+                     f"--output={kept_output}", str(source)], project,
+                    tmpdir=kept_tmp)
+    workspaces = [path for path in kept_tmp.glob("tc-aot-*") if path.is_dir()]
+    if result.returncode != 0 or len(workspaces) != 1:
+        failures.append("--keep-temps did not retain one private workspace: "
+                        f"{result.returncode} {result.stderr!r}")
+    else:
+        workspace = workspaces[0]
+        if (workspace.stat().st_mode & 0o777) != 0o700:
+            failures.append("private AOT workspace is not mode 0700")
+        if not (workspace / "assembly.s").is_file() or \
+                not (workspace / "object.o").is_file():
+            failures.append("--keep-temps omitted assembly or object entries")
+        shutil.rmtree(workspace)
 
     delayed_clang = project / "delayed-clang.py"
     delayed_clang.write_text(
@@ -292,7 +330,7 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
     bad_ld.write_text(
         "#!/usr/bin/env python3\nimport glob, os, sys\n"
         "print('REAL-LINK-DIAGNOSTIC', *sys.argv[1:],\n"
-        "      *glob.glob(os.environ['TMPDIR'] + '/tc-aot-image-*'),\n"
+        "      *glob.glob(os.environ['TMPDIR'] + '/tc-aot-*/*'),\n"
         "      file=sys.stderr)\n"
         "raise SystemExit(9)\n", encoding="utf-8")
     bad_ld.chmod(0o755)
@@ -302,10 +340,10 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
     diagnostic = result.stderr.decode("utf-8", "replace")
     if result.returncode != 70 or "REAL-LINK-DIAGNOSTIC" not in diagnostic:
         failures.append("child stderr lost the real linker diagnostic or exit mapping")
-    if str(project) in diagnostic or "tc-aot-image-" in diagnostic:
+    if str(project) in diagnostic or "tc-aot-" in diagnostic:
         failures.append("child stderr leaked a random temporary path")
     if "<temporary>" not in diagnostic:
-        failures.append("child stderr did not redact the private image directory")
+        failures.append("child stderr did not redact the private workspace")
     if bad_output.exists():
         failures.append("failed linker published an output")
 
@@ -317,7 +355,7 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
     symlink_ld.write_text(
         "#!/usr/bin/env python3\nimport glob, os, sys\n"
         "print('SYMLINK-LINK-DIAGNOSTIC',\n"
-        "      *glob.glob(os.environ['TMPDIR'] + '/tc-aot-image-*'),\n"
+        "      *glob.glob(os.environ['TMPDIR'] + '/tc-aot-*/*'),\n"
         "      file=sys.stderr)\n"
         "raise SystemExit(9)\n", encoding="utf-8")
     symlink_ld.chmod(0o755)
@@ -327,10 +365,10 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
     diagnostic = result.stderr.decode("utf-8", "replace")
     if result.returncode != 70 or "SYMLINK-LINK-DIAGNOSTIC" not in diagnostic:
         failures.append("symlinked TMPDIR linker failure was not reported")
-    if "tc-aot-image-" in diagnostic or str(symlink_tmp) in diagnostic:
-        failures.append("symlinked TMPDIR leaked the private image directory")
+    if "tc-aot-" in diagnostic or str(symlink_tmp) in diagnostic:
+        failures.append("symlinked TMPDIR leaked the private workspace")
     if "<temporary>" not in diagnostic:
-        failures.append("symlinked TMPDIR image path was not redacted")
+        failures.append("symlinked TMPDIR workspace path was not redacted")
     if symlink_output.exists():
         failures.append("symlinked TMPDIR failure published an output")
 
@@ -441,7 +479,10 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
         failures.append("temporary cleanup failure was ignored or published output: "
                         f"{result.returncode} {result.stderr!r}")
     for path in cleanup_tmp.glob("tc-aot-*"):
-        path.unlink()
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
 
     closed_stderr = project / "closed-stderr-driver.py"
     closed_stderr.write_text(

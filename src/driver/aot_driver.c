@@ -1726,91 +1726,141 @@ static int copy_file_to_output(int input_fd, TcAotOutput *output,
 typedef struct {
     int fd;
     char path[PATH_MAX];
-    char raw_directory[PATH_MAX];
-    char *resolved;
+    char raw_path[PATH_MAX];
+} TcAotWorkspace;
+
+typedef struct {
+    int fd;
+    char path[PATH_MAX];
+    const char *name;
     struct stat identity;
 } TcAotTemp;
 
-static int make_temp(TcAotTemp *temporary, const char *directory,
-                     const char *suffix) {
-    const char *temporary_directory = directory;
-    char base_path[PATH_MAX];
-    int file_descriptor;
-    temporary->fd = -1;
-    temporary->path[0] = '\0';
-    temporary->raw_directory[0] = '\0';
-    temporary->resolved = NULL;
-    if (temporary_directory == NULL || temporary_directory[0] == '\0') {
-        temporary_directory = getenv("TMPDIR");
+static int make_workspace(TcAotWorkspace *workspace) {
+    const char *root = getenv("TMPDIR");
+    char *resolved;
+    size_t resolved_length;
+    int directory_fd;
+    int error_number;
+    int length;
+    workspace->fd = -1;
+    workspace->path[0] = '\0';
+    workspace->raw_path[0] = '\0';
+    if (root == NULL || root[0] == '\0') {
+        root = "/tmp";
     }
-    if (temporary_directory == NULL || temporary_directory[0] == '\0') {
-        temporary_directory = "/tmp";
-    }
-    if (snprintf(base_path, sizeof(base_path), "%s/tc-aot-XXXXXX",
-                 temporary_directory) >= (int)sizeof(base_path) ||
-        snprintf(temporary->path, sizeof(temporary->path), "%s%s", base_path,
-                 suffix) >= (int)sizeof(temporary->path)) {
+    length = snprintf(workspace->raw_path, sizeof(workspace->raw_path),
+                      "%s/tc-aot-XXXXXX", root);
+    if (length < 0 || (size_t)length >= sizeof(workspace->raw_path)) {
+        workspace->raw_path[0] = '\0';
+        errno = ENAMETOOLONG;
         return -1;
     }
-    file_descriptor = tc_fd_relocate(mkstemp(base_path));
+    if (mkdtemp(workspace->raw_path) == NULL) {
+        workspace->raw_path[0] = '\0';
+        return -1;
+    }
+    directory_fd = tc_fd_open(workspace->raw_path,
+                              O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (directory_fd < 0) {
+        error_number = errno;
+        (void)rmdir(workspace->raw_path);
+        workspace->raw_path[0] = '\0';
+        errno = error_number;
+        return -1;
+    }
+    resolved = realpath(workspace->raw_path, NULL);
+    if (resolved == NULL) {
+        error_number = errno;
+        close(directory_fd);
+        (void)rmdir(workspace->raw_path);
+        workspace->raw_path[0] = '\0';
+        errno = error_number;
+        return -1;
+    }
+    resolved_length = strlen(resolved);
+    if (resolved_length >= sizeof(workspace->path)) {
+        free(resolved);
+        close(directory_fd);
+        (void)rmdir(workspace->raw_path);
+        workspace->raw_path[0] = '\0';
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    memcpy(workspace->path, resolved, resolved_length + 1u);
+    free(resolved);
+    workspace->fd = directory_fd;
+    return 0;
+}
+
+static int make_temp(TcAotTemp *temporary, const TcAotWorkspace *workspace,
+                     const char *name) {
+    int file_descriptor;
+    int length;
+    temporary->fd = -1;
+    temporary->path[0] = '\0';
+    temporary->name = NULL;
+    if (workspace->fd < 0 || name == NULL || name[0] == '\0' ||
+        strchr(name, '/') != NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    length = snprintf(temporary->path, sizeof(temporary->path), "%s/%s",
+                      workspace->path, name);
+    if (length < 0 || (size_t)length >= sizeof(temporary->path)) {
+        temporary->path[0] = '\0';
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    file_descriptor = tc_fd_openat(workspace->fd, name,
+                                   O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW |
+                                       O_CLOEXEC,
+                                   0600);
     if (file_descriptor < 0) {
         return -1;
     }
-    if (linkat(AT_FDCWD, base_path, AT_FDCWD, temporary->path, 0) != 0) {
+    if (fstat(file_descriptor, &temporary->identity) != 0) {
         int error_number = errno;
         close(file_descriptor);
-        unlink(base_path);
-        errno = error_number;
-        return -1;
-    }
-    if (unlink(base_path) != 0) {
-        int error_number = errno;
-        close(file_descriptor);
-        unlink(temporary->path);
-        unlink(base_path);
-        errno = error_number;
-        return -1;
-    }
-    if (fcntl(file_descriptor, F_SETFD, FD_CLOEXEC) < 0 ||
-        fstat(file_descriptor, &temporary->identity) != 0) {
-        int error_number = errno;
-        close(file_descriptor);
-        unlink(temporary->path);
-        errno = error_number;
-        return -1;
-    }
-    temporary->resolved = realpath(temporary->path, NULL);
-    if (temporary->resolved == NULL) {
-        int error_number = errno;
-        close(file_descriptor);
-        unlink(temporary->path);
+        (void)unlinkat(workspace->fd, name, 0);
         errno = error_number;
         return -1;
     }
     temporary->fd = file_descriptor;
+    temporary->name = name;
     return 0;
 }
 
-static TcImplError unlink_temp(TcAotTemp *temporary, int keep) {
+static TcImplError unlink_temp(TcAotTemp *temporary,
+                               const TcAotWorkspace *workspace, int keep) {
     struct stat current;
-    if (keep || temporary->path[0] == '\0') {
+    if (keep || temporary->name == NULL) {
         return TC_IMPL_OK;
     }
-    if (lstat(temporary->path, &current) != 0) {
+    if (fstatat(workspace->fd, temporary->name, &current,
+                AT_SYMLINK_NOFOLLOW) != 0) {
         return errno == ENOENT ? TC_IMPL_OK : open_error();
     }
     if (!same_identity(&current, &temporary->identity)) {
+        /* The workspace is private; remove only the replaced directory entry. */
+        if (unlinkat(workspace->fd, temporary->name, 0) != 0 &&
+            errno != ENOENT) {
+            return open_error();
+        }
         temporary->path[0] = '\0';
+        temporary->name = NULL;
         return TC_IMPL_OK;
     }
-    if (unlink(temporary->path) != 0) {
+    if (unlinkat(workspace->fd, temporary->name, 0) != 0) {
         return TC_IMPL_IO;
     }
     temporary->path[0] = '\0';
+    temporary->name = NULL;
     return TC_IMPL_OK;
 }
 
-static TcImplError cleanup_temp(TcAotTemp *temporary, int keep) {
+static TcImplError cleanup_temp(TcAotTemp *temporary,
+                                const TcAotWorkspace *workspace, int keep) {
     TcImplError impl = TC_IMPL_OK;
     if (temporary->fd >= 0) {
         if (close(temporary->fd) != 0) {
@@ -1819,15 +1869,64 @@ static TcImplError cleanup_temp(TcAotTemp *temporary, int keep) {
         temporary->fd = -1;
     }
     {
-        TcImplError removed = unlink_temp(temporary, keep);
+        TcImplError removed = unlink_temp(temporary, workspace, keep);
         if (impl == TC_IMPL_OK) {
             impl = removed;
         }
     }
     temporary->path[0] = '\0';
-    free(temporary->resolved);
-    temporary->resolved = NULL;
+    temporary->name = NULL;
     return impl;
+}
+
+static TcImplError cleanup_workspace(TcAotWorkspace *workspace, int keep) {
+    TcImplError impl = TC_IMPL_OK;
+    if (workspace->fd >= 0) {
+        if (close(workspace->fd) != 0) {
+            impl = open_error();
+        }
+        workspace->fd = -1;
+    }
+    if (!keep && workspace->raw_path[0] != '\0' &&
+        rmdir(workspace->raw_path) != 0 && errno != ENOENT) {
+        if (impl == TC_IMPL_OK) {
+            impl = TC_IMPL_IO;
+        }
+    }
+    workspace->path[0] = '\0';
+    workspace->raw_path[0] = '\0';
+    return impl;
+}
+
+static TcImplError cleanup_aot_temps(TcAotTemp *assembly, TcAotTemp *object,
+                                     TcAotTemp *image,
+                                     TcAotWorkspace *workspace, int keep) {
+    TcImplError impl = TC_IMPL_OK;
+    TcImplError next;
+    next = cleanup_temp(assembly, workspace, keep);
+    if (impl == TC_IMPL_OK) {
+        impl = next;
+    }
+    next = cleanup_temp(object, workspace, keep);
+    if (impl == TC_IMPL_OK) {
+        impl = next;
+    }
+    next = cleanup_temp(image, workspace, keep);
+    if (impl == TC_IMPL_OK) {
+        impl = next;
+    }
+    next = cleanup_workspace(workspace, keep);
+    if (impl == TC_IMPL_OK) {
+        impl = next;
+    }
+    return impl;
+}
+
+static TcImplError unlink_temp_pair(TcAotTemp *first, TcAotTemp *second,
+                                    const TcAotWorkspace *workspace, int keep) {
+    TcImplError impl = unlink_temp(first, workspace, keep);
+    TcImplError second_impl = unlink_temp(second, workspace, keep);
+    return impl == TC_IMPL_OK ? second_impl : impl;
 }
 
 static int emit_assembly_to(const TcIR *ir,
@@ -2176,100 +2275,11 @@ static TcImplError selected_resource_fd(const TcCliOptions *options,
     return TC_IMPL_OK;
 }
 
-static int make_private_image(TcAotTemp *temporary, char *directory,
-                              size_t capacity, const char *suffix) {
-    const char *root = getenv("TMPDIR");
-    int length;
-    temporary->fd = -1;
-    temporary->path[0] = '\0';
-    temporary->raw_directory[0] = '\0';
-    temporary->resolved = NULL;
-    if (root == NULL || root[0] == '\0') {
-        root = "/tmp";
-    }
-    length = snprintf(directory, capacity, "%s/tc-aot-image-XXXXXX", root);
-    if (length < 0 || (size_t)length >= capacity || mkdtemp(directory) == NULL) {
-        return -1;
-    }
-    if ((size_t)length >= sizeof(temporary->raw_directory)) {
-        (void)rmdir(directory);
-        return -1;
-    }
-    memcpy(temporary->raw_directory, directory, (size_t)length + 1u);
-    {
-        char *resolved = realpath(directory, NULL);
-        size_t resolved_length;
-        if (resolved == NULL) {
-            (void)rmdir(directory);
-            return -1;
-        }
-        resolved_length = strlen(resolved);
-        if (resolved_length >= capacity) {
-            free(resolved);
-            (void)rmdir(directory);
-            return -1;
-        }
-        memcpy(directory, resolved, resolved_length + 1u);
-        free(resolved);
-    }
-    length = snprintf(temporary->path, sizeof(temporary->path), "%s/image%s",
-                      directory, suffix);
-    if (length < 0 || (size_t)length >= sizeof(temporary->path)) {
-        (void)rmdir(directory);
-        return -1;
-    }
-    temporary->fd = tc_fd_open(temporary->path,
-                               O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-    if (temporary->fd < 0 || fstat(temporary->fd, &temporary->identity) != 0) {
-        if (temporary->fd >= 0) {
-            close(temporary->fd);
-            temporary->fd = -1;
-        }
-        (void)unlink(temporary->path);
-        (void)rmdir(directory);
-        return -1;
-    }
-    return 0;
-}
-
-static TcImplError unlink_temp_pair(TcAotTemp *first, TcAotTemp *second,
-                                    int keep) {
-    TcImplError impl = unlink_temp(first, keep);
-    TcImplError second_impl = unlink_temp(second, keep);
-    return impl == TC_IMPL_OK ? second_impl : impl;
-}
-
 static int report_temp_cleanup(TcAotOutput *output, TcImplError impl) {
     if (discard_output_or_report(output) != 0) {
         return TC_EXIT_UNAVAILABLE;
     }
     return report(impl, "cannot clean temporary file");
-}
-
-static TcImplError cleanup_private_image(TcAotTemp *temporary, char *directory,
-                                         int keep) {
-    TcImplError impl = cleanup_temp(temporary, keep);
-    if (!keep && directory[0] != '\0' && rmdir(directory) != 0 &&
-        errno != ENOENT) {
-        impl = TC_IMPL_IO;
-    }
-    directory[0] = '\0';
-    return impl;
-}
-
-static TcImplError remove_private_image(TcAotTemp *temporary, char *directory,
-                                        int keep) {
-    TcImplError impl = unlink_temp(temporary, keep);
-    if (impl != TC_IMPL_OK) {
-        return impl;
-    }
-    if (!keep && directory[0] != '\0') {
-        if (rmdir(directory) != 0 && errno != ENOENT) {
-            return TC_IMPL_IO;
-        }
-        directory[0] = '\0';
-    }
-    return TC_IMPL_OK;
 }
 
 static int finish_ir_stats(TcAotObserveStats *stats) {
@@ -2285,11 +2295,11 @@ static int run_aot(const TcAnalysis *analysis,
                    TcAotObserveStats *observe_stats) {
     const TcIR *ir;
     char error_message[512];
-    char image_directory[PATH_MAX];
-    TcAotTemp assembly = {-1, {0}, {0}, NULL, {0}};
-    TcAotTemp object = {-1, {0}, {0}, NULL, {0}};
-    TcAotTemp image = {-1, {0}, {0}, NULL, {0}};
-    const char *private_paths[7];
+    TcAotWorkspace workspace = {-1, {0}, {0}};
+    TcAotTemp assembly = {-1, {0}, NULL, {0}};
+    TcAotTemp object = {-1, {0}, NULL, {0}};
+    TcAotTemp image = {-1, {0}, NULL, {0}};
+    const char *private_paths[6];
     int is_unsupported = 0;
     int exit_status;
     int keep_temporaries;
@@ -2358,7 +2368,6 @@ static int run_aot(const TcAnalysis *analysis,
     }
     keep_temporaries = options->keep_temps;
     error_message[0] = '\0';
-    image_directory[0] = '\0';
 
     if (strcmp(emit_kind, "asm") == 0 && options->output == NULL) {
         int unsupported = 0;
@@ -2394,7 +2403,20 @@ static int run_aot(const TcAnalysis *analysis,
                    : report(TC_IMPL_USAGE,
                             "--output is required for --emit=obj/elf/flat");
     }
-    if (make_temp(&assembly, NULL, ".s") != 0) {
+    if (make_workspace(&workspace) != 0) {
+        if (discard_output_or_report(output) != 0) {
+            return TC_EXIT_UNAVAILABLE;
+        }
+        {
+            int stats_status = finish_ir_stats(observe_stats);
+            if (stats_status != 0) {
+                return stats_status;
+            }
+        }
+        return report(TC_IMPL_IO, "cannot create temporary workspace");
+    }
+    if (make_temp(&assembly, &workspace, "assembly.s") != 0) {
+        (void)cleanup_workspace(&workspace, 0);
         if (discard_output_or_report(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
@@ -2412,10 +2434,11 @@ static int run_aot(const TcAnalysis *analysis,
                                    options->stats ? &target_stats : NULL);
     if (exit_status != 0) {
         int stats_status;
+        (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                keep_temporaries);
         if (discard_output_or_report(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
-        cleanup_temp(&assembly, keep_temporaries);
         stats_status = finish_ir_stats(observe_stats);
         if (stats_status != 0) {
             return stats_status;
@@ -2430,7 +2453,8 @@ static int run_aot(const TcAnalysis *analysis,
         int stats_status = tc_observe_stats_finish_aot(
             observe_stats, options->stats ? &target_stats : NULL);
         if (stats_status != 0) {
-            cleanup_temp(&assembly, keep_temporaries);
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
@@ -2438,9 +2462,16 @@ static int run_aot(const TcAnalysis *analysis,
         }
     }
     if (strcmp(emit_kind, "asm") == 0) {
-        cleanup_impl = unlink_temp(&assembly, keep_temporaries);
+        cleanup_impl = unlink_temp(&assembly, &workspace, keep_temporaries);
         if (cleanup_impl != TC_IMPL_OK) {
-            (void)cleanup_temp(&assembly, keep_temporaries);
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
+            return report_temp_cleanup(output, cleanup_impl);
+        }
+        cleanup_impl = cleanup_workspace(&workspace, keep_temporaries);
+        if (cleanup_impl != TC_IMPL_OK) {
+            (void)close(assembly.fd);
+            assembly.fd = -1;
             return report_temp_cleanup(output, cleanup_impl);
         }
         if (copy_file_to_output(assembly.fd, output, 0) != 0) {
@@ -2451,27 +2482,26 @@ static int run_aot(const TcAnalysis *analysis,
             return report(TC_IMPL_IO, "cannot publish output");
         }
         assembly.fd = -1;
-        cleanup_temp(&assembly, keep_temporaries);
         if (release_output(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
         return 0;
     }
 
-    if (make_temp(&object, NULL, ".o") != 0) {
-        cleanup_temp(&assembly, keep_temporaries);
+    if (make_temp(&object, &workspace, "object.o") != 0) {
+        (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                keep_temporaries);
         if (discard_output_or_report(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
         return report(TC_IMPL_IO, "cannot create temporary object file");
     }
-    private_paths[0] = assembly.path;
-    private_paths[1] = assembly.resolved;
-    private_paths[2] = object.path;
-    private_paths[3] = object.resolved;
-    private_paths[4] = image_directory;
-    private_paths[5] = image.raw_directory;
-    private_paths[6] = NULL;
+    private_paths[0] = workspace.raw_path;
+    private_paths[1] = workspace.path;
+    private_paths[2] = assembly.path;
+    private_paths[3] = object.path;
+    private_paths[4] = image.path;
+    private_paths[5] = NULL;
     {
         char *argv[20];
         size_t argument_count = 0;
@@ -2502,29 +2532,37 @@ static int run_aot(const TcAnalysis *analysis,
                               assembly.fd, object.fd);
         }
         if (status != 0) {
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            cleanup_temp(&assembly, keep_temporaries);
-            cleanup_temp(&object, keep_temporaries);
             return report(TC_IMPL_UNAVAILABLE,
                           "clang could not assemble the emitted .s");
         }
     }
-    cleanup_impl = unlink_temp_pair(&assembly, &object, keep_temporaries);
+    cleanup_impl = unlink_temp_pair(&assembly, &object, &workspace,
+                                    keep_temporaries);
     if (cleanup_impl != TC_IMPL_OK) {
-        (void)cleanup_temp(&assembly, keep_temporaries);
-        (void)cleanup_temp(&object, keep_temporaries);
+        (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                keep_temporaries);
         return report_temp_cleanup(output, cleanup_impl);
     }
     if (close(assembly.fd) != 0) {
         cleanup_impl = open_error();
         assembly.fd = -1;
-        (void)cleanup_temp(&object, keep_temporaries);
+        (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                keep_temporaries);
         return report_temp_cleanup(output, cleanup_impl);
     }
     assembly.fd = -1;
     if (strcmp(emit_kind, "obj") == 0) {
+        cleanup_impl = cleanup_workspace(&workspace, keep_temporaries);
+        if (cleanup_impl != TC_IMPL_OK) {
+            (void)close(object.fd);
+            object.fd = -1;
+            return report_temp_cleanup(output, cleanup_impl);
+        }
         if (copy_file_to_output(object.fd, output, 0) != 0) {
             object.fd = -1;
             if (discard_output_or_report(output) != 0) {
@@ -2533,8 +2571,6 @@ static int run_aot(const TcAnalysis *analysis,
             return report(TC_IMPL_IO, "cannot publish output");
         }
         object.fd = -1;
-        cleanup_temp(&assembly, keep_temporaries);
-        cleanup_temp(&object, keep_temporaries);
         if (release_output(output) != 0) {
             return TC_EXIT_UNAVAILABLE;
         }
@@ -2556,8 +2592,8 @@ static int run_aot(const TcAnalysis *analysis,
         int inherited_fds[3];
         impl = selected_resource_fd(options, &instance, outputs, 0, &runtime_fd);
         if (impl != TC_IMPL_OK) {
-            cleanup_temp(&assembly, keep_temporaries);
-            cleanup_temp(&object, keep_temporaries);
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
@@ -2565,8 +2601,8 @@ static int run_aot(const TcAnalysis *analysis,
         }
         impl = selected_resource_fd(options, &instance, outputs, 1, &script_fd);
         if (impl != TC_IMPL_OK) {
-            cleanup_temp(&assembly, keep_temporaries);
-            cleanup_temp(&object, keep_temporaries);
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
@@ -2581,20 +2617,19 @@ static int run_aot(const TcAnalysis *analysis,
                                sizeof(script_argument)) ||
             !resource_argument(object.fd, object_argument,
                                sizeof(object_argument))) {
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            cleanup_temp(&assembly, keep_temporaries);
-            cleanup_temp(&object, keep_temporaries);
             return report(TC_IMPL_INTERNAL, "cannot address linker inputs");
         }
-        if (make_private_image(&image, image_directory,
-                               sizeof(image_directory), flat ? ".bin" : ".elf") != 0) {
+        if (make_temp(&image, &workspace, flat ? "image.bin" : "image.elf") != 0) {
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            cleanup_temp(&assembly, keep_temporaries);
-            cleanup_temp(&object, keep_temporaries);
             return report(TC_IMPL_IO, "cannot create temporary image file");
         }
         argv[argument_index++] = (char *)linker;
@@ -2621,28 +2656,32 @@ static int run_aot(const TcAnalysis *analysis,
         argv[argument_index] = NULL;
         status = run_tool(argv, private_paths, inherited_fds, 3u, -1, image.fd);
         if (status != 0) {
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            cleanup_temp(&assembly, keep_temporaries);
-            cleanup_temp(&object, keep_temporaries);
-            cleanup_private_image(&image, image_directory, keep_temporaries);
             return report(TC_IMPL_UNAVAILABLE,
                           "ld.lld could not link the target image");
         }
         if (close(object.fd) != 0) {
             cleanup_impl = open_error();
             object.fd = -1;
-            (void)cleanup_private_image(&image, image_directory,
-                                        keep_temporaries);
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
             return report_temp_cleanup(output, cleanup_impl);
         }
         object.fd = -1;
-        cleanup_impl = remove_private_image(&image, image_directory,
-                                            keep_temporaries);
+        cleanup_impl = unlink_temp(&image, &workspace, keep_temporaries);
         if (cleanup_impl != TC_IMPL_OK) {
-            (void)cleanup_private_image(&image, image_directory,
-                                        keep_temporaries);
+            (void)cleanup_aot_temps(&assembly, &object, &image, &workspace,
+                                    keep_temporaries);
+            return report_temp_cleanup(output, cleanup_impl);
+        }
+        cleanup_impl = cleanup_workspace(&workspace, keep_temporaries);
+        if (cleanup_impl != TC_IMPL_OK) {
+            (void)close(image.fd);
+            image.fd = -1;
             return report_temp_cleanup(output, cleanup_impl);
         }
         if (copy_file_to_output(image.fd, output, !flat) != 0) {
@@ -2650,15 +2689,9 @@ static int run_aot(const TcAnalysis *analysis,
             if (discard_output_or_report(output) != 0) {
                 return TC_EXIT_UNAVAILABLE;
             }
-            cleanup_temp(&assembly, keep_temporaries);
-            cleanup_temp(&object, keep_temporaries);
-            cleanup_private_image(&image, image_directory, keep_temporaries);
             return report(TC_IMPL_IO, "cannot publish output");
         }
         image.fd = -1;
-        cleanup_temp(&assembly, keep_temporaries);
-        cleanup_temp(&object, keep_temporaries);
-        cleanup_private_image(&image, image_directory, keep_temporaries);
     }
     if (release_output(output) != 0) {
         return TC_EXIT_UNAVAILABLE;

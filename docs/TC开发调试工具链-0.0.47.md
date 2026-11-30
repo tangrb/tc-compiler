@@ -561,6 +561,9 @@ JSONL 不使用 `#` 控制行，头、截断与尾以带 `type` 的对象表达�
 - `.file` 与 `.asciz` 路径按汇编字符串规则转义（引号/反斜杠）；`# source:` 注释使用同一
   根相对路径值，不含换行（路径含 Cc/Cf/Zl/Zp 在 §5.9 已被拒绝）。`--keep-temps` 保留的
   中间 `.s` 遵循同一规则：`--debug` 时含 `.file`/`.loc`，否则不含。
+- `--keep-temps` 保留本次调用在 `TMPDIR`（未设置或为空时为 `/tmp`）下创建的 `0700`
+  私有目录 `tc-aot-XXXXXX/`：`--emit=asm` 保留 `assembly.s`，`--emit=obj` 保留
+  `assembly.s` 与 `object.o`，`--emit=elf|flat` 另保留 `image.elf` 或 `image.bin`。
 - 仅有 `.file`/`.loc` 不足以让真实 gdb 建立源级编译单元；`tc-aot --debug` 还必须生成
   最小 DWARF v4 CU（`.debug_info`、`.debug_abbrev`、`.debug_str` 与 `.debug_line`），CU 的
   `DW_AT_stmt_list` 指向共享行表，`DW_AT_comp_dir` 为 `.`，`DW_AT_name` 使用 root 显示路径，
