@@ -39,6 +39,10 @@ python3 tests/run.py --preset ci
 python3 tests/run.py --build-dir .tmp/build
 ```
 
+Build requirements: Clang with C11, CMake, Python 3 and a POSIX 2008 environment.
+Before adding a compiler extension or platform-specific interface, update
+[`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary).
+
 Builds the private `tc_core` library and the `tc`/`tc-vm`/`tc-aot` entry points.
 The compilers support `--syntax-only`/`--sem-only`/`--static-only` partial checks; a normal `tc-vm`
 invocation executes the reference VM (exit 0 on normal termination, 1 on the first

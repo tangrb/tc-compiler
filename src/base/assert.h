@@ -1,8 +1,7 @@
 /* TC 0.0.46 contract: compile-time assertions.
  *
- * The 0.0.46 contract structures are frozen.  The macro form stays portable
- * so public headers can still be consumed from C99 translation units; the
- * project itself builds as C11. */
+ * The macro form works with the private C11 implementation without depending
+ * on the C11 _Static_assert spelling. */
 #ifndef TC_BASE_ASSERT_H
 #define TC_BASE_ASSERT_H
 

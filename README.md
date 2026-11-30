@@ -1,5 +1,7 @@
 # TC-Compiler
 
+TC 编译器将 TC 源码编译为 VM 指令或目标架构机器码。
+
 TC **0.0.46** 语言及编译器规范 + 原生编译器（TC → ASM → 机器码）目标设计。
 0.0.46 为 clean-sheet 实现基线：只保留标准、设计、测试计划与按设计重写的实现；
 历史实现与旧工具已移除，需要时从 git tag 获取。
@@ -123,6 +125,10 @@ cmake -S . -B .tmp/build
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 ```
+
+构建依赖：Clang（C11）、CMake、Python 3、POSIX 2008 环境。
+编译器扩展与平台接口见
+[`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary)。
 
 `tc-aot` 默认从实际可执行文件旁的 `resources/runtimes/`（四个 runtime archive）与
 `resources/linker-scripts/`（三个 linker script）解析资源；CMake 在

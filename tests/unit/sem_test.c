@@ -11,8 +11,11 @@
  *
  * The case ids are referenced by tests/traceability/coverage.generated.json.
  */
-/* mkdtemp is BSD; mkstemp/unlink are POSIX; strict ISO C hides them. */
-#define _DEFAULT_SOURCE
+/* mkdtemp/mkstemp/unlink require POSIX 2008 exposure. */
+#define _POSIX_C_SOURCE 200809L
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE
+#endif
 
 #include <fcntl.h>
 #include <stdio.h>

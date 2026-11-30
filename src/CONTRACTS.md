@@ -79,6 +79,26 @@ contract check.
   `--test` are implemented; neither operation invokes an external compiler,
   AOT toolchain or public embedding API.
 
+### Implementation language and host boundary
+
+- The compiler toolchain is implemented in C11. CMake sets
+  `CMAKE_C_STANDARD=11`, `CMAKE_C_STANDARD_REQUIRED=ON` and
+  `CMAKE_C_EXTENSIONS=OFF`; each freestanding target runtime is compiled with
+  `-std=c11`.
+- The host tools require a POSIX 2008 environment. Feature-test macros are local
+  to the translation units that need them: use `_POSIX_C_SOURCE=200809L` for
+  POSIX interfaces (including `mkdtemp`), `_DARWIN_C_SOURCE` for macOS
+  interfaces, and `_GNU_SOURCE` on Linux for AOT `mkstemps` and the
+  `getauxval(AT_EXECFN)` fallback. Linux `/proc`, macOS
+  `F_GETPATH`/`_NSGetExecutablePath`, and `flock` are platform-specific
+  interfaces, not portable C or POSIX promises.
+- The allowed compiler extensions are Clang overflow and count-leading-zero
+  builtins, `__attribute__((format/noreturn/aligned))`, and register-constrained
+  inline assembly in the AArch64, ARM32 and RISC-V 32 platform seams.
+- TC source syntax, semantics and diagnostics are defined by
+  `docs/TC语言及编译器标准-0.0.46.md`; the language and contract versions remain
+  0.0.46/1.
+
 ### Project model conventions (implemented)
 
 - `project/` owns private project-name validation, `tc.project` v1 parsing and

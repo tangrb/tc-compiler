@@ -5,8 +5,11 @@
  * cast/trunc/bitcast, exact floating `mod`, sizeof/layout and the 32/64 word
  * width matrix.  The case ids are referenced by the coverage matrix.
  */
-/* mkdtemp is BSD, unlink is POSIX; strict ISO C hides both. */
-#define _DEFAULT_SOURCE
+/* mkdtemp/unlink require POSIX 2008 exposure. */
+#define _POSIX_C_SOURCE 200809L
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 
@@ -64,6 +65,50 @@ def main() -> int:
     check(ci_filter.get("exclude", {}).get("name") ==
           "conformance.s10_long_branch",
           "ci test preset excludes long_branch through filter")
+
+    root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+    for setting in ("set(CMAKE_C_STANDARD 11)",
+                    "set(CMAKE_C_STANDARD_REQUIRED ON)",
+                    "set(CMAKE_C_EXTENSIONS OFF)",
+                    "set(CMAKE_EXPORT_COMPILE_COMMANDS ON)"):
+        check(setting in root_cmake, f"CMake enforces {setting}")
+    src_cmake = (ROOT / "src" / "CMakeLists.txt").read_text(encoding="utf-8")
+    check(src_cmake.count("-std=c11") == 3,
+          "all three target runtime profiles explicitly compile as C11")
+    check("-std=gnu" not in root_cmake and "-std=gnu" not in src_cmake,
+          "CMake does not select GNU C language modes")
+
+    compile_commands_path = build_dir / "compile_commands.json"
+    check(compile_commands_path.is_file(), "compile_commands.json is exported")
+    if compile_commands_path.is_file():
+        commands = json.loads(compile_commands_path.read_text(encoding="utf-8"))
+        check(bool(commands), "compile command database is nonempty")
+        for item in commands:
+            arguments = item.get("arguments") or shlex.split(item.get("command", ""))
+            check("-c" in arguments and "-std=c11" in arguments,
+                  f"host compile uses required C11 mode: {item.get('file', '?')}")
+            check(not any(arg.startswith("-std=gnu") for arg in arguments),
+                  f"host compile does not use GNU C mode: {item.get('file', '?')}")
+
+    gnu_sources = []
+    default_sources = []
+    macro_pattern = re.compile(r"^\s*#\s*define\s+(_GNU_SOURCE|_DEFAULT_SOURCE)\b",
+                               re.MULTILINE)
+    for directory in (ROOT / "src", ROOT / "tests"):
+        for source in sorted(directory.rglob("*")):
+            if source.suffix not in {".c", ".h"}:
+                continue
+            macros = macro_pattern.findall(source.read_text(encoding="utf-8"))
+            relative = source.relative_to(ROOT).as_posix()
+            if "_GNU_SOURCE" in macros:
+                gnu_sources.append(relative)
+            if "_DEFAULT_SOURCE" in macros:
+                default_sources.append(relative)
+    check(gnu_sources == ["src/driver/aot_driver.c"],
+          "GNU feature exposure is limited to AOT temporary names and the Linux executable-path fallback")
+    check(default_sources == [],
+          "translation units do not enable the broad glibc default feature set")
+
     result = subprocess.run(
         ["ctest", "--test-dir", str(build_dir), "--show-only=json-v1"],
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)

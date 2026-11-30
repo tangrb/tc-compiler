@@ -39,6 +39,10 @@ python3 tests/run.py --preset ci
 python3 tests/run.py --build-dir .tmp/build
 ```
 
+构建依赖：Clang（C11）、CMake、Python 3、POSIX 2008 环境。
+新增编译器扩展或平台接口前，请更新
+[`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary)。
+
 构建私有 `tc_core` 与 `tc`/`tc-vm`/`tc-aot` 入口。编译器支持 `--syntax-only`/`--sem-only`/
 `--static-only` 部分检查；普通 `tc-vm` 调用执行参考 VM（正常退出 0，trap 退出 1），
 普通 `tc-aot` 调用发射目标汇编，`--emit=asm|obj|elf|flat` 经 clang/lld 生成

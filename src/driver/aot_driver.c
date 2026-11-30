@@ -5,9 +5,13 @@
  * front end authoritative: it only runs after LEX/SYN/IMPORT/SEM/CT and IR
  * finalization succeeded, and it never reports a language diagnostic.
  */
-/* fork/exec/execvp/waitpid are POSIX; mkstemps is a GNU extension; both are
- * hidden in strict ISO C mode. */
+/* fork/exec/execvp/waitpid are POSIX; mkstemps and Linux getauxval are extensions. */
+#define _POSIX_C_SOURCE 200809L
+#if defined(__linux__)
 #define _GNU_SOURCE
+#elif defined(__APPLE__)
+#define _DARWIN_C_SOURCE
+#endif
 
 #include "driver/aot_driver.h"
 

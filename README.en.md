@@ -1,5 +1,8 @@
 # TC-Compiler
 
+The TC compiler translates TC source code into VM instructions or machine code
+for the target architecture.
+
 TC **0.0.46** language/compiler specification and target design for the native
 compiler (TC → ASM → machine code). 0.0.46 is the clean-sheet baseline: only the
 standard, design, test plan and the implementation rewritten from them are
@@ -155,6 +158,10 @@ cmake -S . -B .tmp/build
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 ```
+
+Build requirements: Clang with C11, CMake, Python 3 and a POSIX 2008 environment.
+Compiler extensions and platform-specific interfaces are listed in
+[`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary).
 
 By default, `tc-aot` resolves four runtime archives from `resources/runtimes/`
 and three linker scripts from `resources/linker-scripts/` beside the actual

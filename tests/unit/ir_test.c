@@ -12,8 +12,11 @@
  *
  * Case ids are referenced by the traceability matrix.
  */
-/* mkdtemp is BSD, unlink is POSIX; strict ISO C hides both. */
-#define _DEFAULT_SOURCE
+/* mkdtemp/unlink require POSIX 2008 exposure. */
+#define _POSIX_C_SOURCE 200809L
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,5 +1,5 @@
 /* Private tc.project parser and nearest-ancestor root discovery. */
-#define _GNU_SOURCE
+#define _POSIX_C_SOURCE 200809L
 
 #include "base/fd.h"
 #include "base/path.h"

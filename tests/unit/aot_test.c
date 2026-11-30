@@ -6,8 +6,11 @@
  * No qemu or linker is required; end-to-end behavior is covered by the L5/L6
  * suites.
  */
-/* unlink is POSIX and hidden in strict ISO C mode. */
-#define _DEFAULT_SOURCE
+/* mkdtemp/unlink require POSIX 2008 exposure. */
+#define _POSIX_C_SOURCE 200809L
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>

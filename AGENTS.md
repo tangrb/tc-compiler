@@ -59,6 +59,7 @@ RTOS/中断/并发移交 0.0.48。
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
 - 版本：工具链为 0.0.47，语言与契约仍为 0.0.46/1；工具链版本不参与语言契约检查。
+- 实现语言：C11；宿主工具要求 POSIX 2008。编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G11 PASS；已注册 CTest 总数 100（fast 48），收尾检查 51 项，
   见 `docs/gates/README.md`。
