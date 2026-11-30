@@ -39,8 +39,10 @@ python3 tests/run.py --preset ci
 python3 tests/run.py --build-dir .tmp/build
 ```
 
-构建依赖：Clang（C11）、CMake、Python 3、POSIX 2008 环境。
-新增编译器扩展或平台接口前，请更新
+构建依赖：Clang（严格 C11，禁用 GNU 语言扩展）、CMake、Python 3、POSIX 2008 环境。
+宿主特性测试宏必须按翻译单元收窄；使用 `realpath` 时定义 `_XOPEN_SOURCE=700`。
+当前仅允许 format attribute 与目标平台受限内联汇编，溢出检查、CLZ、宽整数、
+临时文件发布与断连处理采用可移植 C11/POSIX 实现。新增编译器扩展或平台接口前，请更新
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary)。
 
 构建私有 `tc_core` 与 `tc`/`tc-vm`/`tc-aot` 入口。编译器支持 `--syntax-only`/`--sem-only`/

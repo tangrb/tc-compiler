@@ -39,8 +39,13 @@ python3 tests/run.py --preset ci
 python3 tests/run.py --build-dir .tmp/build
 ```
 
-Build requirements: Clang with C11, CMake, Python 3 and a POSIX 2008 environment.
-Before adding a compiler extension or platform-specific interface, update
+Build requirements: Clang with strict C11 and GNU language extensions disabled,
+CMake, Python 3 and a POSIX 2008 environment. Host feature-test macros must stay
+translation-unit local; `realpath` users define `_XOPEN_SOURCE=700`. The only
+allowed compiler extensions are format attributes and target-seam inline assembly;
+checked arithmetic, bit length, wide integers, temporary-file publication and
+disconnect handling use portable C11/POSIX implementations. Before adding a
+compiler extension or platform-specific interface, update
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary).
 
 Builds the private `tc_core` library and the `tc`/`tc-vm`/`tc-aot` entry points.

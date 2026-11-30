@@ -193,6 +193,13 @@ IR from parse IR + SEM + CT).  `ir/`, `runtime/`, `vm/`, `backend/` and
   `TC_CE_CONST_*` code; it does not keep a second arithmetic implementation.
   The exact 128-bit comparisons use `runtime/wide.c` so the core builds without
   `__int128` on the 32-bit target.
+- Host code uses strict C11 and POSIX 2008. Feature-test macros are local to each
+  translation unit; `realpath` users define `_XOPEN_SOURCE=700`, and Linux
+  `_GNU_SOURCE` is limited to `getauxval(AT_EXECFN)`. Checked arithmetic, bit length,
+  signed shifts, wide comparisons and temporary-file publication use portable
+  C11/POSIX code. Compiler extensions are limited to format attributes and
+  target-seam inline assembly; see
+  [CONTRACTS.md](CONTRACTS.md#implementation-language-and-host-boundary).
 - VM frame storage is host-backed but addressed in the profile's frame region.
   The built-in profiles reserve a frame region and `stack_size` for the default
   `D` (512/256/32/64).  AOT additionally enforces

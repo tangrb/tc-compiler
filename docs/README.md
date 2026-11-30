@@ -32,6 +32,9 @@ English: [README.en.md](README.en.md)。
   远距离分支长跳转，以及 `aarch64-baremetal`/`arm32-baremetal`/`riscv32-baremetal`
   平台实例；全部 51 个 opcode、四设备策略、32/64 分档案隔离、差分/ABI/一致性/
   产物/确定性套件、生成式 ABI fuzz、长期回归与发布审计均可用。
+- 宿主实现使用严格 C11 与 POSIX 2008；特性测试宏按翻译单元收窄，`realpath`
+  使用 X/Open 700。允许的编译器扩展、平台接口与可移植实现约定见
+  [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
 - RTOS、中断与并发移交 0.0.48；可选优化管线（SSA/regalloc/内联）未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型（§13.2.1/§13.2.2）。

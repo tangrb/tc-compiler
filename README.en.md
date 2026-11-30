@@ -159,8 +159,9 @@ cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 ```
 
-Build requirements: Clang with C11, CMake, Python 3 and a POSIX 2008 environment.
-Compiler extensions and platform-specific interfaces are listed in
+Build requirements: Clang with strict C11 and GNU language extensions disabled,
+CMake, Python 3 and a POSIX 2008 environment. Host feature-test macros, portable
+arithmetic and file/process interface conventions are listed in
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary).
 
 By default, `tc-aot` resolves four runtime archives from `resources/runtimes/`

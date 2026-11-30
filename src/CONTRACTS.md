@@ -81,7 +81,7 @@ contract check.
 
 ### Implementation language and host boundary
 
-- The compiler toolchain is implemented in C11. CMake sets
+- The compiler toolchain is implemented in strict ISO C11. CMake sets
   `CMAKE_C_STANDARD=11`, `CMAKE_C_STANDARD_REQUIRED=ON` and
   `CMAKE_C_EXTENSIONS=OFF`; each freestanding target runtime is compiled with
   `-std=c11`.

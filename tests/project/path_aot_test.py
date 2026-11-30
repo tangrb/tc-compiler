@@ -108,7 +108,7 @@ def check_case(tool: str, linker: str, qemu: str, base: Path,
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("aot", nargs="?", default="build/src/driver/tc-aot")
+    parser.add_argument("aot", nargs="?", default=".tmp/build/src/driver/tc-aot")
     parser.add_argument("linker", nargs="?", default="ld.lld")
     parser.add_argument("qemu", nargs="?", default="qemu-system-aarch64")
     args = parser.parse_args()

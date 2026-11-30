@@ -10,6 +10,17 @@
   and backend baseline. The implementation remains zero-pass and provides no public C
   host library or embedding API/ABI.
 
+### Host implementation baseline
+
+- Host code uses strict C11 and CMake disables GNU language extensions; all three
+  target runtimes also compile with `-std=c11`.
+- POSIX 2008 feature-test macros are translation-unit local; `realpath` uses
+  X/Open 700, and Linux `_GNU_SOURCE` is limited to `getauxval(AT_EXECFN)`.
+- Portable implementations replace overflow/bit-length builtins, `__int128`,
+  `noreturn`/`aligned` attributes and
+  `mkstemps`/`renameatx_np`/`MSG_NOSIGNAL`. The only compiler extensions retained
+  are format attributes and target-seam inline assembly.
+
 ### Toolchain and project capabilities
 
 - The three private entry points are `tc`, `tc-vm` and `tc-aot`; they link only the

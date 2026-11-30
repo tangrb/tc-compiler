@@ -26,7 +26,7 @@ def tool(name: str, env: str) -> str:
     value = os.environ.get(env)
     if value:
         return value
-    local = ROOT / "build" / "src" / "driver" / name
+    local = ROOT / ".tmp" / "build" / "src" / "driver" / name
     if local.is_file() and os.access(local, os.X_OK):
         return str(local)
     found = __import__("shutil").which(name)

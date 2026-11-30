@@ -355,7 +355,7 @@ end
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("vm", nargs="?", default="build/src/driver/tc-vm")
+    parser.add_argument("vm", nargs="?", default=".tmp/build/src/driver/tc-vm")
     args = parser.parse_args()
     vm = str(Path(args.vm).resolve())
     with tempfile.TemporaryDirectory(prefix="tc-p2-paths-") as temporary:

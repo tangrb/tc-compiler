@@ -126,8 +126,8 @@ cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 ```
 
-构建依赖：Clang（C11）、CMake、Python 3、POSIX 2008 环境。
-编译器扩展与平台接口见
+构建依赖：Clang（严格 C11，禁用 GNU 语言扩展）、CMake、Python 3、POSIX 2008 环境。
+宿主特性宏、可移植算术与文件/进程接口约定见
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary)。
 
 `tc-aot` 默认从实际可执行文件旁的 `resources/runtimes/`（四个 runtime archive）与

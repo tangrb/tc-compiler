@@ -37,6 +37,10 @@ Chinese: [README.md](README.md).
   opcodes, all four device policies, 32/64 profile isolation, differential/ABI/
   consistency/artifact/determinism suites, generated ABI fuzz, long-term regression
   and release audit are available.
+- Host code uses strict C11 and POSIX 2008. Feature-test macros are local to each
+  translation unit, and `realpath` uses X/Open 700. Allowed compiler extensions,
+  platform interfaces and portable implementation conventions are in
+  [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - RTOS, interrupts and concurrency move to 0.0.48. The optional optimization pipeline
   (SSA/regalloc/inlining) is not implemented.
 - No C host public library, embedding API or ABI is provided; the only private entry

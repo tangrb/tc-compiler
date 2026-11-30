@@ -9,6 +9,15 @@
   [原生编译器设计](docs/TC原生编译器设计说明书-0.0.46.md)继续作为语义和后端基线；
   实现保持零 pass，不提供 C 宿主公共库、嵌入 API/ABI。
 
+### 宿主实现基线
+
+- 宿主实现严格使用 C11，CMake 禁用 GNU 语言扩展；三套目标运行时也以 `-std=c11` 编译。
+- POSIX 2008 特性测试宏按翻译单元收窄；`realpath` 使用 X/Open 700，Linux
+  `_GNU_SOURCE` 仅用于 `getauxval(AT_EXECFN)`。
+- 可移植实现替代溢出/CLZ 内建、`__int128`、`noreturn`/`aligned` 属性以及
+  `mkstemps`/`renameatx_np`/`MSG_NOSIGNAL`；编译器扩展仅保留 format attribute
+  与目标平台受限内联汇编。
+
 ### 工具链与工程能力
 
 - 三个私有入口为 `tc`、`tc-vm` 与 `tc-aot`，仅链接私有静态 `tc_core`。
