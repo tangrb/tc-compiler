@@ -3,7 +3,7 @@
 0.0.46 为 clean-sheet 实现基线。实现与验证以标准/设计/测试计划为准；历史实现、工具与测试
 已移除，只在 git tag 中保留。`tc-0.0.47` 分支已在语言语义不变的前提下交付开发调试工具链
 （范围见 `docs/TC开发调试工具链-0.0.47.md`）与工程模型（`docs/TC工程模型-0.0.47.md`）；
-两份设计已达到冻结条件；P0–P5、T0–T6、P4b 正式验收与 G11 均已完成。
+两份设计已达到冻结条件，G0–G11 全部通过。
 当前私有入口为 `tc`/`tc-vm`/`tc-aot`；`tc --init-project` 已实现完整模板、原子写入、
 回滚与身份检查；`tc --test` 已实现一层发现/筛选、fd 锚定 beneath 解析、严格侧车、
 私有只读快照、fork worker、超时、有界流捕获（实际 stdout 至多 1 MiB，完整比较不变）、
@@ -27,7 +27,7 @@ RTOS/中断/并发移交 0.0.48。
   shadow、确定性 I/O、分配器、trap/退出）；`aarch64-baremetal` 平台实例（PL011
   UART0 stdout 与分帧 stdin、UART1 退出记录、PSCI SYSTEM_OFF、无 semihosting）；首个 32 位目标
   `arm32-baremetal`（Cortex-M7 MPS2 AN500、AAPCS32/ILP32 softfp、独立 ARM32 后端、
-  int64/float64 辅助、未对齐访问、四设备策略、`qemu-system-arm`）；S10 新增
+  int64/float64 辅助、未对齐访问、四设备策略、`qemu-system-arm`）；第二个 32 位目标
   `riscv32-baremetal`（RV32IMAFDC、ILP32 soft-float ABI、独立 RISC-V 32 后端、
   全部 51 个 opcode、64 位除法辅助、NS16550A UART0 stdout/stdin、semihosting
   退出记录、SiFive test finisher、`qemu-system-riscv32` virt）；`tc-aot`
@@ -37,40 +37,31 @@ RTOS/中断/并发移交 0.0.48。
   far-branch 长跳转、32/64 分档案隔离、S10 长期回归语料/发布审计；ABI 参考版本、规则矩阵
   与范围限制见 `tests/conformance/abi/README.md`。代码在 `src/frontend/`、`src/ir/`、
   `src/runtime/`、`src/vm/`、`src/backend/` 与 `src/driver/`。
-- 0.0.47 当前实现：P0/T0 完成版本拆分、三入口 CLI 契约与私有 `TcImplError` 退出码映射；
-  P1 完成 `tc --init-project` 的完整模板、原子写入、回滚与身份检查，以及 `tc.project` v1
-  解析与最近根发现 API；P2 完成 manifest/include/profile 的编译器消费、canonical 与显示
-  路径分离、父目录 fd 锚定的模块身份、非阻塞有界源读取和 import 候选绑定。诊断、IR、
-  VM trap 与 AOT 源字符串均使用工程根相对显示路径。P3 完成 `tc --test` 的一层发现/
-  筛选、fd 锚定 beneath 解析、严格侧车、私有只读快照、fork worker、超时、
-  有界流捕获（实际 stdout 至多 1 MiB，完整比较不变）、结构化结果、报告与退出映射；
-  P4a 完成共享确定性行表、私有 AOT `.loc`/源注释与最小 DWARF v4 CU
-  （clang 生成 `.debug_line`），并在发布诊断/产物前保护 stdio、
-  项目输入与输出保留身份。T1 完成 VM/AOT `--dump-ir`、VM `--trace=ir,call,mem,io,trap`
-  （text/jsonl、limit/output）、VM/AOT `--stats`、结构化 trap 上下文、显式输出身份/
-  预留保护与确定性观测输出，证据入口为 `t1.observe`。T2 完成 VM/AOT
-  `--dump-linemap[=<path>]` 与公开 `tc-aot --debug`，复用最终 IR 共享行表生成
-  JSON v3、VM 合成地址、`.loc`/源注释与 DWARF v4 CU，并以 qemu gdbstub 和真实
-  gdb 验证 `info line`、源码断点与单步，证据入口为 `t2.debug` 与 `t2.gdb`。
-  T3 完成 `tc-vm --gdb[=<port>]`（默认 0，仅 loopback），强制
-  `--gdb-stdout-journal=<dir>`；支持合成 IR 地址、`target.xml`/内存映射、
-  断点/单步/继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin，
-  `--gdb-allow-write` 才开放受限写入。证据入口为 `gdb_journal.unit`、
-  `gdb_rsp.unit`、`vm.gdb.protocol`（451 checks）、`vm.gdb.semantics` 与
-  `vm.gdb.e2e`。P4b 完成 `tc-vm --gdb-elf-out=<path>`：私有内部 writer 生成
-  只含符号与 DWARF v4 行表的 ELF，支持 AArch64、ARM32 与 RISC-V32 档案；
-  四种档案均经独立语义解码，`toolchain.debug_elf` 已在四种 profile 通过真实 gdb
-  调试 ELF、源级断点、64 位 `tc_ir_pc` 读取、IR 单步与程序语义回归。合成
-  `tc_ir_pc` 使用 64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，
-  ARM32/RISC-V32 32 位），ARM/RISC-V 的 Z0 kind=2 已被接受。ARM 客户端需
-  `set arm force-mode thumb`；ARM/RISC-V 合成 IR 单步通过 maintenance packet `s`
-  与 flush register-cache 验证同一 RSP 单步。T4 完成诊断 JSONL；T5 完成 CMake presets、固定
-  标签、统一 `tests/run.py` 与 `tc-reduce`；T6 完成三架构调试产物重复/跨根确定性。
-  §6.10 固定 Linux CI 真实签名 artifact 已完成并通过发布审计，P4b 正式验收与 G11 均通过。
+- 0.0.47 当前实现：工具链/语言版本拆分、三入口 CLI 契约与私有 `TcImplError` 退出码映射；
+  `tc --init-project` 的完整模板、原子写入、回滚与身份检查，以及 `tc.project` v1
+  解析与最近根发现 API；manifest/include/profile 消费、canonical 与显示路径分离、
+  父目录 fd 锚定的模块身份、非阻塞有界源读取和 import 候选绑定；`tc --test` 的
+  一层发现/筛选、fd 锚定 beneath 解析、严格侧车、私有只读快照、fork worker、超时、
+  有界流捕获、结构化结果、报告与退出映射；共享确定性行表、私有 AOT `.loc`/源注释、
+  最小 DWARF v4 CU 与发布前 stdio/输入/输出身份保护；VM/AOT `--dump-ir`、
+  VM `--trace=ir,call,mem,io,trap`、VM/AOT `--stats`、结构化 trap 上下文与确定性观测；
+  VM/AOT `--dump-linemap[=<path>]`、公开 `tc-aot --debug` 与 qemu/gdb 源级断点/单步；
+  `tc-vm --gdb[=<port>]`（默认 0，仅 loopback）、强制 `--gdb-stdout-journal=<dir>`、
+  合成 IR 地址、`target.xml`、断点/单步/继续、monitor、extended restart、可恢复 stdin 与受限写入；
+  `tc-vm --gdb-elf-out=<path>` 的私有调试 ELF writer，支持 AArch64、ARM32 与
+  RISC-V32 档案并经四种 profile 的真实 gdb 验证；诊断 JSONL、CMake presets、固定标签、
+  统一 `tests/run.py`、`tc-reduce` 与三架构调试产物重复/跨根确定性。证据入口为
+  `t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、`gdb_rsp.unit`、
+  `vm.gdb.protocol`（451 checks）、`vm.gdb.semantics`、`vm.gdb.e2e`、
+  `toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、`toolchain.diag_json`、
+  `toolchain.presets`、`toolchain.reduce` 与 `release.t6_repro`。合成 `tc_ir_pc` 使用
+  64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
+  ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
+  §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
 - 版本：工具链为 0.0.47，语言与契约仍为 0.0.46/1；工具链版本不参与语言契约检查。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；G10 完成 0.0.46 阶段出口，G11 完成 0.0.47 阶段出口。
-  已注册 CTest 总数 100，收尾检查 51 项，见 `docs/gates/README.md`。
+- 门禁：G0–G11 PASS；已注册 CTest 总数 100（fast 48），收尾检查 51 项，
+  见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

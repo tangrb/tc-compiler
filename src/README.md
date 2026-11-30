@@ -75,11 +75,12 @@ emits source function symbols and DWARF v4 lines without external tools, and cov
 AArch64, ARM32 and RISC-V32 profiles. Its evidence entry point is
 `toolchain.debug_elf`. T4 adds diagnostic JSONL. T5 adds CMake presets, fixed
 CTest labels, the unified `tests/run.py` entry point and the authenticated
-`tests/tools/tc_reduce.py` reducer. T6 fixes root-relative debug paths and
-`DW_AT_comp_dir=.` and verifies repeatable, root-independent debug artifacts.
-G11 signed-evidence collection/validation, fixed Linux CI real-gdb evidence and
-release-audit verification are complete through `tests/tools/g11_evidence.py`.
-P0–P5, T0–T6 and P4b formal acceptance are complete, and G0–G11 PASS. Compiler and
+`tests/tools/tc_reduce.py` reducer. T6 verifies root-relative debug paths and
+`DW_AT_comp_dir=.` together with repeatable, root-independent debug artifacts.
+Evidence validation and release-audit integration are available through
+`tests/tools/g11_evidence.py`; current gate status is in
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 100
+registered CTests (48 fast) and 51 closing checks; G0–G11 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.

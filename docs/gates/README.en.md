@@ -21,8 +21,9 @@ snapshots stay in git history rather than branch documentation.
 
 ## Current conclusion
 
-- G0–G11 PASS. G10 completes the 0.0.46 stage exit and G11 completes the 0.0.47 stage exit.
-- P0–P5, T0–T6 and P4b formal acceptance of 0.0.47 are complete; 100 CTests and 51 closing checks are registered.
+- G0–G11 PASS.
+- The current suite registers 100 CTests (48 fast) and 51 closing checks;
+  `vm.gdb.protocol` has 451 checks.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
   Local, SKIP or incomplete evidence cannot close G11.
 - Current capabilities, implementation boundaries and full reproduction commands are in the

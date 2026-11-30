@@ -4,38 +4,18 @@
 [TC 开发测试计划 0.0.46](../docs/TC开发测试计划-0.0.46.md)；当前门禁状态见
 [门禁状态](../docs/gates/README.md)。
 
-0.0.47 已注册 P0/T0 的三入口版本、CLI 语法、退出码与发布审计测试，并覆盖
-OOM 故障注入、报告写失败与审计变异自测；P1 新增 `project.manifest`、
-`project.init`、`project.init_fault` 并更新 `cli.contract`，覆盖 manifest/根发现、
-完整模板、预检/身份/别名与逐故障点回滚；P2 新增 `project.paths_unit`、
-`project.paths`、`project.paths_aot`，覆盖 canonical/显示路径、外部/回退、模块身份、
-manifest/include/profile 消费、错误优先级、非阻塞有界源读取与 AOT 路径消费者；
-P3 新增 `project.test_runner`，覆盖发现/筛选、fd 锚定 beneath 解析、严格侧车、
-私有只读快照、fork worker、超时、流捕获、结构化结果、报告与退出映射；P4a 新增
-`linemap.unit` 与 `p4a.debug`，覆盖共享 JSON v3 行表、IR 到 `.loc`/源注释顺序、
-最小 DWARF v4、跨根确定性、非 debug 字节与 VM/AOT 输出保护边界；T1 新增
-`t1.observe`，覆盖 VM/AOT `--dump-ir`、VM `--trace=ir,call,mem,io,trap` 的
-text/jsonl/limit/output、VM/AOT `--stats`、结构化 trap 上下文、显式输出身份/预留保护
-与确定性观测输出；T2 新增 `t2.debug` 与 `t2.gdb`/`t2.gdb.arm32`/`t2.gdb.riscv32`，覆盖 VM/AOT `--dump-linemap`、
-公开 `tc-aot --debug`、全 IR 行表映射、VM 合成地址、稳定键序/external、trace 多对一、
-跨根确定性、输出安全，以及 qemu gdbstub 上真实 gdb 的 `info line`、源码断点与单步；
-T3 新增 `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`（451 checks）、
-`vm.gdb.semantics` 与 `vm.gdb.e2e`，覆盖原子 stdout journal、可恢复 stdin、
-协议、只读/受限写入、AArch64/w32/ARM32/RISC-V32 合成地址与 `target.xml`、
-断点/单步/继续、monitor、extended restart、trap/退出一致性与真实 gdb 端到端调试。
-P4b 新增 `toolchain.debug_elf`，覆盖四种档案的独立 ELF/DWARF 解码与真实 gdb
-调试 ELF、源级断点、64 位 `tc_ir_pc` 读取、IR 单步和程序语义回归；G11 新增
-`toolchain.g11_evidence`，覆盖证据 schema、精确用例矩阵、摘要与 provenance 校验。
-T4 新增 `t4.diag` 与 `toolchain.diag_json`，覆盖稳定 JSONL schema、80 码映射与文本诊断
-同序；T5 新增 `toolchain.presets` 与 `toolchain.reduce`，覆盖 presets、固定标签、统一
-运行器、认证、指纹保持、身份保护、超时、stdin 快照与原子交付；T6 新增
-`release.t6_repro`，覆盖三架构调试 `asm/obj/elf/flat` 的重复与跨根字节一致性；
-发布布局回归 `release.layout` 将三入口与全部资源移出源码/构建树，验证四种 profile
-默认 ELF、显式资源覆盖、缺失资源退出 70 与诊断不泄露绝对路径。
+0.0.47 当前套件覆盖三入口 CLI 契约、OOM 与输出/报告失败、工程模型、路径身份、
+`tc --test`、共享行表、VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与
+可复现发布。工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/
+显示路径、模块身份、非阻塞有界读取、严格侧车、私有快照、fork worker、超时、
+流捕获、结构化结果与退出映射；调试回归包括共享 JSON v3 行表、`.loc`/源注释与
+DWARF v4、VM 合成地址、真实 qemu/gdb 断点与单步、原子 stdout journal、可恢复
+stdin、四种档案的调试 ELF、GDB 协议与语义；发布回归覆盖产物布局、跨根确定性、
+证据校验与发布审计。`vm.gdb.protocol` 当前为 451 checks。
 所有临时脚本、fixture 与编译产物置于项目 `.tmp/`，版本控制测试源仍位于 `tests/`。
 T3 的 journal/RSP/协议/语义测试为 `unit`/`toolchain`/`slow`，`vm.gdb.e2e` 为
-`unit`/`toolchain`/`aot` 且不属于 fast；
-上述已注册入口依据 [工程模型 §9.1](../docs/TC工程模型-0.0.47.md)与
+`unit`/`toolchain`/`aot` 且不属于 fast。上述入口依据
+[工程模型 §9.1](../docs/TC工程模型-0.0.47.md)与
 [工具链 §7.1](../docs/TC开发调试工具链-0.0.47.md)验收；未注册项不得作为当前套件或
 PASS 证据。
 
@@ -56,20 +36,21 @@ PASS 证据。
 ```sh
 python3 tests/run.py --preset fast
 python3 tests/run.py --preset ci
-# P1/P2/P3/P4a/P4b/T1–T6/G11 工程模型与调试测试
+# 工程模型、调试与发布回归
 ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce)|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(t6_repro|s10_audit|audit_selftest)' --output-on-failure
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 ```
 
-`project.manifest`、`project.init`、`project.init_fault` 与更新的 `cli.contract`
-共同构成 P1 当前回归入口；`project.paths_unit`、`project.paths` 与
-`project.paths_aot` 构成 P2 当前回归入口；`project.test_runner` 构成 P3 当前回归入口；`linemap.unit` 与 `p4a.debug` 构成 P4a
-当前回归入口；`t1.observe` 构成 T1 当前回归入口；`t2.debug` 与 `t2.gdb`/`t2.gdb.arm32`/`t2.gdb.riscv32` 构成 T2
-当前回归入口；T3 的 `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol` 与
-`vm.gdb.semantics` 构成 slow 调试回归入口，`vm.gdb.e2e` 为非 fast 的端到端回归入口；
-`toolchain.debug_elf` 构成 P4b 回归入口，`toolchain.g11_evidence` 构成 G11 证据基础设施
-回归入口；`t4.diag`/`toolchain.diag_json`、`toolchain.presets`/`toolchain.reduce` 与
-`release.t6_repro` 分别构成 T4、T5 与 T6 回归入口；标签筛选使用 CTest 的标签匹配语法。
+工程模型回归入口为 `cli.contract`、`project.manifest`、`project.init`、
+`project.init_fault`、`project.paths_unit`、`project.paths`、`project.paths_aot`
+与 `project.test_runner`；行表/输出保护入口为 `linemap.unit` 与 `p4a.debug`；
+观测入口为 `t1.observe`；源级调试入口为 `t2.debug`、`t2.gdb`、
+`t2.gdb.arm32`、`t2.gdb.riscv32`；GDB stub 回归入口为 `gdb_journal.unit`、
+`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics` 与 `vm.gdb.e2e`；
+调试 ELF、证据、诊断 JSON、preset/reducer 与可复现发布入口分别为
+`toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、
+`toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce` 与
+`release.t6_repro`。标签筛选使用 CTest 的标签匹配语法。
 
 门禁使用 adapter 且不允许 `not_implemented`；缺失、跳过、超时、崩溃均为失败。
 每次阶段/分支收尾还必须通过 `docs.cleanup`（见 `AGENTS.md` 的“收尾工作”）。
@@ -136,12 +117,11 @@ ARM32/RISC-V32 32 位），ARM/RISC-V 的 Z0 kind=2 已被接受。ARM 客户端
 `set arm force-mode thumb`；ARM/RISC-V 合成 IR 单步通过 maintenance packet `s`
 与 flush register-cache 验证同一 RSP 单步。
 `toolchain.g11_evidence` 校验证据 schema、transcript 逐用例断言、SKIP、artifact 摘要与
-provenance 源提交；发布审计可通过 `--require-g11-evidence=<artifact-dir>` 强制校验两份签名。
-手动 CI 作业要求输入钉住的容器 digest，并为 `result.json` 与 `transcript.log` 生成 attestation。
-固定 Linux CI 真实签名证据已通过发布审计，P4b 正式验收与 G11 均已完成。
+provenance 源提交；发布审计可通过 `--require-g11-evidence=<artifact-dir>` 强制校验签名证据。
+当前证据状态与限制见 [G11 门禁记录](../docs/gates/TC-G11门禁报告-0.0.47.md)。
 
-0.0.47 CTest 注册总数 100，收尾检查 51 项；P0–P5、T0–T6、P4b 正式验收与
-G11 均已完成，G0–G11 全部通过。
+0.0.47 CTest 注册总数 100（fast 48），CI 预设排除资源密集的
+`conformance.s10_long_branch` 后执行 99 项；收尾检查 51 项，G0–G11 全部通过。
 0.0.46 harness 873/873
 （608 编译、131 工具、133 运行、1 属性）；单元检查 frontend 688、sem 102、ct 370、
 ir 674、vm 514、aot 81、oom 383。S9 平台套件另有 29 个固定 ARM32 用例、
@@ -149,7 +129,7 @@ ir 674、vm 514、aot 81、oom 383。S9 平台套件另有 29 个固定 ARM32 �
 19 个反向 ABI 用例与 1072×2 个静态源一致性检查；S10 另有 29 个固定 RISC-V
 用例、305 个同档案语料、32 个 C 调用者用例、14 个反向 ABI 用例、1072 个 RISC-V
 静态源一致性与 154×2 个长期回归静态源。
-S10 对抗套件另含：
+S10 补充套件包括：
 
 - 48 个生成式 ABI 用例（8 seeds × 3 目标 × C→TC/TC→C；可 `--seeds` 长跑）；
 - 7 类实现边界/鲁棒性用例（帧/静态区预算、`D` 边界、设备窗口末端、空输入、

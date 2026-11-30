@@ -4,8 +4,7 @@ TC **0.0.46** 语言及编译器规范 + 原生编译器（TC → ASM → 机器
 0.0.46 为 clean-sheet 实现基线：只保留标准、设计、测试计划与按设计重写的实现；
 历史实现与旧工具已移除，需要时从 git tag 获取。
 `tc-0.0.47` 分支已在语言语义、opcode、诊断码与 ABI 不变的前提下交付开发调试工具链
-与工程模型；两份设计已达到冻结条件，P0–P5、T0–T6、P4b 正式验收与 G11 均已完成，
-G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
+与工程模型；两份设计已达到冻结条件，G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 范围与契约见 [TC 开发调试工具链 0.0.47](docs/TC开发调试工具链-0.0.47.md) 与
 [TC 工程模型 0.0.47](docs/TC工程模型-0.0.47.md)；RTOS、中断与并发移交 0.0.48。
 
@@ -45,7 +44,7 @@ G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证�
   T4 已实现 `--diag-format=json` 与稳定 JSONL schema；T5 已实现 CMake presets、固定
   CTest 标签、统一 `tests/run.py` 与认证式 `tc-reduce`；T6 的三架构调试
   `asm/obj/elf/flat` 重复构建和跨根字节一致性由 `release.t6_repro` 验证。
-- **后续阶段**：RTOS、中断与并发移交 0.0.48。
+- **0.0.48 移交**：RTOS、中断与并发。
 - **已实现**：契约层、LEX/SYN 与扁平 parse IR、模块发现/IMPORT、名称/类型/转换/布局、
   静态指令形状检查、const_expr 形态、CFG/可达性/DI、缺返回、调用顺序/安全、安全上下文与注解矩阵；
   CT 求值（按需求值/缓存、严格错误映射、静态初值）、IR 最终化/冻结与确定性打印；
@@ -60,7 +59,7 @@ G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证�
   PL011 UART1 退出记录与 PSCI SYSTEM_OFF（无 semihosting）；首个 32 位目标
   `arm32-baremetal`（Cortex-M7 MPS2 AN500、AAPCS32/ILP32 softfp、独立 ARM32
   后端与全部 51 个 opcode、`int64` 辅助、软件 binary64、未对齐访问、四设备策略、
-  qemu-system-arm 执行）；S10 新增第二个 32 位目标 `riscv32-baremetal`
+  qemu-system-arm 执行）；第二个 32 位目标 `riscv32-baremetal`
   （RV32IMAFDC、ILP32 soft-float ABI、独立 RISC-V 后端与全部 51 个 opcode、
   `__divdi3`/`__udivdi3` 等 64 位辅助、NS16550A UART0 输出与分帧输入、
   semihosting 退出记录、SiFive test finisher、qemu-system-riscv32 virt）；
@@ -72,10 +71,9 @@ G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证�
   发布审计、生成式 ABI/布局/内存/浮点 fuzz、实现边界/鲁棒性/checked/规模/
   长跳转回归。
 - **未实现**：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- **当前验证**：0.0.47 CTest 注册总数 100，收尾检查 51 项；P0–P5、T0–T6、
-  P4b 正式验收与 G11 均已完成，固定 Linux CI 四种 profile 的真实 gdb 签名证据
-  已通过发布审计。0.0.46 已验收 harness 873/873、覆盖矩阵 636/636；
-  **G0–G11 PASS，G11 完成 0.0.47 阶段出口**。详见 [门禁状态](docs/gates/README.md)。
+- **当前验证**：0.0.47 CTest 注册总数 100（fast 48），收尾检查 51 项；
+  固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。0.0.46 基线
+  harness 873/873、覆盖矩阵 636/636；**G0–G11 PASS**。详见 [门禁状态](docs/gates/README.md)。
 
 ## 文档
 
@@ -84,8 +82,8 @@ G0–G11 全部通过。固定 Linux CI 四种 profile 的真实 gdb 签名证�
 | [TC 语言及编译器标准 0.0.46](docs/TC语言及编译器标准-0.0.46.md) | 语言语义、诊断、编译器实现要求与平台档案的唯一权威 |
 | [TC 原生编译器设计说明书 0.0.46](docs/TC原生编译器设计说明书-0.0.46.md) | 目标架构：扁平 TAC IR、运行时、平台档案、后端与分期路线 |
 | [TC 开发测试计划 0.0.46](docs/TC开发测试计划-0.0.46.md) | 阶段、门禁、覆盖与可追溯性 |
-| [TC 开发调试工具链 0.0.47](docs/TC开发调试工具链-0.0.47.md) | 工具链范围、接口契约、里程碑与验收；P0–P5、T0–T6、P4b 正式验收与 G11 均已完成 |
-| [TC 工程模型 0.0.47](docs/TC工程模型-0.0.47.md) | 工程布局、`tc.project`、`tc` 初始化/测试、根锚点与路径规则；P0–P5 与 G11 已完成 |
+| [TC 开发调试工具链 0.0.47](docs/TC开发调试工具链-0.0.47.md) | 工具链范围、接口契约与当前能力 |
+| [TC 工程模型 0.0.47](docs/TC工程模型-0.0.47.md) | 工程布局、`tc.project`、`tc` 初始化/测试、根锚点与路径规则 |
 | [文档地图](docs/README.md) | 文档入口与阅读顺序 |
 
 ## 目标口径

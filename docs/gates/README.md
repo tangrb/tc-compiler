@@ -20,8 +20,8 @@
 
 ## 当前结论
 
-- G0–G11 全部通过；G10 完成 0.0.46 阶段出口，G11 完成 0.0.47 阶段出口。
-- 0.0.47 的 P0–P5、T0–T6、P4b 正式验收均已完成；当前注册 100 项 CTest、51 项收尾检查。
+- G0–G11 全部通过。
+- 当前注册 100 项 CTest（fast 48）、51 项收尾检查；`vm.gdb.protocol` 为 451 checks。
 - 固定 Linux CI 的四 profile 真实 gdb 签名证据已通过发布审计；本地、SKIP 或不完整证据不能关闭 G11。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与
   [tests/README](../../tests/README.md)。

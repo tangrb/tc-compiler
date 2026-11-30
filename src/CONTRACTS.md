@@ -444,9 +444,9 @@ diagnostic:
 
 The type table is frozen after SEM.  CT and IR finalization run after the freeze
 and use read-only type lookups (`tc_type_ptr_find`/`tc_type_fnptr_find`/
-`tc_type_struct_find`) so a frozen table is never mutated.  Code generation
-(VM/AOT) remains a later stage; SEM's CFG/DI fact is re-derived into explicit
-`TcBlock` edges during IR finalization.
+`tc_type_struct_find`) so a frozen table is never mutated.  VM and AOT consume
+finalized `TcIR`; SEM's CFG/DI facts are materialized as explicit `TcBlock` edges
+during IR finalization.
 
 ### Current implementation conventions
 
@@ -670,21 +670,22 @@ and use read-only type lookups (`tc_type_ptr_find`/`tc_type_fnptr_find`/
   whitespace-delimited token before committing its
   target.  Output formatting uses the exact decimal renderer, not host
   `printf`.
-- The core creates no heap objects: the allocation API is a runtime-library
-  concern.  Until that library lands, heap-region addresses that are not
-  language objects are reported as `TC_RE_ADDR_UNAVAILABLE` rather than being
-  accessed through the host; this is a safety fallback for UB, not a language
-  guarantee.
+- The core creates no heap objects: there is no language heap API.  Heap-region
+  addresses that are not language objects are reported as `TC_RE_ADDR_UNAVAILABLE`
+  rather than being accessed through the host; this is a safety fallback for UB,
+  not a language guarantee.
 
 ### AArch64 backend and toolchain conventions
 
-- Scope: W=64 `aarch64-linux-user` on the semihosting qemu-system platform
-  instance.  All 51 opcodes and all value types are lowered: integers/bits/
-  comparisons, floats, conversions, pointers/objects, `struct`/`make`/`copy`/
-  `memmove`, direct and indirect calls, `funcaddr`/`funceq`/`funcne`, `sizeof`,
-  `read`/`write`/`writeln`, control flow and `trap`.  A different word size or a
-  non-`TC_DEV_REJECT` device policy is a platform-instance capability limit:
-  `tc-aot` exits 70 before publishing any artifact.
+- Scope: W=64 `aarch64-linux-user` and `aarch64-baremetal` platform instances.
+  All 51 opcodes and all value types are lowered: integers/bits/comparisons,
+  floats, conversions, pointers/objects, `struct`/`make`/`copy`/`memmove`,
+  direct and indirect calls, `funcaddr`/`funceq`/`funcne`, `sizeof`,
+  `read`/`write`/`writeln`, control flow and `trap`.  The hosted semihosting
+  instance requires `TC_DEV_REJECT`; `aarch64-baremetal` implements all four
+  device policies.  An unsupported word size or platform capability is an
+  implementation capability error: `tc-aot` exits 70 before publishing any
+  artifact.
 - ABI: AAPCS64.  Integer/pointer/bool/fnptr arguments use x0-x7, float32/float64
   v0-v7; a homogeneous float aggregate uses one v register per member; other
   composites of at most 16 bytes use consecutive x registers.  A composite
@@ -766,8 +767,9 @@ and use read-only type lookups (`tc_type_ptr_find`/`tc_type_fnptr_find`/
   empty stream is EOF; the loader image window is 1 MiB.  SYS_WRITE0's return value is undefined (qemu fills
   it with a fixed sentinel) and is not interpreted.  These are
   platform-instance facts, not language semantics.  The device/heap region
-  constants are emitted from the bound profile; this instance maps only
-  `TC_DEV_REJECT` and no heap objects.
+  constants are emitted from the bound profile.  The hosted semihosting instance
+  accepts only `TC_DEV_REJECT`; the baremetal instances implement all four device
+  policies.  No profile creates heap objects.
 - No register allocator: values live in stack slots and x9-x19 are fixed
   temporaries.  Frame size is capped at the profile stack budget; exceeding it
   is an implementation error.  Scalar accesses to struct fields are emitted

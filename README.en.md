@@ -6,8 +6,7 @@ standard, design, test plan and the implementation rewritten from them are
 kept; historical implementation and tools live in git tags. The `tc-0.0.47`
 branch delivers the development/debugging toolchain and project model
 while language semantics, opcodes, diagnostics and the ABI stay frozen. Both
-designs meet the freeze criteria. P0–P5, T0–T6, P4b formal acceptance and G11 are
-complete, and G0–G11 PASS. Fixed Linux CI real-gdb signed evidence across all four
+designs meet the freeze criteria, and G0–G11 PASS. Fixed Linux CI real-gdb signed evidence across all four
 profiles passed the release audit. Scope
 and contracts are in
 [TC Development and Debugging Toolchain 0.0.47](docs/TC开发调试工具链-0.0.47.md)
@@ -64,7 +63,7 @@ RTOS, interrupts and concurrency move to 0.0.48.
   fixed CTest labels, the unified `tests/run.py` entry point and authenticated
   `tc-reduce`. T6 verifies repeatable and root-independent debug `asm/obj/elf/flat`
   artifacts for all three architectures through `release.t6_repro`.
-- **Later stages**: RTOS, interrupts and concurrency move to 0.0.48.
+- **Moved to 0.0.48**: RTOS, interrupts and concurrency.
 - **Implemented**: contracts, LEX/SYN and flat parse IR, module discovery/IMPORT,
   names/types/conversions/layout, static instruction-shape checks, const_expr forms,
   CFG/reachability/DI, missing returns, call ordering/safety, safety contexts and the
@@ -99,12 +98,10 @@ RTOS, interrupts and concurrency move to 0.0.48.
   implementation-limit/robustness/checked/scale/far-branch regressions.
 - **Not implemented**: the optional optimization pipeline (SSA/regalloc/
   inlining); the 0.0.46 baseline stays zero-pass.
-- **Current verification**: 100 registered 0.0.47 CTests and 51 closing checks.
-  P0–P5, T0–T6, P4b formal acceptance and G11 are complete, and fixed Linux CI
-  real-gdb signed evidence across all four profiles passed the release audit.
-  The accepted 0.0.46 baseline remains harness 873/873 and coverage 636/636.
-  **G0–G11 PASS; G11 completes the 0.0.47 stage exit**. See
-  [gate status](docs/gates/README.en.md).
+- **Current verification**: 100 registered 0.0.47 CTests (48 fast) and 51 closing checks.
+  Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
+  The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
+  **G0–G11 PASS.** See [gate status](docs/gates/README.en.md).
 
 ## Documents
 
@@ -113,8 +110,8 @@ RTOS, interrupts and concurrency move to 0.0.48.
 | [TC Language and Compiler Specification 0.0.46](docs/TC语言及编译器标准-0.0.46.md) | Sole authority for language semantics, diagnostics, compiler requirements and platform profiles |
 | [TC Native Compiler Design 0.0.46](docs/TC原生编译器设计说明书-0.0.46.md) | Target architecture: flat TAC IR, runtime, platform profiles, backend and phasing |
 | [TC Development Test Plan 0.0.46](docs/TC开发测试计划-0.0.46.md) | Stages, gates, coverage and traceability |
-| [TC Development and Debugging Toolchain 0.0.47](docs/TC开发调试工具链-0.0.47.md) | Toolchain scope, contracts, milestones and acceptance; P0–P5, T0–T6, P4b formal acceptance and G11 are complete |
-| [TC Project Model 0.0.47](docs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, `tc` init/test, root anchor and path rules; P0–P5 and G11 are complete |
+| [TC Development and Debugging Toolchain 0.0.47](docs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
+| [TC Project Model 0.0.47](docs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, `tc` init/test, root anchor and path rules |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |
 
 ## Scope
