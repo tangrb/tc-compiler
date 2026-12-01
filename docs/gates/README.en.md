@@ -22,7 +22,7 @@ snapshots stay in git history rather than branch documentation.
 ## Current conclusion
 
 - G0–G11 PASS.
-- The current suite registers 102 CTests (49 fast) and 51 closing checks;
+- The current suite registers 108 CTests (54 fast) and 51 closing checks;
   `vm.gdb.protocol` has 451 checks.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
   Local, SKIP or incomplete evidence cannot close G11.

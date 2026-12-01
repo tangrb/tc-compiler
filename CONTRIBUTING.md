@@ -63,7 +63,7 @@ python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
   --phase repeated --shard-index 0 --shard-count 8
 ```
 
-当前注册 102 项（fast 49），收尾检查 51 项，G0–G11 全部通过。AOT 差分/工具链测试需要
+当前注册 108 项（fast 54），收尾检查 51 项，G0–G11 全部通过。AOT 差分/工具链测试需要
 `clang`、`llvm-ar`、`ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与
 `qemu-system-riscv32`；P4a 另需 `llvm-dwarfdump`，T2/T3 另需 `gdb`。完整依赖与
 `-DTC_ENABLE_AOT_TESTS=OFF` 边界见 README。

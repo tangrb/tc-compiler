@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Adversarial release/CI workflow structure and negative-mutation checks."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = (
+    ".github/workflows/release.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/asan.yml",
+)
+
+
+def load_audit():
+    path = ROOT / "tests/tools/s10_release_audit.py"
+    spec = importlib.util.spec_from_file_location("s10_release_audit", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def shell_blocks(text: str) -> list[str]:
+    lines = text.splitlines()
+    blocks: list[str] = []
+    index = 0
+    while index < len(lines):
+        match = re.match(r"^(\s*)run: \|\s*$", lines[index])
+        if match is None:
+            index += 1
+            continue
+        base = len(match.group(1))
+        index += 1
+        block: list[str] = []
+        while index < len(lines):
+            line = lines[index]
+            if line.strip() and len(line) - len(line.lstrip()) <= base:
+                break
+            block.append(line)
+            index += 1
+        nonempty = [len(line) - len(line.lstrip()) for line in block if line.strip()]
+        indent = min(nonempty) if nonempty else base + 2
+        blocks.append("\n".join(line[indent:] if line.strip() else ""
+                                for line in block) + "\n")
+    return blocks
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.parse_args()
+    audit = load_audit()
+    release = (ROOT / WORKFLOWS[0]).read_text(encoding="utf-8")
+    failures: list[str] = []
+    checks = 0
+
+    def check(condition: bool, message: str) -> None:
+        nonlocal checks
+        checks += 1
+        if not condition:
+            failures.append(message)
+
+    baseline: list[str] = []
+    audit.check_release_workflow(baseline, release)
+    check(not baseline, f"release workflow baseline rejected: {baseline}")
+
+    mutations = (
+        ("manual-tag-guard", release.replace(
+            'if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && '
+            '"$GITHUB_REF_TYPE" != "tag" ]]; then', "if false; then", 1)),
+        ("transcript-required", release.replace(
+            ' && \\\n                 [[ -s "$candidate/result.json" && '
+            '-s "$candidate/transcript.log" ]]; then',
+            ' && \\\n                 [[ -s "$candidate/result.json" ]]; then', 1)),
+        ("build-commit-output", release.replace(
+            "ref: ${{ needs.gate.outputs.release_commit }}",
+            "ref: ${{ github.sha }}", 1)),
+        ("publish-tag-output", release.replace(
+            "tag_name: ${{ needs.gate.outputs.release_tag }}",
+            "tag_name: ${{ github.event.workflow_run.head_branch }}", 1)),
+        ("concurrency", release.replace(
+            "concurrency:\n"
+            "  group: release-${{ github.event.workflow_run.head_branch || github.ref_name }}\n"
+            "  cancel-in-progress: false\n\n", "", 1)),
+        ("fail-open", release.replace(
+            "    needs: [gate, build]\n",
+            "    needs: [gate, build]\n    continue-on-error: true\n", 1)),
+        ("unpinned-action", re.sub(
+            r"(uses: actions/checkout@)[0-9a-f]{40}", r"\1v4", release, count=1)),
+        ("pull-request-target", release.replace(
+            "  workflow_dispatch:\n", "  workflow_dispatch:\n  pull_request_target:\n", 1)),
+        ("evidence-query", release.replace(
+            '--commit "$RELEASE_COMMIT" --event workflow_dispatch',
+            "--event workflow_dispatch", 1)),
+        ("duplicate-audit", release.replace(
+            "          python3 tests/tools/s10_release_audit.py --check \\\n",
+            "          python3 tests/tools/s10_release_audit.py --check\n"
+            "          python3 tests/tools/s10_release_audit.py --check \\\n", 1)),
+    )
+    for name, mutated in mutations:
+        found: list[str] = []
+        audit.check_release_workflow(found, mutated)
+        check(bool(found), f"workflow mutation was not rejected: {name}")
+
+    for relative in WORKFLOWS:
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        check("pull_request_target:" not in text,
+              f"{relative}: pull_request_target is forbidden")
+        check("continue-on-error: true" not in text,
+              f"{relative}: fail-open step is forbidden")
+        actions = re.findall(r"(?m)^\s*uses:\s*(\S+)", text)
+        check(bool(actions), f"{relative}: no actions found")
+        for action in actions:
+            reference = action.rsplit("@", 1)[-1]
+            check(re.fullmatch(r"[0-9a-f]{40}", reference) is not None,
+                  f"{relative}: action is not SHA-pinned: {action}")
+        blocks = shell_blocks(text)
+        check(bool(blocks), f"{relative}: no shell blocks found")
+        for index, block in enumerate(blocks, 1):
+            result = subprocess.run(["bash", "-n"], input=block, text=True,
+                                    capture_output=True, timeout=30)
+            check(result.returncode == 0,
+                  f"{relative}: shell block {index} failed bash -n: {result.stderr}")
+
+    ci = (ROOT / WORKFLOWS[1]).read_text(encoding="utf-8")
+    asan = (ROOT / WORKFLOWS[2]).read_text(encoding="utf-8")
+    for name, text in (("CI", ci), ("ASan", asan)):
+        check('branches: [master, "tc-0.0.*"]' in text,
+              f"{name}: branch trigger is missing")
+        check('tags: ["v*"]' in text, f"{name}: tag trigger is missing")
+        check("pull_request:" in text, f"{name}: pull_request trigger is missing")
+        check("-E conformance.s10_long_branch" in text,
+              f"{name}: resource-heavy long-branch exclusion is missing")
+    check("UBScan" not in ci + asan + release,
+          "UBScan must not be claimed as a configured workflow")
+
+    if failures:
+        for failure in failures:
+            print(f"FAIL: {failure}")
+        print(f"adversarial workflows: {len(failures)} failure(s), {checks} checks")
+        return 1
+    print(f"adversarial workflows: {checks} structure/mutation/shell checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

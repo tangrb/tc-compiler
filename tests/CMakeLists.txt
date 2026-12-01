@@ -131,6 +131,33 @@ set_tests_properties(gdb_journal.unit gdb_rsp.unit vm.gdb.protocol vm.gdb.semant
                     PROPERTIES TIMEOUT 180)
 add_test(NAME aot.unit COMMAND tc_aot_test)
 add_test(NAME oom.unit COMMAND tc_oom_test)
+add_test(NAME adversarial.semantics_oracle
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/semantics_oracle.py
+                 $<TARGET_FILE:tc-vm>)
+add_test(NAME adversarial.diagnostics
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/diagnostic_adversary.py
+                 $<TARGET_FILE:tc-vm>)
+add_test(NAME adversarial.pointer_state
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/pointer_state_adversary.py
+                 $<TARGET_FILE:tc-vm>)
+add_test(NAME adversarial.filesystem
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/filesystem_adversary.py
+                 $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>)
+add_test(NAME adversarial.release_workflow
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/release_workflow_adversary.py)
+add_test(NAME adversarial.mutation
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/mutation_test.py
+                 --jobs 4)
+set_tests_properties(adversarial.semantics_oracle adversarial.diagnostics
+                     adversarial.pointer_state adversarial.filesystem
+                     adversarial.release_workflow PROPERTIES TIMEOUT 180)
+set_tests_properties(adversarial.mutation PROPERTIES TIMEOUT 1800)
 add_test(NAME project.manifest
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/project/manifest_test.py --check
@@ -377,19 +404,19 @@ if(TC_ENABLE_AOT_TESTS)
     add_test(NAME conformance.s8_abi_fuzz
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/diff/s8_abi_fuzz.py
-                     --check)
+                     --check --seeds 64)
     add_test(NAME conformance.s8_layout_fuzz
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/diff/s8_layout_fuzz.py
-                     --check)
+                     --check --seeds 64)
     add_test(NAME conformance.s8_mem_fuzz
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/diff/s8_mem_fuzz.py
-                     --check)
+                     --check --seeds 64)
     add_test(NAME conformance.s8_fp_fuzz
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/diff/s8_fp_fuzz.py
-                     --check)
+                     --check --seeds 64)
     add_test(NAME conformance.s8_interop
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/abi/s8_interop_cases.py
@@ -467,7 +494,7 @@ if(TC_ENABLE_AOT_TESTS)
     add_test(NAME conformance.s10_abi_fuzz
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/abi/s10_abi_fuzz.py
-                     --check --seeds 8)
+                     --check --seeds 32)
     add_test(NAME conformance.s10_limits
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/platform/s10_limits_cases.py
@@ -665,6 +692,12 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "docs.cleanup")
         list(APPEND tc_labels toolchain)
+    elseif(tc_test_name STREQUAL "adversarial.semantics_oracle")
+        list(APPEND tc_labels unit)
+    elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
+        list(APPEND tc_labels conformance)
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|mutation)$")
+        list(APPEND tc_labels toolchain)
     else()
         list(APPEND tc_labels unit)
     endif()
@@ -685,7 +718,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
     endif()
 
     set(tc_is_slow FALSE)
-    if(tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
+    if(tc_test_name STREQUAL "adversarial.mutation" OR
+       tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name MATCHES "^gdb_(journal|rsp)\\.unit$" OR
        tc_test_name MATCHES "^vm\\.gdb\\.(protocol|semantics)$")
         set(tc_is_slow TRUE)

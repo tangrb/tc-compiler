@@ -40,7 +40,7 @@ The reverse suite is test infrastructure only.  TC has no extern/FFI
 declaration; the suite compiles the TC caller to assembly, makes
 `tc_function_1` global, redirects its call target to a C `c_callee`, and lets a
 C `tc_main` invoke it.  `s10_abi_fuzz.py` generates matched TC/C signatures from
-a Python model (48 cases by default, 8 seeds × 3 AOT targets × two directions)
+a Python model (48 cases for the script default; CTest uses 32 seeds × 3 AOT targets × two directions)
 and can be widened with `--seeds`; all-float AArch64 HFA candidates are kept
 padding-free because a packed C padding member would change HFA membership.
 
@@ -79,6 +79,6 @@ python3 tests/conformance/abi/s8_interop_cases.py --check
 python3 tests/conformance/abi/s9_arm32_interop.py --check
 python3 tests/conformance/abi/s10_riscv32_interop.py --check
 python3 tests/conformance/abi/s10_reverse_interop.py --check
-python3 tests/conformance/abi/s10_abi_fuzz.py --check --seeds 8
+python3 tests/conformance/abi/s10_abi_fuzz.py --check --seeds 32
 python3 tests/conformance/abi/reverse_interop_cases.py --check
 ```

@@ -170,7 +170,7 @@ instruction arrays grow.
 ## L1 AArch64 backend tests (`tc_aot_test`)
 
 `tc_aot_test` analyzes small programs, emits assembly to memory and inspects the
-lowering shape.  It currently runs 81 checks and needs no qemu/linker.
+lowering shape.  It currently runs 82 checks and needs no qemu/linker.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |

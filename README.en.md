@@ -107,7 +107,7 @@ RTOS, interrupts and concurrency move to 0.0.48.
   implementation-limit/robustness/checked/scale/far-branch regressions.
 - **Not implemented**: the optional optimization pipeline (SSA/regalloc/
   inlining); the 0.0.46 baseline stays zero-pass.
-- **Current verification**: 102 registered 0.0.47 CTests (49 fast) and 51 closing checks.
+- **Current verification**: 108 registered 0.0.47 CTests (54 fast) and 51 closing checks.
   Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
   Automatic and manual tag releases share the same commit/tag and signed-evidence gate.
   The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
@@ -122,6 +122,7 @@ RTOS, interrupts and concurrency move to 0.0.48.
 | [TC Development Test Plan 0.0.46](docs/TC开发测试计划-0.0.46.md) | Stages, gates, coverage and traceability |
 | [TC Development and Debugging Toolchain 0.0.47](docs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
 | [TC Project Model 0.0.47](docs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, `tc` init/test, root anchor and path rules |
+| [Adversarial testing and review plan](docs/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |
 
 ## Scope

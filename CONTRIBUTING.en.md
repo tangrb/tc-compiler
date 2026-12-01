@@ -69,7 +69,7 @@ python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
   --phase repeated --shard-index 0 --shard-count 8
 ```
 
-There are 102 registered tests (49 fast), 51 closing checks and G0–G11 PASS.
+There are 108 registered tests (54 fast), 51 closing checks and G0–G11 PASS.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `ld.lld`,
 `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32`; P4a also needs
 `llvm-dwarfdump`, and T2/T3 need `gdb`. Full dependencies and the

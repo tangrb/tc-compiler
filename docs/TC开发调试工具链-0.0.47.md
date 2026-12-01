@@ -1183,6 +1183,7 @@ PASS 证据。
 | 真实 gdb 证据与发布审计（§6.10、§7.2） | `toolchain.g11_evidence`、`release.audit_selftest`、`release.s10_audit`、`release.t6_repro` |
 | CMake presets、统一测试入口与测试子集（§7.2） | `toolchain.presets` |
 | S1 确定性阶段/分片反馈与性能观测（不改变语言契约） | `determinism.s1_runner`、`toolchain.performance_baseline` |
+| 独立 Oracle、文件身份与发布门禁对抗验证 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.mutation` |
 
 标签集合固定为 `unit`、`conformance`、`determinism`、`toolchain`、`aot`、`slow`、`fast`；每个测试至少一个
 标签，`fast` 与 `slow` 互斥。`fast` 不依赖 gdb/qemu/clang/lld，且不含 scale/longterm/slow

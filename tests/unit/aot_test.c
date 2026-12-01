@@ -457,6 +457,43 @@ static char *emit_arm32_fixture(const Fixture *fixture,
     return buffer;
 }
 
+static void test_aarch64_composite_threshold(void) {
+    Fixture fixture;
+    TcAArch64EmitStatus status = TC_AARCH64_EMIT_INTERNAL;
+    char error_message[256];
+    size_t len = 0;
+    char *text;
+    if (!make_fixture(
+            &fixture,
+            "#program\nimport lib\n"
+            "var p: lib.P = make lib.P, 1, 2\n"
+            "var r: int64 = call lib.f, p\n"
+            "_ = writeln int64, r\n",
+            "#lib\n"
+            "public struct P then\n"
+            "var a: int64\n"
+            "var b: int64\n"
+            "end\n"
+            "public func f(p: P) int64 then\n"
+            "var r: int64 = add int64, p.a, p.b\n"
+            "_ = return r\n"
+            "end\n")) {
+        CHECK(0);
+        return;
+    }
+    text = emit_fixture(&fixture, &len, &status, error_message,
+                        sizeof(error_message));
+    free_fixture(&fixture);
+    CHECK(text != NULL);
+    CHECK(status == TC_AARCH64_EMIT_OK);
+    if (text != NULL) {
+        /* AAPCS64 passes a 16-byte composite in x0/x1, not by reference. */
+        CHECK(strstr(text, "str x0, [x19, #0]") != NULL);
+        CHECK(strstr(text, "str x1, [x19, #8]") != NULL);
+        free(text);
+    }
+}
+
 static void test_abi_descriptor_match(void) {
     Fixture fixture;
     TcPlatformProfile profile;
@@ -614,6 +651,7 @@ int main(void) {
     test_full_value_shapes();
     test_checked_shapes();
     test_hfa_and_indirect_return();
+    test_aarch64_composite_threshold();
     test_static_initializer();
     test_abi_descriptor_match();
     test_arm32_emitter();

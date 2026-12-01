@@ -39,6 +39,7 @@ PASS 证据。
 | Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测；`toolchain.performance_baseline`（编译/产物/VM/QEMU 规模报告，时间与 RSS 不作阈值） |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、门禁记录简短、changelog 版本不重复 |
+| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流负向变异、关键源码变异测试；见 [adversarial/README.md](adversarial/README.md) |
 
 运行：
 
@@ -48,6 +49,8 @@ python3 tests/run.py --preset ci
 # 工程模型、调试与发布回归
 ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(t6_repro|s10_audit|audit_selftest)' --output-on-failure
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+# 对抗测试（变异测试为 slow）
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # S1 确定性分片（完整门禁仍运行不带分片参数的 determinism.s1）
 python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
   .tmp/build/tc_adapter.py tests/conformance .tmp/determinism-shard \
@@ -122,7 +125,7 @@ AOT 构建/测试默认要求 `clang`、`llvm-ar`（或对应 target ar）、`ld
 缺失时 CMake 配置失败。
 `-DTC_ENABLE_AOT_TESTS=OFF` 只关闭 lld/qemu 测试项；运行时构建仍需 clang 与
 llvm-ar（或对应 target ar）。32/64 结果分档案保存；差分只在同一档案内比较 VM 与 AOT。
-S8 生成式套件默认每个 family 48 seeds（门禁预算）；手动长跑使用
+S8 生成式套件 CTest 每个 family 运行 64 seeds；脚本缺省仍为 48 seeds，手动长跑使用
 `python3 tests/conformance/diff/s8_abi_fuzz.py --check --seeds 256`（layout/mem/fp
 同理）扩大样本，不改变 ctest 的默认时间。
 
@@ -156,18 +159,18 @@ CTest 入口 `toolchain.performance_baseline` 运行小规模 AArch64 裸机报�
 `--qemu` 省略时只验证编译与 VM 执行。其它 profile 可显式选择
 `arm32-baremetal`、`riscv32-baremetal` 或 `aarch64-linux-user`。
 
-0.0.47 CTest 注册总数 102（fast 49），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 101 项；收尾检查 51 项，G0–G11 全部通过。
+0.0.47 CTest 注册总数 108（fast 54），CI 预设排除资源密集的
+`conformance.s10_long_branch` 后执行 107 项；收尾检查 51 项，G0–G11 全部通过。
 0.0.46 harness 873/873
 （608 编译、131 工具、133 运行、1 属性）；单元检查 frontend 688、sem 102、ct 370、
-ir 7308、vm 514、aot 81、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、
+ir 7308、vm 514、aot 82、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、
 305 个 S6/S8 语料、14 个 AAPCS32 互操作用例、33 个 AAPCS64 互操作用例、
 19 个反向 ABI 用例与 1072×2 个静态源一致性检查；S10 另有 29 个固定 RISC-V
 用例、305 个同档案语料、32 个 C 调用者用例、14 个反向 ABI 用例、1072 个 RISC-V
 静态源一致性与 154×2 个长期回归静态源。
 S10 补充套件包括：
 
-- 48 个生成式 ABI 用例（8 seeds × 3 目标 × C→TC/TC→C；可 `--seeds` 长跑）；
+- 192 个生成式 ABI 用例（CTest 32 seeds × 3 目标 × C→TC/TC→C；脚本缺省 8 seeds，可 `--seeds` 长跑）；
 - 7 类实现边界/鲁棒性用例（帧/静态区预算、`D` 边界、设备窗口末端、空输入、
   flat 执行、长路径 trap 记录、栈深度）；
 - 240 个 RISC-V 静态变异源；

@@ -46,6 +46,10 @@
   commit/tag pair, and reuses those gate outputs for build and publish. Automatic
   and manual releases both require signed G11 evidence, and the release audit
   enforces this gate.
+- Added `tests/adversarial/`: independent arithmetic/diagnostic/pointer oracles,
+  filesystem identity attacks, negative release-workflow mutations and critical
+  source mutation tests. S8 fuzz now runs 64 seeds per family and S10 ABI fuzz
+  runs 32 seeds in CTest.
 - G0–G11 PASS.
 
 ### Targets, diagnostics and exit contract
@@ -61,6 +65,6 @@
 
 ### Verification scope
 
-- The CI full-suite selection runs 101 tests. Local wrap-up registers and runs 102 CTests,
-  including 49 fast tests, with 51 closing checks.
+- The CI full-suite selection runs 107 tests. Local wrap-up registers and runs 108 CTests,
+  including 54 fast tests, with 51 closing checks.
 - `vm.gdb.protocol` currently has 451 checks.

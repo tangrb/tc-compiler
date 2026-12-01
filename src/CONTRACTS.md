@@ -128,6 +128,12 @@ contract check.
 - `driver/aot_workspace.c` is the sole owner of AOT temporary workspace and
   temporary-file lifecycle. It does not publish artifacts; `aot_driver.c` retains
   tool execution, output reservation and publication policy.
+- `tests/adversarial/` contains independent, fail-closed checks. Arithmetic,
+  diagnostic and pointer expectations use Python models or explicit standard
+  tables rather than VM/AOT agreement. Source mutation runs in a private `.tmp/`
+  copy and must kill every registered mutant. Release-workflow mutations must be
+  rejected by the release audit. Timing and RSS remain observational unless a
+  documented implementation limit is the subject of the test.
 
 ### Project model conventions (implemented)
 

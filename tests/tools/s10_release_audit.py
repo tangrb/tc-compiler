@@ -228,6 +228,23 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
         failures.append(f"{CASE_ID}: release audit must run exactly once with evidence")
     if "continue-on-error: true" in workflow:
         failures.append(f"{CASE_ID}: release workflow contains a fail-open step")
+    if "pull_request_target:" in workflow:
+        failures.append(f"{CASE_ID}: release workflow uses pull_request_target")
+    uses = re.findall(r"(?m)^\s*uses:\s*(\S+)", workflow)
+    if not uses:
+        failures.append(f"{CASE_ID}: release workflow has no pinned actions")
+    for action in uses:
+        reference = action.rsplit("@", 1)[-1]
+        if re.fullmatch(r"[0-9a-f]{40}", reference) is None:
+            failures.append(f"{CASE_ID}: release action is not SHA-pinned: {action}")
+    require_pattern(r"(?m)^permissions:\n  contents: read",
+                    "release workflow does not default to read-only permissions")
+    for needle in ("--commit \"$RELEASE_COMMIT\"",
+                   "--event workflow_dispatch",
+                   "--status success"):
+        require(needle, f"evidence run query lacks {needle!r}")
+    require('rm -r -- "$candidate"',
+            "evidence candidate cleanup is not identity-scoped")
     require_pattern(r"  build:\n    needs: gate\n",
                     "release build does not depend on the gate")
     require("ref: ${{ needs.gate.outputs.release_commit }}",

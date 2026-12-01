@@ -59,7 +59,9 @@ RTOS/中断/并发移交 0.0.48。
   支持 `--phase`、`--shard-index`/`--shard-count` 与进度输出，`determinism.s1_runner`
   覆盖其接口；`toolchain.performance_baseline` 提供不设时间阈值的编译/产物/
   VM/QEMU 规模报告。发布工作流对自动/手动 tag 发布统一校验并导出 commit/tag，
-  构建与发布复用门禁结果，且强制校验 G11 签名证据。合成 `tc_ir_pc` 使用
+  构建与发布复用门禁结果，且强制校验 G11 签名证据。`tests/adversarial/` 提供独立
+  算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异与关键源码变异测试。
+  合成 `tc_ir_pc` 使用
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
@@ -67,7 +69,7 @@ RTOS/中断/并发移交 0.0.48。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；已注册 CTest 总数 102（fast 49），收尾检查 51 项，
+- 门禁：G0–G11 PASS；已注册 CTest 总数 108（fast 54），收尾检查 51 项，
   见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
@@ -141,7 +143,7 @@ RTOS/中断/并发移交 0.0.48。
    `tests/conformance/tools/s7_static_parity.py --check`、
    `tests/determinism/s7_determinism.py --check`、
    `tests/conformance/diff/s8_cases.py --check`、`tests/conformance/abi/s8_abi_cases.py --check`、
-   `tests/conformance/abi/s8_interop_cases.py --check`、`tests/conformance/diff/s8_*_fuzz.py --check`、
+   `tests/conformance/abi/s8_interop_cases.py --check`、`tests/conformance/diff/s8_*_fuzz.py --check --seeds 64`、
    `tests/conformance/checked/s8_checked_cases.py --check`、
    `tests/conformance/tools/s8_static_fuzz.py --check`、
    `tests/conformance/consistency/s8_consistency_cases.py --check`、
@@ -161,7 +163,7 @@ RTOS/中断/并发移交 0.0.48。
    `tests/conformance/platform/s10_limits_cases.py --check`、
    `tests/conformance/abi/s10_riscv32_interop.py --check`、
    `tests/conformance/abi/s10_reverse_interop.py --check`、
-   `tests/conformance/abi/s10_abi_fuzz.py --check --seeds 8`、
+   `tests/conformance/abi/s10_abi_fuzz.py --check --seeds 32`、
    `tests/conformance/tools/s10_static_parity.py --check`、
    `tests/conformance/tools/s8_static_fuzz.py --check --profile=riscv32-baremetal`、
    `tests/conformance/tools/s10_frontend_scale.py --check`、
@@ -209,6 +211,7 @@ RTOS/中断/并发移交 0.0.48。
 | VM 接口 / 内存对象 / 解释器 | `src/vm/vm.h`、`src/vm/internal.h`、`src/vm/memory.c`、`src/vm/interp.c` |
 | 测试基建 | `tests/README.md` |
 | S1 确定性分片 / 性能基线 | `tests/determinism/s1_determinism.py`、`s1_determinism_unit.py`；`tests/tools/performance_baseline.py`；入口 `determinism.s1_runner`/`toolchain.performance_baseline` |
+| 对抗测试 / 变异测试 | `tests/adversarial/README.md`；入口 `adversarial.semantics_oracle`/`adversarial.diagnostics`/`adversarial.pointer_state`/`adversarial.filesystem`/`adversarial.release_workflow`/`adversarial.mutation` |
 | 门禁状态 | `docs/gates/README.md` |
 | 文档收尾检查 | `tests/tools/docs_cleanup_check.py`（`docs.cleanup`） |
 | 一致性用例表 | `tests/conformance/static/s1_cases.py`、`s2s3_cases.py`、`s4_cases.py`、`s5_cases.py`、`s6_static_cases.py`；`tests/conformance/runtime/s6_cases.py` |

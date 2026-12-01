@@ -22,9 +22,15 @@ FIXED_LABELS = {
     "toolchain.diag_json": {"unit", "toolchain", "fast"},
     "determinism.s1_runner": {"determinism", "toolchain", "fast"},
     "toolchain.performance_baseline": {"toolchain", "aot"},
+    "adversarial.semantics_oracle": {"unit", "fast"},
+    "adversarial.diagnostics": {"conformance", "fast"},
+    "adversarial.pointer_state": {"conformance", "fast"},
+    "adversarial.filesystem": {"toolchain", "fast"},
+    "adversarial.release_workflow": {"toolchain", "fast"},
+    "adversarial.mutation": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 102
-FAST_CTESTS = 49
+TOTAL_CTESTS = 108
+FAST_CTESTS = 54
 CHECKS = 0
 FAILS = 0
 
