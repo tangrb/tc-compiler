@@ -11,8 +11,9 @@ CTest entries:
   const images, demand order/cache and local consts (L1).
 - `ir.unit` (`tc_ir_test`): finalized IR shape: module/struct/const/object
   identity, types and profile, flat operands/field paths, CFG edges, named
-  arguments, const inlining, word-size layout and the deterministic printer
-  (L1).
+  arguments, const inlining, word-size layout, the deterministic printer,
+  W32/W64 long basic blocks, repeated instruction/block-array growth and linear
+  allocation-growth regression (L1).
 - `linemap.unit` (`tc_linemap_test`): deterministic shared line-map generation,
   VM synthetic addresses and JSON v3 encoding (P4a/T2).
 - `gdb_journal.unit` (`tc_gdb_journal_test`): atomic stdout journals and
@@ -32,7 +33,7 @@ CTest entries:
   large-function-safe conditional/switch lowering, and explicit rejection of
   unsupported platform instances (L1).
 - `oom.unit` (`tc_oom_test`): allocation-failure injection and cleanup across
-  SEM, the VM and all three backends.
+  SEM, the VM, all three backends, block-array growth and instruction-array growth.
 
 ## L0 case ids
 
@@ -145,7 +146,7 @@ programs with an in-memory I/O harness.  It currently runs 514 checks.
 ## L1 IR tests (`tc_ir_test`)
 
 `tc_ir_test` analyzes small multi-module programs and inspects the finalized
-`TcIR` directly.  It currently runs 674 checks.
+`TcIR` directly.  It currently runs 7308 checks.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |
@@ -159,6 +160,12 @@ programs with an in-memory I/O harness.  It currently runs 514 checks.
 | `TC-UNIT-IR-0008` | `test_ir_static_layout` | standard §13.3: static objects use import-DAG reverse topological order (importers first, `module_order` ties), module source order, W/8 alignment and one object per module instance in a diamond |
 | `TC-UNIT-IR-0009` | `test_ir_multi_function_bodies` | design §3.4: with multiple library functions, every `TcFunc.body` points into the final `TcIR.units` array and matches its `func_id` after unit-array growth |
 | `TC-UNIT-IR-0010` | `test_ir_switch_successor_capacity` | design §3.3: a switch with 12 targets produces 12 unique successors without a fixed-size scratch buffer |
+
+`test_ir_instruction_growth` and `test_ir_growth_allocation_scaling` are
+implementation regressions for geometric instruction-array growth: they cover
+W32/W64 long basic blocks, repeated expansion, instruction order/spans and
+allocation-byte scaling. `oom.unit` covers failure cleanup while block and
+instruction arrays grow.
 
 ## L1 AArch64 backend tests (`tc_aot_test`)
 

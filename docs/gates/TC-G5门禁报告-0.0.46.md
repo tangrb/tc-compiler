@@ -17,7 +17,7 @@
 | ---- | ---- |
 | CT 码、位置与阶段 | `TC-CT-OVERFLOW-*`、`TC-CT-DIVZERO-*`、`TC-CT-SHIFT-*`、`TC-CT-FLOATINVALID-*`、`TC-CT-FLOATUNDERFLOW-*`、`TC-CT-CAST-*`、`TC-CT-STATIC-0001`、`TC-CT-LOCAL-0001`、`TC-CT-STAGE-0001`、`TC-CT-ORDER-0001`…`0007` |
 | 按需求值、成功/失败缓存 | `ct.unit`；`TC-UNIT-CT-0002`…`0004` |
-| IR 形态与打印 | `ir.unit`；`TC-UNIT-IR-0001`…`0007` |
+| IR 形态、打印与构造增长 | `ir.unit`；`TC-UNIT-IR-0001`…`0010`；W32/W64 长基本块、多次扩容与分配字节数回归；`oom.unit` 多 block/指令扩容故障注入 |
 | 类型表冻结后只读 | `sem.unit`、`ir.unit`、`ct.unit`；CT/IR 不再 intern |
 | 静态初值与 32/64 布局 | `TC-CT-STATIC-0001`、`TC-TOOL-CT-STATIC-0001`、`TC-TOOL-CT-WCAST-0001`、`TC-CT-OVERFLOW-0004`、`TC-CT-CAST-0004`/`0005`、`ir.unit` W 矩阵 |
 | 一致性与确定性 | `s1_cases.py`、`s2s3_cases.py`、`s4_cases.py`、`s5_cases.py`；重复运行、哈希种子与反向顺序检查 |

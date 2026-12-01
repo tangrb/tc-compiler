@@ -27,6 +27,7 @@
 #include "frontend/sem.h"
 #include "ir/print.h"
 #include "ir/structs.h"
+#include "runtime/profile.h"
 
 static int failures = 0;
 static int checks = 0;
@@ -97,6 +98,54 @@ static TcAnalysis *analyze_fixture(const Fixture *fixture, unsigned width,
                                    TcAnalysisDiag *diag) {
     TcImplError impl = TC_IMPL_OK;
     return tc_analyze(fixture->root, width, NULL, 0, status, diag, &impl);
+}
+
+typedef struct {
+    TcAllocator allocator;
+    size_t requested;
+} CountingAllocator;
+
+static void count_request(CountingAllocator *counter, size_t size) {
+    if (size > SIZE_MAX - counter->requested) {
+        counter->requested = SIZE_MAX;
+    } else {
+        counter->requested += size;
+    }
+}
+
+static void *counting_alloc(void *ctx, size_t size) {
+    CountingAllocator *counter = (CountingAllocator *)ctx;
+    count_request(counter, size);
+    return malloc(size);
+}
+
+static void *counting_realloc(void *ctx, void *ptr, size_t size) {
+    CountingAllocator *counter = (CountingAllocator *)ctx;
+    count_request(counter, size);
+    return realloc(ptr, size);
+}
+
+static void counting_free(void *ctx, void *ptr) {
+    (void)ctx;
+    free(ptr);
+}
+
+static int write_linear_source(const char *path, size_t count) {
+    FILE *file = fopen(path, "wb");
+    size_t i;
+    int ok = file != NULL;
+    if (ok && fputs("#program\n", file) == EOF) {
+        ok = 0;
+    }
+    for (i = 0; ok && i < count; i++) {
+        if (fprintf(file, "_ = writeln int32, %zu\n", i) < 0) {
+            ok = 0;
+        }
+    }
+    if (file != NULL && fclose(file) != 0) {
+        ok = 0;
+    }
+    return ok;
 }
 
 static const TcInstr *instr_at(const TcUnit *unit, size_t block, size_t index) {
@@ -621,6 +670,120 @@ static void test_ir_aggregate_const(void) {
     tc_analysis_destroy(an);
 }
 
+static void test_ir_instruction_growth(void) {
+    static const size_t count = 300u;
+    char dir[] = TC_TEST_TMP_ROOT "/tc-ir-growth-XXXXXX";
+    char path[1536];
+    unsigned width;
+    if (mkdtemp(dir) == NULL) {
+        CHECK(0);
+        return;
+    }
+    snprintf(path, sizeof(path), "%s/root.tc", dir);
+    if (!write_linear_source(path, count)) {
+        CHECK(0);
+        unlink(path);
+        rmdir(dir);
+        return;
+    }
+    for (width = 32u; width <= 64u; width += 32u) {
+        TcAnalysisStatus status = TC_ANALYSIS_OK;
+        TcAnalysisDiag diag;
+        TcImplError impl = TC_IMPL_OK;
+        TcAnalysis *an = tc_analyze(path, width, NULL, 0, &status, &diag,
+                                    &impl);
+        CHECK(an != NULL);
+        CHECK(status == TC_ANALYSIS_OK);
+        CHECK(impl == TC_IMPL_OK);
+        if (an != NULL && status == TC_ANALYSIS_OK) {
+            const TcIR *ir = tc_analysis_ir(an);
+            const TcUnit *top = ir != NULL ? find_unit(ir, TC_UNIT_TOP_LEVEL)
+                                           : NULL;
+            CHECK(ir != NULL);
+            CHECK(top != NULL);
+            if (top != NULL) {
+                const TcBlock *block = &top->blocks[0];
+                size_t i;
+                validate_unit(ir, top);
+                CHECK_EQ(top->nblocks, 1);
+                CHECK_EQ(block->n, count);
+                for (i = 0; i < block->n && i < count; i++) {
+                    const TcInstr *instr = &block->instrs[i];
+                    CHECK_EQ(instr->op, TC_WRITELN);
+                    CHECK_EQ(instr->span.line, i + 2u);
+                    CHECK_EQ(instr->nargs, 1);
+                    if (instr->nargs == 1) {
+                        CHECK_EQ(instr->args[0].value.kind, TC_OP_CONST);
+                        CHECK_EQ(instr->args[0].value.konst.bits, i);
+                    }
+                }
+            }
+        }
+        tc_analysis_destroy(an);
+    }
+    unlink(path);
+    rmdir(dir);
+}
+
+static void test_ir_growth_allocation_scaling(void) {
+    static const size_t small_count = 1000u;
+    static const size_t large_count = 4000u;
+    char dir[] = TC_TEST_TMP_ROOT "/tc-ir-growth-alloc-XXXXXX";
+    char path[1536];
+    size_t counts[2] = {small_count, large_count};
+    size_t requested[2] = {0u, 0u};
+    size_t i;
+    if (mkdtemp(dir) == NULL) {
+        CHECK(0);
+        return;
+    }
+    snprintf(path, sizeof(path), "%s/root.tc", dir);
+    for (i = 0; i < 2u; i++) {
+        TcPlatformProfile profile;
+        CountingAllocator counter;
+        TcAnalysisStatus status = TC_ANALYSIS_OK;
+        TcAnalysisDiag diag;
+        TcImplError impl = TC_IMPL_OK;
+        TcAnalysis *an;
+        if (!write_linear_source(path, counts[i])) {
+            CHECK(0);
+            break;
+        }
+        CHECK(tc_profile_init_aarch64_linux_user(&profile));
+        memset(&counter, 0, sizeof(counter));
+        counter.allocator.alloc = counting_alloc;
+        counter.allocator.realloc = counting_realloc;
+        counter.allocator.free = counting_free;
+        counter.allocator.ctx = &counter;
+        profile.alloc = &counter.allocator;
+        an = tc_analyze_with_profile(path, &profile, profile.addr_width, NULL,
+                                     0, &status, &diag, &impl);
+        CHECK(an != NULL);
+        CHECK(status == TC_ANALYSIS_OK);
+        CHECK(impl == TC_IMPL_OK);
+        requested[i] = counter.requested;
+        if (an != NULL && status == TC_ANALYSIS_OK) {
+            const TcIR *ir = tc_analysis_ir(an);
+            const TcUnit *top = ir != NULL ? find_unit(ir, TC_UNIT_TOP_LEVEL)
+                                           : NULL;
+            CHECK(top != NULL);
+            if (top != NULL) {
+                CHECK_EQ(top->nblocks, 1);
+                CHECK_EQ(top->blocks[0].n, counts[i]);
+            }
+        }
+        tc_analysis_destroy(an);
+    }
+    unlink(path);
+    rmdir(dir);
+    CHECK(requested[0] != 0u);
+    if (requested[0] != 0u && requested[0] <= SIZE_MAX / 8u) {
+        CHECK(requested[1] < requested[0] * 8u);
+    } else {
+        CHECK(0);
+    }
+}
+
 static void test_ir_word_sizes(void) {
     static const char *root =
         "#program\n"
@@ -1127,6 +1290,8 @@ int main(void) {
     test_ir_control_flow();
     test_ir_switch_successor_capacity();
     test_ir_aggregate_const();
+    test_ir_instruction_growth();
+    test_ir_growth_allocation_scaling();
     test_ir_forms();
     test_ir_static_layout();
     test_ir_word_sizes();

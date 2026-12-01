@@ -71,7 +71,8 @@ RTOS, interrupts and concurrency move to 0.0.48.
   names/types/conversions/layout, static instruction-shape checks, const_expr forms,
   CFG/reachability/DI, missing returns, call ordering/safety, safety contexts and the
   annotation matrix, CT evaluation (demand order/cache, strict error mapping, static
-  initializers), IR finalization/freeze and the deterministic printer; the W-aware
+  initializers), IR finalization/freeze with arena-backed geometric instruction-array
+  growth and the deterministic printer; the W-aware
   runtime semantic core (integer/float/conversions, exact §11.2 formatting, §11.3
   input) and the reference VM (five regions, objects/field sub-objects, pointer
   states, all 51 opcodes, calls/`D`, I/O, mandatory traps, commit semantics); 32/64

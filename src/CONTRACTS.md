@@ -483,6 +483,13 @@ and use read-only type lookups (`tc_type_ptr_find`/`tc_type_fnptr_find`/
 finalized `TcIR`; SEM's CFG/DI facts are materialized as explicit `TcBlock` edges
 during IR finalization.
 
+IR instruction arrays use arena-backed geometric growth (initial capacity 8).
+A private per-block capacity sidecar keeps the frozen `TcBlock` layout unchanged;
+`TcBlock.n` remains the logical instruction count. Appending copies the new
+instruction by value, and any previously retained `TcInstr *` becomes invalid
+when that block grows. Capacity and allocation-size overflow are an internal
+implementation error; allocation failure follows the common OOM path.
+
 ### Current implementation conventions
 
 - `TC_CE_OPERAND_COUNT` always reports at the instruction mnemonic, including

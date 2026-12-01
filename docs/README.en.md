@@ -30,8 +30,9 @@ Chinese: [README.md](README.md).
   (451 checks), `vm.gdb.semantics`, `vm.gdb.e2e`, `toolchain.debug_elf`,
   `toolchain.g11_evidence`, `t4.diag`, `toolchain.diag_json`, `toolchain.presets`,
   `toolchain.reduce` and `release.t6_repro`.
-- The compiler implements the front end, CT/IR, runtime semantic core, reference VM,
-  full W=64 AArch64, W=32 ARM32 and W=32 RISC-V backends/toolchains, checked build,
+- The compiler implements the front end, CT/IR with arena-backed geometric
+  instruction-array growth, runtime semantic core, reference VM, full W=64 AArch64,
+  W=32 ARM32 and W=32 RISC-V backends/toolchains, checked build,
   ELF/region layout, reset-entry BSS clearing, far-branch long jumps and the
   `aarch64-baremetal`/`arm32-baremetal`/`riscv32-baremetal` platform instances. All 51
   opcodes, all four device policies, 32/64 profile isolation, differential/ABI/

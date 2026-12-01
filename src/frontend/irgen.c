@@ -545,6 +545,8 @@ typedef struct {
     TcBlock *blocks;
     size_t nblocks;
     size_t capblocks;
+    size_t *instr_caps;
+    size_t capinstr_slots;
     uint32_t cur;
     int terminated;
     const TcType **vreg_types;
@@ -572,16 +574,43 @@ static uint32_t alloc_vreg(UnitBuild *u, const TcType *type, uint32_t object) {
     return id;
 }
 
+static size_t grow_capacity(TcAnalysis *an, size_t capacity,
+                            size_t element_size) {
+    size_t next = capacity == 0 ? 8u : capacity;
+    if (capacity != 0) {
+        if (capacity > SIZE_MAX / 2u) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        next = capacity * 2u;
+    }
+    if (next > SIZE_MAX / element_size) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    return next;
+}
+
 static TcBlock *new_block(UnitBuild *u) {
     TcBlock *block;
+    if (u->nblocks >= UINT32_MAX) {
+        u->an->impl = TC_IMPL_INTERNAL;
+        longjmp(u->an->env, 1);
+    }
     if (u->nblocks == u->capblocks) {
-        size_t cap = u->capblocks == 0 ? 8u : u->capblocks * 2u;
+        size_t cap = grow_capacity(u->an, u->capblocks, sizeof(TcBlock));
         TcBlock *fresh = (TcBlock *)ir_alloc(u->an, cap * sizeof(TcBlock));
+        size_t *fresh_caps =
+            (size_t *)ir_alloc(u->an, cap * sizeof(*fresh_caps));
         if (u->nblocks != 0) {
             memcpy(fresh, u->blocks, u->nblocks * sizeof(TcBlock));
+            memcpy(fresh_caps, u->instr_caps,
+                   u->nblocks * sizeof(*fresh_caps));
         }
         u->blocks = fresh;
+        u->instr_caps = fresh_caps;
         u->capblocks = cap;
+        u->capinstr_slots = cap;
     }
     block = &u->blocks[u->nblocks];
     memset(block, 0, sizeof(*block));
@@ -597,17 +626,25 @@ static TcBlock *block_at(UnitBuild *u, uint32_t id) {
     return &u->blocks[id];
 }
 
-static TcInstr *append_instr(UnitBuild *u, uint32_t block_id) {
+static void append_instr(UnitBuild *u, uint32_t block_id,
+                         const TcInstr *instr) {
     TcBlock *block = block_at(u, block_id);
-    TcInstr *fresh;
-    fresh = (TcInstr *)ir_alloc(u->an, (block->n + 1u) * sizeof(TcInstr));
-    if (block->n != 0) {
-        memcpy(fresh, block->instrs, block->n * sizeof(TcInstr));
+    size_t capacity = u->instr_caps[block_id];
+    if (block->n >= UINT32_MAX) {
+        u->an->impl = TC_IMPL_INTERNAL;
+        longjmp(u->an->env, 1);
     }
-    memset(&fresh[block->n], 0, sizeof(TcInstr));
-    block->instrs = fresh;
-    block->n++;
-    return &block->instrs[block->n - 1u];
+    if (block->n == capacity) {
+        size_t next = grow_capacity(u->an, capacity, sizeof(TcInstr));
+        TcInstr *fresh =
+            (TcInstr *)ir_alloc(u->an, next * sizeof(TcInstr));
+        if (block->n != 0) {
+            memcpy(fresh, block->instrs, block->n * sizeof(TcInstr));
+        }
+        block->instrs = fresh;
+        u->instr_caps[block_id] = next;
+    }
+    block->instrs[block->n++] = *instr;
 }
 
 static int lower_resolve_field_path(UnitBuild *u, const TcType *base,
@@ -930,7 +967,7 @@ static int emit_const_make(UnitBuild *u, const TcCtValue *value, TcSpan span,
     instr.args = args;
     instr.nargs = def->nfields;
     instr.span = span;
-    *append_instr(u, u->cur) = instr;
+    append_instr(u, u->cur, &instr);
     *out_vreg = vreg;
     return 1;
 }
@@ -1569,7 +1606,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
     out.dst = dst;
     out.args = args;
     out.nargs = nargs;
-    *append_instr(u, u->cur) = out;
+    append_instr(u, u->cur, &out);
     if (tc_opcode_is_terminator(op)) {
         u->terminated = 1;
     }

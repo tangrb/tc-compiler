@@ -109,6 +109,45 @@ static int write_source(const char *path, const char *text) {
     return ok;
 }
 
+static int write_growth_source(const char *path) {
+    FILE *file = fopen(path, "wb");
+    size_t i;
+    int ok = file != NULL;
+    if (ok && fputs("#program\n"
+                    "var selector: int32 = copy int32, 0\n",
+                    file) == EOF) {
+        ok = 0;
+    }
+    for (i = 0; ok && i < 40u; i++) {
+        if (fprintf(file, "_ = writeln int32, %zu\n", i) < 0) {
+            ok = 0;
+        }
+    }
+    if (ok && fputs("_ = switch selector, L0, L1, L2, L3, L4, L5, L6, "
+                    "L7, L8, L9, Ld\n"
+                    "label Ld:\n"
+                    "_ = br done\n",
+                    file) == EOF) {
+        ok = 0;
+    }
+    for (i = 0; ok && i < 10u; i++) {
+        if (fprintf(file,
+                    "label L%zu:\n"
+                    "_ = writeln int32, %zu\n"
+                    "_ = br done\n",
+                    i, i + 100u) < 0) {
+            ok = 0;
+        }
+    }
+    if (ok && fputs("label done:\n", file) == EOF) {
+        ok = 0;
+    }
+    if (file != NULL && fclose(file) != 0) {
+        ok = 0;
+    }
+    return ok;
+}
+
 static int discard_write(void *ctx, const uint8_t *bytes, size_t size) {
     (void)ctx;
     (void)bytes;
@@ -402,6 +441,7 @@ int main(void) {
     char directory[] = TC_TEST_TMP_ROOT "/tc-oom-XXXXXX";
     char root[512];
     char lib[512];
+    char growth_root[512];
     FailAllocator allocator;
     static const char *source =
         "#program\n"
@@ -433,14 +473,18 @@ int main(void) {
     }
     snprintf(root, sizeof(root), "%s/root.tc", directory);
     snprintf(lib, sizeof(lib), "%s/lib.tc", directory);
-    if (!write_source(root, source) || !write_source(lib, library)) {
+    snprintf(growth_root, sizeof(growth_root), "%s/growth.tc", directory);
+    if (!write_source(root, source) || !write_source(lib, library) ||
+        !write_growth_source(growth_root)) {
         printf("FAIL cannot write OOM fixture\n");
         unlink(root);
         unlink(lib);
+        unlink(growth_root);
         rmdir(directory);
         return 1;
     }
     test_analysis_oom(root, &allocator);
+    test_analysis_oom(growth_root, &allocator);
     test_linemap_oom(&allocator);
     test_vm_oom(root, &allocator);
     test_backend_oom(root, &allocator, BACKEND_AARCH64);
@@ -448,6 +492,7 @@ int main(void) {
     test_backend_oom(root, &allocator, BACKEND_RISCV32);
     unlink(root);
     unlink(lib);
+    unlink(growth_root);
     rmdir(directory);
     if (failures != 0) {
         printf("OOM contract: %d failure(s) in %zu checks\n", failures,

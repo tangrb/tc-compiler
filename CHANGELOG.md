@@ -17,6 +17,8 @@
 - 可移植实现替代溢出/CLZ 内建、`__int128`、`noreturn`/`aligned` 属性以及
   `mkstemps`/`renameatx_np`/`MSG_NOSIGNAL`；编译器扩展仅保留 format attribute
   与目标平台受限内联汇编。
+- IR 指令数组使用 arena 支持的几何扩容；冻结 `TcBlock` 布局不变，长基本块构造
+  不再按指令数平方级复制。
 
 ### 工具链与工程能力
 

@@ -166,7 +166,10 @@ IR from parse IR + SEM + CT).  `ir/`, `runtime/`, `vm/`, `backend/` and
   source names/type syntax stay until SEM, and field paths keep the
   `TcFieldRef` shape.  SEM resolves and validates them and owns the frozen type
   table; `frontend/irgen.c` materializes `TcInstr`/`TcIR` from the frozen facts
-  and CT results.  Do not add source names to the frozen
+  and CT results.  Final-IR instruction arrays use arena-backed geometric growth
+  (initial capacity 8). A private per-block capacity sidecar preserves the frozen
+  `TcBlock` layout; `TcBlock.n` remains the logical count, and growth invalidates
+  retained `TcInstr *`. Do not add source names to the frozen
   `TcOperand`/`TcInstr`.
 - CT runs only after SEM is clean.  It owns `analysis->ct`; IR finalization owns
   `analysis->ir`.  After the type table freeze, only read-only type lookups are

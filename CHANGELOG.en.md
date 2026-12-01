@@ -20,6 +20,8 @@
   `noreturn`/`aligned` attributes and
   `mkstemps`/`renameatx_np`/`MSG_NOSIGNAL`. The only compiler extensions retained
   are format attributes and target-seam inline assembly.
+- IR instruction arrays use arena-backed geometric growth. The frozen `TcBlock`
+  layout is unchanged, and long basic blocks no longer copy quadratically.
 
 ### Toolchain and project capabilities
 

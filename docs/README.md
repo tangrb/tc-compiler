@@ -27,8 +27,9 @@ English: [README.en.md](README.en.md)。
   `vm.gdb.e2e`、`toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、
   `toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce` 与
   `release.t6_repro`。
-- 编译器已实现前端、CT/IR、运行时语义核、参考 VM、W=64 AArch64、W=32 ARM32
-  与 W=32 RISC-V 全量后端/工具链、checked build、ELF/区布局、复位入口 BSS 清零、
+- 编译器已实现前端、CT/IR（含 arena 支持的指令数组几何扩容）、运行时语义核、
+  参考 VM、W=64 AArch64、W=32 ARM32 与 W=32 RISC-V 全量后端/工具链、checked build、
+  ELF/区布局、复位入口 BSS 清零、
   远距离分支长跳转，以及 `aarch64-baremetal`/`arm32-baremetal`/`riscv32-baremetal`
   平台实例；全部 51 个 opcode、四设备策略、32/64 分档案隔离、差分/ABI/一致性/
   产物/确定性套件、生成式 ABI fuzz、长期回归与发布审计均可用。

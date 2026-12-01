@@ -53,7 +53,7 @@ def main() -> int:
     if objdump is None:
         print("softfloat.audit: llvm-objdump not found; set TC_LLVM_OBJDUMP")
         return 1
-    runtime = ROOT / "build/src/arm32-runtime"
+    runtime = ROOT / ".tmp/build/src/arm32-runtime"
     if not runtime.is_dir():
         print(f"softfloat.audit: missing {runtime}")
         return 1
