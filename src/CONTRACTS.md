@@ -36,6 +36,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 | Diagnostics | `diagnostic/codes.h`, `diagnostic/diagnostic.h`, `diagnostic/diagnostic.c`, generated `diagnostic/table.c` | diagnostic (cross-cutting) | closed 80 codes (65 `TC_CE_*` + 15 `TC_RE_*`); stage and report stage; 1-based positions; first-diagnostic comparator; `TC_ERR_OUT_OF_MEMORY` separate | all phases, VM |
 | Zero pass | `contract/optimizer.h`, `contract/optimizer.c` | contract (frontend/backend consumers) | O0 and O2 run zero IR passes; `@fast`/`@fast_math` recorded only; `@inline`/`@noinline` stored only | VM, AOT |
 | Build/CLI | `driver/cli.h`, `driver/cli.c`, `driver/tc.c`, `driver/profile_select.h`, `src/CMakeLists.txt` | build | private static `tc_core`; exactly `tc`/`tc-vm`/`tc-aot`; no install/public C ABI; one implementation-error exit mapping | tools, tests |
+| AOT workspace | `driver/aot_workspace.h`, `driver/aot_workspace.c` | driver | private per-invocation workspace and temporary-file lifecycle; directory-fd-relative nofollow creation; identity-checked cleanup; no artifact publication | AOT driver, output/temp-file tests |
 | Project model | `project/name.h`, `project/manifest.h`, `project/manifest.c`, `project/paths.h`, `project/init.h`, `project/init.c` | project | private project-name validation; `tc.project` v1 parsing/defaults/bounded reads; nearest-ancestor discovery; canonical/display path binding; init template, nofollow creation, identity preflight and rollback | `tc`, compiler drivers, project tests |
 | Project test runner | `driver/test_runner.h`, `driver/test_runner.c` | driver/project | one-level discovery; fd-anchored beneath resolution; private read-only snapshots; ordered sidecars; serial fork workers; streaming capture, deadline and structured result frame; report/error precedence | `tc --test`, `project.test_runner` |
 | AArch64 backend | `backend/aarch64/emit.h`, `emit_internal.h`, `emit.c`, `emit_abi.c`, `emit_ops.c`, `start.S`, `link.ld`, `platform_semihost.c`, `platform_baremetal.c`; `backend/common/toolchain.h` | backend | W=64 full lowering and deterministic assembly; AAPCS64 composites/HFA/indirect returns; object-table memory helpers; frame/static layout, static `.data`, reset entry with BSS clearing and region facts; far conditional/switch transfers use a local skip plus `b`; semihosting and bare-metal platform instances; ICF disabled; platform-instance capability limits rejected before emission | `tc-aot`, L5/L6 tests |
@@ -81,8 +82,8 @@ contract check.
 
 ### Implementation language and host boundary
 
-- The compiler toolchain is implemented in strict ISO C11. CMake sets
-  `CMAKE_C_STANDARD=11`, `CMAKE_C_STANDARD_REQUIRED=ON` and
+- The compiler toolchain is implemented in strict ISO C11. CMake 3.16 or newer
+  sets `CMAKE_C_STANDARD=11`, `CMAKE_C_STANDARD_REQUIRED=ON` and
   `CMAKE_C_EXTENSIONS=OFF`; each freestanding target runtime is compiled with
   `-std=c11`.
 - The host tools require a POSIX 2008 environment. Feature-test macros are local
@@ -113,6 +114,20 @@ contract check.
 - TC source syntax, semantics and diagnostics are defined by
   `docs/TC语言及编译器标准-0.0.46.md`; the language and contract versions remain
   0.0.46/1.
+
+### Development feedback and measurement
+
+- `tests/determinism/s1_determinism.py` keeps the complete unsharded run as the
+  gate default. `--phase` and deterministic shards are local feedback aids;
+  `determinism.s1_runner` tests the interface, and shard reports never replace
+  the complete suite.
+- `tests/tools/performance_baseline.py` is an observational tool. Exit status,
+  stdout, normal TC exit records and artifact sizes are checked; elapsed time and
+  child-process RSS high-water marks are not pass/fail thresholds. Reports must
+  state the RSS unit/scope and must not be used as a language contract.
+- `driver/aot_workspace.c` is the sole owner of AOT temporary workspace and
+  temporary-file lifecycle. It does not publish artifacts; `aot_driver.c` retains
+  tool execution, output reservation and publication policy.
 
 ### Project model conventions (implemented)
 
@@ -267,6 +282,13 @@ contract check.
   evidence. Both `result.json` and `transcript.log` must be attested by the fixed
   `.github/workflows/ci.yml` signer workflow; ordinary release audits do not require
   the artifact unless `--require-g11-evidence` is supplied.
+- The release workflow validates a `v*` tag and its full commit SHA, then exports
+  that pair as gate outputs. Build and publish must consume those outputs rather
+  than recomputing the ref. Manual dispatch must select a tag; automatic and
+  manual releases both require nonempty `result.json` and `transcript.log` from
+  the fixed signer workflow. Evidence downloads use an isolated candidate
+  directory, refuse to replace an existing evidence directory, and the release
+  audit must run exactly once with `--require-g11-evidence`.
 - VM observation output is deterministic and stays on stderr or an explicit
   path, never program stdout. Shared-stderr order is diagnostics, IR dump,
   line map, trace/footer, trap, then stats. VM region peaks measure logical

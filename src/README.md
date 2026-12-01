@@ -77,10 +77,17 @@ AArch64, ARM32 and RISC-V32 profiles. Its evidence entry point is
 CTest labels, the unified `tests/run.py` entry point and the authenticated
 `tests/tools/tc_reduce.py` reducer. T6 verifies root-relative debug paths and
 `DW_AT_comp_dir=.` together with repeatable, root-independent debug artifacts.
-Evidence validation and release-audit integration are available through
+`driver/aot_workspace.c` owns private temporary-directory/file creation,
+identity-checked cleanup and workspace lifetime; `driver/aot_driver.c` keeps tool
+execution and artifact publication. The S1 determinism runner supports phase
+selection, deterministic sharding and progress output, with
+`determinism.s1_runner` covering that interface. `tests/tools/performance_baseline.py`
+records compilation, artifact size, VM/QEMU execution and child-process RSS
+high-water marks without imposing timing or memory thresholds; its CTest entry is
+`toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 100
-registered CTests (48 fast) and 51 closing checks; G0–G11 PASS. Compiler and
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 102
+registered CTests (49 fast) and 51 closing checks; G0–G11 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
@@ -96,7 +103,8 @@ src/
                 calls/safety/annotations); ct (compile-time values/cache/images);
                 irgen (final IR materialization)
   ir/           type type_width instr block operand span region object address
-                structs pointer_state print (deterministic IR text dump)
+                structs pointer_state print linemap (deterministic IR text dump
+                and shared source line map)
   runtime/      alloc io trap profile module_loader (platform seams);
                 semantics (W-aware integer/float/conversion core);
                 format (exact §11.2 scalar rendering); input (§11.3 tokens)
@@ -111,7 +119,7 @@ src/
                 (independent RV32IMAFDC emitter/ILP32 classifier, compiler
                 runtime helpers, QEMU virt platform, linker script)
   driver/       tc tc-vm tc-aot + shared CLI/profile selection, observation output,
-                AOT driver and project test runner
+                AOT driver, private AOT workspace lifecycle and project test runner
   project/      name validation, tc.project v1 parser/root discovery, compiler path
                 binding/profile/include consumption, atomic init
 ```
@@ -212,6 +220,9 @@ IR from parse IR + SEM + CT).  `ir/`, `runtime/`, `vm/`, `backend/` and
   diagnostic.  ARM32's 1 MiB code window rejects oversized functions at link
   time; a 30000-instruction far-branch regression is covered, but larger single
   functions depend on host/toolchain resources.
+- `driver/aot_workspace.c` owns private AOT temporary-directory and file
+  lifecycle, including identity-checked cleanup; `aot_driver.c` owns tool
+  execution and artifact publication.
 - Target backends share the freestanding runtime core, not target lowering:
   AArch64, ARM32 and RISC-V 32 keep separate emitters, ABI classifiers and
   startup/linker scripts.  Platform seam files own the console/termination policy; the core

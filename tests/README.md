@@ -11,7 +11,9 @@
 流捕获、结构化结果与退出映射；调试回归包括共享 JSON v3 行表、`.loc`/源注释与
 DWARF v4、VM 合成地址、真实 qemu/gdb 断点与单步、原子 stdout journal、可恢复
 stdin、四种档案的调试 ELF、GDB 协议与语义；发布回归覆盖产物布局、跨根确定性、
-证据校验与发布审计。`vm.gdb.protocol` 当前为 451 checks。
+证据校验与发布审计。发布回归同时校验自动/手动 tag 发布的 commit/tag 绑定、签名证据
+双文件要求、门禁输出复用与审计失败关闭。`vm.gdb.protocol` 当前为 451 checks。
+性能与规模基线记录编译、产物大小、VM/QEMU 执行和 RSS 高水位，不设置时间或内存阈值。
 `toolchain.presets` 还负责严格 C11/POSIX 静态守卫：校验 CMake 与目标运行时编译模式、
 局部特性测试宏、`realpath` 的 X/Open 700 声明，以及禁用接口和非 format attribute。
 所有临时脚本、fixture 与编译产物置于项目 `.tmp/`，版本控制测试源仍位于 `tests/`。
@@ -21,6 +23,11 @@ T3 的 journal/RSP/协议/语义测试为 `unit`/`toolchain`/`slow`，`vm.gdb.e2
 [工具链 §7.1](../docs/TC开发调试工具链-0.0.47.md)验收；未注册项不得作为当前套件或
 PASS 证据。
 
+`determinism.s1` 默认保持完整验证；`--phase=repeated|harness|order` 可单独运行
+重复执行、哈希种子或顺序扰动阶段，`--shard-index`/`--shard-count` 对源与用例
+确定性分片并输出进度。分片报告使用独立文件名，不能替代完整门禁；
+`determinism.s1_runner` 覆盖分片、阶段与非法参数行为。
+
 | Suite | Location | Level | Content |
 | --- | --- | --- | --- |
 | Project | `project/` | L0/L2 | P1：`project.manifest`（`tc.project` v1/缺省/错误/最近根发现）、`project.init`（完整模板、预检、身份/别名、报告失败）、`project.init_fault`（逐故障点原子回滚与清理残留）；P2：`project.paths_unit`、`project.paths`、`project.paths_aot`（路径显示/身份/源边界与 VM/AOT 消费者）；P3：`project.test_runner`（发现/筛选、路径边界、严格侧车、私有快照/fork worker/超时/流捕获/结构化结果/报告与退出映射）；P4a/T2：`linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`（JSON v3/IR 行序/VM 合成地址/DWARF v4/跨根确定性/非 debug 字节/输出保护/真实 gdb）；P4a 标签 `unit`/`toolchain`/`fast`，T2 标签 `toolchain`/`aot` |
@@ -29,7 +36,7 @@ PASS 证据。
 | Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、root-module `--syntax-only`/`--static-only` adapter |
 | Traceability | `traceability/` | — | 80 码表、结构性覆盖矩阵、生成器检查、矩阵 case id 存在性交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导的期望值及规范来源；`validate.py` 校验诊断与运行时 golden，`run.py` 执行 w32/w64 运行时 golden |
-| Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测 |
+| Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测；`toolchain.performance_baseline`（编译/产物/VM/QEMU 规模报告，时间与 RSS 不作阈值） |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、门禁记录简短、changelog 版本不重复 |
 
@@ -39,8 +46,12 @@ PASS 证据。
 python3 tests/run.py --preset fast
 python3 tests/run.py --preset ci
 # 工程模型、调试与发布回归
-ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce)|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(t6_repro|s10_audit|audit_selftest)' --output-on-failure
+ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(t6_repro|s10_audit|audit_selftest)' --output-on-failure
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+# S1 确定性分片（完整门禁仍运行不带分片参数的 determinism.s1）
+python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
+  .tmp/build/tc_adapter.py tests/conformance .tmp/determinism-shard \
+  --phase repeated --shard-index 0 --shard-count 8
 ```
 
 手工调用差分、静态一致与路径测试脚本时，默认解析 `.tmp/build` 下的当前工具；
@@ -55,7 +66,8 @@ ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 调试 ELF、证据、诊断 JSON、preset/reducer 与可复现发布入口分别为
 `toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、
 `toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce` 与
-`release.t6_repro`。标签筛选使用 CTest 的标签匹配语法。
+`release.t6_repro`；确定性 runner 接口入口为 `determinism.s1_runner`，性能与规模
+报告入口为 `toolchain.performance_baseline`。标签筛选使用 CTest 的标签匹配语法。
 
 门禁使用 adapter 且不允许 `not_implemented`；缺失、跳过、超时、崩溃均为失败。
 每次阶段/分支收尾还必须通过 `docs.cleanup`（见 `AGENTS.md` 的“收尾工作”）。
@@ -125,8 +137,27 @@ ARM32/RISC-V32 32 位），ARM/RISC-V 的 Z0 kind=2 已被接受。ARM 客户端
 provenance 源提交；发布审计可通过 `--require-g11-evidence=<artifact-dir>` 强制校验签名证据。
 当前证据状态与限制见 [G11 门禁记录](../docs/gates/TC-G11门禁报告-0.0.47.md)。
 
-0.0.47 CTest 注册总数 100（fast 48），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 99 项；收尾检查 51 项，G0–G11 全部通过。
+## 性能与规模基线
+
+`tools/performance_baseline.py` 生成固定循环工作负载的 JSON 报告，包含 VM 静态
+编译、AOT 汇编/ELF、汇编与 ELF 字节数、VM 执行，以及可选 QEMU 原生执行。
+`--iterations` 支持规模曲线，`--repeat` 控制执行采样；退出状态、stdout 和正常
+TC 退出记录必须匹配，时间和 RSS 不作为门禁阈值。RSS 是子进程集合的 KiB
+高水位，不是单次命令的精确峰值。
+
+```sh
+python3 tests/tools/performance_baseline.py \
+  --tc-vm .tmp/build/src/driver/tc-vm --tc-aot .tmp/build/src/driver/tc-aot \
+  --output .tmp/performance-baseline.json --profile aarch64-baremetal \
+  --iterations 100 1000 10000 --repeat 3 --qemu qemu-system-aarch64
+```
+
+CTest 入口 `toolchain.performance_baseline` 运行小规模 AArch64 裸机报告；
+`--qemu` 省略时只验证编译与 VM 执行。其它 profile 可显式选择
+`arm32-baremetal`、`riscv32-baremetal` 或 `aarch64-linux-user`。
+
+0.0.47 CTest 注册总数 102（fast 49），CI 预设排除资源密集的
+`conformance.s10_long_branch` 后执行 101 项；收尾检查 51 项，G0–G11 全部通过。
 0.0.46 harness 873/873
 （608 编译、131 工具、133 运行、1 属性）；单元检查 frontend 688、sem 102、ct 370、
 ir 7308、vm 514、aot 81、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、

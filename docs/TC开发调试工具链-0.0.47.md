@@ -1144,8 +1144,9 @@ RSP 的 `g`/`p` 寄存器编号由 `target.xml` 定义；`regnum` 只是 RSP 编
   真实 gdb，进入常规 `ctest`。`vm.gdb.semantics` 比较无调试器、仅 continue、多次暂停后
   continue 三种场景的逻辑 stdout（期刊已提交记录拼接）、首个 trap 与退出状态。
 - 真实 gdb 端到端由固定 Linux CI 作业执行 `tests/tools/vm_gdb_e2e.py`、CTest
-  `vm.gdb.e2e`，以及证据套件 `toolchain.aot_debug` 与 `toolchain.debug_smoke`（全部适用
-  profile）。本地缺 gdb 可显式跳过并记录原因，但不得记为 PASS；LLDB 只作机会性验证。
+  `vm.gdb.e2e`，以及 `t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` 与
+  `toolchain.debug_elf`（全部适用 profile）。本地缺 gdb 可显式跳过并记录原因，
+  但不得记为 PASS；LLDB 只作机会性验证。
 - CI 保存 `build/gdb-e2e/result.json`、`transcript.log` 及平台 provenance 对两文件生成的
   签名 attestation。结果至少包含 `schema_version`、`status="PASS"`、提交 SHA、容器 digest、
   `gdb --version` 原文、profile、测试套件与用例名（含 AOT/qemu gdbstub）、非 SKIP 断言数。
@@ -1181,8 +1182,9 @@ PASS 证据。
 | reducer（§5.12） | `toolchain.reduce` |
 | 真实 gdb 证据与发布审计（§6.10、§7.2） | `toolchain.g11_evidence`、`release.audit_selftest`、`release.s10_audit`、`release.t6_repro` |
 | CMake presets、统一测试入口与测试子集（§7.2） | `toolchain.presets` |
+| S1 确定性阶段/分片反馈与性能观测（不改变语言契约） | `determinism.s1_runner`、`toolchain.performance_baseline` |
 
-标签集合固定为 `unit`、`conformance`、`toolchain`、`aot`、`slow`、`fast`；每个测试至少一个
+标签集合固定为 `unit`、`conformance`、`determinism`、`toolchain`、`aot`、`slow`、`fast`；每个测试至少一个
 标签，`fast` 与 `slow` 互斥。`fast` 不依赖 gdb/qemu/clang/lld，且不含 scale/longterm/slow
 测试；它不承诺固定时长。外部依赖缺失时按既有策略配置失败或显式跳过，不得静默通过。
 

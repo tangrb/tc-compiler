@@ -40,7 +40,7 @@ python3 tests/run.py --build-dir .tmp/build
 ```
 
 Build requirements: Clang with strict C11 and GNU language extensions disabled,
-CMake, Python 3 and a POSIX 2008 environment. Host feature-test macros must stay
+CMake 3.16+, Python 3 and a POSIX 2008 environment. Host feature-test macros must stay
 translation-unit local; `realpath` users define `_XOPEN_SOURCE=700`. The only
 allowed compiler extensions are format attributes and target-seam inline assembly;
 checked arithmetic, bit length, wide integers, temporary-file publication and
@@ -48,47 +48,32 @@ disconnect handling use portable C11/POSIX implementations. Before adding a
 compiler extension or platform-specific interface, update
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary).
 
-Builds the private `tc_core` library and the `tc`/`tc-vm`/`tc-aot` entry points.
-The compilers support `--syntax-only`/`--sem-only`/`--static-only` partial checks; a normal `tc-vm`
-invocation executes the reference VM (exit 0 on normal termination, 1 on the first
-trap), while a normal `tc-aot` invocation emits target assembly;
-`--emit=asm|obj|elf|flat` drives clang/lld to assembly, ELF or flat artifacts and
-`--checked` produces a checked build. Capabilities outside the current platform
-instance exit 70 without publishing a wrong artifact. `tc --init-project`
-implements the full template, atomic writes, rollback and identity checks in the
-canonical current directory. The compiler consumes manifest parsing/root
-discovery, canonical/display paths, includes and profiles. `tc --test` implements
-discovery/filtering, fd-anchored beneath resolution, strict sidecars, private
-read-only snapshots, fork workers, timeouts, stream capture, structured results,
-reports and exit mapping. T1 adds VM/AOT `--dump-ir`, VM
-`--trace=ir,call,mem,io,trap` with text/jsonl, limits and output selection, VM/AOT
-`--stats`, structured trap context, explicit output identity/reservation guards and
-deterministic observation output. T2 adds VM/AOT `--dump-linemap[=<path>]`, public
-`tc-aot --debug`, the DWARF v4 CU and a real qemu-gdbstub/gdb smoke test.
-T3 adds `tc-vm --gdb[=<port>]` (default 0, loopback only), a mandatory stdout
-journal, synthetic IR addresses/`target.xml`, breakpoints/step/continue,
-monitor/extended restart, an atomic stdout journal, resumable stdin and optional
-restricted writes. P4b adds `tc-vm --gdb-elf-out=<path>`, independent ELF/DWARF
-validation for all four profiles, and real-gdb debug ELF, source breakpoints,
-64-bit `tc_ir_pc` reads, IR single-step and program-semantic regressions across all
-four profiles. Synthetic `tc_ir_pc` is a 64-bit `uint64`, architectural PCs remain
-`code_ptr` (64-bit on AArch64, 32-bit on ARM32/RISC-V32), and ARM/RISC-V Z0 kind=2 is accepted.
-ARM clients need `set arm force-mode thumb`; synthetic ARM/RISC-V IR steps verify
-the same RSP step with maintenance packet `s` and a register-cache flush.
-T4 adds diagnostic JSONL; T5 adds presets, fixed labels, unified `tests/run.py` and
-`tc-reduce`; T6 verifies repeatable and root-independent three-architecture debug artifacts.
-Project-model and debugger test entry points are
-`project.manifest`, `project.init`, `project.init_fault`, `project.paths_unit`,
-`project.paths`, `project.paths_aot`, `project.test_runner`, `linemap.unit`,
-`p4a.debug`, `toolchain.debug_elf`, `toolchain.g11_evidence`, `t1.observe`, `t2.debug`, `t2.gdb`, `gdb_journal.unit`, `gdb_rsp.unit`,
-`vm.gdb.protocol`, `vm.gdb.semantics`, `vm.gdb.e2e`, `t4.diag`,
-`toolchain.diag_json`, `toolchain.presets`, `toolchain.reduce` and `release.t6_repro`, runnable with
-`ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce)|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)'
---output-on-failure`. There are 100 registered tests (48 fast), 51 closing checks,
-and G0–G11 PASS.
-The S7/S8/S9/S10 differential/toolchain tests need `clang`, `llvm-ar`, `ld.lld`,
+The build produces the private `tc_core` library and `tc`/`tc-vm`/`tc-aot`.
+Current capabilities, CLI, platforms and implementation limits are maintained in
+[README.en.md](README.en.md); module ownership is in [src/README.md](src/README.md)
+and [src/CONTRACTS.md](src/CONTRACTS.md). The `--syntax-only`/`--sem-only`/
+`--static-only` modes are partial checks. A normal `tc-vm` runs the reference VM;
+a normal `tc-aot` emits target assembly.
+
+Test entry points, labels, evidence and measurement contracts are maintained in
+[tests/README.md](tests/README.md). Common commands:
+
+```sh
+# Fast regressions
+ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+# Project, debugger and release regressions
+ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)' --output-on-failure
+# S1 determinism shard feedback (not a replacement for determinism.s1)
+python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
+  .tmp/build/tc_adapter.py tests/conformance .tmp/determinism-shard \
+  --phase repeated --shard-index 0 --shard-count 8
+```
+
+There are 102 registered tests (49 fast), 51 closing checks and G0–G11 PASS.
+AOT differential/toolchain tests need `clang`, `llvm-ar`, `ld.lld`,
 `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32`; P4a also needs
-`llvm-dwarfdump`, and T2/T3 need `gdb`.
+`llvm-dwarfdump`, and T2/T3 need `gdb`. Full dependencies and the
+`-DTC_ENABLE_AOT_TESTS=OFF` boundary are documented in the README.
 
 ## Issues
 

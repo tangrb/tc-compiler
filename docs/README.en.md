@@ -15,36 +15,28 @@ Chinese: [README.md](README.md).
 | [TC Project Model 0.0.47](TC工程模型-0.0.47.md) | 0.0.47 project layout, `tc.project`, `tc` init/test, root anchor and path rules |
 | [Gate status](gates/README.en.md) | Current conclusions and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
+| [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |
+| [Frozen contracts and implementation conventions](../src/CONTRACTS.md) | Diagnostics, IR, runtime, paths, output, debugging and development-measurement conventions |
+| [Testing guide](../tests/README.md) | CTest entry points, labels, evidence, determinism shards and performance baselines |
 
 ## Current status
 
-- The toolchain version is 0.0.47 and the language/contract version remains 0.0.46/1;
-  G0–G11 PASS. There are 100 registered CTests (48 fast), 51 closing checks and a
-  0.0.46 coverage matrix of 636/636.
-- Current capabilities include three private entry points, the complete project model,
-  `tc --init-project`, `tc.project` v1, `tc --test`, canonical/display path separation,
-  shared deterministic line maps, VM/AOT observation and source-level debugging,
-  diagnostic JSONL, the VM GDB stub, debug ELFs for four profiles, the unified test
-  runner and deterministic reduction. Evidence entry points include `t1.observe`,
-  `t2.debug`, `t2.gdb`, `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol`
-  (451 checks), `vm.gdb.semantics`, `vm.gdb.e2e`, `toolchain.debug_elf`,
-  `toolchain.g11_evidence`, `t4.diag`, `toolchain.diag_json`, `toolchain.presets`,
-  `toolchain.reduce` and `release.t6_repro`.
-- The compiler implements the front end, CT/IR with arena-backed geometric
-  instruction-array growth, runtime semantic core, reference VM, full W=64 AArch64,
-  W=32 ARM32 and W=32 RISC-V backends/toolchains, checked build,
-  ELF/region layout, reset-entry BSS clearing, far-branch long jumps and the
-  `aarch64-baremetal`/`arm32-baremetal`/`riscv32-baremetal` platform instances. All 51
-  opcodes, all four device policies, 32/64 profile isolation, differential/ABI/
-  consistency/artifact/determinism suites, generated ABI fuzz, long-term regression
-  and release audit are available.
-- Host code uses strict C11 and POSIX 2008. Feature-test macros are local to each
-  translation unit, and `realpath` uses X/Open 700. Allowed compiler extensions,
-  platform interfaces and portable implementation conventions are in
+Current capabilities, verification scope and limits are maintained in
+[README.en.md](../README.en.md). Test and evidence entry points are in
+[tests/README.md](../tests/README.md), and gate conclusions are in
+[gate status](gates/README.md). This page is navigation only and does not
+duplicate capability lists or test counts.
+
+Evidence quick index: RISC-V/`riscv32` platform coverage is in the S10 suites;
+source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
+`vm.gdb.protocol`. Full entry points and reproduction commands live in the tests README.
+
+- Toolchain 0.0.47 keeps language/contract 0.0.46/1; G0–G11 PASS.
+- Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
-- RTOS, interrupts and concurrency move to 0.0.48. The optional optimization pipeline
-  (SSA/regalloc/inlining) is not implemented.
-- No C host public library, embedding API or ABI is provided; the only private entry
+- RTOS, interrupts and concurrency move to 0.0.48. Optional SSA/regalloc/inlining
+  passes are not implemented.
+- No C host public library, embedding API or ABI is provided; the private entry
   points are `tc`/`tc-vm`/`tc-aot`.
 - Both 32/64 are targets; `usize`/`isize` are platform-word types (§13.2.1/§13.2.2).
 

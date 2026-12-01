@@ -66,6 +66,11 @@ RTOS, interrupts and concurrency move to 0.0.48.
   fixed CTest labels, the unified `tests/run.py` entry point and authenticated
   `tc-reduce`. T6 verifies repeatable and root-independent debug `asm/obj/elf/flat`
   artifacts for all three architectures through `release.t6_repro`.
+  `toolchain.performance_baseline` checks the performance/scale report; its
+  measurement contract is in [tests/README.md](tests/README.md).
+  AOT temporary-workspace lifecycle is isolated in a private module. S1
+  determinism supports phase selection, deterministic shards and progress output;
+  the complete gate still runs the unsharded suite.
 - **Moved to 0.0.48**: RTOS, interrupts and concurrency.
 - **Implemented**: contracts, LEX/SYN and flat parse IR, module discovery/IMPORT,
   names/types/conversions/layout, static instruction-shape checks, const_expr forms,
@@ -102,8 +107,9 @@ RTOS, interrupts and concurrency move to 0.0.48.
   implementation-limit/robustness/checked/scale/far-branch regressions.
 - **Not implemented**: the optional optimization pipeline (SSA/regalloc/
   inlining); the 0.0.46 baseline stays zero-pass.
-- **Current verification**: 100 registered 0.0.47 CTests (48 fast) and 51 closing checks.
+- **Current verification**: 102 registered 0.0.47 CTests (49 fast) and 51 closing checks.
   Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
+  Automatic and manual tag releases share the same commit/tag and signed-evidence gate.
   The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
   **G0–G11 PASS.** See [gate status](docs/gates/README.en.md).
 
@@ -136,7 +142,7 @@ src/                  0.0.46 implementation
   contract/           contract checks / zero-pass policy
   diagnostic/         closed 80-code set / generated table / first diagnostic
   frontend/           input num lex parse module sem ct irgen
-  ir/                 type instr operand block ir region object address structs pointer_state print
+  ir/                 type instr operand block ir region object address structs pointer_state print linemap
   runtime/            alloc io trap profile module_loader; semantics/format/input
   vm/                 vm.h interp memory observe gdb gdb_rsp gdb_journal
                       (regions/objects/pointer states/all opcodes/GDB stub)
@@ -145,7 +151,7 @@ src/                  0.0.46 implementation
                       platform instances); arm32 (Cortex-M7 backend + MPS2
                       platform instance); riscv32 (RISC-V 32 backend + QEMU
                       virt platform instance)
-  driver/             tc / tc-vm / tc-aot CLI, AOT driver and test runner
+  driver/             tc / tc-vm / tc-aot CLI, AOT driver/workspace and test runner
   project/            name validation, manifest/root discovery, path binding,
                       atomic init
 tests/                L0–L7: unit, static/runtime conformance, differential/ABI/
@@ -161,7 +167,7 @@ ctest --test-dir .tmp/build --output-on-failure
 ```
 
 Build requirements: Clang with strict C11 and GNU language extensions disabled,
-CMake, Python 3 and a POSIX 2008 environment. Host feature-test macros, portable
+CMake 3.16+, Python 3 and a POSIX 2008 environment. Host feature-test macros, portable
 arithmetic and file/process interface conventions are listed in
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary).
 
@@ -185,7 +191,28 @@ matching target ar), `ld.lld`, `qemu-system-aarch64`, `qemu-system-arm` and
 Configuration fails when a required tool is missing.
 `-DTC_ENABLE_AOT_TESTS=OFF` only skips the lld/qemu-dependent ctest entries;
 building the target runtimes still requires clang and llvm-ar (or the matching
-target ar), and this is not a gate build. Tools currently support:
+target ar), and this is not a gate build.
+
+Common verification entry points are below; the complete gate remains the
+unfiltered `ctest` command above:
+
+```sh
+# Fast unit, toolchain and consistency regressions
+ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+
+# S1 determinism phase/shard feedback (not a replacement for determinism.s1)
+python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
+  .tmp/build/tc_adapter.py tests/conformance .tmp/determinism-shard \
+  --phase repeated --shard-index 0 --shard-count 8
+
+# Compile, artifact-size and VM/QEMU baseline; timing/RSS are not gate thresholds
+python3 tests/tools/performance_baseline.py \
+  --tc-vm .tmp/build/src/driver/tc-vm --tc-aot .tmp/build/src/driver/tc-aot \
+  --output .tmp/performance-baseline.json --profile aarch64-baremetal \
+  --iterations 100 1000 10000 --repeat 3 --qemu qemu-system-aarch64
+```
+
+Tools currently support:
 
 - `tc --help`/`--version`: project-tool help and dual-version output.
   `tc --init-project [--] <name>` generates the full template in the canonical

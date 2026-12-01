@@ -22,6 +22,9 @@
   are format attributes and target-seam inline assembly.
 - IR instruction arrays use arena-backed geometric growth. The frozen `TcBlock`
   layout is unchanged, and long basic blocks no longer copy quadratically.
+- AOT temporary-workspace creation, identity checks and cleanup move to the private
+  `driver/aot_workspace.c` module; tool execution and artifact publication remain in
+  `driver/aot_driver.c`.
 
 ### Toolchain and project capabilities
 
@@ -35,6 +38,14 @@
   IR/line-map output, observation and statistics, diagnostic JSONL, the VM GDB stub,
   the VM debug ELF, AOT source-level debugging, reproducible artifacts, a unified test
   runner and deterministic reduction.
+- S1 determinism adds phase selection, deterministic shards and progress output;
+  the complete gate still runs the unsharded suite.
+- `toolchain.performance_baseline` records compilation, artifact size, VM/QEMU
+  execution and RSS high-water marks; time and memory are not gate thresholds.
+- The release workflow supports manual tag dispatch, validates and exports the
+  commit/tag pair, and reuses those gate outputs for build and publish. Automatic
+  and manual releases both require signed G11 evidence, and the release audit
+  enforces this gate.
 - G0–G11 PASS.
 
 ### Targets, diagnostics and exit contract
@@ -50,6 +61,6 @@
 
 ### Verification scope
 
-- The CI full-suite selection runs 99 tests. Local wrap-up registers and runs 100 CTests,
-  including 48 fast tests, with 51 closing checks.
+- The CI full-suite selection runs 101 tests. Local wrap-up registers and runs 102 CTests,
+  including 49 fast tests, with 51 closing checks.
 - `vm.gdb.protocol` currently has 451 checks.

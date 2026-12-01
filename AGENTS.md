@@ -54,7 +54,12 @@ RTOS/中断/并发移交 0.0.48。
   `t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、`gdb_rsp.unit`、
   `vm.gdb.protocol`（451 checks）、`vm.gdb.semantics`、`vm.gdb.e2e`、
   `toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、`toolchain.diag_json`、
-  `toolchain.presets`、`toolchain.reduce` 与 `release.t6_repro`。合成 `tc_ir_pc` 使用
+  `toolchain.presets`、`toolchain.reduce` 与 `release.t6_repro`。AOT 临时工作区
+  创建/身份校验/清理由 `driver/aot_workspace.c` 私有模块负责；S1 确定性 runner
+  支持 `--phase`、`--shard-index`/`--shard-count` 与进度输出，`determinism.s1_runner`
+  覆盖其接口；`toolchain.performance_baseline` 提供不设时间阈值的编译/产物/
+  VM/QEMU 规模报告。发布工作流对自动/手动 tag 发布统一校验并导出 commit/tag，
+  构建与发布复用门禁结果，且强制校验 G11 签名证据。合成 `tc_ir_pc` 使用
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
@@ -62,7 +67,7 @@ RTOS/中断/并发移交 0.0.48。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；已注册 CTest 总数 100（fast 48），收尾检查 51 项，
+- 门禁：G0–G11 PASS；已注册 CTest 总数 102（fast 49），收尾检查 51 项，
   见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
@@ -98,6 +103,8 @@ RTOS/中断/并发移交 0.0.48。
    `llvm-dwarfdump`，T2/T3 真实 gdb 冒烟另需 `gdb`（或 `gdb-multiarch`）；缺失时配置失败。
    `-DTC_ENABLE_AOT_TESTS=OFF` 只关闭 lld/qemu 测试项；运行时构建仍需 clang 与
    llvm-ar（或对应 target ar），且不用于门禁。
+   S1 长测试可用 `--phase` 与分片做本地反馈，但不得替代完整 `determinism.s1`；
+   性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
 6. **提交信息**：`docs(0.0.47): ...` 或 `chore(0.0.47): ...`。
 7. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
@@ -198,9 +205,10 @@ RTOS/中断/并发移交 0.0.48。
 | ARM32 后端 / 平台 | `src/backend/arm32/emit.h`、`emit.c`、`emit_abi.c`、`emit_ops.c`、`rt_helpers.c`、`aeabi.c`、`platform_mps2.c`、`start.S`、`link.ld` |
 | RISC-V 32 后端 / 平台 | `src/backend/riscv32/emit.h`、`emit.c`、`emit_abi.c`、`emit_ops.c`、`rt_helpers.c`、`compiler_rt.c`、`platform_virt.c`、`semi.S`、`start.S`、`link.ld` |
 | freestanding 运行时核 / 平台缝 | `src/backend/common/runtime.c`、`rt_abi.h`、`rt_platform.h`；`src/backend/{aarch64,arm32,riscv32}/platform_*.c` |
-| AOT 工具链驱动 | `src/driver/aot_driver.h`、`aot_driver.c`；`src/driver/cli.h` |
+| AOT 工具链驱动 | `src/driver/aot_driver.h`、`aot_driver.c`；私有临时工作区 `src/driver/aot_workspace.h`、`aot_workspace.c`；`src/driver/cli.h` |
 | VM 接口 / 内存对象 / 解释器 | `src/vm/vm.h`、`src/vm/internal.h`、`src/vm/memory.c`、`src/vm/interp.c` |
 | 测试基建 | `tests/README.md` |
+| S1 确定性分片 / 性能基线 | `tests/determinism/s1_determinism.py`、`s1_determinism_unit.py`；`tests/tools/performance_baseline.py`；入口 `determinism.s1_runner`/`toolchain.performance_baseline` |
 | 门禁状态 | `docs/gates/README.md` |
 | 文档收尾检查 | `tests/tools/docs_cleanup_check.py`（`docs.cleanup`） |
 | 一致性用例表 | `tests/conformance/static/s1_cases.py`、`s2s3_cases.py`、`s4_cases.py`、`s5_cases.py`、`s6_static_cases.py`；`tests/conformance/runtime/s6_cases.py` |

@@ -22,7 +22,7 @@ snapshots stay in git history rather than branch documentation.
 ## Current conclusion
 
 - G0–G11 PASS.
-- The current suite registers 100 CTests (48 fast) and 51 closing checks;
+- The current suite registers 102 CTests (49 fast) and 51 closing checks;
   `vm.gdb.protocol` has 451 checks.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
   Local, SKIP or incomplete evidence cannot close G11.
@@ -39,6 +39,7 @@ snapshots stay in git history rather than branch documentation.
 | T3 GDB stub | `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol`, `vm.gdb.semantics`, `vm.gdb.e2e` |
 | P4b / G11 debug ELF and signed evidence | `toolchain.debug_elf`, `toolchain.g11_evidence`, `release.s10_audit` |
 | T4–T6 diagnostics, test infrastructure and reproducible release | `t4.diag`, `toolchain.diag_json`, `toolchain.presets`, `toolchain.reduce`, `release.t6_repro`, `release.layout` |
+| Development feedback and measurement | `determinism.s1_runner`, `toolchain.performance_baseline` (time and RSS are observations only) |
 
 The normative sources remain the [standard](../TC语言及编译器标准-0.0.46.md),
 [design](../TC原生编译器设计说明书-0.0.46.md) and

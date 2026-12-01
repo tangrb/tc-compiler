@@ -297,6 +297,16 @@ if(TC_ENABLE_AOT_TESTS)
                      $<TARGET_FILE:tc-aot> $<TARGET_FILE:tc> $<TARGET_FILE:tc-vm>
                      ${TC_LLD})
     set_tests_properties(release.layout PROPERTIES TIMEOUT 180)
+    add_test(NAME toolchain.performance_baseline
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/performance_baseline.py
+                     --tc-vm $<TARGET_FILE:tc-vm>
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --output ${CMAKE_BINARY_DIR}/performance-baseline.json
+                     --profile aarch64-baremetal
+                     --iterations 10 100 --repeat 2
+                     --qemu ${TC_QEMU_SYSTEM_AARCH64})
+    set_tests_properties(toolchain.performance_baseline PROPERTIES TIMEOUT 180)
     add_test(NAME p4a.debug
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/p4a_debug_cases.py
@@ -540,6 +550,15 @@ set_tests_properties(determinism.s1 PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} RUN_SERIAL TRUE)
 
 add_test(
+    NAME determinism.s1_runner
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/determinism/s1_determinism_unit.py
+            $<TARGET_FILE:tc-vm> ${CMAKE_BINARY_DIR}/tc_adapter.py)
+set_tests_properties(determinism.s1_runner PROPERTIES
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    LABELS "determinism;toolchain;fast")
+
+add_test(
     NAME determinism.s2s3
     COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/determinism/s2s3_determinism.py
@@ -636,6 +655,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^conformance\\.")
         list(APPEND tc_labels conformance)
+    elseif(tc_test_name STREQUAL "determinism.s1_runner")
+        list(APPEND tc_labels determinism toolchain)
     elseif(tc_test_name MATCHES "^determinism\\.")
         list(APPEND tc_labels conformance)
     elseif(tc_test_name MATCHES "^(trace|golden|harness|adapter)\\.")
@@ -657,6 +678,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^conformance\\.s(7|8|9|10)_" OR
        tc_test_name STREQUAL "conformance.abi_reverse" OR
        tc_test_name MATCHES "^determinism\\.s(7|8|9|10)$" OR
+       tc_test_name STREQUAL "toolchain.performance_baseline" OR
        tc_test_name MATCHES "^release\\.(layout|t6_repro|s10_audit)$")
         set(tc_is_aot TRUE)
         list(APPEND tc_labels aot)

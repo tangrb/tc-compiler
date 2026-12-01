@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-ALLOWED = {"unit", "conformance", "toolchain", "aot", "slow", "fast"}
+ALLOWED = {"unit", "conformance", "determinism", "toolchain", "aot", "slow", "fast"}
 FAST_FORBIDDEN = re.compile(
     r"(^|\.)(gdb|qemu|aot_debug|debug_smoke|codegen_invariance)|"
     r"long_branch|longterm|frontend_scale|fuzz|release\.s10_audit"
@@ -20,9 +20,11 @@ FIXED_LABELS = {
     "t1.observe": {"unit", "toolchain", "fast"},
     "t4.diag": {"unit", "toolchain", "fast"},
     "toolchain.diag_json": {"unit", "toolchain", "fast"},
+    "determinism.s1_runner": {"determinism", "toolchain", "fast"},
+    "toolchain.performance_baseline": {"toolchain", "aot"},
 }
-TOTAL_CTESTS = 100
-FAST_CTESTS = 48
+TOTAL_CTESTS = 102
+FAST_CTESTS = 49
 CHECKS = 0
 FAILS = 0
 

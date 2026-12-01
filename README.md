@@ -46,6 +46,10 @@ TC **0.0.46** 语言及编译器规范 + 原生编译器（TC → ASM → 机器
   T4 已实现 `--diag-format=json` 与稳定 JSONL schema；T5 已实现 CMake presets、固定
   CTest 标签、统一 `tests/run.py` 与认证式 `tc-reduce`；T6 的三架构调试
   `asm/obj/elf/flat` 重复构建和跨根字节一致性由 `release.t6_repro` 验证。
+  性能与规模报告由 `toolchain.performance_baseline` 验证，口径见
+  [tests/README.md](tests/README.md#性能与规模基线)。
+  AOT 临时工作区生命周期由独立私有模块管理；S1 确定性测试支持阶段选择、
+  确定性分片和进度输出，完整门禁仍运行未分片套件。
 - **0.0.48 移交**：RTOS、中断与并发。
 - **已实现**：契约层、LEX/SYN 与扁平 parse IR、模块发现/IMPORT、名称/类型/转换/布局、
   静态指令形状检查、const_expr 形态、CFG/可达性/DI、缺返回、调用顺序/安全、安全上下文与注解矩阵；
@@ -74,8 +78,9 @@ TC **0.0.46** 语言及编译器规范 + 原生编译器（TC → ASM → 机器
   发布审计、生成式 ABI/布局/内存/浮点 fuzz、实现边界/鲁棒性/checked/规模/
   长跳转回归。
 - **未实现**：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- **当前验证**：0.0.47 CTest 注册总数 100（fast 48），收尾检查 51 项；
-  固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。0.0.46 基线
+- **当前验证**：0.0.47 CTest 注册总数 102（fast 49），收尾检查 51 项；
+  固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。发布工作流对自动/手动
+  tag 发布统一校验 commit/tag 与签名证据。0.0.46 基线
   harness 873/873、覆盖矩阵 636/636；**G0–G11 PASS**。详见 [门禁状态](docs/gates/README.md)。
 
 ## 文档
@@ -106,14 +111,14 @@ src/                  0.0.46 实现
   contract/           契约检查 / 零 pass 策略
   diagnostic/         80 码闭集 / 生成表 / 首诊选择
   frontend/           input num lex parse module sem ct irgen
-  ir/                 type instr operand block ir region object address structs pointer_state print
+  ir/                 type instr operand block ir region object address structs pointer_state print linemap
   runtime/            alloc io trap profile module_loader；semantics/format/input
   vm/                 vm.h interp memory observe gdb gdb_rsp gdb_journal（五区/对象/指针状态/全部 opcode/GDBstub）
   backend/            common（目标无关 freestanding 运行时核/target 描述）
                       aarch64（全量后端 + semihosting/PL011 平台实例）
                       arm32（Cortex-M7 后端 + MPS2 平台实例）
                       riscv32（RISC-V 32 后端 + QEMU virt 平台实例）
-  driver/             tc / tc-vm / tc-aot CLI、AOT 驱动与测试 runner
+  driver/             tc / tc-vm / tc-aot CLI、AOT 驱动/临时工作区与测试 runner
   project/            名称校验、manifest/根发现、路径绑定、原子工程初始化
 tests/                L0–L7：单元、静态/运行时一致性、差分/ABI/平台、harness、
                       可追溯性、golden、确定性
@@ -127,7 +132,7 @@ cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 ```
 
-构建依赖：Clang（严格 C11，禁用 GNU 语言扩展）、CMake、Python 3、POSIX 2008 环境。
+构建依赖：Clang（严格 C11，禁用 GNU 语言扩展）、CMake 3.16+、Python 3、POSIX 2008 环境。
 宿主特性宏、可移植算术与文件/进程接口约定见
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary)。
 
@@ -146,6 +151,25 @@ P4a 的 DWARF 校验另需 `llvm-dwarfdump`，T2/T3 真实 gdb 冒烟另需 `gdb
 `gdb-multiarch`）；工具缺失时配置失败。
 `-DTC_ENABLE_AOT_TESTS=OFF` 只关闭依赖 lld/qemu 的 ctest 项；构建目标运行时仍需要
 clang 与 llvm-ar（或对应 target ar），且不用于门禁构建。
+
+常用验证入口如下；完整门禁仍使用上面的无筛选 `ctest` 命令：
+
+```sh
+# 快速单元、工具链与一致性回归
+ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+
+# S1 确定性单阶段/分片反馈（不能替代完整 determinism.s1）
+python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
+  .tmp/build/tc_adapter.py tests/conformance .tmp/determinism-shard \
+  --phase repeated --shard-index 0 --shard-count 8
+
+# 编译、产物大小与 VM/QEMU 执行基线；时间与 RSS 不作为门禁阈值
+python3 tests/tools/performance_baseline.py \
+  --tc-vm .tmp/build/src/driver/tc-vm --tc-aot .tmp/build/src/driver/tc-aot \
+  --output .tmp/performance-baseline.json --profile aarch64-baremetal \
+  --iterations 100 1000 10000 --repeat 3 --qemu qemu-system-aarch64
+```
+
 工具当前支持：
 
 - `tc --help`/`--version`：工程工具帮助与双版本输出；`tc --init-project [--] <name>`

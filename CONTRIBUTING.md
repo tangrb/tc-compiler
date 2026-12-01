@@ -39,44 +39,34 @@ python3 tests/run.py --preset ci
 python3 tests/run.py --build-dir .tmp/build
 ```
 
-构建依赖：Clang（严格 C11，禁用 GNU 语言扩展）、CMake、Python 3、POSIX 2008 环境。
+构建依赖：Clang（严格 C11，禁用 GNU 语言扩展）、CMake 3.16+、Python 3、POSIX 2008 环境。
 宿主特性测试宏必须按翻译单元收窄；使用 `realpath` 时定义 `_XOPEN_SOURCE=700`。
 当前仅允许 format attribute 与目标平台受限内联汇编，溢出检查、CLZ、宽整数、
 临时文件发布与断连处理采用可移植 C11/POSIX 实现。新增编译器扩展或平台接口前，请更新
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary)。
 
-构建私有 `tc_core` 与 `tc`/`tc-vm`/`tc-aot` 入口。编译器支持 `--syntax-only`/`--sem-only`/
-`--static-only` 部分检查；普通 `tc-vm` 调用执行参考 VM（正常退出 0，trap 退出 1），
-普通 `tc-aot` 调用发射目标汇编，`--emit=asm|obj|elf|flat` 经 clang/lld 生成
-汇编/ELF/裸二进制产物，
-`--checked` 生成 checked build；当前平台实例外的能力显式退出 70 且不发布错误产物。
-`tc --init-project` 已在当前 canonical 目录实现完整模板、原子写入、回滚与身份检查；
-编译器已消费 manifest 解析/最近根发现、canonical/显示路径、include 与 profile；
-`tc --test` 已实现发现/筛选、fd 锚定 beneath 解析、严格侧车、私有只读快照、
-fork worker、超时、流捕获、结构化结果、报告与退出映射。T1 已实现 VM/AOT
-`--dump-ir`、VM `--trace=ir,call,mem,io,trap`（text/jsonl、limit/output）、VM/AOT
-`--stats`、结构化 trap 上下文、显式输出身份/预留保护与确定性观测输出。T2 已实现
-VM/AOT `--dump-linemap[=<path>]`、公开 `tc-aot --debug`、DWARF v4 CU 与真实
-qemu gdbstub/gdb 冒烟。T3 已实现 `tc-vm --gdb[=<port>]`（默认 0，仅 loopback）、
-强制 stdout journal、合成 IR 地址/`target.xml`、断点/单步/继续、monitor/extended
-restart、原子 stdout journal、可恢复 stdin 与可选受限写入。P4b 已实现
-`tc-vm --gdb-elf-out=<path>` 的私有调试 ELF writer、四种档案独立语义解码与
-四种 profile 的真实 gdb 调试 ELF、源级断点、64 位 `tc_ir_pc` 读取、IR 单步及
-程序语义回归。合成 `tc_ir_pc` 使用 64 位 `uint64`，架构 pc 仍为 `code_ptr`
-（AArch64 64 位，ARM32/RISC-V32 32 位），ARM/RISC-V 的 Z0 kind=2 已被接受；
-ARM 客户端需 `set arm force-mode thumb`；ARM/RISC-V 合成 IR 单步由 maintenance
-packet `s` 与 flush register-cache 的同一 RSP 单步验证覆盖。T4 已实现诊断 JSONL；T5 已实现 presets、固定标签、
-统一 `tests/run.py` 与 `tc-reduce`；T6 已验证三架构调试产物重复/跨根字节一致性。
-工程模型与调试测试入口为 `project.manifest`、`project.init`、`project.init_fault`、
-`project.paths_unit`、`project.paths`、`project.paths_aot`、`project.test_runner`、
-`linemap.unit`、`p4a.debug`、`toolchain.debug_elf`、`toolchain.g11_evidence`、
-`t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、`gdb_rsp.unit`、
-`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`t4.diag`、
-`toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce` 与 `release.t6_repro`，可用
-`ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce)|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)'
---output-on-failure` 运行。当前注册 100 项（fast 48），收尾检查 51 项，G0–G11 全部通过。
-AOT 差分/工具链测试需要 `clang`、`llvm-ar`、`ld.lld`、`qemu-system-aarch64`、
-`qemu-system-arm` 与 `qemu-system-riscv32`；P4a 另需 `llvm-dwarfdump`，T2/T3 另需 `gdb`。
+构建产物为私有 `tc_core` 与 `tc`/`tc-vm`/`tc-aot`。当前能力、CLI、平台与实现限制统一见
+[README.md](README.md)，模块所有权见 [src/README.md](src/README.md) 与
+[src/CONTRACTS.md](src/CONTRACTS.md)。`--syntax-only`/`--sem-only`/`--static-only`
+都是部分检查；普通 `tc-vm` 执行参考 VM，普通 `tc-aot` 发射目标汇编。
+
+测试入口、标签、证据与性能口径统一见 [tests/README.md](tests/README.md)。常用命令：
+
+```sh
+# 快速回归
+ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+# 工程、调试与发布回归
+ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)' --output-on-failure
+# S1 确定性分片反馈（不替代完整 determinism.s1）
+python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
+  .tmp/build/tc_adapter.py tests/conformance .tmp/determinism-shard \
+  --phase repeated --shard-index 0 --shard-count 8
+```
+
+当前注册 102 项（fast 49），收尾检查 51 项，G0–G11 全部通过。AOT 差分/工具链测试需要
+`clang`、`llvm-ar`、`ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与
+`qemu-system-riscv32`；P4a 另需 `llvm-dwarfdump`，T2/T3 另需 `gdb`。完整依赖与
+`-DTC_ENABLE_AOT_TESTS=OFF` 边界见 README。
 
 ## 提 Issue
 

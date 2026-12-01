@@ -65,6 +65,7 @@ add_library(tc_core STATIC
     driver/cli.c
     driver/frontend_driver.c
     driver/aot_driver.c
+    driver/aot_workspace.c
     driver/observe.c
     driver/profile_select.c
     driver/test_runner.c

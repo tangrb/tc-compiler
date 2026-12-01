@@ -10,6 +10,7 @@
 - [ ] Diagnostics unchanged, or updated together with the standard's §12.3 (or N/A)
 - [ ] `usize`/`isize` and 32/64-bit profile differences considered where relevant (or N/A)
 - [ ] Docs updated when semantics / CLI / targets change (or N/A); `python3 tests/tools/docs_cleanup_check.py` passes
+- [ ] Internal documentation links, current test counts and Chinese/English entry docs agree (or N/A)
 - [ ] User-visible change noted in `CHANGELOG.md` (or N/A)
 
 ## Notes / 备注

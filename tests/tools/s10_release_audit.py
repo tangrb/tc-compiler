@@ -12,7 +12,9 @@ language contracts:
     TC_ERR_OUT_OF_MEMORY;
   * the freestanding RISC-V image has no undefined/libc symbols;
   * version and documentation consistency (current capabilities, gate state,
-    changelog, links, target list).
+    changelog, links, target list);
+  * release workflow binding of validated tag/commit outputs and mandatory
+    signed G11 evidence for automatic and manual releases.
 
 Run:
     python3 tests/tools/s10_release_audit.py --check
@@ -145,6 +147,104 @@ def check_codes(failures: list[str]) -> None:
         failures.append(f"{CASE_ID}: TC_ERR_OUT_OF_MEMORY entered the language set")
 
 
+def check_release_workflow(failures: list[str], workflow: str) -> None:
+    def require(needle: str, message: str) -> None:
+        if needle not in workflow:
+            failures.append(f"{CASE_ID}: {message}")
+
+    def require_pattern(pattern: str, message: str, flags: int = 0) -> None:
+        if re.search(pattern, workflow, flags) is None:
+            failures.append(f"{CASE_ID}: {message}")
+
+    for needle in (
+            "dist/package/tc",
+            "dist/package/tc-vm",
+            "dist/package/tc-aot",
+            "cp -R build/src/driver/resources dist/package/resources",
+            "tests/tools/release_layout_test.py",
+            "COPYFILE_DISABLE=1 tar -czf dist/tc-${{ matrix.platform }}.tar.gz -C dist/package .",
+            "path: dist/tc-${{ matrix.platform }}.tar.gz"):
+        require(needle, f"release workflow lacks {needle!r}")
+    for needle in (
+            "workflow_run:", 'workflows: ["CI"]', "workflow_dispatch:",
+            "attestations: read", "actions: read",
+            "workflow_run.head_repository.full_name == github.repository",
+            "github.event.workflow_run.event == 'push'",
+            "github.event.workflow_run.conclusion == 'success'",
+            "startsWith(github.event.workflow_run.head_branch, 'v')",
+            "tests/run.py --preset release --build-dir build --no-build",
+            "      - name: Run release audit\n"
+            "        env:\n"
+            "          GH_TOKEN: ${{ github.token }}",
+            'gh run download "$run_id" --name gdb-e2e-evidence'):
+        require(needle, f"release workflow lacks gate {needle!r}")
+    require(
+        "group: release-${{ github.event.workflow_run.head_branch || github.ref_name }}\n"
+        "  cancel-in-progress: false",
+        "release workflow does not serialize the same tag")
+    require("release_commit: ${{ steps.release.outputs.commit }}",
+            "gate does not export the validated commit")
+    require("release_tag: ${{ steps.release.outputs.tag }}",
+            "gate does not export the validated tag")
+    require("RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}",
+            "release commit is not bound to the triggering commit")
+    require("RELEASE_TAG: ${{ github.event.workflow_run.head_branch || github.ref_name }}",
+            "release tag is not bound to the triggering tag")
+    require("id: release", "release validation step has no stable id")
+    require('[[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && '
+            '"$GITHUB_REF_TYPE" != "tag" ]]',
+            "manual release is not restricted to tag refs")
+    require("release requires a v* tag; manual dispatch must select a tag",
+            "release tag syntax is not validated")
+    require("release commit must be a full lowercase SHA",
+            "release commit shape is not validated")
+    require('tag_commit="$(git rev-list -n 1 "${RELEASE_TAG}^{commit}")"',
+            "release tag is not resolved to its commit")
+    require('[[ "$tag_commit" != "$RELEASE_COMMIT" ]]',
+            "release tag/commit mismatch is not rejected")
+    require("mktemp -d build/gdb-e2e-candidate.XXXXXX",
+            "evidence download does not use an isolated candidate directory")
+    require('-s "$candidate/result.json" && -s "$candidate/transcript.log"',
+            "evidence download does not require both nonempty artifacts")
+    require('mv -- "$candidate" build/gdb-e2e',
+            "validated evidence is not published to the audit path")
+    require("refusing to replace an existing evidence directory",
+            "evidence publication can merge into an existing directory")
+    require("printf 'commit=%s\\ntag=%s\\n'",
+            "gate does not write validated outputs")
+    evidence_check = workflow.find('-s "$candidate/result.json"')
+    evidence_publish = workflow.find('mv -- "$candidate" build/gdb-e2e')
+    output_write = workflow.find("printf 'commit=%s\\ntag=%s\\n'")
+    if not 0 <= evidence_check < evidence_publish < output_write:
+        failures.append(f"{CASE_ID}: gate outputs are written before evidence validation")
+    require_pattern(
+        r"s10_release_audit\.py\s+--check\s*\\\s*\n\s*"
+        r"--require-g11-evidence=build/gdb-e2e",
+        "release audit has an evidence bypass")
+    require('--g11-repo="$GITHUB_REPOSITORY"',
+            "release audit does not bind the evidence repository")
+    if workflow.count("s10_release_audit.py --check") != 1 or \
+            workflow.count("--require-g11-evidence=build/gdb-e2e") != 1:
+        failures.append(f"{CASE_ID}: release audit must run exactly once with evidence")
+    if "continue-on-error: true" in workflow:
+        failures.append(f"{CASE_ID}: release workflow contains a fail-open step")
+    require_pattern(r"  build:\n    needs: gate\n",
+                    "release build does not depend on the gate")
+    require("ref: ${{ needs.gate.outputs.release_commit }}",
+            "release build does not check out the validated commit")
+    require_pattern(r"  publish:\n    if: \$\{\{ needs\.gate\.outputs\.release_tag != '' \}\}\n"
+                    r"    needs: \[gate, build\]",
+                    "release publish is not gated by validated outputs")
+    require("tag_name: ${{ needs.gate.outputs.release_tag }}",
+            "release publish does not use the validated tag")
+    require_pattern(r"  publish:\n(?:.*\n)*?    permissions:\n      contents: write",
+                    "release publish lacks contents write permission", re.S)
+    install = workflow.find("sudo apt-get install")
+    verify = workflow.find("- name: Verify tag and collect signed G11 evidence")
+    if install < 0 or verify < 0 or install > verify:
+        failures.append(f"{CASE_ID}: gate dependencies are not installed before evidence collection")
+
+
 def check_release_surface(failures: list[str]) -> None:
     cmake_text = cmake("src/CMakeLists.txt")
     if "add_library(tc_core STATIC" not in cmake_text:
@@ -240,29 +340,7 @@ def check_release_surface(failures: list[str]) -> None:
     if not re.search(r"add_test\s*\(\s*NAME\s+release\.layout\b", tests, re.S):
         failures.append(f"{CASE_ID}: relocated release-layout test is not registered")
     workflow = read(".github/workflows/release.yml")
-    for needle in ("dist/package/tc",
-                   "dist/package/tc-vm",
-                   "dist/package/tc-aot",
-                   "cp -R build/src/driver/resources dist/package/resources",
-                   "tests/tools/release_layout_test.py",
-                   "COPYFILE_DISABLE=1 tar -czf dist/tc-${{ matrix.platform }}.tar.gz -C dist/package .",
-                   "path: dist/tc-${{ matrix.platform }}.tar.gz"):
-        if needle not in workflow:
-            failures.append(f"{CASE_ID}: release workflow lacks {needle!r}")
-    for needle in ("workflow_run:", 'workflows: ["CI"]', "needs: gate",
-                   "attestations: read",
-                   "workflow_run.head_repository.full_name == github.repository",
-                   "tests/run.py --preset release --build-dir build --no-build",
-                   "--require-g11-evidence=build/gdb-e2e",
-                   "      - name: Run release audit\n"
-                   "        env:\n"
-                   "          GH_TOKEN: ${{ github.token }}",
-                   "  publish:\n    if: github.event_name == 'workflow_run'",
-                   "tag_name: ${{ github.event.workflow_run.head_branch }}",
-                   'gh run download "$run_id" --name gdb-e2e-evidence'):
-        if needle not in workflow:
-            failures.append(
-                f"{CASE_ID}: release workflow lacks gate {needle!r}")
+    check_release_workflow(failures, workflow)
     for name in ("tc", "tc-vm", "tc-aot"):
         if f"add_executable({name} " not in driver:
             failures.append(f"{CASE_ID}: missing CLI entry point {name}")
@@ -580,8 +658,46 @@ def selftest() -> int:
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace(
-             "  publish:\n    if: github.event_name == 'workflow_run'\n",
-             "  publish:\n    if: true\n", 1),
+             "    if: ${{ needs.gate.outputs.release_tag != '' }}\n",
+             "    if: true\n", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             'if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && '
+             '"$GITHUB_REF_TYPE" != "tag" ]]; then',
+             "if false; then", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             ' && \\\n                 [[ -s "$candidate/result.json" && '
+             '-s "$candidate/transcript.log" ]]; then',
+             ' && \\\n                 [[ -s "$candidate/result.json" ]]; then', 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "ref: ${{ needs.gate.outputs.release_commit }}",
+             "ref: ${{ github.sha }}", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "tag_name: ${{ needs.gate.outputs.release_tag }}",
+             "tag_name: ${{ github.event.workflow_run.head_branch }}", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "concurrency:\n"
+             "  group: release-${{ github.event.workflow_run.head_branch || github.ref_name }}\n"
+             "  cancel-in-progress: false\n\n", "", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "      release_commit: ${{ steps.release.outputs.commit }}\n"
+             "      release_tag: ${{ steps.release.outputs.tag }}\n", "", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "refusing to replace an existing evidence directory",
+             "replacing existing evidence", 1),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace(

@@ -203,6 +203,10 @@ ctest --test-dir .tmp/build -R 'determinism.s1|determinism.s2s3|determinism.s4' 
 ctest --test-dir .tmp/build -R 'sem.unit|conformance.s2s3_cases|conformance.s4_cases' --output-on-failure
 ```
 
+S1 determinism phase/shard feedback and the observational performance baseline are
+documented in the [testing guide](../README.md); neither replaces the complete
+conformance gate.
+
 `adapter.selftest` uses fake tc-vm scripts to prove the adapter is fail-closed
 (wrong file, junk stderr, stdout, property path).  The adapter runs
 `tc-vm --static-only` for compile cases and parses the stable diagnostic line;

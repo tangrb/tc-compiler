@@ -14,27 +14,21 @@ English: [README.en.md](README.en.md)。
 | [TC 工程模型-0.0.47.md](TC工程模型-0.0.47.md) | 0.0.47 工程布局、`tc.project`、`tc` 初始化/测试、根锚点与路径规则 |
 | [门禁状态](gates/README.md) | 已完成门禁的当前结论与证据入口 |
 | [ABI 规则矩阵](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 参考版本、双向 C/TC 互操作、规则覆盖与明确范围限制 |
+| [实现模块边界](../src/README.md) | 源码目录、模块所有权与目标无关/目标相关边界 |
+| [冻结契约与实现约定](../src/CONTRACTS.md) | 诊断、IR、运行时、路径、输出、调试与开发度量约定 |
+| [测试指南](../tests/README.md) | CTest 入口、标签、证据、确定性分片与性能基线 |
 
 ## 当前状态
 
+当前能力、验证规模与限制统一维护在 [README.md](../README.md)；测试入口与证据入口见
+[tests/README.md](../tests/README.md)，门禁结论见 [门禁状态](gates/README.md)。
+本页只保留文档导航，不重复维护能力清单和测试计数。
+
+证据速查：RISC-V/`riscv32` 平台见 S10 套件；源级调试见 `t2.debug`、`t2.gdb`；
+VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 tests README。
+
 - 工具链版本为 0.0.47，语言与契约版本保持 0.0.46/1；G0–G11 全部通过。
-  CTest 注册总数 100（fast 48），收尾检查 51 项；0.0.46 覆盖矩阵为 636/636。
-- 当前能力包括三个私有入口、完整工程模型、`tc --init-project`、`tc.project` v1、
-  `tc --test`、canonical/显示路径分离、共享确定性行表、VM/AOT 观测与源级调试、
-  诊断 JSONL、VM GDBstub、四种档案的调试 ELF、统一测试运行器与确定性缩减。
-  证据入口包括 `t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、
-  `gdb_rsp.unit`、`vm.gdb.protocol`（451 checks）、`vm.gdb.semantics`、
-  `vm.gdb.e2e`、`toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、
-  `toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce` 与
-  `release.t6_repro`。
-- 编译器已实现前端、CT/IR（含 arena 支持的指令数组几何扩容）、运行时语义核、
-  参考 VM、W=64 AArch64、W=32 ARM32 与 W=32 RISC-V 全量后端/工具链、checked build、
-  ELF/区布局、复位入口 BSS 清零、
-  远距离分支长跳转，以及 `aarch64-baremetal`/`arm32-baremetal`/`riscv32-baremetal`
-  平台实例；全部 51 个 opcode、四设备策略、32/64 分档案隔离、差分/ABI/一致性/
-  产物/确定性套件、生成式 ABI fuzz、长期回归与发布审计均可用。
-- 宿主实现使用严格 C11 与 POSIX 2008；特性测试宏按翻译单元收窄，`realpath`
-  使用 X/Open 700。允许的编译器扩展、平台接口与可移植实现约定见
+- 宿主实现使用严格 C11 与 POSIX 2008；实现约定见
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
 - RTOS、中断与并发移交 0.0.48；可选优化管线（SSA/regalloc/内联）未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。
