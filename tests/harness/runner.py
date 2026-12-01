@@ -43,7 +43,7 @@ TERM_GRACE_S = 0.1
 PROCESS_POLL_S = 0.02
 MAX_POLL_MS = 2_147_483_647
 MAX_JOIN_S = 1.0
-_ProcessInfo = namedtuple("_ProcessInfo", "ppid pgid identity")
+_ProcessInfo = namedtuple("_ProcessInfo", "ppid pgid identity state", defaults=[None])
 _DIRECTORY_FLAGS = (
     os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW |
     getattr(os, "O_CLOEXEC", 0)
@@ -397,10 +397,10 @@ def _fork_context():
 
 
 def _process_table():
-    """Return pid -> parent/group/start identity for descendant tracking."""
+    """Return pid -> parent/group/start identity and state for cleanup."""
     try:
         result = subprocess.run(
-            ["ps", "-axo", "pid=,ppid=,pgid=,lstart="],
+            ["ps", "-axo", "pid=,ppid=,pgid=,stat=,lstart="],
             capture_output=True, text=True, check=False, timeout=2.0,
             env={**os.environ, "LC_ALL": "C"},
         )
@@ -410,8 +410,8 @@ def _process_table():
         return {}
     table = {}
     for line in result.stdout.splitlines():
-        fields = line.split(None, 6)
-        if len(fields) != 7:
+        fields = line.split(None, 8)
+        if len(fields) != 9:
             continue
         try:
             pid, ppid = int(fields[0]), int(fields[1])
@@ -419,7 +419,9 @@ def _process_table():
         except ValueError:
             continue
         if pid > 0:
-            table[pid] = _ProcessInfo(ppid, pgid, " ".join(fields[3:]))
+            table[pid] = _ProcessInfo(
+                ppid, pgid, " ".join(fields[4:]), fields[3]
+            )
     return table
 
 
@@ -502,19 +504,47 @@ def _signal_descendants(tracker, sig):
             pass
 
 
+def _wait_for_stop(pids, timeout=TERM_GRACE_S):
+    pending = {pid for pid in pids if pid > 0}
+    deadline = time.monotonic() + timeout
+    while pending:
+        table = _process_table()
+        for pid in list(pending):
+            info = table.get(pid)
+            if (info is None or info.state is None or
+                    info.state.startswith(("T", "Z"))):
+                pending.discard(pid)
+        if not pending or time.monotonic() >= deadline:
+            return
+        time.sleep(PROCESS_POLL_S)
+
+
+def _quiesce_process_tree(process, tracker):
+    """Freeze the worker and known descendants before the final snapshot."""
+    if process.is_alive():
+        try:
+            os.kill(process.pid, signal.SIGSTOP)
+        except ProcessLookupError:
+            pass
+        _wait_for_stop([process.pid])
+    tracker.remember()
+    # A descendant may have forked before its stop was delivered.  Stop any
+    # newly discovered children and resample until the tree is quiescent.
+    for _ in range(3):
+        known = set(tracker.identities())
+        _signal_descendants(tracker, signal.SIGSTOP)
+        _wait_for_stop(known)
+        tracker.remember()
+        if set(tracker.identities()) == known:
+            break
+
+
 def _terminate(process, tracker=None):
     owns_tracker = tracker is None
     if tracker is None:
         tracker = _ProcessTracker(process.pid)
     try:
-        tracker.remember()
-        _signal_descendants(tracker, signal.SIGTERM)
-        if process.is_alive():
-            process.terminate()
-        process.join(TERM_GRACE_S)
-        if not process.is_alive():
-            tracker.mark_reaped()
-        tracker.remember()
+        _quiesce_process_tree(process, tracker)
         _signal_descendants(tracker, signal.SIGKILL)
         if process.is_alive():
             process.kill()

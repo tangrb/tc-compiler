@@ -12,6 +12,7 @@ import io
 import json
 import os
 import resource
+import select
 import signal
 import struct
 import sys
@@ -467,6 +468,61 @@ def timeout_reaps_setsid_descendants_and_preserves_unrelated_processes():
             runner.os.kill = original_kill
         if signalled:
             raise AssertionError(f"reused process identity was signalled: {signalled!r}")
+
+
+@scenario
+def timeout_reaps_descendant_forked_during_cleanup():
+    with tempfile.TemporaryDirectory(prefix="tc-cleanup-fork-race-") as tmp:
+        marker = os.path.join(tmp, "descendant-survived.txt")
+        ready_read, ready_write = os.pipe()
+        release_read, release_write = os.pipe()
+
+        def adapter(case, action):
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            os.write(ready_write, b"R")
+            os.close(ready_write)
+            if os.read(release_read, 1) != b"G":
+                os._exit(2)
+            pid = os.fork()
+            if pid == 0:
+                try:
+                    os.setsid()
+                    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                    time.sleep(0.6)
+                    with open(marker, "w", encoding="utf-8") as handle:
+                        handle.write("alive")
+                finally:
+                    os._exit(0)
+            time.sleep(5)
+
+        original_signal = runner._signal_descendants
+        released = [False]
+
+        def release_during_cleanup(tracker, sig):
+            if sig == signal.SIGKILL and not released[0]:
+                released[0] = True
+                readable, _, _ = select.select([ready_read], [], [], 0.5)
+                if readable and os.read(ready_read, 1) == b"R":
+                    os.write(release_write, b"G")
+                else:
+                    os.write(release_write, b"X")
+            return original_signal(tracker, sig)
+
+        runner._signal_descendants = release_during_cleanup
+        try:
+            report = _expect_status(_compile_case(), adapter, "fail", timeout=0.15)
+            if "timed out" not in report["details"].get("reason", ""):
+                raise AssertionError(f"cleanup race did not time out: {report!r}")
+        finally:
+            runner._signal_descendants = original_signal
+            for descriptor in (ready_read, ready_write, release_read, release_write):
+                try:
+                    os.close(descriptor)
+                except OSError:
+                    pass
+        time.sleep(0.7)
+        if os.path.exists(marker):
+            raise AssertionError("descendant forked during cleanup survived")
 
 
 @scenario
