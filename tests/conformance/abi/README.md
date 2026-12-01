@@ -33,7 +33,7 @@ register class, 16-byte stack alignment).
 | `s9_arm32_interop.py` | C caller → TC callee (AAPCS32) | 14 | Base AAPCS32 callee oracle, including Rule C.5 splits and by-value composites |
 | `s10_riscv32_interop.py` | C caller → TC callee (RISC-V ILP32) | 32 | Independent callee oracle, including the one-register 2×XLEN split, packed/nested composites, 64-bit pairs, sret+arguments, 20-argument stack cases and a C callback |
 | `s10_reverse_interop.py` | TC caller → C callee (RISC-V ILP32) | 14 | Caller-side oracle on the target-neutral reverse cases, including sret+arguments and a TC function pointer called by C |
-| `s10_abi_fuzz.py` | generated C/TC signatures on all three AOT targets | 48 default | Two directions, random scalars/composites/padding, expected checksum from a Python model |
+| `s10_abi_fuzz.py` | generated C/TC signatures on all three AOT targets | 48 script default; 192 CTest | Two directions, random scalars/composites/padding, expected checksum from a Python model |
 | `reverse_interop_cases.py` | TC caller → C callee (AAPCS64, AAPCS32 and RISC-V ILP32) | 19 | Independent caller-side oracle; redirects the TC caller's call to a C callee |
 
 The reverse suite is test infrastructure only.  TC has no extern/FFI

@@ -35,7 +35,9 @@
 - 新增 `toolchain.performance_baseline`，记录编译、产物大小、VM/QEMU 执行与 RSS
   高水位；时间和内存不作为门禁阈值。
 - 发布工作流支持手动 tag 触发，统一校验并导出 commit/tag，构建与发布复用门禁结果；
-  自动与手动发布均强制校验 G11 签名证据，发布审计覆盖该门禁。
+  自动与手动发布均强制校验 G11 签名证据，发布审计覆盖该门禁。审计还强制 action SHA
+  固定、默认只读权限、禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit
+  与候选目录限定清理。
 - 新增 `tests/adversarial/` 对抗套件：独立算术/诊断/指针 Oracle、文件身份攻击、
   发布工作流负向变异和关键源码变异测试；S8 fuzz 每个 family 提升到 64 seeds，
   S10 ABI fuzz 提升到 32 seeds。

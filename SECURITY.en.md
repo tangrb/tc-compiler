@@ -31,7 +31,8 @@ Please include:
 
 - ambiguities in the specification/design that could lead to undefined behavior, memory unsafety, or safety-model bypass in an implementation;
 - gaps in the safety model (`unsafe`, `@fast`, pointer state, write protection);
-- implementation or configuration issues in the compiler, VM, AOT runtime, debugger, test runner, or build/CI setup.
+- implementation or configuration issues in the compiler, VM, AOT runtime, debugger, test runner, or build/CI setup;
+- release-workflow, tag/commit binding, signed-evidence, action-pinning or permission-configuration issues.
 
 **Out of scope**:
 

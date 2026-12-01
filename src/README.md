@@ -92,6 +92,15 @@ observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
 
+`tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
+filesystem identity and output-publication attacks, negative release-workflow
+mutations, and source mutation tests for diagnostic ordering, signed overflow,
+the AArch64 composite threshold, output identity and release auditing. The
+release workflow requires SHA-pinned actions, read-only default permissions,
+no `pull_request_target` or fail-open steps, commit-bound evidence queries and
+identity-scoped candidate cleanup. `UBScan` is not a repository workflow;
+UBSan is part of the `ASan` workflow.
+
 ```text
 src/
   base/         assert version, canonical/display path context (shared foundations,

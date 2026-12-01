@@ -59,9 +59,11 @@ RTOS/中断/并发移交 0.0.48。
   支持 `--phase`、`--shard-index`/`--shard-count` 与进度输出，`determinism.s1_runner`
   覆盖其接口；`toolchain.performance_baseline` 提供不设时间阈值的编译/产物/
   VM/QEMU 规模报告。发布工作流对自动/手动 tag 发布统一校验并导出 commit/tag，
-  构建与发布复用门禁结果，且强制校验 G11 签名证据。`tests/adversarial/` 提供独立
-  算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异与关键源码变异测试。
-  合成 `tc_ir_pc` 使用
+  构建与发布复用门禁结果，且强制校验 G11 签名证据。发布审计还强制 action SHA 固定、
+  默认只读权限、禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit 与
+  候选目录限定清理。`tests/adversarial/` 提供独立算术/诊断/指针 Oracle、文件身份攻击、
+  发布工作流负向变异与关键源码变异测试。`UBScan` 不是仓库工作流；UBSan 已包含在
+  `ASan` 工作流中。合成 `tc_ir_pc` 使用
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
@@ -69,8 +71,8 @@ RTOS/中断/并发移交 0.0.48。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；已注册 CTest 总数 108（fast 54），收尾检查 51 项，
-  见 `docs/gates/README.md`。
+- 门禁：G0–G11 PASS；已注册 CTest 总数 108（fast 54），收尾检查 51 项；CI 预设排除
+  资源密集的 `conformance.s10_long_branch` 后运行 107 项，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -107,6 +109,9 @@ RTOS/中断/并发移交 0.0.48。
    llvm-ar（或对应 target ar），且不用于门禁。
    S1 长测试可用 `--phase` 与分片做本地反馈，但不得替代完整 `determinism.s1`；
    性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
+   对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
+   其中 `adversarial.mutation` 为 slow，其余 5 项为 fast。发布工作流变更还必须通过
+   `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
 6. **提交信息**：`docs(0.0.47): ...` 或 `chore(0.0.47): ...`。
 7. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
@@ -194,7 +199,7 @@ RTOS/中断/并发移交 0.0.48。
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_driver.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |
 | VM 调试 ELF / GDBstub | `src/vm/debug_elf.h`、`debug_elf.c`、`gdb.h`、`gdb.c`、`gdb_rsp.h`、`gdb_rsp.c`、`gdb_journal.h`、`gdb_journal.c`；P4b 入口 `toolchain.debug_elf`，T3 入口 `gdb_journal.unit`/`gdb_rsp.unit`/`vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e` |
-| G11 证据 / 发布审计 | `tests/tools/g11_evidence.py`、`s10_release_audit.py`；入口 `toolchain.g11_evidence` |
+| G11 证据 / 发布审计 | `tests/tools/g11_evidence.py`、`s10_release_audit.py`；入口 `toolchain.g11_evidence`、`release.audit_selftest`、`release.s10_audit`；发布工作流约束见 `src/CONTRACTS.md` |
 | VM/AOT 观测 | `src/driver/observe.h`、`observe.c`、`src/vm/observe.h`、`observe.c`、`src/backend/common/emit_stats.h`、`emit_stats.c`；T1 入口 `t1.observe` |
 | 诊断 JSON / 测试基建 / 可复现发布 | T4 入口 `t4.diag`/`toolchain.diag_json`；T5 入口 `toolchain.presets`/`toolchain.reduce`；T6 入口 `release.t6_repro` |
 | 实现模块边界 | `src/README.md` |

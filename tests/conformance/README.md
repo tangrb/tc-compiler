@@ -56,8 +56,8 @@ never backfilled from compiler output.
   in `abi/README.md`.
 - S8 generated: `diff/s8_abi_fuzz.py`, `s8_layout_fuzz.py`, `s8_mem_fuzz.py` and
   `s8_fp_fuzz.py` derive expected behavior in Python and run fixed seed sets
-  (scalable with `--seeds`); `tools/s8_static_fuzz.py` compares both tools on
-  mutated sources.
+  (scalable with `--seeds`; CTest uses 64 seeds per family);
+  `tools/s8_static_fuzz.py` compares both tools on mutated sources.
 - S8 checked: `checked/s8_checked_cases.py` separates checked-build UB traps
   (out-of-object, one-past, dangling, uninitialized) from mandatory traps and
   re-runs legal release fixtures under `--checked`.
@@ -91,7 +91,8 @@ never backfilled from compiler output.
   long-term corpus: sampled standard/boundary sources, differential cases,
   fuzz regression seeds and a platform program on all three targets.
   `abi/s10_abi_fuzz.py` generates random scalar/composite signatures for all
-  three AOT targets (C→TC and TC→C); `platform/s10_limits_cases.py` covers
+  three AOT targets (C→TC and TC→C; CTest uses 32 seeds, 192 cases);
+  `platform/s10_limits_cases.py` covers
   frame/static-region budgets, deep recursion, device-window end, empty input,
   flat execution and long trap-record paths; `tools/s8_static_fuzz.py --profile=riscv32-baremetal`
   checks 240 mutated sources;
@@ -203,9 +204,10 @@ ctest --test-dir .tmp/build -R 'determinism.s1|determinism.s2s3|determinism.s4' 
 ctest --test-dir .tmp/build -R 'sem.unit|conformance.s2s3_cases|conformance.s4_cases' --output-on-failure
 ```
 
-S1 determinism phase/shard feedback and the observational performance baseline are
-documented in the [testing guide](../README.md); neither replaces the complete
-conformance gate.
+S1 determinism phase/shard feedback, the observational performance baseline and
+the independent adversarial suites are documented in the
+[testing guide](../README.md) and [adversarial test guide](../adversarial/README.md);
+none replaces the complete conformance gate.
 
 `adapter.selftest` uses fake tc-vm scripts to prove the adapter is fail-closed
 (wrong file, junk stderr, stdout, property path).  The adapter runs

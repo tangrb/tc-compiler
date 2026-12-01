@@ -22,8 +22,13 @@ snapshots stay in git history rather than branch documentation.
 ## Current conclusion
 
 - G0–G11 PASS.
-- The current suite registers 108 CTests (54 fast) and 51 closing checks;
-  `vm.gdb.protocol` has 451 checks.
+- The current suite registers 108 CTests (54 fast) and 51 closing checks; the CI
+  preset runs 107 tests after excluding the resource-heavy
+  `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
+- Release gates validate automatic/manual tag commit/tag binding and signed
+  evidence, and require SHA-pinned actions, read-only default permissions, no
+  `pull_request_target` or fail-open steps, commit-bound evidence queries and
+  identity-scoped candidate cleanup.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
   Local, SKIP or incomplete evidence cannot close G11.
 - Current capabilities, implementation boundaries and full reproduction commands are in the
@@ -40,6 +45,7 @@ snapshots stay in git history rather than branch documentation.
 | P4b / G11 debug ELF and signed evidence | `toolchain.debug_elf`, `toolchain.g11_evidence`, `release.s10_audit` |
 | T4–T6 diagnostics, test infrastructure and reproducible release | `t4.diag`, `toolchain.diag_json`, `toolchain.presets`, `toolchain.reduce`, `release.t6_repro`, `release.layout` |
 | Development feedback and measurement | `determinism.s1_runner`, `toolchain.performance_baseline` (time and RSS are observations only) |
+| Adversarial verification and release gates | `adversarial.semantics_oracle`, `adversarial.diagnostics`, `adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`, `adversarial.mutation`, `release.audit_selftest`, `release.s10_audit` |
 
 The normative sources remain the [standard](../TC语言及编译器标准-0.0.46.md),
 [design](../TC原生编译器设计说明书-0.0.46.md) and

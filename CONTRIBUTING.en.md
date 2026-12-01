@@ -61,6 +61,8 @@ Test entry points, labels, evidence and measurement contracts are maintained in
 ```sh
 # Fast regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+# Adversarial tests (five fast + one slow mutation test)
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Project, debugger and release regressions
 ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)' --output-on-failure
 # S1 determinism shard feedback (not a replacement for determinism.s1)
@@ -69,7 +71,12 @@ python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
   --phase repeated --shard-index 0 --shard-count 8
 ```
 
-There are 108 registered tests (54 fast), 51 closing checks and G0–G11 PASS.
+There are 108 registered tests (54 fast), 51 closing checks and G0–G11 PASS. The CI
+preset runs 107 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+Release-workflow changes must preserve the automatic/manual tag commit/tag and
+signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
+`pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`
+and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `ld.lld`,
 `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32`; P4a also needs
 `llvm-dwarfdump`, and T2/T3 need `gdb`. Full dependencies and the

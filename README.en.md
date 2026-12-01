@@ -71,6 +71,14 @@ RTOS, interrupts and concurrency move to 0.0.48.
   AOT temporary-workspace lifecycle is isolated in a private module. S1
   determinism supports phase selection, deterministic shards and progress output;
   the complete gate still runs the unsharded suite.
+- **Adversarial verification and release gates**: `tests/adversarial/` provides
+  independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks,
+  negative release-workflow mutations and critical source mutation tests. Five of
+  its six CTests are fast; `adversarial.mutation` is slow. S8 fuzz runs 64 seeds
+  per family and S10 ABI fuzz runs 32 seeds. Automatic and manual tag releases
+  share commit/tag and signed-evidence gates, SHA-pinned actions, read-only
+  default permissions, and bans on `pull_request_target` and fail-open steps.
+  See the [adversarial testing and review plan](docs/对抗性测试与审查方案.md).
 - **Moved to 0.0.48**: RTOS, interrupts and concurrency.
 - **Implemented**: contracts, LEX/SYN and flat parse IR, module discovery/IMPORT,
   names/types/conversions/layout, static instruction-shape checks, const_expr forms,
@@ -108,6 +116,8 @@ RTOS, interrupts and concurrency move to 0.0.48.
 - **Not implemented**: the optional optimization pipeline (SSA/regalloc/
   inlining); the 0.0.46 baseline stays zero-pass.
 - **Current verification**: 108 registered 0.0.47 CTests (54 fast) and 51 closing checks.
+  The CI preset runs 107 tests after excluding the resource-heavy
+  `conformance.s10_long_branch`.
   Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
   Automatic and manual tag releases share the same commit/tag and signed-evidence gate.
   The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
@@ -156,7 +166,8 @@ src/                  0.0.46 implementation
   project/            name validation, manifest/root discovery, path binding,
                       atomic init
 tests/                L0–L7: unit, static/runtime conformance, differential/ABI/
-                      platform, harness, traceability, golden, determinism
+                      platform, harness, traceability, golden, determinism,
+                      adversarial
 ```
 
 ## Build and test
@@ -200,6 +211,9 @@ unfiltered `ctest` command above:
 ```sh
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+
+# Adversarial tests (five fast + one slow mutation test)
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # S1 determinism phase/shard feedback (not a replacement for determinism.s1)
 python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \

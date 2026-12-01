@@ -45,7 +45,9 @@
 - The release workflow supports manual tag dispatch, validates and exports the
   commit/tag pair, and reuses those gate outputs for build and publish. Automatic
   and manual releases both require signed G11 evidence, and the release audit
-  enforces this gate.
+  enforces this gate. The audit also requires SHA-pinned actions, read-only default
+  permissions, no `pull_request_target` or fail-open steps, commit-bound evidence
+  queries and identity-scoped candidate cleanup.
 - Added `tests/adversarial/`: independent arithmetic/diagnostic/pointer oracles,
   filesystem identity attacks, negative release-workflow mutations and critical
   source mutation tests. S8 fuzz now runs 64 seeds per family and S10 ABI fuzz

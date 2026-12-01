@@ -295,6 +295,12 @@ contract check.
   the fixed signer workflow. Evidence downloads use an isolated candidate
   directory, refuse to replace an existing evidence directory, and the release
   audit must run exactly once with `--require-g11-evidence`.
+- Release workflow actions must be pinned to full 40-character commit SHAs.
+  `pull_request_target` and `continue-on-error` are forbidden; the workflow
+  defaults to `contents: read`, with write permission limited to the publish job.
+  Evidence run queries must bind the audited commit, manual-dispatch event and
+  successful status. Candidate cleanup is limited to the `mktemp` directory.
+  `adversarial.release_workflow` and `release.s10_audit` enforce these controls.
 - VM observation output is deterministic and stays on stderr or an explicit
   path, never program stdout. Shared-stderr order is diagnostics, IR dump,
   line map, trace/footer, trap, then stats. VM region peaks measure logical

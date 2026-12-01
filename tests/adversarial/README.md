@@ -14,6 +14,15 @@ output.
 | `release_workflow_adversary.py` | Release gate structure, shell syntax and negative mutations | `toolchain`, `fast` |
 | `mutation_test.py` | Source mutation kills for diagnostics, semantics and ABI | `toolchain`, `slow` |
 
+Registered CTests are `adversarial.semantics_oracle`, `adversarial.diagnostics`,
+`adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`
+and `adversarial.mutation`. The first five are fast; the mutation test is slow and
+currently requires all five registered source mutants to be killed.
+
+```sh
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+```
+
 Rules:
 
 - A skipped, timed out or crashed adversarial case is a failure.

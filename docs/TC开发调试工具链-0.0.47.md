@@ -1156,6 +1156,14 @@ RSP 的 `g`/`p` 寄存器编号由 `target.xml` 定义；`regnum` 只是 RSP 编
   `gh attestation verify <artifact>` 校验签名、仓库与 `.github/workflows/ci.yml` 固定作业身份；
   subject digest 必须匹配 artifact 字节，自报字段与 provenance 不一致也失败。普通本地
   `--check` 不要求该 artifact。
+- 发布工作流对自动与手动 tag 发布使用同一门禁：校验 `v*` tag、完整 commit SHA 和
+  tag→commit 绑定，导出权威 `release_commit`/`release_tag` 供构建与发布复用。手动触发
+  必须选择 tag；证据查询绑定 commit、`workflow_dispatch` 与成功状态，下载到独立候选
+  目录并要求 `result.json`/`transcript.log` 均非空，拒绝覆盖已有证据目录。
+- 发布工作流 action 必须固定为 40 位 commit SHA；默认 `contents: read`，仅 publish job
+  获得 `contents: write`；禁止 `pull_request_target` 与 `continue-on-error`。审计必须
+  恰好运行一次并携带 `--require-g11-evidence`。`adversarial.release_workflow` 与
+  `release.s10_audit` 对这些约束做负向变异验证。
 
 最小使用方式为 `tc-vm --gdb --gdb-stdout-journal=<dir> demo.tc`，再从另一终端以
 `gdb -q` 执行 `file <debug-elf>` 与 `target remote 127.0.0.1:<port>`；restart 使用
@@ -1185,6 +1193,9 @@ PASS 证据。
 | S1 确定性阶段/分片反馈与性能观测（不改变语言契约） | `determinism.s1_runner`、`toolchain.performance_baseline` |
 | 独立 Oracle、文件身份与发布门禁对抗验证 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.mutation` |
 
+当前注册 108 项 CTest（fast 54）；CI 预设排除资源密集的
+`conformance.s10_long_branch` 后运行 107 项。S8 生成式套件每个 family 运行 64 seeds，
+S10 ABI fuzz 运行 32 seeds。`UBScan` 不是仓库工作流；UBSan 已包含在 `ASan` 工作流中。
 标签集合固定为 `unit`、`conformance`、`determinism`、`toolchain`、`aot`、`slow`、`fast`；每个测试至少一个
 标签，`fast` 与 `slow` 互斥。`fast` 不依赖 gdb/qemu/clang/lld，且不含 scale/longterm/slow
 测试；它不承诺固定时长。外部依赖缺失时按既有策略配置失败或显式跳过，不得静默通过。
@@ -1196,10 +1207,17 @@ PASS 证据。
 - G11 证据按 §6.10 验收；证据缺失、SKIP、字段不完整、签名或来源校验失败均不构成 PASS。
 - 新增测试全部进入 `ctest`，`fast` 子集在 CI 上通过；既有 `ctest`、golden、确定性、
   `docs.cleanup` 与发布审计零回归。语言差分仍只比较 stdout、首个 trap 与退出状态。
+- 当前注册 108 项 CTest（fast 54）；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 107 项。S8 fuzz 每个 family 64 seeds，
+  S10 ABI fuzz 32 seeds；`adversarial.mutation` 的 5 个关键变异必须全部被杀。
+- 发布工作流必须保持 action SHA 固定、默认只读权限、禁止 `pull_request_target` 与
+  失败开放步骤、证据查询绑定 commit、候选目录限定清理，并通过
+  `adversarial.release_workflow` 与 `release.s10_audit`。
 - 三入口 `--version` 打印工具链 0.0.47 与语言 0.0.46；契约检查仍断言 51 opcode，release
   audit 覆盖三个入口。
 - 文档同步范围为两份 0.0.47 设计、README/README.en、docs map、门禁、AGENTS 导航、
-  tests/src README、`src/CONTRACTS.md` 与 CHANGELOG；冻结的 0.0.46 标准不改。
+  tests/src README、`tests/adversarial/README.md`、`docs/对抗性测试与审查方案.md`、
+  `src/CONTRACTS.md` 与 CHANGELOG；冻结的 0.0.46 标准不改。
 
 ## 8. 实现约束与开放限制
 

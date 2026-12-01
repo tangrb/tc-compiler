@@ -21,7 +21,11 @@
 ## 当前结论
 
 - G0–G11 全部通过。
-- 当前注册 108 项 CTest（fast 54）、51 项收尾检查；`vm.gdb.protocol` 为 451 checks。
+- 当前注册 108 项 CTest（fast 54）、51 项收尾检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 107 项；`vm.gdb.protocol` 为 451 checks。
+- 发布门禁校验自动/手动 tag 的 commit/tag 与签名证据，并强制 action SHA 固定、
+  默认只读权限、禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit 与
+  候选目录限定清理。
 - 固定 Linux CI 的四 profile 真实 gdb 签名证据已通过发布审计；本地、SKIP 或不完整证据不能关闭 G11。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与
   [tests/README](../../tests/README.md)。
@@ -37,6 +41,7 @@
 | P4b / G11 调试 ELF 与签名证据 | `toolchain.debug_elf`、`toolchain.g11_evidence`、`release.s10_audit` |
 | T4–T6 诊断、测试基建与可复现发布 | `t4.diag`、`toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce`、`release.t6_repro`、`release.layout` |
 | 开发反馈与度量 | `determinism.s1_runner`、`toolchain.performance_baseline`（时间与 RSS 仅作观测） |
+| 对抗验证与发布门禁 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.mutation`、`release.audit_selftest`、`release.s10_audit` |
 
 规范依据始终是 [标准](../TC语言及编译器标准-0.0.46.md)、
 [设计](../TC原生编译器设计说明书-0.0.46.md) 与

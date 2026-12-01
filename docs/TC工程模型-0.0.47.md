@@ -580,7 +580,7 @@ tc --version
 - 路径输出统一经 `tc_path_display`；部分检查模式同样确定工程根并使用 display，后端与 VM
   只消费共享 linemap，不自行重算。impl/IO 错误 detail 必须先 display 或去掉宿主绝对路径。
 - `tc.project` 解析器不依赖外部 TOML/JSON 库。`src/project/`、`src/base/path.*`、
-  `src/debug/linemap.*` 与驱动/前端的落点以实现文档为准。
+  `src/ir/linemap.*` 与驱动/前端的落点以实现文档为准。
 
 ## 9. 验收与测试
 
@@ -600,6 +600,8 @@ PASS 证据。
 | monitor 的 module 与选择器（§4） | `vm.gdb.protocol`、`vm.gdb.semantics` | `unit`, `toolchain`, `slow` |
 | 跨根 asm/ELF/flat 确定性（§4.4、§9.2） | `release.t6_repro` | `toolchain`, `aot` |
 | 三入口契约与发布审计（§1、§9.2） | `cli.contract`、`release.audit_selftest`、`release.s10_audit` | `toolchain` |
+| 输出身份、硬链接/符号链接/FIFO 与 stdio 混流对抗 | `adversarial.filesystem` | `toolchain`, `fast` |
+| 发布工作流 tag/commit、证据、权限与 action 固定对抗 | `adversarial.release_workflow` | `toolchain`, `fast` |
 | harness 的 root 解析 | `adapter.selftest`、`harness.selftest`、`harness.conformance` | `conformance` |
 
 上表是覆盖入口，不重复规范条款；每个测试必须覆盖所引用章节的正例、反例与错误优先级。
@@ -621,6 +623,10 @@ PASS 证据。
   §6.1/§10 为准。
 - P4b/G11 的真实 gdb 测试入口、artifact 字段、签名与审计命令以[TC 开发调试工具链 0.0.47](TC开发调试工具链-0.0.47.md)
   §6.10/§7.2 为唯一权威；本地缺 gdb 的跳过不构成完成。
+- 输出身份与发布门禁对抗覆盖硬链接/符号链接/FIFO、stdio 混流、tag/commit 绑定、
+  签名证据双文件、action SHA 固定、默认只读权限、禁止 `pull_request_target`/失败开放
+  步骤和候选目录限定清理；入口为 `adversarial.filesystem`、`adversarial.release_workflow`
+  与 `release.s10_audit`。
 - 既有 `ctest`、golden、确定性、`docs.cleanup` 与发布审计零回归；三入口版本、release audit、
   AGENTS/README/docs map 与测试标签保持同步。
 

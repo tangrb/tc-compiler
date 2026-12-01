@@ -50,6 +50,12 @@ TC **0.0.46** 语言及编译器规范 + 原生编译器（TC → ASM → 机器
   [tests/README.md](tests/README.md#性能与规模基线)。
   AOT 临时工作区生命周期由独立私有模块管理；S1 确定性测试支持阶段选择、
   确定性分片和进度输出，完整门禁仍运行未分片套件。
+- **对抗验证与发布门禁**：`tests/adversarial/` 提供独立算术/诊断/指针 Oracle、
+  文件身份攻击、发布工作流负向变异和关键源码变异测试；6 个入口中 5 个为 fast，
+  `adversarial.mutation` 为 slow。S8 fuzz 每个 family 运行 64 seeds，S10 ABI fuzz
+  运行 32 seeds。发布工作流统一校验自动/手动 tag 的 commit/tag 与签名证据，
+  并强制 action SHA 固定、默认只读权限、禁止 `pull_request_target` 和失败开放步骤。
+  详见 [对抗性测试与审查方案](docs/对抗性测试与审查方案.md)。
 - **0.0.48 移交**：RTOS、中断与并发。
 - **已实现**：契约层、LEX/SYN 与扁平 parse IR、模块发现/IMPORT、名称/类型/转换/布局、
   静态指令形状检查、const_expr 形态、CFG/可达性/DI、缺返回、调用顺序/安全、安全上下文与注解矩阵；
@@ -78,7 +84,8 @@ TC **0.0.46** 语言及编译器规范 + 原生编译器（TC → ASM → 机器
   发布审计、生成式 ABI/布局/内存/浮点 fuzz、实现边界/鲁棒性/checked/规模/
   长跳转回归。
 - **未实现**：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- **当前验证**：0.0.47 CTest 注册总数 108（fast 54），收尾检查 51 项；
+- **当前验证**：0.0.47 CTest 注册总数 108（fast 54），收尾检查 51 项；CI 预设排除
+  资源密集的 `conformance.s10_long_branch` 后运行 107 项。
   固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。发布工作流对自动/手动
   tag 发布统一校验 commit/tag 与签名证据。0.0.46 基线
   harness 873/873、覆盖矩阵 636/636；**G0–G11 PASS**。详见 [门禁状态](docs/gates/README.md)。
@@ -122,7 +129,7 @@ src/                  0.0.46 实现
   driver/             tc / tc-vm / tc-aot CLI、AOT 驱动/临时工作区与测试 runner
   project/            名称校验、manifest/根发现、路径绑定、原子工程初始化
 tests/                L0–L7：单元、静态/运行时一致性、差分/ABI/平台、harness、
-                      可追溯性、golden、确定性
+                      可追溯性、golden、确定性、adversarial
 ```
 
 ## 构建与测试
@@ -158,6 +165,9 @@ clang 与 llvm-ar（或对应 target ar），且不用于门禁构建。
 ```sh
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+
+# 对抗测试（5 个 fast + 1 个 slow 变异测试）
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # S1 确定性单阶段/分片反馈（不能替代完整 determinism.s1）
 python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \

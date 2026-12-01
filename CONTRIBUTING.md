@@ -55,6 +55,8 @@ python3 tests/run.py --build-dir .tmp/build
 ```sh
 # 快速回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+# 对抗测试（5 个 fast + 1 个 slow 变异测试）
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # 工程、调试与发布回归
 ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)' --output-on-failure
 # S1 确定性分片反馈（不替代完整 determinism.s1）
@@ -63,7 +65,11 @@ python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
   --phase repeated --shard-index 0 --shard-count 8
 ```
 
-当前注册 108 项（fast 54），收尾检查 51 项，G0–G11 全部通过。AOT 差分/工具链测试需要
+当前注册 108 项（fast 54），收尾检查 51 项，G0–G11 全部通过；CI 预设排除资源密集的
+`conformance.s10_long_branch` 后运行 107 项。发布工作流变更必须保持自动/手动 tag 的
+commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
+和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
+AOT 差分/工具链测试需要
 `clang`、`llvm-ar`、`ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与
 `qemu-system-riscv32`；P4a 另需 `llvm-dwarfdump`，T2/T3 另需 `gdb`。完整依赖与
 `-DTC_ENABLE_AOT_TESTS=OFF` 边界见 README。

@@ -179,3 +179,4 @@ lowering shape.  It currently runs 82 checks and needs no qemu/linker.
 | `TC-UNIT-AOT-0003` | `test_unsupported` | design §10.3: pointer/load programs return `TC_AARCH64_EMIT_UNSUPPORTED` with an explicit unsupported-opcode reason |
 | `TC-UNIT-AOT-0004` | `test_static_initializer` | design §4/§10: static object bytes appear in `__tc_static_region` at their object offsets |
 | `TC-UNIT-AOT-0005` | `test_deterministic` | design §10.1: two emissions of the same IR are byte-identical |
+| `TC-UNIT-AOT-0006` | `test_aarch64_composite_threshold` | AAPCS64: a 16-byte composite is passed in x0/x1 rather than by reference; kills an 8-byte threshold regression |

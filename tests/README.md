@@ -12,7 +12,9 @@
 DWARF v4、VM 合成地址、真实 qemu/gdb 断点与单步、原子 stdout journal、可恢复
 stdin、四种档案的调试 ELF、GDB 协议与语义；发布回归覆盖产物布局、跨根确定性、
 证据校验与发布审计。发布回归同时校验自动/手动 tag 发布的 commit/tag 绑定、签名证据
-双文件要求、门禁输出复用与审计失败关闭。`vm.gdb.protocol` 当前为 451 checks。
+双文件要求、门禁输出复用与审计失败关闭；还校验 action SHA 固定、默认只读权限、
+禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit 与候选目录限定清理。
+`vm.gdb.protocol` 当前为 451 checks。
 性能与规模基线记录编译、产物大小、VM/QEMU 执行和 RSS 高水位，不设置时间或内存阈值。
 `toolchain.presets` 还负责严格 C11/POSIX 静态守卫：校验 CMake 与目标运行时编译模式、
 局部特性测试宏、`realpath` 的 X/Open 700 声明，以及禁用接口和非 format attribute。
@@ -40,6 +42,9 @@ PASS 证据。
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、门禁记录简短、changelog 版本不重复 |
 | Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流负向变异、关键源码变异测试；见 [adversarial/README.md](adversarial/README.md) |
+
+对抗套件共 6 个 CTest：5 个 fast，`adversarial.mutation` 为 slow，当前必须杀死 5 个
+关键源码变异。`UBScan` 不是当前仓库配置的工作流；UBSan 已包含在 `ASan` 工作流中。
 
 运行：
 
