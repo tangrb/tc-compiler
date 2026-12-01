@@ -1,0 +1,104 @@
+---
+name: run-tests
+description: >-
+  Configure, build, run, and troubleshoot TC-Compiler tests. Use for fast or full
+  runs, CTest selection, failing-test investigation, compiler-change validation,
+  determinism or performance checks, and coverage lookup, including Chinese
+  requests such as 跑测试, 测试失败, 怎么验证, 运行哪个 CTest, 全量测试, 确定性测试.
+---
+
+# Run TC-Compiler Tests
+
+Use [tests/README.md](../../../tests/README.md) as the current test index and
+[AGENTS.md](../../../AGENTS.md) as the validation and closeout policy. Do not
+rely on historical scripts or copied test counts.
+
+## Configure and build
+
+```sh
+cmake -S . -B .tmp/build
+cmake --build .tmp/build
+```
+
+The default gate configuration expects the AOT toolchain and QEMU dependencies.
+See the dependency list in [tests/README.md](../../../tests/README.md) before
+changing configuration. `-DTC_ENABLE_AOT_TESTS=OFF` is a reduced developer
+configuration, not a full gate run.
+
+## Choose the smallest useful run
+
+| Goal | Command |
+| --- | --- |
+| Fast regression | `ctest --test-dir .tmp/build -L '^fast$' --output-on-failure` |
+| One entry by name | `ctest --test-dir .tmp/build -R '^frontend\.unit$' --output-on-failure` |
+| Related entries | `ctest --test-dir .tmp/build -R '^(frontend|sem|ct|ir)\.unit$' --output-on-failure` |
+| Project and path behavior | `ctest --test-dir .tmp/build -R '^project\.' --output-on-failure` |
+| Observation and diagnostics | `ctest --test-dir .tmp/build -R '^(t1\.observe|t4\.diag|toolchain\.diag_json)$' --output-on-failure` |
+| Debug info and GDB | `ctest --test-dir .tmp/build -R '^(linemap\.unit|p4a\.debug|t2\.|toolchain\.debug_elf|gdb_|vm\.gdb\.)' --output-on-failure` |
+| Adversarial checks | `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure` |
+| Documentation cleanup | `ctest --test-dir .tmp/build -R '^docs\.cleanup$' --output-on-failure` |
+| Full local suite | `ctest --test-dir .tmp/build --output-on-failure` |
+
+CTest labels use CTest regular-expression syntax. Quote the expression so the
+shell does not interpret it.
+
+## Direct tool checks
+
+Partial checks are useful for diagnosis but do not prove a valid program:
+
+```sh
+.tmp/build/src/driver/tc-vm --syntax-only path/to/source.tc
+.tmp/build/src/driver/tc-vm --sem-only path/to/source.tc
+.tmp/build/src/driver/tc-vm --static-only path/to/source.tc
+.tmp/build/src/driver/tc-vm path/to/source.tc
+.tmp/build/src/driver/tc-aot --emit=asm path/to/source.tc
+```
+
+A normal `tc-vm` run executes the reference VM. A normal `tc-aot` run emits
+assembly; use `--emit=obj|elf|flat` to invoke the external toolchain.
+
+## Test authoring rules
+
+- Keep one observable failure per focused static case unless the test explicitly
+  covers diagnostic ordering.
+- Expected diagnostics and runtime values must cite the standard or an
+  independent oracle; never backfill expectations from compiler output.
+- Compare stdout exactly, including newlines and pre-trap committed output.
+- Add W32/W64 variants for word-size-dependent behavior.
+- Add VM/AOT parity only within the same profile.
+- Register new tests in `tests/CMakeLists.txt` and update the relevant test index
+  only when the entry point or coverage description changes.
+- Put temporary scripts, fixtures, and compiled outputs under `.tmp/`.
+
+## Determinism and performance
+
+S1 sharding is feedback only and never replaces the complete `determinism.s1`:
+
+```sh
+python3 tests/determinism/s1_determinism.py \
+  .tmp/build/src/driver/tc-vm .tmp/build/tc_adapter.py \
+  tests/conformance .tmp/determinism-shard \
+  --phase repeated --shard-index 0 --shard-count 8
+```
+
+Performance reports are observational. Do not turn elapsed time or RSS into an
+undocumented pass/fail threshold.
+
+## Failure triage
+
+1. Run the single failing entry with `--output-on-failure` and inspect its
+   command in `tests/CMakeLists.txt`.
+2. Reproduce with the narrowest direct tool invocation.
+3. Compare the result with the standard clause and the relevant unit test.
+4. For VM/AOT mismatches, verify profile, word size, input, stdout, first trap,
+   and exit policy before changing code.
+5. For output or filesystem failures, check identity, aliasing, reservation, and
+   cleanup rules in `src/CONTRACTS.md`.
+6. Record missing tools or environment failures explicitly; do not report a
+   skipped or reduced run as a full pass.
+
+## Closeout
+
+For phase or branch closeout, follow the fixed checklist in
+[AGENTS.md](../../../AGENTS.md) or invoke `/closeout`. The complete unsharded
+suite and all listed closing checks are required before claiming closeout.

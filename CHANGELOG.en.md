@@ -40,6 +40,8 @@
   runner and deterministic reduction.
 - S1 determinism adds phase selection, deterministic shards and progress output;
   the complete gate still runs the unsharded suite.
+- Added project-level StepCode skills and a closeout prompt; the documentation gate
+  validates skill metadata, directory names and relative links.
 - `toolchain.performance_baseline` records compilation, artifact size, VM/QEMU
   execution and RSS high-water marks; time and memory are not gate thresholds.
 - The release workflow supports manual tag dispatch, validates and exports the

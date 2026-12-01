@@ -7,6 +7,7 @@ entries and similar material belong to git history, not to the branch.  This
 check is deliberately small and deterministic; normative documents (the
 standard, design and test plan) are not scanned.  AGENTS.md defines the policy
 and therefore names the forbidden categories, so it is not scanned itself.
+Project-level StepCode resources are checked for valid skill metadata and links.
 """
 
 from __future__ import annotations
@@ -42,6 +43,11 @@ SCANNED += [
 SCANNED += [
     str(path.relative_to(REPO))
     for path in sorted((REPO / "docs" / "gates").glob("TC-G*门禁报告-*.md"))
+]
+
+SCANNED += [
+    str(path.relative_to(REPO))
+    for path in sorted((REPO / ".stepcode").rglob("*.md"))
 ]
 
 FORBIDDEN = [
@@ -164,6 +170,87 @@ def check_current_counts(text: str, relative: str, ctest_count: int,
                 )
 
 
+def frontmatter_field(header: str, field: str):
+    match = re.search(
+        rf"^{re.escape(field)}:\s*(.*?)(?=^[A-Za-z][A-Za-z0-9_-]*:|\Z)",
+        header,
+        re.MULTILINE | re.DOTALL,
+    )
+    if not match:
+        return None
+    value = match.group(1).strip()
+    value = re.sub(r"^[>|][+-]?\s*", "", value)
+    return " ".join(line.strip() for line in value.splitlines()).strip()
+
+
+def check_stepcode_resources(failures: list[str], repo: Path = REPO) -> None:
+    repo = repo.resolve()
+    root = repo / ".stepcode"
+    if not root.is_dir():
+        failures.append("missing StepCode resource directory: .stepcode")
+        return
+
+    markdown_files = sorted(root.rglob("*.md"))
+    if not markdown_files:
+        failures.append("no Markdown files found under .stepcode")
+        return
+
+    for path in markdown_files:
+        relative = path.relative_to(repo)
+        text = path.read_text(encoding="utf-8")
+
+        if path.name == "SKILL.md":
+            lines = text.splitlines()
+            if not lines or lines[0].strip() != "---":
+                failures.append(f"{relative}: missing skill frontmatter")
+            else:
+                end = next((index for index in range(1, len(lines))
+                            if lines[index].strip() == "---"), None)
+                if end is None:
+                    failures.append(f"{relative}: unterminated skill frontmatter")
+                else:
+                    header = "\n".join(lines[1:end])
+                    name = frontmatter_field(header, "name")
+                    description = frontmatter_field(header, "description")
+                    if not name:
+                        failures.append(f"{relative}: missing skill name")
+                    elif (len(name) > 64 or
+                          not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name)):
+                        failures.append(f"{relative}: invalid skill name {name!r}")
+                    elif name != path.parent.name:
+                        failures.append(
+                            f"{relative}: skill name {name!r} does not match "
+                            f"directory {path.parent.name!r}"
+                        )
+                    if not description:
+                        failures.append(f"{relative}: missing skill description")
+                    elif len(description) > 1024:
+                        failures.append(
+                            f"{relative}: skill description exceeds 1024 characters"
+                        )
+
+        for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", text):
+            target = target.strip()
+            if target.startswith("<") and ">" in target:
+                target = target[1:target.index(">")]
+            else:
+                target = target.split(None, 1)[0]
+            target = target.split("#", 1)[0]
+            if (not target or target.startswith("//") or
+                    re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target)):
+                continue
+            resolved = (path.parent / target).resolve()
+            try:
+                resolved.relative_to(repo)
+            except ValueError:
+                failures.append(
+                    f"{relative}: link escapes repository: {target}"
+                )
+                continue
+            if not resolved.exists():
+                failures.append(f"{relative}: broken link: {target}")
+
+
 def main() -> int:
     if len(sys.argv) > 2:
         print(f"usage: {sys.argv[0]} [BUILD_DIR]", file=sys.stderr)
@@ -187,6 +274,7 @@ def main() -> int:
                 line = text.count("\n", 0, match.start()) + 1
                 failures.append(f"{rel}:{line}: {label}: {match.group(0)!r}")
         check_current_counts(text, rel, ctest_count, fast_ctests, failures)
+    check_stepcode_resources(failures)
     for gate in sorted((REPO / "docs" / "gates").glob("TC-G*门禁报告-*.md")):
         lines = len(gate.read_text(encoding="utf-8").splitlines())
         if lines > MAX_GATE_LINES:

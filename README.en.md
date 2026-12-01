@@ -133,6 +133,7 @@ RTOS, interrupts and concurrency move to 0.0.48.
 | [TC Development and Debugging Toolchain 0.0.47](docs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
 | [TC Project Model 0.0.47](docs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, `tc` init/test, root anchor and path rules |
 | [Adversarial testing and review plan](docs/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
+| [StepCode project resources](.stepcode/README.md) | On-demand skills and closeout prompt entry point |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |
 
 ## Scope

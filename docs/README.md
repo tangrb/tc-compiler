@@ -45,5 +45,6 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
 | [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md)（[English](../CODE_OF_CONDUCT.en.md)） | 行为准则 |
 | [SECURITY.md](../SECURITY.md)（[English](../SECURITY.en.md)） | 安全问题报告 |
 | [AGENTS.md](../AGENTS.md) | Agent 工作指南 |
+| [StepCode 项目资源](../.stepcode/README.md) | 按需技能与收尾提示词入口 |
 
 历史实现与旧设计文档只在 git tag 中，不在本分支维护。

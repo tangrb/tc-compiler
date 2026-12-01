@@ -90,3 +90,4 @@ AOT 差分/工具链测试需要
 3. 检查文档内部链接与 `§` 引用。
 4. 用户可见变更更新 [CHANGELOG.md](CHANGELOG.md) / [CHANGELOG.en.md](CHANGELOG.en.md)。
 5. 阶段/分支收尾按 [AGENTS.md](AGENTS.md) 的“收尾工作”清理文档，并通过 `ctest -R docs.cleanup`。
+6. Agent 协作使用 [StepCode 项目资源](.stepcode/README.md) 中的技能与 `/closeout` 提示词；项目规则仍以 [AGENTS.md](AGENTS.md) 为准。

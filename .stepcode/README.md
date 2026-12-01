@@ -1,0 +1,38 @@
+# StepCode 项目资源
+
+本目录存放 TC-Compiler 的 StepCode 项目技能与提示词。项目规则以根目录
+[AGENTS.md](../AGENTS.md) 为准；语言语义、诊断与平台档案以
+[TC 语言及编译器标准 0.0.46](../docs/TC语言及编译器标准-0.0.46.md) 为唯一权威。
+
+## 技能
+
+| 技能 | 触发场景 | 入口 |
+| ---- | -------- | ---- |
+| `tc-architecture` | 定位模块、调用链、诊断或应读文档 | [SKILL.md](skills/tc-architecture/SKILL.md) |
+| `add-compiler-feature` | 新增或修改语言、编译器、运行时或后端能力 | [SKILL.md](skills/add-compiler-feature/SKILL.md) |
+| `run-tests` | 构建、运行测试、排查失败或选择验证入口 | [SKILL.md](skills/run-tests/SKILL.md) |
+| `review-tc-code` | 代码审查、PR 审查或合并前检查 | [SKILL.md](skills/review-tc-code/SKILL.md) |
+
+技能可通过 `/skill:<name>` 显式调用，也会在任务匹配时按需加载。项目级技能与提示词
+只在 StepCode 信任项目后加载；修改本目录或 `AGENTS.md` 后执行 `/reload`。技能只提供
+工作流和路由，当前能力、限制与测试计数应从 [src/README.md](../src/README.md)、
+[src/CONTRACTS.md](../src/CONTRACTS.md) 与 [tests/README.md](../tests/README.md) 获取。
+
+## 提示词
+
+| 提示词 | 用途 | 入口 |
+| ------ | ---- | ---- |
+| `closeout` | 按 `AGENTS.md` 的“收尾工作”同步文档、注释并完成验证 | [closeout.md](prompts/closeout.md) |
+
+提示词通过 `/closeout` 调用；可附加范围或限制，例如 `/closeout 只做文档，不运行全量测试`。
+
+## 权威文档
+
+- 项目工作规则与收尾清单：[AGENTS.md](../AGENTS.md)
+- 语言语义、诊断与平台档案：[TC 语言及编译器标准 0.0.46](../docs/TC语言及编译器标准-0.0.46.md)
+- 目标架构与模块边界：[TC 原生编译器设计说明书 0.0.46](../docs/TC原生编译器设计说明书-0.0.46.md)
+- 当前实现约定：[src/CONTRACTS.md](../src/CONTRACTS.md)
+- 工具链与工程模型：[TC 开发调试工具链 0.0.47](../docs/TC开发调试工具链-0.0.47.md)、
+  [TC 工程模型 0.0.47](../docs/TC工程模型-0.0.47.md)
+- 测试入口与门禁：[tests/README.md](../tests/README.md)、
+  [docs/gates/README.md](../docs/gates/README.md)

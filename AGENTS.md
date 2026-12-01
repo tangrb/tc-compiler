@@ -11,6 +11,23 @@
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 RTOS/中断/并发移交 0.0.48。
 
+## StepCode 项目资源
+
+StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
+[.stepcode/README.md](.stepcode/README.md)。
+
+| 场景 | 资源 |
+| ---- | ---- |
+| 定位模块、调用链、诊断或权威文档 | `/skill:tc-architecture` |
+| 新增语言、编译器、运行时、后端或工具链能力 | `/skill:add-compiler-feature` |
+| 构建、选择测试、排查失败或运行确定性/性能检查 | `/skill:run-tests` |
+| 代码审查、PR 审查或合并前自检 | `/skill:review-tc-code` |
+| 文档、注释与收尾验证 | `/closeout` |
+
+技能只提供工作流与路由，不是事实源。当前能力、实现限制、测试入口与计数必须从
+`README.md`、`src/README.md`、`src/CONTRACTS.md` 与 `tests/README.md` 获取；
+不得在技能中复制后逐渐过期。
+
 ## 当前事实
 
 - 语言及编译器标准：`docs/TC语言及编译器标准-0.0.46.md`（唯一权威）。
@@ -228,4 +245,5 @@ RTOS/中断/并发移交 0.0.48。
 | ABI mutation / 容量 / 软浮点审计 | `tests/tools/abi_mutation_audit.py`；`tests/tools/s9_capacity_report.py`；`tests/tools/s9_softfloat_audit.py`（手动工具，不进入 ctest） |
 | 运行时 golden | `tests/golden/w32/`、`tests/golden/w64/`、`tests/golden/run.py` |
 | 文档地图 | `docs/README.md` |
+| StepCode 技能 / 收尾提示词 | `.stepcode/README.md` |
 | 贡献 / 安全 | `CONTRIBUTING.md` / `SECURITY.md` |

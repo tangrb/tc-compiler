@@ -51,5 +51,6 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 | [CODE_OF_CONDUCT.en.md](../CODE_OF_CONDUCT.en.md) | Code of conduct |
 | [SECURITY.en.md](../SECURITY.en.md) | Security reporting |
 | [AGENTS.md](../AGENTS.md) | Agent guide |
+| [StepCode project resources](../.stepcode/README.md) | On-demand skills and closeout prompt entry point |
 
 Historical implementation and old design documents live only in git tags.
