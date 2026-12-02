@@ -92,6 +92,12 @@ observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
 
+The 0.0.48 runtime modularization design is frozen, but implementation has not
+started: the current tree remains the 0.0.47 implementation, with no runtime
+module split, 4 KiB/GC changes, `D+1` frame table or dual arena yet. M0 and G12
+are pending; see the [development test plan](../docs/TC开发计划-0.0.48.md) and
+[runtime modularization design](../docs/TC运行时模块化设计-0.0.48.md).
+
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, negative release-workflow
 mutations, and source mutation tests for diagnostic ordering, signed overflow,

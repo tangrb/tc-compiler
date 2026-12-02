@@ -2,7 +2,9 @@
 
 Thanks for your interest in TC-Compiler. The current development branch is **`tc-0.0.48`**:
 the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and project model
-are delivered with G0–G11 PASS. Current work follows the
+are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/TC开发计划-0.0.48.md)
+and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen, and the
+fixed fixtures are registered; M0/G12 have not started. Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
@@ -29,10 +31,11 @@ Not accepted:
 ## Documentation first
 
 Language/semantic/diagnostic changes must first update the [TC Language and Compiler Specification 0.0.46](docs/TC语言及编译器标准-0.0.46.md); architecture changes update the [TC Native Compiler Design 0.0.46](docs/TC原生编译器设计说明书-0.0.46.md).
-The delivered 0.0.47 scope follows the two 0.0.47 designs. Changes from 0.0.48 onward follow the
-version order in the [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md)
-and must freeze the corresponding standard and design first. Design acceptance clauses are not
-evidence of current implementation.
+The delivered 0.0.47 scope follows the two 0.0.47 designs. The 0.0.48
+[development test plan](docs/TC开发计划-0.0.48.md) and
+[runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen; later versions
+follow the [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md).
+Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 

@@ -25,6 +25,11 @@ T3 的 journal/RSP/协议/语义测试为 `unit`/`toolchain`/`slow`，`vm.gdb.e2
 [工具链 §7.1](../docs/TC开发调试工具链-0.0.47.md)验收；未注册项不得作为当前套件或
 PASS 证据。
 
+0.0.48 的固定语料已登记在 `fixtures/runtime_size/`，对应
+[开发测试计划](../docs/TC开发计划-0.0.48.md)与
+[运行时模块化设计](../docs/TC运行时模块化设计-0.0.48.md)。新增 CTest 入口尚未注册，
+M0/G12 未执行；这些 fixture 当前不构成 0.0.48 已实现或门禁通过的证据。
+
 `determinism.s1` 默认保持完整验证；`--phase=repeated|harness|order` 可单独运行
 重复执行、哈希种子或顺序扰动阶段，`--shard-index`/`--shard-count` 对源与用例
 确定性分片并输出进度。分片报告使用独立文件名，不能替代完整门禁；

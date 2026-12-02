@@ -8,6 +8,9 @@
   0.0.48 starts with bare-metal size reduction and runtime modularization,
   RTOS/interrupts/concurrency are planned for 0.0.53–0.0.54, and C interoperability
   is planned for 0.0.55.
+- Freeze the [0.0.48 development test plan](docs/TC开发计划-0.0.48.md) and
+  [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md), and register 15 fixed
+  fixtures; 0.0.48 implementation and G12 have not started.
 
 ### Test infrastructure
 

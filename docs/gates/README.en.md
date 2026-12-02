@@ -1,4 +1,4 @@
-# Gate status (0.0.46 / 0.0.47)
+# Gate status (0.0.46–0.0.48)
 
 This directory keeps only the current gate conclusion and reproducible evidence
 entry points. Round-by-round audits, fix logs, historical commits and environment
@@ -18,10 +18,13 @@ snapshots stay in git history rather than branch documentation.
 | G9 | S9 freestanding/bare metal and 32-bit backend | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 multi-target expansion and long-term regression | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
+| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **NOT STARTED** | [Development test plan](../TC开发计划-0.0.48.md) |
 
 ## Current conclusion
 
 - G0–G11 PASS.
+- The 0.0.48 development test plan and runtime modularization design are frozen, and the
+  fixed fixtures are registered; M0/G12 have not started.
 - The current suite registers 108 CTests (54 fast) and 51 closing checks; the CI
   preset runs 107 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.

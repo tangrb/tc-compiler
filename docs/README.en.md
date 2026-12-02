@@ -18,7 +18,7 @@ Chinese: [README.md](README.md).
 | [TC Development Goal Plan 0.0.48–0.0.56](TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
 | [TC Development Test Plan 0.0.48](TC开发计划-0.0.48.md) | Scope, quality goals, test system, stages and G12 gate for 0.0.48 |
 | [TC Runtime Modularization Design 0.0.48](TC运行时模块化设计-0.0.48.md) | Detailed design: modules, private APIs, build/link, arenas and error model |
-| [Gate status](gates/README.en.md) | Current conclusions and evidence entry points |
+| [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
 | [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |
 | [Frozen contracts and implementation conventions](../src/CONTRACTS.md) | Diagnostics, IR, runtime, paths, output, debugging and development-measurement conventions |
@@ -37,7 +37,9 @@ Evidence quick index: RISC-V/`riscv32` platform coverage is in the S10 suites;
 source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 `vm.gdb.protocol`. Full entry points and reproduction commands live in the tests README.
 
-- Toolchain 0.0.47 keeps language/contract 0.0.46/1; G0–G11 PASS.
+- Delivered toolchain 0.0.47 keeps language/contract 0.0.46/1; G0–G11 PASS.
+- The 0.0.48 development test plan and runtime modularization design are frozen, and the
+  fixed fixtures are registered; M0/G12 have not started.
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - The 0.0.48–0.0.56 development sequence is defined in
@@ -52,7 +54,7 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 | Document | Purpose |
 | -------- | ------- |
 | [README.en.md](../README.en.md) | Project entry, build and current status |
-| [CHANGELOG.en.md](../CHANGELOG.en.md) | 0.0.46 implementation and current 0.0.47 delivery status |
+| [CHANGELOG.en.md](../CHANGELOG.en.md) | Current delivery status and unreleased planning |
 | [CONTRIBUTING.en.md](../CONTRIBUTING.en.md) | Contribution workflow |
 | [CODE_OF_CONDUCT.en.md](../CODE_OF_CONDUCT.en.md) | Code of conduct |
 | [SECURITY.en.md](../SECURITY.en.md) | Security reporting |

@@ -16,7 +16,7 @@ English: [README.en.md](README.en.md)。
 | [TC 开发目标规划-0.0.48-0.0.56.md](TC开发目标规划-0.0.48-0.0.56.md) | 后续版本目标、里程碑、依赖、风险与验收门槛 |
 | [TC 开发计划-0.0.48.md](TC开发计划-0.0.48.md) | 0.0.48 开发测试计划：范围、质量目标、测试体系、阶段与 G12 门禁 |
 | [TC 运行时模块化设计-0.0.48.md](TC运行时模块化设计-0.0.48.md) | 0.0.48 详细设计：模块、私有 API、构建/链接、arena 与错误模型 |
-| [门禁状态](gates/README.md) | 已完成门禁的当前结论与证据入口 |
+| [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |
 | [ABI 规则矩阵](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 参考版本、双向 C/TC 互操作、规则覆盖与明确范围限制 |
 | [实现模块边界](../src/README.md) | 源码目录、模块所有权与目标无关/目标相关边界 |
 | [冻结契约与实现约定](../src/CONTRACTS.md) | 诊断、IR、运行时、路径、输出、调试与开发度量约定 |
@@ -32,7 +32,8 @@ English: [README.en.md](README.en.md)。
 证据速查：RISC-V/`riscv32` 平台见 S10 套件；源级调试见 `t2.debug`、`t2.gdb`；
 VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 tests README。
 
-- 工具链版本为 0.0.47，语言与契约版本保持 0.0.46/1；G0–G11 全部通过。
+- 已交付工具链版本为 0.0.47，语言与契约版本保持 0.0.46/1；G0–G11 全部通过。
+- 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0/G12 未开始。
 - 宿主实现使用严格 C11 与 POSIX 2008；实现约定见
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
 - 0.0.48–0.0.56 开发顺序见 [TC 开发目标规划](TC开发目标规划-0.0.48-0.0.56.md)；
@@ -45,7 +46,7 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
 | 文档 | 用途 |
 | ---- | ---- |
 | [README.md](../README.md)（[English](../README.en.md)） | 项目入口、构建与当前状态 |
-| [CHANGELOG.md](../CHANGELOG.md)（[English](../CHANGELOG.en.md)） | 0.0.46 实现与 0.0.47 当前交付状态 |
+| [CHANGELOG.md](../CHANGELOG.md)（[English](../CHANGELOG.en.md)） | 当前交付状态与未发布规划 |
 | [CONTRIBUTING.md](../CONTRIBUTING.md)（[English](../CONTRIBUTING.en.md)） | 贡献流程 |
 | [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md)（[English](../CODE_OF_CONDUCT.en.md)） | 行为准则 |
 | [SECURITY.md](../SECURITY.md)（[English](../SECURITY.en.md)） | 安全问题报告 |

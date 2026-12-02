@@ -34,5 +34,8 @@
 - 当前实现约定：[src/CONTRACTS.md](../src/CONTRACTS.md)
 - 工具链与工程模型：[TC 开发调试工具链 0.0.47](../docs/TC开发调试工具链-0.0.47.md)、
   [TC 工程模型 0.0.47](../docs/TC工程模型-0.0.47.md)
+- 0.0.48 开发测试计划与运行时模块化设计：
+  [TC 开发计划 0.0.48](../docs/TC开发计划-0.0.48.md)、
+  [TC 运行时模块化设计 0.0.48](../docs/TC运行时模块化设计-0.0.48.md)
 - 测试入口与门禁：[tests/README.md](../tests/README.md)、
   [docs/gates/README.md](../docs/gates/README.md)

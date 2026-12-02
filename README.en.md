@@ -13,14 +13,15 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.47` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain |
 | Gates | G0–G11 PASS |
-| Current plan | `tc-0.0.48` starts with bare-metal size reduction and runtime modularization |
+| Current stage | `tc-0.0.48` documentation is frozen; M0 has not started |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
 acceptance gates for 0.0.48–0.0.56 are defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). The
 0.0.48 work is split into a [development test plan](docs/TC开发计划-0.0.48.md) and a
-[runtime modularization design](docs/TC运行时模块化设计-0.0.48.md).
+[runtime modularization design](docs/TC运行时模块化设计-0.0.48.md). Both documents are
+frozen and the fixed fixtures are registered; 0.0.48 implementation and G12 have not started.
 
 ## Quick start
 

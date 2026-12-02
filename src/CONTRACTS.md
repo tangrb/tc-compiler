@@ -884,6 +884,7 @@ Current implementation status:
 | AArch64/ARM32/RISC-V lowering, ABI and frame layout | implemented (W=64 and W=32) |
 | checked build (VM, AArch64, ARM32 and RISC-V) | implemented |
 | freestanding/bare-metal platform instances, 32-bit backends | implemented |
+| 0.0.48 runtime modularization, 4 KiB/GC, `D+1` frame table and dual arena | not implemented; design frozen, M0/G12 pending |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

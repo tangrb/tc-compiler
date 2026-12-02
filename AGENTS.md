@@ -11,6 +11,8 @@
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 后续 0.0.48–0.0.56 开发顺序见 `docs/TC开发目标规划-0.0.48-0.0.56.md`；
 RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
+0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 与 G12 尚未开始，
+当前已交付工具链仍为 0.0.47。
 
 ## StepCode 项目资源
 
@@ -85,7 +87,11 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
-- 版本：工具链为 0.0.47，语言与契约仍为 0.0.46/1；工具链版本不参与语言契约检查。
+- 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
+  已登记 15 个固定 fixture；运行时模块拆分、4 KiB/GC、`D+1` 与双 arena 尚未实现，
+  M0/G12 未执行。
+- 版本：已交付工具链为 0.0.47，0.0.48 为当前目标版本；语言与契约仍为 0.0.46/1，
+  工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
@@ -130,7 +136,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
    其中 `adversarial.mutation` 为 slow，其余 5 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
-6. **提交信息**：`docs(0.0.47): ...` 或 `chore(0.0.47): ...`。
+6. **提交信息**：`docs(0.0.48): ...` 或 `chore(0.0.48): ...`。
 7. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
 8. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
@@ -198,7 +204,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `tests/golden/validate.py`、
    `tests/golden/run.py .tmp/build/src/driver/tc-vm`、`tests/traceability/coverage.py --check`
    与 `tests/tools/docs_cleanup_check.py` 均通过。
-7. **提交与洁净**：以 `docs(0.0.47): ...` 提交清理结果；确认 `git status` 干净，
+7. **提交与洁净**：以 `docs(0.0.48): ...` 提交清理结果；确认 `git status` 干净，
    `build/`、`.tmp/` 与生成物未入库。
 
 `docs.cleanup`（`tests/tools/docs_cleanup_check.py`）是上述清理的固定门禁：
@@ -214,6 +220,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.47 工具链范围 / 契约 / 里程碑 | `docs/TC开发调试工具链-0.0.47.md` |
 | 0.0.47 工程模型 / tc / 测试布局 | `docs/TC工程模型-0.0.47.md` |
 | 0.0.48–0.0.56 开发目标 / 里程碑 / 验收 | `docs/TC开发目标规划-0.0.48-0.0.56.md` |
+| 0.0.48 开发测试计划 / G12 门禁 | `docs/TC开发计划-0.0.48.md` |
+| 0.0.48 运行时模块化详细设计 | `docs/TC运行时模块化设计-0.0.48.md` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_driver.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |
