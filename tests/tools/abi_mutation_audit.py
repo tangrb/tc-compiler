@@ -27,11 +27,15 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CLANG = shutil.which("clang")
-LLD = shutil.which("ld.lld")
-QEMU_A64 = shutil.which("qemu-system-aarch64")
-QEMU_ARM = shutil.which("qemu-system-arm")
-QEMU_RISCV32 = shutil.which("qemu-system-riscv32")
+sys.path.insert(0, str(ROOT / "tests"))
+import toolchain  # noqa: E402
+
+toolchain.install()
+CLANG = toolchain.which("clang")
+LLD = toolchain.which("ld.lld")
+QEMU_A64 = toolchain.which("qemu-system-aarch64")
+QEMU_ARM = toolchain.which("qemu-system-arm")
+QEMU_RISCV32 = toolchain.which("qemu-system-riscv32")
 
 MUTANTS = [
     {

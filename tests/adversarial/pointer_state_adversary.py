@@ -59,6 +59,54 @@ CASES = [
       "var q: ptr<int32> = addr int32, p.x\nunsafe then\n"
       "_ = store int32, q, 2\nend\nend\n"},
      "TC_RE_WRITE_PROTECTED", b""),
+    ("null_load", "#program\nvar p: ptr<int32> = copy ptr<int32>, nullptr\n"
+     "unsafe then\nvar v: int32 = load int32, p\n_ = writeln int32, v\nend\n",
+     {}, "TC_RE_NULL_POINTER", b""),
+    ("null_ptradd_zero", "#program\nvar p: ptr<int32> = copy ptr<int32>, nullptr\n"
+     "var n: usize = copy usize, 0\nunsafe then\n"
+     "var q: ptr<int32> = ptradd int32, p, n\nend\n",
+     {}, "TC_RE_NULL_POINTER", b""),
+    ("null_ptrsub_zero", "#program\nvar p: ptr<int32> = copy ptr<int32>, nullptr\n"
+     "var n: usize = copy usize, 0\nunsafe then\n"
+     "var q: ptr<int32> = ptrsub int32, p, n\nend\n",
+     {}, "TC_RE_NULL_POINTER", b""),
+    ("one_past_store", "#program\nvar a: int32 = copy int32, 7\n"
+     "var p: ptr<int32> = addr int32, a\nunsafe then\n"
+     "var q: ptr<int32> = ptradd int32, p, 1\n_ = store int32, q, 9\nend\n",
+     {}, "TC_RE_ADDR_UNAVAILABLE", b""),
+    ("one_past_ptradd_zero_allowed", "#program\nvar a: int32 = copy int32, 7\n"
+     "var p: ptr<int32> = addr int32, a\nunsafe then\n"
+     "var q: ptr<int32> = ptradd int32, p, 1\n"
+     "var r: ptr<int32> = ptradd int32, q, 0\n"
+     "var same: bool = ptreq int32, q, r\n_ = writeln bool, same\nend\n",
+     {}, None, b"true\n"),
+
+    ("ptrsub_before_object", "#program\nvar a: int32 = copy int32, 7\n"
+     "var p: ptr<int32> = addr int32, a\nunsafe then\n"
+     "var q: ptr<int32> = ptrsub int32, p, 1\nend\n",
+     {}, "TC_RE_ADDR_UNAVAILABLE", b""),
+
+    ("struct_pointer_span_fields_allowed", "#program\nstruct S then\n"
+     "var a: int32\nvar b: int32\nend\nvar s: S = make S, 1, 2\n"
+     "var ps: ptr<S> = addr S, s\nunsafe then\n"
+     "var p: ptr<int64> = bitcast ptr<int64>, ps\nvar v: int64 = load int64, p\n"
+     "_ = writeln int64, v\nend\n", {}, None, b"8589934593\n"),
+    ("memmove_one_past_zero", "#program\nvar a: int32 = copy int32, 1\n"
+     "var p: ptr<int32> = addr int32, a\nvar n: usize = copy usize, 0\nunsafe then\n"
+     "var q: ptr<int32> = ptradd int32, p, 1\n_ = memmove int32, q, p, n\nend\n",
+     {}, "TC_RE_ADDR_UNAVAILABLE", b""),
+    ("dangling_ptradd_zero", "#program\nimport lib\n"
+     "var p: ptr<int32> = call lib.leak\nvar n: usize = copy usize, 0\nunsafe then\n"
+     "var q: ptr<int32> = ptradd int32, p, n\nend\n",
+     {"lib.tc": "#lib\npublic func leak() ptr<int32> then\n"
+      "var x: int32 = copy int32, 5\nvar p: ptr<int32> = addr int32, x\n"
+      "_ = return p\nend\n"}, "TC_RE_ADDR_UNAVAILABLE", b""),
+    ("dangling_compare_allowed", "#program\nimport lib\n"
+     "var p: ptr<int32> = call lib.leak\nvar same: bool = ptreq int32, p, p\n"
+     "_ = writeln bool, same\n",
+     {"lib.tc": "#lib\npublic func leak() ptr<int32> then\n"
+      "var x: int32 = copy int32, 5\nvar p: ptr<int32> = addr int32, x\n"
+      "_ = return p\nend\n"}, None, b"true\n"),
 ]
 
 

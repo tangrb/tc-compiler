@@ -6,6 +6,24 @@ reporting.  Standard library only.  The harness never invokes a compiler and
 never uses the network; an adapter supplied by the caller provides compiler,
 VM, tool or generator behaviour.
 
+## Quick start
+
+```sh
+# Harness self-test
+python3 tests/harness/selftest.py
+
+# Full conformance gate with the CMake-configured adapter
+ctest --test-dir .tmp/build -R '^harness\.conformance$' --output-on-failure
+
+# Direct runner with a machine-readable report
+python3 tests/harness/runner.py tests/conformance \
+  --adapter .tmp/build/tc_adapter.py \
+  --json-out .tmp/build/harness-report.json
+```
+
+The harness is standard-library-only, deterministic and offline. It never invokes a
+compiler itself; the caller supplies an adapter.
+
 ## Files
 
 | File | Purpose |
@@ -16,12 +34,6 @@ VM, tool or generator behaviour.
 | `deciders.py` | compile / run / diff / unit / platform / tool / property |
 | `runner.py` | Discovery, fork worker, timeout, environment, CLI |
 | `selftest.py` | 54 named fake scenarios for all 7 deciders, schema, timeout/crash, normal-exit descendant cleanup, IMPORT-stage, empty-suite and missing-path failure closure |
-
-Run the selftest with:
-
-```sh
-python3 tests/harness/selftest.py
-```
 
 ## CLI
 
@@ -340,30 +352,6 @@ Signalling not implemented is explicit: raise `NotImplementedError`, or return
 selected case `not_implemented`.  Other exceptions and malformed results are
 failures.
 
-## Interface decisions for the CTest integration
-
-- The harness rejects an empty selected suite (exit 2) and missing source/include/link paths before running an adapter; selftests cover all three path kinds.
-- IMPORT codes (`TC_CE_IMPORT_*`) only accept `stage: IMPORT`; `SEM` is rejected.
-- `harness.selftest` is the harness self-test entry.  The current
-  `harness.conformance` gate is registered by
-  `tests/CMakeLists.txt`, which configures
-  `.tmp/build/tc_adapter.py` from `tests/adapters/tc_adapter.py.in` with the tool
-  paths of that build tree, and the gate invokes `runner.py` with no
-  `--allow-not-implemented`.
-- Conformance gates invoke `runner.py` with an adapter and no
-  `--allow-not-implemented`.  Use `--json-out` for machine-readable evidence.
-- Diagnostic `primary.file` and `related[].file` strings are compared exactly.
-  The adapter should report the source names written in the case metadata
-  (for example `main.tc`), not absolute host paths.
-- Adapter callables use `(case, action)`; object/mapping adapters use one
-  argument per method.  A combined diff action is `diff(case)` returning
-  `{"vm": ..., "aot": ...}`.
-- Work directories are created below `TMPDIR` and deleted after each case.
-  CTest sets `TMPDIR` to the project-local `.tmp/`; direct runs should do the same.
-  Artifact paths are relative to that work directory.
-- The JSON report is sorted by case id and contains no timestamps, so repeated
-  runs can be compared byte-for-byte when adapter output is deterministic.
-
 ## Decider summary
 
 | Kind | Pass condition |
@@ -439,6 +427,30 @@ set_tests_properties(
 The runner prints `SUMMARY pass=... fail=... not_implemented=... total=...`;
 CTest treats the nonzero exit as the gate failure.  The JSON report contains the
 same per-case records and summary, sorted by id, with no timestamps.
+
+## Interface decisions for the CTest integration
+
+- The harness rejects an empty selected suite (exit 2) and missing source/include/link paths before running an adapter; selftests cover all three path kinds.
+- IMPORT codes (`TC_CE_IMPORT_*`) only accept `stage: IMPORT`; `SEM` is rejected.
+- `harness.selftest` is the harness self-test entry.  The current
+  `harness.conformance` gate is registered by
+  `tests/CMakeLists.txt`, which configures
+  `.tmp/build/tc_adapter.py` from `tests/adapters/tc_adapter.py.in` with the tool
+  paths of that build tree, and the gate invokes `runner.py` with no
+  `--allow-not-implemented`.
+- Conformance gates invoke `runner.py` with an adapter and no
+  `--allow-not-implemented`.  Use `--json-out` for machine-readable evidence.
+- Diagnostic `primary.file` and `related[].file` strings are compared exactly.
+  The adapter should report the source names written in the case metadata
+  (for example `main.tc`), not absolute host paths.
+- Adapter callables use `(case, action)`; object/mapping adapters use one
+  argument per method.  A combined diff action is `diff(case)` returning
+  `{"vm": ..., "aot": ...}`.
+- Work directories are created below `TMPDIR` and deleted after each case.
+  CTest sets `TMPDIR` to the project-local `.tmp/`; direct runs should do the same.
+  Artifact paths are relative to that work directory.
+- The JSON report is sorted by case id and contains no timestamps, so repeated
+  runs can be compared byte-for-byte when adapter output is deterministic.
 
 ## Source references
 

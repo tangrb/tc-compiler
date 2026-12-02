@@ -28,10 +28,11 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 
 from diff import arm32_engine as engine  # noqa: E402
+import toolchain  # noqa: E402
 
 CASE_ID = "TC-ABI-S9-0010"
 PROFILE = "arm32-baremetal"
-CLANG = shutil.which("clang")
+CLANG = toolchain.which("clang")
 CPREFIX = r"""#include <stdint.h>
 #include <stdbool.h>
 extern int tc_rt_write_scalar(uint32_t tag, uint32_t newline, uint64_t bits);

@@ -10,10 +10,20 @@
   is planned for 0.0.55.
 - Freeze the [0.0.48 development test plan](docs/TC开发计划-0.0.48.md) and
   [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md), and register 15 fixed
-  fixtures; 0.0.48 implementation and G12 have not started.
+  fixtures. M0 four-profile B0, fixture validation and dual-arena prototype measurements
+  pass; M1–M5/G12 have not started.
 
 ### Test infrastructure
 
+- Add 0.0.48 M0 fixed-fixture baselines, independent ELF/section/BSS and archive-closure
+  inspection, and a dual-allocator geometric-growth arena prototype; time and RSS remain
+  non-threshold observations.
+- Expand adversarial coverage with M0 tool failure closure, input-token, pointer-state,
+  filesystem-identity and release-workflow cases, and increase source mutants to nine.
+  Fix ELF32 program-header parsing and arena injector-anchor failure closure.
+- Unify the test toolchain environment with a configure-time build-tree manifest shared
+  by CTest and direct scripts, plus `tests/run.py --exec` and `tests/closeout.py`; this
+  removes intermittent failures caused by manually prefixing PATH.
 - Speed up normal-exit harness cleanup by skipping full process-tree quiescing when
   no live descendants remain, while preserving timeout/crash/descendant cleanup;
   add slow-host timeout headroom for `determinism.s1`.
@@ -87,6 +97,6 @@
 
 ### Verification scope
 
-- The CI full-suite selection runs 107 tests. Local wrap-up registers and runs 108 CTests,
-  including 54 fast tests, with 51 closing checks.
+- The CI full-suite selection excludes the resource-heavy `conformance.s10_long_branch`;
+  local wrap-up runs the complete registered CTest suite and 51 closing checks.
 - `vm.gdb.protocol` currently has 451 checks.

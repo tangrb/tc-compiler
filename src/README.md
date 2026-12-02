@@ -35,6 +35,15 @@ implementation-limit/scale/far-branch regressions, ELF/symbol audits and 32/64
 profile isolation are tested.  Frozen contract
 ownership is indexed in [CONTRACTS.md](CONTRACTS.md).
 
+## Reading guide
+
+- Current implementation status and test counts are summarized near the end of this file.
+- The directory tree below describes module ownership and target boundaries.
+- Frozen contracts and private implementation conventions live in
+  [CONTRACTS.md](CONTRACTS.md).
+- Test entry points, labels and reproduction commands live in
+  [tests/README.md](../tests/README.md).
+
 The 0.0.47 toolchain implements split language/toolchain versions, three private
 entry points, one implementation-error exit mapping, project initialization,
 compiler path consumption and the project test runner. `tc --init-project`
@@ -81,22 +90,29 @@ CTest labels, the unified `tests/run.py` entry point and the authenticated
 identity-checked cleanup and workspace lifetime; `driver/aot_driver.c` keeps tool
 execution and artifact publication. The S1 determinism runner supports phase
 selection, deterministic sharding and progress output, with
-`determinism.s1_runner` covering that interface. `tests/tools/performance_baseline.py`
+`determinism.s1_runner` covering that interface. CMake also writes a build-tree
+`tc-toolchain.json`; `tests/toolchain.py` shares the selected tools between CTest
+and direct scripts, `tests/run.py --exec` runs ad-hoc commands in that environment,
+and `tests/closeout.py` runs the closing checklist. `tests/tools/performance_baseline.py`
 records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 108
-registered CTests (54 fast) and 51 closing checks; G0–G11 PASS. Compiler and
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 112
+registered CTests (56 fast) and 51 closing checks; G0–G11 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
 
-The 0.0.48 runtime modularization design is frozen, but implementation has not
-started: the current tree remains the 0.0.47 implementation, with no runtime
-module split, 4 KiB/GC changes, `D+1` frame table or dual arena yet. M0 and G12
-are pending; see the [development test plan](../docs/TC开发计划-0.0.48.md) and
+The 0.0.48 runtime modularization design is frozen. M0 baseline collection,
+fixed-fixture validation and arena prototype measurements pass; the current tree
+still uses the 0.0.47 product runtime, with no runtime module split, 4 KiB/GC
+changes, `D+1` frame table or dual arena yet. M1–M5 and G12 are pending; see the
+[development test plan](../docs/TC开发计划-0.0.48.md) and
 [runtime modularization design](../docs/TC运行时模块化设计-0.0.48.md).
+`tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and
+archive-closure inspection, while `tests/tools/arena_capacity_check.py` builds the
+host-only dual-allocator prototype under `.tmp/`.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, negative release-workflow

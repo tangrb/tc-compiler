@@ -125,15 +125,43 @@ contract check.
   stdout, normal TC exit records and artifact sizes are checked; elapsed time and
   child-process RSS high-water marks are not pass/fail thresholds. Reports must
   state the RSS unit/scope and must not be used as a language contract.
+- `performance_baseline.py --fixtures` delegates to
+  `tests/tools/runtime_size_baseline.py` for the fixed 0.0.48 corpus. It runs the
+  15 cases on all four profiles by default, checks static/VM expectations, emits
+  asm/obj/elf/flat, and proves repeated ELF bytes are identical. Optional native
+  execution requires one explicit profile and its QEMU executable.
+- `runtime_size_baseline.py` independently decodes little-endian ELF32/ELF64
+  headers, sections and `PT_LOAD` entries, recording artifact/section SHA-256,
+  sizes and alignment. Archive dependency closure starts from object undefined
+  symbols and follows the transitive archive-member graph through `llvm-nm`; it
+  is not a substitute for the actual linker map. Schema 1 reports use
+  `kind: "B0"` and are generated beneath `.tmp/`; they are baselines, not final
+  size or dependency gates.
+- `tests/tools/arena_capacity_check.py` builds a host-only probe under `.tmp/`
+  with separate integer and floating-point allocators. It instruments a generated
+  copy of `frontend/num.c`, measures 16 KiB tokens, mixed reads and
+  restart/replay on all four profiles, and compares current exact growth with the
+  geometric-growth prototype. Product runtime sources are not modified. Only the
+  geometric prototype must fit the frozen 64 KiB integer and 384 KiB floating
+  capacities; time and RSS remain observational.
 - `driver/aot_workspace.c` is the sole owner of AOT temporary workspace and
   temporary-file lifecycle. It does not publish artifacts; `aot_driver.c` retains
   tool execution, output reservation and publication policy.
+- CMake writes a build-tree `tc-toolchain.json` from the selected clang, LLVM
+  tools, linker, QEMU and debugger paths. `tests/toolchain.py` is the shared
+  resolver for CTest and direct scripts; it prepends those directories to PATH
+  without embedding build-machine paths in release artifacts. `tests/run.py --exec`
+  runs arbitrary commands in that environment, and `tests/closeout.py` runs the
+  closing checklist through it. `tc-aot` itself continues to resolve tools from
+  PATH so relocated release bundles remain relocatable.
 - `tests/adversarial/` contains independent, fail-closed checks. Arithmetic,
-  diagnostic and pointer expectations use Python models or explicit standard
-  tables rather than VM/AOT agreement. Source mutation runs in a private `.tmp/`
-  copy and must kill every registered mutant. Release-workflow mutations must be
-  rejected by the release audit. Timing and RSS remain observational unless a
-  documented implementation limit is the subject of the test.
+  input, diagnostic and pointer expectations use Python models or explicit
+  standard tables rather than VM/AOT agreement. M0 tool adversaries construct
+  malformed ELF/fixture/archive inputs and require clean rejection. Source
+  mutation runs in a private `.tmp/` copy and must kill every registered mutant.
+  Release-workflow mutations must be rejected by the release audit. Timing and
+  RSS remain observational unless a documented implementation limit is the
+  subject of the test.
 
 ### Project model conventions (implemented)
 
@@ -884,7 +912,9 @@ Current implementation status:
 | AArch64/ARM32/RISC-V lowering, ABI and frame layout | implemented (W=64 and W=32) |
 | checked build (VM, AArch64, ARM32 and RISC-V) | implemented |
 | freestanding/bare-metal platform instances, 32-bit backends | implemented |
-| 0.0.48 runtime modularization, 4 KiB/GC, `D+1` frame table and dual arena | not implemented; design frozen, M0/G12 pending |
+| 0.0.48 M0 baseline tooling and arena prototype | implemented as host-side test tooling |
+| build-tree test toolchain manifest and closeout runner | implemented as test infrastructure |
+| 0.0.48 runtime modularization, 4 KiB/GC, `D+1` frame table and dual arena | not implemented; M1–M5/G12 pending |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

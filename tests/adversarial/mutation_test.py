@@ -19,6 +19,10 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 TMP_ROOT = ROOT / ".tmp"
+sys.path.insert(0, str(ROOT / "tests"))
+import toolchain  # noqa: E402
+
+toolchain.install()
 
 MUTANTS = [
     {
@@ -67,6 +71,44 @@ MUTANTS = [
         "target": None,
         "test": [sys.executable, "tests/tools/s10_release_audit.py", "--selftest"],
     },
+    {
+        "name": "null-pointer-classification",
+        "file": "src/vm/memory.c",
+        "old": "    if (ptr == 0) {\n"
+               "        return tc_vm_trap(vm, NULL, TC_EK_NULL_POINTER);\n"
+               "    }\n",
+        "new": "    if (0) {\n"
+               "        return tc_vm_trap(vm, NULL, TC_EK_NULL_POINTER);\n"
+               "    }\n",
+        "target": "tc-vm",
+        "test": [sys.executable, str(ROOT / "tests/adversarial/pointer_state_adversary.py"),
+                 "{build}/src/driver/tc-vm"],
+    },
+    {
+        "name": "input-token-limit",
+        "file": "src/runtime/input.c",
+        "old": "#define TC_INPUT_MAX_TOKEN_BYTES 16384u",
+        "new": "#define TC_INPUT_MAX_TOKEN_BYTES 16385u",
+        "target": "tc-vm",
+        "test": [sys.executable, str(ROOT / "tests/adversarial/semantics_oracle.py"),
+                 "{build}/src/driver/tc-vm"],
+    },
+    {
+        "name": "elf32-program-offset",
+        "file": "tests/tools/runtime_size_baseline.py",
+        "old": "                p_type, p_offset, _, _, p_filesz, _, _, p_align = fields",
+        "new": "                p_type, _, p_offset, _, p_filesz, _, _, p_align = fields",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/runtime_size_adversary.py"],
+    },
+    {
+        "name": "arena-injector-anchor",
+        "file": "tests/tools/arena_capacity_check.py",
+        "old": "    if anchor not in source:",
+        "new": "    if False:",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/runtime_size_adversary.py"],
+    },
 ]
 
 
@@ -96,9 +138,9 @@ def main() -> int:
         )
         build = repo / ".tmp" / "build"
         cmake = shutil.which("cmake")
-        clang = shutil.which("clang")
-        if cmake is None or clang is None:
-            print("mutation test: cmake and clang are required", file=sys.stderr)
+        clang = toolchain.which("clang")
+        if cmake is None:
+            print("mutation test: cmake is required", file=sys.stderr)
             return 1
         configure = run([cmake, "-S", str(repo), "-B", str(build),
                          f"-DCMAKE_C_COMPILER={clang}",

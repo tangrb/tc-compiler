@@ -36,6 +36,9 @@ S6_RUN = ROOT / "tests" / "conformance" / "runtime" / "run"
 
 sys.path.insert(0, str(ROOT / "tests"))
 from harness import yaml_subset  # noqa: E402
+import toolchain  # noqa: E402
+
+toolchain.install()
 
 
 class CaseError(RuntimeError):
@@ -80,10 +83,10 @@ def _tool(name: str, env: str) -> str:
     local = ROOT / ".tmp" / "build" / "src" / "driver" / name
     if local.is_file() and os.access(local, os.X_OK):
         return str(local)
-    found = shutil.which(name)
-    if not found:
-        raise CaseError(f"required tool '{name}' not found (set {env})")
-    return found
+    try:
+        return toolchain.which(name)
+    except toolchain.ToolchainError as exc:
+        raise CaseError(str(exc)) from exc
 
 
 def tc_vm_path() -> str:

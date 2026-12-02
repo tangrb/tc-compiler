@@ -150,13 +150,17 @@ add_test(NAME adversarial.filesystem
 add_test(NAME adversarial.release_workflow
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/release_workflow_adversary.py)
+add_test(NAME adversarial.runtime_size
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/runtime_size_adversary.py)
 add_test(NAME adversarial.mutation
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/mutation_test.py
                  --jobs 4)
 set_tests_properties(adversarial.semantics_oracle adversarial.diagnostics
                      adversarial.pointer_state adversarial.filesystem
-                     adversarial.release_workflow PROPERTIES TIMEOUT 180)
+                     adversarial.release_workflow adversarial.runtime_size
+                     PROPERTIES TIMEOUT 180)
 set_tests_properties(adversarial.mutation PROPERTIES TIMEOUT 1800)
 add_test(NAME project.manifest
          COMMAND ${Python3_EXECUTABLE}
@@ -187,6 +191,22 @@ add_test(NAME toolchain.g11_evidence
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/g11_evidence.py
                  --selftest)
+add_test(NAME toolchain.runtime_size_fixtures
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/runtime_size_baseline.py
+                 --check-fixtures
+                 --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size)
+add_test(NAME toolchain.arena_prototype
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/arena_capacity_check.py
+                 --cc ${CMAKE_C_COMPILER}
+                 --core $<TARGET_FILE:tc_core>
+                 --source-root ${PROJECT_SOURCE_DIR}
+                 --probe ${CMAKE_CURRENT_SOURCE_DIR}/tools/arena_capacity_probe.c
+                 --work-dir ${PROJECT_SOURCE_DIR}/.tmp/arena-prototype
+                 --output ${CMAKE_BINARY_DIR}/arena-prototype.json)
+set_tests_properties(toolchain.runtime_size_fixtures toolchain.arena_prototype
+                     PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
 add_test(NAME contract.dump_codes COMMAND tc_dump_codes)
 add_test(NAME conformance.s2s3_cases
          COMMAND ${Python3_EXECUTABLE}
@@ -300,17 +320,71 @@ find_program(TC_LLD NAMES ld.lld HINTS /opt/homebrew/opt/llvm/bin
              /usr/local/opt/llvm/bin /opt/homebrew/bin)
 find_program(TC_LLVM_DWARFDUMP NAMES llvm-dwarfdump
              HINTS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
+find_program(TC_LLVM_NM NAMES llvm-nm
+             HINTS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
 find_program(TC_GDB NAMES gdb-multiarch gdb)
 option(TC_ENABLE_AOT_TESTS "Register S7 AArch64/qemu conformance tests" ON)
 if(TC_ENABLE_AOT_TESTS AND
    (NOT TC_QEMU_SYSTEM_AARCH64 OR NOT TC_QEMU_SYSTEM_ARM OR
     NOT TC_QEMU_SYSTEM_RISCV32 OR NOT TC_LLD OR NOT TC_LLVM_DWARFDUMP OR
-    NOT TC_GDB))
+    NOT TC_LLVM_NM OR NOT TC_GDB))
     message(FATAL_ERROR
         "S7/S9/S10 and T2/T3 AOT tests need qemu-system-aarch64, "
-        "qemu-system-arm, qemu-system-riscv32, ld.lld, llvm-dwarfdump "
-        "and gdb; install them or configure with -DTC_ENABLE_AOT_TESTS=OFF")
+        "qemu-system-arm, qemu-system-riscv32, ld.lld, llvm-dwarfdump, "
+        "llvm-nm and gdb; install them or configure with -DTC_ENABLE_AOT_TESTS=OFF")
 endif()
+
+set(TC_TOOLCHAIN_MANIFEST "${CMAKE_BINARY_DIR}/tc-toolchain.json")
+set(TC_TOOLCHAIN_ENTRIES)
+if(TC_TARGET_CLANG)
+    list(APPEND TC_TOOLCHAIN_ENTRIES "clang=${TC_TARGET_CLANG}")
+endif()
+if(TC_LLVM_ARCHIVER)
+    list(APPEND TC_TOOLCHAIN_ENTRIES "llvm-ar=${TC_LLVM_ARCHIVER}")
+endif()
+if(TC_LLVM_NM)
+    list(APPEND TC_TOOLCHAIN_ENTRIES "llvm-nm=${TC_LLVM_NM}")
+endif()
+if(TC_LLD)
+    list(APPEND TC_TOOLCHAIN_ENTRIES "ld.lld=${TC_LLD}")
+endif()
+if(TC_LLVM_DWARFDUMP)
+    list(APPEND TC_TOOLCHAIN_ENTRIES "llvm-dwarfdump=${TC_LLVM_DWARFDUMP}")
+endif()
+if(TC_QEMU_SYSTEM_AARCH64)
+    list(APPEND TC_TOOLCHAIN_ENTRIES
+         "qemu-system-aarch64=${TC_QEMU_SYSTEM_AARCH64}")
+endif()
+if(TC_QEMU_SYSTEM_ARM)
+    list(APPEND TC_TOOLCHAIN_ENTRIES
+         "qemu-system-arm=${TC_QEMU_SYSTEM_ARM}")
+endif()
+if(TC_QEMU_SYSTEM_RISCV32)
+    list(APPEND TC_TOOLCHAIN_ENTRIES
+         "qemu-system-riscv32=${TC_QEMU_SYSTEM_RISCV32}")
+endif()
+if(TC_GDB)
+    list(APPEND TC_TOOLCHAIN_ENTRIES "gdb=${TC_GDB}")
+endif()
+execute_process(
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/write_toolchain_manifest.py
+            --output ${TC_TOOLCHAIN_MANIFEST} --print-path
+            ${TC_TOOLCHAIN_ENTRIES}
+    RESULT_VARIABLE TC_TOOLCHAIN_RESULT
+    OUTPUT_VARIABLE TC_TEST_PATH
+    ERROR_VARIABLE TC_TOOLCHAIN_ERROR
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT TC_TOOLCHAIN_RESULT EQUAL 0)
+    message(FATAL_ERROR
+        "cannot write test toolchain manifest: ${TC_TOOLCHAIN_ERROR}")
+endif()
+if(TC_TEST_PATH STREQUAL "")
+    set(TC_TEST_PATH "$ENV{PATH}")
+else()
+    string(APPEND TC_TEST_PATH ":$ENV{PATH}")
+endif()
+
 if(TC_ENABLE_AOT_TESTS)
     add_test(NAME toolchain.debug_elf
              COMMAND ${Python3_EXECUTABLE}
@@ -334,6 +408,18 @@ if(TC_ENABLE_AOT_TESTS)
                      --iterations 10 100 --repeat 2
                      --qemu ${TC_QEMU_SYSTEM_AARCH64})
     set_tests_properties(toolchain.performance_baseline PROPERTIES TIMEOUT 180)
+    add_test(NAME toolchain.size_baseline
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/performance_baseline.py
+                     --tc-vm $<TARGET_FILE:tc-vm>
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size
+                     --output ${CMAKE_BINARY_DIR}/runtime-size-b0.json
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-size-baseline
+                     --repeat 2
+                     --llvm-nm ${TC_LLVM_NM})
+    set_tests_properties(toolchain.size_baseline PROPERTIES
+                         TIMEOUT 600 RUN_SERIAL TRUE)
     add_test(NAME p4a.debug
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/p4a_debug_cases.py
@@ -643,22 +729,8 @@ add_test(
             --json-out ${CMAKE_BINARY_DIR}/harness-report.json)
 set_tests_properties(harness.conformance PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
-# tc-aot resolves the assembler and linker from PATH so a relocated release
-# bundle does not embed build-machine tool paths.  Tests must therefore see the
-# same tools CMake selected, ahead of any host default (for example Apple clang,
-# which cannot assemble the freestanding targets).
-get_filename_component(TC_TEST_CLANG_DIR "${TC_TARGET_CLANG}" DIRECTORY)
-get_filename_component(TC_TEST_LLD_DIR "${TC_LLD}" DIRECTORY)
-get_filename_component(TC_TEST_AR_DIR "${TC_LLVM_ARCHIVER}" DIRECTORY)
-set(TC_TEST_PATH "")
-foreach(tc_test_tool_dir IN ITEMS
-        "${TC_TEST_CLANG_DIR}" "${TC_TEST_LLD_DIR}" "${TC_TEST_AR_DIR}")
-    if(NOT tc_test_tool_dir STREQUAL "")
-        string(APPEND TC_TEST_PATH "${tc_test_tool_dir}:")
-    endif()
-endforeach()
-string(APPEND TC_TEST_PATH "$ENV{PATH}")
-
+# CTest and direct scripts consume the same configure-time toolchain manifest.
+# tc-aot itself still resolves tools from PATH so release bundles stay relocatable.
 get_property(tc_test_names DIRECTORY PROPERTY TESTS)
 foreach(tc_test_name IN LISTS tc_test_names)
     set(tc_labels "")
@@ -696,7 +768,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|mutation)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|mutation)$")
         list(APPEND tc_labels toolchain)
     else()
         list(APPEND tc_labels unit)
@@ -712,6 +784,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name STREQUAL "conformance.abi_reverse" OR
        tc_test_name MATCHES "^determinism\\.s(7|8|9|10)$" OR
        tc_test_name STREQUAL "toolchain.performance_baseline" OR
+       tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name MATCHES "^release\\.(layout|t6_repro|s10_audit)$")
         set(tc_is_aot TRUE)
         list(APPEND tc_labels aot)
@@ -720,6 +793,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
     set(tc_is_slow FALSE)
     if(tc_test_name STREQUAL "adversarial.mutation" OR
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
+       tc_test_name STREQUAL "toolchain.size_baseline" OR
+       tc_test_name STREQUAL "toolchain.arena_prototype" OR
        tc_test_name MATCHES "^gdb_(journal|rsp)\\.unit$" OR
        tc_test_name MATCHES "^vm\\.gdb\\.(protocol|semantics)$")
         set(tc_is_slow TRUE)
@@ -742,5 +817,5 @@ foreach(tc_test_name IN LISTS tc_test_names)
     endif()
     set_tests_properties(${tc_test_name} PROPERTIES
         ENVIRONMENT
-        "${tc_test_environment};TMPDIR=${PROJECT_SOURCE_DIR}/.tmp")
+        "${tc_test_environment};TC_TOOLCHAIN_JSON=${TC_TOOLCHAIN_MANIFEST};TC_BUILD_DIR=${CMAKE_BINARY_DIR};TMPDIR=${PROJECT_SOURCE_DIR}/.tmp")
 endforeach()

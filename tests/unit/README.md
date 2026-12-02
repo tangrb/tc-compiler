@@ -1,6 +1,20 @@
 # Unit tests
 
-CTest entries:
+## Quick start
+
+```sh
+# Run every unit-test executable through CTest
+ctest --test-dir .tmp/build -L '^unit$' --output-on-failure
+
+# Focused compiler/runtime units
+ctest --test-dir .tmp/build -R '^(contract|frontend|sem|ct|ir|vm|aot|oom)\.unit$' \
+  --output-on-failure
+
+# Direct executable example
+./.tmp/build/tests/tc_contract_test
+```
+
+## CTest entries
 
 - `contract.unit` (`tc_contract_test`): frozen contracts (L0).
 - `frontend.unit` (`tc_frontend_test`): LEX/SYN + flat parse IR (L1).
@@ -35,7 +49,9 @@ CTest entries:
 - `oom.unit` (`tc_oom_test`): allocation-failure injection and cleanup across
   SEM, the VM, all three backends, block-array growth and instruction-array growth.
 
-## L0 case ids
+## Case ID reference
+
+### L0 case ids
 
 The traceability matrix may cite L0 cases directly. These ids identify the
 specific contract assertions; they are not conformance `.tc` cases.
@@ -56,15 +72,7 @@ specific contract assertions; they are not conformance `.tc` cases.
 | `TC-L0-DIAG-0008` | `test_site_id_scope` | `site_id` scopes §12.2 #10 to one call/make site; zero id/phase and out-of-range phase are rejected by the buffer; distinct sites fall back to source order |
 | `TC-L0-DIAG-0009` | `test_diag_ordering` | §12.2 #1 stage, #2 module order, #3 source order and #4 same-position behavior |
 
-Run directly:
-
-```sh
-./.tmp/build/tests/tc_contract_test
-ctest --test-dir .tmp/build -R contract.unit --output-on-failure
-```
-
-
-## L1 front-end tests (`tc_frontend_test`)
+### L1 front-end tests (`tc_frontend_test`)
 
 `tc_frontend_test` calls the private `frontend/` interfaces directly.  It is
 registered as `frontend.unit` and currently runs 688 checks.
@@ -91,7 +99,7 @@ registered as `frontend.unit` and currently runs 688 checks.
 | `TC-UNIT-DET-0001` | `test_determinism` | repeated parse/lex produce identical structure fingerprints and tokens |
 | `TC-UNIT-ACCEPT-0001` | `test_accept_forms` | representative legal EBNF forms are not rejected |
 
-## L1 SEM tests (`tc_sem_test`)
+### L1 SEM tests (`tc_sem_test`)
 
 `tc_sem_test` calls the private `frontend/sem.h` interface directly.  It
 currently runs 102 checks.
@@ -105,16 +113,7 @@ currently runs 102 checks.
 | `TC-UNIT-MODULE-0001` | `test_module_order` | §4.11.1 diamond import order `root, a, c, b`; each module parsed once |
 | `TC-UNIT-MODULE-0002` | `test_module_instances` | §4.5 same module name at two resolved paths is two instances |
 
-Run directly:
-
-```sh
-./.tmp/build/tests/tc_frontend_test
-./.tmp/build/tests/tc_sem_test
-ctest --test-dir .tmp/build -R 'frontend.unit|sem.unit' --output-on-failure
-```
-
-
-## L1 CT tests (`tc_ct_test`)
+### L1 CT tests (`tc_ct_test`)
 
 `tc_ct_test` evaluates spec-derived CT vectors through `tc_analyze` and reads
 the CT value table directly.  It currently runs 370 checks.  Expectations come
@@ -129,7 +128,7 @@ the 32/64 matrix), never from compiler output.
 | `TC-UNIT-CT-0003` | `test_ct_failure_cache` | §4.10 first failure stops CT, is attributed to the target declaration, is evaluated once, and yields no `TcIR` |
 | `TC-UNIT-CT-0004` | `test_local_const` | §5.2 function-local `const` evaluation, later-local reference and cache |
 
-## L1/L2 VM tests (`tc_vm_test`)
+### L1/L2 VM tests (`tc_vm_test`)
 
 `tc_vm_test` links the private runtime/VM interfaces and also analyzes complete
 programs with an in-memory I/O harness.  It currently runs 514 checks.
@@ -143,7 +142,7 @@ programs with an in-memory I/O harness.  It currently runs 514 checks.
 | `TC-UNIT-VM-0005` | `test_input` | §11.3 complete-token parsing, whitespace/leading zeros, `-0`, `nan`, invalid/range tokens, EOF/error source states and single-byte short reads |
 | `TC-UNIT-VM-0006` | `test_program_*` | §1.2/§1.3/§12.5.2 complete programs: all 15 `TC_RE_*` traps and their instruction positions, committed output before a trap, call-depth `D` boundary, struct/pointer/memmove behavior, all four `TcDevicePolicy` values, I/O source OK/EOF/ERROR and sink failure, checked-build bounds, and the W=32/W=64 output matrix |
 
-## L1 IR tests (`tc_ir_test`)
+### L1 IR tests (`tc_ir_test`)
 
 `tc_ir_test` analyzes small multi-module programs and inspects the finalized
 `TcIR` directly.  It currently runs 7308 checks.
@@ -167,7 +166,7 @@ W32/W64 long basic blocks, repeated expansion, instruction order/spans and
 allocation-byte scaling. `oom.unit` covers failure cleanup while block and
 instruction arrays grow.
 
-## L1 AArch64 backend tests (`tc_aot_test`)
+### L1 AArch64 backend tests (`tc_aot_test`)
 
 `tc_aot_test` analyzes small programs, emits assembly to memory and inspects the
 lowering shape.  It currently runs 82 checks and needs no qemu/linker.
@@ -180,3 +179,10 @@ lowering shape.  It currently runs 82 checks and needs no qemu/linker.
 | `TC-UNIT-AOT-0004` | `test_static_initializer` | design §4/§10: static object bytes appear in `__tc_static_region` at their object offsets |
 | `TC-UNIT-AOT-0005` | `test_deterministic` | design §10.1: two emissions of the same IR are byte-identical |
 | `TC-UNIT-AOT-0006` | `test_aarch64_composite_threshold` | AAPCS64: a 16-byte composite is passed in x0/x1 rather than by reference; kills an 8-byte threshold regression |
+
+## References
+
+- [Testing guide](../README.md)
+- [Traceability and case-id rules](../traceability/README.md)
+- [0.0.46 language standard](../../docs/TC语言及编译器标准-0.0.46.md)
+- [Native compiler design](../../docs/TC原生编译器设计说明书-0.0.46.md)

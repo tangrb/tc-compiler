@@ -102,6 +102,24 @@ def main() -> int:
             "          python3 tests/tools/s10_release_audit.py --check \\\n",
             "          python3 tests/tools/s10_release_audit.py --check\n"
             "          python3 tests/tools/s10_release_audit.py --check \\\n", 1)),
+        ("default-write-permission", release.replace(
+            "permissions:\n  contents: read\n",
+            "permissions:\n  contents: write\n", 1)),
+        ("unscoped-candidate-cleanup", release.replace(
+            'rm -r -- "$candidate"', "rm -r -- build")),
+        ("evidence-status", release.replace(
+            "--status success", "--status completed", 1)),
+        ("evidence-event", release.replace(
+            "--event workflow_dispatch", "--event push", 1)),
+        ("publish-read-only", release.replace(
+            "    permissions:\n      contents: write\n",
+            "    permissions:\n      contents: read\n", 1)),
+        ("build-without-gate", release.replace(
+            "  build:\n    needs: gate\n",
+            "  build:\n    needs: []\n", 1)),
+        ("publish-without-build", release.replace(
+            "    needs: [gate, build]\n",
+            "    needs: [gate]\n", 1)),
     )
     for name, mutated in mutations:
         found: list[str] = []

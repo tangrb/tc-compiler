@@ -39,6 +39,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 
 from diff import arm32_engine as engine  # noqa: E402
+import toolchain  # noqa: E402
 
 CASE_ID = "TC-ABI-FUZZ-S10-0001"
 DEFAULT_PROFILE = "riscv32-baremetal"
@@ -365,11 +366,7 @@ def load_module(name: str, relative: str):
 
 
 def riscv_clang() -> str | None:
-    for candidate in ("/opt/homebrew/opt/llvm/bin/clang",
-                      "/usr/local/opt/llvm/bin/clang"):
-        if Path(candidate).is_file() and os.access(candidate, os.X_OK):
-            return candidate
-    return shutil.which("clang")
+    return toolchain.which("clang")
 
 
 def run_one(seed: int, profile: str, codegen, runner, expected: int,
@@ -430,8 +427,7 @@ def main() -> int:
     failures: list[str] = []
     total = 0
     for profile in profiles:
-        clang = (riscv_clang() if profile == "riscv32-baremetal"
-                 else shutil.which("clang"))
+        clang = toolchain.which("clang")
         interop.CLANG = clang
         reverse.CLANG = clang
         for seed in range(args.seeds):

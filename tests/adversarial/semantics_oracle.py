@@ -57,12 +57,13 @@ def round_f32(value: float) -> float:
     return struct.unpack(">f", struct.pack(">f", value))[0]
 
 
-def run_vm(vm: str, source: Path, profile: str) -> subprocess.CompletedProcess:
+def run_vm(vm: str, source: Path, profile: str,
+           stdin: bytes = b"") -> subprocess.CompletedProcess:
     env = os.environ.copy()
     env.update({"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TMPDIR": str(TMP_ROOT)})
     return subprocess.run(
         [vm, f"--profile={profile}", "--diag-format=json", str(source)],
-        capture_output=True, timeout=30, env=env,
+        input=stdin, capture_output=True, timeout=30, env=env,
     )
 
 
@@ -202,6 +203,10 @@ def trap_program(kind: str) -> str:
         "float_invalid": "#program\nvar x: float64 = div float64, 0.0, 0.0\n",
         "float_overflow": "#program\nvar x: float64 = mul float64, 1.0e308, 1.0e308\n",
         "float_underflow": "#program\nvar x: float64 = mul float64, 5.0e-324, 0.5\n",
+        "shl_overflow": "#program\nvar x: int32 = shl int32, 1, 31\n",
+        "abs_min": "#program\nvar x: int32 = abs int32, -2147483648\n",
+        "cast_overflow": "#program\nvar a: int32 = copy int32, 128\n"
+                         "var x: int8 = cast int8, a\n",
     }
     return programs[kind]
 
@@ -242,6 +247,9 @@ def main() -> int:
             "float_invalid": "TC_RE_FLOAT_INVALID",
             "float_overflow": "TC_RE_FLOAT_OVERFLOW",
             "float_underflow": "TC_RE_FLOAT_UNDERFLOW",
+            "shl_overflow": "TC_RE_INTEGER_OVERFLOW",
+            "abs_min": "TC_RE_INTEGER_OVERFLOW",
+            "cast_overflow": "TC_RE_CAST_OVERFLOW",
         }
         for kind, code in traps.items():
             source = root / f"trap-{kind}.tc"
@@ -255,6 +263,66 @@ def main() -> int:
                 record = {}
             check(record.get("code") == code,
                   f"{kind}: expected {code}, got {result.stderr!r}", failures)
+
+        source = root / "shift-large-count.tc"
+        source.write_text(
+            "#program\n"
+            "var a: int32 = copy int32, 1\n"
+            "var x: int32 = shl.wrap int32, a, 32\n"
+            "var y: int32 = shr int32, a, 32\n"
+            "var z: int32 = shl int32, 0, 32\n"
+            "_ = writeln int32, x\n"
+            "_ = writeln int32, y\n"
+            "_ = writeln int32, z\n", encoding="utf-8")
+        result = run_vm(vm, source, "aarch64-linux-user")
+        checks += 1
+        check(result.returncode == 0 and result.stdout == b"0\n0\n0\n",
+              f"large shift counts: rc={result.returncode} stdout={result.stdout!r} "
+              f"stderr={result.stderr!r}", failures)
+
+        read_int = "#program\nvar x: int32 = read int32\n_ = writeln int32, x\n"
+        read_float = "#program\nvar x: float64 = read float64\n_ = writeln float64, x\n"
+        read_bool = "#program\nvar x: bool = read bool\n_ = writeln bool, x\n"
+        read_commit = ("#program\n_ = writeln int32, 7\n"
+                       "var x: int32 = read int32\n_ = writeln int32, x\n")
+        io_cases = (
+            ("int-valid", read_int, b"42\n", b"42\n", None),
+            ("int-negative", read_int, b"-42\n", b"-42\n", None),
+            ("int-suffix", read_int, b"12abc\n", b"", "TC_RE_IO"),
+            ("int-overflow", read_int, b"2147483648\n", b"", "TC_RE_IO"),
+            ("int-token-limit", read_int, b"0" * 16385 + b"\n", b"", "TC_RE_IO"),
+            ("float-valid", read_float, b"1.5\n", b"1.5\n", None),
+            ("float-leading-plus", read_float, b"+1.0\n", b"", "TC_RE_IO"),
+            ("float-exponent-plus", read_float, b"1e+2\n", b"", "TC_RE_IO"),
+            ("float-suffix", read_float, b"1.0f\n", b"", "TC_RE_IO"),
+            ("float-negative-nan", read_float, b"-nan\n", b"", "TC_RE_IO"),
+            ("bool-valid", read_bool, b"true\n", b"true\n", None),
+            ("bool-invalid", read_bool, b"1\n", b"", "TC_RE_IO"),
+            ("eof", read_int, b"", b"", "TC_RE_IO"),
+            ("commit-before-failure", read_commit, b"bad\n", b"7\n", "TC_RE_IO"),
+        )
+        for name, program, stdin, expected_stdout, expected_trap in io_cases:
+            source = root / f"io-{name}.tc"
+            source.write_text(program, encoding="utf-8")
+            result = run_vm(vm, source, "aarch64-linux-user", stdin)
+            checks += 1
+            check(result.stdout == expected_stdout,
+                  f"io {name}: stdout={result.stdout!r}, expected={expected_stdout!r}",
+                  failures)
+            if expected_trap is None:
+                check(result.returncode == 0 and result.stderr == b"",
+                      f"io {name}: rc={result.returncode} stderr={result.stderr!r}",
+                      failures)
+            else:
+                check(result.returncode == 1,
+                      f"io {name}: rc={result.returncode}, expected 1", failures)
+                try:
+                    record = json.loads(result.stderr.decode())
+                except (ValueError, UnicodeError):
+                    record = {}
+                check(record.get("code") == expected_trap,
+                      f"io {name}: expected {expected_trap}, got {result.stderr!r}",
+                      failures)
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")

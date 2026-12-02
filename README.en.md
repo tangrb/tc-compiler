@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.47` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain |
 | Gates | G0–G11 PASS |
-| Current stage | `tc-0.0.48` documentation is frozen; M0 has not started |
+| Current stage | `tc-0.0.48` M0 PASS; M1–M5 have not started |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
@@ -21,7 +21,9 @@ acceptance gates for 0.0.48–0.0.56 are defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). The
 0.0.48 work is split into a [development test plan](docs/TC开发计划-0.0.48.md) and a
 [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md). Both documents are
-frozen and the fixed fixtures are registered; 0.0.48 implementation and G12 have not started.
+frozen and the fixed fixtures are registered. M0 baseline, fixture validation and arena
+prototype measurements pass; the product runtime remains the 0.0.47 implementation, and
+M1–M5/G12 have not started.
 
 ## Quick start
 
@@ -31,6 +33,13 @@ frozen and the fixed fixtures are registered; 0.0.48 implementation and G12 have
 cmake -S . -B .tmp/build
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
+
+# Run a direct script with the CMake-configured toolchain environment
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/tools/s9_capacity_report.py --check
+
+# Complete closeout static checks
+python3 tests/closeout.py --build-dir .tmp/build
 ```
 
 Build requirements: Clang with strict C11 and GNU language extensions disabled, CMake 3.16+, Python 3
@@ -44,7 +53,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (five fast + one slow mutation test)
+# Adversarial tests (six fast + one slow mutation test)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # S1 determinism phase/shard feedback (not a replacement for determinism.s1)
@@ -62,12 +71,16 @@ python3 tests/tools/performance_baseline.py \
 ### Test dependencies
 
 S7/S8/S9/S10 differential and toolchain tests require `clang`, `llvm-ar` (or the matching target ar),
-`ld.lld`, `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32` by default. DWARF
-verification also needs `llvm-dwarfdump`, and real-gdb smoke tests need `gdb` (or `gdb-multiarch`).
-Configuration fails when a required tool is missing.
+`llvm-nm`, `ld.lld`, `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32` by default.
+DWARF verification also needs `llvm-dwarfdump`, and real-gdb smoke tests need `gdb` (or
+`gdb-multiarch`). Configuration fails when a required tool is missing.
 
 `-DTC_ENABLE_AOT_TESTS=OFF` only disables lld/qemu-dependent CTest entries; building the target
 runtimes still requires clang and llvm-ar (or the matching target ar).
+
+CMake writes `.tmp/build/tc-toolchain.json` with the selected clang, LLVM, lld, QEMU and debugger
+paths. CTest and direct scripts consume the same manifest through `tests/toolchain.py`; no manual
+PATH prefix is needed. Release `tc-aot` still discovers tools from PATH so bundles stay relocatable.
 
 ## Tool entry points
 
@@ -180,8 +193,8 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
   fd-anchored module identity.
 - Atomic initialization, rollback, private snapshots, timeouts and bounded stream capture for
   `tc --init-project` and `tc --test`.
-- CMake presets, unified `tests/run.py`, `tc-reduce`, deterministic shards and performance/scale
-  baselines.
+- CMake presets, unified `tests/run.py` (including `--exec`), `tests/closeout.py`, build-tree
+  toolchain manifests, `tc-reduce`, deterministic shards and performance/scale baselines.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
   negative mutations and critical source mutation tests.
 - Automatic and manual tag releases share commit/tag and signed-evidence gates, SHA-pinned actions,
@@ -189,12 +202,14 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 
 ### Verification status
 
-- 108 registered 0.0.47 CTests, including 54 fast tests, and 51 closing checks.
-- The CI preset runs 107 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 112 registered CTests, including 56 fast tests, and 51 closing checks.
+- The CI preset runs 111 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- **G0–G11 PASS.** Current evidence entry points and reproduction commands are in
-  [gate status](docs/gates/README.en.md) and [tests/README.md](tests/README.md).
+- **G0–G11 PASS.** The 0.0.48 M0 focused tests, all 56 fast tests, all 7 adversarial
+  entries and the complete 112-test suite pass; all 9 mutants are killed.
+- Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
+  the [M0 record](docs/gates/TC-M0基线记录-0.0.48.md) and [tests/README.md](tests/README.md).
 
 ## Development roadmap
 
@@ -249,6 +264,7 @@ from `PATH`.
 | [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
 | [TC Development Test Plan 0.0.48](docs/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
 | [TC Runtime Modularization Design 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
+| [M0 baseline record](docs/gates/TC-M0基线记录-0.0.48.md) | Four-profile B0, fixed fixtures and dual-arena prototype evidence |
 | [Adversarial testing and review plan](docs/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

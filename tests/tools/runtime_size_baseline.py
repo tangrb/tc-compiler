@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+"""Fixed-fixture runtime size baseline and independent artifact inspection."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+
+PROFILES = ("aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal",
+            "riscv32-baremetal")
+MACHINES = {"aarch64-linux-user": 183, "aarch64-baremetal": 183,
+            "arm32-baremetal": 40, "riscv32-baremetal": 243}
+CASE_IDS = [f"TC-SIZE-S11-{number:04d}" for number in range(1, 16)]
+
+
+def fail(message: str) -> None:
+    raise RuntimeError(message)
+
+
+def run(command: list[str], timeout: int, stdin: bytes = b"") -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(command, input=stdin, capture_output=True,
+                              timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as exc:
+        fail(f"command timed out after {timeout}s: {' '.join(command)}")
+    except OSError as exc:
+        fail(f"cannot execute {command[0]}: {exc}")
+    raise AssertionError("unreachable")
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def load_cases(fixtures: Path) -> list[dict]:
+    manifest_path = fixtures / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        fail(f"cannot read fixture manifest: {exc}")
+    if manifest.get("schema") != 1:
+        fail("fixture manifest schema must be 1")
+    cases = manifest.get("cases")
+    if not isinstance(cases, list) or len(cases) != len(CASE_IDS):
+        fail(f"fixture manifest must contain {len(CASE_IDS)} cases")
+    result = []
+    directories = set()
+    for expected_id, case in zip(CASE_IDS, cases):
+        if not isinstance(case, dict) or case.get("id") != expected_id:
+            fail(f"fixture case order/id must be {expected_id}")
+        directory = case.get("directory")
+        if not isinstance(directory, str) or not re.fullmatch(r"[a-z0-9_]+", directory):
+            fail(f"{expected_id}: invalid directory")
+        if directory in directories:
+            fail(f"{expected_id}: duplicate directory {directory}")
+        directories.add(directory)
+        root = fixtures / directory
+        required = ("root.tc", "stdin.bin", "stdout.bin", "trap", "exit")
+        for name in required:
+            if not (root / name).is_file():
+                fail(f"{expected_id}: missing {name}")
+        trap = (root / "trap").read_text(encoding="ascii").strip() or "none"
+        if trap != "none" and not re.fullmatch(r"TC_RE_[A-Z0-9_]+", trap):
+            fail(f"{expected_id}: invalid trap sidecar")
+        try:
+            exit_status = int((root / "exit").read_text(encoding="ascii").strip())
+        except ValueError:
+            fail(f"{expected_id}: invalid exit sidecar")
+        if exit_status not in (0, 1):
+            fail(f"{expected_id}: unsupported exit sidecar {exit_status}")
+        checked = case.get("checked")
+        if not isinstance(checked, bool):
+            fail(f"{expected_id}: checked must be boolean")
+        result.append({**case, "path": root, "trap": trap,
+                       "exit_status": exit_status,
+                       "stdin": (root / "stdin.bin").read_bytes(),
+                       "stdout": (root / "stdout.bin").read_bytes()})
+    return result
+
+
+def observed_trap(stderr: bytes) -> str:
+    match = re.search(rb"\b(TC_RE_[A-Z0-9_]+)\b", stderr)
+    return match.group(1).decode("ascii") if match else "none"
+
+
+def check_process(result: subprocess.CompletedProcess, case: dict,
+                  native: bool = False) -> None:
+    expected_code = case["exit_status"]
+    allowed = {0, 1} if native else {expected_code}
+    if result.returncode not in allowed:
+        fail(f"{case['id']}: exit {result.returncode}, expected {sorted(allowed)}; "
+             f"stderr={result.stderr.decode(errors='replace')[-2000:]}")
+    if result.stdout != case["stdout"]:
+        fail(f"{case['id']}: stdout {result.stdout!r}, expected {case['stdout']!r}")
+    trap = observed_trap(result.stderr)
+    if native:
+        records = re.findall(rb"^TC-EXIT (\d+) (TC_RE_[A-Z0-9_]+|none)$",
+                             result.stderr, re.MULTILINE)
+        expected_record = f"{expected_code} {case['trap']}".encode("ascii")
+        if not records or list(records[-1]) != expected_record.split():
+            fail(f"{case['id']}: native TC-EXIT record does not match {expected_record!r}")
+    if trap != case["trap"]:
+        fail(f"{case['id']}: trap {trap}, expected {case['trap']}; "
+             f"stderr={result.stderr.decode(errors='replace')[-2000:]}")
+
+
+def _check_range(data: bytes, offset: int, size: int, label: str) -> None:
+    if offset < 0 or size < 0 or offset > len(data) or size > len(data) - offset:
+        fail(f"{label} lies outside the artifact")
+
+
+def elf_info(data: bytes) -> dict:
+    if len(data) < 16 or data[:4] != b"\x7fELF":
+        fail("artifact is not ELF")
+    elf_class, endian = data[4], data[5]
+    if elf_class not in (1, 2) or endian != 1:
+        fail("only ELF32/ELF64 little-endian artifacts are supported")
+    is64 = elf_class == 2
+    header_size = 64 if is64 else 52
+    if len(data) < header_size:
+        fail("truncated ELF header")
+    header_format = "<HHIQQQIHHHHHH" if is64 else "<HHIIIIIHHHHHH"
+    header = struct.unpack_from(header_format, data, 16)
+    (etype, machine, _, entry, phoff, shoff, _, _, phentsize, phnum,
+     shentsize, shnum, shstr_index) = header
+    sections = {}
+    minimum_section_size = 64 if is64 else 40
+    if shnum:
+        if shentsize < minimum_section_size:
+            fail("ELF section-header entry is too small")
+        _check_range(data, shoff, shnum * shentsize, "ELF section table")
+        for index in range(shnum):
+            offset = shoff + index * shentsize
+            fields = struct.unpack_from(
+                "<IIQQQQIIQQ" if is64 else "<IIIIIIIIII", data, offset)
+            name_offset, sh_type, _, _, sh_offset, sh_size = fields[:6]
+            if sh_type != 8 and sh_size:
+                _check_range(data, sh_offset, sh_size,
+                             f"ELF section {index} data")
+            sections[index] = (name_offset, sh_type, sh_offset, sh_size)
+    if shstr_index >= shnum:
+        fail("ELF section-name string-table index is out of range")
+    names = b""
+    if shstr_index in sections:
+        _, sh_type, offset, size = sections[shstr_index]
+        if sh_type != 3:
+            fail("ELF section-name string table has the wrong type")
+        _check_range(data, offset, size, "ELF section-name string table")
+        names = data[offset:offset + size]
+    named = {}
+    for index, (name_offset, sh_type, offset, size) in sections.items():
+        if name_offset >= len(names):
+            if name_offset != 0 or names:
+                fail(f"ELF section {index} name is outside the string table")
+            name = ""
+        else:
+            end = names.find(b"\0", name_offset)
+            if end < 0:
+                fail(f"ELF section {index} name is not NUL-terminated")
+            name = names[name_offset:end].decode("ascii", errors="strict")
+        if name:
+            if name in named:
+                fail(f"duplicate ELF section name: {name}")
+            named[name] = {"index": index, "type": sh_type,
+                           "offset": offset, "size": size,
+                           "sha256": sha256(data[offset:offset + size])}
+    loads = []
+    minimum_program_size = 56 if is64 else 32
+    if phnum:
+        if phentsize < minimum_program_size:
+            fail("ELF program-header entry is too small")
+        _check_range(data, phoff, phnum * phentsize, "ELF program table")
+        for index in range(phnum):
+            offset = phoff + index * phentsize
+            fields = struct.unpack_from(
+                "<IIQQQQQQ" if is64 else "<IIIIIIII", data, offset)
+            if is64:
+                p_type, _, p_offset, _, _, p_filesz, _, p_align = fields
+            else:
+                p_type, p_offset, _, _, p_filesz, _, _, p_align = fields
+            if p_type == 1:
+                _check_range(data, p_offset, p_filesz, "ELF PT_LOAD file range")
+                loads.append({"offset": p_offset, "file_size": p_filesz,
+                              "align": p_align})
+    return {"elf_class": elf_class, "type": etype, "machine": machine,
+            "entry": entry, "sha256": sha256(data), "bytes": len(data),
+            "sections": named, "load_segments": loads}
+
+
+def parse_archive_nm(text: str) -> dict[str, dict[str, set[str]]]:
+    members: dict[str, dict[str, set[str]]] = {}
+    current = None
+    for line in text.splitlines():
+        if line.endswith(":"):
+            current = line[:-1]
+            members.setdefault(current, {"defined": set(), "undefined": set()})
+        elif current and line.strip():
+            fields = line.split()
+            symbol = fields[-1]
+            if fields[0] == "U":
+                members[current]["undefined"].add(symbol)
+            else:
+                members[current]["defined"].add(symbol)
+    return members
+
+
+def parse_undefined_nm(text: str) -> set[str]:
+    return {line.split()[-1] for line in text.splitlines()
+            if line.strip() and not line.endswith(":")}
+
+
+def archive_closure_from_symbols(
+        undefined: set[str],
+        members: dict[str, dict[str, set[str]]]) -> list[str]:
+    providers = {}
+    for member, symbols in members.items():
+        for symbol in symbols["defined"]:
+            providers.setdefault(symbol, set()).add(member)
+    pending = list(undefined)
+    selected = set()
+    while pending:
+        symbol = pending.pop()
+        for member in providers.get(symbol, ()):
+            if member not in selected:
+                selected.add(member)
+                pending.extend(members[member]["undefined"])
+    return sorted(Path(member).name for member in selected)
+
+
+def archive_members(archive: Path, nm: str) -> dict[str, dict[str, set[str]]]:
+    result = subprocess.run([nm, "--extern-only", str(archive)],
+                            capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        fail(f"llvm-nm archive scan failed: {result.stderr.strip()}")
+    return parse_archive_nm(result.stdout)
+
+
+def undefined_symbols(obj: Path, nm: str) -> set[str]:
+    result = subprocess.run([nm, "--undefined-only", str(obj)], capture_output=True,
+                            text=True, check=False)
+    if result.returncode != 0:
+        fail(f"llvm-nm object scan failed: {result.stderr.strip()}")
+    return parse_undefined_nm(result.stdout)
+
+
+def archive_closure(obj: Path, archive: Path, nm: str) -> list[str]:
+    return archive_closure_from_symbols(
+        undefined_symbols(obj, nm), archive_members(archive, nm))
+
+
+def qemu_command(qemu: str, image: Path, profile: str, work: Path,
+                 stdin: bytes) -> tuple[list[str], bytes, Path | None]:
+    machine = {"aarch64-baremetal": "virt", "arm32-baremetal": "mps2-an500",
+               "riscv32-baremetal": "virt", "aarch64-linux-user": "virt"}[profile]
+    cpu = {"aarch64-baremetal": "cortex-a53", "arm32-baremetal": "cortex-m7",
+           "riscv32-baremetal": "rv32", "aarch64-linux-user": "cortex-a53"}[profile]
+    memory = "16M" if profile == "arm32-baremetal" else "256M"
+    command = [qemu, "-machine", machine, "-cpu", cpu, "-m", memory,
+               "-display", "none", "-monitor", "none"]
+    frame = b"TCINTCIN" + struct.pack("<Q", len(stdin)) + stdin
+    diagnostic = work / "native-diagnostic.txt"
+    if profile == "aarch64-baremetal":
+        command += ["-serial", "stdio", "-serial", f"file:{diagnostic}"]
+        return command + ["-kernel", str(image)], frame, diagnostic
+    if profile == "riscv32-baremetal":
+        command += ["-bios", "none", "-serial", "stdio", "-semihosting"]
+        return command + ["-kernel", str(image)], frame, None
+    if profile == "arm32-baremetal":
+        image_path = work / "stdin.img"
+        image_path.write_bytes(struct.pack("<Q", len(stdin)) + stdin)
+        command += ["-semihosting-config", "enable=on,target=native,chardev=semio",
+                    "-chardev", "stdio,id=semio", "-serial", f"file:{diagnostic}",
+                    "-device", f"loader,file={image_path},addr=0x20000000,force-raw=on"]
+        return command + ["-kernel", str(image)], b"", diagnostic
+    command += ["-semihosting-config", "enable=on,target=native,chardev=semio",
+                "-chardev", "stdio,id=semio", "-serial", f"file:{diagnostic}"]
+    return command + ["-kernel", str(image)], b"", diagnostic
+
+
+def emit_case(case: dict, profile: str, tc_aot: Path, work: Path,
+              repeat: int, nm: str | None, timeout: int) -> dict:
+    root = case["path"]
+    source = root / "root.tc"
+    common = [str(tc_aot.resolve()), f"--profile={profile}"]
+    if case["checked"]:
+        common.append("--checked")
+    outputs = {}
+    for kind in ("asm", "obj", "elf", "flat"):
+        path = work / f"{case['id']}.{kind}"
+        result = run(common + [f"--emit={kind}", f"--output={path}", str(source)], timeout)
+        if result.returncode != 0:
+            fail(f"{case['id']}: {kind} emission failed: "
+                 f"{result.stderr.decode(errors='replace')[-2000:]}")
+        outputs[kind] = path
+    first_elf = outputs["elf"].read_bytes()
+    if repeat > 1:
+        repeated = work / f"{case['id']}.repeat.elf"
+        result = run(common + ["--emit=elf", f"--output={repeated}", str(source)], timeout)
+        if result.returncode != 0 or repeated.read_bytes() != first_elf:
+            fail(f"{case['id']}: repeated ELF is not byte-identical")
+    info = elf_info(first_elf)
+    if info["machine"] != MACHINES[profile]:
+        fail(f"{case['id']}: ELF machine {info['machine']} does not match {profile}")
+    if info["type"] != 2:
+        fail(f"{case['id']}: ELF is not ET_EXEC")
+    if "_start" not in info["sections"] and ".text" not in info["sections"]:
+        fail(f"{case['id']}: ELF has no code section")
+    record = {
+        "asm_bytes": outputs["asm"].stat().st_size,
+        "obj_bytes": outputs["obj"].stat().st_size,
+        "elf_bytes": info["bytes"], "elf_sha256": info["sha256"],
+        "flat_bytes": outputs["flat"].stat().st_size,
+        "flat_sha256": sha256(outputs["flat"].read_bytes()),
+        "elf": info,
+    }
+    if nm:
+        runtime = Path(os.environ.get(
+            "TC_RUNTIME_ARCHIVE",
+            str(tc_aot.resolve().parent / "resources" / "runtimes" /
+                {"aarch64-linux-user": "libtc_aarch64_runtime.a",
+                 "aarch64-baremetal": "libtc_aarch64_baremetal_runtime.a",
+                 "arm32-baremetal": "libtc_arm32_runtime.a",
+                 "riscv32-baremetal": "libtc_riscv32_runtime.a"}[profile])))
+        if not runtime.is_file():
+            fail(f"runtime archive missing: {runtime}")
+        record["archive_closure"] = archive_closure(outputs["obj"], runtime, nm)
+    return record
+
+
+def collect(args: argparse.Namespace, cases: list[dict]) -> dict:
+    report = {
+        "schema": 1, "kind": "B0", "profiles": list(args.profiles),
+        "timing_is_threshold": False, "fixture_manifest_sha256":
+            sha256((args.fixtures / "manifest.json").read_bytes()),
+        "cases": [],
+    }
+    with tempfile.TemporaryDirectory(prefix="tc-size-b0-", dir=args.work_dir) as temporary:
+        root = Path(temporary)
+        for profile in args.profiles:
+            for case in cases:
+                work = root / profile / case["directory"]
+                work.mkdir(parents=True)
+                vm = [str(args.tc_vm.resolve()), f"--profile={profile}"]
+                if case["checked"]:
+                    vm.append("--checked")
+                source = str(case["path"] / "root.tc")
+                static = run(vm + ["--static-only", source], args.timeout)
+                if static.returncode != 0:
+                    fail(f"{case['id']}: static check failed: "
+                         f"{static.stderr.decode(errors='replace')[-2000:]}")
+                executed = run(vm + [source], args.timeout, case["stdin"])
+                check_process(executed, case)
+                item = {"id": case["id"], "directory": case["directory"],
+                        "profile": profile, "checked": case["checked"],
+                        "source_sha256": sha256((case["path"] / "root.tc").read_bytes()),
+                        "vm_exit": executed.returncode,
+                        "vm_trap": observed_trap(executed.stderr),
+                        "vm_stdout_sha256": sha256(executed.stdout)}
+                item.update(emit_case(case, profile, args.tc_aot, work,
+                                      args.repeat, args.llvm_nm, args.timeout))
+                if args.qemu:
+                    command, native_stdin, diagnostic = qemu_command(
+                        args.qemu, work / f"{case['id']}.elf", profile, work,
+                        case["stdin"])
+                    native = run(command, args.timeout, native_stdin)
+                    stderr = native.stderr
+                    if diagnostic is not None and diagnostic.is_file():
+                        stderr += diagnostic.read_bytes()
+                    native.stderr = stderr
+                    check_process(native, case, native=True)
+                    item["native_exit"] = native.returncode
+                    item["native_trap"] = observed_trap(native.stderr)
+                report["cases"].append(item)
+                print(f"B0 {profile} {case['id']}: "
+                      f"elf={item['elf_bytes']} bss={item['elf']['sections'].get('.bss', {}).get('size', 0)}",
+                      file=sys.stderr)
+    return report
+
+
+def check_fixtures(fixtures: Path) -> int:
+    cases = load_cases(fixtures)
+    repo = fixtures.resolve().parents[2]
+    plan = (repo / "docs" / "TC开发计划-0.0.48.md").read_text(encoding="utf-8")
+    actual = {path.name for path in fixtures.iterdir()
+              if path.is_dir() and not path.name.startswith(".")}
+    expected = {case["directory"] for case in cases}
+    if actual != expected:
+        fail(f"fixture directories differ: missing={sorted(expected - actual)}, "
+             f"extra={sorted(actual - expected)}")
+    for case in cases:
+        if case["id"] not in plan or f"`{case['directory']}/`" not in plan:
+            fail(f"{case['id']}: missing development-plan traceability")
+        for name in ("root.tc", "stdin.bin", "stdout.bin", "trap", "exit"):
+            if (case["path"] / name).is_symlink():
+                fail(f"{case['id']}: fixture sidecar must not be a symlink")
+    print(f"runtime size fixtures: {len(cases)} cases and sidecars verified")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tc-vm", type=Path)
+    parser.add_argument("--tc-aot", type=Path)
+    parser.add_argument("--fixtures", type=Path)
+    parser.add_argument("--check-fixtures", action="store_true")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--work-dir", type=Path)
+    parser.add_argument("--profiles", nargs="+", choices=PROFILES, default=list(PROFILES))
+    parser.add_argument("--repeat", type=int, default=2)
+    parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--llvm-nm", type=Path)
+    parser.add_argument("--qemu", type=Path)
+    args = parser.parse_args(argv)
+    if args.repeat < 1 or args.timeout < 1:
+        parser.error("--repeat and --timeout must be positive")
+    if args.check_fixtures:
+        if not args.fixtures:
+            parser.error("--check-fixtures requires --fixtures")
+        return check_fixtures(args.fixtures)
+    if not args.tc_vm or not args.tc_aot or not args.fixtures or not args.output:
+        parser.error("baseline mode requires --tc-vm, --tc-aot, --fixtures and --output")
+    if args.qemu and len(args.profiles) != 1:
+        parser.error("--qemu requires exactly one --profile")
+    if args.work_dir is None:
+        args.work_dir = args.output.parent
+    args.work_dir.mkdir(parents=True, exist_ok=True)
+    cases = load_cases(args.fixtures)
+    report = collect(args, cases)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
+                           encoding="utf-8")
+    print(f"runtime size baseline: {len(report['cases'])} cases -> {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (RuntimeError, OSError, ValueError) as error:
+        print(f"runtime size baseline: {error}", file=sys.stderr)
+        raise SystemExit(1)

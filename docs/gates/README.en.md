@@ -18,16 +18,21 @@ snapshots stay in git history rather than branch documentation.
 | G9 | S9 freestanding/bare metal and 32-bit backend | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 multi-target expansion and long-term regression | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **NOT STARTED** | [Development test plan](../TC开发计划-0.0.48.md) |
+| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **IN PROGRESS (M0 PASS)** | [M0 record](TC-M0基线记录-0.0.48.md) |
 
 ## Current conclusion
 
 - G0–G11 PASS.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
-  fixed fixtures are registered; M0/G12 have not started.
-- The current suite registers 108 CTests (54 fast) and 51 closing checks; the CI
-  preset runs 107 tests after excluding the resource-heavy
+  fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
+  measurements pass; M1–M5/G12 have not started.
+- The current suite registers 112 CTests (56 fast) and 51 closing checks; the CI
+  preset runs 111 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
+- M0 focused tests, all 56 fast tests, all 7 adversarial entries, the complete 112-test suite
+  and all 51 closing checks pass; all 9 source mutants are killed.
+- The build-tree toolchain manifest unifies CTest and direct-script environments;
+  `tests/run.py --exec` and `tests/closeout.py` are the current ad-hoc and closing entry points.
 - Release gates validate automatic/manual tag commit/tag binding and signed
   evidence, and require SHA-pinned actions, read-only default permissions, no
   `pull_request_target` or fail-open steps, commit-bound evidence queries and
@@ -36,6 +41,28 @@ snapshots stay in git history rather than branch documentation.
   Local, SKIP or incomplete evidence cannot close G11.
 - Current capabilities, implementation boundaries and full reproduction commands are in the
   [README](../../README.md), [AGENTS](../../AGENTS.md) and [tests/README](../../tests/README.md).
+
+## Gate record template
+
+Each gate record keeps only the current conclusion and reproducible evidence:
+
+1. conclusion and scope;
+2. evidence entry points;
+3. reproduction commands;
+4. current limitations.
+
+Round-by-round audits, fix logs, historical commits and environment snapshots stay in
+git history rather than branch documentation.
+
+## 0.0.48 M0 evidence entry points
+
+| Scope | Current evidence |
+| ---- | --------------- |
+| Fixed fixtures, sidecars and case ids | `toolchain.runtime_size_fixtures` |
+| Four-profile B0, ELF/section/BSS/archive closure | `toolchain.size_baseline` |
+| Dual allocators, 16 KiB tokens, mixed reads and restart/replay | `toolchain.arena_prototype` |
+| Semantics/input, diagnostics, pointers, filesystem identity, release workflows and M0 tool adversaries | `adversarial.semantics_oracle`, `adversarial.diagnostics`, `adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`, `adversarial.runtime_size` |
+| Critical source mutants | `adversarial.mutation` (9/9 killed) |
 
 ## 0.0.47 evidence entry points
 
@@ -48,7 +75,7 @@ snapshots stay in git history rather than branch documentation.
 | P4b / G11 debug ELF and signed evidence | `toolchain.debug_elf`, `toolchain.g11_evidence`, `release.s10_audit` |
 | T4–T6 diagnostics, test infrastructure and reproducible release | `t4.diag`, `toolchain.diag_json`, `toolchain.presets`, `toolchain.reduce`, `release.t6_repro`, `release.layout` |
 | Development feedback and measurement | `determinism.s1_runner`, `toolchain.performance_baseline` (time and RSS are observations only) |
-| Adversarial verification and release gates | `adversarial.semantics_oracle`, `adversarial.diagnostics`, `adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`, `adversarial.mutation`, `release.audit_selftest`, `release.s10_audit` |
+| Adversarial verification and release gates | `adversarial.semantics_oracle`, `adversarial.diagnostics`, `adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`, `adversarial.runtime_size`, `adversarial.mutation`, `release.audit_selftest`, `release.s10_audit` |
 
 The normative sources remain the [standard](../TC语言及编译器标准-0.0.46.md),
 [design](../TC原生编译器设计说明书-0.0.46.md) and

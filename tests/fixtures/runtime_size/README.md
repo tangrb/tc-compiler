@@ -1,10 +1,55 @@
 # Runtime size fixtures
 
-`manifest.json` maps the `TC-SIZE-S11-*` case ids used by the 0.0.48 development
-plan to fixed source and sidecar files. Each case directory contains `root.tc`,
-an optional `lib.tc`, and byte-exact `stdin.bin`, `stdout.bin`, `trap`, and
-`exit` sidecars. The `checked` case runs with `tc-vm --checked`; all other cases
-use ordinary `tc-vm`.
+Fixed source and sidecar corpus for the 0.0.48 runtime-size baseline. The
+manifest maps each `TC-SIZE-S11-*` case id to a directory under this folder;
+expectations are defined by the development plan and are not generated from
+compiler output.
 
-These fixtures are version-controlled test sources. Generated artifacts and
-measurement reports belong under `.tmp/`, not in this directory.
+## Quick start
+
+```sh
+# Validate manifest, sidecars and traceability
+ctest --test-dir .tmp/build -R '^toolchain\.runtime_size_fixtures$' \
+  --output-on-failure
+
+# Collect the four-profile B0 report
+ctest --test-dir .tmp/build -R '^toolchain\.size_baseline$' \
+  --output-on-failure
+```
+
+## Layout and manifest
+
+`manifest.json` uses schema 1 and fixes the identifiers
+`TC-SIZE-S11-0001` through `TC-SIZE-S11-0015`. Each case directory contains:
+
+| File | Meaning |
+| --- | --- |
+| `root.tc` | Root TC source |
+| `lib.tc` | Optional imported library source |
+| `stdin.bin` | Byte-exact stdin |
+| `stdout.bin` | Byte-exact expected stdout |
+| `trap` | Empty for no trap, otherwise one `TC_RE_*` code |
+| `exit` | Expected VM exit status |
+
+The `checked` case alone runs with `--checked`; all other cases use the ordinary
+VM profile. Generated artifacts and measurement reports belong under `.tmp/`,
+not in this directory.
+
+## Validation and reports
+
+- `toolchain.runtime_size_fixtures` validates case order, directories, required
+  sidecars, symlink policy and development-plan traceability.
+- `toolchain.size_baseline` executes all 15 cases on all four profiles and writes
+  a schema 1 JSON report containing source/artifact hashes, asm/obj/elf/flat
+  sizes, repeated-ELF identity, independent ELF section/program-header/BSS data
+  and archive dependency closure.
+
+The baseline report is evidence for M0 only; it is not a final size or dependency
+gate.
+
+## References
+
+- [0.0.48 development test plan](../../../docs/TC开发计划-0.0.48.md)
+- [Runtime modularization design](../../../docs/TC运行时模块化设计-0.0.48.md)
+- [M0 baseline record](../../../docs/gates/TC-M0基线记录-0.0.48.md)
+- [Testing guide](../../README.md)

@@ -15,6 +15,11 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests"))
+import toolchain  # noqa: E402
+
+toolchain.install()
+
 RUNTIMES = (
     "libtc_aarch64_runtime.a",
     "libtc_aarch64_baremetal_runtime.a",
@@ -71,12 +76,10 @@ def default_resource_absolute_paths(build_dir: Path | None) -> list[Path]:
 
 
 def receiver_clang() -> str | None:
-    for hint in ("/opt/homebrew/opt/llvm/bin", "/usr/local/opt/llvm/bin",
-                 "/opt/homebrew/bin"):
-        candidate = Path(hint) / "clang"
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return str(candidate)
-    return shutil.which("clang")
+    try:
+        return toolchain.which("clang")
+    except toolchain.ToolchainError:
+        return None
 
 
 def receiver_tool_environment(

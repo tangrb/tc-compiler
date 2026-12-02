@@ -12,14 +12,15 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.47` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链 |
 | 门禁 | G0–G11 全部通过 |
-| 当前阶段 | `tc-0.0.48` 文档已冻结，M0 未开始 |
+| 当前阶段 | `tc-0.0.48` M0 已通过，M1–M5 未开始 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。后续 0.0.48–0.0.56 的目标、里程碑与验收门槛见
 [TC 开发目标规划 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md)；0.0.48 的执行
 拆分为 [开发测试计划](docs/TC开发计划-0.0.48.md) 与
 [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)。两份文档已冻结，固定 fixture
-已登记；0.0.48 实现与 G12 尚未开始。
+已登记；M0 基线、fixture 验证与 arena 原型测量已通过，产品运行时仍为 0.0.47 实现，
+M1–M5 与 G12 尚未开始。
 
 ## 快速开始
 
@@ -29,6 +30,13 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 cmake -S . -B .tmp/build
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
+
+# 使用 CMake 配置的工具链环境执行手工脚本
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/tools/s9_capacity_report.py --check
+
+# 完整收尾静态检查
+python3 tests/closeout.py --build-dir .tmp/build
 ```
 
 构建要求：Clang（严格 C11，禁用 GNU 语言扩展）、CMake 3.16+、Python 3、POSIX 2008 环境。
@@ -41,7 +49,7 @@ ctest --test-dir .tmp/build --output-on-failure
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# 对抗测试（5 个 fast + 1 个 slow 变异测试）
+# 对抗测试（6 个 fast + 1 个 slow 变异测试）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # S1 确定性单阶段/分片反馈（不能替代完整 determinism.s1）
@@ -59,11 +67,15 @@ python3 tests/tools/performance_baseline.py \
 ### 测试依赖
 
 S7/S8/S9/S10 差分与工具链测试默认要求 `clang`、`llvm-ar`（或对应 target ar）、
-`ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与 `qemu-system-riscv32`；DWARF 校验另需
-`llvm-dwarfdump`，真实 gdb 冒烟另需 `gdb`（或 `gdb-multiarch`）。缺失时配置失败。
+`llvm-nm`、`ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与 `qemu-system-riscv32`；
+DWARF 校验另需 `llvm-dwarfdump`，真实 gdb 冒烟另需 `gdb`（或 `gdb-multiarch`）。缺失时配置失败。
 
 `-DTC_ENABLE_AOT_TESTS=OFF` 只关闭依赖 lld/qemu 的 CTest 项；构建目标运行时仍需要 clang 与
 llvm-ar（或对应 target ar）。
+
+CMake 配置时生成 `.tmp/build/tc-toolchain.json`，记录实际选定的 clang、LLVM、lld、QEMU
+与调试工具。CTest 和直接脚本通过 `tests/toolchain.py` 消费同一份清单；无需手动前置 PATH。
+发布版 `tc-aot` 仍从 PATH 发现工具，以保持发布包可重定位。
 
 ## 工具入口
 
@@ -165,19 +177,22 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 - VM GDBstub：断点、单步、继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin。
 - `tc.project` v1、canonical 根、有序 include 根、工程根相对显示路径与 fd 锚定模块身份。
 - `tc --init-project` 与 `tc --test` 的原子写入、回滚、私有快照、超时与有界流捕获。
-- CMake presets、统一 `tests/run.py`、`tc-reduce`、确定性分片与性能/规模基线。
+- CMake presets、统一 `tests/run.py`（含 `--exec`）、`tests/closeout.py`、构建树工具链清单、
+  `tc-reduce`、确定性分片与性能/规模基线。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异与关键源码变异测试。
 - 自动/手动 tag 发布统一校验 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、
   禁止 `pull_request_target` 与失败开放步骤。
 
 ### 验证状态
 
-- 0.0.47 CTest 注册总数 108，其中 fast 54；收尾检查 51 项。
-- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 107 项。
+- CTest 注册总数 112，其中 fast 56；收尾检查 51 项。
+- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 111 项。
 - 0.0.46 baseline harness 873/873，覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
-- **G0–G11 PASS**。当前证据入口与复现命令见 [门禁状态](docs/gates/README.md) 与
-  [tests/README.md](tests/README.md)。
+- **G0–G11 PASS**；0.0.48 M0 聚焦测试、fast 56 项、对抗套件 7/7 与完整 112 项 CTest
+  全部通过，9 个变异全部杀死。
+- 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
+  [M0 记录](docs/gates/TC-M0基线记录-0.0.48.md) 与 [tests/README.md](tests/README.md)。
 
 ## 开发路线
 
@@ -227,6 +242,7 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 | [TC 开发目标规划 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md) | 后续版本目标、里程碑、依赖、风险与验收门槛 |
 | [TC 开发计划 0.0.48](docs/TC开发计划-0.0.48.md) | 0.0.48 开发测试计划与 G12 门禁 |
 | [TC 运行时模块化设计 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 模块、私有 API、构建/链接与 arena 详细设计 |
+| [M0 基线记录](docs/gates/TC-M0基线记录-0.0.48.md) | 四 profile B0、固定 fixture 与双 arena 原型证据 |
 | [对抗性测试与审查方案](docs/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、发布门禁与审查清单 |
 | [测试指南](tests/README.md) | CTest 入口、标签、证据、确定性与性能基线 |
 | [文档地图](docs/README.md) | 文档入口与阅读顺序 |

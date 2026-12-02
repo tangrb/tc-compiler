@@ -17,7 +17,8 @@ stdin、四种档案的调试 ELF、GDB 协议与语义；发布回归覆盖产�
 `vm.gdb.protocol` 当前为 451 checks。
 性能与规模基线记录编译、产物大小、VM/QEMU 执行和 RSS 高水位，不设置时间或内存阈值。
 `toolchain.presets` 还负责严格 C11/POSIX 静态守卫：校验 CMake 与目标运行时编译模式、
-局部特性测试宏、`realpath` 的 X/Open 700 声明，以及禁用接口和非 format attribute。
+局部特性测试宏、`realpath` 的 X/Open 700 声明、禁用接口、非 format attribute，以及
+构建树工具链清单与 `tests/run.py --exec` 的失败关闭行为。
 所有临时脚本、fixture 与编译产物置于项目 `.tmp/`，版本控制测试源仍位于 `tests/`。
 T3 的 journal/RSP/协议/语义测试为 `unit`/`toolchain`/`slow`，`vm.gdb.e2e` 为
 `unit`/`toolchain`/`aot` 且不属于 fast。上述入口依据
@@ -27,8 +28,10 @@ PASS 证据。
 
 0.0.48 的固定语料已登记在 `fixtures/runtime_size/`，对应
 [开发测试计划](../docs/TC开发计划-0.0.48.md)与
-[运行时模块化设计](../docs/TC运行时模块化设计-0.0.48.md)。新增 CTest 入口尚未注册，
-M0/G12 未执行；这些 fixture 当前不构成 0.0.48 已实现或门禁通过的证据。
+[运行时模块化设计](../docs/TC运行时模块化设计-0.0.48.md)。M0 已注册
+`toolchain.runtime_size_fixtures`、`toolchain.size_baseline` 与
+`toolchain.arena_prototype`，覆盖 fixture/侧车追溯、四 profile B0 与独立 ELF/归档
+解析，以及双 allocator 几何增长原型；M1–M5/G12 未执行。
 
 `determinism.s1` 默认保持完整验证；`--phase=repeated|harness|order` 可单独运行
 重复执行、哈希种子或顺序扰动阶段，`--shard-index`/`--shard-count` 对源与用例
@@ -44,12 +47,12 @@ M0/G12 未执行；这些 fixture 当前不构成 0.0.48 已实现或门禁通�
 | Traceability | `traceability/` | — | 80 码表、结构性覆盖矩阵、生成器检查、矩阵 case id 存在性交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导的期望值及规范来源；`validate.py` 校验诊断与运行时 golden，`run.py` 执行 w32/w64 运行时 golden |
 | Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料 |
-| Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测；`toolchain.performance_baseline`（编译/产物/VM/QEMU 规模报告，时间与 RSS 不作阈值） |
+| Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测；`toolchain.performance_baseline`（编译/产物/VM/QEMU 规模报告，时间与 RSS 不作阈值）；M0 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.arena_prototype`（固定语料、四 profile B0、ELF/归档结构与双 arena 原型） |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
-| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流负向变异、关键源码变异测试；见 [adversarial/README.md](adversarial/README.md) |
+| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流负向变异、M0 工具失败关闭与 9 个关键源码变异；见 [adversarial/README.md](adversarial/README.md) |
 
-对抗套件共 6 个 CTest：5 个 fast，`adversarial.mutation` 为 slow，当前必须杀死 5 个
+对抗套件共 7 个 CTest：6 个 fast，`adversarial.mutation` 为 slow，当前必须杀死 9 个
 关键源码变异。`UBScan` 不是当前仓库配置的工作流；UBSan 已包含在 `ASan` 工作流中。
 
 运行：
@@ -68,8 +71,21 @@ python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
   --phase repeated --shard-index 0 --shard-count 8
 ```
 
-手工调用差分、静态一致与路径测试脚本时，默认解析 `.tmp/build` 下的当前工具；
-可用 `TC_VM`/`TC_AOT` 显式覆盖，不再回退到仓库根 `build/`。
+CMake 配置时生成 `.tmp/build/tc-toolchain.json`，记录实际选定的 clang、llvm-ar、
+llvm-nm、lld、QEMU 与调试工具。CTest 和直接运行的测试脚本通过
+`tests/toolchain.py` 消费同一份清单；无需手动前置 PATH，也不会回退到仓库根 `build/`。
+任意手工命令可使用统一环境执行：
+
+```sh
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/tools/s9_capacity_report.py --check
+```
+
+完整收尾静态检查使用：
+
+```sh
+python3 tests/closeout.py --build-dir .tmp/build
+```
 
 工程模型回归入口为 `cli.contract`、`project.manifest`、`project.init`、
 `project.init_fault`、`project.paths_unit`、`project.paths`、`project.paths_aot`
@@ -130,7 +146,7 @@ checked/必选 trap 分离、UART 分帧 stdin、flat 产物、1072 个静态源
 首诊一致、32 个 C 调用者 RISC-V ILP32 互操作、14 个 TC caller → C callee 反向
 ABI 用例、重复构建/执行与 O0/O2 确定性，以及标准条款/边界/差分/fuzz/平台长期
 回归语料。RISC-V ABI 规则见 [conformance/abi/README.md](conformance/abi/README.md)。
-AOT 构建/测试默认要求 `clang`、`llvm-ar`（或对应 target ar）、`ld.lld`、
+AOT 构建/测试默认要求 `clang`、`llvm-ar`（或对应 target ar）、`llvm-nm`、`ld.lld`、
 `qemu-system-aarch64`、`qemu-system-arm` 与 `qemu-system-riscv32`；P4a 的 DWARF
 校验另需 `llvm-dwarfdump`，T2/T3 真实 gdb 冒烟另需 `gdb`（或 `gdb-multiarch`）；
 缺失时 CMake 配置失败。
@@ -160,7 +176,8 @@ TC 退出记录必须匹配，时间和 RSS 不作为门禁阈值。RSS 是子�
 高水位，不是单次命令的精确峰值。
 
 ```sh
-python3 tests/tools/performance_baseline.py \
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/tools/performance_baseline.py \
   --tc-vm .tmp/build/src/driver/tc-vm --tc-aot .tmp/build/src/driver/tc-aot \
   --output .tmp/performance-baseline.json --profile aarch64-baremetal \
   --iterations 100 1000 10000 --repeat 3 --qemu qemu-system-aarch64
@@ -170,8 +187,35 @@ CTest 入口 `toolchain.performance_baseline` 运行小规模 AArch64 裸机报�
 `--qemu` 省略时只验证编译与 VM 执行。其它 profile 可显式选择
 `arm32-baremetal`、`riscv32-baremetal` 或 `aarch64-linux-user`。
 
-0.0.47 CTest 注册总数 108（fast 54），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 107 项；收尾检查 51 项，G0–G11 全部通过。
+### 0.0.48 M0 基线与 arena 原型
+
+`toolchain.runtime_size_fixtures`（fast）校验 15 个 case id、目录、严格侧车与计划附录。
+`toolchain.size_baseline`（aot/slow）在四 profile 上运行固定语料，生成 asm/obj/elf/flat、
+重复 ELF、VM 期望、独立 ELF section/program header/BSS 和归档依赖闭包报告。
+`toolchain.arena_prototype`（slow）在 `.tmp/` 中编译宿主探针，以独立整数/浮点 allocator
+测量 16 KiB Token、混合读取与 restart/replay，并比较当前精确增长和几何增长原型。
+
+```sh
+ctest --test-dir .tmp/build --output-on-failure \
+  -R '^toolchain\.(runtime_size_fixtures|size_baseline|arena_prototype)$'
+
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/tools/performance_baseline.py \
+  --tc-vm .tmp/build/src/driver/tc-vm --tc-aot .tmp/build/src/driver/tc-aot \
+  --fixtures tests/fixtures/runtime_size \
+  --output .tmp/runtime-size-b0.json --work-dir .tmp \
+  --repeat 2 --llvm-nm llvm-nm
+```
+
+基线报告 schema 为 1、`kind` 为 `B0`；ELF 解析不依赖 `tc-aot` 自报大小，归档闭包来自
+对象未定义符号的传递成员图，但不是实际 link map。`--qemu` 仅用于单 profile 原生执行，
+省略时仍完成四 profile 编译与 VM 验证。arena 原型只要求几何增长满足 64 KiB/384 KiB；
+时间和 RSS 不作为阈值。当前证据与限制见
+[M0 记录](../docs/gates/TC-M0基线记录-0.0.48.md)。
+
+CTest 注册总数 112（fast 56），CI 预设排除资源密集的
+`conformance.s10_long_branch` 后执行 111 项；收尾检查 51 项，G0–G11 全部通过，
+0.0.48 M0 通过。对抗套件 7/7 通过，9 个关键源码变异全部杀死。
 0.0.46 harness 873/873
 （608 编译、131 工具、133 运行、1 属性）；单元检查 frontend 688、sem 102、ct 370、
 ir 7308、vm 514、aot 82、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、
@@ -194,4 +238,5 @@ S10 补充套件包括：
 `tests/tools/abi_mutation_audit.py --check`、
 `tests/tools/s9_capacity_report.py --check` 与
 `tests/tools/s9_softfloat_audit.py --check` 是手动审计工具，不进入 ctest；
+直接运行时会自动加载构建树工具链清单，也可通过 `tests/run.py --exec` 执行。
 后者扫描 ARM32 运行时对象，确认 binary64 不含 `d` 寄存器浮点指令。

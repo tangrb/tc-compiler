@@ -16,6 +16,7 @@ English: [README.en.md](README.en.md)。
 | [TC 开发目标规划-0.0.48-0.0.56.md](TC开发目标规划-0.0.48-0.0.56.md) | 后续版本目标、里程碑、依赖、风险与验收门槛 |
 | [TC 开发计划-0.0.48.md](TC开发计划-0.0.48.md) | 0.0.48 开发测试计划：范围、质量目标、测试体系、阶段与 G12 门禁 |
 | [TC 运行时模块化设计-0.0.48.md](TC运行时模块化设计-0.0.48.md) | 0.0.48 详细设计：模块、私有 API、构建/链接、arena 与错误模型 |
+| [M0 基线记录](gates/TC-M0基线记录-0.0.48.md) | 四 profile B0、固定 fixture 与双 arena 原型的当前证据 |
 | [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |
 | [ABI 规则矩阵](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 参考版本、双向 C/TC 互操作、规则覆盖与明确范围限制 |
 | [实现模块边界](../src/README.md) | 源码目录、模块所有权与目标无关/目标相关边界 |
@@ -33,13 +34,30 @@ English: [README.en.md](README.en.md)。
 VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 tests README。
 
 - 已交付工具链版本为 0.0.47，语言与契约版本保持 0.0.46/1；G0–G11 全部通过。
-- 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0/G12 未开始。
+- CMake 配置生成构建树工具链清单，CTest 与直接脚本共用 `tests/toolchain.py`；手工命令使用
+  `tests/run.py --exec`，收尾静态检查使用 `tests/closeout.py`。
+- 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
+  验证与 arena 原型测量已通过，M1–M5/G12 未开始。
 - 宿主实现使用严格 C11 与 POSIX 2008；实现约定见
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
 - 0.0.48–0.0.56 开发顺序见 [TC 开发目标规划](TC开发目标规划-0.0.48-0.0.56.md)；
   可选优化管线（SSA/regalloc/内联）未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型（§13.2.1/§13.2.2）。
+
+## README 组织约定
+
+子目录 README 统一采用以下阅读顺序：
+
+1. **用途与范围**：该目录负责什么、不负责什么；
+2. **快速开始**：最少可运行的命令；
+3. **结构与入口**：文件、脚本、CTest 或 API 入口；
+4. **契约与规则**：必须遵守的语义、格式和失败策略；
+5. **验证与证据**：报告位置、判定方式和复现命令；
+6. **参考**：权威标准、设计与上层指南。
+
+能力清单和测试计数只在 `README.md`、`src/README.md`、`src/CONTRACTS.md` 与
+`tests/README.md` 维护；子目录 README 应链接这些事实源，避免复制后过期。
 
 ## 仓库级文档
 

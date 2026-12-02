@@ -1,33 +1,65 @@
 # Adversarial tests
 
 This directory contains independent, fail-closed checks that complement the
-conformance and differential suites.  Expectations are derived from the 0.0.46
-standard or from the published ABI/workflow contracts, never from compiler
-output.
+conformance and differential suites. Expectations come from the 0.0.46 standard,
+the published ABI rules or repository workflow contracts; they are never copied
+from compiler output.
 
-| Entry point | Focus | Default CTest label |
-| --- | --- | --- |
-| `semantics_oracle.py` | Independent integer/float arithmetic and formatting models | `unit`, `fast` |
-| `diagnostic_adversary.py` | First-diagnostic priority and exact positions | `conformance`, `fast` |
-| `pointer_state_adversary.py` | Null/live/one-past/dangling permission matrix | `conformance`, `fast` |
-| `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs and stdio mixing | `toolchain`, `fast` |
-| `release_workflow_adversary.py` | Release gate structure, shell syntax and negative mutations | `toolchain`, `fast` |
-| `mutation_test.py` | Source mutation kills for diagnostics, semantics and ABI | `toolchain`, `slow` |
-
-Registered CTests are `adversarial.semantics_oracle`, `adversarial.diagnostics`,
-`adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`
-and `adversarial.mutation`. The first five are fast; the mutation test is slow and
-currently requires all five registered source mutants to be killed.
+## Quick start
 
 ```sh
+# All registered adversarial entries
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+
+# Run one script with the CMake-configured toolchain environment
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/adversarial/semantics_oracle.py .tmp/build/src/driver/tc-vm
 ```
 
-Rules:
+The first six entries are `fast`; `adversarial.mutation` is `slow` and builds a
+private repository copy under `.tmp/`.
+
+## Entry points
+
+| CTest entry | Script | Focus | Labels |
+| --- | --- | --- | --- |
+| `adversarial.semantics_oracle` | `semantics_oracle.py` | Independent integer/float arithmetic, formatting and input models | `unit`, `fast` |
+| `adversarial.diagnostics` | `diagnostic_adversary.py` | First-diagnostic priority and exact positions | `conformance`, `fast` |
+| `adversarial.pointer_state` | `pointer_state_adversary.py` | Null/live/one-past/dangling permission matrix | `conformance`, `fast` |
+| `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs and stdio mixing | `toolchain`, `fast` |
+| `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax and negative mutations | `toolchain`, `fast` |
+| `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
+| `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input and M0 tools | `toolchain`, `slow` |
+
+## Coverage snapshot
+
+The current suite covers:
+
+- 29 independent semantics/input groups;
+- 14 diagnostic priority/position cases;
+- 18 pointer-state cases;
+- 48 filesystem identity/publication checks;
+- 69 release-workflow structure/mutation/shell checks;
+- 42 M0 tool fail-closed checks;
+- 9 critical source mutants, all of which must be killed.
+
+Counts are maintained in the individual scripts and summarized here only for
+navigation. The authoritative test index is [tests/README.md](../README.md).
+
+## Oracle and failure policy
 
 - A skipped, timed out or crashed adversarial case is a failure.
-- VM/AOT agreement is not an independent oracle; these tests use Python models,
+- VM/AOT agreement is not an independent oracle. These tests use Python models,
   explicit standard-derived tables or negative workflow mutations.
 - Temporary files and mutation builds stay under the repository `.tmp/`.
 - Timing and memory are observations only unless a test explicitly checks a
   documented implementation limit.
+- Source mutation runs in a private copy and must kill every registered mutant;
+  a survivor is a test gap or an equivalent mutant, not a pass.
+
+## References
+
+- [Testing guide](../README.md)
+- [0.0.46 language standard](../../docs/TC语言及编译器标准-0.0.46.md)
+- [ABI rule matrix](../conformance/abi/README.md)
+- [Release audit](../../tests/tools/s10_release_audit.py)

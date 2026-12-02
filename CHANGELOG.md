@@ -9,10 +9,18 @@
   C 互操作规划至 0.0.55。
 - 冻结 [0.0.48 开发测试计划](docs/TC开发计划-0.0.48.md)与
   [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)，登记 15 个固定 fixture；
-  0.0.48 实现与 G12 尚未开始。
+  完成 M0 四 profile B0、fixture 验证与双 arena 原型测量，M1–M5/G12 尚未开始。
 
 ### 测试基建
 
+- 新增 0.0.48 M0 固定 fixture 基线、独立 ELF/section/BSS 与归档闭包解析，以及双
+  allocator arena 几何增长原型；时间和 RSS 仍不作为阈值。
+- 扩大对抗覆盖：新增 M0 工具失败关闭入口，扩展输入 Token、指针状态、文件身份和
+  发布工作流变异，并将关键源码变异增至 9 个；修复 ELF32 program-header 解析与
+  arena 注入锚点失败关闭。
+- 统一测试工具链环境：CMake 生成构建树工具链清单，CTest 与直接脚本共享同一组
+  clang/LLVM/QEMU 路径；新增 `tests/run.py --exec` 与 `tests/closeout.py`，消除手工
+  前置 PATH 导致的偶发失败。
 - 优化 harness 正常退出清理路径，在无存活后代时跳过完整进程树 quiesce，并保留
   timeout/crash/后代回收语义；`determinism.s1` 增加慢宿主超时余量。
 
@@ -72,6 +80,6 @@
 
 ### 验证口径
 
-- CI 全量套件运行 107 项；本地收尾注册并运行 108 项 CTest，其中 54 项标记为 fast；
-  收尾检查共 51 项。
+- CI 全量套件排除资源密集的 `conformance.s10_long_branch`；本地收尾注册并运行完整
+  CTest 套件，收尾检查共 51 项。
 - `vm.gdb.protocol` 当前为 451 checks。

@@ -1,8 +1,48 @@
-# Static conformance suites
+# Conformance suites
 
 This tree holds the LEX/SYN, IMPORT and SEM static conformance cases and the
 positive acceptance/property gates.  Every case is derived from the standard,
 never backfilled from compiler output.
+
+## Quick start
+
+```sh
+# Full conformance harness gate
+ctest --test-dir .tmp/build -R '^harness\.conformance$' --output-on-failure
+
+# Run a source-table check with the configured toolchain
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/conformance/static/s1_cases.py --check
+```
+
+## CTest and adapter behavior
+
+The harness requires an adapter.  `tests/CMakeLists.txt` configures
+`.tmp/build/tc_adapter.py` with this build tree's `tc-vm` path and registers:
+
+```sh
+ctest --test-dir .tmp/build -R harness.conformance --output-on-failure
+ctest --test-dir .tmp/build -R 'determinism.s1|determinism.s2s3|determinism.s4' --output-on-failure
+ctest --test-dir .tmp/build -R 'sem.unit|conformance.s2s3_cases|conformance.s4_cases' --output-on-failure
+```
+
+S1 determinism phase/shard feedback, the observational performance baseline and
+the independent adversarial suites are documented in the
+[testing guide](../README.md) and [adversarial test guide](../adversarial/README.md);
+none replaces the complete conformance gate.
+
+`adapter.selftest` uses fake tc-vm scripts to prove the adapter is fail-closed
+(wrong file, junk stderr, stdout, property path).  The adapter runs
+`tc-vm --static-only` for compile cases and parses the stable diagnostic line;
+compile cases require exactly one diagnostic (stage/code/primary/related).
+Acceptance cases are tool cases: exit 0, empty stdout/stderr, two runs
+byte-identical.  The property case generates deterministic random byte inputs
+and requires no crash/hang and, on rejection, exactly one LEX/SYN diagnostic.
+
+`not_implemented` is never allowed by the gate; every selected case is either a
+pass or a failure.
+
+## Suite map
 
 - S1 LEX/SYN: `lex/`, `syn/`, `accept/`, `fuzz/` (source table
   `s1_cases.py`).
@@ -103,6 +143,8 @@ never backfilled from compiler output.
   the auipc/jalr far-branch lowering.  `tests/tools/s10_release_audit.py` checks the
   release surface.
 
+## Directory layout
+
 ```text
 tests/conformance/
   static/
@@ -193,29 +235,9 @@ Negative cases use `TC-LEX-SYN-NNNN` (LEX) and `TC-SYN-<DOMAIN>-NNNN` (SYN).
 Positive tool cases use `TC-TOOL-SYN-NNNN`; the property case uses
 `TC-FZ-LEX-NNNN`.  All ids are unique across the selected suite.
 
-## Running
+## References
 
-The harness requires an adapter.  `tests/CMakeLists.txt` configures
-`.tmp/build/tc_adapter.py` with this build tree's `tc-vm` path and registers:
-
-```sh
-ctest --test-dir .tmp/build -R harness.conformance --output-on-failure
-ctest --test-dir .tmp/build -R 'determinism.s1|determinism.s2s3|determinism.s4' --output-on-failure
-ctest --test-dir .tmp/build -R 'sem.unit|conformance.s2s3_cases|conformance.s4_cases' --output-on-failure
-```
-
-S1 determinism phase/shard feedback, the observational performance baseline and
-the independent adversarial suites are documented in the
-[testing guide](../README.md) and [adversarial test guide](../adversarial/README.md);
-none replaces the complete conformance gate.
-
-`adapter.selftest` uses fake tc-vm scripts to prove the adapter is fail-closed
-(wrong file, junk stderr, stdout, property path).  The adapter runs
-`tc-vm --static-only` for compile cases and parses the stable diagnostic line;
-compile cases require exactly one diagnostic (stage/code/primary/related).
-Acceptance cases are tool cases: exit 0, empty stdout/stderr, two runs
-byte-identical.  The property case generates deterministic random byte inputs
-and requires no crash/hang and, on rejection, exactly one LEX/SYN diagnostic.
-
-`not_implemented` is never allowed by the gate; every selected case is either a
-pass or a failure.
+- [0.0.46 test plan](../../docs/TC开发测试计划-0.0.46.md)
+- [0.0.46 language standard](../../docs/TC语言及编译器标准-0.0.46.md)
+- [Harness guide](../harness/README.md)
+- [Testing guide](../README.md)

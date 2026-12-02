@@ -31,9 +31,10 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 
 from diff import engine  # noqa: E402
+import toolchain  # noqa: E402
 
 CASE_ID = "TC-ABI-S8-0010"
-CLANG = shutil.which("clang")
+CLANG = toolchain.which("clang")
 CPREFIX = r"""#include <stdint.h>
 extern int tc_rt_write_scalar(uint32_t tag, uint32_t newline, uint64_t bits);
 static void pi(uint64_t value) { (void)tc_rt_write_scalar(3, 1, value); }

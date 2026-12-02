@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWED = {"unit", "conformance", "determinism", "toolchain", "aot", "slow", "fast"}
@@ -22,15 +24,19 @@ FIXED_LABELS = {
     "toolchain.diag_json": {"unit", "toolchain", "fast"},
     "determinism.s1_runner": {"determinism", "toolchain", "fast"},
     "toolchain.performance_baseline": {"toolchain", "aot"},
+    "toolchain.runtime_size_fixtures": {"toolchain", "fast"},
+    "toolchain.arena_prototype": {"toolchain", "slow"},
+    "toolchain.size_baseline": {"toolchain", "aot", "slow"},
     "adversarial.semantics_oracle": {"unit", "fast"},
     "adversarial.diagnostics": {"conformance", "fast"},
     "adversarial.pointer_state": {"conformance", "fast"},
     "adversarial.filesystem": {"toolchain", "fast"},
     "adversarial.release_workflow": {"toolchain", "fast"},
+    "adversarial.runtime_size": {"toolchain", "fast"},
     "adversarial.mutation": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 108
-FAST_CTESTS = 54
+TOTAL_CTESTS = 112
+FAST_CTESTS = 56
 CHECKS = 0
 FAILS = 0
 
@@ -98,6 +104,123 @@ def main() -> int:
             check(not any(arg.startswith("-std=gnu") for arg in arguments),
                   f"host compile does not use GNU C mode: {item.get('file', '?')}")
 
+    manifest_path = build_dir / "tc-toolchain.json"
+    check(manifest_path.is_file(), "configure writes tc-toolchain.json")
+    manifest_tools = {}
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            manifest = {}
+        check(manifest.get("schema") == 1, "toolchain manifest schema is 1")
+        raw_tools = manifest.get("tools")
+        if isinstance(raw_tools, dict):
+            manifest_tools = raw_tools
+        check(isinstance(raw_tools, dict), "toolchain manifest has a tools object")
+        cache_path = build_dir / "CMakeCache.txt"
+        cache_text = (cache_path.read_text(encoding="utf-8", errors="replace")
+                      if cache_path.is_file() else "")
+
+        def cache_value(name: str) -> str | None:
+            match = re.search(rf"(?m)^{re.escape(name)}:[^=]+=(.*)$", cache_text)
+            return match.group(1) if match else None
+
+        for tool, variable in (("clang", "TC_TARGET_CLANG"),
+                               ("llvm-ar", "TC_LLVM_ARCHIVER"),
+                               ("llvm-nm", "TC_LLVM_NM"),
+                               ("ld.lld", "TC_LLD")):
+            expected = cache_value(variable)
+            if expected:
+                check(manifest_tools.get(tool) == expected,
+                      f"toolchain manifest records CMake-selected {tool}")
+
+    probe_code = (
+        "import sys; sys.path.insert(0, sys.argv[1]); "
+        "import toolchain; print(toolchain.which('clang'))"
+    )
+    polluted = dict(os.environ)
+    polluted["PATH"] = os.pathsep.join(("/usr/bin", "/bin"))
+    polluted["TC_TOOLCHAIN_JSON"] = str(manifest_path)
+    polluted["TC_BUILD_DIR"] = str(build_dir)
+    polluted.pop("TC_TARGET_CLANG", None)
+    expected_clang = manifest_tools.get("clang")
+    if expected_clang:
+        probe = subprocess.run(
+            [sys.executable, "-c", probe_code, str(ROOT / "tests")],
+            cwd=ROOT, env=polluted, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False)
+        check(probe.returncode == 0 and
+              probe.stdout.decode("utf-8", "replace").strip() == expected_clang,
+              "toolchain resolver prefers the manifest over a polluted PATH")
+
+        executed = subprocess.run(
+            [sys.executable, str(ROOT / "tests/run.py"),
+             "--build-dir", str(build_dir), "--exec", "--",
+             sys.executable, "-c", probe_code, str(ROOT / "tests")],
+            cwd=ROOT, env=polluted, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False)
+        check(executed.returncode == 0 and
+              executed.stdout.decode("utf-8", "replace").strip() == expected_clang,
+              "tests/run.py --exec uses the configured toolchain")
+
+    with tempfile.TemporaryDirectory(prefix="toolchain-env-",
+                                     dir=ROOT / ".tmp") as temporary:
+        work = Path(temporary)
+        fake = work / "clang"
+        fake.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        fake.chmod(0o755)
+        fake_manifest = work / "tc-toolchain.json"
+        fake_manifest.write_text(json.dumps({"schema": 1,
+                                             "tools": {"clang": str(fake)}}),
+                                 encoding="utf-8")
+        fake_env = dict(polluted)
+        fake_env["TC_TOOLCHAIN_JSON"] = str(fake_manifest)
+        fake_probe = subprocess.run(
+            [sys.executable, "-c", probe_code, str(ROOT / "tests")],
+            cwd=ROOT, env=fake_env, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False)
+        check(fake_probe.returncode == 0 and
+              fake_probe.stdout.decode("utf-8", "replace").strip() == str(fake),
+              "toolchain manifest wins over PATH for synthetic tools")
+
+        empty = work / "empty"
+        empty.mkdir()
+        missing_manifest = subprocess.run(
+            [sys.executable, str(ROOT / "tests/run.py"),
+             "--build-dir", str(empty), "--exec", "--",
+             sys.executable, "-c", "pass"],
+            cwd=ROOT, env=polluted, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False)
+        check(missing_manifest.returncode == 70 and
+              b"manifest not found" in missing_manifest.stderr,
+              "missing toolchain manifest fails closed")
+
+        empty_manifest = work / "empty-toolchain.json"
+        empty_manifest.write_text(json.dumps({"schema": 1, "tools": {}}),
+                                  encoding="utf-8")
+        missing_env = dict(polluted)
+        missing_env["TC_TOOLCHAIN_JSON"] = str(empty_manifest)
+        missing_env["PATH"] = str(empty)
+        missing_tool = subprocess.run(
+            [sys.executable, "-c", probe_code, str(ROOT / "tests")],
+            cwd=ROOT, env=missing_env, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False)
+        check(missing_tool.returncode != 0 and
+              b"not found" in missing_tool.stderr,
+              "missing configured tool fails closed")
+
+    no_command = subprocess.run(
+        [sys.executable, str(ROOT / "tests/run.py"), "--exec"],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(no_command.returncode == 2, "tests/run.py --exec requires a command")
+    closeout = subprocess.run(
+        [sys.executable, str(ROOT / "tests/closeout.py"),
+         "--build-dir", str(build_dir), "--list"],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(closeout.returncode == 0 and
+          len(closeout.stdout.decode("utf-8", "replace").splitlines()) == 51,
+          "tests/closeout.py lists all 51 closing checks")
+
     gnu_sources = []
     default_sources = []
     forbidden_sources = []
@@ -152,7 +275,6 @@ def main() -> int:
     report = json.loads(result.stdout.decode("utf-8"))
     tests = report.get("tests", [])
     check(bool(tests), "CTest registers tests")
-    cache_path = build_dir / "CMakeCache.txt"
     aot_enabled = (not cache_path.is_file() or
                    "TC_ENABLE_AOT_TESTS:BOOL=OFF" not in
                    cache_path.read_text(encoding="utf-8", errors="replace"))

@@ -17,20 +17,46 @@
 | G9 | S9 freestanding/裸机与 32 位后端 | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 多目标扩展与长期回归 | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 工具链与工程模型 | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 裸机瘦身与运行时模块化 | **未开始** | [开发测试计划](../TC开发计划-0.0.48.md) |
+| G12 | 0.0.48 裸机瘦身与运行时模块化 | **进行中（M0 PASS）** | [M0 记录](TC-M0基线记录-0.0.48.md) |
 
 ## 当前结论
 
 - G0–G11 全部通过。
-- 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0/G12 未开始。
-- 当前注册 108 项 CTest（fast 54）、51 项收尾检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 107 项；`vm.gdb.protocol` 为 451 checks。
+- 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
+  验证与 arena 原型测量已通过，M1–M5/G12 未开始。
+- 当前注册 112 项 CTest（fast 56）、51 项收尾检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 111 项；`vm.gdb.protocol` 为 451 checks。
+- M0 聚焦测试、fast 56 项、对抗套件 7/7、完整 112 项 CTest 与 51 项收尾静态检查全部通过，
+  9 个关键源码变异全部杀死。
+- CMake 构建树工具链清单统一 CTest 与直接脚本环境；`tests/run.py --exec` 与
+  `tests/closeout.py` 为当前手工执行和收尾入口。
 - 发布门禁校验自动/手动 tag 的 commit/tag 与签名证据，并强制 action SHA 固定、
   默认只读权限、禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit 与
   候选目录限定清理。
 - 固定 Linux CI 的四 profile 真实 gdb 签名证据已通过发布审计；本地、SKIP 或不完整证据不能关闭 G11。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与
   [tests/README](../../tests/README.md)。
+
+## 门禁记录模板
+
+每份门禁记录只保留当前结论与可复现证据，建议章节为：
+
+1. 结论与范围；
+2. 证据入口；
+3. 复现命令；
+4. 当前限制。
+
+逐轮审计、修复过程、历史 commit 与环境快照留在 git 历史，不写入分支文档。
+
+## 0.0.48 M0 证据入口
+
+| 范围 | 当前证据 |
+| ---- | ---- |
+| 固定 fixture、侧车与 case id | `toolchain.runtime_size_fixtures` |
+| 四 profile B0、ELF/section/BSS/归档闭包 | `toolchain.size_baseline` |
+| 双 allocator、16 KiB Token、混合读取与 restart/replay | `toolchain.arena_prototype` |
+| 语义/输入、诊断、指针、文件身份、发布工作流与 M0 工具对抗 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.runtime_size` |
+| 关键源码变异 | `adversarial.mutation`（9/9 killed） |
 
 ## 0.0.47 证据入口
 
@@ -43,7 +69,7 @@
 | P4b / G11 调试 ELF 与签名证据 | `toolchain.debug_elf`、`toolchain.g11_evidence`、`release.s10_audit` |
 | T4–T6 诊断、测试基建与可复现发布 | `t4.diag`、`toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce`、`release.t6_repro`、`release.layout` |
 | 开发反馈与度量 | `determinism.s1_runner`、`toolchain.performance_baseline`（时间与 RSS 仅作观测） |
-| 对抗验证与发布门禁 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.mutation`、`release.audit_selftest`、`release.s10_audit` |
+| 对抗验证与发布门禁 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.runtime_size`、`adversarial.mutation`、`release.audit_selftest`、`release.s10_audit` |
 
 规范依据始终是 [标准](../TC语言及编译器标准-0.0.46.md)、
 [设计](../TC原生编译器设计说明书-0.0.46.md) 与

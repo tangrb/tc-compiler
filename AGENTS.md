@@ -11,8 +11,8 @@
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 后续 0.0.48–0.0.56 开发顺序见 `docs/TC开发目标规划-0.0.48-0.0.56.md`；
 RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
-0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 与 G12 尚未开始，
-当前已交付工具链仍为 0.0.47。
+0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
+验证与 arena 原型测量已通过，M1–M5 与 G12 尚未开始，当前已交付工具链仍为 0.0.47。
 
 ## StepCode 项目资源
 
@@ -70,7 +70,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   合成 IR 地址、`target.xml`、断点/单步/继续、monitor、extended restart、可恢复 stdin 与受限写入；
   `tc-vm --gdb-elf-out=<path>` 的私有调试 ELF writer，支持 AArch64、ARM32 与
   RISC-V32 档案并经四种 profile 的真实 gdb 验证；诊断 JSONL、CMake presets、固定标签、
-  统一 `tests/run.py`、`tc-reduce` 与三架构调试产物重复/跨根确定性。证据入口为
+  统一 `tests/run.py`（含 `--exec`）、`tests/closeout.py`、构建树 `tc-toolchain.json`
+  与 `tests/toolchain.py` 工具链解析、`tc-reduce` 及三架构调试产物重复/跨根确定性。证据入口为
   `t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、`gdb_rsp.unit`、
   `vm.gdb.protocol`（451 checks）、`vm.gdb.semantics`、`vm.gdb.e2e`、
   `toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、`toolchain.diag_json`、
@@ -88,15 +89,16 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
 - 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
-  已登记 15 个固定 fixture；运行时模块拆分、4 KiB/GC、`D+1` 与双 arena 尚未实现，
-  M0/G12 未执行。
+  已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过。运行时模块
+  拆分、4 KiB/GC、`D+1` 与双 arena 尚未实现，M1–M5/G12 未执行。
 - 版本：已交付工具链为 0.0.47，0.0.48 为当前目标版本；语言与契约仍为 0.0.46/1，
   工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；已注册 CTest 总数 108（fast 54），收尾检查 51 项；CI 预设排除
-  资源密集的 `conformance.s10_long_branch` 后运行 107 项，见 `docs/gates/README.md`。
+- 门禁：G0–G11 PASS；已注册 CTest 总数 112（fast 56），收尾检查 51 项；CI 预设排除
+  资源密集的 `conformance.s10_long_branch` 后运行 111 项。对抗套件 7/7 通过，9 个关键
+  源码变异全部杀死，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -161,8 +163,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `src/CONTRACTS.md`，不留在门禁过程记录中。
 5. **同步当前状态**：更新 README/AGENTS/CONTRIBUTING/文档地图/测试 README 的当前能力、
    测试计数、门禁状态与链接；CHANGELOG 按发布版本收敛为当前条目。
-6. **全量验证**：执行
+6. **全量验证**：先执行
    `cmake -S . -B .tmp/build && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`，
+   再运行 `python3 tests/closeout.py --build-dir .tmp/build` 完成下列静态检查；
    并确认 `tests/conformance/static/*_cases.py --check`、
    `tests/conformance/runtime/s6_cases.py --check`、
    `tests/conformance/static/s6_static_cases.py --check`、
@@ -222,6 +225,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.48–0.0.56 开发目标 / 里程碑 / 验收 | `docs/TC开发目标规划-0.0.48-0.0.56.md` |
 | 0.0.48 开发测试计划 / G12 门禁 | `docs/TC开发计划-0.0.48.md` |
 | 0.0.48 运行时模块化详细设计 | `docs/TC运行时模块化设计-0.0.48.md` |
+| 0.0.48 M0 基线 / fixture / arena 原型 | `docs/gates/TC-M0基线记录-0.0.48.md`；入口 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.arena_prototype` |
+| 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_driver.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |

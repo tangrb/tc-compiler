@@ -26,6 +26,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 
 from diff import engine  # noqa: E402
+import toolchain  # noqa: E402
+
+toolchain.install()
 
 CASE_ID = "TC-CAP-S9-0001"
 STATIC_OBJECT = 900005
@@ -47,10 +50,10 @@ end
 
 
 def nm_symbols(elf: Path) -> dict[str, int]:
-    tool = shutil.which("llvm-nm") or "nm"
-    proc = subprocess.run([tool, "--defined-only", str(elf)],
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          timeout=60)
+    tool = toolchain.which("llvm-nm")
+    proc = toolchain.run([tool, "--defined-only", str(elf)],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         timeout=60)
     values: dict[str, int] = {}
     for line in proc.stdout.decode("utf-8", "replace").splitlines():
         parts = line.split()
@@ -104,7 +107,7 @@ def build(profile: str, directory: Path) -> Path:
     (directory / "root.tc").write_text(ROOT_TC, encoding="utf-8")
     (directory / "lib.tc").write_text(LIB_TC, encoding="utf-8")
     elf = directory / "case.elf"
-    proc = subprocess.run(
+    proc = toolchain.run(
         [engine.tc_aot_path(), "--emit=elf", f"--profile={profile}",
          f"--include={directory}", f"--output={elf}",
          str(directory / "root.tc")],

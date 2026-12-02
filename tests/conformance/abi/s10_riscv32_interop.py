@@ -28,6 +28,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 
 from diff import arm32_engine as engine  # noqa: E402
+import toolchain  # noqa: E402
 
 CASE_ID = "TC-ABI-S10-0001"
 PROFILE = "riscv32-baremetal"
@@ -467,11 +468,7 @@ void tc_main(void) { pi((uint64_t)tc_test_call(65534)); }
 
 
 def riscv_clang() -> str | None:
-    for candidate in ("/opt/homebrew/opt/llvm/bin/clang",
-                      "/usr/local/opt/llvm/bin/clang"):
-        if Path(candidate).is_file() and os.access(candidate, os.X_OK):
-            return candidate
-    return shutil.which("clang")
+    return toolchain.which("clang")
 
 
 def load_arm32_interop():

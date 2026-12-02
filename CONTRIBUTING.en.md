@@ -4,7 +4,8 @@ Thanks for your interest in TC-Compiler. The current development branch is **`tc
 the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and project model
 are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/TC开发计划-0.0.48.md)
 and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen, and the
-fixed fixtures are registered; M0/G12 have not started. Later version order is defined in the
+fixed fixtures are registered. M0 baseline, fixture validation and arena prototype measurements
+pass; M1–M5/G12 have not started. Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
@@ -15,7 +16,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- 0.0.48 bare-metal size reduction, link-time section collection and runtime modularization.
+- 0.0.48 M1–M5 bare-metal size reduction, link-time section collection and runtime modularization; M0 baseline tooling is complete.
 - 0.0.49 struct access, stack-frame/call and floating-point fast paths.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
 - Native compiler design: IR, ABI, profiles, roadmap.
@@ -74,7 +75,7 @@ Test entry points, labels, evidence and measurement contracts are maintained in
 ```sh
 # Fast regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# Adversarial tests (five fast + one slow mutation test)
+# Adversarial tests (six fast + one slow mutation test)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Project, debugger and release regressions
 ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)' --output-on-failure
@@ -82,15 +83,24 @@ ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_
 python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
   .tmp/build/tc_adapter.py tests/conformance .tmp/determinism-shard \
   --phase repeated --shard-index 0 --shard-count 8
+# Run a direct script with the CMake-configured toolchain environment
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/tools/s9_capacity_report.py --check
+# Complete closeout static checks
+python3 tests/closeout.py --build-dir .tmp/build
 ```
 
-There are 108 registered tests (54 fast), 51 closing checks and G0–G11 PASS. The CI
-preset runs 107 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+Subdirectory READMEs follow “purpose and scope → quick start → layout and entry points →
+contracts and rules → validation and evidence → references”. Link capability lists and test
+counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
+
+There are 112 registered tests (56 fast), 51 closing checks, G0–G11 PASS and 0.0.48 M0 PASS.
+The CI preset runs 111 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
 `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`
 and `release.s10_audit`.
-AOT differential/toolchain tests need `clang`, `llvm-ar`, `ld.lld`,
+AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,
 `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32`; P4a also needs
 `llvm-dwarfdump`, and T2/T3 need `gdb`. Full dependencies and the
 `-DTC_ENABLE_AOT_TESTS=OFF` boundary are documented in the README.

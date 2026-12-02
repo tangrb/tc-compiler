@@ -70,12 +70,39 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--configure-only", action="store_true")
     parser.add_argument("--no-build", action="store_true")
     parser.add_argument("--jobs", type=int)
+    parser.add_argument("--exec", dest="execute", action="store_true",
+                        help="run an arbitrary command with the configured toolchain environment")
     parser.add_argument("ctest_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     preset = args.preset or ("fast" if args.build_dir is None else "ci")
     ctest_args = args.ctest_args
     if ctest_args and ctest_args[0] == "--":
         ctest_args = ctest_args[1:]
+    if args.execute:
+        if args.list or args.configure_only:
+            parser.error("--exec cannot be combined with --list or --configure-only")
+        if not ctest_args:
+            parser.error("--exec requires a command after --")
+        build_dir = str((ROOT / (args.build_dir or ".tmp/build")).resolve())
+        try:
+            import toolchain
+        except ImportError as exc:
+            print(f"tests/run.py: {exc}", file=sys.stderr)
+            return 70
+        try:
+            environment = toolchain.toolchain_env(build_dir)
+        except toolchain.ToolchainError as exc:
+            print(f"tests/run.py: {exc}", file=sys.stderr)
+            return 70
+        environment["TMPDIR"] = str(TMP)
+        try:
+            result = subprocess.run(ctest_args, cwd=ROOT, env=environment,
+                                    check=False)
+        except OSError as exc:
+            print(f"tests/run.py: cannot execute {ctest_args[0]}: {exc}",
+                  file=sys.stderr)
+            return 70
+        return result.returncode
     query_only = _query_only_argument(ctest_args)
     if query_only is not None:
         print(

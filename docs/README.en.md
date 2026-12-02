@@ -18,6 +18,7 @@ Chinese: [README.md](README.md).
 | [TC Development Goal Plan 0.0.48–0.0.56](TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
 | [TC Development Test Plan 0.0.48](TC开发计划-0.0.48.md) | Scope, quality goals, test system, stages and G12 gate for 0.0.48 |
 | [TC Runtime Modularization Design 0.0.48](TC运行时模块化设计-0.0.48.md) | Detailed design: modules, private APIs, build/link, arenas and error model |
+| [M0 baseline record](gates/TC-M0基线记录-0.0.48.md) | Current four-profile B0, fixed-fixture and dual-arena prototype evidence |
 | [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
 | [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |
@@ -38,8 +39,12 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 `vm.gdb.protocol`. Full entry points and reproduction commands live in the tests README.
 
 - Delivered toolchain 0.0.47 keeps language/contract 0.0.46/1; G0–G11 PASS.
+- CMake writes a build-tree toolchain manifest shared by CTest and direct scripts through
+  `tests/toolchain.py`; use `tests/run.py --exec` for ad-hoc commands and `tests/closeout.py`
+  for closing checks.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
-  fixed fixtures are registered; M0/G12 have not started.
+  fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
+  measurements pass; M1–M5/G12 have not started.
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - The 0.0.48–0.0.56 development sequence is defined in
@@ -48,6 +53,21 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 - No C host public library, embedding API or ABI is provided; the private entry
   points are `tc`/`tc-vm`/`tc-aot`.
 - Both 32/64 are targets; `usize`/`isize` are platform-word types (§13.2.1/§13.2.2).
+
+## README organization
+
+Subdirectory READMEs use a consistent reading order:
+
+1. purpose and scope;
+2. quick start;
+3. layout and entry points;
+4. contracts and rules;
+5. validation and evidence;
+6. references.
+
+Capability lists and test counts are maintained only in the root README,
+`src/README.md`, `src/CONTRACTS.md` and `tests/README.md`; subdirectory READMEs
+link to those sources instead of duplicating facts that can become stale.
 
 ## Repository documents
 
