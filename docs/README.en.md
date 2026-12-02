@@ -1,7 +1,8 @@
 # Documentation map
 
 This directory keeps the 0.0.46 standard, design, development test plan, the
-0.0.47 toolchain and project model, and current gate status.
+0.0.47 toolchain and project model, the 0.0.48–0.0.56 development goal plan,
+and current gate status.
 Chinese: [README.md](README.md).
 
 ## Core documents
@@ -13,6 +14,7 @@ Chinese: [README.md](README.md).
 | [TC Development Test Plan 0.0.46](TC开发测试计划-0.0.46.md) | S0–S10 stages, gates, code/opcode/chapter coverage and traceability |
 | [TC Development and Debugging Toolchain 0.0.47](TC开发调试工具链-0.0.47.md) | 0.0.47 toolchain scope, interface contracts and current capabilities; language semantics remain 0.0.46 |
 | [TC Project Model 0.0.47](TC工程模型-0.0.47.md) | 0.0.47 project layout, `tc.project`, `tc` init/test, root anchor and path rules |
+| [TC Development Goal Plan 0.0.48–0.0.56](TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
 | [Gate status](gates/README.en.md) | Current conclusions and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
 | [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |
@@ -35,8 +37,9 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 - Toolchain 0.0.47 keeps language/contract 0.0.46/1; G0–G11 PASS.
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
-- RTOS, interrupts and concurrency move to 0.0.48. Optional SSA/regalloc/inlining
-  passes are not implemented.
+- The 0.0.48–0.0.56 development sequence is defined in
+  [TC Development Goal Plan](TC开发目标规划-0.0.48-0.0.56.md). Optional
+  SSA/regalloc/inlining passes are not implemented.
 - No C host public library, embedding API or ABI is provided; the private entry
   points are `tc`/`tc-vm`/`tc-aot`.
 - Both 32/64 are targets; `usize`/`isize` are platform-word types (§13.2.1/§13.2.2).

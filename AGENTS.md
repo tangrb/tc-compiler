@@ -9,7 +9,8 @@
 私有只读快照、fork worker、超时、有界流捕获（实际 stdout 至多 1 MiB，完整比较不变）、
 结构化结果、报告与退出映射。
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
-RTOS/中断/并发移交 0.0.48。
+后续 0.0.48–0.0.56 开发顺序见 `docs/TC开发目标规划-0.0.48-0.0.56.md`；
+RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 
 ## StepCode 项目资源
 
@@ -212,6 +213,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 阶段 / 覆盖 / 门禁要求 | `docs/TC开发测试计划-0.0.46.md` |
 | 0.0.47 工具链范围 / 契约 / 里程碑 | `docs/TC开发调试工具链-0.0.47.md` |
 | 0.0.47 工程模型 / tc / 测试布局 | `docs/TC工程模型-0.0.47.md` |
+| 0.0.48–0.0.56 开发目标 / 里程碑 / 验收 | `docs/TC开发目标规划-0.0.48-0.0.56.md` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_driver.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |

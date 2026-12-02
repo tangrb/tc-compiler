@@ -857,8 +857,10 @@ implementation error; allocation failure follows the common OOM path.
   (`LITERAL_TYPE`); the mathematical-zero reading remains an open clarification.
 - Heap objects created by the runtime library are not exposed to core programs;
   heap-region addresses that are not language objects report
-  `TC_RE_ADDR_UNAVAILABLE`.  The allocator seam stays available for a later
-  runtime library.
+  `TC_RE_ADDR_UNAVAILABLE`.  The allocator seam stays private.  The 0.0.51 plan is
+  manual typed `alloc`/`free`; it does not introduce GC, reference counting,
+  finalizers or automatic reclamation.  See the
+  [0.0.48–0.0.56 development goal plan](../docs/TC开发目标规划-0.0.48-0.0.56.md).
 - Strict `and`/`or` evaluation is auditable only through emitted assembly: the
   VM evaluates both operand loads unconditionally, and TC operands are pure
   (§1 forbids nested expressions), so differential execution cannot observe a
@@ -878,7 +880,7 @@ Current implementation status:
 | CFG/DI fixed-point and return reachability | implemented (internal per unit) |
 | CT allowlist/evaluation/caching | implemented |
 | final `TcInstr`/`TcIR`/`TcUnit` materialization and printing | implemented |
-| heap/runtime-library objects | later runtime library |
+| heap/runtime-library objects | not implemented; planned for 0.0.51 as manual `alloc`/`free` |
 | AArch64/ARM32/RISC-V lowering, ABI and frame layout | implemented (W=64 and W=32) |
 | checked build (VM, AArch64, ARM32 and RISC-V) | implemented |
 | freestanding/bare-metal platform instances, 32-bit backends | implemented |

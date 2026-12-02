@@ -1,6 +1,11 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. This branch is the **`tc-0.0.47` toolchain branch**: the 0.0.46 clean-sheet baseline is implemented, and this branch delivers the development/debug toolchain and project model without changing language semantics (see [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md) and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md)). Both designs meet the freeze criteria, G0–G11 PASS, and fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
+Thanks for your interest in TC-Compiler. The current development branch is **`tc-0.0.48`**:
+the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and project model
+are delivered with G0–G11 PASS. Current work follows the
+[TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
+scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
+and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -8,6 +13,8 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
+- 0.0.48 bare-metal size reduction, link-time section collection and runtime modularization.
+- 0.0.49 struct access, stack-frame/call and floating-point fast paths.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
 - Native compiler design: IR, ABI, profiles, roadmap.
 - `src/` frozen contracts, module boundaries and front-end interfaces.
@@ -22,12 +29,15 @@ Not accepted:
 ## Documentation first
 
 Language/semantic/diagnostic changes must first update the [TC Language and Compiler Specification 0.0.46](docs/TC语言及编译器标准-0.0.46.md); architecture changes update the [TC Native Compiler Design 0.0.46](docs/TC原生编译器设计说明书-0.0.46.md).
-0.0.47 toolchain and project changes follow the two 0.0.47 designs; design acceptance clauses are not evidence of current implementation.
+The delivered 0.0.47 scope follows the two 0.0.47 designs. Changes from 0.0.48 onward follow the
+version order in the [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md)
+and must freeze the corresponding standard and design first. Design acceptance clauses are not
+evidence of current implementation.
 
 ## Branch and commits
 
-- Development branch: `tc-0.0.47`.
-- Suggested commit subjects: `docs(0.0.47): ...`, `design(0.0.47): ...`, `chore(0.0.47): ...`.
+- Development branch: `tc-0.0.48`.
+- Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
 ## Build and test
@@ -93,7 +103,7 @@ Please search existing issues and documents first. Include:
 
 ## Pull requests
 
-1. Branch from `tc-0.0.47` with a short-lived branch.
+1. Branch from `tc-0.0.48` with a short-lived branch.
 2. Keep the change minimal; avoid unrelated formatting.
 3. Check internal links and `§` references.
 4. Update [CHANGELOG.md](CHANGELOG.md) / [CHANGELOG.en.md](CHANGELOG.en.md) for user-visible changes.

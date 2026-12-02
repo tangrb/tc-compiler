@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Development planning
+
+- Add the [0.0.48–0.0.56 development goal plan](docs/TC开发目标规划-0.0.48-0.0.56.md):
+  0.0.48 starts with bare-metal size reduction and runtime modularization,
+  RTOS/interrupts/concurrency are planned for 0.0.53–0.0.54, and C interoperability
+  is planned for 0.0.55.
+
 ## [0.0.47]
 
 ### Language and contract baseline
@@ -64,8 +73,8 @@
 - Diagnostics remain a closed set of 80 codes: 65 `TC_CE_*` and 15 `TC_RE_*`.
 - The implementation-level exit mapping is `OK=0`, `USAGE=2`,
   `IO/UNAVAILABLE/OOM=70` and `INTERNAL=71`.
-- RTOS, interrupts and concurrency move to 0.0.48. Optional SSA/regalloc/inlining
-  optimizations are not implemented; the compiler remains zero-pass.
+- Optional SSA/regalloc/inlining optimizations are not implemented; the compiler remains
+  zero-pass.
 
 ### Verification scope
 
