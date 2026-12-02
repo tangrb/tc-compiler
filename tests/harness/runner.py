@@ -260,9 +260,10 @@ def _execute_in_worker(prepared, adapter, timeout):
     context = _fork_context()
     parent_conn, child_conn = context.Pipe(duplex=False)
     ready_parent, ready_child = context.Pipe(duplex=False)
+    exit_read, exit_write = context.Pipe(duplex=False)
     process = context.Process(
         target=_worker_entry,
-        args=(child_conn, ready_child, prepared, adapter),
+        args=(child_conn, ready_child, exit_read, exit_write, prepared, adapter),
     )
     tracker = None
     try:
@@ -273,11 +274,15 @@ def _execute_in_worker(prepared, adapter, timeout):
         child_conn.close()
         ready_parent.close()
         ready_child.close()
+        exit_read.close()
+        exit_write.close()
         _terminate(process, tracker)
         raise
     child_conn.close()
     ready_child.close()
+    exit_read.close()
     deadline = time.monotonic() + timeout
+    normal_exit = False
     try:
         try:
             # The child calls setsid() before this acknowledgement.  Descendant
@@ -297,6 +302,12 @@ def _execute_in_worker(prepared, adapter, timeout):
 
         try:
             tracker.remember()
+            try:
+                os.write(exit_write.fileno(), b"X")
+            except OSError:
+                pass
+            finally:
+                exit_write.close()
             while process.is_alive():
                 process.join(min(_remaining(deadline), MAX_JOIN_S))
         except TimeoutError:
@@ -307,11 +318,13 @@ def _execute_in_worker(prepared, adapter, timeout):
         if process.exitcode != 0:
             reason = _exit_reason(process)
             return _failure_decision(f"{reason} after sending a decision record")
+        normal_exit = True
         return payload
     finally:
         parent_conn.close()
         ready_parent.close()
-        _terminate(process, tracker)
+        exit_write.close()
+        _terminate(process, tracker, normal=normal_exit)
         if tracker is not None:
             tracker.stop()
 
@@ -539,11 +552,30 @@ def _quiesce_process_tree(process, tracker):
             break
 
 
-def _terminate(process, tracker=None):
+def _has_live_descendants(tracker):
+    table = _process_table()
+    if not table:
+        # Fail closed: without a process snapshot, use the full cleanup path.
+        return True
+    for pid, identity in tracker.identities().items():
+        current = table.get(pid)
+        if current is not None and current.identity == identity:
+            return True
+    return False
+
+
+def _terminate(process, tracker=None, normal=False):
     owns_tracker = tracker is None
     if tracker is None:
         tracker = _ProcessTracker(process.pid)
     try:
+        if normal and process.exitcode == 0:
+            # Resample known live descendants before stopping the watcher, so a
+            # grandchild forked after the worker sent its result is discovered.
+            tracker.remember()
+            tracker.stop()
+            if not _has_live_descendants(tracker):
+                return
         _quiesce_process_tree(process, tracker)
         _signal_descendants(tracker, signal.SIGKILL)
         if process.is_alive():
@@ -570,13 +602,23 @@ def _crash_reason(process):
     return _exit_reason(process)
 
 
-def _worker_entry(connection, ready_connection, case, adapter):
+def _worker_entry(connection, ready_connection, exit_connection, exit_write,
+                  case, adapter):
     os.setsid()
+    exit_write.close()
     try:
         os.write(ready_connection.fileno(), b"R")
     finally:
         ready_connection.close()
-    _worker_main(connection, case, adapter)
+    try:
+        _worker_main(connection, case, adapter)
+    finally:
+        # Keep the worker alive until the parent has sampled its descendants.
+        # Closing the pipe on timeout/crash releases this wait with EOF.
+        try:
+            os.read(exit_connection.fileno(), 1)
+        finally:
+            exit_connection.close()
 
 
 def _open_capture(name, root_fd):

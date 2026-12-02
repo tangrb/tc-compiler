@@ -9,6 +9,12 @@
   RTOS/interrupts/concurrency are planned for 0.0.53–0.0.54, and C interoperability
   is planned for 0.0.55.
 
+### Test infrastructure
+
+- Speed up normal-exit harness cleanup by skipping full process-tree quiescing when
+  no live descendants remain, while preserving timeout/crash/descendant cleanup;
+  add slow-host timeout headroom for `determinism.s1`.
+
 ## [0.0.47]
 
 ### Language and contract baseline

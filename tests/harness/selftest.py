@@ -591,6 +591,71 @@ def handshake_timeout_reaps_descendants_after_leader_exit():
 
 
 @scenario
+def normal_exit_without_live_descendants_skips_quiesce():
+    original_quiesce = runner._quiesce_process_tree
+
+    def unexpected_quiesce(process, tracker):
+        raise AssertionError("normal exit without descendants used full quiesce")
+
+    runner._quiesce_process_tree = unexpected_quiesce
+    try:
+        _expect_status(
+            _compile_case(), _compile_adapter([_diagnostic()]), "pass"
+        )
+    finally:
+        runner._quiesce_process_tree = original_quiesce
+
+
+@scenario
+def normal_exit_reaps_live_descendants():
+    with tempfile.TemporaryDirectory(prefix="tc-normal-exit-reap-") as tmp:
+        marker = os.path.join(tmp, "descendant-survived.txt")
+        ready_read, ready_write = os.pipe()
+        release_read, release_write = os.pipe()
+
+        def adapter(case, action):
+            pid = os.fork()
+            if pid == 0:
+                try:
+                    os.close(ready_read)
+                    os.close(release_write)
+                    os.setsid()
+                    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                    os.write(ready_write, b"R")
+                    os.close(ready_write)
+                    if os.read(release_read, 1) == b"X":
+                        with open(marker, "w", encoding="utf-8") as handle:
+                            handle.write("alive")
+                finally:
+                    os._exit(0)
+            os.close(ready_write)
+            os.close(release_read)
+            try:
+                if os.read(ready_read, 1) != b"R":
+                    raise AssertionError("descendant did not become ready")
+            finally:
+                os.close(ready_read)
+            return {"diagnostics": [_diagnostic()]}
+
+        try:
+            _expect_status(_compile_case(), adapter, "pass", timeout=2.0)
+            try:
+                os.write(release_write, b"X")
+            except OSError:
+                pass
+        finally:
+            for descriptor in (ready_read, ready_write,
+                               release_read, release_write):
+                try:
+                    os.close(descriptor)
+                except OSError:
+                    pass
+        time.sleep(0.2)
+        if os.path.exists(marker):
+            raise AssertionError("normal exit left a live descendant")
+
+
+@scenario
 def adapter_crash_fails():
     case = _compile_case()
 

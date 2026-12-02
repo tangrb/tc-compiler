@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 FAILS = 0
-HARNESS_TIMEOUT_S = 300
+HARNESS_TIMEOUT_S = 600
 
 
 def check(condition: bool, message: str) -> None:

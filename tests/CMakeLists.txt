@@ -574,7 +574,7 @@ add_test(
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
             ${CMAKE_BINARY_DIR}/determinism)
 set_tests_properties(determinism.s1 PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} RUN_SERIAL TRUE)
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} RUN_SERIAL TRUE TIMEOUT 1800)
 
 add_test(
     NAME determinism.s1_runner
