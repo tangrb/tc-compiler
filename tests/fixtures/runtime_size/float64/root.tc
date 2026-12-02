@@ -1,0 +1,10 @@
+#program
+var a: float64 = add float64, 1.5, 2.25
+var n: int32 = copy int32, 3
+var b: float64 = cast float64, n
+var ok1: bool = eq float64, a, 3.75
+var ok2: bool = eq float64, b, 3.0
+var ok: bool = and bool, ok1, ok2
+_ = br_if ok, done
+_ = trap
+label done:

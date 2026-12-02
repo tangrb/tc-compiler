@@ -1,0 +1,14 @@
+#lib
+public func inner(x: int32) int32 then
+var r: int32 = mul int32, x, 2
+_ = return r
+end
+public func middle(x: int32) int32 then
+var r: int32 = call Self.inner, x
+var s: int32 = add int32, r, 1
+_ = return s
+end
+public func outer(x: int32) int32 then
+var r: int32 = call Self.middle, x
+_ = return r
+end

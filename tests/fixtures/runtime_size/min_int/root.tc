@@ -1,0 +1,9 @@
+#program
+var a: int32 = copy int32, 7
+var b: int64 = cast int64, a
+var c: int32 = trunc int32, b
+var d: uint32 = bitcast uint32, c
+var ok: bool = eq int32, c, 7
+_ = br_if ok, done
+_ = trap
+label done:

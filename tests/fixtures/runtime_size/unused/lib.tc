@@ -1,0 +1,9 @@
+#lib
+public func used(x: int32) int32 then
+var r: int32 = add int32, x, 1
+_ = return r
+end
+public func unused(x: int32) int32 then
+var r: int32 = mul int32, x, 2
+_ = return r
+end

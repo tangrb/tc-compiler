@@ -1,0 +1,7 @@
+#program
+import lib
+var r: int32 = call lib.used, 5
+var ok: bool = eq int32, r, 6
+_ = br_if ok, done
+_ = trap
+label done:

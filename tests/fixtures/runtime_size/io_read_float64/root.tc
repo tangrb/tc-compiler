@@ -1,0 +1,6 @@
+#program
+var x: float64 = read float64
+var ok: bool = eq float64, x, 1.5
+_ = br_if ok, done
+_ = trap
+label done:

@@ -1,0 +1,2 @@
+#program
+_ = writeln float64, 1.5

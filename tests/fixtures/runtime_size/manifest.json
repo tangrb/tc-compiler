@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "TC-SIZE-S11-0001",
+      "directory": "min_trap",
+      "checked": false,
+      "description": "最小 trap；stdout 空，TC_RE_TRAP，退出 1"
+    },
+    {
+      "id": "TC-SIZE-S11-0002",
+      "directory": "min_int",
+      "checked": false,
+      "description": "整数算术、cast/trunc/bitcast/compare；正常退出"
+    },
+    {
+      "id": "TC-SIZE-S11-0003",
+      "directory": "io_write_int",
+      "checked": false,
+      "description": "整数 writeln；stdout 为 42\\n"
+    },
+    {
+      "id": "TC-SIZE-S11-0004",
+      "directory": "io_read_int",
+      "checked": false,
+      "description": "读取 41 并自检为 42；正常退出"
+    },
+    {
+      "id": "TC-SIZE-S11-0005",
+      "directory": "float32",
+      "checked": false,
+      "description": "float32 算术、比较与 int32→float32 cast；正常退出"
+    },
+    {
+      "id": "TC-SIZE-S11-0006",
+      "directory": "float64",
+      "checked": false,
+      "description": "float64 算术、比较与 int32→float64 cast；正常退出"
+    },
+    {
+      "id": "TC-SIZE-S11-0007",
+      "directory": "struct",
+      "checked": false,
+      "description": "struct make/copy/字段运算；正常退出"
+    },
+    {
+      "id": "TC-SIZE-S11-0008",
+      "directory": "call_heavy",
+      "checked": false,
+      "description": "三层直接调用返回 11；正常退出"
+    },
+    {
+      "id": "TC-SIZE-S11-0009",
+      "directory": "funcaddr",
+      "checked": false,
+      "description": "顶层 var 保存 funcaddr，间接调用返回 42；正常退出"
+    },
+    {
+      "id": "TC-SIZE-S11-0010",
+      "directory": "unused",
+      "checked": false,
+      "description": "未引用函数与描述符必须被 GC"
+    },
+    {
+      "id": "TC-SIZE-S11-0011",
+      "directory": "checked",
+      "checked": true,
+      "description": "checked 构建读取条件未初始化帧对象；TC_RE_ADDR_UNAVAILABLE，退出 1"
+    },
+    {
+      "id": "TC-SIZE-S11-0012",
+      "directory": "io_read_float32",
+      "checked": false,
+      "description": "读取 1.5f 并自检；正常退出"
+    },
+    {
+      "id": "TC-SIZE-S11-0013",
+      "directory": "io_read_float64",
+      "checked": false,
+      "description": "读取 1.5 并自检；正常退出"
+    },
+    {
+      "id": "TC-SIZE-S11-0014",
+      "directory": "io_write_float32",
+      "checked": false,
+      "description": "float32 writeln；stdout 为 1.5\\n"
+    },
+    {
+      "id": "TC-SIZE-S11-0015",
+      "directory": "io_write_float64",
+      "checked": false,
+      "description": "float64 writeln；stdout 为 1.5\\n"
+    }
+  ]
+}

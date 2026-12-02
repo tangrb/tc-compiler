@@ -18,7 +18,9 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
 acceptance gates for 0.0.48–0.0.56 are defined in the
-[TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md).
+[TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). The
+0.0.48 work is split into a [development test plan](docs/TC开发计划-0.0.48.md) and a
+[runtime modularization design](docs/TC运行时模块化设计-0.0.48.md).
 
 ## Quick start
 
@@ -244,6 +246,8 @@ from `PATH`.
 | [TC Development and Debugging Toolchain 0.0.47](docs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
 | [TC Project Model 0.0.47](docs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, init/test, root anchor and path rules |
 | [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
+| [TC Development Test Plan 0.0.48](docs/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
+| [TC Runtime Modularization Design 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
 | [Adversarial testing and review plan](docs/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

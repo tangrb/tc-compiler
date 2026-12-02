@@ -68,46 +68,49 @@
 #### 目标
 
 解决“最小程序也拉入整个运行时”的问题，为后续标准库和 RTOS 控制 ELF/flat 文件体积与 BSS 内存占用。
-本版本不改变语言、opcode、诊断码、ABI 与程序语义。详细工作包、测试矩阵与 G12 验收命令见
-[TC 0.0.48 开发、测试与验收计划](TC开发计划-0.0.48.md)。
+本版本不改变语言、opcode、诊断码、ABI 与程序语义。开发阶段、测试体系与 G12 验收见
+[TC 0.0.48 开发测试计划](TC开发计划-0.0.48.md)；模块、私有 API、构建/链接与 arena 等
+实现契约见 [TC 运行时模块化设计 0.0.48](TC运行时模块化设计-0.0.48.md)。
 
 #### 里程碑
 
-**M0：建立体积基线**
+**M0：基线与冻结验证**
 
-扩展 [performance_baseline.py](../tests/tools/performance_baseline.py)，覆盖最小 trap、纯整数、
-I/O、浮点、struct 访问与 call-heavy 程序，记录：
+- 扩展 [performance_baseline.py](../tests/tools/performance_baseline.py)，覆盖最小 trap、纯整数、
+  I/O、浮点、struct 访问与 call-heavy 程序，采集四 profile B0；
+- 登记固定 fixture、case id、侧车与 traceability；
+- 在 `.tmp/` 中验证 384 KiB 浮点转换 arena 原型，任一 profile 超限即停止并修订设计。
 
-- ELF 文件字节；
-- `.text/.rodata/.data/.bss`；
-- flat 逻辑字节与实际磁盘占用；
-- 运行时归档成员依赖；
-- 最小程序与 I/O 程序的体积差异。
+**M1：ELF 对齐与归档成员级回收**
 
-**M1：ELF 对齐与链接期 section 回收**
+- baremetal 链接使用 4 KiB 最大页对齐，并在 GC、模块化前保存 B1；
+- 启用 `--gc-sections`，保留 `--icf=none`；
+- 链接脚本保留 `_start`、向量表、`tc_main` 与被 `funcaddr` 引用的函数；
+- 本阶段只验收归档成员级回收，函数/描述符级回收留待 M2。
 
-- baremetal 链接使用 4 KiB 最大页对齐；
-- 启用 `--gc-sections`，在链接期删除未引用 section；这与运行时垃圾回收无关；
-- 保留 `--icf=none`；
-- 链接脚本保留 `_start`、向量表、`tc_main` 与被 `funcaddr` 引用的函数。
+**M2：运行时模块与 section 粒度**
 
-**M2：运行时拆模块**
+- 拆分 [runtime.c](../src/backend/common/runtime.c)、[semantics.c](../src/runtime/semantics.c)、
+  format/input/num/arena，形成 core、memory、io、scalar、float32 与 softfloat64 等独立对象；
+- 实现类型专用私有 helper，隔离整数、float32 与 softfloat64 依赖；
+- 运行时 C 与手工汇编启用逐函数/数据 section，TC 函数、描述符和 trap/input/frame 数据按引用保留；
+- 验收函数/描述符级 GC、模块闭包与 helper 隔离。
 
-至少拆为 core、memory、io、scalar、float 与 softfloat64 模块，拆分
-[runtime.c](../src/backend/common/runtime.c) 与 [semantics.c](../src/runtime/semantics.c) 的
-依赖，避免一个目标文件拉入全部功能。
+**M3：BSS 与输入缓冲**
 
-**M3：section 粒度**
+- 帧表按 profile 配置为 `D+1`；
+- 落地 64 KiB `rt_alloc_int` 与 384 KiB `rt_alloc_float`；
+- 缩减输入状态与十进制缓冲，不改变平台区基址与内存映射。
 
-- 运行时编译启用 `-ffunction-sections -fdata-sections`；
-- 生成的 TC 函数使用独立 section；
-- 静态描述符、trap 记录等按引用保留。
+**M4：集成与对抗**
 
-**M4：BSS 按 profile 配置**
+- 完成四 profile 差分、checked、确定性、调试、ABI、平台与对抗验证；
+- 全部既有与新增套件通过，无 SKIP。
 
-- 帧表按 `D+1` 配置；
-- 运行时私有 arena 按平台实例配置，不改变平台区基址与内存映射；
-- 输入状态与十进制缓冲按实际需求缩减。
+**M5：发布收尾**
+
+- 版本升至 0.0.48，同步文档、测试计数、CHANGELOG 与 G12 记录；
+- 完整 CTest、发布审计与 `docs.cleanup` 通过后再启动 0.0.49。
 
 #### 退出条件
 
@@ -531,18 +534,18 @@ FFI/ABI 契约，是语言/互操作主线的最后阶段；0.0.56 优化管线�
 
 ## 7. 0.0.48 立即执行清单
 
-1. 编写 0.0.48 范围文档，明确“不改语言/ABI/opcode”。
-2. 扩展体积基线，覆盖最小、I/O、float、struct 与 call-heavy。
-3. 先引入 4 KiB ELF 对齐并记录降幅。
-4. 拆分 `runtime.c` 为 core、memory、io、scalar 与 float。
-5. 将软件 binary64 移到独立对象。
-6. 启用 `-ffunction-sections -fdata-sections`。
-7. 生成汇编按函数分 section。
-8. 启用链接期 `--gc-sections` 并配置 `KEEP` 根。
-9. 按 profile 配置 `TC_RT_MAX_FRAMES` 与 arena。
-10. 增加结构性质测：非 I/O 程序不得因运行时依赖闭包链接 format/input，非浮点程序不得链接
-    softfloat64。
-11. 通过完整 G12 门禁后再启动 0.0.49。
+1. 冻结开发测试计划、运行时模块化设计与 fixture，明确“不改语言/ABI/opcode”。
+2. M0 扩展体积基线，覆盖最小、I/O、float、struct 与 call-heavy，采集四 profile B0。
+3. M0 在 `.tmp/` 验证 384 KiB arena 原型；任一 profile 超限即停止并修订设计。
+4. M1 引入 4 KiB ELF 对齐，在 GC、模块化前保存 B1，并记录相对 B0 的变化。
+5. M1 启用链接期 `--gc-sections`、配置 `KEEP` 根，只验收归档成员级回收。
+6. M2 拆分 `runtime.c` 与 `semantics.c`，将软件 binary64 移到独立对象并实现类型专用 helper。
+7. M2 启用 `-ffunction-sections -fdata-sections`，生成汇编按函数分 section。
+8. M2 验收函数/描述符级 GC、模块闭包与 helper 隔离。
+9. M3 按 profile 配置 `TC_RT_MAX_FRAMES = D + 1`、双 arena 与输入/十进制缓冲。
+10. M4 增加结构性质测与对抗变异：非 I/O 程序不得因运行时依赖闭包链接 format/input，非浮点程序
+    不得链接 softfloat64，整数 read 不得链接 num/frontend_arena/rt_alloc_float。
+11. M5 通过完整 G12 门禁后再启动 0.0.49。
 
 ## 8. 非目标
 

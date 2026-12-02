@@ -1,0 +1,7 @@
+#program
+var x: int32 = read int32
+var y: int32 = add int32, x, 1
+var ok: bool = eq int32, y, 42
+_ = br_if ok, done
+_ = trap
+label done:

@@ -2,7 +2,8 @@
 
 This directory keeps the 0.0.46 standard, design, development test plan, the
 0.0.47 toolchain and project model, the 0.0.48–0.0.56 development goal plan,
-and current gate status.
+the 0.0.48 development test plan and runtime modularization design, and current
+gate status.
 Chinese: [README.md](README.md).
 
 ## Core documents
@@ -15,7 +16,8 @@ Chinese: [README.md](README.md).
 | [TC Development and Debugging Toolchain 0.0.47](TC开发调试工具链-0.0.47.md) | 0.0.47 toolchain scope, interface contracts and current capabilities; language semantics remain 0.0.46 |
 | [TC Project Model 0.0.47](TC工程模型-0.0.47.md) | 0.0.47 project layout, `tc.project`, `tc` init/test, root anchor and path rules |
 | [TC Development Goal Plan 0.0.48–0.0.56](TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
-| [TC Development Plan 0.0.48](TC开发计划-0.0.48.md) | Work packages, test matrix and G12 acceptance plan for runtime modularization and bare-metal size reduction |
+| [TC Development Test Plan 0.0.48](TC开发计划-0.0.48.md) | Scope, quality goals, test system, stages and G12 gate for 0.0.48 |
+| [TC Runtime Modularization Design 0.0.48](TC运行时模块化设计-0.0.48.md) | Detailed design: modules, private APIs, build/link, arenas and error model |
 | [Gate status](gates/README.en.md) | Current conclusions and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
 | [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |

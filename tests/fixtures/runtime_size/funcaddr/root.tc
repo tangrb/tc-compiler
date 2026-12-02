@@ -1,0 +1,10 @@
+#program
+import lib
+var fp: fnptr<int32, int32> = funcaddr lib.add1
+unsafe then
+var r: int32 = call_indirect fp, 41
+var ok: bool = eq int32, r, 42
+_ = br_if ok, done
+_ = trap
+label done:
+end
