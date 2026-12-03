@@ -16,8 +16,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tests" / "tools"))
 
 from runtime_size_baseline import (  # noqa: E402
-    MACHINES, PROFILES, emit_case, fail, load_cases, validate_b1_elf,
+    MACHINES, PROFILES, elf_info, fail, load_cases, validate_b1_elf,
 )
+from s11_checks import require_no_debug_sections, require_repeat  # noqa: E402
 
 CASE_ID = "TC-ARTIFACT-S11-0001"
 
@@ -33,32 +34,32 @@ def run(command: list[str], timeout: int) -> subprocess.CompletedProcess:
 def inspect_case(case: dict, profile: str, tc_aot: Path, work: Path,
                  timeout: int) -> dict:
     work.mkdir(parents=True)
-    record = emit_case(case, profile, tc_aot, work, 2, None, timeout, "final")
-    info = record["elf"]
+    common = [str(tc_aot.resolve()), f"--profile={profile}"]
+    if case["checked"]:
+        common.append("--checked")
+    source = str(case["path"] / "root.tc")
+    artifacts = {}
+    for kind in ("asm", "obj", "elf", "flat"):
+        original = work / f"{case['id']}.{kind}"
+        repeated = work / f"{case['id']}.repeat.{kind}"
+        run(common + [f"--emit={kind}", f"--output={original}", source], timeout)
+        run(common + [f"--emit={kind}", f"--output={repeated}", source], timeout)
+        artifacts[kind] = original.read_bytes()
+        require_repeat(f"{case['id']} {kind}", artifacts[kind], repeated.read_bytes())
+    info = elf_info(artifacts["elf"])
     validate_b1_elf(info, case["id"])
     if info["machine"] != MACHINES[profile] or info["type"] != 2:
         fail(f"{case['id']}: wrong ELF machine/type for {profile}")
     if not info["sections"].get(".text", {}).get("size"):
         fail(f"{case['id']}: empty code section")
-    if any(name.startswith(".debug_") for name in info["sections"]):
-        fail(f"{case['id']}: debug sections leaked into a release artifact")
-    common = [str(tc_aot.resolve()), f"--profile={profile}"]
-    if case["checked"]:
-        common.append("--checked")
-    source = str(case["path"] / "root.tc")
-    for kind in ("asm", "flat"):
-        first = work / f"{case['id']}.repeat.{kind}"
-        run(common + [f"--emit={kind}", f"--output={first}", source], timeout)
-        original = work / f"{case['id']}.{kind}"
-        if first.read_bytes() != original.read_bytes():
-            fail(f"{case['id']}: repeated {kind} is not byte-identical")
-        digest = hashlib.sha256(original.read_bytes()).hexdigest()
-        record[f"{kind}_sha256"] = digest
+    require_no_debug_sections(case["id"], info["sections"])
     return {"id": case["id"], "profile": profile,
-            "checked": case["checked"], "elf_sha256": info["sha256"],
-            "asm_sha256": record["asm_sha256"],
-            "flat_sha256": record["flat_sha256"],
-            "elf_bytes": info["bytes"], "flat_bytes": record["flat_bytes"],
+            "checked": case["checked"],
+            "asm_sha256": hashlib.sha256(artifacts["asm"]).hexdigest(),
+            "obj_sha256": hashlib.sha256(artifacts["obj"]).hexdigest(),
+            "elf_sha256": info["sha256"],
+            "flat_sha256": hashlib.sha256(artifacts["flat"]).hexdigest(),
+            "elf_bytes": info["bytes"], "flat_bytes": len(artifacts["flat"]),
             "load_alignments": [load["align"] for load in info["load_segments"]],
             "repeat_identical": True}
 

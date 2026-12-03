@@ -7651,6 +7651,21 @@
     "arm32-baremetal",
     "riscv32-baremetal"
   ],
+  "provenance": {
+    "filesystem": {
+      "device": "16777234",
+      "type": "apfs"
+    },
+    "generator": "tests/tools/runtime_size_baseline.py",
+    "source_commit": "06d5b623fb9d63157d39f6010e4bc473bf6db4fc",
+    "stage": "M1",
+    "toolchain": {
+      "clang": "Homebrew clang version 23.1.5",
+      "lld": "Homebrew LLD 23.1.5",
+      "llvm_nm": "LLVM nm 23.1.5",
+      "qemu_aarch64": "QEMU emulator version 11.1.3"
+    }
+  },
   "schema": 1,
   "timing_is_threshold": false
 }

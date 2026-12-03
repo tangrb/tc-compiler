@@ -14,6 +14,12 @@
   pass. M1 four-profile 4 KiB alignment, section GC, explicit roots and B1 also pass;
   M2 runtime module splitting, type-specific helpers, per-function sections and `runtime.unit`, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass. M4 four-profile integration/adversarial validation, S11 artifact/determinism gates, B1-to-final size gates and local M5 closeout are complete. The toolchain version is 0.0.48; G12 awaits signed release evidence.
 
+### Fixes
+
+- The arena prototype now inherits CMake compile and link flags, so ASan/UBSan builds
+  no longer lack the sanitizer runtime.
+- Fix null-pointer `+0` arithmetic in zero-field name paths and add W32/W64 semantic regressions.
+
 ### Test infrastructure
 
 - Add 0.0.48 M0 fixed-fixture baselines, independent ELF/section/BSS and archive-closure

@@ -26,7 +26,7 @@
   验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过，M4 与 M5 本地收尾已完成；G12 待发布签名证据。
 - 当前注册 119 项 CTest（fast 58）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
   `conformance.s10_long_branch` 后运行 118 项；`vm.gdb.protocol` 为 451 checks。
-- M0–M4 聚焦测试通过；对抗套件 9/9，9 个关键源码变异与 40 个 M1–M4 布局变异全部杀死。
+- M0–M4 聚焦测试通过；对抗套件 9/9，9 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离，
   并行压力与 deadline/清理/进程身份对抗入口覆盖高负载行为。
@@ -93,7 +93,7 @@
 | 四 profile asm/obj/ELF/flat 与重复静态字节 | `conformance.s11_artifact` |
 | 四 profile 重复/跨根/O0/O2/checked 分离 | `determinism.s11` |
 | B1→最终 ELF/BSS 门槛 | `toolchain.size_baseline` |
-| M4 失败关闭与空 allocator 内部错误 | `adversarial.runtime_layout`（104 checks、40/40 killed） |
+| M4 失败关闭、S11 门禁与 allocator 内部错误/OOM 分离 | `adversarial.runtime_layout`（118 checks、44/44 killed、2 项故障注入） |
 
 ## 0.0.47 证据入口
 

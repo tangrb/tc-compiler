@@ -61,10 +61,11 @@ The current suite covers:
 - 48 filesystem identity/publication checks;
 - 69 release-workflow structure/mutation/shell checks;
 - 49 M0 tool fail-closed checks;
-- 104 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
+- 118 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 11 harness deadline/cleanup/process-identity fail-closed checks, plus 2 macOS
   libproc cache checks;
-- 9 critical source mutants and 40 M1–M4 layout mutants, all of which must be killed.
+- 9 critical source mutants and 44 M1–M4 layout mutants, all of which must be killed;
+- 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for
 navigation. The authoritative test index is [tests/README.md](../README.md).

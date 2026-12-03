@@ -190,7 +190,7 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、M0–M3 工具/模块/运行时缓冲失败关闭、
-  harness deadline/清理/进程身份检查、40 个布局变异与关键源码变异测试。
+  harness deadline/清理/进程身份检查、44 个布局变异与关键源码变异测试。
 - 自动/手动 tag 发布统一校验 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、
   禁止 `pull_request_target` 与失败开放步骤。
 
@@ -201,7 +201,7 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 - 0.0.46 baseline harness 873/873，覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G11 PASS**；0.0.48 M0–M4 通过，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1` 与双 arena 结构测试，
-  当前注册 119 项 CTest；9 个关键源码变异与 40 个 M1–M4 布局变异全部杀死。
+  当前注册 119 项 CTest；9 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、

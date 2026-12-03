@@ -23,6 +23,8 @@ MACHINES = {"aarch64-linux-user": 183, "aarch64-baremetal": 183,
             "arm32-baremetal": 40, "riscv32-baremetal": 243}
 CASE_IDS = [f"TC-SIZE-S11-{number:04d}" for number in range(1, 16)]
 METRICS = ScriptMetrics("runtime_size_baseline")
+B1_SOURCE_COMMIT = "06d5b623fb9d63157d39f6010e4bc473bf6db4fc"
+B1_SHA256 = "6d1cfad5c7c436628900344507ddbde93bd97c922fb7ba6dc7e22a58979ec4af"
 
 
 def fail(message: str) -> None:
@@ -457,20 +459,61 @@ def check_fixtures(fixtures: Path) -> int:
     return 0
 
 
-def compare_b1(baseline_path: Path, final_path: Path) -> dict:
+def load_size_report(path: Path, kind: str) -> dict:
     try:
-        baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-        final = json.loads(final_path.read_text(encoding="utf-8"))
+        report = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        fail(f"cannot read size reports: {exc}")
-    if baseline.get("kind") != "B1" or final.get("kind") != "final":
-        fail("size comparison requires a B1 baseline and a final report")
+        fail(f"cannot read size report {path}: {exc}")
+    if not isinstance(report, dict) or report.get("schema") != 1 or \
+            report.get("kind") != kind:
+        fail(f"{path}: expected schema 1 {kind} report")
+    cases = report.get("cases")
+    if not isinstance(cases, list) or len(cases) != len(PROFILES) * len(CASE_IDS):
+        fail(f"{path}: expected exactly 60 profile/case records")
+    expected = {(profile, case_id) for profile in PROFILES for case_id in CASE_IDS}
+    seen = set()
+    for item in cases:
+        if not isinstance(item, dict):
+            fail(f"{path}: malformed case record")
+        key = (item.get("profile"), item.get("id"))
+        if key not in expected or key in seen:
+            fail(f"{path}: unexpected or duplicate case {key}")
+        seen.add(key)
+        elf_bytes = item.get("elf_bytes")
+        if not isinstance(item.get("checked"), bool) or \
+                not isinstance(item.get("source_sha256"), str) or \
+                not isinstance(elf_bytes, int) or isinstance(elf_bytes, bool) or \
+                elf_bytes < 0 or not isinstance(item.get("elf"), dict):
+            fail(f"{path}: malformed case fields for {key}")
+        sections = item["elf"].get("sections")
+        if not isinstance(sections, dict):
+            fail(f"{path}: malformed ELF sections for {key}")
+        bss = sections.get(".bss", {})
+        bss_size = bss.get("size", 0) if isinstance(bss, dict) else None
+        if not isinstance(bss_size, int) or isinstance(bss_size, bool) or bss_size < 0:
+            fail(f"{path}: malformed BSS size for {key}")
+    if seen != expected:
+        fail(f"{path}: incomplete profile/case coverage")
+    return report
+
+
+def compare_b1(baseline_path: Path, final_path: Path,
+               expected_digest: str | None = B1_SHA256) -> dict:
+    if expected_digest is not None:
+        actual_digest = sha256(baseline_path.read_bytes())
+        if actual_digest != expected_digest:
+            fail("B1 report digest does not match the reviewed baseline")
+    baseline = load_size_report(baseline_path, "B1")
+    final = load_size_report(final_path, "final")
+    provenance = baseline.get("provenance")
+    if not isinstance(provenance, dict) or \
+            provenance.get("stage") != "M1" or \
+            provenance.get("source_commit") != B1_SOURCE_COMMIT:
+        fail("B1 report lacks the required M1 source provenance")
     if baseline.get("fixture_manifest_sha256") != final.get("fixture_manifest_sha256"):
         fail("B1 and final reports use different fixture manifests")
     before = {(item["profile"], item["id"]): item for item in baseline["cases"]}
     after = {(item["profile"], item["id"]): item for item in final["cases"]}
-    if set(before) != set(after) or len(after) != len(PROFILES) * len(CASE_IDS):
-        fail("B1 and final reports do not cover the same 60 profile/case pairs")
     comparisons = []
     strict_bss_decrease = set()
     for profile in PROFILES:

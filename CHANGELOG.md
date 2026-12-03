@@ -13,6 +13,11 @@
   根集合与 B1、M2 运行时模块拆分、类型专用 helper、逐函数 section 与 `runtime.unit`，
   以及 M3 `D+1` 帧表、双 arena 与有界输入/十进制缓冲；M4 四 profile 集成对抗、S11 产物/确定性、B1→最终体积门槛与 M5 本地收尾已完成。工具链版本为 0.0.48；G12 待发布签名证据。
 
+### 修复
+
+- arena prototype 继承 CMake 编译与链接 flags，ASan/UBSan 构建不再缺少 sanitizer runtime。
+- 修复零字段名称路径中的空指针 `+0` 运算，并增加 W32/W64 语义回归。
+
 ### 测试基建
 
 - 新增 0.0.48 M0 固定 fixture 基线、独立 ELF/section/BSS 与归档闭包解析，以及双

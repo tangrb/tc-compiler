@@ -14,7 +14,11 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "tests" / "tools"))
 import toolchain  # noqa: E402
+from s11_checks import (  # noqa: E402
+    require_cross_root, require_distinct, require_repeat,
+)
 
 toolchain.install()
 CASE_ID = "TC-DET-S11-0001"
@@ -27,12 +31,6 @@ def load_s9():
     assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
-
-
-def normalize(data: bytes, roots: list[Path]) -> bytes:
-    for root in roots:
-        data = data.replace(str(root).encode(), b"<SOURCE_ROOT>")
-    return data
 
 
 def emit(tc_aot: Path, root: Path, output: Path, profile: str,
@@ -61,32 +59,27 @@ def check_profile(profile: str, tc_aot: Path, work: Path) -> dict:
                            profile, kind)
         repeated = emit(tc_aot, roots[0], work / profile / f"repeat.{kind}",
                         profile, kind)
-        if repeated != first[kind]:
-            raise RuntimeError(f"{profile}: repeated {kind} differs")
+        require_repeat(f"{profile} {kind}", first[kind], repeated)
         other = emit(tc_aot, roots[1], work / profile / f"other.{kind}",
                      profile, kind)
-        if normalize(other, [path.parent for path in roots]) != \
-                normalize(first[kind], [path.parent for path in roots]):
-            raise RuntimeError(f"{profile}: cross-root normalized {kind} differs")
+        require_cross_root(f"{profile} {kind}", first[kind], other)
         optimized = emit(tc_aot, roots[0], work / profile / f"O2.{kind}",
                          profile, kind, "--opt=O2")
-        if optimized != first[kind]:
-            raise RuntimeError(f"{profile}: O2 {kind} differs from zero-pass")
+        require_repeat(f"{profile} O2 {kind}", first[kind], optimized)
+        explicit_o0 = emit(tc_aot, roots[0], work / profile / f"O0.{kind}",
+                           profile, kind, "--opt=O0")
+        require_repeat(f"{profile} O0 {kind}", first[kind], explicit_o0)
     checked = {}
     for kind in ("asm", "elf", "flat"):
         checked[kind] = emit(tc_aot, roots[0], work / profile / f"checked.{kind}",
                              profile, kind, "--checked")
         repeated = emit(tc_aot, roots[0], work / profile / f"checked-repeat.{kind}",
                         profile, kind, "--checked")
-        if repeated != checked[kind]:
-            raise RuntimeError(f"{profile}: repeated checked {kind} differs")
+        require_repeat(f"{profile} checked {kind}", checked[kind], repeated)
         other = emit(tc_aot, roots[1], work / profile / f"checked-other.{kind}",
                      profile, kind, "--checked")
-        if normalize(other, [path.parent for path in roots]) != \
-                normalize(checked[kind], [path.parent for path in roots]):
-            raise RuntimeError(f"{profile}: cross-root normalized checked {kind} differs")
-        if checked[kind] == first[kind]:
-            raise RuntimeError(f"{profile}: checked {kind} equals release")
+        require_cross_root(f"{profile} checked {kind}", checked[kind], other)
+        require_distinct(f"{profile} {kind}", first[kind], checked[kind])
     return {"profile": profile,
             "release_sha256": {kind: hashlib.sha256(value).hexdigest()
                                for kind, value in first.items()},

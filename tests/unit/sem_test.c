@@ -477,6 +477,35 @@ static void test_conversion_flip(void) {
     }
 }
 
+static void test_zero_field_paths(void) {
+    static const char *const_source =
+        "#program\n"
+        "const X: int32 = 41\n"
+        "var y: int32 = add int32, X, 0\n";
+    static const char *target_source =
+        "#lib\n"
+        "public func f() void then\n"
+        "    var x: int32 = copy int32, 0\n"
+        "    x = copy int32, x\n"
+        "end\n";
+    unsigned widths[2] = {32, 64};
+    size_t i;
+    for (i = 0; i < 2; i++) {
+        TcAnalysisStatus status;
+        TcAnalysisDiag diag;
+        TcAnalysis *an = analyze_text(const_source, widths[i], &status, &diag);
+        if (an != NULL) {
+            CHECK(status == TC_ANALYSIS_OK);
+            tc_analysis_destroy(an);
+        }
+        an = analyze_lib_text(target_source, widths[i], &status, &diag);
+        if (an != NULL) {
+            CHECK(status == TC_ANALYSIS_OK);
+            tc_analysis_destroy(an);
+        }
+    }
+}
+
 static void test_module_order(void) {
     const char *root =
         TC_TEST_SOURCE_DIR "/conformance/static/accept_s3/tc-tool-sem-0006/root.tc";
@@ -575,6 +604,7 @@ int main(void) {
     test_layout();
     test_type_identity();
     test_conversion_flip();
+    test_zero_field_paths();
     test_annotation_metadata();
     test_annotation_cast_w32();
     test_module_order();

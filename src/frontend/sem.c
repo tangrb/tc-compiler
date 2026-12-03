@@ -978,8 +978,9 @@ static Ref resolve_target(Sem *s, const TcParseInstr *instr) {
         }
     }
     if (ref.ok) {
-        resolve_fields(s, &ref, fields + first_field,
-                       field_spans + first_field, nfields - first_field, 1);
+        resolve_fields(s, &ref, first_field == 0 ? fields : fields + first_field,
+                       first_field == 0 ? field_spans : field_spans + first_field,
+                       nfields - first_field, 1);
     }
     return ref;
 }
@@ -4997,7 +4998,7 @@ static int resolve_const_path(Sem *s, const TcParseValue *v,
         *out_module = module;
     }
     if (out_fields != NULL) {
-        *out_fields = v->fields + consumed;
+        *out_fields = consumed == 0 ? v->fields : v->fields + consumed;
     }
     if (out_nfields != NULL) {
         *out_nfields = v->nfields - consumed;

@@ -219,7 +219,7 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
 - **G0–G11 PASS.** The 0.0.48 M0–M3 focused tests, all 58 fast tests, all 9 adversarial
-  entries and the current 119-test suite pass; all 9 critical and 40 M1–M4 layout mutants are killed.
+  entries and the current 119-test suite pass; all 9 critical and 44 M1–M4 layout mutants are killed.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),

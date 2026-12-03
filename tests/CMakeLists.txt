@@ -213,6 +213,8 @@ add_test(NAME toolchain.arena_prototype
                  --output ${CMAKE_BINARY_DIR}/arena-prototype.json)
 set_tests_properties(toolchain.runtime_size_fixtures toolchain.arena_prototype
                      PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+set_tests_properties(toolchain.arena_prototype PROPERTIES
+                     ENVIRONMENT "TC_ARENA_CFLAGS=${CMAKE_C_FLAGS};TC_ARENA_LDFLAGS=${CMAKE_EXE_LINKER_FLAGS}")
 add_test(NAME contract.dump_codes COMMAND tc_dump_codes)
 add_test(NAME conformance.s2s3_cases
          COMMAND ${Python3_EXECUTABLE}

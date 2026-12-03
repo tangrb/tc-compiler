@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import shlex
 from pathlib import Path
 import subprocess
 import sys
@@ -65,6 +67,8 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     cc = args.cc or toolchain.which("clang")
+    cflags = shlex.split(os.environ.get("TC_ARENA_CFLAGS", ""))
+    ldflags = shlex.split(os.environ.get("TC_ARENA_LDFLAGS", ""))
     args.work_dir.mkdir(parents=True, exist_ok=True)
     num_source = (args.source_root / "src/frontend/num.c").read_text(encoding="utf-8")
     input_source = args.source_root / "src/runtime/input.c"
@@ -75,10 +79,10 @@ def main() -> int:
         num = args.work_dir / f"num_{variant}.c"
         binary = args.work_dir / f"arena_probe_{variant}"
         generate_num(num_source, num, geometric)
-        run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic",
+        run([cc, *cflags, "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic",
              "-ffp-contract=off", f"-I{args.source_root / 'src'}",
              str(args.probe), str(input_source), str(num), str(args.core),
-             "-lm", "-o", str(binary)])
+             *ldflags, "-lm", "-o", str(binary)])
         profile_reports = {}
         for profile in PROFILES:
             result = run([str(binary), profile])

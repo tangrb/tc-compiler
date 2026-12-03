@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "tests" / "tools"))
 import toolchain  # noqa: E402
 import runtime_layout_test as layout  # noqa: E402
 import runtime_size_baseline as baseline  # noqa: E402
+import s11_checks  # noqa: E402
 
 toolchain.install()
 
@@ -42,6 +43,26 @@ def valid_link_args(profile: str) -> list[str]:
 
 def unit_checks(root: Path) -> int:
     checks = 0
+    checks += 1
+    s11_checks.require_repeat("repeat", b"same", b"same")
+    checks += 1
+    expect_failure("S11 repeat mismatch", lambda: s11_checks.require_repeat(
+        "repeat", b"left", b"right"))
+    checks += 1
+    s11_checks.require_cross_root("cross-root", b"same", b"same")
+    checks += 1
+    expect_failure("S11 cross-root mismatch", lambda: s11_checks.require_cross_root(
+        "cross-root", b"left", b"right"))
+    checks += 1
+    s11_checks.require_distinct("checked", b"release", b"checked")
+    checks += 1
+    expect_failure("S11 checked equals release", lambda: s11_checks.require_distinct(
+        "checked", b"same", b"same"))
+    checks += 1
+    s11_checks.require_no_debug_sections("artifact", {".text": {}})
+    checks += 1
+    expect_failure("S11 debug section leak", lambda: s11_checks.require_no_debug_sections(
+        "artifact", {".debug_info": {}}))
     valid_info = {"load_segments": [{"offset": 0, "file_size": 4, "align": 4096}]}
     checks += 1
     baseline.validate_b1_elf(valid_info, "valid-b1")
@@ -393,44 +414,142 @@ def unit_checks(root: Path) -> int:
                                 "elf": {"sections": {".bss": {"size": 100000}}}})
     base_report = root / "base.json"
     final_report = root / "final.json"
-    base_report.write_text(json.dumps({"kind": "B1", "fixture_manifest_sha256": "m",
-                                       "cases": base_cases}), encoding="utf-8")
-    final_report.write_text(json.dumps({"kind": "final", "fixture_manifest_sha256": "m",
+    base_report.write_text(json.dumps({
+        "schema": 1, "kind": "B1", "fixture_manifest_sha256": "m", "cases": base_cases,
+        "provenance": {"stage": "M1", "source_commit": baseline.B1_SOURCE_COMMIT},
+    }), encoding="utf-8")
+    final_report.write_text(json.dumps({"schema": 1, "kind": "final", "fixture_manifest_sha256": "m",
                                         "cases": final_cases}), encoding="utf-8")
     checks += 1
-    assert baseline.compare_b1(base_report, final_report)["strict_bss_decrease"]
+    assert baseline.compare_b1(base_report, final_report, expected_digest=None)["strict_bss_decrease"]
+    duplicated = json.loads(base_report.read_text(encoding="utf-8"))
+    duplicated["cases"].append(dict(duplicated["cases"][0]))
+    base_report.write_text(json.dumps(duplicated), encoding="utf-8")
+    checks += 1
+    expect_failure("duplicate B1 case", lambda: baseline.compare_b1(base_report, final_report, expected_digest=None))
+    base_report.write_text(json.dumps({
+        "schema": 1, "kind": "B1", "fixture_manifest_sha256": "m", "cases": base_cases,
+        "provenance": {"stage": "M1", "source_commit": baseline.B1_SOURCE_COMMIT},
+    }), encoding="utf-8")
+    unprovenanced = json.loads(base_report.read_text(encoding="utf-8"))
+    del unprovenanced["provenance"]
+    base_report.write_text(json.dumps(unprovenanced), encoding="utf-8")
+    checks += 1
+    expect_failure("B1 without M1 provenance",
+                   lambda: baseline.compare_b1(base_report, final_report, expected_digest=None))
+    base_report.write_text(json.dumps({
+        "schema": 1, "kind": "B1", "fixture_manifest_sha256": "m", "cases": base_cases,
+        "provenance": {"stage": "M1", "source_commit": baseline.B1_SOURCE_COMMIT},
+    }), encoding="utf-8")
+    checks += 1
+    expect_failure("B1 digest mismatch", lambda: baseline.compare_b1(
+        base_report, final_report, expected_digest="0" * 64))
+    malformed = json.loads(final_report.read_text(encoding="utf-8"))
+    malformed["cases"][0]["elf_bytes"] = "large"
+    final_report.write_text(json.dumps(malformed), encoding="utf-8")
+    checks += 1
+    expect_failure("non-integer ELF size", lambda: baseline.load_size_report(final_report, "final"))
+    malformed["cases"][0]["elf_bytes"] = True
+    final_report.write_text(json.dumps(malformed), encoding="utf-8")
+    checks += 1
+    expect_failure("boolean ELF size", lambda: baseline.load_size_report(final_report, "final"))
+    malformed["cases"][0]["elf_bytes"] = -1
+    final_report.write_text(json.dumps(malformed), encoding="utf-8")
+    checks += 1
+    expect_failure("negative ELF size", lambda: baseline.load_size_report(final_report, "final"))
+    final_report.write_text(json.dumps({"schema": 1, "kind": "final", "fixture_manifest_sha256": "m",
+                                        "cases": final_cases}), encoding="utf-8")
     larger = json.loads(final_report.read_text(encoding="utf-8"))
     larger["cases"][1]["elf_bytes"] = 100001
     final_report.write_text(json.dumps(larger), encoding="utf-8")
     checks += 1
     expect_failure("final min-int ELF exceeds B1",
-                   lambda: baseline.compare_b1(base_report, final_report))
+                   lambda: baseline.compare_b1(base_report, final_report, expected_digest=None))
     larger = json.loads(final_report.read_text(encoding="utf-8"))
     for item in larger["cases"]:
         item["elf"]["sections"][".bss"]["size"] = 200000
     final_report.write_text(json.dumps(larger), encoding="utf-8")
     checks += 1
     expect_failure("no strict BSS decrease",
-                   lambda: baseline.compare_b1(base_report, final_report))
+                   lambda: baseline.compare_b1(base_report, final_report, expected_digest=None))
     larger = json.loads(final_report.read_text(encoding="utf-8"))
     larger["cases"][3]["elf"]["sections"][".bss"]["size"] = 200001
     final_report.write_text(json.dumps(larger), encoding="utf-8")
     checks += 1
     expect_failure("final integer-read BSS exceeds B1",
-                   lambda: baseline.compare_b1(base_report, final_report))
+                   lambda: baseline.compare_b1(base_report, final_report, expected_digest=None))
     return checks
 
 
 MUTANTS = [
     {
+        "name": "integer-allocator-oom-read-error",
+        "file": "src/backend/common/rt_alloc_int.c",
+        "old": "const TcAllocator *tc_rt_allocator_int(void) {\n"
+               "    return tc_rt_arena_allocator(tc_alloc_int, sizeof(tc_alloc_int),\n"
+               "                                 &tc_alloc_int_head);\n"
+               "}",
+        "new": "static void *oom_alloc(void *ctx, size_t size) {\n"
+               "    (void)ctx; (void)size; return NULL;\n"
+               "}\n"
+               "static void *oom_realloc(void *ctx, void *ptr, size_t size) {\n"
+               "    (void)ctx; (void)ptr; (void)size; return NULL;\n"
+               "}\n"
+               "static void oom_free(void *ctx, void *ptr) { (void)ctx; (void)ptr; }\n"
+               "static const TcAllocator oom_allocator = {\n"
+               "    oom_alloc, oom_realloc, oom_free, NULL\n"
+               "};\n"
+               "const TcAllocator *tc_rt_allocator_int(void) {\n"
+               "    (void)tc_alloc_int; (void)tc_alloc_int_head;\n"
+               "    return &oom_allocator;\n"
+               "}",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+        "oom": True,
+        "fault_injection": True,
+    },
+    {
+        "name": "disable-s11-repeat-check",
+        "file": "tests/tools/s11_checks.py",
+        "old": "    if expected != actual:\n        fail(f\"{label}: repeated artifact is not byte-identical\")",
+        "new": "    if False:\n        fail(f\"{label}: repeated artifact is not byte-identical\")",
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "disable-s11-cross-root-check",
+        "file": "tests/tools/s11_checks.py",
+        "old": "    if expected != actual:\n        fail(f\"{label}: cross-root artifact differs\")",
+        "new": "    if False:\n        fail(f\"{label}: cross-root artifact differs\")",
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "disable-s11-checked-separation",
+        "file": "tests/tools/s11_checks.py",
+        "old": "    if release == checked:",
+        "new": "    if False:",
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "disable-s11-debug-section-check",
+        "file": "tests/tools/s11_checks.py",
+        "old": "    if leaked:",
+        "new": "    if False:",
+        "target": None,
+        "unit": True,
+    },
+    {
         "name": "null-integer-allocator-internal-error",
         "file": "src/backend/common/rt_alloc_int.c",
         "old": "    return tc_rt_arena_allocator(tc_alloc_int, sizeof(tc_alloc_int),\n"
                "                                 &tc_alloc_int_head);",
-        "new": "    return NULL;",
+        "new": "    (void)tc_alloc_int; (void)tc_alloc_int_head;\n    return NULL;",
         "target": "tc_aot_resources",
-        "profile": "aarch64-linux-user",
+        "profile": "riscv32-baremetal",
         "internal": True,
+        "fault_injection": True,
     },
     {
         "name": "drop-gc-sections",
@@ -854,7 +973,7 @@ def layout_command(repo: Path, build: Path, profile: str,
             "--profiles", profile, "--cases", cases]
 
 
-def internal_error_check(tc_aot: Path, profile: str, work: Path) -> None:
+def read_failure_check(tc_aot: Path, profile: str, work: Path, mode: str) -> None:
     case = next(item for item in baseline.load_cases(ROOT / "tests/fixtures/runtime_size")
                 if item["directory"] == "io_read_int")
     elf = work / "internal.elf"
@@ -869,12 +988,24 @@ def internal_error_check(tc_aot: Path, profile: str, work: Path) -> None:
     output = result.stderr
     if diagnostic is not None and diagnostic.is_file():
         output += diagnostic.read_bytes()
-    if b"TC-INTERNAL invalid integer input allocator" not in output:
-        raise AssertionError(f"missing TC-INTERNAL record: {output!r}")
-    if result.returncode != 71:
-        raise AssertionError(f"internal error exited {result.returncode}, expected 71")
-    if b"TC_RE_" in output:
-        raise AssertionError(f"internal error became a language trap: {output!r}")
+    if mode == "internal":
+        if b"TC-INTERNAL invalid integer input allocator" not in output:
+            raise AssertionError(f"missing TC-INTERNAL record: {output!r}")
+        if result.returncode != 71:
+            raise AssertionError(f"internal error exited {result.returncode}, expected 71")
+        if b"TC_RE_" in output:
+            raise AssertionError(f"internal error became a language trap: {output!r}")
+        return
+    if mode != "oom":
+        raise AssertionError(f"unknown read failure mode: {mode}")
+    if result.stdout != case["stdout"]:
+        raise AssertionError(f"OOM changed committed stdout: {result.stdout!r}")
+    if b"TC-INTERNAL" in output:
+        raise AssertionError(f"OOM became an internal error: {output!r}")
+    if b"TC-EXIT 1 TC_RE_IO" not in output:
+        raise AssertionError(f"OOM did not preserve the TC_RE_IO exit record: {output!r}")
+    if b"TC-EXIT 71" in output:
+        raise AssertionError(f"OOM used the internal exit channel: {output!r}")
 
 
 def mutation_checks() -> int:
@@ -968,11 +1099,22 @@ def mutation_checks() -> int:
                                str(repo / "tests/adversarial/runtime_layout_adversary.py"),
                                "--internal-check",
                                str(build / "src/driver/tc-aot"), mutant["profile"]]
+                elif mutant.get("oom"):
+                    command = [sys.executable,
+                               str(repo / "tests/adversarial/runtime_layout_adversary.py"),
+                               "--oom-check",
+                               str(build / "src/driver/tc-aot"), mutant["profile"]]
                 else:
                     command = layout_command(repo, build, mutant["profile"],
                                              mutant.get("cases", "min_int"))
                 result = run(command, repo, 900)
-                if result.returncode == 0:
+                if mutant.get("fault_injection"):
+                    if result.returncode != 0:
+                        failures.append(f"{mutant['name']}: fault-injection check failed\n"
+                                        + failure_tail(result))
+                    else:
+                        print(f"{mutant['name']}: expected failure channel validated")
+                elif result.returncode == 0:
                     failures.append(f"{mutant['name']}: mutant survived")
                     print(f"{mutant['name']}: SURVIVED\n{failure_tail(result, 2000)}")
                 else:
@@ -985,20 +1127,27 @@ def mutation_checks() -> int:
         for failure in failures:
             print(f"FAIL: {failure}")
         raise RuntimeError(f"runtime-layout mutation: {len(failures)} failure(s)")
-    return len(MUTANTS)
+    return sum(not item.get("fault_injection") for item in MUTANTS)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--unit-only", action="store_true")
     parser.add_argument("--internal-check", nargs=2, metavar=("TC_AOT", "PROFILE"))
+    parser.add_argument("--oom-check", nargs=2, metavar=("TC_AOT", "PROFILE"))
     args = parser.parse_args(argv)
     TMP_ROOT.mkdir(parents=True, exist_ok=True)
     if args.internal_check:
         with tempfile.TemporaryDirectory(prefix="runtime-internal-", dir=TMP_ROOT) as tmp:
-            internal_error_check(Path(args.internal_check[0]), args.internal_check[1],
-                                 Path(tmp))
+            read_failure_check(Path(args.internal_check[0]), args.internal_check[1],
+                               Path(tmp), "internal")
         print("adversarial runtime-layout: TC-INTERNAL/71 channel passed")
+        return 0
+    if args.oom_check:
+        with tempfile.TemporaryDirectory(prefix="runtime-oom-", dir=TMP_ROOT) as tmp:
+            read_failure_check(Path(args.oom_check[0]), args.oom_check[1],
+                               Path(tmp), "oom")
+        print("adversarial runtime-layout: target OOM/TC_RE_IO separation passed")
         return 0
     with tempfile.TemporaryDirectory(prefix="runtime-layout-unit-", dir=TMP_ROOT) as temporary:
         checks = unit_checks(Path(temporary))
