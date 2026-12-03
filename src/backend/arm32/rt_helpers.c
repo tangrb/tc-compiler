@@ -75,7 +75,7 @@ uint64_t tc_arm32_int_compare(uint32_t op, uint32_t tag, uint32_t a_lo,
                               uint32_t a_hi, uint32_t b_lo, uint32_t b_hi) {
     TcType type = type_from_tag(tag);
     uint64_t out = 0;
-    if (!tc_sem_compare(TC_RT_W, &type, (TcOpcode)op, pack64(a_lo, a_hi),
+    if (!tc_sem_compare_int(TC_RT_W, &type, (TcOpcode)op, pack64(a_lo, a_hi),
                         pack64(b_lo, b_hi), &out)) {
         raise_trap((uint32_t)TC_EK_TRAP, 0, 0, "<runtime>");
     }
@@ -152,4 +152,93 @@ uint64_t tc_arm32_bitcast(uint32_t dst_tag, uint32_t lo, uint32_t hi) {
         raise_trap((uint32_t)TC_EK_TRAP, 0, 0, "<runtime>");
     }
     return out;
+}
+
+uint64_t tc_arm32_float32_binop(uint32_t op, uint32_t mode, uint32_t tag,
+                               uint32_t a_lo, uint32_t a_hi, uint32_t b_lo,
+                               uint32_t b_hi, uint32_t line, uint32_t column,
+                               const char *file) {
+    TcType type = type_from_tag(tag);
+    TcErrorKind trap = (TcErrorKind)0;
+    uint64_t out = 0;
+    if (!tc_sem_float32_binop(TC_RT_W, &type, (TcOpcode)op, (TcOpMode)mode,
+                              pack64(a_lo, a_hi), pack64(b_lo, b_hi), &out,
+                              &trap)) {
+        raise_trap((uint32_t)trap, line, column, file);
+    }
+    return out;
+}
+
+uint64_t tc_arm32_float64_binop(uint32_t op, uint32_t mode, uint32_t tag,
+                               uint32_t a_lo, uint32_t a_hi, uint32_t b_lo,
+                               uint32_t b_hi, uint32_t line, uint32_t column,
+                               const char *file) {
+    return tc_arm32_float_binop(op, mode, tag, a_lo, a_hi, b_lo, b_hi,
+                                line, column, file);
+}
+
+uint64_t tc_arm32_float32_compare(uint32_t op, uint32_t tag, uint32_t a_lo,
+                                  uint32_t a_hi, uint32_t b_lo,
+                                  uint32_t b_hi) {
+    TcType type = type_from_tag(tag);
+    uint64_t out = 0;
+    if (!tc_sem_compare_float32(TC_RT_W, &type, (TcOpcode)op,
+                                pack64(a_lo, a_hi), pack64(b_lo, b_hi), &out)) {
+        raise_trap((uint32_t)TC_EK_TRAP, 0, 0, "<runtime>");
+    }
+    return out;
+}
+
+uint64_t tc_arm32_float64_compare(uint32_t op, uint32_t tag, uint32_t a_lo,
+                                  uint32_t a_hi, uint32_t b_lo,
+                                  uint32_t b_hi) {
+    return tc_arm32_float_compare(op, tag, a_lo, a_hi, b_lo, b_hi);
+}
+
+uint64_t tc_arm32_cast_int(uint32_t src_tag, uint32_t dst_tag, uint32_t lo,
+                           uint32_t hi, uint32_t line, uint32_t column,
+                           const char *file) {
+    TcType source = type_from_tag(src_tag);
+    TcType destination = type_from_tag(dst_tag);
+    TcErrorKind trap = (TcErrorKind)0;
+    uint64_t out = 0;
+    if (!tc_sem_cast_int(TC_RT_W, &source, &destination, pack64(lo, hi), &out,
+                         &trap)) {
+        raise_trap((uint32_t)trap, line, column, file);
+    }
+    return out;
+}
+
+uint64_t tc_arm32_cast_float32(uint32_t src_tag, uint32_t dst_tag, uint32_t lo,
+                               uint32_t hi, uint32_t line, uint32_t column,
+                               const char *file) {
+    TcType source = type_from_tag(src_tag);
+    TcType destination = type_from_tag(dst_tag);
+    TcErrorKind trap = (TcErrorKind)0;
+    uint64_t out = 0;
+    if (!tc_sem_cast_float32(TC_RT_W, &source, &destination, pack64(lo, hi),
+                             &out, &trap)) {
+        raise_trap((uint32_t)trap, line, column, file);
+    }
+    return out;
+}
+
+uint64_t tc_arm32_cast_float64(uint32_t src_tag, uint32_t dst_tag, uint32_t lo,
+                               uint32_t hi, uint32_t line, uint32_t column,
+                               const char *file) {
+    return tc_arm32_cast(src_tag, dst_tag, lo, hi, line, column, file);
+}
+
+uint64_t tc_arm32_cast_float32_to_float64(uint32_t src_tag, uint32_t dst_tag,
+                                          uint32_t lo, uint32_t hi,
+                                          uint32_t line, uint32_t column,
+                                          const char *file) {
+    return tc_arm32_cast(src_tag, dst_tag, lo, hi, line, column, file);
+}
+
+uint64_t tc_arm32_cast_float64_to_float32(uint32_t src_tag, uint32_t dst_tag,
+                                          uint32_t lo, uint32_t hi,
+                                          uint32_t line, uint32_t column,
+                                          const char *file) {
+    return tc_arm32_cast(src_tag, dst_tag, lo, hi, line, column, file);
 }

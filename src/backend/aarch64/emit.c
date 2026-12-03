@@ -1255,16 +1255,17 @@ static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
         symbol = NULL;
     }
     if (symbol != NULL) {
-        tc_a64_write(emitter, "\n  .text\n  .p2align 2\n"
+        tc_a64_write(emitter, "\n  .section .text.tc_main,\"ax\",%%progbits\n  .p2align 2\n"
                               "  .globl %s\n"
                               "  .type %s, %%function\n"
                               "%s:\n",
                      symbol, symbol, symbol);
     } else {
-        tc_a64_write(emitter, "\n  .text\n  .p2align 2\n"
+        tc_a64_write(emitter, "\n  .section .text.tc_function_%u,\"ax\",%%progbits\n  .p2align 2\n"
                               "  .type tc_function_%u, %%function\n"
                               "tc_function_%u:\n",
-                     (unsigned)unit->func_id, (unsigned)unit->func_id);
+                     (unsigned)unit->func_id, (unsigned)unit->func_id,
+                         (unsigned)unit->func_id);
     }
     tc_a64_write(emitter, "  stp x29, x30, [sp, #-16]!\n"
                           "  mov x29, sp\n"
@@ -1467,9 +1468,9 @@ static void emit_unit_descriptors(TcA64Emitter *emitter, const TcUnit *unit,
             break;
         }
     }
-    tc_a64_write(emitter, "\n  .section .rodata\n  .p2align 3\n"
+    tc_a64_write(emitter, "\n  .section .rodata.tc_unit_%zu,\"a\",%%progbits\n  .p2align 3\n"
                           ".Lunit_objs_%zu:\n",
-                 unit_index);
+                 unit_index, unit_index);
     if (list.count == 0) {
         tc_a64_write(emitter, "  .quad 0\n  .quad 0\n  .long 0\n  .long 0\n");
     } else {
@@ -1584,7 +1585,7 @@ static int emit_static_region(TcA64Emitter *emitter) {
             return 0;
         }
     }
-    tc_a64_write(emitter, "  .section .rodata\n  .p2align 3\n"
+    tc_a64_write(emitter, "  .section .rodata.tc_static_objects,\"a\",%%progbits\n  .p2align 3\n"
                           "  .globl %s\n%s:\n",
                  TC_RT_SYM_STATIC_OBJECTS, TC_RT_SYM_STATIC_OBJECTS);
     if (list.count == 0) {
@@ -1666,7 +1667,7 @@ static void emit_source_file_strings(TcA64Emitter *emitter) {
     if (emitter->source_file_count == 0) {
         return;
     }
-    tc_a64_write(emitter, "\n  .section .rodata\n");
+    tc_a64_write(emitter, "\n  .section .rodata.tc_source_files,\"a\",%%progbits\n");
     for (i = 0; i < emitter->source_file_count; i++) {
         const char *p = emitter->source_files[i] != NULL
                             ? emitter->source_files[i]

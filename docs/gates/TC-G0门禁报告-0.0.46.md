@@ -18,7 +18,7 @@
 | 80 码闭集与首诊 | `src/diagnostic/`；`trace.codes`、`trace.gen_c_table`、`trace.harness_codes` |
 | 零 pass 与私有构建 | `src/contract/optimizer.*`；三入口只链接私有 `tc_core`，无公共 ABI |
 | 测试基建 | `tests/harness/`、`tests/traceability/`、`tests/golden/`；失败关闭自测 |
-| 当前规模 | CTest 注册总数为 114（fast 56），收尾检查 51 项 |
+| 当前规模 | CTest 注册总数为 115（fast 57），2 项自动门禁与 51 项静态检查 |
 
 ## 复现命令
 

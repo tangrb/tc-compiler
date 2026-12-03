@@ -81,7 +81,10 @@ Rules:
 | CLI, artifacts, output identity, debug info | `tests/tools/`, `tests/project/`, determinism tests |
 | Security or fail-closed boundary | `tests/adversarial/` |
 
-Register new CTest entries in `tests/CMakeLists.txt`. Keep generated fixtures and
+For every implementation, explicitly assess adversarial coverage. Add or update a
+focused negative case for semantic, runtime, backend, toolchain, filesystem-identity
+or release-gate changes; do not mark those areas N/A. Register new CTest entries in
+`tests/CMakeLists.txt`. Keep generated fixtures and
 build products under `.tmp/`; version-controlled test sources remain under
 `tests/`.
 
@@ -103,7 +106,9 @@ Start with the narrowest relevant CTest or script, then run:
 cmake -S . -B .tmp/build
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 ```
 
-Use the `run-tests` skill for focused commands and the `review-tc-code` skill
-before declaring the change complete.
+Use the `run-tests` skill for focused commands. Before declaring the change
+complete, run the full adversarial suite and perform a `review-tc-code` self-review
+of the diff; fix findings or document an explicit blocker.

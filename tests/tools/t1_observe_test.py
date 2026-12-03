@@ -107,15 +107,18 @@ def elf_text_size(path: Path) -> int:
         names_offset, names_size = struct.unpack_from(endian + "II", data,
                                                       names_header + 16)
     names = data[names_offset:names_offset + names_size]
+    total = 0
     for index in range(count):
         offset = section_offset + index * entry_size
         name_offset = struct.unpack_from(endian + "I", data, offset)[0]
         end = names.find(b"\0", name_offset)
-        if names[name_offset:end] == b".text":
+        name = names[name_offset:end]
+        if name == b".text" or name.startswith(b".text."):
             if wide:
-                return struct.unpack_from(endian + "Q", data, offset + 32)[0]
-            return struct.unpack_from(endian + "I", data, offset + 20)[0]
-    return -1
+                total += struct.unpack_from(endian + "Q", data, offset + 32)[0]
+            else:
+                total += struct.unpack_from(endian + "I", data, offset + 20)[0]
+    return total if total != 0 else -1
 
 
 def assembly_demand(path: Path, riscv: bool) -> int:

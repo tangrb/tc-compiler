@@ -39,6 +39,11 @@ int tc_sem_int_unop(unsigned W, const TcType *type, TcOpcode op, TcOpMode mode,
                     uint64_t a, uint64_t *out, TcErrorKind *trap);
 
 /* IEEE binary32/binary64 arithmetic (add/sub/mul/div/mod). */
+int tc_sem_float32_binop(unsigned W, const TcType *type, TcOpcode op,
+                         TcOpMode mode, uint64_t a, uint64_t b, uint64_t *out,
+                         TcErrorKind *trap);
+int tc_sem_compare_float32(unsigned W, const TcType *type, TcOpcode op,
+                            uint64_t a, uint64_t b, uint64_t *out_bool);
 int tc_sem_float_binop(unsigned W, const TcType *type, TcOpcode op,
                        TcOpMode mode, uint64_t a, uint64_t b, uint64_t *out,
                        TcErrorKind *trap);
@@ -47,6 +52,13 @@ int tc_sem_float_unop(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
                       uint64_t *out);
 
 /* eq/ne/lt/le/gt/ge; result is a bool bit (0/1).  NaN never traps here. */
+int tc_sem_compare_int(unsigned W, const TcType *type, TcOpcode op,
+                       uint64_t a, uint64_t b, uint64_t *out_bool);
+int tc_sem_cast_float32(unsigned W, const TcType *src, const TcType *dst,
+                        uint64_t bits, uint64_t *out, TcErrorKind *trap);
+int tc_sem_cast_int(unsigned W, const TcType *src, const TcType *dst,
+                    uint64_t bits, uint64_t *out, TcErrorKind *trap);
+
 int tc_sem_compare(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
                    uint64_t b, uint64_t *out_bool);
 

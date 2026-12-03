@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the repository closeout checks with the configured toolchain."""
+"""Run the mandatory adversarial/diff gates and repository closeout checks."""
 
 from __future__ import annotations
 
@@ -75,11 +75,29 @@ def commands(build_dir: Path) -> list[list[str]]:
             for path, *arguments in items]
 
 
+def run_gate(command: list[str], label: str, environment: dict[str, str]) -> int:
+    print(f"[gate] {label}: {' '.join(command)}", flush=True)
+    try:
+        result = subprocess.run(command, cwd=ROOT, env=environment, check=False)
+    except OSError as exc:
+        print(f"closeout: cannot execute {command[0]}: {exc}", file=sys.stderr)
+        return 70
+    if result.returncode != 0:
+        print(f"closeout: {label} failed with status {result.returncode}",
+              file=sys.stderr)
+        return result.returncode
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", default=".tmp/build")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--gates-only", action="store_true",
+                        help="run only the adversarial and diff gates")
     args = parser.parse_args()
+    if args.list and args.gates_only:
+        parser.error("--list cannot be combined with --gates-only")
     build_dir = (ROOT / args.build_dir).resolve()
     selected = commands(build_dir)
     if args.list:
@@ -91,6 +109,19 @@ def main() -> int:
     environment["LC_ALL"] = "C"
     environment["LANG"] = "C"
     environment["TZ"] = "UTC"
+    gates = (
+        ("git diff --check", ["git", "diff", "--check", "HEAD"]),
+        ("adversarial CTest", ["ctest", "--test-dir", str(build_dir),
+                               "--output-on-failure", "-R",
+                               r"^adversarial\.", "-j", "4"]),
+    )
+    for label, command in gates:
+        status = run_gate(command, label, environment)
+        if status != 0:
+            return status
+    if args.gates_only:
+        print("closeout: 2 automation gates passed")
+        return 0
     for index, command in enumerate(selected, 1):
         print(f"[{index}/{len(selected)}] {' '.join(command)}", flush=True)
         try:

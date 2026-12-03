@@ -18,7 +18,7 @@ snapshots stay in git history rather than branch documentation.
 | G9 | S9 freestanding/bare metal and 32-bit backend | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 multi-target expansion and long-term regression | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **IN PROGRESS (M0–M1 PASS)** | [M0 record](TC-M0基线记录-0.0.48.md), [M1 record](TC-M1链接布局记录-0.0.48.md) |
+| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **IN PROGRESS (M0–M2 PASS)** | [M0 record](TC-M0基线记录-0.0.48.md), [M1 record](TC-M1链接布局记录-0.0.48.md), [M2 record](TC-M2运行时模块记录-0.0.48.md) |
 
 ## Current conclusion
 
@@ -26,17 +26,18 @@ snapshots stay in git history rather than branch documentation.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
-  M2–M5/G12 have not started.
-- The current suite registers 114 CTests (56 fast) and 51 closing checks; the CI
-  preset runs 113 tests after excluding the resource-heavy
+  M2 module/section granularity and helper isolation also pass; M3–M5/G12 have not started.
+- The current suite registers 115 CTests (57 fast); closeout runs 2 automation gates and 51 static checks; the CI
+  preset runs 114 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
-- M1 focused tests, all 56 fast tests, all 8 adversarial entries, the current 114-test suite
-  and all 51 closing checks pass; all 9 critical and 20 M1 layout mutants are killed.
+- M0–M2 focused tests, all 57 fast tests, all 8 adversarial entries, the current 115-test suite,
+  both automation gates and all 51 static checks pass; all 9 critical and 35 M1/M2 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters without changing gate semantics.
-- The build-tree toolchain manifest unifies CTest and direct-script environments;
-  `tests/run.py --exec` and `tests/closeout.py` are the current ad-hoc and closing entry points.
+- The build-tree toolchain manifest unifies CTest and direct-script environments.
+  `tests/run.py --exec` is the ad-hoc entry point; `tests/closeout.py` runs the diff/adversarial
+  gates and 51 static checks automatically, with explicit CI/ASan/Release gate steps.
 - Release gates validate automatic/manual tag commit/tag binding and signed
   evidence, and require SHA-pinned actions, read-only default permissions, no
   `pull_request_target` or fail-open steps, commit-bound evidence queries and
@@ -75,6 +76,15 @@ git history rather than branch documentation.
 | Four-profile B1, 4 KiB, GC, roots, ICF and flat repetition | `toolchain.size_baseline`, `toolchain.runtime_layout` |
 | M1 failure closure and negative mutants | `adversarial.runtime_layout` (49 checks, 20/20 killed) |
 | Parallelism, process snapshots, incremental mutation and metrics | `tests/README.md`, `src/CONTRACTS.md` |
+
+## 0.0.48 M2 evidence entry points
+
+| Scope | Current evidence |
+| ---- | --------------- |
+| Runtime modules, type-specific helpers and mixed reads | `runtime.unit`, `toolchain.runtime_layout` |
+| Function/descriptor GC, module closure, helper isolation and named sections | `toolchain.runtime_layout`, `conformance.s8_artifact` |
+| M2 module/helper/section adversaries | `adversarial.runtime_layout` (75 checks, 35/35 killed) |
+| Automated adversarial/diff gates and static closeout | `tests/closeout.py --gates-only`, `tests/closeout.py` |
 
 ## 0.0.47 evidence entry points
 

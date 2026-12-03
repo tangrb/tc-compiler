@@ -9,8 +9,7 @@
     .cpu cortex-m7
     .fpu fpv5-d16
     .thumb
-    .text
-
+    .section .text.__aeabi_uldivmod,"ax",%progbits
     .p2align 2
     .globl __aeabi_uldivmod
     .thumb_func
@@ -27,6 +26,7 @@ __aeabi_uldivmod:
     pop {r4, pc}
     .size __aeabi_uldivmod, .-__aeabi_uldivmod
 
+    .section .text.__aeabi_ldivmod,"ax",%progbits
     .p2align 2
     .globl __aeabi_ldivmod
     .thumb_func
@@ -43,6 +43,7 @@ __aeabi_ldivmod:
     pop {r4, pc}
     .size __aeabi_ldivmod, .-__aeabi_ldivmod
 
+    .section .text.__aeabi_memcpy,"ax",%progbits
     .p2align 2
     .globl __aeabi_memcpy
     .thumb_func
@@ -51,6 +52,7 @@ __aeabi_memcpy:
     b memcpy
     .size __aeabi_memcpy, .-__aeabi_memcpy
 
+    .section .text.__aeabi_memcpy4,"ax",%progbits
     .p2align 2
     .globl __aeabi_memcpy4
     .thumb_func
@@ -59,6 +61,7 @@ __aeabi_memcpy4:
     b memcpy
     .size __aeabi_memcpy4, .-__aeabi_memcpy4
 
+    .section .text.__aeabi_memcpy8,"ax",%progbits
     .p2align 2
     .globl __aeabi_memcpy8
     .thumb_func
@@ -67,6 +70,7 @@ __aeabi_memcpy8:
     b memcpy
     .size __aeabi_memcpy8, .-__aeabi_memcpy8
 
+    .section .text.__aeabi_memmove,"ax",%progbits
     .p2align 2
     .globl __aeabi_memmove
     .thumb_func
@@ -75,6 +79,7 @@ __aeabi_memmove:
     b memmove
     .size __aeabi_memmove, .-__aeabi_memmove
 
+    .section .text.__aeabi_memmove4,"ax",%progbits
     .p2align 2
     .globl __aeabi_memmove4
     .thumb_func
@@ -83,6 +88,7 @@ __aeabi_memmove4:
     b memmove
     .size __aeabi_memmove4, .-__aeabi_memmove4
 
+    .section .text.__aeabi_memset,"ax",%progbits
     .p2align 2
     .globl __aeabi_memset
     .thumb_func
@@ -95,6 +101,7 @@ __aeabi_memset:
     b memset
     .size __aeabi_memset, .-__aeabi_memset
 
+    .section .text.__aeabi_memset4,"ax",%progbits
     .p2align 2
     .globl __aeabi_memset4
     .thumb_func
@@ -106,6 +113,7 @@ __aeabi_memset4:
     b memset
     .size __aeabi_memset4, .-__aeabi_memset4
 
+    .section .text.__aeabi_memclr,"ax",%progbits
     .p2align 2
     .globl __aeabi_memclr
     .thumb_func
@@ -116,6 +124,7 @@ __aeabi_memclr:
     b memset
     .size __aeabi_memclr, .-__aeabi_memclr
 
+    .section .text.__aeabi_memclr4,"ax",%progbits
     .p2align 2
     .globl __aeabi_memclr4
     .thumb_func

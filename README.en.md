@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.47` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain |
 | Gates | G0–G11 PASS |
-| Current stage | `tc-0.0.48` M0–M1 PASS; M2–M5 have not started |
+| Current stage | `tc-0.0.48` M0–M2 PASS; M3–M5 have not started |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
@@ -23,7 +23,7 @@ acceptance gates for 0.0.48–0.0.56 are defined in the
 [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md). Both documents are
 frozen and the fixed fixtures are registered. M0 baseline, fixture validation and arena
 prototype measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass.
-The product runtime remains the 0.0.47 implementation; M2–M5/G12 have not started.
+M2 runtime modules, per-function sections and type-specific helpers also pass; M3–M5/G12 have not started.
 
 ## Quick start
 
@@ -38,8 +38,10 @@ ctest --test-dir .tmp/build --output-on-failure
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
 
-# Complete closeout static checks
+# Complete closeout gates (2 automation gates + 51 static checks)
 python3 tests/closeout.py --build-dir .tmp/build
+# Run only the automation gates
+python3 tests/closeout.py --build-dir .tmp/build --gates-only
 ```
 
 Build requirements: Clang with strict C11 and GNU language extensions disabled, CMake 3.16+, Python 3
@@ -53,7 +55,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (six fast + two slow: source and M1 layout mutations)
+# Adversarial tests (six fast + two slow: source and M1/M2 layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Bounded parallelism and observational metrics (gate semantics are unchanged)
@@ -204,21 +206,24 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
   snapshots, targeted incremental mutation builds, and observational `TC_TEST_METRICS=1`
   timing/subprocess counters.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
-  negative mutations, M0/M1 tool failure closure and critical source mutation tests.
+  negative mutations, M0/M1/M2 tool/module failure closure, 35 layout mutants and critical source mutation tests.
 - Automatic and manual tag releases share commit/tag and signed-evidence gates, SHA-pinned actions,
   read-only default permissions, and bans on `pull_request_target` and fail-open steps.
 
 ### Verification status
 
-- 114 registered CTests, including 56 fast tests, and 51 closing checks.
-- The CI preset runs 113 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 115 registered CTests, including 57 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 114 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- **G0–G11 PASS.** The 0.0.48 M0–M1 focused tests, all 56 fast tests, all 8 adversarial
-  entries and the current 114-test suite pass; all 9 critical and 20 M1 layout mutants are killed.
+- **G0–G11 PASS.** The 0.0.48 M0–M2 focused tests, all 57 fast tests, all 8 adversarial
+  entries and the current 115-test suite pass; all 9 critical and 35 M1/M2 layout mutants are killed.
+- The default development flow assesses adversarial coverage, runs the full adversarial suite and
+  completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
   the [M0 record](docs/gates/TC-M0基线记录-0.0.48.md), the
-  [M1 record](docs/gates/TC-M1链接布局记录-0.0.48.md) and [tests/README.md](tests/README.md).
+  [M1 record](docs/gates/TC-M1链接布局记录-0.0.48.md), the
+  [M2 record](docs/gates/TC-M2运行时模块记录-0.0.48.md) and [tests/README.md](tests/README.md).
 
 ## Development roadmap
 
@@ -275,6 +280,7 @@ from `PATH`.
 | [TC Runtime Modularization Design 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
 | [M0 baseline record](docs/gates/TC-M0基线记录-0.0.48.md) | Four-profile B0, fixed fixtures and dual-arena prototype evidence |
 | [M1 link-layout record](docs/gates/TC-M1链接布局记录-0.0.48.md) | Four-profile B1, 4 KiB/GC/root evidence and M1 adversarial coverage |
+| [M2 runtime-module record](docs/gates/TC-M2运行时模块记录-0.0.48.md) | Runtime modules, type-specific helpers, named sections, function/descriptor GC and M2 adversarial evidence |
 | [Adversarial testing and review plan](docs/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |
@@ -289,9 +295,9 @@ src/
   diagnostic/         closed 80-code set, generated table and first diagnostic
   frontend/           input num lex parse module sem ct irgen
   ir/                 type instr operand block region object structs pointer_state print linemap
-  runtime/            alloc io trap profile module_loader; semantics/format/input
+  runtime/            alloc io trap profile module_loader; semantics semantics_float32 format input
   vm/                 interpreter, memory, observation, GDBstub and debug ELF
-  backend/common      target-neutral freestanding runtime core and target description
+  backend/common      target-neutral freestanding runtime modules and target description
   backend/aarch64     AArch64 backend and semihosting/PL011 platform instances
   backend/arm32       Cortex-M7 backend and MPS2 platform instance
   backend/riscv32     RISC-V32 backend and QEMU virt platform instance

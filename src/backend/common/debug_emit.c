@@ -42,7 +42,7 @@ TcImplError tc_debug_emit_begin(FILE *out) {
     if (out == NULL) {
         return TC_IMPL_INTERNAL;
     }
-    if (fputs(".Ltc_debug_begin:\n", out) == EOF) {
+    if (fputs(".section .text.tc_main\n.Ltc_debug_begin:\n", out) == EOF) {
         return TC_IMPL_IO;
     }
     return TC_IMPL_OK;
@@ -79,7 +79,7 @@ TcImplError tc_debug_emit_end(FILE *out, const TcLineMap *linemap,
     }
     section_byte = "%";
     unit_length = 2u + 4u + 1u + 1u + 4u + 4u + 4u + pointer_size + 4u;
-    if (fputs(".Ltc_debug_end:\n"
+    if (fputs(".section .text.tc_main\n.Ltc_debug_end:\n"
               "  .section .debug_abbrev,\"\",", out) == EOF ||
         fputs(section_byte, out) == EOF ||
         fputs("progbits\n  .byte ", out) == EOF) {

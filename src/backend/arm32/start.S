@@ -19,7 +19,7 @@ __tc_vector_table:
     .word __tc_stack_top
     .word _start
 
-    .text
+    .section .text._start,"ax",%progbits
     .p2align 2
     .globl _start
     .thumb_func

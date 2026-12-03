@@ -102,7 +102,9 @@ static void emit_float_binop(TcArm32Emitter *emitter, const TcInstr *instr) {
     tc_arm32_arg_immediate(emitter, 7u, instr->span.line);
     tc_arm32_arg_immediate(emitter, 8u, instr->span.column);
     tc_arm32_arg_file(emitter, 9u, &instr->span);
-    tc_arm32_emit_call0(emitter, "tc_arm32_float_binop");
+    tc_arm32_emit_call0(
+        emitter, instr->type->tag == TC_TY_F64 ? "tc_arm32_float64_binop"
+                                               : "tc_arm32_float32_binop");
     tc_arm32_store_result64(emitter, instr, 0u, 1u);
 }
 
@@ -123,8 +125,25 @@ static void emit_float_compare(TcArm32Emitter *emitter,
     tc_arm32_arg_operand(emitter, 3u, &instr->args[0].value, 1);
     tc_arm32_arg_operand(emitter, 4u, &instr->args[1].value, 0);
     tc_arm32_arg_operand(emitter, 5u, &instr->args[1].value, 1);
-    tc_arm32_emit_call0(emitter, "tc_arm32_float_compare");
+    tc_arm32_emit_call0(
+        emitter, instr->type->tag == TC_TY_F64 ? "tc_arm32_float64_compare"
+                                               : "tc_arm32_float32_compare");
     tc_arm32_store_result64(emitter, instr, 0u, 1u);
+}
+
+static const char *arm32_cast_symbol(uint32_t source, uint32_t destination) {
+    if (source == TC_TY_F64) {
+        return destination == TC_TY_F32 ? "tc_arm32_cast_float64_to_float32"
+                                        : "tc_arm32_cast_float64";
+    }
+    if (destination == TC_TY_F64) {
+        return source == TC_TY_F32 ? "tc_arm32_cast_float32_to_float64"
+                                   : "tc_arm32_cast_float64";
+    }
+    if (source == TC_TY_F32 || destination == TC_TY_F32) {
+        return "tc_arm32_cast_float32";
+    }
+    return "tc_arm32_cast_int";
 }
 
 static void emit_cast(TcArm32Emitter *emitter, const TcInstr *instr) {
@@ -141,7 +160,8 @@ static void emit_cast(TcArm32Emitter *emitter, const TcInstr *instr) {
     tc_arm32_arg_immediate(emitter, 4u, instr->span.line);
     tc_arm32_arg_immediate(emitter, 5u, instr->span.column);
     tc_arm32_arg_file(emitter, 6u, &instr->span);
-    tc_arm32_emit_call0(emitter, "tc_arm32_cast");
+    tc_arm32_emit_call0(emitter, arm32_cast_symbol((uint32_t)source->tag,
+                                               (uint32_t)instr->type->tag));
     tc_arm32_store_result64(emitter, instr, 0u, 1u);
 }
 
@@ -901,7 +921,8 @@ static void emit_read(TcArm32Emitter *emitter, const TcInstr *instr) {
     }
     tc_arm32_arg_immediate(emitter, 0u, (uint32_t)instr->type->tag);
     tc_arm32_add_constant(emitter, 1u, 9u, emitter->read_scratch_offset);
-    tc_arm32_emit_call0(emitter, TC_RT_SYM_READ);
+    tc_arm32_emit_call0(
+        emitter, tc_rt_read_symbol((uint32_t)instr->type->tag));
     tc_arm32_write(emitter, "  cmp r0, #0\n  beq .Lio_ok_%u\n", id);
     tc_arm32_trap(emitter, &instr->span, TC_EK_IO);
     tc_arm32_write(emitter, ".Lio_ok_%u:\n", id);
@@ -926,7 +947,8 @@ static void emit_write(TcArm32Emitter *emitter, const TcInstr *instr) {
     tc_arm32_arg_immediate(emitter, 1u,
                            instr->op == TC_WRITELN ? 1u : 0u);
     tc_arm32_load_operand64(emitter, &instr->args[0].value, 2u, 3u);
-    tc_arm32_emit_call0(emitter, TC_RT_SYM_WRITE);
+    tc_arm32_emit_call0(
+        emitter, tc_rt_write_symbol((uint32_t)instr->type->tag));
     tc_arm32_write(emitter, "  cmp r0, #0\n  beq .Lio_ok_%u\n", id);
     tc_arm32_trap(emitter, &instr->span, TC_EK_IO);
     tc_arm32_write(emitter, ".Lio_ok_%u:\n", id);

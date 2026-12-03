@@ -8,7 +8,7 @@
 
 当前已交付基线为 0.0.47 工具链与工程模型，语言与契约保持 0.0.46/1，G0–G11 全部通过。
 0.0.48 开发测试计划与运行时模块化设计已冻结，M0 基线、fixture 验证与 arena 原型测量
-已通过；M1 的 4 KiB/GC/根集合与 B1 已通过，测试基建优化已落地，M2–M5 与 G12 尚未开始。
+已通过；M1 的 4 KiB/GC/根集合与 B1 已通过，测试基建优化已落地，M2 的运行时模块与函数 section 已通过，M3–M5 与 G12 尚未开始。
 语言语义仍以 [TC 语言及编译器标准 0.0.46](TC语言及编译器标准-0.0.46.md) 为唯一权威，
 目标架构以 [TC 原生编译器设计说明书 0.0.46](TC原生编译器设计说明书-0.0.46.md) 为准，
 验证要求以 [TC 开发测试计划 0.0.46](TC开发测试计划-0.0.46.md) 为准。
@@ -92,7 +92,7 @@
 
 **M2：运行时模块与 section 粒度**
 
-- 拆分 [runtime.c](../src/backend/common/runtime.c)、[semantics.c](../src/runtime/semantics.c)、
+- 拆分 [runtime 模块](../src/backend/common/runtime_core.c)、[semantics.c](../src/runtime/semantics.c)、
   format/input/num/arena，形成 core、memory、io、scalar、float32 与 softfloat64 等独立对象；
 - 实现类型专用私有 helper，隔离整数、float32 与 softfloat64 依赖；
 - 运行时 C 与手工汇编启用逐函数/数据 section，TC 函数、描述符和 trap/input/frame 数据按引用保留；
@@ -541,7 +541,7 @@ FFI/ABI 契约，是语言/互操作主线的最后阶段；0.0.56 优化管线�
 3. M0 在 `.tmp/` 验证 384 KiB arena 原型；任一 profile 超限即停止并修订设计。
 4. M1 引入 4 KiB ELF 对齐，在 GC、模块化前保存 B1，并记录相对 B0 的变化。
 5. M1 启用链接期 `--gc-sections`、配置 `KEEP` 根，只验收归档成员级回收。
-6. M2 拆分 `runtime.c` 与 `semantics.c`，将软件 binary64 移到独立对象并实现类型专用 helper。
+6. M2 拆分 runtime 模块与 `semantics.c`，隔离软件 binary64 并实现类型专用 helper。
 7. M2 启用 `-ffunction-sections -fdata-sections`，生成汇编按函数分 section。
 8. M2 验收函数/描述符级 GC、模块闭包与 helper 隔离。
 9. M3 按 profile 配置 `TC_RT_MAX_FRAMES = D + 1`、双 arena 与输入/十进制缓冲。

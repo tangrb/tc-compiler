@@ -86,9 +86,11 @@ Run the narrowest relevant checks first:
 ```sh
 git diff --check
 ctest --test-dir .tmp/build -R '<focused-entry>' --output-on-failure
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 ```
 
-Then run the full suite when the change crosses modules or affects observable
+The adversarial suite is mandatory for every implementation review. Then run
+the full suite when the change crosses modules or affects observable
 behavior:
 
 ```sh

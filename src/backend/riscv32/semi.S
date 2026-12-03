@@ -6,7 +6,7 @@
  * SYS_WRITE0 and a1 the NUL-terminated string; the semihosting result is
  * returned in a0.
  */
-    .text
+    .section .text.tc_rv32_semihost_write0,"ax",@progbits
     .p2align 4
     .globl tc_rv32_semihost_write0
     .type tc_rv32_semihost_write0, @function

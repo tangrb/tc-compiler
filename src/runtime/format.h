@@ -19,6 +19,10 @@
 int tc_format_scalar(unsigned W, const TcType *type, uint64_t bits, char *out,
                      size_t cap);
 
+/* Integer/bool rendering, kept separate for target helper isolation. */
+int tc_format_int(unsigned W, const TcType *type, uint64_t bits, char *out,
+                  size_t cap);
+
 /* Exact binary32/binary64 -> decimal text (six significant digits). */
 int tc_format_float(unsigned width, uint64_t bits, char *out, size_t cap);
 

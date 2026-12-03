@@ -3,7 +3,7 @@
 ## 结论
 
 **M0 PASS。** 已建立四 profile B0、验证 15 个固定 fixture，并在 `.tmp/` 中完成双 allocator
-arena 原型测量。产品运行时源码未修改，工具链版本仍为 0.0.47；M1–M5/G12 未执行。
+arena 原型测量。后续 M1/M2 已通过，当前阶段状态见 [门禁总表](README.md)。
 
 ## 范围与证据
 
@@ -42,8 +42,8 @@ arena 原型峰值（四 profile 相同）：
 
 ## 验证状态
 
-- M0 聚焦 5 项 CTest、fast 56 项与 M0 退出时完整 CTest 全部通过。
-- M0 退出时对抗套件 7/7 通过，9 个关键源码变异全部杀死。
+- M0 聚焦 5 项 CTest 与 M0 退出时完整 CTest 全部通过；当前测试规模见门禁总表。
+- M0 退出时对抗套件与 9 个关键源码变异全部通过。
 - `docs.cleanup`、`toolchain.presets` 与 case id 检查通过。
 
 ## 复现
@@ -58,6 +58,6 @@ ctest --test-dir .tmp/build --output-on-failure \
 ## 当前限制
 
 - B0 来自 0.0.47 产品运行时，不代表 M1–M3 后的最终体积或依赖闭包。
-- 归档闭包是未定义符号传递图；实际链接器抽取与函数/描述符级 GC 从 M1/M2 验收。
+- 归档闭包是未定义符号传递图；实际链接器抽取与函数/描述符级 GC 已由 M1/M2 验收。
 - arena 原型是宿主 allocator 注入测量；目标 freestanding 容量与错误映射在 M3/M4 验收。
 - 四 profile 原生差分已随完整 CTest 执行；G12 尚未执行。

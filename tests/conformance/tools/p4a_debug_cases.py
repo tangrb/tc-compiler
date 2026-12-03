@@ -159,13 +159,19 @@ def check_dwarfdump(dwarfdump: str, obj: Path, profile: str) -> None:
           f"{profile}: root display name")
     check(lines.count(".debug_line contents:") == 1,
           f"{profile}: exactly one assembler-generated line table")
-    rows = []
+    rows = 0
+    previous = None
     for line in lines.splitlines():
         if re.match(r"^0x[0-9a-f]+\s+\d+\s+\d+\s+\d+", line):
-            rows.append(int(line.split()[0], 16))
-    check(len(rows) >= 2, f"{profile}: decoded source rows")
-    check(all(left < right for left, right in zip(rows, rows[1:])),
-          f"{profile}: source row addresses strictly increase")
+            address = int(line.split()[0], 16)
+            if previous is not None:
+                check(previous < address,
+                      f"{profile}: source row addresses strictly increase")
+            previous = address
+            rows += 1
+        if "end_sequence" in line:
+            previous = None
+    check(rows >= 2, f"{profile}: decoded source rows")
 
 
 def check_profile(helper: str, dwarfdump: str, root: Path,

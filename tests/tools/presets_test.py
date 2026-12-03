@@ -37,8 +37,8 @@ FIXED_LABELS = {
     "adversarial.runtime_size": {"toolchain", "fast"},
     "adversarial.mutation": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 114
-FAST_CTESTS = 56
+TOTAL_CTESTS = 115
+FAST_CTESTS = 57
 CHECKS = 0
 FAILS = 0
 
@@ -222,11 +222,21 @@ def main() -> int:
     check(closeout.returncode == 0 and
           len(closeout.stdout.decode("utf-8", "replace").splitlines()) == 51,
           "tests/closeout.py lists all 51 closing checks")
+    closeout_text = (ROOT / "tests/closeout.py").read_text(encoding="utf-8")
+    for required in ('"--gates-only"', 'r"^adversarial\\."',
+                     '["git", "diff", "--check", "HEAD"]'):
+        check(required in closeout_text,
+              f"closeout automation gate is wired: {required}")
+    for workflow in ("ci.yml", "asan.yml", "release.yml"):
+        text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+        check("Run adversarial and diff gate" in text,
+              f"{workflow} runs the explicit adversarial gate")
 
     gnu_sources = []
     default_sources = []
     forbidden_sources = []
     non_format_attributes = []
+    section_attribute_sources = {"src/backend/common/runtime_input.c"}
     missing_xopen_sources = []
     macro_pattern = re.compile(r"^\s*#\s*define\s+(_GNU_SOURCE|_DEFAULT_SOURCE)\b",
                                re.MULTILINE)
@@ -255,8 +265,11 @@ def main() -> int:
             if realpath_pattern.search(text) and not xopen_pattern.search(text):
                 missing_xopen_sources.append(relative)
             for attribute in attribute_pattern.findall(text):
-                if attribute != "format":
-                    non_format_attributes.append(f"{relative}: {attribute}")
+                if attribute == "format":
+                    continue
+                if attribute == "section" and relative in section_attribute_sources:
+                    continue
+                non_format_attributes.append(f"{relative}: {attribute}")
     check(gnu_sources == ["src/driver/aot_driver.c"],
           "GNU feature exposure is limited to the Linux executable-path fallback")
     check(default_sources == [],
@@ -266,7 +279,8 @@ def main() -> int:
     check(missing_xopen_sources == [],
           f"realpath users enable X/Open 700 declarations: {missing_xopen_sources}")
     check(non_format_attributes == [],
-          f"compiler attributes are limited to format checking: {non_format_attributes}")
+          "compiler attributes are limited to format checking and frozen "
+          f"runtime sections: {non_format_attributes}")
 
     result = subprocess.run(
         ["ctest", "--test-dir", str(build_dir), "--show-only=json-v1"],

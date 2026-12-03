@@ -101,4 +101,6 @@ undocumented pass/fail threshold.
 
 For phase or branch closeout, follow the fixed checklist in
 [AGENTS.md](../../../AGENTS.md) or invoke `/closeout`. The complete unsharded
-suite and all listed closing checks are required before claiming closeout.
+suite, the full adversarial suite and all listed closing checks are required
+before claiming closeout. `tests/closeout.py` runs the adversarial and diff gates
+automatically; use `--gates-only` when only those automation gates are needed.

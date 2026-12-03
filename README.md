@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.47` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链 |
 | 门禁 | G0–G11 全部通过 |
-| 当前阶段 | `tc-0.0.48` M0–M1 已通过，M2–M5 未开始 |
+| 当前阶段 | `tc-0.0.48` M0–M2 已通过，M3–M5 未开始 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。后续 0.0.48–0.0.56 的目标、里程碑与验收门槛见
@@ -20,7 +20,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 拆分为 [开发测试计划](docs/TC开发计划-0.0.48.md) 与
 [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)。两份文档已冻结，固定 fixture
 已登记；M0 基线、fixture 验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1
-已通过。产品运行时仍为 0.0.47 实现，M2–M5 与 G12 尚未开始。
+已通过；M2 的运行时模块、逐函数 section 与类型专用 helper 已通过，M3–M5/G12 尚未开始。
 
 ## 快速开始
 
@@ -35,8 +35,10 @@ ctest --test-dir .tmp/build --output-on-failure
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
 
-# 完整收尾静态检查
+# 完整收尾门禁（2 项自动门禁 + 51 项静态检查）
 python3 tests/closeout.py --build-dir .tmp/build
+# 仅运行自动对抗/差异门禁
+python3 tests/closeout.py --build-dir .tmp/build --gates-only
 ```
 
 构建要求：Clang（严格 C11，禁用 GNU 语言扩展）、CMake 3.16+、Python 3、POSIX 2008 环境。
@@ -49,7 +51,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# 对抗测试（6 个 fast + 2 个 slow：源码变异与 M1 布局变异）
+# 对抗测试（6 个 fast + 2 个 slow：源码变异与 M1/M2 布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # 有界并行与观测性性能计数（不改变门禁语义）
@@ -186,21 +188,23 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
   `tc-reduce`、确定性分片与性能/规模基线。
 - 测试基建支持有界 `--jobs` 并行、Linux procfs/macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数。
-- 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、M0/M1 工具失败关闭与关键源码变异测试。
+- 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、M0/M1/M2 工具与模块失败关闭、35 个布局变异与关键源码变异测试。
 - 自动/手动 tag 发布统一校验 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、
   禁止 `pull_request_target` 与失败开放步骤。
 
 ### 验证状态
 
-- CTest 注册总数 114，其中 fast 56；收尾检查 51 项。
-- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 113 项。
+- CTest 注册总数 115，其中 fast 57；收尾包含 2 项自动门禁与 51 项静态检查。
+- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 114 项。
 - 0.0.46 baseline harness 873/873，覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
-- **G0–G11 PASS**；0.0.48 M0–M1 通过，新增四 profile 4 KiB/GC/根集合结构测试，
-  当前注册 114 项 CTest；9 个关键源码变异与 20 个 M1 布局变异全部杀死。
+- **G0–G11 PASS**；0.0.48 M0–M2 通过，新增四 profile 4 KiB/GC/根集合、模块闭包与函数/描述符回收结构测试，
+  当前注册 115 项 CTest；9 个关键源码变异与 35 个 M1/M2 布局变异全部杀死。
+- 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
+  `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
   [M0 记录](docs/gates/TC-M0基线记录-0.0.48.md)、
-  [M1 记录](docs/gates/TC-M1链接布局记录-0.0.48.md) 与 [tests/README.md](tests/README.md)。
+  [M1 记录](docs/gates/TC-M1链接布局记录-0.0.48.md)、[M2 记录](docs/gates/TC-M2运行时模块记录-0.0.48.md) 与 [tests/README.md](tests/README.md)。
 
 ## 开发路线
 
@@ -252,6 +256,7 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 | [TC 运行时模块化设计 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 模块、私有 API、构建/链接与 arena 详细设计 |
 | [M0 基线记录](docs/gates/TC-M0基线记录-0.0.48.md) | 四 profile B0、固定 fixture 与双 arena 原型证据 |
 | [M1 链接布局记录](docs/gates/TC-M1链接布局记录-0.0.48.md) | 四 profile B1、4 KiB/GC/根集合与 M1 对抗证据 |
+| [M2 运行时模块记录](docs/gates/TC-M2运行时模块记录-0.0.48.md) | 模块拆分、类型专用 helper、命名 section、函数/描述符 GC 与 M2 对抗证据 |
 | [对抗性测试与审查方案](docs/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、发布门禁与审查清单 |
 | [测试指南](tests/README.md) | CTest 入口、标签、证据、确定性与性能基线 |
 | [文档地图](docs/README.md) | 文档入口与阅读顺序 |
@@ -266,9 +271,9 @@ src/
   diagnostic/         80 码闭集、生成表与首诊选择
   frontend/           input num lex parse module sem ct irgen
   ir/                 type instr operand block region object structs pointer_state print linemap
-  runtime/            alloc io trap profile module_loader；semantics/format/input
+  runtime/            alloc io trap profile module_loader；semantics semantics_float32 format input
   vm/                 解释器、内存、观测、GDBstub 与调试 ELF
-  backend/common      目标无关 freestanding 运行时核与 target 描述
+  backend/common      目标无关 freestanding 运行时模块与 target 描述
   backend/aarch64     AArch64 后端与 semihosting/PL011 平台实例
   backend/arm32       Cortex-M7 后端与 MPS2 平台实例
   backend/riscv32     RISC-V32 后端与 QEMU virt 平台实例

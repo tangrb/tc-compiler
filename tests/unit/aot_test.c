@@ -294,7 +294,7 @@ static void test_full_value_shapes(void) {
     CHECK(text != NULL);
     if (text != NULL) {
         CHECK(status == TC_AARCH64_EMIT_OK);
-        CHECK(strstr(text, "bl tc_rt_float_binop") != NULL);
+        CHECK(strstr(text, "bl tc_rt_float64_binop") != NULL);
         CHECK(strstr(text, "bl tc_rt_load") != NULL);
         CHECK(strstr(text, "bl tc_rt_store") != NULL);
         CHECK(strstr(text, "bl tc_rt_ptradd") != NULL);
@@ -600,7 +600,7 @@ static void test_arm32_emitter(void) {
         CHECK(strstr(first, "push {r4-r11, lr}") != NULL);
         CHECK(strstr(first, "bl tc_arm32_int_binop") != NULL);
         CHECK(strstr(first, "bl tc_rt_frame_enter") != NULL);
-        CHECK(strstr(first, "bl tc_rt_write_scalar") != NULL);
+        CHECK(strstr(first, "bl tc_rt_write_int") != NULL);
         CHECK(strstr(first, "bl tc_function_0") != NULL);
         CHECK(strstr(first, "movw r") != NULL);
         CHECK(strstr(first, ", =") == NULL);

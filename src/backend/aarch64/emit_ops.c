@@ -399,7 +399,8 @@ static void emit_float_binop(TcA64Emitter *emitter, const TcInstr *instr) {
     tc_a64_move_immediate(emitter, 1u, (uint64_t)instr->mode);
     tc_a64_move_immediate(emitter, 2u, (uint64_t)instr->type->tag);
     tc_a64_span_arguments(emitter, &instr->span, 5u);
-    tc_a64_emit_call0(emitter, TC_RT_SYM_FLOAT_BINOP);
+    tc_a64_emit_call0(
+        emitter, tc_rt_float_binop_symbol((uint32_t)instr->type->tag));
     tc_a64_store_result(emitter, instr, 0u);
 }
 
@@ -416,7 +417,8 @@ static void emit_float_compare(TcA64Emitter *emitter, const TcInstr *instr) {
     tc_a64_load_operand(emitter, &instr->args[1].value, 3u, 0);
     tc_a64_move_immediate(emitter, 0u, (uint64_t)instr->op);
     tc_a64_move_immediate(emitter, 1u, (uint64_t)instr->type->tag);
-    tc_a64_emit_call0(emitter, TC_RT_SYM_FLOAT_COMPARE);
+    tc_a64_emit_call0(
+        emitter, tc_rt_float_compare_symbol((uint32_t)instr->type->tag));
     tc_a64_store_result(emitter, instr, 0u);
 }
 
@@ -430,7 +432,9 @@ static void emit_cast(TcA64Emitter *emitter, const TcInstr *instr) {
     tc_a64_move_immediate(emitter, 0u, (uint64_t)source->tag);
     tc_a64_move_immediate(emitter, 1u, (uint64_t)instr->type->tag);
     tc_a64_span_arguments(emitter, &instr->span, 3u);
-    tc_a64_emit_call0(emitter, TC_RT_SYM_CAST);
+    tc_a64_emit_call0(
+        emitter, tc_rt_cast_symbol((uint32_t)source->tag,
+                                   (uint32_t)instr->type->tag));
     tc_a64_store_result(emitter, instr, 0u);
 }
 
@@ -1217,7 +1221,7 @@ static void emit_write(TcA64Emitter *emitter, const TcInstr *instr) {
     tc_a64_move_immediate(emitter, 0u, tag);
     tc_a64_move_immediate(emitter, 1u, instr->op == TC_WRITELN ? 1u : 0u);
     tc_a64_load_operand(emitter, &instr->args[0].value, 2u, 0);
-    tc_a64_emit_call0(emitter, TC_RT_SYM_WRITE);
+    tc_a64_emit_call0(emitter, tc_rt_write_symbol(tag));
     tc_a64_write(emitter, "  cbz w0, .Lio_ok_%u\n", id);
     tc_a64_trap(emitter, &instr->span, TC_EK_IO);
     tc_a64_write(emitter, ".Lio_ok_%u:\n", id);
@@ -1234,7 +1238,7 @@ static void emit_read(TcA64Emitter *emitter, const TcInstr *instr) {
     }
     tc_a64_move_immediate(emitter, 0u, tag);
     tc_a64_add_constant(emitter, 1u, 19u, emitter->read_scratch_offset);
-    tc_a64_emit_call0(emitter, TC_RT_SYM_READ);
+    tc_a64_emit_call0(emitter, tc_rt_read_symbol(tag));
     tc_a64_write(emitter, "  cbz w0, .Lio_ok_%u\n", id);
     tc_a64_trap(emitter, &instr->span, TC_EK_IO);
     tc_a64_write(emitter, ".Lio_ok_%u:\n", id);

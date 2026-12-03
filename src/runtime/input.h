@@ -52,6 +52,8 @@ typedef enum {
 void tc_input_init(TcInput *input, const TcIoSrc *src,
                    const TcAllocator *alloc);
 void tc_input_destroy(TcInput *input);
+TcInputStatus tc_input_read_token(TcInput *input);
+void tc_input_finish(TcInput *input, TcInputStatus status, uint64_t start);
 
 /* Parse one scalar T value.  On TC_INPUT_OK *bits holds the type-width bit
  * pattern (bool is normalized to 0/1). */

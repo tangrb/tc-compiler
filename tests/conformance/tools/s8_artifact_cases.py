@@ -319,7 +319,7 @@ def check_artifacts(tmp: Path, failures: list[str]) -> None:
     else:
         text = asm.read_text(encoding="utf-8")
         for helper in ("tc_rt_load", "tc_rt_store", "tc_rt_ptradd",
-                       "tc_rt_float_binop", "tc_rt_write_scalar"):
+                       "tc_rt_float64_binop", "tc_rt_write_int"):
             if helper not in text:
                 failures.append(
                     f"artifact: assembly does not reference {helper}")

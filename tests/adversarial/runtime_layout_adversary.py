@@ -184,6 +184,149 @@ def unit_checks(root: Path) -> int:
                        {**info, "sections": {**info["sections"],
                                             ".vectors": {"address": 0, "size": 4}}},
                        symbols, "arm32-baremetal", "vectors"))
+
+    archive_text = (
+        "input.o:\n"
+        "                 U tc_allocator_libc\n"
+        "                 U tc_sem_mask\n"
+        "                 U tc_sem_type_width\n"
+        "runtime_input.o:\n"
+        "                 U tc_allocator_libc\n"
+        "                 U tc_input_init\n"
+        "                 U tc_input_read_scalar\n"
+        "io_read_float.o:\n"
+        "                 U tc_decimal_to_float\n"
+        "                 U tc_input_read_token\n"
+        "                 U tc_rt_input_state\n"
+        "io_write_int.o:\n"
+        "                 U tc_format_int\n"
+        "                 U tc_rt_platform_stdout\n"
+        "io_write_float.o:\n"
+        "                 U tc_format_float\n"
+        "                 U tc_rt_platform_stdout\n"
+    )
+    members = layout.parse_archive_undefineds(archive_text)
+    checks += 1
+    assert set(members) == {"input.o", "runtime_input.o", "io_read_float.o",
+                            "io_write_int.o", "io_write_float.o"}
+    checks += 1
+    layout.check_archive_members(members, "aarch64-linux-user")
+    for label, member, symbol in (
+        ("input pulls num", "input.o", "tc_decimal_to_float"),
+        ("runtime input pulls num", "runtime_input.o", "tc_decimal_to_float"),
+        ("integer write pulls input", "io_write_int.o", "tc_input_init"),
+        ("float write pulls softfloat", "io_write_float.o",
+         "tc_sem_float_binop"),
+    ):
+        broken = {name: set(values) for name, values in members.items()}
+        broken[member].add(symbol)
+        checks += 1
+        expect_failure(label, lambda broken=broken:
+                       layout.check_archive_members(broken, "aarch64-linux-user"))
+    broken = {name: set(values) for name, values in members.items()}
+    del broken["io_read_float.o"]
+    checks += 1
+    expect_failure("missing float read module", lambda:
+                   layout.check_archive_members(broken, "aarch64-linux-user"))
+
+    closure_cases = (
+        ("min_int", {"tc_main": 1}, True),
+        ("min_int", {"tc_main": 1, "sf_add64": 2}, False),
+        ("io_read_int", {"tc_rt_read_int": 1}, True),
+        ("io_read_int", {"tc_rt_read_int": 1, "tc_decimal_to_float": 2},
+         False),
+        ("float32", {"tc_sem_float32_binop": 1,
+                     "tc_rt_float32_binop": 2}, True),
+        ("float32", {"tc_sem_float32_binop": 1,
+                     "tc_rt_float32_binop": 2, "sf_add64": 3}, False),
+        ("io_write_int", {"tc_rt_write_int": 1}, True),
+        ("io_write_int", {"tc_rt_write_int": 1, "tc_input_init": 2}, False),
+    )
+    for directory, values, valid in closure_cases:
+        case = {"id": f"synthetic-{directory}", "directory": directory}
+        checks += 1
+        if valid:
+            layout.check_dependency_closure(case, values, "aarch64-linux-user")
+        else:
+            expect_failure(f"bad closure: {directory}",
+                           lambda case=case, values=values:
+                           layout.check_dependency_closure(
+                               case, values, "aarch64-linux-user"))
+
+    unused = {"id": "synthetic-unused", "directory": "unused"}
+    checks += 1
+    layout.check_discarded_sections(unused, {}, "", "aarch64-linux-user")
+    checks += 1
+    expect_failure("unused function survived",
+                   lambda: layout.check_discarded_sections(
+                       unused, {}, ".text.tc_function_1", "aarch64-linux-user"))
+    checks += 1
+    expect_failure("unused descriptor survived",
+                   lambda: layout.check_discarded_sections(
+                       unused, {}, ".rodata.tc_unit_2", "aarch64-linux-user"))
+
+    bss = ".bss.tc_frames\n.bss.tc_rt_trap_record\n"
+    checks += 1
+    layout.check_bss_sections(unused, bss, "aarch64-linux-user")
+    checks += 1
+    expect_failure("non-read input BSS survived",
+                   lambda: layout.check_bss_sections(
+                       unused, bss + ".bss.tc_input_state\n",
+                       "aarch64-linux-user"))
+    read_case = {"id": "synthetic-read", "directory": "io_read_int"}
+    checks += 1
+    layout.check_bss_sections(
+        read_case, bss + ".bss.tc_input_state\n.bss.tc_alloc_arena\n",
+        "aarch64-linux-user")
+
+    assembly = (
+        '.section .text.tc_main,"ax",%progbits\n'
+        '.section .text.tc_function_1,"ax",%progbits\n'
+        '.section .rodata.tc_unit_0,"a",%progbits\n'
+        '.section .rodata.tc_unit_2,"a",%progbits\n'
+        '.section .rodata.tc_static_objects,"a",%progbits\n'
+        '.section .rodata.tc_source_files,"a",%progbits\n'
+    )
+    checks += 1
+    layout.check_generated_sections(assembly, unused, "aarch64-linux-user")
+    checks += 1
+    expect_failure("generated function section missing",
+                   lambda: layout.check_generated_sections(
+                       assembly.replace(".text.tc_function_1", ".text"),
+                       unused, "aarch64-linux-user"))
+
+    section_root = root / "section-source"
+    for relative in (
+        "src/CMakeLists.txt",
+        "src/backend/aarch64/start.S",
+        "src/backend/aarch64/emit.c",
+        "src/backend/arm32/start.S",
+        "src/backend/arm32/aeabi_glue.S",
+        "src/backend/arm32/emit.c",
+        "src/backend/riscv32/semi.S",
+        "src/backend/riscv32/emit.c",
+    ):
+        destination = section_root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative, destination)
+    checks += 1
+    layout.check_runtime_section_sources(section_root)
+    start = section_root / "src/backend/aarch64/start.S"
+    original_start = start.read_text(encoding="utf-8")
+    start.write_text(original_start.replace(".section .text._start", ".text", 1),
+                     encoding="utf-8")
+    checks += 1
+    expect_failure("start section merged into text",
+                   lambda: layout.check_runtime_section_sources(section_root))
+    start.write_text(original_start, encoding="utf-8")
+    cmake = section_root / "src/CMakeLists.txt"
+    original_cmake = cmake.read_text(encoding="utf-8")
+    cmake.write_text(original_cmake.replace(
+        "-ffunction-sections -fdata-sections", "", 1), encoding="utf-8")
+    checks += 1
+    expect_failure("runtime section flags missing",
+                   lambda: layout.check_runtime_section_sources(section_root))
+    cmake.write_text(original_cmake, encoding="utf-8")
     return checks
 
 
@@ -350,6 +493,156 @@ MUTANTS = [
         "target": "tc-aot",
         "profile": "aarch64-linux-user",
     },
+    {
+        "name": "input-pulls-num",
+        "file": "src/runtime/input.c",
+        "old": "#ifdef TC_TARGET_RUNTIME\n        return TC_INPUT_IO;\n#else",
+        "new": "#ifdef TC_TARGET_RUNTIME\n"
+               "        {\n"
+               "            extern int tc_decimal_to_float(const char *, size_t, int, int,\n"
+               "                                           unsigned, uint64_t *, void *);\n"
+               "            return tc_decimal_to_float(\"\", 0, 0, 0, 32, bits, (void *)0) == 0\n"
+               "                       ? TC_INPUT_OK : TC_INPUT_IO;\n"
+               "        }\n"
+               "#else",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+        "cases": "io_read_int",
+    },
+    {
+        "name": "float32-pulls-softfloat64",
+        "file": "src/backend/common/runtime_scalar.c",
+        "old": "tc_sem_float32_binop(TC_RT_W, &type, (TcOpcode)op,",
+        "new": "tc_sem_float_binop(TC_RT_W, &type, (TcOpcode)op,",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+        "cases": "float32",
+    },
+    {
+        "name": "int-read-pulls-num",
+        "file": "src/backend/common/runtime_input.c",
+        "old": "    type.tag = (TcTypeTag)tag;\n"
+               "    if (tc_input_read_scalar(input, TC_RT_W, &type, &bits) !=",
+        "new": "    type.tag = (TcTypeTag)tag;\n"
+               "    {\n"
+               "        extern int tc_decimal_to_float(const char *, size_t, int, int,\n"
+               "                                       unsigned, uint64_t *, void *);\n"
+               "        (void)tc_decimal_to_float(\"\", 0, 0, 0, 32, &bits, (void *)0);\n"
+               "    }\n"
+               "    if (tc_input_read_scalar(input, TC_RT_W, &type, &bits) !=",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+        "cases": "io_read_int",
+    },
+    {
+        "name": "write-int-pulls-input",
+        "file": "src/backend/common/io_write_int.c",
+        "old": "    type.tag = (TcTypeTag)tag;\n"
+               "    if (!tc_format_int(TC_RT_W, &type, bits, text, sizeof(text))) {",
+        "new": "    type.tag = (TcTypeTag)tag;\n"
+               "    (void)tc_rt_input_state();\n"
+               "    if (!tc_format_int(TC_RT_W, &type, bits, text, sizeof(text))) {",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+        "cases": "io_write_int",
+    },
+    {
+        "name": "write-float-pulls-softfloat64",
+        "file": "src/backend/common/io_write_float.c",
+        "old": "    if (!tc_format_float(width, bits, text, sizeof(text))) {",
+        "new": "    {\n"
+               "        extern uint64_t tc_sem_float_binop(unsigned, const TcType *,\n"
+               "                                         TcOpcode, TcOpMode, uint64_t,\n"
+               "                                         uint64_t, uint64_t *, TcErrorKind *);\n"
+               "        (void)tc_sem_float_binop(0, NULL, 0, 0, 0, 0, NULL, NULL);\n"
+               "    }\n"
+               "    if (!tc_format_float(width, bits, text, sizeof(text))) {",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+        "cases": "io_write_float32",
+    },
+    {
+        "name": "merge-tc-function-text",
+        "file": "src/backend/aarch64/emit.c",
+        "old": ".section .text.tc_function_%u",
+        "new": ".section .text",
+        "target": "tc-aot",
+        "profile": "aarch64-linux-user",
+        "cases": "unused",
+    },
+    {
+        "name": "merge-unit-descriptor-rodata",
+        "file": "src/backend/aarch64/emit.c",
+        "old": ".section .rodata.tc_unit_%zu",
+        "new": ".section .rodata",
+        "target": "tc-aot",
+        "profile": "aarch64-linux-user",
+        "cases": "unused",
+    },
+    {
+        "name": "merge-aeabi-text",
+        "file": "src/backend/arm32/aeabi_glue.S",
+        "old": '.section .text.__aeabi_uldivmod,"ax",%progbits',
+        "new": ".text",
+        "target": "tc_aot_resources",
+        "profile": "arm32-baremetal",
+    },
+    {
+        "name": "drop-start-section",
+        "file": "src/backend/aarch64/start.S",
+        "old": '.section .text._start,"ax",%progbits',
+        "new": ".text",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+    },
+    {
+        "name": "drop-function-section-flags",
+        "file": "src/CMakeLists.txt",
+        "old": "                    -ffunction-sections -fdata-sections\n",
+        "new": "",
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "disable-archive-isolation-check",
+        "file": "tests/tools/runtime_layout_test.py",
+        "old": '        if present:\n            fail(f"{profile}: {member} has forbidden dependencies: {present}")',
+        "new": '        if False and present:\n            fail(f"{profile}: {member} has forbidden dependencies: {present}")',
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "disable-dependency-closure-check",
+        "file": "tests/tools/runtime_layout_test.py",
+        "old": "    if present:\n        fail(f\"{profile} {case['id']}: forbidden runtime dependency survived: \"",
+        "new": "    if False and present:\n        fail(f\"{profile} {case['id']}: forbidden runtime dependency survived: \"",
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "disable-discarded-section-check",
+        "file": "tests/tools/runtime_layout_test.py",
+        "old": "        if discarded in symbols or discarded in map_text:",
+        "new": "        if False and (discarded in symbols or discarded in map_text):",
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "disable-runtime-section-source-check",
+        "file": "tests/tools/runtime_layout_test.py",
+        "old": '    if cmake.count("-ffunction-sections -fdata-sections") < 5:',
+        "new": '    if False and cmake.count("-ffunction-sections -fdata-sections") < 5:',
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "disable-bss-section-check",
+        "file": "tests/tools/runtime_layout_test.py",
+        "old": "    if not readable:\n        forbidden = sorted(section for section in",
+        "new": "    if False and not readable:\n        forbidden = sorted(section for section in",
+        "target": None,
+        "unit": True,
+    },
 ]
 
 
@@ -384,10 +677,25 @@ def build_target(repo: Path, build: Path, target: str) -> subprocess.CompletedPr
 def staged_linker_script(build: Path, source: Path) -> Path | None:
     relative = source.relative_to(repo_root(source))
     parts = relative.parts
-    if len(parts) >= 4 and parts[0] == "src" and parts[1] == "backend":
+    if len(parts) >= 4 and parts[0] == "src" and parts[1] == "backend" \
+            and parts[-1] == "link.ld":
         name = parts[2] + ".ld"
         return build / "src/driver/resources/linker-scripts" / name
     return None
+
+
+def staged_runtime_archives(build: Path) -> list[Path]:
+    return sorted((build / "src/driver/resources/runtimes").glob("*.a"))
+
+
+def staged_resource_digests(build: Path) -> dict[str, str | None]:
+    return {str(path): file_digest(path) for path in staged_runtime_archives(build)}
+
+
+def reset_runtime_objects(build: Path) -> None:
+    for architecture in ("aarch64", "arm32", "riscv32"):
+        shutil.rmtree(build / "src" / f"{architecture}-runtime" / "common",
+                      ignore_errors=True)
 
 
 def repo_root(source: Path) -> Path:
@@ -397,7 +705,8 @@ def repo_root(source: Path) -> Path:
     raise RuntimeError(f"cannot locate repository root for {source}")
 
 
-def layout_command(repo: Path, build: Path, profile: str) -> list[str]:
+def layout_command(repo: Path, build: Path, profile: str,
+                  cases: str = "min_int") -> list[str]:
     return [sys.executable, str(repo / "tests/tools/runtime_layout_test.py"),
             "--tc-aot", str(build / "src/driver/tc-aot"),
             "--clang", toolchain.which("clang"),
@@ -407,7 +716,7 @@ def layout_command(repo: Path, build: Path, profile: str) -> list[str]:
             "--fixtures", str(repo / "tests/fixtures/runtime_size"),
             "--source-root", str(repo),
             "--work-dir", str(repo / ".tmp/runtime-layout-mutation"),
-            "--profiles", profile, "--cases", "min_int"]
+            "--profiles", profile, "--cases", cases]
 
 
 def mutation_checks() -> int:
@@ -449,6 +758,8 @@ def mutation_checks() -> int:
             binary = build / "src/driver/tc-aot" \
                 if mutant["target"] == "tc-aot" else None
             before = file_digest(binary)
+            before_resources = staged_resource_digests(build) \
+                if mutant["target"] == "tc_aot_resources" else {}
             try:
                 path.write_text(original.replace(mutant["old"], mutant["new"], 1),
                                 encoding="utf-8")
@@ -464,6 +775,9 @@ def mutation_checks() -> int:
                         core_library = build / "src/libtc_core.a"
                         if core_library.is_file():
                             core_library.unlink()
+                    elif mutant["target"] == "tc_aot_resources" and \
+                            staged_linker_script(build, path) is None:
+                        reset_runtime_objects(build)
                     built = build_target(repo, build, mutant["target"])
                     if built.returncode != 0:
                         print(f"{mutant['name']}: killed at build")
@@ -478,16 +792,22 @@ def mutation_checks() -> int:
                             continue
                     else:
                         staged = staged_linker_script(build, path)
-                        if staged is None or file_digest(staged) != file_digest(path):
+                        if staged is not None:
+                            if file_digest(staged) != file_digest(path):
+                                failures.append(
+                                    f"{mutant['name']}: staged linker resource is stale")
+                                continue
+                        elif staged_resource_digests(build) == before_resources:
                             failures.append(
-                                f"{mutant['name']}: staged linker resource is stale")
+                                f"{mutant['name']}: staged runtime archives are stale")
                             continue
                 if mutant.get("unit"):
                     command = [sys.executable,
                                str(repo / "tests/adversarial/runtime_layout_adversary.py"),
                                "--unit-only"]
                 else:
-                    command = layout_command(repo, build, mutant["profile"])
+                    command = layout_command(repo, build, mutant["profile"],
+                                             mutant.get("cases", "min_int"))
                 result = run(command, repo, 900)
                 if result.returncode == 0:
                     failures.append(f"{mutant['name']}: mutant survived")

@@ -3,7 +3,8 @@
 ## 结论
 
 **M1 PASS。** 四 profile 已启用 4 KiB 最大页对齐、`--gc-sections` 与精确根集合，保留
-`--icf=none` 和 RISC-V `--no-relax`，并保存 B1。M2 的运行时模块与函数级 section 尚未开始。
+`--icf=none` 和 RISC-V `--no-relax`，并保存 B1。后续 M2 已通过，当前阶段状态见
+[门禁总表](README.md)。
 
 ## 范围与证据
 
@@ -45,6 +46,6 @@ TC_TEST_METRICS=1 ctest --test-dir .tmp/build \
 
 ## 当前限制
 
-- M1 只验证归档成员级回收；函数/描述符级 GC 等待 M2 的逐函数/逐单元 section。
-- 运行时 C 对象尚未拆分，`D+1` 帧表与双 arena 等待 M3。
+- M1 验收归档成员级回收；函数/描述符级 GC 已由 M2 的逐函数/逐单元 section 验收。
+- 运行时 C 模块拆分已由 M2 完成；`D+1` 帧表与双 arena 等待 M3。
 - G12 尚未执行，B1 不是最终体积基线。

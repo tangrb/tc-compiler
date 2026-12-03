@@ -10,14 +10,16 @@
 - 冻结 [0.0.48 开发测试计划](docs/TC开发计划-0.0.48.md)与
   [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)，登记 15 个固定 fixture；
   完成 M0 四 profile B0、fixture 验证与双 arena 原型测量，以及 M1 四 profile 4 KiB/GC/
-  根集合与 B1；M2–M5/G12 尚未开始。
+  根集合与 B1，以及 M2 运行时模块拆分、类型专用 helper、逐函数 section 与 `runtime.unit`；M3–M5/G12 尚未开始。
 
 ### 测试基建
 
 - 新增 0.0.48 M0 固定 fixture 基线、独立 ELF/section/BSS 与归档闭包解析，以及双
   allocator arena 几何增长原型；时间和 RSS 仍不作为阈值。
 - 完成 M1 四 profile 4 KiB/GC/根集合与 B1；新增全 fixture 链接布局检查和
-  `adversarial.runtime_layout`，49 项失败关闭检查与 20 个负向变异全部通过。
+  `adversarial.runtime_layout`，49 项 M1 失败关闭检查与 20 个 M1 负向变异全部通过；M2 扩展为 75 项检查与 35 个 M1/M2 变异。
+- 将对抗覆盖评估、全套对抗测试与 `review-tc-code` 自审固化为默认开发流程；`tests/closeout.py`
+  自动执行差异与对抗门禁，CI/ASan/Release 增加独立门禁步骤，PR 模板强制勾选审查与对抗结果。
 - 优化测试基建：harness 改用 Linux procfs/macOS libproc 进程快照，mutation 改为增量构建，
   size/layout、S9/S10、ABI fuzz 与 determinism 支持有界并行；可选 `TC_TEST_METRICS=1`
   输出观测性耗时与子进程计数。
@@ -45,8 +47,8 @@
 - POSIX 2008 特性测试宏按翻译单元收窄；`realpath` 使用 X/Open 700，Linux
   `_GNU_SOURCE` 仅用于 `getauxval(AT_EXECFN)`。
 - 可移植实现替代溢出/CLZ 内建、`__int128`、`noreturn`/`aligned` 属性以及
-  `mkstemps`/`renameatx_np`/`MSG_NOSIGNAL`；编译器扩展仅保留 format attribute
-  与目标平台受限内联汇编。
+  `mkstemps`/`renameatx_np`/`MSG_NOSIGNAL`；0.0.47 基线仅保留 format attribute
+  与目标平台受限内联汇编，0.0.48 增加冻结运行时 section attribute。
 - IR 指令数组使用 arena 支持的几何扩容；冻结 `TcBlock` 布局不变，长基本块构造
   不再按指令数平方级复制。
 - AOT 临时工作区创建、身份校验与清理拆分为私有 `driver/aot_workspace.c` 模块，
@@ -87,5 +89,5 @@
 ### 验证口径
 
 - CI 全量套件排除资源密集的 `conformance.s10_long_branch`；本地收尾注册并运行完整
-  CTest 套件，收尾检查共 51 项。
+  CTest 套件。0.0.47 的 51 项静态检查保留，当前 closeout 另自动执行 2 项对抗/差异门禁。
 - `vm.gdb.protocol` 当前为 451 checks。

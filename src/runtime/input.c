@@ -3,8 +3,10 @@
 
 #include "runtime/rt_memory.h"
 
+#ifndef TC_TARGET_RUNTIME
 #include "frontend/input.h" /* arena used by the exact decimal converter */
 #include "frontend/num.h"
+#endif
 #include "runtime/semantics.h"
 
 static int is_space(uint8_t byte) {
@@ -189,6 +191,7 @@ static int parse_integer_token(const char *token, size_t n, unsigned width,
     return 1;
 }
 
+#ifndef TC_TARGET_RUNTIME
 /* Parse a decimal floating token.  Returns 1 on success, 0 for an invalid
  * token or an out-of-range value, and -1 on allocation failure. */
 static int parse_float_token(TcInput *input, const char *token, size_t n,
@@ -293,12 +296,11 @@ done:
     return ok;
 }
 
-static TcInputStatus read_scalar_impl(TcInput *input, unsigned W,
-                                      const TcType *type, uint64_t *bits) {
-    int saw_any = 0;
+#endif
 
-    if (input == NULL || type == NULL || bits == NULL ||
-        input->token == NULL) {
+TcInputStatus tc_input_read_token(TcInput *input) {
+    int saw_any = 0;
+    if (input == NULL || input->token == NULL) {
         return TC_INPUT_OOM;
     }
     input->token_len = 0;
@@ -333,8 +335,30 @@ static TcInputStatus read_scalar_impl(TcInput *input, unsigned W,
         }
         saw_any = 1;
     }
-    if (input->token_len == 0) {
-        return TC_INPUT_IO;
+    return input->token_len == 0 ? TC_INPUT_IO : TC_INPUT_OK;
+}
+
+void tc_input_finish(TcInput *input, TcInputStatus status, uint64_t start) {
+    if (input == NULL) {
+        return;
+    }
+    if (status == TC_INPUT_OK) {
+        input->last_consumed = input->consumed - start;
+    } else {
+        input->last_eof = status == TC_INPUT_IO && input->eof &&
+                          !input->error && input->token_len == 0u;
+    }
+}
+
+static TcInputStatus read_scalar_impl(TcInput *input, unsigned W,
+                                       const TcType *type, uint64_t *bits) {
+    TcInputStatus status;
+    if (type == NULL || bits == NULL) {
+        return TC_INPUT_OOM;
+    }
+    status = tc_input_read_token(input);
+    if (status != TC_INPUT_OK) {
+        return status;
     }
     if (type->tag == TC_TY_BOOL) {
         if (input->token_len == 4 &&
@@ -352,16 +376,20 @@ static TcInputStatus read_scalar_impl(TcInput *input, unsigned W,
         return TC_INPUT_IO;
     }
     if (type->tag == TC_TY_F32 || type->tag == TC_TY_F64) {
+#ifdef TC_TARGET_RUNTIME
+        return TC_INPUT_IO;
+#else
         int rc = parse_float_token(input, input->token, input->token_len,
                                    type->tag == TC_TY_F32 ? 32u : 64u, bits);
         if (rc < 0) {
             return TC_INPUT_OOM;
         }
-        if (rc == 1) {
-            input->token_committed = 1;
-            return TC_INPUT_OK;
+        if (rc != 1) {
+            return TC_INPUT_IO;
         }
-        return TC_INPUT_IO;
+#endif
+        input->token_committed = 1;
+        return TC_INPUT_OK;
     }
     if (!tc_type_is_integer(type)) {
         return TC_INPUT_IO;
@@ -370,7 +398,7 @@ static TcInputStatus read_scalar_impl(TcInput *input, unsigned W,
         unsigned width = tc_sem_type_width(type, W);
         if (width == 0 ||
             !parse_integer_token(input->token, input->token_len, width,
-                                 tc_type_is_signed_integer(type), bits)) {
+                                  tc_type_is_signed_integer(type), bits)) {
             return TC_INPUT_IO;
         }
     }
@@ -379,7 +407,7 @@ static TcInputStatus read_scalar_impl(TcInput *input, unsigned W,
 }
 
 TcInputStatus tc_input_read_scalar(TcInput *input, unsigned W,
-                                   const TcType *type, uint64_t *bits) {
+                                    const TcType *type, uint64_t *bits) {
     TcInputStatus status;
     uint64_t start = input != NULL ? input->consumed : 0u;
     if (input != NULL) {
@@ -387,14 +415,7 @@ TcInputStatus tc_input_read_scalar(TcInput *input, unsigned W,
         input->last_eof = 0;
     }
     status = read_scalar_impl(input, W, type, bits);
-    if (input != NULL) {
-        if (status == TC_INPUT_OK) {
-            input->last_consumed = input->consumed - start;
-        } else {
-            input->last_eof = status == TC_INPUT_IO && input->eof &&
-                              !input->error && input->token_len == 0u;
-        }
-    }
+    tc_input_finish(input, status, start);
     return status;
 }
 

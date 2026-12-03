@@ -68,6 +68,9 @@ jobs:
         # under that pressure. It still runs in local full verification.
         run: python3 tests/run.py --preset ci --build-dir build --no-build -- -E conformance.s10_long_branch
 
+      - name: Run adversarial and diff gate
+        run: python3 tests/closeout.py --build-dir build --gates-only
+
   gdb-evidence:
     # Manual signed-evidence job for the frozen Linux toolchain.
     if: github.event_name == 'workflow_dispatch'

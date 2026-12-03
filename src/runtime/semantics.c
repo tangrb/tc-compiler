@@ -26,13 +26,16 @@ static const TcErrorKind TC_SEM_NO_TRAP = (TcErrorKind)0;
 /* Width and bit helpers.                                                    */
 /* ------------------------------------------------------------------------- */
 
+#ifndef TC_SEM_FLOAT32_MODULE
 unsigned tc_sem_type_width(const TcType *type, unsigned W) {
     if (W != 32u && W != 64u) {
         return 0;
     }
     return tc_type_width_of_tag(type->tag, W);
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 uint64_t tc_sem_mask(unsigned width) {
     if (width == 0) {
         return 0;
@@ -42,6 +45,7 @@ uint64_t tc_sem_mask(unsigned width) {
     }
     return (UINT64_C(1) << width) - 1u;
 }
+#endif
 
 static uint64_t low_mask(unsigned width) {
     return tc_sem_mask(width);
@@ -68,6 +72,7 @@ static int64_t sign_extend(uint64_t bits, unsigned width) {
     return (int64_t)bits;
 }
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static int signed_fits(int64_t value, unsigned width) {
     int64_t min;
     int64_t max;
@@ -81,19 +86,25 @@ static int signed_fits(int64_t value, unsigned width) {
     max = (int64_t)((UINT64_C(1) << (width - 1u)) - 1u);
     return value >= min && value <= max;
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static uint64_t int_result(int64_t value, unsigned width) {
     return (uint64_t)value & low_mask(width);
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static int is_integer_type(const TcType *type) {
     return type != NULL && tc_type_is_integer(type);
 }
+#endif
 
 /* ------------------------------------------------------------------------- */
 /* Integer operations.                                                       */
 /* ------------------------------------------------------------------------- */
 
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_i64_add_overflow(int64_t a, int64_t b, int64_t *out) {
     if ((b > 0 && a > INT64_MAX - b) ||
         (b < 0 && a < INT64_MIN - b)) {
@@ -102,7 +113,9 @@ int tc_sem_i64_add_overflow(int64_t a, int64_t b, int64_t *out) {
     *out = a + b;
     return 0;
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_i64_sub_overflow(int64_t a, int64_t b, int64_t *out) {
     if ((b < 0 && a > INT64_MAX + b) ||
         (b > 0 && a < INT64_MIN + b)) {
@@ -111,7 +124,9 @@ int tc_sem_i64_sub_overflow(int64_t a, int64_t b, int64_t *out) {
     *out = a - b;
     return 0;
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_i64_mul_overflow(int64_t a, int64_t b, int64_t *out) {
     if (a > 0) {
         if ((b > 0 && a > INT64_MAX / b) ||
@@ -127,7 +142,9 @@ int tc_sem_i64_mul_overflow(int64_t a, int64_t b, int64_t *out) {
     *out = a * b;
     return 0;
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static int integer_binop(unsigned W, const TcType *type, TcOpcode op,
                          TcOpMode mode, uint64_t a, uint64_t b, uint64_t *out,
                          TcErrorKind *trap) {
@@ -280,7 +297,9 @@ static int integer_binop(unsigned W, const TcType *type, TcOpcode op,
         return 0;
     }
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static int integer_unop(unsigned W, const TcType *type, TcOpcode op,
                         TcOpMode mode, uint64_t a, uint64_t *out,
                         TcErrorKind *trap) {
@@ -335,7 +354,9 @@ static int integer_unop(unsigned W, const TcType *type, TcOpcode op,
         return 0;
     }
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_int_binop(unsigned W, const TcType *type, TcOpcode op, TcOpMode mode,
                      uint64_t a, uint64_t b, uint64_t *out,
                      TcErrorKind *trap) {
@@ -365,7 +386,9 @@ int tc_sem_int_binop(unsigned W, const TcType *type, TcOpcode op, TcOpMode mode,
     }
     return integer_binop(W, type, op, mode, a, b, out, trap);
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_int_unop(unsigned W, const TcType *type, TcOpcode op, TcOpMode mode,
                     uint64_t a, uint64_t *out, TcErrorKind *trap) {
     if (trap != NULL) {
@@ -386,6 +409,7 @@ int tc_sem_int_unop(unsigned W, const TcType *type, TcOpcode op, TcOpMode mode,
     }
     return integer_unop(W, type, op, mode, a, out, trap);
 }
+#endif
 
 /* ------------------------------------------------------------------------- */
 /* IEEE-754 helpers.                                                         */
@@ -433,6 +457,7 @@ static uint64_t round_shift_ties_even(uint64_t value, unsigned shift) {
 
 /* Exact integer-to-binary64 conversion.  All uint64 magnitudes convert to a
  * normal binary64 value, so only the significand needs rounding. */
+#ifndef TC_SEM_FLOAT32_MODULE
 static uint64_t int_to_f64_bits(uint64_t magnitude, int negative) {
     uint64_t sign = negative ? (UINT64_C(1) << 63) : 0;
     unsigned bits;
@@ -456,6 +481,7 @@ static uint64_t int_to_f64_bits(uint64_t magnitude, int negative) {
     return sign | ((uint64_t)(exponent + 1023) << 52) |
            (significand & UINT64_C(0xfffffffffffff));
 }
+#endif
 
 /* Exact integer-to-binary32 conversion (uint64 magnitudes stay far below the
  * binary32 overflow threshold). */
@@ -483,13 +509,16 @@ static uint64_t int_to_f32_bits(uint64_t magnitude, int negative) {
            (significand & UINT64_C(0x7fffff));
 }
 
+#ifndef TC_SEM_FLOAT32_MODULE
 uint64_t tc_sem_nan_bits(unsigned width) {
     if (width == 32u) {
         return UINT64_C(0x7fc00000);
     }
     return UINT64_C(0x7ff8000000000000);
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 uint64_t tc_sem_inf_bits(unsigned width, int negative) {
     uint64_t bits = width == 32u ? UINT64_C(0x7f800000)
                                  : UINT64_C(0x7ff0000000000000);
@@ -500,6 +529,7 @@ uint64_t tc_sem_inf_bits(unsigned width, int negative) {
     }
     return bits;
 }
+#endif
 
 static int tc_bit_length64(uint64_t value) {
     int length = 0;
@@ -897,9 +927,11 @@ static uint64_t sf_nan64(void) {
     return UINT64_C(0x7ff8000000000000);
 }
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static uint32_t sf_nan32(void) {
     return UINT32_C(0x7fc00000);
 }
+#endif
 
 static uint64_t sf_inf64(void) {
     return UINT64_C(0x7ff0000000000000);
@@ -939,6 +971,7 @@ static uint64_t sf_unpack64(uint64_t f, uint64_t *mantissa, int *exponent,
     return sign;
 }
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static uint32_t sf_unpack32(uint32_t f, uint32_t *mantissa, int *exponent,
                             int *is_inf, int *is_nan) {
     uint32_t sign = f & UINT32_C(0x80000000);
@@ -968,6 +1001,7 @@ static uint32_t sf_unpack32(uint32_t f, uint32_t *mantissa, int *exponent,
     }
     return sign;
 }
+#endif
 
 static uint64_t sf_pack64(uint64_t sign, uint64_t mantissa, int exponent,
                           uint64_t trunc) {
@@ -1025,6 +1059,7 @@ static uint64_t sf_pack64(uint64_t sign, uint64_t mantissa, int exponent,
            (mantissa & ((UINT64_C(1) << SF_MANTBITS64) - 1u));
 }
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static uint32_t sf_pack32(uint32_t sign, uint32_t mantissa, int exponent,
                           uint32_t trunc) {
     uint32_t mantissa0 = mantissa;
@@ -1080,6 +1115,7 @@ static uint32_t sf_pack32(uint32_t sign, uint32_t mantissa, int exponent,
     return sign | ((uint32_t)(exponent - SF_BIAS32) << SF_MANTBITS32) |
            (mantissa & ((UINT32_C(1) << SF_MANTBITS32) - 1u));
 }
+#endif
 
 static uint64_t sf_add64(uint64_t f, uint64_t g) {
     uint64_t fs, fm, gs, gm;
@@ -1254,6 +1290,7 @@ static uint64_t sf_div64(uint64_t f, uint64_t g) {
     return sf_pack64(fs ^ gs, q, fe - ge - 2, r);
 }
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static uint32_t sf_f64to32(uint64_t f) {
     uint64_t fs, fm;
     int fe, fi, fn;
@@ -1270,7 +1307,9 @@ static uint32_t sf_f64to32(uint64_t f) {
     return sf_pack32(fs32, (uint32_t)(fm >> d), fe - 1,
                      (uint32_t)(fm & ((UINT64_C(1) << d) - 1u)));
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static uint64_t sf_f32to64(uint32_t f) {
     uint64_t fs64, fm;
     uint32_t fm32, fs;
@@ -1287,7 +1326,9 @@ static uint64_t sf_f32to64(uint32_t f) {
     }
     return sf_pack64(fs64, fm, fe, 0);
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static int sf_cmp64(uint64_t f, uint64_t g, int *is_nan) {
     uint64_t fs, fm, gs, gm;
     int fe, ge, fi, fn, gi, gn;
@@ -1314,11 +1355,17 @@ static int sf_cmp64(uint64_t f, uint64_t g, int *is_nan) {
     }
     return f < g ? -1 : 1;
 }
+#endif
 
-static int float_binop(unsigned W, const TcType *type, TcOpcode op,
-                       TcOpMode mode, uint64_t a_bits, uint64_t b_bits,
-                       uint64_t *out, TcErrorKind *trap) {
-    unsigned width = tc_sem_type_width(type, W);
+static int float_binop_width(unsigned W, const TcType *type, unsigned width,
+                             TcOpcode op, TcOpMode mode, uint64_t a_bits,
+                             uint64_t b_bits, uint64_t *out,
+                             TcErrorKind *trap) {
+#ifdef TC_SEM_FLOAT32_MODULE
+    width = 32u;
+#endif
+    (void)W;
+    (void)type;
     int ieee = mode == TC_IEEE;
     TcFpParts a;
     TcFpParts b;
@@ -1487,6 +1534,7 @@ static int float_binop(unsigned W, const TcType *type, TcOpcode op,
     return 1;
 }
 
+#ifndef TC_SEM_FLOAT32_MODULE
 static int float_unop(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
                       uint64_t *out) {
     unsigned width = tc_sem_type_width(type, W);
@@ -1505,7 +1553,9 @@ static int float_unop(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
     }
     return 0;
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_float_binop(unsigned W, const TcType *type, TcOpcode op,
                        TcOpMode mode, uint64_t a, uint64_t b, uint64_t *out,
                        TcErrorKind *trap) {
@@ -1515,9 +1565,26 @@ int tc_sem_float_binop(unsigned W, const TcType *type, TcOpcode op,
     if (type == NULL || !tc_type_is_float(type) || out == NULL) {
         return 0;
     }
-    return float_binop(W, type, op, mode, a, b, out, trap);
+    return float_binop_width(W, type, tc_sem_type_width(type, W), op, mode,
+                              a, b, out, trap);
 }
+#endif
 
+#ifdef TC_SEM_FLOAT32_MODULE
+int tc_sem_float32_binop(unsigned W, const TcType *type, TcOpcode op,
+                         TcOpMode mode, uint64_t a, uint64_t b, uint64_t *out,
+                         TcErrorKind *trap) {
+    if (trap != NULL) {
+        *trap = TC_SEM_NO_TRAP;
+    }
+    if (type == NULL || type->tag != TC_TY_F32 || out == NULL) {
+        return 0;
+    }
+    return float_binop_width(W, type, 32u, op, mode, a, b, out, trap);
+}
+#endif
+
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_float_unop(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
                       uint64_t *out) {
     if (type == NULL || !tc_type_is_float(type) || out == NULL) {
@@ -1525,11 +1592,39 @@ int tc_sem_float_unop(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
     }
     return float_unop(W, type, op, a, out);
 }
+#endif
 
 /* ------------------------------------------------------------------------- */
 /* Comparison.                                                               */
 /* ------------------------------------------------------------------------- */
 
+#ifdef TC_SEM_FLOAT32_MODULE
+int tc_sem_compare_float32(unsigned W, const TcType *type, TcOpcode op,
+                            uint64_t a, uint64_t b, uint64_t *out_bool) {
+    float fa;
+    float fb;
+    int result = 0;
+    (void)W;
+    if (type == NULL || type->tag != TC_TY_F32 || out_bool == NULL) {
+        return 0;
+    }
+    fa = f32_from_bits(a);
+    fb = f32_from_bits(b);
+    switch (op) {
+    case TC_EQ: result = fa == fb; break;
+    case TC_NE: result = fa != fb; break;
+    case TC_LT: result = fa < fb; break;
+    case TC_LE: result = fa <= fb; break;
+    case TC_GT: result = fa > fb; break;
+    case TC_GE: result = fa >= fb; break;
+    default: return 0;
+    }
+    *out_bool = result ? 1u : 0u;
+    return 1;
+}
+#endif
+
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_compare(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
                    uint64_t b, uint64_t *out_bool) {
     int result = 0;
@@ -1548,35 +1643,7 @@ int tc_sem_compare(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
         return 1;
     }
     if (tc_type_is_integer(type)) {
-        unsigned width = tc_sem_type_width(type, W);
-        uint64_t mask = low_mask(width);
-        if (tc_type_is_signed_integer(type)) {
-            int64_t sa = sign_extend(a, width);
-            int64_t sb = sign_extend(b, width);
-            switch (op) {
-            case TC_EQ: result = sa == sb; break;
-            case TC_NE: result = sa != sb; break;
-            case TC_LT: result = sa < sb; break;
-            case TC_LE: result = sa <= sb; break;
-            case TC_GT: result = sa > sb; break;
-            case TC_GE: result = sa >= sb; break;
-            default: return 0;
-            }
-        } else {
-            uint64_t ua = a & mask;
-            uint64_t ub = b & mask;
-            switch (op) {
-            case TC_EQ: result = ua == ub; break;
-            case TC_NE: result = ua != ub; break;
-            case TC_LT: result = ua < ub; break;
-            case TC_LE: result = ua <= ub; break;
-            case TC_GT: result = ua > ub; break;
-            case TC_GE: result = ua >= ub; break;
-            default: return 0;
-            }
-        }
-        *out_bool = result ? 1u : 0u;
-        return 1;
+        return tc_sem_compare_int(W, type, op, a, b, out_bool);
     }
     if (tc_type_is_float(type)) {
         unsigned width = tc_sem_type_width(type, W);
@@ -1613,6 +1680,7 @@ int tc_sem_compare(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
     }
     return 0;
 }
+#endif
 
 /* ------------------------------------------------------------------------- */
 /* Conversions.                                                              */
@@ -1671,6 +1739,169 @@ static int float_to_int(unsigned W, uint64_t bits, unsigned source_width,
     return 1;
 }
 
+#ifndef TC_SEM_FLOAT32_MODULE
+int tc_sem_compare_int(unsigned W, const TcType *type, TcOpcode op,
+                       uint64_t a, uint64_t b, uint64_t *out_bool) {
+    int result = 0;
+    unsigned width;
+    uint64_t mask;
+    if (type == NULL || out_bool == NULL || !tc_type_is_integer(type)) {
+        return 0;
+    }
+    width = tc_sem_type_width(type, W);
+    mask = low_mask(width);
+    if (tc_type_is_signed_integer(type)) {
+        int64_t sa = sign_extend(a, width);
+        int64_t sb = sign_extend(b, width);
+        switch (op) {
+        case TC_EQ: result = sa == sb; break;
+        case TC_NE: result = sa != sb; break;
+        case TC_LT: result = sa < sb; break;
+        case TC_LE: result = sa <= sb; break;
+        case TC_GT: result = sa > sb; break;
+        case TC_GE: result = sa >= sb; break;
+        default: return 0;
+        }
+    } else {
+        uint64_t ua = a & mask;
+        uint64_t ub = b & mask;
+        switch (op) {
+        case TC_EQ: result = ua == ub; break;
+        case TC_NE: result = ua != ub; break;
+        case TC_LT: result = ua < ub; break;
+        case TC_LE: result = ua <= ub; break;
+        case TC_GT: result = ua > ub; break;
+        case TC_GE: result = ua >= ub; break;
+        default: return 0;
+        }
+    }
+    *out_bool = result ? 1u : 0u;
+    return 1;
+}
+#endif
+
+#ifndef TC_SEM_FLOAT32_MODULE
+int tc_sem_cast_int(unsigned W, const TcType *src, const TcType *dst,
+                    uint64_t bits, uint64_t *out, TcErrorKind *trap) {
+    if (trap != NULL) {
+        *trap = TC_SEM_NO_TRAP;
+    }
+    if (src == NULL || dst == NULL || out == NULL ||
+        tc_type_is_float(src) || tc_type_is_float(dst)) {
+        return 0;
+    }
+    if (tc_type_equal(src, dst)) {
+        *out = bits & low_mask(tc_sem_type_width(dst, W));
+        return 1;
+    }
+    if (dst->tag == TC_TY_BOOL) {
+        *out = (bits & low_mask(tc_sem_type_width(src, W))) != 0 ? 1u : 0u;
+        return 1;
+    }
+    if (tc_type_is_integer(dst)) {
+        if (src->tag == TC_TY_BOOL) {
+            *out = bits != 0 ? 1u : 0u;
+            return 1;
+        }
+        if (tc_type_is_integer(src)) {
+            unsigned sw = tc_sem_type_width(src, W);
+            unsigned tw = tc_sem_type_width(dst, W);
+            if (sw == 0 || tw == 0) {
+                return 0;
+            }
+            if (tc_type_is_signed_integer(src)) {
+                int64_t value = sign_extend(bits, sw);
+                if (tc_type_is_signed_integer(dst)) {
+                    if (!signed_fits(value, tw)) {
+                        *trap = TC_EK_CAST_OVERFLOW;
+                        return 0;
+                    }
+                } else if (value < 0 || (uint64_t)value > low_mask(tw)) {
+                    *trap = TC_EK_CAST_OVERFLOW;
+                    return 0;
+                }
+                *out = ((uint64_t)value) & low_mask(tw);
+            } else {
+                uint64_t value = bits & low_mask(sw);
+                if (tc_type_is_signed_integer(dst)) {
+                    uint64_t max = tw >= 64u ? (uint64_t)INT64_MAX
+                                             : (low_mask(tw) >> 1u);
+                    if (value > max) {
+                        *trap = TC_EK_CAST_OVERFLOW;
+                        return 0;
+                    }
+                } else if (tw < 64u && value > low_mask(tw)) {
+                    *trap = TC_EK_CAST_OVERFLOW;
+                    return 0;
+                }
+                *out = value & low_mask(tw);
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
+
+#ifdef TC_SEM_FLOAT32_MODULE
+int tc_sem_cast_float32(unsigned W, const TcType *src, const TcType *dst,
+                        uint64_t bits, uint64_t *out, TcErrorKind *trap) {
+    if (trap != NULL) {
+        *trap = TC_SEM_NO_TRAP;
+    }
+    if (src == NULL || dst == NULL || out == NULL ||
+        src->tag == TC_TY_F64 || dst->tag == TC_TY_F64) {
+        return 0;
+    }
+    if (tc_type_equal(src, dst)) {
+        *out = bits & low_mask(tc_sem_type_width(dst, W));
+        return 1;
+    }
+    if (dst->tag == TC_TY_BOOL) {
+        uint64_t magnitude = src->tag == TC_TY_F32
+                                 ? bits & UINT64_C(0x7fffffff)
+                                 : bits & low_mask(tc_sem_type_width(src, W));
+        *out = magnitude != 0 ? 1u : 0u;
+        return 1;
+    }
+    if (dst->tag == TC_TY_F32) {
+        if (src->tag == TC_TY_F32) {
+            *out = bits & UINT64_C(0xffffffff);
+            return 1;
+        }
+        if (src->tag == TC_TY_BOOL || tc_type_is_integer(src)) {
+            unsigned sw = tc_sem_type_width(src, W);
+            uint64_t magnitude;
+            int negative;
+            if (sw == 0) {
+                return 0;
+            }
+            if (tc_type_is_signed_integer(src)) {
+                int64_t value = sign_extend(bits, sw);
+                negative = value < 0;
+                magnitude = negative ? (uint64_t)(-(value + 1)) + 1u
+                                     : (uint64_t)value;
+            } else {
+                negative = 0;
+                magnitude = bits & low_mask(sw);
+            }
+            *out = int_to_f32_bits(magnitude, negative);
+            return 1;
+        }
+        return 0;
+    }
+    if (tc_type_is_integer(dst) && src->tag == TC_TY_F32) {
+        if (!float_to_int(W, bits, 32u, dst, out)) {
+            *trap = TC_EK_CAST_OVERFLOW;
+            return 0;
+        }
+        return 1;
+    }
+    return tc_sem_cast_int(W, src, dst, bits, out, trap);
+}
+#endif
+
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_cast(unsigned W, const TcType *src, const TcType *dst, uint64_t bits,
                 uint64_t *out, TcErrorKind *trap) {
     if (trap != NULL) {
@@ -1809,7 +2040,9 @@ int tc_sem_cast(unsigned W, const TcType *src, const TcType *dst, uint64_t bits,
     }
     return 0;
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_trunc(unsigned W, const TcType *src, const TcType *dst,
                  uint64_t bits, uint64_t *out) {
     if (src == NULL || dst == NULL || out == NULL ||
@@ -1819,7 +2052,9 @@ int tc_sem_trunc(unsigned W, const TcType *src, const TcType *dst,
     *out = bits & low_mask(tc_sem_type_width(dst, W));
     return 1;
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_bitcast(unsigned W, const TcType *dst, uint64_t bits,
                    uint64_t *out) {
     unsigned width;
@@ -1833,7 +2068,10 @@ int tc_sem_bitcast(unsigned W, const TcType *dst, uint64_t bits,
     *out = bits & low_mask(width);
     return 1;
 }
+#endif
 
+#ifndef TC_SEM_FLOAT32_MODULE
 uint64_t tc_sem_bool_from_byte(uint8_t byte) {
     return byte != 0 ? 1u : 0u;
 }
+#endif

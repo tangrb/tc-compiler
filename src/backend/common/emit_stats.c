@@ -74,7 +74,7 @@ static void update_section(TcEmitCounter *counter, const char *cursor,
         name++;
         length -= 2u;
     }
-    counter->in_text = length == 5u && strncmp(name, ".text", 5u) == 0;
+    counter->in_text = length >= 5u && strncmp(name, ".text", 5u) == 0;
 }
 
 static void process_line(const char *line, size_t length,

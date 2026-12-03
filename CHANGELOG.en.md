@@ -12,7 +12,7 @@
   [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md), and register 15 fixed
   fixtures. M0 four-profile B0, fixture validation and dual-arena prototype measurements
   pass. M1 four-profile 4 KiB alignment, section GC, explicit roots and B1 also pass;
-  M2–M5/G12 have not started.
+  M2 runtime module splitting, type-specific helpers, per-function sections and `runtime.unit` also pass; M3–M5/G12 have not started.
 
 ### Test infrastructure
 
@@ -21,7 +21,11 @@
   non-threshold observations.
 - Complete M1 four-profile 4 KiB alignment, section GC, explicit roots and B1; add
   all-fixture link-layout checks and `adversarial.runtime_layout` with 49 fail-closed
-  checks and 20 negative mutants.
+  checks and 20 negative mutants. M2 expands this to 75 checks and 35 M1/M2 mutants.
+- Make adversarial-coverage assessment, the full adversarial suite and `review-tc-code`
+  self-review part of the default development flow. `tests/closeout.py` now runs the
+  diff and adversarial gates automatically; CI/ASan/Release expose explicit gate steps,
+  and the PR template requires review and adversarial results.
 - Optimize test infrastructure with Linux procfs/macOS libproc process snapshots,
   incremental mutation builds, bounded parallelism for size/layout, S9/S10, ABI fuzz
   and determinism, plus optional `TC_TEST_METRICS=1` timing/subprocess observations.
@@ -53,8 +57,8 @@
   X/Open 700, and Linux `_GNU_SOURCE` is limited to `getauxval(AT_EXECFN)`.
 - Portable implementations replace overflow/bit-length builtins, `__int128`,
   `noreturn`/`aligned` attributes and
-  `mkstemps`/`renameatx_np`/`MSG_NOSIGNAL`. The only compiler extensions retained
-  are format attributes and target-seam inline assembly.
+  `mkstemps`/`renameatx_np`/`MSG_NOSIGNAL`. The 0.0.47 baseline retained format
+  attributes and target-seam inline assembly; 0.0.48 adds frozen runtime section attributes.
 - IR instruction arrays use arena-backed geometric growth. The frozen `TcBlock`
   layout is unchanged, and long basic blocks no longer copy quadratically.
 - AOT temporary-workspace creation, identity checks and cleanup move to the private
@@ -105,5 +109,6 @@
 ### Verification scope
 
 - The CI full-suite selection excludes the resource-heavy `conformance.s10_long_branch`;
-  local wrap-up runs the complete registered CTest suite and 51 closing checks.
+  local wrap-up runs the complete registered CTest suite. The 51 static checks from 0.0.47
+  remain, and current closeout additionally runs two automated adversarial/diff gates.
 - `vm.gdb.protocol` currently has 451 checks.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M1 link-layout checks: 4 KiB alignment, GC, roots and target flags."""
+"""M2 runtime module/section layout checks: 4 KiB alignment, GC, roots and target flags."""
 
 from __future__ import annotations
 
@@ -154,6 +154,216 @@ def check_elf_contract(info: dict, symbols: dict[str, int], profile: str,
             fail(f"{case_id}: ARM32 vector table layout is invalid")
 
 
+def parse_archive_undefineds(text: str) -> dict[str, set[str]]:
+    members: dict[str, set[str]] = {}
+    current = None
+    for line in text.splitlines():
+        if line.endswith(":") and not line.startswith((" ", "\t")):
+            current = line[:-1]
+            members[current] = set()
+        elif current is not None and line.strip():
+            fields = line.split()
+            if fields:
+                members[current].add(fields[-1])
+    return members
+
+
+def check_archive_members(members: dict[str, set[str]], profile: str) -> None:
+    rules = {
+        "input.o": (
+            {"tc_allocator_libc", "tc_sem_mask", "tc_sem_type_width"},
+            {"tc_decimal_to_float", "tc_arena_alloc", "tc_input_read_float",
+             "tc_format_int", "tc_format_float"},
+        ),
+        "runtime_input.o": (
+            {"tc_allocator_libc", "tc_input_init", "tc_input_read_scalar"},
+            {"tc_decimal_to_float", "tc_arena_alloc", "tc_format_int",
+             "tc_format_float", "tc_rt_read_float32", "tc_rt_read_float64"},
+        ),
+        "io_read_float.o": (
+            {"tc_decimal_to_float", "tc_input_read_token", "tc_rt_input_state"},
+            {"tc_format_int", "tc_format_float", "tc_rt_write_int",
+             "tc_rt_write_float32", "tc_sem_float_binop",
+             "tc_sem_float32_binop", "tc_sem_cast"},
+        ),
+        "io_write_int.o": (
+            {"tc_format_int", "tc_rt_platform_stdout"},
+            {"tc_input_init", "tc_input_read_scalar", "tc_decimal_to_float",
+             "tc_arena_alloc", "tc_format_float", "tc_sem_float_binop",
+             "tc_sem_float32_binop"},
+        ),
+        "io_write_float.o": (
+            {"tc_format_float", "tc_rt_platform_stdout"},
+            {"tc_input_init", "tc_input_read_scalar", "tc_decimal_to_float",
+             "tc_arena_alloc", "tc_sem_float_binop",
+             "tc_sem_float32_binop", "tc_sem_cast"},
+        ),
+    }
+    for member, (required, forbidden) in rules.items():
+        symbols = members.get(member)
+        if symbols is None:
+            fail(f"{profile}: runtime archive is missing {member}")
+        missing = sorted(required - symbols)
+        if missing:
+            fail(f"{profile}: {member} lost required dependencies: {missing}")
+        present = sorted(forbidden & symbols)
+        if present:
+            fail(f"{profile}: {member} has forbidden dependencies: {present}")
+
+
+def check_archive_isolation(archive: Path, nm: str, profile: str) -> None:
+    result = METRICS.run([nm, "--undefined-only", str(archive)],
+                         capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        fail(f"{profile}: llvm-nm archive inspection failed: {result.stderr}")
+    check_archive_members(parse_archive_undefineds(result.stdout), profile)
+
+
+def check_dependency_closure(case: dict, symbols: dict[str, int],
+                             profile: str) -> None:
+    directory = case["directory"]
+    names = set(symbols)
+    forbidden: set[str] = set()
+    required: set[str] = set()
+    softfloat = {name for name in names if name.startswith("sf_")}
+
+    if directory in {"min_trap", "min_int", "struct", "call_heavy",
+                     "funcaddr", "unused", "checked"}:
+        forbidden |= softfloat
+        forbidden |= {"tc_format_int", "tc_format_float", "tc_input_init",
+                      "tc_input_read_token", "tc_decimal_to_float",
+                      "tc_arena_alloc", "tc_sem_float_binop",
+                      "tc_sem_float32_binop", "tc_rt_read_int",
+                      "tc_rt_read_float32", "tc_rt_read_float64",
+                      "tc_rt_write_int", "tc_rt_write_float32",
+                      "tc_rt_write_float64"}
+    elif directory == "io_write_int":
+        required.add("tc_rt_write_int")
+        forbidden |= {"tc_input_init", "tc_input_read_token",
+                      "tc_decimal_to_float", "tc_arena_alloc",
+                      "tc_format_float", "tc_sem_float_binop",
+                      "tc_sem_float32_binop", "tc_rt_read_int"}
+    elif directory == "io_read_int":
+        required.add("tc_rt_read_int")
+        forbidden |= softfloat
+        forbidden |= {"tc_decimal_to_float", "tc_arena_alloc",
+                      "tc_format_int", "tc_format_float",
+                      "tc_sem_float_binop", "tc_sem_float32_binop",
+                      "tc_rt_read_float32", "tc_rt_read_float64"}
+    elif directory == "float32":
+        required |= {"tc_sem_float32_binop"}
+        forbidden |= softfloat
+        forbidden |= {"tc_sem_float_binop", "tc_sem_cast", "tc_input_init",
+                      "tc_format_int", "tc_format_float"}
+    elif directory == "float64":
+        required |= softfloat
+        forbidden |= {"tc_input_init", "tc_format_int", "tc_format_float"}
+    elif directory in {"io_read_float32", "io_read_float64"}:
+        required |= {"tc_decimal_to_float", "tc_arena_alloc", "tc_input_init"}
+        forbidden |= {"tc_format_int", "tc_format_float"}
+        if directory == "io_read_float32":
+            forbidden |= softfloat
+            forbidden |= {"tc_sem_float_binop", "tc_sem_float32_binop",
+                          "tc_sem_cast"}
+    elif directory in {"io_write_float32", "io_write_float64"}:
+        required.add("tc_format_float")
+        forbidden |= {"tc_input_init", "tc_input_read_token",
+                      "tc_decimal_to_float", "tc_arena_alloc"}
+        if directory == "io_write_float32":
+            forbidden |= softfloat
+            forbidden |= {"tc_sem_float_binop", "tc_sem_float32_binop",
+                          "tc_sem_cast"}
+
+    present = sorted(forbidden & names)
+    if present:
+        fail(f"{profile} {case['id']}: forbidden runtime dependency survived: "
+             f"{present}")
+    missing = sorted(required - names)
+    if missing:
+        fail(f"{profile} {case['id']}: required runtime dependency missing: "
+             f"{missing}")
+    if directory == "float32":
+        helpers = {"tc_rt_float32_binop", "tc_arm32_float32_binop",
+                   "tc_riscv32_float32_binop"}
+        if not (helpers & names):
+            fail(f"{case['id']}: missing type-specific runtime helper")
+
+
+def check_discarded_sections(case: dict, symbols: dict[str, int],
+                             map_text: str, profile: str) -> None:
+    if case["directory"] != "unused":
+        return
+    for discarded in ("tc_function_1", ".text.tc_function_1",
+                      ".rodata.tc_unit_2"):
+        if discarded in symbols or discarded in map_text:
+            fail(f"{profile} {case['id']}: unreferenced function/descriptor "
+                 f"survived GC: {discarded}")
+
+
+def check_bss_sections(case: dict, map_text: str, profile: str) -> None:
+    required = {".bss.tc_frames", ".bss.tc_rt_trap_record"}
+    readable = case["directory"] in {"io_read_int", "io_read_float32",
+                                     "io_read_float64"}
+    if readable:
+        required |= {".bss.tc_input_state", ".bss.tc_alloc_arena"}
+    missing = sorted(section for section in required if section not in map_text)
+    if missing:
+        fail(f"{profile} {case['id']}: missing named BSS sections: {missing}")
+    if not readable:
+        forbidden = sorted(section for section in
+                           (".bss.tc_input_state", ".bss.tc_alloc_arena")
+                           if section in map_text)
+        if forbidden:
+            fail(f"{profile} {case['id']}: non-read program pulled input BSS: "
+                 f"{forbidden}")
+
+
+def check_generated_sections(assembly: str, case: dict, profile: str) -> None:
+    required = (".section .text.tc_main", ".section .rodata.tc_unit_",
+                ".section .rodata.tc_static_objects",
+                ".section .rodata.tc_source_files")
+    for section in required:
+        if section not in assembly:
+            fail(f"{profile} {case['id']}: generated assembly lacks {section}")
+    if case["directory"] == "unused":
+        for section in (".section .text.tc_function_1",
+                        ".section .rodata.tc_unit_2"):
+            if section not in assembly:
+                fail(f"{profile} {case['id']}: generated assembly lacks "
+                     f"discardable section {section}")
+    if case["directory"] == "call_heavy" and \
+            ".section .text.tc_function_" not in assembly:
+        fail(f"{profile} {case['id']}: TC functions lack named sections")
+
+
+def check_runtime_section_sources(source_root: Path) -> None:
+    src = source_root / "src"
+    cmake = (src / "CMakeLists.txt").read_text(encoding="utf-8")
+    if cmake.count("-ffunction-sections -fdata-sections") < 5:
+        fail(f"{src / 'CMakeLists.txt'}: runtime section flags are incomplete")
+    for relative, section in (
+        ("backend/aarch64/start.S", ".section .text._start"),
+        ("backend/arm32/start.S", ".section .text._start"),
+        ("backend/riscv32/semi.S",
+         ".section .text.tc_rv32_semihost_write0"),
+    ):
+        path = src / relative
+        if section not in path.read_text(encoding="utf-8"):
+            fail(f"{path}: missing named section {section}")
+    aeabi = (src / "backend/arm32/aeabi_glue.S").read_text(encoding="utf-8")
+    for symbol in re.findall(r"\.globl\s+(__aeabi_[A-Za-z0-9_]+)", aeabi):
+        section = f".section .text.{symbol}"
+        if section not in aeabi:
+            fail(f"{src / 'backend/arm32/aeabi_glue.S'}: missing {section}")
+    for arch in ("aarch64", "arm32", "riscv32"):
+        path = src / "backend" / arch / "emit.c"
+        text = path.read_text(encoding="utf-8")
+        for section in (".text.tc_main", ".text.tc_function_",
+                        ".rodata.tc_unit_", ".rodata.tc_static_objects"):
+            if section not in text:
+                fail(f"{path}: missing generated section contract {section}")
+
+
 def emit_layout(case: dict, profile: str, args: argparse.Namespace,
                 work: Path, wrapper: Path, archive: Path) -> dict:
     case_id = case["id"]
@@ -166,6 +376,19 @@ def emit_layout(case: dict, profile: str, args: argparse.Namespace,
         "TC_LAYOUT_MAP": str(map_path),
         "TC_LAYOUT_LOG": str(log_path),
     })
+    assembly = work / f"{case_id}.s"
+    assembly_command = [str(args.tc_aot.resolve()), f"--profile={profile}"]
+    if case.get("checked"):
+        assembly_command.append("--checked")
+    assembly_command += ["--emit=asm", f"--output={assembly}",
+                         str(case["path"] / "root.tc")]
+    assembled = METRICS.run(assembly_command, capture_output=True,
+                            timeout=args.timeout, check=False)
+    if assembled.returncode != 0:
+        fail(f"{case_id}: assembly failed: "
+             f"{assembled.stderr.decode(errors='replace')[-2000:]}")
+    check_generated_sections(assembly.read_text(encoding="utf-8"), case,
+                             profile)
     command = [str(args.tc_aot.resolve()), f"--profile={profile}"]
     if case.get("checked"):
         command.append("--checked")
@@ -197,12 +420,16 @@ def emit_layout(case: dict, profile: str, args: argparse.Namespace,
         if symbols["tc_function_0"] == symbols["tc_function_1"]:
             fail(f"{case_id}: identical function entries were folded")
     members = mapped_members(map_path)
-    if "runtime.o" not in members or "start.o" not in members:
+    if not {"runtime_core.o", "runtime_memory.o", "start.o"} <= members:
         fail(f"{case_id}: required runtime members missing from map: {sorted(members)}")
     if "layout_unused.o" in members:
         fail(f"{case_id}: unreferenced archive member was extracted")
     if "tc_layout_unused" in symbols:
         fail(f"{case_id}: unreferenced archive symbol reached the ELF")
+    check_dependency_closure(case, symbols, profile)
+    map_text = map_path.read_text(encoding="utf-8", errors="replace")
+    check_discarded_sections(case, symbols, map_text, profile)
+    check_bss_sections(case, map_text, profile)
     return {"id": case_id, "profile": profile, "entry": info["entry"],
             "load_alignments": [load["align"] for load in info["load_segments"]],
             "section_addresses": {name: info["sections"][name]["address"]
@@ -247,7 +474,7 @@ def emit_flat(case: dict, profile: str, args: argparse.Namespace,
         if "--oformat=binary" not in recorded[0]:
             fail(f"{case_id}: flat link lost --oformat=binary")
         members = mapped_members(map_path)
-        if "runtime.o" not in members or "start.o" not in members:
+        if not {"runtime_core.o", "runtime_memory.o", "start.o"} <= members:
             fail(f"{case_id}: flat link lost required runtime members")
         if "layout_unused.o" in members:
             fail(f"{case_id}: flat link extracted an unreferenced archive member")
@@ -310,6 +537,7 @@ def main(argv: list[str] | None = None) -> int:
     args.work_dir.mkdir(parents=True, exist_ok=True)
     source_root = (args.source_root or args.fixtures.resolve().parents[2]).resolve()
     check_linker_scripts(source_root)
+    check_runtime_section_sources(source_root)
     cases = {case["directory"]: case for case in load_cases(args.fixtures)}
     if args.cases:
         unknown = sorted(set(args.cases) - set(cases))
@@ -343,6 +571,7 @@ def main(argv: list[str] | None = None) -> int:
             resources = args.tc_aot.resolve().parent / "resources" / "runtimes"
             archive = work / RUNTIME_NAMES[profile]
             shutil.copy2(resources / RUNTIME_NAMES[profile], archive)
+            check_archive_isolation(archive, str(args.llvm_nm), profile)
             result = METRICS.run(
                 [str(args.llvm_ar.resolve()), "r", str(archive), str(sentinel_obj)],
                 capture_output=True, timeout=args.timeout, check=False)
@@ -373,13 +602,13 @@ def main(argv: list[str] | None = None) -> int:
                 records = list(pool.map(run_task, tasks))
         for record in records:
             if "flat_sha256" in record:
-                print(f"M1 {record['profile']} {record['id']}: flat repeat OK")
+                print(f"M2 {record['profile']} {record['id']}: flat repeat OK")
             elif record["id"] == icf_case["id"]:
-                print(f"M1 {record['profile']} {record['id']}: distinct entries OK")
+                print(f"M2 {record['profile']} {record['id']}: distinct entries OK")
             else:
-                print(f"M1 {record['profile']} {record['id']}: alignment/GC/roots OK")
+                print(f"M2 {record['profile']} {record['id']}: alignment/GC/roots OK")
     output = args.work_dir / "runtime-layout.json"
-    output.write_text(json.dumps({"schema": 1, "kind": "M1", "checks": records},
+    output.write_text(json.dumps({"schema": 1, "kind": "M2", "checks": records},
                                  indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"runtime layout: {len(records)} checks -> {output}")
     return 0

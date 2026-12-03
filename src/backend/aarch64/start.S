@@ -10,7 +10,7 @@
  * unaligned scalar accesses (standard §6.7), so SCTLR_EL1.A is cleared before
  * any generated code runs.
  */
-    .text
+    .section .text._start,"ax",%progbits
     .p2align 2
     .globl _start
     .type _start, %function

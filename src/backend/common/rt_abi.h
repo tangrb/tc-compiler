@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #include "ir/region.h"
+#include "ir/type.h"
 
 /* One storage object or field sub-object in the object table.  `offset` is
  * relative to the owning region base: the frame base for a frame descriptor
@@ -66,14 +67,64 @@ typedef struct TcRtObjectDesc {
 #define TC_RT_SYM_DEFINE "tc_rt_define"
 #define TC_RT_SYM_PTRADD "tc_rt_ptradd"
 #define TC_RT_SYM_PTRDIFF "tc_rt_ptrdiff"
-#define TC_RT_SYM_FLOAT_BINOP "tc_rt_float_binop"
+#define TC_RT_SYM_INT_BINOP "tc_rt_int_binop"
+#define TC_RT_SYM_INT_UNOP "tc_rt_int_unop"
+#define TC_RT_SYM_INT_COMPARE "tc_rt_int_compare"
+#define TC_RT_SYM_FLOAT32_BINOP "tc_rt_float32_binop"
+#define TC_RT_SYM_FLOAT64_BINOP "tc_rt_float64_binop"
 #define TC_RT_SYM_FLOAT_UNOP "tc_rt_float_unop"
-#define TC_RT_SYM_FLOAT_COMPARE "tc_rt_float_compare"
-#define TC_RT_SYM_CAST "tc_rt_cast"
+#define TC_RT_SYM_FLOAT32_COMPARE "tc_rt_float32_compare"
+#define TC_RT_SYM_FLOAT64_COMPARE "tc_rt_float64_compare"
+#define TC_RT_SYM_CAST_INT "tc_rt_cast_int"
+#define TC_RT_SYM_CAST_FLOAT32 "tc_rt_cast_float32"
+#define TC_RT_SYM_CAST_FLOAT64 "tc_rt_cast_float64"
+#define TC_RT_SYM_CAST_F32_F64 "tc_rt_cast_float32_to_float64"
+#define TC_RT_SYM_CAST_F64_F32 "tc_rt_cast_float64_to_float32"
 #define TC_RT_SYM_TRUNC "tc_rt_trunc"
 #define TC_RT_SYM_BITCAST "tc_rt_bitcast"
-#define TC_RT_SYM_WRITE "tc_rt_write_scalar"
-#define TC_RT_SYM_READ "tc_rt_read_scalar"
+#define TC_RT_SYM_READ_INT "tc_rt_read_int"
+#define TC_RT_SYM_READ_FLOAT32 "tc_rt_read_float32"
+#define TC_RT_SYM_READ_FLOAT64 "tc_rt_read_float64"
+#define TC_RT_SYM_WRITE_INT "tc_rt_write_int"
+#define TC_RT_SYM_WRITE_FLOAT32 "tc_rt_write_float32"
+#define TC_RT_SYM_WRITE_FLOAT64 "tc_rt_write_float64"
 #define TC_RT_SYM_CALL_DEPTH "__tc_call_depth"
+
+static inline const char *tc_rt_float_binop_symbol(uint32_t tag) {
+    return tag == TC_TY_F64 ? TC_RT_SYM_FLOAT64_BINOP
+                            : TC_RT_SYM_FLOAT32_BINOP;
+}
+
+static inline const char *tc_rt_float_compare_symbol(uint32_t tag) {
+    return tag == TC_TY_F64 ? TC_RT_SYM_FLOAT64_COMPARE
+                            : TC_RT_SYM_FLOAT32_COMPARE;
+}
+
+static inline const char *tc_rt_read_symbol(uint32_t tag) {
+    return tag == TC_TY_F64 ? TC_RT_SYM_READ_FLOAT64
+           : tag == TC_TY_F32 ? TC_RT_SYM_READ_FLOAT32
+                              : TC_RT_SYM_READ_INT;
+}
+
+static inline const char *tc_rt_write_symbol(uint32_t tag) {
+    return tag == TC_TY_F64 ? TC_RT_SYM_WRITE_FLOAT64
+           : tag == TC_TY_F32 ? TC_RT_SYM_WRITE_FLOAT32
+                              : TC_RT_SYM_WRITE_INT;
+}
+
+static inline const char *tc_rt_cast_symbol(uint32_t source, uint32_t destination) {
+    if (source == TC_TY_F64) {
+        return destination == TC_TY_F32 ? TC_RT_SYM_CAST_F64_F32
+                                        : TC_RT_SYM_CAST_FLOAT64;
+    }
+    if (destination == TC_TY_F64) {
+        return source == TC_TY_F32 ? TC_RT_SYM_CAST_F32_F64
+                                   : TC_RT_SYM_CAST_FLOAT64;
+    }
+    if (source == TC_TY_F32 || destination == TC_TY_F32) {
+        return TC_RT_SYM_CAST_FLOAT32;
+    }
+    return TC_RT_SYM_CAST_INT;
+}
 
 #endif /* TC_BACKEND_COMMON_RT_ABI_H */

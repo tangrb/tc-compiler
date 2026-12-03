@@ -20,6 +20,23 @@ The first six entries are `fast`; `adversarial.mutation` and
 `adversarial.runtime_layout` are `slow` and build private repository copies under
 `.tmp/`.
 
+## Mandatory development flow
+
+Every implementation follows this sequence without a separate reminder:
+
+1. Assess the changed contracts and add or update focused negative cases under
+   `tests/adversarial/`; semantic, runtime, backend, toolchain, identity, ABI and
+   release-gate changes cannot be marked N/A.
+2. Run the complete adversarial suite:
+   `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`.
+3. Perform the `review-tc-code` diff review, fix findings and rerun affected gates.
+4. Run `python3 tests/closeout.py --build-dir .tmp/build`; it automatically runs
+   `git diff --check HEAD`, the full adversarial suite and the 51 static checks.
+   Use `--gates-only` for only the two automation gates.
+
+CI, ASan, Release and the pull-request template expose the same adversarial and
+review gates.
+
 ## Entry points
 
 | CTest entry | Script | Focus | Labels |
@@ -31,7 +48,7 @@ The first six entries are `fast`; `adversarial.mutation` and
 | `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax and negative mutations | `toolchain`, `fast` |
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input and M0 tools | `toolchain`, `slow` |
-| `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1 4 KiB/GC/root/ICF/no-relax contracts, malformed evidence and 20 negative mutants | `toolchain`, `aot`, `slow` |
+| `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1/M2 4 KiB/GC/root/ICF/no-relax, module/helper/section contracts, malformed evidence and 35 negative mutants | `toolchain`, `aot`, `slow` |
 
 ## Coverage snapshot
 
@@ -43,8 +60,8 @@ The current suite covers:
 - 48 filesystem identity/publication checks;
 - 69 release-workflow structure/mutation/shell checks;
 - 49 M0 tool fail-closed checks;
-- 49 M1 link-layout fail-closed checks;
-- 9 critical source mutants and 20 M1 layout mutants, all of which must be killed.
+- 75 M1/M2 link-layout/module fail-closed checks;
+- 9 critical source mutants and 35 M1/M2 layout mutants, all of which must be killed.
 
 Counts are maintained in the individual scripts and summarized here only for
 navigation. The authoritative test index is [tests/README.md](../README.md).

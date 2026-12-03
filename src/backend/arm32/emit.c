@@ -1298,13 +1298,15 @@ static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
         func = &emitter->ir->funcs[unit->func_id];
         symbol = NULL;
     }
-    tc_arm32_write(emitter, "\n  .text\n  .p2align 2\n");
     if (symbol != NULL) {
+        tc_arm32_write(emitter, "\n  .section .text.tc_main,\"ax\",%%progbits\n  .p2align 2\n");
         tc_arm32_write(emitter,
                        "  .globl %s\n  .thumb_func\n"
                        "  .type %s, %%function\n%s:\n",
                        symbol, symbol, symbol);
     } else {
+        tc_arm32_write(emitter, "\n  .section .text.tc_function_%u,\"ax\",%%progbits\n  .p2align 2\n",
+                       (unsigned)unit->func_id);
         tc_arm32_write(emitter,
                        "  .thumb_func\n"
                        "  .type tc_function_%u, %%function\n"
@@ -1515,9 +1517,9 @@ static void emit_unit_descriptors(TcArm32Emitter *emitter,
             break;
         }
     }
-    tc_arm32_write(emitter, "\n  .section .rodata\n  .p2align 3\n"
+    tc_arm32_write(emitter, "\n  .section .rodata.tc_unit_%zu,\"a\",%%progbits\n  .p2align 3\n"
                             ".Lunit_objs_%zu:\n",
-                   unit_index);
+                   unit_index, unit_index);
     if (list.count == 0) {
         tc_arm32_write(emitter, "  .quad 0\n  .quad 0\n  .long 0\n  .long 0\n");
     } else {
@@ -1633,7 +1635,7 @@ static int emit_static_region(TcArm32Emitter *emitter) {
             return 0;
         }
     }
-    tc_arm32_write(emitter, "  .section .rodata\n  .p2align 3\n"
+    tc_arm32_write(emitter, "  .section .rodata.tc_static_objects,\"a\",%%progbits\n  .p2align 3\n"
                             "  .globl %s\n%s:\n",
                    TC_RT_SYM_STATIC_OBJECTS, TC_RT_SYM_STATIC_OBJECTS);
     if (list.count == 0) {
@@ -1716,7 +1718,7 @@ static void emit_source_file_strings(TcArm32Emitter *emitter) {
     if (emitter->source_file_count == 0) {
         return;
     }
-    tc_arm32_write(emitter, "\n  .section .rodata\n");
+    tc_arm32_write(emitter, "\n  .section .rodata.tc_source_files,\"a\",%%progbits\n");
     for (i = 0; i < emitter->source_file_count; i++) {
         const char *p = emitter->source_files[i] != NULL
                             ? emitter->source_files[i]

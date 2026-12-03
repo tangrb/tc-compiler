@@ -13,7 +13,7 @@
 RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
 验证与 arena 原型测量已通过。M1 已实现四 profile 4 KiB 对齐、`--gc-sections`、精确根集合
-并保存 B1；M2–M5 与 G12 尚未开始，当前已交付工具链仍为 0.0.47。
+并保存 B1；M2 已拆分运行时模块、类型专用 helper 与逐函数 section，M3–M5/G12 尚未开始。
 
 ## StepCode 项目资源
 
@@ -91,18 +91,20 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
 - 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
   已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
-  4 KiB/GC/根集合与 B1 已通过。运行时模块拆分、`D+1` 与双 arena 尚未实现，M2–M5/G12 未执行。
+  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1` 与双 arena 尚未实现，M3–M5/G12 未执行。
 - 测试基建：harness 在 Linux 使用 procfs、macOS 使用 libproc 读取进程树，保留 `ps` 回退；
   harness、determinism、size/layout、S9/S10 与 ABI fuzz 支持有界 `--jobs`；mutation 使用
   定向增量构建并验证目标更新；`TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。
+- 自动化流程：每次实现默认评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code`
+  自审；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 与 PR 模板同步强制。
 - 版本：已交付工具链为 0.0.47，0.0.48 为当前目标版本；语言与契约仍为 0.0.46/1，
   工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；0.0.48 M0–M1 PASS；已注册 CTest 总数 114（fast 56），收尾检查
-  51 项；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 113 项。对抗套件 8/8 通过，
-  9 个关键源码变异与 20 个 M1 布局变异全部杀死，见 `docs/gates/README.md`。
+- 门禁：G0–G11 PASS；0.0.48 M0–M2 PASS；已注册 CTest 总数 115（fast 57），收尾包含
+  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 114 项。对抗套件 8/8 通过，
+  9 个关键源码变异与 35 个 M1/M2 布局变异全部杀死，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -142,10 +144,16 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
    其中 `adversarial.mutation` 与 `adversarial.runtime_layout` 为 slow，其余 6 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
-6. **提交信息**：`docs(0.0.48): ...` 或 `chore(0.0.48): ...`。
-7. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
+6. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
+   语义、运行时、后端、工具链、文件身份或发布门禁变更不得以 N/A 跳过。完成前必须运行
+   `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`，按
+   `/skill:review-tc-code` 审查本次 diff 并修复发现的问题。阶段实现提示词完成后自动执行
+   全套对抗测试、自审与 `tests/closeout.py` 的 `git diff --check`，无需用户再次输入
+   `/closeout` 或其它提醒。
+7. **提交信息**：`docs(0.0.48): ...` 或 `chore(0.0.48): ...`。
+8. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
-8. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
+9. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
    不是可选的整理工作。
 
 ## 收尾工作
@@ -169,7 +177,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    测试计数、门禁状态与链接；CHANGELOG 按发布版本收敛为当前条目。
 6. **全量验证**：先执行
    `cmake -S . -B .tmp/build && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`，
-   再运行 `python3 tests/closeout.py --build-dir .tmp/build` 完成下列静态检查；
+   再运行 `python3 tests/closeout.py --build-dir .tmp/build`；该命令默认先执行
+   `git diff --check HEAD` 与全套 `adversarial.*` CTest，再完成下列 51 项静态检查；
    并确认 `tests/conformance/static/*_cases.py --check`、
    `tests/conformance/runtime/s6_cases.py --check`、
    `tests/conformance/static/s6_static_cases.py --check`、
@@ -231,6 +240,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.48 运行时模块化详细设计 | `docs/TC运行时模块化设计-0.0.48.md` |
 | 0.0.48 M0 基线 / fixture / arena 原型 | `docs/gates/TC-M0基线记录-0.0.48.md`；入口 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.arena_prototype` |
 | 0.0.48 M1 链接布局 / B1 / 对抗 | `docs/gates/TC-M1链接布局记录-0.0.48.md`；入口 `toolchain.runtime_layout`/`adversarial.runtime_layout` |
+| 0.0.48 M2 运行时模块 / section / helper | `docs/gates/TC-M2运行时模块记录-0.0.48.md`；入口 `runtime.unit`/`toolchain.runtime_layout` |
 | 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |
@@ -248,7 +258,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | AArch64 后端 / 目标映射 | `src/backend/aarch64/emit.h`、`emit.c`、`platform_semihost.c`、`platform_baremetal.c`、`start.S`、`link.ld`；`src/backend/common/toolchain.h` |
 | ARM32 后端 / 平台 | `src/backend/arm32/emit.h`、`emit.c`、`emit_abi.c`、`emit_ops.c`、`rt_helpers.c`、`aeabi.c`、`platform_mps2.c`、`start.S`、`link.ld` |
 | RISC-V 32 后端 / 平台 | `src/backend/riscv32/emit.h`、`emit.c`、`emit_abi.c`、`emit_ops.c`、`rt_helpers.c`、`compiler_rt.c`、`platform_virt.c`、`semi.S`、`start.S`、`link.ld` |
-| freestanding 运行时核 / 平台缝 | `src/backend/common/runtime.c`、`rt_abi.h`、`rt_platform.h`；`src/backend/{aarch64,arm32,riscv32}/platform_*.c` |
+| freestanding 运行时核 / 平台缝 | `src/backend/common/runtime_core.c`、`runtime_memory.c`、`runtime_input.c`、`runtime_scalar.c`、`io_*.c`、`rt_abi.h`、`rt_platform.h`；`src/backend/{aarch64,arm32,riscv32}/platform_*.c` |
 | AOT 工具链驱动 | `src/driver/aot_driver.h`、`aot_driver.c`；私有临时工作区 `src/driver/aot_workspace.h`、`aot_workspace.c`；`src/driver/cli.h` |
 | VM 接口 / 内存对象 / 解释器 | `src/vm/vm.h`、`src/vm/internal.h`、`src/vm/memory.c`、`src/vm/interp.c` |
 | 测试基建 | `tests/README.md` |

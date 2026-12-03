@@ -46,6 +46,7 @@ add_library(tc_core STATIC
     runtime/module_loader.c
     runtime/profile.c
     runtime/semantics.c
+    runtime/semantics_float32.c
     runtime/wide.c
     # Reference VM: memory/objects and interpreter.
     vm/memory.c
@@ -111,8 +112,17 @@ if(NOT TC_AARCH64_LINKER)
 endif()
 
 set(TC_RUNTIME_COMMON_SOURCES
-    backend/common/runtime.c
+    backend/common/runtime_core.c
+    backend/common/runtime_memory.c
+    backend/common/rt_alloc_int.c
+    backend/common/runtime_input.c
+    backend/common/io_read_float.c
+    backend/common/io_write_int.c
+    backend/common/io_write_float.c
+    backend/common/runtime_io_compat.c
+    backend/common/runtime_scalar.c
     runtime/semantics.c
+    runtime/semantics_float32.c
     runtime/wide.c
     runtime/format.c
     runtime/input.c
@@ -128,8 +138,10 @@ set(TC_RUNTIME_DEPENDENCIES
     ${CMAKE_CURRENT_SOURCE_DIR}/diagnostic/codes.h
     ${CMAKE_CURRENT_SOURCE_DIR}/diagnostic/codes.inc
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/rt_memory.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/backend/common/runtime_internal.h
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/wide.h
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/semantics.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/semantics.c
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/format.h
     ${CMAKE_CURRENT_SOURCE_DIR}/frontend/input.h
     ${CMAKE_CURRENT_SOURCE_DIR}/frontend/num.h
@@ -149,7 +161,8 @@ function(tc_compile_runtime_objects out_var directory)
         add_custom_command(
             OUTPUT ${object}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${directory}
-            COMMAND ${TC_TARGET_CLANG} ${ARGN}
+            COMMAND ${TC_TARGET_CLANG} ${ARGN} -DTC_TARGET_RUNTIME=1
+                    -ffunction-sections -fdata-sections
                     -Wall -Wextra -Werror -I ${CMAKE_CURRENT_SOURCE_DIR}
                     -c ${CMAKE_CURRENT_SOURCE_DIR}/${source}
                     -o ${object}
@@ -166,7 +179,8 @@ function(tc_compile_runtime_member out_var object source directory)
     add_custom_command(
         OUTPUT ${object}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${directory}
-        COMMAND ${TC_TARGET_CLANG} ${ARGN}
+        COMMAND ${TC_TARGET_CLANG} ${ARGN} -DTC_TARGET_RUNTIME=1
+                -ffunction-sections -fdata-sections
                 -Wall -Wextra -Werror -I ${CMAKE_CURRENT_SOURCE_DIR}
                 -c ${CMAKE_CURRENT_SOURCE_DIR}/${source}
                 -o ${object}
@@ -249,7 +263,7 @@ target_compile_definitions(tc_core PRIVATE
 set(TC_AARCH64_FLAGS
     -target aarch64-none-elf -ffreestanding -nostdlib -O2 -std=c11
     -ffp-contract=off -fno-vectorize -fno-slp-vectorize
-    -fno-stack-protector -mstrict-align)
+    -fno-stack-protector -mstrict-align -ffunction-sections -fdata-sections)
 tc_compile_runtime_objects(TC_AARCH64_COMMON_OBJECTS
     ${TC_AARCH64_RUNTIME_DIR}/common ${TC_AARCH64_FLAGS})
 tc_compile_runtime_member(TC_AARCH64_SEMIHOST_PLATFORM
@@ -288,7 +302,7 @@ set(TC_ARM32_FLAGS
     -target thumbv7em-none-eabihf -mcpu=cortex-m7 -mfloat-abi=softfp
     -mfpu=fpv5-d16 -ffreestanding -nostdlib -O2 -std=c11
     -ffp-contract=off -fno-vectorize -fno-slp-vectorize
-    -fno-stack-protector)
+    -fno-stack-protector -ffunction-sections -fdata-sections)
 tc_compile_runtime_objects(TC_ARM32_COMMON_OBJECTS
     ${TC_ARM32_RUNTIME_DIR}/common ${TC_ARM32_FLAGS})
 tc_compile_runtime_member(TC_ARM32_PLATFORM
@@ -322,7 +336,7 @@ set(TC_RISCV32_FLAGS
     -mno-relax -msmall-data-limit=0 -mstrict-align
     -ffreestanding -nostdlib -O2 -std=c11
     -ffp-contract=off -fno-vectorize -fno-slp-vectorize
-    -fno-stack-protector)
+    -fno-stack-protector -ffunction-sections -fdata-sections)
 tc_compile_runtime_objects(TC_RISCV32_COMMON_OBJECTS
     ${TC_RISCV32_RUNTIME_DIR}/common ${TC_RISCV32_FLAGS})
 tc_compile_runtime_member(TC_RISCV32_PLATFORM

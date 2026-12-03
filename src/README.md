@@ -93,13 +93,13 @@ selection, deterministic sharding and progress output, with
 `determinism.s1_runner` covering that interface. CMake also writes a build-tree
 `tc-toolchain.json`; `tests/toolchain.py` shares the selected tools between CTest
 and direct scripts, `tests/run.py --exec` runs ad-hoc commands in that environment,
-and `tests/closeout.py` runs the closing checklist. `tests/tools/performance_baseline.py`
+and `tests/closeout.py` runs the diff/adversarial gates plus the 51 static closing checks. `tests/tools/performance_baseline.py`
 records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 114
-registered CTests (56 fast) and 51 closing checks; G0–G11 PASS. Compiler and
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 115
+registered CTests (57 fast); closeout runs 2 automation gates and 51 static checks; G0–G11 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
@@ -113,10 +113,11 @@ observational timing/subprocess counters for size/layout tools; time and RSS rem
 non-threshold measurements.
 
 The 0.0.48 runtime modularization design is frozen. M0 baseline collection,
-fixed-fixture validation and arena prototype measurements pass. M1 now enables
-4 KiB ELF alignment, section GC and explicit link roots, with B1 captured. The
-runtime module split, `D+1` frame table and dual arena remain pending until
-M2–M3; M4–M5 and G12 are pending; see the
+fixed-fixture validation and arena prototype measurements pass. M1 enables
+4 KiB ELF alignment, section GC and explicit link roots, with B1 captured.
+M2 runtime modules, type-specific helpers, named sections and function/descriptor
+GC also pass. The `D+1` frame table and dual arena remain pending until M3;
+M4–M5 and G12 are pending; see the
 [development test plan](../docs/TC开发计划-0.0.48.md) and
 [runtime modularization design](../docs/TC运行时模块化设计-0.0.48.md).
 `tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and
@@ -125,7 +126,7 @@ host-only dual-allocator prototype under `.tmp/`.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure
-closure, M1 link-layout failure closure and 20 layout mutants, negative release-workflow
+closure, M1/M2 link-layout/module failure closure and 35 layout mutants, negative release-workflow
 mutations, and source mutation tests for diagnostic ordering, signed overflow,
 the AArch64 composite threshold, output identity and release auditing. The
 release workflow requires SHA-pinned actions, read-only default permissions,
@@ -148,11 +149,12 @@ src/
                 and shared source line map)
   runtime/      alloc io trap profile module_loader (platform seams);
                 semantics (W-aware integer/float/conversion core);
+                semantics_float32 (binary32-only target module);
                 format (exact §11.2 scalar rendering); input (§11.3 tokens)
   vm/           vm.h interp memory observe debug_elf gdb gdb_rsp gdb_journal
                 (regions/objects/pointer state/all opcodes, deterministic
                 tracing/statistics/trap context, private GDB stub/stdout journal)
-  backend/      common (target-neutral freestanding runtime core, ABI data,
+  backend/      common (target-neutral freestanding core/memory/input/scalar/I/O modules, ABI data,
                 toolchain mapping, emission statistics); aarch64 (emitter/AAPCS64 classifier,
                 semihosting + PL011/PSCI platform instances, linker script);
                 arm32 (independent Cortex-M7 emitter/AAPCS32 classifier, ARM

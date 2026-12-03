@@ -5,7 +5,7 @@ the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and pro
 are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/TC开发计划-0.0.48.md)
 and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen, and the
 fixed fixtures are registered. M0 baseline, fixture validation and arena prototype measurements
-pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass; M2–M5/G12 have not started. Later version order is defined in the
+pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass; M2 runtime modules and function sections also pass; M3–M5/G12 have not started. Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
@@ -16,7 +16,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- 0.0.48 M2–M5 runtime modularization, BSS/arena, integration/adversarial validation and release closeout; M0–M1 baseline tooling and link layout are complete.
+- 0.0.48 M3–M5 BSS/arena, integration/adversarial validation and release closeout; M0–M2 baseline tooling, link layout and runtime modularization are complete.
 - 0.0.49 struct access, stack-frame/call and floating-point fast paths.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
 - Native compiler design: IR, ABI, profiles, roadmap.
@@ -56,7 +56,7 @@ python3 tests/run.py --build-dir .tmp/build
 Build requirements: Clang with strict C11 and GNU language extensions disabled,
 CMake 3.16+, Python 3 and a POSIX 2008 environment. Host feature-test macros must stay
 translation-unit local; `realpath` users define `_XOPEN_SOURCE=700`. The only
-allowed compiler extensions are format attributes and target-seam inline assembly;
+allowed compiler extensions are format attributes, frozen runtime section attributes and target-seam inline assembly;
 checked arithmetic, bit length, wide integers, temporary-file publication and
 disconnect handling use portable C11/POSIX implementations. Before adding a
 compiler extension or platform-specific interface, update
@@ -78,7 +78,7 @@ observations. Common commands:
 ```sh
 # Fast regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# Adversarial tests (six fast + two slow: source and M1 layout mutations)
+# Adversarial tests (six fast + two slow: source and M1/M2 layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Project, debugger and release regressions
 ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)' --output-on-failure
@@ -89,16 +89,21 @@ python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
 # Run a direct script with the CMake-configured toolchain environment
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
-# Complete closeout static checks
+# Complete closeout gates (2 automation gates + 51 static checks)
 python3 tests/closeout.py --build-dir .tmp/build
 ```
+
+Every implementation assesses and updates `tests/adversarial/` coverage, runs the full
+adversarial suite and completes a `review-tc-code` self-review. At stage completion,
+`tests/closeout.py` automatically runs the diff/adversarial gates and 51 static checks
+without another reminder. CI/ASan/Release and the PR template expose the same gates.
 
 Subdirectory READMEs follow “purpose and scope → quick start → layout and entry points →
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 114 registered tests (56 fast), 51 closing checks, G0–G11 PASS and 0.0.48 M0–M1 PASS.
-The CI preset runs 113 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+There are 115 registered tests (57 fast), 2 automation gates and 51 static closing checks; G0–G11 PASS and 0.0.48 M0–M2 PASS.
+The CI preset runs 114 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
 `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`
@@ -123,5 +128,6 @@ Please search existing issues and documents first. Include:
 2. Keep the change minimal; avoid unrelated formatting.
 3. Check internal links and `§` references.
 4. Update [CHANGELOG.md](CHANGELOG.md) / [CHANGELOG.en.md](CHANGELOG.en.md) for user-visible changes.
-5. For a stage/branch wrap-up, follow the "wrap-up" checklist in [AGENTS.md](AGENTS.md) and pass `ctest -R docs.cleanup`.
-6. For agent-assisted work, use the skills and `/closeout` prompt indexed in [StepCode project resources](.stepcode/README.md); [AGENTS.md](AGENTS.md) remains the project rule source.
+5. Assess and update adversarial coverage, run the full adversarial suite, and complete the `review-tc-code` self-review.
+6. For a stage/branch wrap-up, follow the "wrap-up" checklist in [AGENTS.md](AGENTS.md); `tests/closeout.py` runs the diff/adversarial gates and 51 static checks automatically.
+7. For agent-assisted work, use the skills and `/closeout` prompt indexed in [StepCode project resources](.stepcode/README.md); [AGENTS.md](AGENTS.md) remains the project rule source.

@@ -22,9 +22,10 @@
 
 | 提示词 | 用途 | 入口 |
 | ------ | ---- | ---- |
-| `closeout` | 按 `AGENTS.md` 的“收尾工作”同步文档、注释并完成验证 | [closeout.md](prompts/closeout.md) |
+| `closeout` | 按 `AGENTS.md` 同步文档、执行对抗测试与代码审查，并完成收尾验证 | [closeout.md](prompts/closeout.md) |
 
-提示词通过 `/closeout` 调用；可附加范围或限制，例如 `/closeout 只做文档，不运行全量测试`。
+阶段实现提示词结束后会按 `AGENTS.md` 自动执行对抗测试、自审与收尾门禁，无需额外提示；
+`/closeout` 用于显式触发或限制范围，例如 `/closeout 只做文档，不运行全量测试`。
 
 ## 使用顺序
 

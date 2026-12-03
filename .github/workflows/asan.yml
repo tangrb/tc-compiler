@@ -51,3 +51,8 @@ jobs:
         # its ~5 GB peak RSS past what hosted runners can host. It still runs
         # in local full verification.
         run: ctest --test-dir build-asan --output-on-failure -E conformance.s10_long_branch
+
+      - name: Run adversarial and diff gate with sanitizers
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+        run: python3 tests/closeout.py --build-dir build-asan --gates-only

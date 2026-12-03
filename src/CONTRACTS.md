@@ -42,7 +42,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 | AArch64 backend | `backend/aarch64/emit.h`, `emit_internal.h`, `emit.c`, `emit_abi.c`, `emit_ops.c`, `start.S`, `link.ld`, `platform_semihost.c`, `platform_baremetal.c`; `backend/common/toolchain.h` | backend | W=64 full lowering and deterministic assembly; AAPCS64 composites/HFA/indirect returns; object-table memory helpers; frame/static layout, static `.data`, reset entry with BSS clearing and region facts; far conditional/switch transfers use a local skip plus `b`; semihosting and bare-metal platform instances; ICF disabled; platform-instance capability limits rejected before emission | `tc-aot`, L5/L6 tests |
 | ARM32 backend | `backend/arm32/emit.h`, `emit_internal.h`, `emit.c`, `emit_abi.c`, `emit_ops.c`, `rt_helpers.c`, `aeabi.c`, `aeabi_glue.S`, `platform_mps2.c`, `start.S`, `link.ld` | backend | Independent W=32 Cortex-M7 lowering; base AAPCS32/ILP32 softfp classifier (core-register pairs for int64/float64; composites marshalled as memory words with Rule C.4/C.5 split; >4-byte returns indirect); object-table helpers, frame/static layout, reset vector with BSS clearing, 1 MiB code window, ICF disabled | `tc-aot`, L5/L6 tests |
 | RISC-V 32 backend | `backend/riscv32/emit.h`, `emit_internal.h`, `emit.c`, `emit_abi.c`, `emit_ops.c`, `rt_helpers.c`, `compiler_rt.c`, `semi.S`, `platform_virt.c`, `start.S`, `link.ld` | backend | Independent RV32IMAFDC lowering; base ILP32 soft-float classifier (a0-a7, aligned 64-bit pairs, 2*XLEN by-value aggregates with the one-register split, >2*XLEN by reference, indirect returns); far `br`/`br_if`/`switch`/`return` use auipc/jalr; reset entry with BSS clearing; NS16550A UART0 stdout/stdin, semihosting exit record, SiFive test finisher; RV32 compiler-runtime 64-bit division helpers; ICF disabled | `tc-aot`, L5/L6 tests |
-| Target runtime core | `backend/common/runtime.c`, `rt_abi.h`, `rt_platform.h` | runtime/backend | One freestanding runtime for every target: object-table memory checks (mandatory and checked), device-policy mapping, semantic helpers, deterministic I/O, arena allocator, 8192-byte static trap/exit record; platform seam supplies program stdout, exit-record channel and termination | AArch64/ARM32/RISC-V AOT, bare-metal tests |
+| Target runtime modules | `backend/common/runtime_core.c`, `runtime_memory.c`, `runtime_input.c`, `runtime_scalar.c`, `io_read_float.c`, `io_write_int.c`, `io_write_float.c`, `rt_alloc_int.c`, `runtime_internal.h`, `rt_abi.h`, `rt_platform.h` | runtime/backend | Freestanding core/memory/input/scalar/I/O modules with per-function/data sections; object-table memory checks (mandatory and checked), device-policy mapping, type-specific semantic and I/O helpers, arena allocator, 8192-byte static trap/exit record; platform seam supplies program stdout, exit-record channel and termination | AArch64/ARM32/RISC-V AOT, bare-metal tests |
 
 `tc_contract_check()` in `contract/contract.c` is the startup/L0 aggregate
 check. It must return `NULL`; any violation is an internal error, never a
@@ -104,8 +104,9 @@ contract check.
   `--keep-temps` retains the workspace. GDB journal publication uses a no-replace
   `linkat` commit. `mkstemps`, `renameatx_np` and `MSG_NOSIGNAL` are not used; the
   GDB entry point ignores `SIGPIPE` before serving clients.
-- The allowed compiler extensions are `__attribute__((format(printf, ...)))`
-  and register-constrained inline assembly in the AArch64, ARM32 and RISC-V 32
+- The allowed compiler extensions are `__attribute__((format(printf, ...)))`,
+  `__attribute__((section(...)))` for freestanding runtime data with frozen section
+  names, and register-constrained inline assembly in the AArch64, ARM32 and RISC-V 32
   platform seams. Overflow checks, count-leading-zero operations, signed shifts
   and VM address arithmetic use portable C11 integer operations; signed
   bit-pattern conversions avoid out-of-range implementation-defined casts. Wide
@@ -153,8 +154,9 @@ contract check.
   tools, linker, QEMU and debugger paths. `tests/toolchain.py` is the shared
   resolver for CTest and direct scripts; it prepends those directories to PATH
   without embedding build-machine paths in release artifacts. `tests/run.py --exec`
-  runs arbitrary commands in that environment, and `tests/closeout.py` runs the
-  closing checklist through it. `tc-aot` itself continues to resolve tools from
+  runs arbitrary commands in that environment, and `tests/closeout.py` runs
+  `git diff --check HEAD`, the full adversarial CTest selection and the 51 static
+  closing checks through it. `tc-aot` itself continues to resolve tools from
   PATH so relocated release bundles remain relocatable.
 - `tests/harness/runner.py` uses Linux procfs or macOS libproc for process-tree
   snapshots and retains a `ps` fallback. `--jobs` uses forked case workers while
@@ -929,9 +931,11 @@ Current implementation status:
 | freestanding/bare-metal platform instances, 32-bit backends | implemented |
 | 0.0.48 M0 baseline tooling and arena prototype | implemented as host-side test tooling |
 | build-tree test toolchain manifest and closeout runner | implemented as test infrastructure |
+| automatic adversarial-coverage, full-adversarial, review and closeout gates | implemented in AGENTS/StepCode/CI/PR workflow |
 | 0.0.48 M1 4 KiB alignment, section GC, explicit roots and B1 | implemented |
 | bounded test parallelism, native process snapshots, incremental mutation builds and optional metrics | implemented as test infrastructure |
-| 0.0.48 M2–M3 runtime modularization, `D+1` frame table and dual arena | not implemented; M2–M5/G12 pending |
+| 0.0.48 M2 runtime modules, type-specific helpers and per-function sections | implemented |
+| 0.0.48 M3 `D+1` frame table and dual arena | not implemented; M3–M5/G12 pending |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

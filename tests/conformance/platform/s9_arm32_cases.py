@@ -134,7 +134,7 @@ def check_elf_contract(failures: list[str]) -> None:
         if "INTERP" in info or "NEEDED" in info or "DYNAMIC" in info:
             failures.append(f"{CASE_ID}: ARM32 image has dynamic dependencies")
         for required in ("tc_main", "_start", "__tc_static_region",
-                         "__tc_rt_device_policy", "tc_rt_load"):
+                         "__tc_rt_device_policy", "tc_rt_write_int"):
             if required not in defined:
                 failures.append(
                     f"{CASE_ID}: ARM32 image lacks symbol {required}")

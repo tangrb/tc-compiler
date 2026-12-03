@@ -342,7 +342,7 @@ static size_t format_u64(uint64_t value, char *out) {
     return n;
 }
 
-int tc_format_scalar(unsigned W, const TcType *type, uint64_t bits, char *out,
+int tc_format_int(unsigned W, const TcType *type, uint64_t bits, char *out,
                      size_t cap) {
     if (type == NULL || out == NULL || cap == 0) {
         return 0;
@@ -355,12 +355,6 @@ int tc_format_scalar(unsigned W, const TcType *type, uint64_t bits, char *out,
         }
         tc_rt_memcpy(out, text, len + 1u);
         return 1;
-    }
-    if (type->tag == TC_TY_F32) {
-        return tc_format_float(32u, bits, out, cap);
-    }
-    if (type->tag == TC_TY_F64) {
-        return tc_format_float(64u, bits, out, cap);
     }
     if (tc_type_is_integer(type)) {
         unsigned width = tc_sem_type_width(type, W);
@@ -389,4 +383,15 @@ int tc_format_scalar(unsigned W, const TcType *type, uint64_t bits, char *out,
         return 1;
     }
     return 0;
+}
+
+int tc_format_scalar(unsigned W, const TcType *type, uint64_t bits, char *out,
+                      size_t cap) {
+    if (type != NULL && type->tag == TC_TY_F32) {
+        return tc_format_float(32u, bits, out, cap);
+    }
+    if (type != NULL && type->tag == TC_TY_F64) {
+        return tc_format_float(64u, bits, out, cap);
+    }
+    return tc_format_int(W, type, bits, out, cap);
 }

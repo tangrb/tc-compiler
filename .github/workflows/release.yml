@@ -111,6 +111,9 @@ jobs:
       - name: Run full release test suite
         run: python3 tests/run.py --preset release --build-dir build --no-build
 
+      - name: Run adversarial and diff gate
+        run: python3 tests/closeout.py --build-dir build --gates-only
+
       - name: Run release audit
         env:
           GH_TOKEN: ${{ github.token }}
