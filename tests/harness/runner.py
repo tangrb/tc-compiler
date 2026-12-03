@@ -45,7 +45,11 @@ PROCESS_POLL_S = 0.05
 CLEANUP_POLL_S = 0.02
 MAX_POLL_MS = 2_147_483_647
 MAX_JOIN_S = 1.0
+CLEANUP_TIMEOUT_S = 2.0
+CLEANUP_KILL_GRACE_S = 0.25
 _PARALLEL_ADAPTER = None
+_MACOS_PROC_BINDING = None
+_MACOS_PROC_LOCK = threading.Lock()
 _ProcessInfo = namedtuple("_ProcessInfo", "ppid pgid identity state", defaults=[None])
 _DIRECTORY_FLAGS = (
     os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW |
@@ -309,6 +313,7 @@ def _execute_in_worker(prepared, adapter, timeout):
     exit_read.close()
     deadline = time.monotonic() + timeout
     normal_exit = False
+    result = None
     try:
         try:
             # The child calls setsid() before this acknowledgement.  Descendant
@@ -316,47 +321,57 @@ def _execute_in_worker(prepared, adapter, timeout):
             _read_exact(ready_parent.fileno(), 1, deadline)
             payload = _recv_frame(parent_conn, deadline)
         except TimeoutError:
-            return _failure_decision(
+            result = _failure_decision(
                 f"case timed out after {timeout:g}s", timeout_s=timeout
             )
         except (EOFError, OSError):
-            _terminate(process, tracker)
-            return _failure_decision(_crash_reason(process))
+            result = _failure_decision(_crash_reason(process))
         except Exception as exc:
-            _terminate(process, tracker)
-            return _failure_decision(f"worker returned a malformed frame: {exc}")
-
-        try:
-            tracker.remember()
+            result = _failure_decision(f"worker returned a malformed frame: {exc}")
+        else:
             try:
-                os.write(exit_write.fileno(), b"X")
-            except OSError:
-                pass
-            finally:
-                exit_write.close()
-            while process.is_alive():
-                process.join(min(_remaining(deadline), MAX_JOIN_S))
-        except TimeoutError:
-            return _failure_decision(
-                f"case timed out after {timeout:g}s", timeout_s=timeout
-            )
-        tracker.mark_reaped()
-        if process.exitcode != 0:
-            reason = _exit_reason(process)
-            return _failure_decision(f"{reason} after sending a decision record")
-        normal_exit = True
-        return payload
+                tracker.remember()
+                try:
+                    os.write(exit_write.fileno(), b"X")
+                except OSError:
+                    pass
+                finally:
+                    exit_write.close()
+                while process.is_alive():
+                    process.join(min(_remaining(deadline), MAX_JOIN_S))
+            except TimeoutError:
+                result = _failure_decision(
+                    f"case timed out after {timeout:g}s", timeout_s=timeout
+                )
+            else:
+                tracker.mark_reaped()
+                if process.exitcode != 0:
+                    reason = _exit_reason(process)
+                    result = _failure_decision(
+                        f"{reason} after sending a decision record"
+                    )
+                else:
+                    normal_exit = True
+                    result = payload
     finally:
         parent_conn.close()
         ready_parent.close()
         exit_write.close()
-        _terminate(process, tracker, normal=normal_exit)
-        if tracker is not None:
-            tracker.stop()
+        cleanup_error = _terminate(process, tracker, normal=normal_exit)
+    return _with_cleanup_result(result, cleanup_error)
 
 
 def _failure_decision(reason, **details):
     return {"decision": {"status": "fail", "details": {"reason": reason, **details}}}
+
+
+def _with_cleanup_result(result, cleanup_error):
+    if cleanup_error is None:
+        return result
+    if result is not None and result.get("decision", {}).get("status") == "fail":
+        result["decision"]["details"]["cleanup_error"] = cleanup_error
+        return result
+    return _failure_decision("worker cleanup failed", cleanup_error=cleanup_error)
 
 
 def _remaining(deadline):
@@ -370,17 +385,22 @@ def _reject_json_constant(value):
     raise ValueError(f"invalid JSON constant {value}")
 
 
-def _recv_frame(connection, deadline):
+def _recv_frame(connection, deadline, *, clock=None, poller_factory=None):
     """Read one bounded UTF-8 JSON frame without running arbitrary reducers."""
     descriptor = connection.fileno()
-    _remaining(deadline)
-    header = _read_exact(descriptor, 4, deadline)
+    clock = clock or time.monotonic
+    options = {"clock": clock, "poller_factory": poller_factory}
+    if deadline - clock() <= 0:
+        raise TimeoutError
+    header = _read_exact(descriptor, 4, deadline, **options)
     length = struct.unpack("!I", header)[0]
     if length <= 0 or length > MAX_FRAME_BYTES:
         raise ValueError(f"invalid worker frame length {length}")
-    _remaining(deadline)
-    data = _read_exact(descriptor, length, deadline)
-    _remaining(deadline)
+    if deadline - clock() <= 0:
+        raise TimeoutError
+    data = _read_exact(descriptor, length, deadline, **options)
+    if deadline - clock() <= 0:
+        raise TimeoutError
     payload = json.loads(
         data.decode("utf-8"), parse_constant=_reject_json_constant
     )
@@ -404,12 +424,15 @@ def _send_frame(connection, payload):
         frame = frame[written:]
 
 
-def _read_exact(descriptor, length, deadline):
-    chunks = bytearray()
-    poller = select.poll()
+def _read_exact(descriptor, length, deadline, *, clock=None, poller_factory=None):
+    clock = clock or time.monotonic
+    poller = (poller_factory or select.poll)()
     poller.register(descriptor, select.POLLIN)
+    chunks = bytearray()
     while len(chunks) < length:
-        remaining = _remaining(deadline)
+        remaining = deadline - clock()
+        if remaining <= 0:
+            raise TimeoutError
         # poll(2) accepts a C int milliseconds count.  Recheck the deadline
         # after each bounded wait so large finite case timeouts remain valid.
         if remaining >= MAX_POLL_MS / 1000:
@@ -422,7 +445,8 @@ def _read_exact(descriptor, length, deadline):
         if not chunk:
             raise EOFError
         chunks.extend(chunk)
-    _remaining(deadline)
+    if deadline - clock() <= 0:
+        raise TimeoutError
     return bytes(chunks)
 
 
@@ -499,8 +523,17 @@ def _process_table_linux():
     return table
 
 
-def _process_table_macos():
-    """Read process relationships through libproc without spawning ps."""
+def _macos_proc_binding():
+    """Load and configure libproc once per harness process."""
+    global _MACOS_PROC_BINDING
+    if _MACOS_PROC_BINDING is None:
+        with _MACOS_PROC_LOCK:
+            if _MACOS_PROC_BINDING is None:
+                _MACOS_PROC_BINDING = _load_macos_proc_binding()
+    return _MACOS_PROC_BINDING
+
+
+def _load_macos_proc_binding():
     import ctypes
     import ctypes.util
 
@@ -544,7 +577,15 @@ def _process_table_macos():
         ctypes.c_void_p, ctypes.c_int,
     ]
     libproc.proc_pidinfo.restype = ctypes.c_int
+    return libproc, ProcBsdInfo, ctypes.sizeof(ProcBsdInfo), ctypes
 
+
+def _process_table_macos():
+    """Read process relationships through cached libproc bindings."""
+    binding = _macos_proc_binding()
+    if binding is None:
+        return {}
+    libproc, ProcBsdInfo, size, ctypes = binding
     capacity = 4096
     while True:
         buffer = (ctypes.c_uint32 * capacity)()
@@ -558,7 +599,6 @@ def _process_table_macos():
             return {}
 
     table = {}
-    size = ctypes.sizeof(ProcBsdInfo)
     for pid in buffer[:count]:
         info = ProcBsdInfo()
         if libproc.proc_pidinfo(pid, 3, 0, ctypes.byref(info), size) != size:
@@ -649,9 +689,10 @@ class _ProcessTracker:
         with self._lock:
             self._root_reaped = True
 
-    def stop(self):
+    def stop(self, timeout=None):
         self._stop.set()
-        self._thread.join()
+        self._thread.join(timeout)
+        return not self._thread.is_alive()
 
 
 def _signal_descendants(tracker, sig):
@@ -666,9 +707,10 @@ def _signal_descendants(tracker, sig):
             pass
 
 
-def _wait_for_stop(pids, timeout=TERM_GRACE_S):
+def _wait_for_stop(pids, timeout=TERM_GRACE_S, deadline=None):
     pending = {pid for pid in pids if pid > 0}
-    deadline = time.monotonic() + timeout
+    if deadline is None:
+        deadline = time.monotonic() + timeout
     while pending:
         table = _process_table()
         for pid in list(pending):
@@ -676,29 +718,38 @@ def _wait_for_stop(pids, timeout=TERM_GRACE_S):
             if (info is None or info.state is None or
                     info.state.startswith(("T", "Z"))):
                 pending.discard(pid)
-        if not pending or time.monotonic() >= deadline:
-            return
-        time.sleep(CLEANUP_POLL_S)
+        remaining = deadline - time.monotonic()
+        if not pending or remaining <= 0:
+            return not pending
+        time.sleep(min(CLEANUP_POLL_S, remaining))
+    return True
 
 
-def _quiesce_process_tree(process, tracker):
+def _quiesce_process_tree(process, tracker, deadline=None):
     """Freeze the worker and known descendants before the final snapshot."""
+    if deadline is None:
+        deadline = time.monotonic() + CLEANUP_TIMEOUT_S
     if process.is_alive():
         try:
             os.kill(process.pid, signal.SIGSTOP)
         except ProcessLookupError:
             pass
-        _wait_for_stop([process.pid])
+        if not _wait_for_stop([process.pid], deadline=deadline):
+            return False
     tracker.remember()
     # A descendant may have forked before its stop was delivered.  Stop any
     # newly discovered children and resample until the tree is quiescent.
     for _ in range(3):
+        if time.monotonic() >= deadline:
+            return False
         known = set(tracker.identities())
         _signal_descendants(tracker, signal.SIGSTOP)
-        _wait_for_stop(known)
+        if not _wait_for_stop(known, deadline=deadline):
+            return False
         tracker.remember()
         if set(tracker.identities()) == known:
             break
+    return time.monotonic() < deadline
 
 
 def _has_live_descendants(tracker):
@@ -713,29 +764,53 @@ def _has_live_descendants(tracker):
     return False
 
 
-def _terminate(process, tracker=None, normal=False):
-    owns_tracker = tracker is None
+def _terminate(process, tracker=None, normal=False, timeout=CLEANUP_TIMEOUT_S):
+    """Stop and reap the worker tree within an independent cleanup budget."""
     if tracker is None:
         tracker = _ProcessTracker(process.pid)
+    started = time.monotonic()
+    deadline = started + max(0.0, timeout)
+    quiesce_deadline = deadline - min(CLEANUP_KILL_GRACE_S, max(0.0, timeout))
+    error = None
     try:
-        if normal and process.exitcode == 0:
+        clean_normal_exit = normal and process.exitcode == 0
+        if clean_normal_exit:
             # Resample known live descendants before stopping the watcher, so a
             # grandchild forked after the worker sent its result is discovered.
             tracker.remember()
-            tracker.stop()
-            if not _has_live_descendants(tracker):
-                return
-        _quiesce_process_tree(process, tracker)
-        _signal_descendants(tracker, signal.SIGKILL)
-        if process.is_alive():
-            process.kill()
-        process.join()
-        tracker.mark_reaped()
-        tracker.remember()
-        _signal_descendants(tracker, signal.SIGKILL)
+            clean_normal_exit = not _has_live_descendants(tracker)
+        if not clean_normal_exit:
+            if not _quiesce_process_tree(process, tracker, quiesce_deadline):
+                error = "cleanup deadline exceeded while quiescing the process tree"
+            _signal_descendants(tracker, signal.SIGKILL)
+            if process.is_alive():
+                process.kill()
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+            remaining = max(0.0, deadline - time.monotonic())
+            process.join(min(remaining, MAX_JOIN_S))
+            if process.is_alive():
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+                process.join(min(0.1, max(0.0, deadline - time.monotonic())))
+            if process.is_alive():
+                error = error or "worker did not exit within the cleanup budget"
+            else:
+                tracker.mark_reaped()
+            tracker.remember()
+            _signal_descendants(tracker, signal.SIGKILL)
+            known = set(tracker.identities())
+            if not _wait_for_stop(known, deadline=deadline):
+                error = error or "worker descendants did not stop within the cleanup budget"
     finally:
-        if owns_tracker:
-            tracker.stop()
+        remaining = max(0.0, deadline - time.monotonic())
+        if not tracker.stop(remaining) and error is None:
+            error = "process tracker did not stop within the cleanup budget"
+    return error
 
 
 def _exit_reason(process):

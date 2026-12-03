@@ -98,15 +98,18 @@ records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 115
-registered CTests (57 fast); closeout runs 2 automation gates and 51 static checks; G0–G11 PASS. Compiler and
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 117
+registered CTests (58 fast); closeout runs 2 automation gates and 51 static checks; G0–G11 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
 
-The test harness reads process relationships through Linux procfs or macOS libproc,
-with a `ps` fallback, and supports bounded `--jobs` case workers. Determinism,
-size/layout, S9/S10 and ABI-fuzz scripts expose ordered `--jobs` parallelism.
+The test harness reads process relationships through Linux procfs or cached macOS
+libproc bindings, with a `ps` fallback, and supports bounded `--jobs` case workers.
+Case and cleanup deadlines are independent; process/watcher joins are bounded and
+cleanup failure fails closed. Determinism, size/layout, S9/S10 and ABI-fuzz scripts
+expose ordered `--jobs` parallelism; `harness.selftest_stress` and
+`adversarial.harness_timeout` cover high-load timing and process identity.
 Mutation audits reuse private build trees and force targeted object/binary rebuilds,
 then verify that the mutant artifact changed. `TC_TEST_METRICS=1` enables optional
 observational timing/subprocess counters for size/layout tools; time and RSS remain
@@ -116,8 +119,9 @@ The 0.0.48 runtime modularization design is frozen. M0 baseline collection,
 fixed-fixture validation and arena prototype measurements pass. M1 enables
 4 KiB ELF alignment, section GC and explicit link roots, with B1 captured.
 M2 runtime modules, type-specific helpers, named sections and function/descriptor
-GC also pass. The `D+1` frame table and dual arena remain pending until M3;
-M4–M5 and G12 are pending; see the
+GC also pass. M3 adds profile-specific `D+1` frames, 64/384 KiB dual arenas,
+16 KiB tokens, bounded replay and geometric decimal-buffer growth; M4–M5 and
+G12 are pending; see the
 [development test plan](../docs/TC开发计划-0.0.48.md) and
 [runtime modularization design](../docs/TC运行时模块化设计-0.0.48.md).
 `tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and
@@ -126,8 +130,9 @@ host-only dual-allocator prototype under `.tmp/`.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure
-closure, M1/M2 link-layout/module failure closure and 35 layout mutants, negative release-workflow
-mutations, and source mutation tests for diagnostic ordering, signed overflow,
+closure, M1–M3 link-layout/module/runtime-buffer failure closure and 39 layout mutants,
+harness deadline/cleanup/process-identity checks, negative release-workflow mutations,
+and source mutation tests for diagnostic ordering, signed overflow,
 the AArch64 composite threshold, output identity and release auditing. The
 release workflow requires SHA-pinned actions, read-only default permissions,
 no `pull_request_target` or fail-open steps, commit-bound evidence queries and

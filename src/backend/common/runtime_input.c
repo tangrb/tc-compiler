@@ -2,7 +2,7 @@
 #include "backend/common/runtime_internal.h"
 #include "runtime/rt_memory.h"
 
-static __attribute__((section(".bss.tc_input_state"))) TcInput tc_input_state;
+static __attribute__((section(".bss.tc_rt_input_state"))) TcInput tc_input_state;
 static __attribute__((section(".bss.tc_input_ready"))) int tc_input_ready;
 
 static int platform_input_read(void *ctx, uint8_t *buffer, size_t capacity,
@@ -24,8 +24,14 @@ static const TcIoSrc tc_platform_source = { platform_input_read, NULL };
 
 TcInput *tc_rt_input_state(void) {
     if (!tc_input_ready) {
-        tc_input_init(&tc_input_state, &tc_platform_source,
-                      tc_allocator_libc());
+        TcRtStatus status = tc_input_init_with_allocator(
+            &tc_input_state, &tc_platform_source, tc_rt_allocator_int());
+        if (status != TC_RT_OK) {
+            if (status == TC_RT_INVALID_ARGUMENT) {
+                tc_rt_internal_error("invalid integer input allocator");
+            }
+            return NULL;
+        }
         tc_input_ready = 1;
     }
     return tc_input_state.token != NULL ? &tc_input_state : NULL;

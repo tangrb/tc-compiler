@@ -32,4 +32,11 @@ int tc_decimal_to_float(const char *digits, size_t ndigits, int exp10,
                         int negative, unsigned bit_width, uint64_t *out_bits,
                         TcFloatRange *out_range);
 
+TcRtStatus tc_decimal_to_float_with_allocator(const char *digits, size_t ndigits,
+                                               int exp10, int negative,
+                                               unsigned bit_width,
+                                               const TcAllocator *alloc,
+                                               uint64_t *out_bits,
+                                               TcFloatRange *out_range);
+
 #endif /* TC_FRONTEND_NUM_H */

@@ -19,6 +19,7 @@ English: [README.en.md](README.en.md)。
 | [M0 基线记录](gates/TC-M0基线记录-0.0.48.md) | 四 profile B0、固定 fixture 与双 arena 原型的当前证据 |
 | [M1 链接布局记录](gates/TC-M1链接布局记录-0.0.48.md) | 四 profile B1、4 KiB/GC/根集合与 M1 对抗证据 |
 | [M2 运行时模块记录](gates/TC-M2运行时模块记录-0.0.48.md) | 模块、helper、section、函数/描述符 GC 与 M2 对抗证据 |
+| [M3 运行时缓冲记录](gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` 帧表、双 arena、有界输入/十进制缓冲与 M3 对抗证据 |
 | [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |
 | [ABI 规则矩阵](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 参考版本、双向 C/TC 互操作、规则覆盖与明确范围限制 |
 | [实现模块边界](../src/README.md) | 源码目录、模块所有权与目标无关/目标相关边界 |
@@ -39,10 +40,12 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
 - CMake 配置生成构建树工具链清单，CTest 与直接脚本共用 `tests/toolchain.py`；手工命令使用
   `tests/run.py --exec`；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
-  验证与 arena 原型测量已通过；M1 的 4 KiB/GC/根集合与 B1、M2 的运行时模块/函数 section 与 helper 隔离已通过，M3–M5/G12 未开始。
+  验证与 arena 原型测量已通过；M1 的 4 KiB/GC/根集合与 B1、M2 的运行时模块/函数 section 与 helper 隔离、
+  M3 的 `D+1` 帧表、双 arena 与有界输入/十进制缓冲已通过，M4–M5/G12 未开始。
 - 每次实现默认评估并补齐对抗覆盖、运行全套对抗测试并执行 `review-tc-code` 自审；CI/ASan/Release 与 PR 模板暴露同一门禁。
-- 测试基建支持有界 `--jobs`、Linux procfs/macOS libproc 进程快照、mutation 增量构建与
-  `TC_TEST_METRICS=1` 观测性计数；入口与约束见 [tests/README.md](../tests/README.md)。
+- 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 增量构建与
+  `TC_TEST_METRICS=1` 观测性计数；harness case/清理 deadline 分离，并提供并发压力与
+  deadline/清理/进程身份对抗入口，见 [tests/README.md](../tests/README.md)。
 - 宿主实现使用严格 C11 与 POSIX 2008；实现约定见
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
 - 0.0.48–0.0.56 开发顺序见 [TC 开发目标规划](TC开发目标规划-0.0.48-0.0.56.md)；

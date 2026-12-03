@@ -296,8 +296,16 @@ set_tests_properties(
 
 add_test(NAME harness.selftest
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/harness/selftest.py)
+add_test(NAME harness.selftest_stress
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/harness/selftest_stress.py
+                 --repeat 4 --jobs 4)
+add_test(NAME adversarial.harness_timeout
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/harness_timeout_adversary.py)
 add_test(NAME trace.harness_codes
          COMMAND ${Python3_EXECUTABLE} ${TC_TRACE_DIR}/check_harness_codes.py)
+set_tests_properties(harness.selftest_stress PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
 set_tests_properties(harness.selftest trace.harness_codes conformance.s1_cases
                      conformance.s2s3_cases conformance.s4_cases
                      conformance.s5_cases conformance.s6_cases
@@ -794,7 +802,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|mutation)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation)$")
         list(APPEND tc_labels toolchain)
     else()
         list(APPEND tc_labels unit)
@@ -824,6 +832,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
        tc_test_name STREQUAL "adversarial.runtime_layout" OR
+       tc_test_name STREQUAL "harness.selftest_stress" OR
        tc_test_name STREQUAL "toolchain.arena_prototype" OR
        tc_test_name MATCHES "^gdb_(journal|rsp)\\.unit$" OR
        tc_test_name MATCHES "^vm\\.gdb\\.(protocol|semantics)$")

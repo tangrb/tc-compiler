@@ -12,6 +12,10 @@ VM, tool or generator behaviour.
 # Harness self-test
 python3 tests/harness/selftest.py
 
+# Concurrent timing/cleanup stress and fail-closed adversary
+python3 tests/harness/selftest_stress.py --repeat 4 --jobs 4
+python3 tests/adversarial/harness_timeout_adversary.py
+
 # Full conformance gate with the CMake-configured adapter
 ctest --test-dir .tmp/build -R '^harness\.conformance$' --output-on-failure
 
@@ -32,8 +36,9 @@ compiler itself; the caller supplies an adapter.
 | `diag_codes.py` | Frozen 80-code table (65 `TC_CE_*` + 15 `TC_RE_*`) |
 | `case_schema.py` | Strict metadata validation, kind inference, hex parsing |
 | `deciders.py` | compile / run / diff / unit / platform / tool / property |
-| `runner.py` | Discovery, fork worker, timeout, environment, CLI |
-| `selftest.py` | 55 named fake scenarios for all 7 deciders, schema, timeout/crash, native process snapshots, normal-exit descendant cleanup, IMPORT-stage, empty-suite and missing-path failure closure |
+| `runner.py` | Discovery, fork worker, case/cleanup deadlines, cached native process snapshots, environment and CLI |
+| `selftest.py` | 58 deterministic and real-process scenarios for all 7 deciders, schema, timeout/crash, bounded cleanup, process identity, IMPORT-stage, empty-suite and missing-path failure closure |
+| `selftest_stress.py` | Concurrent repeated self-tests for process-start and cleanup behavior under load |
 
 ## CLI
 
@@ -79,8 +84,10 @@ inputs.
 `--jobs N` runs independent cases in forked workers. Each case still receives its
 own work directory, hard timeout, environment reset and descendant cleanup; the
 final JSON and console order remain sorted by case id. Process relationships are
-read through Linux procfs or macOS libproc, with a `ps` fallback when a native
-snapshot is unavailable or incomplete.
+read through Linux procfs or cached macOS libproc bindings, with a `ps` fallback
+when a native snapshot is unavailable or incomplete. Case execution and cleanup
+have separate monotonic deadlines; process and watcher joins are bounded, and a
+cleanup failure overrides a passing result or adds context to an existing failure.
 
 Exit status:
 
@@ -386,8 +393,14 @@ failures.
 - Runtime comparisons are byte-level for stdout; no locale, timezone or text
   decoding is involved in expected values.
 - A hard timeout kills the worker.  Default 10 seconds; `timeout_s` in the case
-  overrides the CLI default.  Harness stdout/stderr are captured from the worker
+  overrides the CLI default. Harness stdout/stderr are captured from the worker
   and included in failure details as `captured_stdout` / `captured_stderr`.
+- Cleanup has its own bounded budget. Process-tree quiescence, process joins and
+  watcher joins cannot extend indefinitely; failure to prove cleanup is a harness
+  failure, never a passing case. PID start identities are revalidated before signals.
+- Timing-sensitive logic uses injected clocks/pollers in self-tests. Real-process
+  scenarios synchronize through readiness pipes/files and verify process disappearance,
+  rather than fixed sleeps or wall-clock pass thresholds.
 - Each case gets a fresh temporary directory below `TMPDIR`; CTest fixes this to
   the project-local `.tmp/`.  The directory is removed after the case.
 - The harness itself performs no network access and removes proxy variables by
@@ -413,6 +426,25 @@ Equivalent direct command line:
 ```sh
 python3 tests/harness/selftest.py
 ```
+
+Two additional entries protect the timing and cleanup boundary:
+
+```cmake
+add_test(
+    NAME harness.selftest_stress
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/harness/selftest_stress.py
+            --repeat 4 --jobs 4)
+add_test(
+    NAME adversarial.harness_timeout
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/harness_timeout_adversary.py)
+```
+
+`harness.selftest_stress` is slow and serialized against other CTests while its
+own repeats run concurrently. `adversarial.harness_timeout` is fast and covers
+deadline clamping, cleanup-result precedence, snapshot failure, PID reuse and
+macOS libproc cache concurrency.
 
 The conformance tree is present.  The checked-in adapter template is configured
 by CMake (so each build tree gets its own tool paths); the case runner is a

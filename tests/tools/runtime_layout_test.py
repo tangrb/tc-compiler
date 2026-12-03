@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M2 runtime module/section layout checks: 4 KiB alignment, GC, roots and target flags."""
+"""M3 runtime module/section/BSS layout checks: 4 KiB alignment, GC, roots and target flags."""
 
 from __future__ import annotations
 
@@ -83,6 +83,19 @@ def defined_symbols(elf: Path, nm: str) -> dict[str, int]:
             continue
         symbols[name] = address
     return symbols
+
+
+def defined_symbol_sizes(elf: Path, nm: str) -> dict[str, int]:
+    result = METRICS.run([nm, "--print-size", "--defined-only", str(elf)],
+                         capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        fail(f"llvm-nm size inspection failed: {result.stderr.strip()}")
+    sizes: dict[str, int] = {}
+    for line in result.stdout.splitlines():
+        fields = line.split()
+        if len(fields) >= 4 and fields[-2].lower() in {"b", "d"}:
+            sizes[fields[-1]] = int(fields[1], 16)
+    return sizes
 
 
 def mapped_members(map_path: Path) -> set[str]:
@@ -172,29 +185,31 @@ def check_archive_members(members: dict[str, set[str]], profile: str) -> None:
     rules = {
         "input.o": (
             {"tc_allocator_libc", "tc_sem_mask", "tc_sem_type_width"},
-            {"tc_decimal_to_float", "tc_arena_alloc", "tc_input_read_float",
+            {"tc_decimal_to_float_with_allocator", "tc_arena_alloc", "tc_input_read_float",
              "tc_format_int", "tc_format_float"},
         ),
         "runtime_input.o": (
-            {"tc_allocator_libc", "tc_input_init", "tc_input_read_scalar"},
-            {"tc_decimal_to_float", "tc_arena_alloc", "tc_format_int",
+            {"tc_input_init_with_allocator", "tc_input_read_scalar",
+             "tc_rt_allocator_int"},
+            {"tc_decimal_to_float_with_allocator", "tc_arena_alloc", "tc_format_int",
              "tc_format_float", "tc_rt_read_float32", "tc_rt_read_float64"},
         ),
         "io_read_float.o": (
-            {"tc_decimal_to_float", "tc_input_read_token", "tc_rt_input_state"},
+            {"tc_decimal_to_float_with_allocator", "tc_input_read_token",
+             "tc_rt_input_state", "tc_rt_allocator_float"},
             {"tc_format_int", "tc_format_float", "tc_rt_write_int",
              "tc_rt_write_float32", "tc_sem_float_binop",
              "tc_sem_float32_binop", "tc_sem_cast"},
         ),
         "io_write_int.o": (
             {"tc_format_int", "tc_rt_platform_stdout"},
-            {"tc_input_init", "tc_input_read_scalar", "tc_decimal_to_float",
+            {"tc_input_init_with_allocator", "tc_input_read_scalar", "tc_decimal_to_float_with_allocator",
              "tc_arena_alloc", "tc_format_float", "tc_sem_float_binop",
              "tc_sem_float32_binop"},
         ),
         "io_write_float.o": (
             {"tc_format_float", "tc_rt_platform_stdout"},
-            {"tc_input_init", "tc_input_read_scalar", "tc_decimal_to_float",
+            {"tc_input_init_with_allocator", "tc_input_read_scalar", "tc_decimal_to_float_with_allocator",
              "tc_arena_alloc", "tc_sem_float_binop",
              "tc_sem_float32_binop", "tc_sem_cast"},
         ),
@@ -230,8 +245,8 @@ def check_dependency_closure(case: dict, symbols: dict[str, int],
     if directory in {"min_trap", "min_int", "struct", "call_heavy",
                      "funcaddr", "unused", "checked"}:
         forbidden |= softfloat
-        forbidden |= {"tc_format_int", "tc_format_float", "tc_input_init",
-                      "tc_input_read_token", "tc_decimal_to_float",
+        forbidden |= {"tc_format_int", "tc_format_float", "tc_input_init_with_allocator",
+                      "tc_input_read_token", "tc_decimal_to_float_with_allocator",
                       "tc_arena_alloc", "tc_sem_float_binop",
                       "tc_sem_float32_binop", "tc_rt_read_int",
                       "tc_rt_read_float32", "tc_rt_read_float64",
@@ -239,27 +254,28 @@ def check_dependency_closure(case: dict, symbols: dict[str, int],
                       "tc_rt_write_float64"}
     elif directory == "io_write_int":
         required.add("tc_rt_write_int")
-        forbidden |= {"tc_input_init", "tc_input_read_token",
-                      "tc_decimal_to_float", "tc_arena_alloc",
+        forbidden |= {"tc_input_init_with_allocator", "tc_input_read_token",
+                      "tc_decimal_to_float_with_allocator", "tc_arena_alloc",
                       "tc_format_float", "tc_sem_float_binop",
                       "tc_sem_float32_binop", "tc_rt_read_int"}
     elif directory == "io_read_int":
         required.add("tc_rt_read_int")
         forbidden |= softfloat
-        forbidden |= {"tc_decimal_to_float", "tc_arena_alloc",
+        forbidden |= {"tc_decimal_to_float_with_allocator", "tc_arena_alloc",
                       "tc_format_int", "tc_format_float",
                       "tc_sem_float_binop", "tc_sem_float32_binop",
                       "tc_rt_read_float32", "tc_rt_read_float64"}
     elif directory == "float32":
         required |= {"tc_sem_float32_binop"}
         forbidden |= softfloat
-        forbidden |= {"tc_sem_float_binop", "tc_sem_cast", "tc_input_init",
+        forbidden |= {"tc_sem_float_binop", "tc_sem_cast", "tc_input_init_with_allocator",
                       "tc_format_int", "tc_format_float"}
     elif directory == "float64":
         required |= softfloat
-        forbidden |= {"tc_input_init", "tc_format_int", "tc_format_float"}
+        forbidden |= {"tc_input_init_with_allocator", "tc_format_int", "tc_format_float"}
     elif directory in {"io_read_float32", "io_read_float64"}:
-        required |= {"tc_decimal_to_float", "tc_arena_alloc", "tc_input_init"}
+        required |= {"tc_decimal_to_float_with_allocator", "tc_arena_alloc",
+                     "tc_input_init_with_allocator"}
         forbidden |= {"tc_format_int", "tc_format_float"}
         if directory == "io_read_float32":
             forbidden |= softfloat
@@ -267,8 +283,8 @@ def check_dependency_closure(case: dict, symbols: dict[str, int],
                           "tc_sem_cast"}
     elif directory in {"io_write_float32", "io_write_float64"}:
         required.add("tc_format_float")
-        forbidden |= {"tc_input_init", "tc_input_read_token",
-                      "tc_decimal_to_float", "tc_arena_alloc"}
+        forbidden |= {"tc_input_init_with_allocator", "tc_input_read_token",
+                      "tc_decimal_to_float_with_allocator", "tc_arena_alloc"}
         if directory == "io_write_float32":
             forbidden |= softfloat
             forbidden |= {"tc_sem_float_binop", "tc_sem_float32_binop",
@@ -305,17 +321,40 @@ def check_bss_sections(case: dict, map_text: str, profile: str) -> None:
     readable = case["directory"] in {"io_read_int", "io_read_float32",
                                      "io_read_float64"}
     if readable:
-        required |= {".bss.tc_input_state", ".bss.tc_alloc_arena"}
+        required |= {".bss.tc_rt_input_state", ".bss.tc_alloc_int"}
+        if case["directory"] in {"io_read_float32", "io_read_float64"}:
+            required.add(".bss.tc_alloc_float")
     missing = sorted(section for section in required if section not in map_text)
     if missing:
         fail(f"{profile} {case['id']}: missing named BSS sections: {missing}")
     if not readable:
         forbidden = sorted(section for section in
-                           (".bss.tc_input_state", ".bss.tc_alloc_arena")
+                           (".bss.tc_rt_input_state", ".bss.tc_alloc_int",
+                            ".bss.tc_alloc_float")
                            if section in map_text)
         if forbidden:
             fail(f"{profile} {case['id']}: non-read program pulled input BSS: "
                  f"{forbidden}")
+
+
+def check_bss_sizes(case: dict, sizes: dict[str, int], profile: str) -> None:
+    frames = {"aarch64-linux-user": 513, "aarch64-baremetal": 257,
+              "arm32-baremetal": 33, "riscv32-baremetal": 65}[profile]
+    frame_bytes = 48
+    if sizes.get("tc_frames") != frames * frame_bytes:
+        fail(f"{profile} {case['id']}: frame table is not D+1: "
+             f"{sizes.get('tc_frames')} != {frames * frame_bytes}")
+    directory = case["directory"]
+    expected = {"tc_alloc_int": 65536} if directory == "io_read_int" else {}
+    if directory in {"io_read_float32", "io_read_float64"}:
+        expected = {"tc_alloc_int": 65536, "tc_alloc_float": 393216}
+    for name, size in expected.items():
+        if sizes.get(name) != size:
+            fail(f"{profile} {case['id']}: {name} is {sizes.get(name)}, expected {size}")
+    forbidden = {"tc_alloc_int", "tc_alloc_float"} - set(expected)
+    present = sorted(name for name in forbidden if name in sizes)
+    if present:
+        fail(f"{profile} {case['id']}: unnecessary arena BSS survived: {present}")
 
 
 def check_generated_sections(assembly: str, case: dict, profile: str) -> None:
@@ -338,6 +377,16 @@ def check_generated_sections(assembly: str, case: dict, profile: str) -> None:
 
 def check_runtime_section_sources(source_root: Path) -> None:
     src = source_root / "src"
+    config = (src / "runtime" / "rt_config.h").read_text(encoding="utf-8")
+    for required in ("#define TC_RT_MAX_FRAMES (TC_RT_DEPTH_D + 1u)",
+                     "#define TC_RT_INT_ARENA_SIZE (64u * 1024u)",
+                     "#define TC_RT_FLOAT_ARENA_SIZE (384u * 1024u)",
+                     "#define TC_INPUT_TOKEN_CAP 16385u"):
+        if required not in config:
+            fail(f"{src / 'runtime' / 'rt_config.h'}: missing {required}")
+    num = (src / "frontend" / "num.c").read_text(encoding="utf-8")
+    if "grown *= 2u" not in num:
+        fail(f"{src / 'frontend' / 'num.c'}: big integers lack geometric growth")
     cmake = (src / "CMakeLists.txt").read_text(encoding="utf-8")
     if cmake.count("-ffunction-sections -fdata-sections") < 5:
         fail(f"{src / 'CMakeLists.txt'}: runtime section flags are incomplete")
@@ -430,7 +479,12 @@ def emit_layout(case: dict, profile: str, args: argparse.Namespace,
     map_text = map_path.read_text(encoding="utf-8", errors="replace")
     check_discarded_sections(case, symbols, map_text, profile)
     check_bss_sections(case, map_text, profile)
+    sizes = defined_symbol_sizes(elf, str(args.llvm_nm))
+    check_bss_sizes(case, sizes, profile)
     return {"id": case_id, "profile": profile, "entry": info["entry"],
+            "bss_sizes": {name: sizes[name] for name in
+                          ("tc_frames", "tc_alloc_int", "tc_alloc_float")
+                          if name in sizes},
             "load_alignments": [load["align"] for load in info["load_segments"]],
             "section_addresses": {name: info["sections"][name]["address"]
                                   for name in (".text", ".rodata", ".data", ".bss")},
@@ -602,13 +656,13 @@ def main(argv: list[str] | None = None) -> int:
                 records = list(pool.map(run_task, tasks))
         for record in records:
             if "flat_sha256" in record:
-                print(f"M2 {record['profile']} {record['id']}: flat repeat OK")
+                print(f"M3 {record['profile']} {record['id']}: flat repeat OK")
             elif record["id"] == icf_case["id"]:
-                print(f"M2 {record['profile']} {record['id']}: distinct entries OK")
+                print(f"M3 {record['profile']} {record['id']}: distinct entries OK")
             else:
-                print(f"M2 {record['profile']} {record['id']}: alignment/GC/roots OK")
+                print(f"M3 {record['profile']} {record['id']}: alignment/GC/roots OK")
     output = args.work_dir / "runtime-layout.json"
-    output.write_text(json.dumps({"schema": 1, "kind": "M2", "checks": records},
+    output.write_text(json.dumps({"schema": 1, "kind": "M3", "checks": records},
                                  indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"runtime layout: {len(records)} checks -> {output}")
     return 0

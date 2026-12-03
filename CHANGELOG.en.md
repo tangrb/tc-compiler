@@ -12,7 +12,7 @@
   [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md), and register 15 fixed
   fixtures. M0 four-profile B0, fixture validation and dual-arena prototype measurements
   pass. M1 four-profile 4 KiB alignment, section GC, explicit roots and B1 also pass;
-  M2 runtime module splitting, type-specific helpers, per-function sections and `runtime.unit` also pass; M3–M5/G12 have not started.
+  M2 runtime module splitting, type-specific helpers, per-function sections and `runtime.unit`, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass; M4–M5/G12 have not started.
 
 ### Test infrastructure
 
@@ -35,9 +35,10 @@
 - Unify the test toolchain environment with a configure-time build-tree manifest shared
   by CTest and direct scripts, plus `tests/run.py --exec` and `tests/closeout.py`; this
   removes intermittent failures caused by manually prefixing PATH.
-- Speed up normal-exit harness cleanup by skipping full process-tree quiescing when
-  no live descendants remain, while preserving timeout/crash/descendant cleanup;
-  add slow-host timeout headroom for `determinism.s1`.
+- Separate harness case and cleanup deadlines, bound process/watcher joins and fail
+  closed on cleanup errors. Cache macOS libproc bindings, test timing logic with
+  injected clocks/pollers, and use readiness/identity checks in real-process tests;
+  add concurrent stress and `adversarial.harness_timeout` entries.
 
 ## [0.0.47]
 

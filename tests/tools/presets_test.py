@@ -36,9 +36,11 @@ FIXED_LABELS = {
     "adversarial.release_workflow": {"toolchain", "fast"},
     "adversarial.runtime_size": {"toolchain", "fast"},
     "adversarial.mutation": {"toolchain", "slow"},
+    "adversarial.harness_timeout": {"toolchain", "fast"},
+    "harness.selftest_stress": {"conformance", "slow"},
 }
-TOTAL_CTESTS = 115
-FAST_CTESTS = 57
+TOTAL_CTESTS = 117
+FAST_CTESTS = 58
 CHECKS = 0
 FAILS = 0
 
@@ -236,7 +238,13 @@ def main() -> int:
     default_sources = []
     forbidden_sources = []
     non_format_attributes = []
-    section_attribute_sources = {"src/backend/common/runtime_input.c"}
+    section_attribute_sources = {
+        "src/backend/common/runtime_input.c",
+        "src/backend/common/runtime_core.c",
+        "src/backend/common/runtime_memory.c",
+        "src/backend/common/rt_alloc_int.c",
+        "src/backend/common/rt_alloc_float.c",
+    }
     missing_xopen_sources = []
     macro_pattern = re.compile(r"^\s*#\s*define\s+(_GNU_SOURCE|_DEFAULT_SOURCE)\b",
                                re.MULTILINE)

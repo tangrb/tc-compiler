@@ -18,7 +18,8 @@ typedef struct {
     uint64_t shadow_size;
 } TcRtFrame;
 
-static TcRtFrame tc_frames[TC_RT_MAX_FRAMES];
+static __attribute__((section(".bss.tc_frames")))
+    TcRtFrame tc_frames[TC_RT_MAX_FRAMES];
 static uint64_t tc_frame_count = 0;
 
 static int checked_build(void) {

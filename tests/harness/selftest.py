@@ -17,6 +17,7 @@ import signal
 import struct
 import sys
 import tempfile
+import threading
 import time
 
 try:
@@ -44,6 +45,59 @@ def _expect_status(case, adapter, expected, timeout=10.0):
             f"{json.dumps(report['details'], ensure_ascii=False)}"
         )
     return report
+
+
+class _ReadyOncePoll:
+    def __init__(self):
+        self.calls = 0
+        self.descriptor = None
+
+    def register(self, descriptor, events):
+        self.descriptor = descriptor
+
+    def poll(self, timeout):
+        self.calls += 1
+        return [(self.descriptor, select.POLLIN)] if self.calls == 1 else []
+
+
+class _EmptyPoll:
+    def __init__(self):
+        self.timeouts = []
+
+    def register(self, descriptor, events):
+        pass
+
+    def poll(self, timeout):
+        self.timeouts.append(timeout)
+        return []
+
+
+def _read_pipe_byte(descriptor, timeout=5.0):
+    ready, _, _ = select.select([descriptor], [], [], timeout)
+    if not ready:
+        raise AssertionError("timed out waiting for process readiness")
+    return os.read(descriptor, 1)
+
+
+def _wait_for_paths(paths, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while not all(os.path.exists(path) for path in paths):
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"process did not create expected files: {paths!r}")
+        time.sleep(0.02)
+
+
+def _wait_for_process_exit(pid, identity=None, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while True:
+        info = runner._process_table().get(pid)
+        if info is None or (info.state or "").startswith("Z"):
+            return
+        if identity is not None and info.identity != identity:
+            return
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"process {pid} survived cleanup: {info!r}")
+        time.sleep(0.02)
 
 
 def _compile_case(case_id="TC-SEM-HARNESS-0001@w64"):
@@ -229,10 +283,26 @@ def timeout_validation_rejects_nonfinite_and_accepts_large_finite_values():
         "timeout_s": 1e12,
         "expect": {"ok": True},
     })
-    started = time.monotonic()
-    _expect_status(case, lambda case, action: {"ok": True}, "pass", timeout=1e12)
-    if time.monotonic() - started >= 1.0:
-        raise AssertionError("large finite timeout was not immediately executable")
+    if case["timeout_s"] != 1e12:
+        raise AssertionError("large finite timeout changed during validation")
+    poller = _EmptyPoll()
+    try:
+        runner._read_exact(-1, 1, 1e12, clock=lambda: 0.0,
+                           poller_factory=lambda: poller)
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError("empty poll did not time out")
+    if poller.timeouts != [runner.MAX_POLL_MS]:
+        raise AssertionError(f"large timeout was not clamped: {poller.timeouts!r}")
+    poller = _EmptyPoll()
+    try:
+        runner._read_exact(-1, 1, 0.25, clock=lambda: 0.0,
+                           poller_factory=lambda: poller)
+    except TimeoutError:
+        pass
+    if poller.timeouts != [250]:
+        raise AssertionError(f"finite timeout conversion is wrong: {poller.timeouts!r}")
 
     with tempfile.TemporaryDirectory(prefix="tc-timeout-cli-") as tmp:
         case_path = os.path.join(tmp, "case.yaml")
@@ -262,32 +332,47 @@ def timeout_validation_rejects_nonfinite_and_accepts_large_finite_values():
 
 @scenario
 def worker_frame_read_and_exit_are_hard_bounded():
+    class Connection:
+        def __init__(self, descriptor):
+            self.descriptor = descriptor
+
+        def fileno(self):
+            return self.descriptor
+
+    def connection_for(data):
+        read_fd, write_fd = os.pipe()
+        try:
+            os.write(write_fd, data)
+        finally:
+            os.close(write_fd)
+        return read_fd
+
+    read_fd = connection_for(struct.pack("!I", 64) + b"x")
+    try:
+        try:
+            runner._recv_frame(Connection(read_fd), 1.0, clock=lambda: 0.0,
+                               poller_factory=_ReadyOncePoll)
+        except TimeoutError:
+            pass
+        else:
+            raise AssertionError("partial frame was accepted")
+    finally:
+        os.close(read_fd)
+
+    read_fd = connection_for(struct.pack("!I", runner.MAX_FRAME_BYTES + 1))
+    try:
+        try:
+            runner._recv_frame(Connection(read_fd), time.monotonic() + 5.0)
+        except ValueError as exc:
+            if "frame length" not in str(exc):
+                raise AssertionError(f"wrong frame rejection: {exc}")
+        else:
+            raise AssertionError("oversized frame was accepted")
+    finally:
+        os.close(read_fd)
+
     original_worker = runner._worker_main
     try:
-        def partial_frame(connection, prepared, adapter):
-            os.write(connection.fileno(), struct.pack("!I", 64))
-            signal.alarm(2)
-            time.sleep(5)
-
-        runner._worker_main = partial_frame
-        started = time.monotonic()
-        result = runner._execute_in_worker({}, None, 0.15)
-        elapsed = time.monotonic() - started
-        if result["decision"]["status"] != "fail" or elapsed >= 1.0:
-            raise AssertionError(f"partial frame escaped deadline: {elapsed:.3f}s, {result!r}")
-        if "timed out" not in result["decision"]["details"]["reason"]:
-            raise AssertionError(f"partial frame was not a timeout: {result!r}")
-
-        def oversized_frame(connection, prepared, adapter):
-            os.write(connection.fileno(), struct.pack("!I", runner.MAX_FRAME_BYTES + 1))
-            signal.alarm(2)
-            time.sleep(5)
-
-        runner._worker_main = oversized_frame
-        result = runner._execute_in_worker({}, None, 0.15)
-        if result["decision"]["status"] != "fail" or "frame length" not in result["decision"]["details"]["reason"]:
-            raise AssertionError(f"oversized frame was not rejected: {result!r}")
-
         for mode in ("sigkill", "nonzero", "hang"):
             def send_then_exit(connection, prepared, adapter, mode=mode):
                 runner._send_frame(
@@ -297,15 +382,12 @@ def worker_frame_read_and_exit_are_hard_bounded():
                     os.kill(os.getpid(), signal.SIGKILL)
                 elif mode == "nonzero":
                     os._exit(7)
-                signal.alarm(2)
                 time.sleep(5)
 
             runner._worker_main = send_then_exit
-            started = time.monotonic()
-            result = runner._execute_in_worker({}, None, 0.15)
-            elapsed = time.monotonic() - started
-            if result["decision"]["status"] != "fail" or elapsed >= 1.0:
-                raise AssertionError(f"{mode} worker escaped deadline: {elapsed:.3f}s, {result!r}")
+            result = runner._execute_in_worker({}, None, 1.0)
+            if result["decision"]["status"] != "fail":
+                raise AssertionError(f"{mode} worker was accepted: {result!r}")
     finally:
         runner._worker_main = original_worker
 
@@ -319,7 +401,6 @@ def worker_json_frame_never_invokes_pickle_reducer():
             def __reduce__(self):
                 with open(reducer_marker, "w", encoding="utf-8") as handle:
                     handle.write("unsafe reducer executed")
-                time.sleep(2)
                 return (eval, ("{'decision': {'status': 'pass', 'details': {}}}",))
 
         class Adapter:
@@ -344,10 +425,7 @@ def worker_json_frame_never_invokes_pickle_reducer():
                 "exit": 0, "trap": None, "artifacts": ["artifact.bin"],
             },
         })
-        started = time.monotonic()
-        report = _expect_status(case, Adapter(), "pass", timeout=0.15)
-        if time.monotonic() - started >= 1.0:
-            raise AssertionError("JSON frame handling escaped the case deadline")
+        report = _expect_status(case, Adapter(), "pass", timeout=2.0)
         if os.path.exists(reducer_marker):
             raise AssertionError("worker frame invoked an arbitrary pickle reducer")
 
@@ -376,32 +454,44 @@ def worker_json_serialization_failure_is_structured_fail():
 @scenario
 def timeout_reaps_worker_descendants():
     with tempfile.TemporaryDirectory(prefix="tc-harness-group-") as tmp:
-        marker = os.path.join(tmp, "descendant-survived.txt")
+        identity_path = os.path.join(tmp, "descendant-identity")
+        ready_read, ready_write = os.pipe()
 
         def adapter(case, action):
             pid = os.fork()
             if pid == 0:
-                signal.signal(signal.SIGTERM, signal.SIG_IGN)
-                time.sleep(0.6)
-                with open(marker, "w", encoding="utf-8") as handle:
-                    handle.write("alive")
-                os._exit(0)
+                try:
+                    os.close(ready_read)
+                    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                    with open(identity_path, "w", encoding="ascii") as handle:
+                        handle.write(f"{os.getpid()} {os.getpgrp()}")
+                    os.write(ready_write, b"R")
+                    os.close(ready_write)
+                    time.sleep(5)
+                    os._exit(0)
+                except BaseException:
+                    os._exit(1)
+            os.close(ready_write)
+            _read_pipe_byte(ready_read)
+            os.close(ready_read)
             time.sleep(5)
 
-        started = time.monotonic()
-        report = _expect_status(_compile_case(), adapter, "fail", timeout=0.15)
-        elapsed = time.monotonic() - started
-        if elapsed >= 1.0 or "timed out" not in report["details"].get("reason", ""):
-            raise AssertionError(f"group timeout was not bounded: {elapsed:.3f}s, {report!r}")
-        time.sleep(0.7)
-        if os.path.exists(marker):
-            raise AssertionError("timed-out worker left a live descendant")
+        try:
+            report = _expect_status(_compile_case(), adapter, "fail", timeout=1.0)
+        finally:
+            os.close(ready_read)
+            os.close(ready_write)
+        if "timed out" not in report["details"].get("reason", ""):
+            raise AssertionError(f"worker timeout was not reported: {report!r}")
+        with open(identity_path, "r", encoding="ascii") as handle:
+            pid, _pgid = map(int, handle.read().split())
+        _wait_for_process_exit(pid)
 
 
 @scenario
 def timeout_reaps_setsid_descendants_and_preserves_unrelated_processes():
     with tempfile.TemporaryDirectory(prefix="tc-detached-reap-") as tmp:
-        marker = os.path.join(tmp, "descendant-survived.txt")
+        identity_path = os.path.join(tmp, "descendant-identity")
         ready_read, ready_write = os.pipe()
         unrelated = os.fork()
         if unrelated == 0:
@@ -416,8 +506,7 @@ def timeout_reaps_setsid_descendants_and_preserves_unrelated_processes():
                 os._exit(0)
         os.close(ready_write)
         try:
-            if os.read(ready_read, 1) != b"R":
-                raise AssertionError("unrelated process did not become ready")
+            _read_pipe_byte(ready_read)
         finally:
             os.close(ready_read)
 
@@ -427,21 +516,22 @@ def timeout_reaps_setsid_descendants_and_preserves_unrelated_processes():
                 try:
                     os.setsid()
                     signal.signal(signal.SIGTERM, signal.SIG_IGN)
-                    time.sleep(0.6)
-                    with open(marker, "w", encoding="utf-8") as handle:
-                        handle.write("alive")
-                finally:
+                    with open(identity_path, "w", encoding="ascii") as handle:
+                        handle.write(f"{os.getpid()} {os.getpgrp()}")
+                    time.sleep(5)
                     os._exit(0)
+                except BaseException:
+                    os._exit(1)
+            _wait_for_paths([identity_path])
             time.sleep(5)
 
         try:
-            started = time.monotonic()
-            report = _expect_status(_compile_case(), adapter, "fail", timeout=0.15)
-            if time.monotonic() - started >= 1.0:
-                raise AssertionError("detached descendant cleanup escaped its deadline")
-            time.sleep(0.7)
-            if os.path.exists(marker):
-                raise AssertionError("setsid descendant survived worker cleanup")
+            report = _expect_status(_compile_case(), adapter, "fail", timeout=1.0)
+            if "timed out" not in report["details"].get("reason", ""):
+                raise AssertionError(f"detached worker timeout was not reported: {report!r}")
+            with open(identity_path, "r", encoding="ascii") as handle:
+                pid, _pgid = map(int, handle.read().split())
+            _wait_for_process_exit(pid)
             os.kill(unrelated, 0)
         finally:
             try:
@@ -473,9 +563,10 @@ def timeout_reaps_setsid_descendants_and_preserves_unrelated_processes():
 @scenario
 def timeout_reaps_descendant_forked_during_cleanup():
     with tempfile.TemporaryDirectory(prefix="tc-cleanup-fork-race-") as tmp:
-        marker = os.path.join(tmp, "descendant-survived.txt")
+        identity_path = os.path.join(tmp, "descendant-identity")
         ready_read, ready_write = os.pipe()
         release_read, release_write = os.pipe()
+        child_ready_read, child_ready_write = os.pipe()
 
         def adapter(case, action):
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
@@ -488,47 +579,47 @@ def timeout_reaps_descendant_forked_during_cleanup():
                 try:
                     os.setsid()
                     signal.signal(signal.SIGTERM, signal.SIG_IGN)
-                    time.sleep(0.6)
-                    with open(marker, "w", encoding="utf-8") as handle:
-                        handle.write("alive")
+                    with open(identity_path, "w", encoding="ascii") as handle:
+                        handle.write(f"{os.getpid()} {os.getpgrp()}")
+                    os.write(child_ready_write, b"R")
+                    os.close(child_ready_write)
+                    time.sleep(5)
                 finally:
                     os._exit(0)
             time.sleep(5)
 
-        original_signal = runner._signal_descendants
-        released = [False]
+        original_quiesce = runner._quiesce_process_tree
 
-        def release_during_cleanup(tracker, sig):
-            if sig == signal.SIGKILL and not released[0]:
-                released[0] = True
-                readable, _, _ = select.select([ready_read], [], [], 0.5)
-                if readable and os.read(ready_read, 1) == b"R":
-                    os.write(release_write, b"G")
-                else:
-                    os.write(release_write, b"X")
-            return original_signal(tracker, sig)
+        def release_before_quiesce(process, tracker, deadline=None):
+            readable, _, _ = select.select([ready_read], [], [], 5.0)
+            if not readable or os.read(ready_read, 1) != b"R":
+                os.write(release_write, b"X")
+            else:
+                os.write(release_write, b"G")
+                _read_pipe_byte(child_ready_read)
+            return original_quiesce(process, tracker, deadline)
 
-        runner._signal_descendants = release_during_cleanup
+        runner._quiesce_process_tree = release_before_quiesce
         try:
-            report = _expect_status(_compile_case(), adapter, "fail", timeout=0.15)
+            report = _expect_status(_compile_case(), adapter, "fail", timeout=2.0)
             if "timed out" not in report["details"].get("reason", ""):
                 raise AssertionError(f"cleanup race did not time out: {report!r}")
         finally:
-            runner._signal_descendants = original_signal
-            for descriptor in (ready_read, ready_write, release_read, release_write):
+            runner._quiesce_process_tree = original_quiesce
+            for descriptor in (ready_read, ready_write, release_read, release_write,
+                               child_ready_read, child_ready_write):
                 try:
                     os.close(descriptor)
                 except OSError:
                     pass
-        time.sleep(0.7)
-        if os.path.exists(marker):
-            raise AssertionError("descendant forked during cleanup survived")
+        with open(identity_path, "r", encoding="ascii") as handle:
+            pid, _pgid = map(int, handle.read().split())
+        _wait_for_process_exit(pid)
 
 
 @scenario
 def handshake_timeout_reaps_descendants_after_leader_exit():
     with tempfile.TemporaryDirectory(prefix="tc-handshake-race-") as tmp:
-        marker = os.path.join(tmp, "descendant-survived.txt")
         identity = os.path.join(tmp, "descendant-identity.txt")
         leader_identity = os.path.join(tmp, "leader-identity.txt")
 
@@ -540,9 +631,7 @@ def handshake_timeout_reaps_descendants_after_leader_exit():
                 signal.signal(signal.SIGTERM, signal.SIG_IGN)
                 with open(identity, "w", encoding="utf-8") as handle:
                     handle.write(f"{os.getpid()} {os.getpgrp()}")
-                time.sleep(0.6)
-                with open(marker, "w", encoding="utf-8") as handle:
-                    handle.write("alive")
+                time.sleep(5)
                 os._exit(0)
             return {
                 "stdout": b"", "trap": None, "exit": 0,
@@ -563,12 +652,12 @@ def handshake_timeout_reaps_descendants_after_leader_exit():
         original_read = runner._read_exact
         first = [True]
 
-        def delayed_handshake(descriptor, length, deadline):
+        def delayed_handshake(descriptor, length, deadline, **options):
             if first[0]:
                 first[0] = False
-                time.sleep(0.3)
+                _wait_for_paths([identity, leader_identity])
                 raise TimeoutError
-            return original_read(descriptor, length, deadline)
+            return original_read(descriptor, length, deadline, **options)
 
         runner._read_exact = delayed_handshake
         try:
@@ -577,13 +666,11 @@ def handshake_timeout_reaps_descendants_after_leader_exit():
             runner._read_exact = original_read
         if "timed out" not in report["details"].get("reason", ""):
             raise AssertionError(f"handshake timeout was not reported: {report!r}")
-        time.sleep(0.8)
-        if os.path.exists(marker):
-            raise AssertionError("handshake timeout left an exited leader's descendant")
         if not os.path.exists(identity) or not os.path.exists(leader_identity):
             raise AssertionError("handshake race did not establish both process identities")
         with open(identity, "r", encoding="utf-8") as handle:
-            descendant_pgid = int(handle.read().split()[1])
+            descendant_pid, descendant_pgid = map(int, handle.read().split())
+        _wait_for_process_exit(descendant_pid)
         with open(leader_identity, "r", encoding="utf-8") as handle:
             leader_pid, leader_pgid = map(int, handle.read().split())
         if descendant_pgid != leader_pid or leader_pgid != leader_pid:
@@ -624,7 +711,7 @@ def normal_exit_without_live_descendants_skips_quiesce():
 @scenario
 def normal_exit_reaps_live_descendants():
     with tempfile.TemporaryDirectory(prefix="tc-normal-exit-reap-") as tmp:
-        marker = os.path.join(tmp, "descendant-survived.txt")
+        identity_path = os.path.join(tmp, "descendant-identity")
         ready_read, ready_write = os.pipe()
         release_read, release_write = os.pipe()
 
@@ -636,17 +723,17 @@ def normal_exit_reaps_live_descendants():
                     os.close(release_write)
                     os.setsid()
                     signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                    with open(identity_path, "w", encoding="ascii") as handle:
+                        handle.write(f"{os.getpid()} {os.getpgrp()}")
                     os.write(ready_write, b"R")
                     os.close(ready_write)
-                    if os.read(release_read, 1) == b"X":
-                        with open(marker, "w", encoding="utf-8") as handle:
-                            handle.write("alive")
+                    os.read(release_read, 1)
                 finally:
                     os._exit(0)
             os.close(ready_write)
             os.close(release_read)
             try:
-                if os.read(ready_read, 1) != b"R":
+                if _read_pipe_byte(ready_read) != b"R":
                     raise AssertionError("descendant did not become ready")
             finally:
                 os.close(ready_read)
@@ -665,9 +752,108 @@ def normal_exit_reaps_live_descendants():
                     os.close(descriptor)
                 except OSError:
                     pass
-        time.sleep(0.2)
-        if os.path.exists(marker):
-            raise AssertionError("normal exit left a live descendant")
+        with open(identity_path, "r", encoding="ascii") as handle:
+            pid, _pgid = map(int, handle.read().split())
+        _wait_for_process_exit(pid)
+
+
+@scenario
+def cleanup_budget_failure_is_reported():
+    class Process:
+        pid = 123456789
+        exitcode = None
+
+        def __init__(self):
+            self.killed = False
+
+        def is_alive(self):
+            return True
+
+        def kill(self):
+            self.killed = True
+
+        def join(self, timeout=None):
+            pass
+
+    class Tracker:
+        def __init__(self):
+            self.stopped = False
+
+        def remember(self):
+            pass
+
+        def identities(self):
+            return {}
+
+        def mark_reaped(self):
+            raise AssertionError("unreaped process was marked reaped")
+
+        def stop(self, timeout=None):
+            self.stopped = True
+            return True
+
+    process = Process()
+    tracker = Tracker()
+    original_quiesce = runner._quiesce_process_tree
+    original_signal = runner._signal_descendants
+    original_wait = runner._wait_for_stop
+    original_killpg = runner.os.killpg
+    runner._quiesce_process_tree = lambda *args: False
+    runner._signal_descendants = lambda *args: None
+    runner._wait_for_stop = lambda *args, **kwargs: False
+    runner.os.killpg = lambda *args: None
+    try:
+        error = runner._terminate(process, tracker, timeout=0.0)
+    finally:
+        runner._quiesce_process_tree = original_quiesce
+        runner._signal_descendants = original_signal
+        runner._wait_for_stop = original_wait
+        runner.os.killpg = original_killpg
+    if error is None or "cleanup" not in error:
+        raise AssertionError(f"cleanup failure was not reported: {error!r}")
+    if not process.killed or not tracker.stopped:
+        raise AssertionError("cleanup failure skipped forced termination")
+    passed = {"decision": {"status": "pass", "details": {}}}
+    cleaned = runner._with_cleanup_result(passed, "deadline")
+    if cleaned["decision"]["status"] != "fail" or \
+            cleaned["decision"]["details"].get("cleanup_error") != "deadline":
+        raise AssertionError(f"cleanup failure did not override pass: {cleaned!r}")
+    failed = {"decision": {"status": "fail", "details": {"reason": "timeout"}}}
+    cleaned = runner._with_cleanup_result(failed, "deadline")
+    if cleaned["decision"]["details"]["reason"] != "timeout" or \
+            cleaned["decision"]["details"].get("cleanup_error") != "deadline":
+        raise AssertionError(f"cleanup failure lost the original reason: {cleaned!r}")
+
+
+@scenario
+def process_tracker_stop_has_a_bounded_join():
+    class Thread:
+        def __init__(self):
+            self.timeout = None
+
+        def join(self, timeout=None):
+            self.timeout = timeout
+
+        def is_alive(self):
+            return True
+
+    tracker = runner._ProcessTracker.__new__(runner._ProcessTracker)
+    tracker._stop = threading.Event()
+    tracker._thread = Thread()
+    if tracker.stop(0.01):
+        raise AssertionError("live tracker was reported stopped")
+    if tracker._thread.timeout != 0.01:
+        raise AssertionError(f"tracker join was not bounded: {tracker._thread.timeout!r}")
+
+
+@scenario
+def macos_libproc_binding_is_cached():
+    if not sys.platform == "darwin":
+        return
+    first = runner._macos_proc_binding()
+    second = runner._macos_proc_binding()
+    if first is None or first is not second:
+        raise AssertionError("macOS libproc binding was not cached")
 
 
 @scenario

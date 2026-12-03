@@ -28,10 +28,10 @@ PASS 证据。
 
 0.0.48 的固定语料已登记在 `fixtures/runtime_size/`，对应
 [开发测试计划](../docs/TC开发计划-0.0.48.md)与
-[运行时模块化设计](../docs/TC运行时模块化设计-0.0.48.md)。M0–M2 已注册
+[运行时模块化设计](../docs/TC运行时模块化设计-0.0.48.md)。M0–M3 已注册
 `toolchain.runtime_size_fixtures`、`toolchain.size_baseline`、`toolchain.runtime_layout` 与
 `toolchain.arena_prototype`，覆盖 fixture/侧车追溯、四 profile B0/B1、独立 ELF/归档解析、
-4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC，以及双 allocator 几何增长原型；M3–M5/G12 未执行。
+4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC；M3 增加 `D+1` 帧表、64/384 KiB 双 arena、16 KiB Token/replay、混合读取与 allocator 状态码断言。M4–M5/G12 未执行。
 
 `determinism.s1` 默认保持完整验证；`--phase=repeated|harness|order` 可单独运行
 重复执行、哈希种子或顺序扰动阶段，`--shard-index`/`--shard-count` 对源与用例
@@ -41,19 +41,19 @@ PASS 证据。
 | Suite | Location | Level | Content |
 | --- | --- | --- | --- |
 | Project | `project/` | L0/L2 | P1：`project.manifest`（`tc.project` v1/缺省/错误/最近根发现）、`project.init`（完整模板、预检、身份/别名、报告失败）、`project.init_fault`（逐故障点原子回滚与清理残留）；P2：`project.paths_unit`、`project.paths`、`project.paths_aot`（路径显示/身份/源边界与 VM/AOT 消费者）；P3：`project.test_runner`（发现/筛选、路径边界、严格侧车、私有快照/fork worker/超时/流捕获/结构化结果/报告与退出映射）；P4a/T2：`linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`（JSON v3/IR 行序/VM 合成地址/DWARF v4/跨根确定性/非 debug 字节/输出保护/真实 gdb）；P4a 标签 `unit`/`toolchain`/`fast`，T2 标签 `toolchain`/`aot` |
-| Contract/unit | `unit/` | L0/L1/L2 | 契约检查；`tc_frontend_test`（LEX/SYN、parse IR、位置/限制）；`tc_sem_test`（类型身份、布局、W 尺寸、冻结、模块顺序/实例）；`tc_ct_test`（CT 向量/缓存/局部 const）；`tc_ir_test`（最终 IR 形态/CFG/打印、W32/W64 长基本块与指令/block 多次扩容、分配字节数线性增长回归）；`tc_runtime_test`（类型专用 float32/整数 helper、混合读取）；`tc_vm_test`（语义核、格式化、输入、内存/指针、trap/位置、调用/`D`、设备策略、W 矩阵）；T3 `gdb_journal.unit`/`gdb_rsp.unit`（原子 journal、可恢复 stdin、RSP 编解码）；`tc_oom_test`（SEM、VM 与三后端逐分配点 OOM 故障注入、多 block/指令扩容及分配清理校验） |
+| Contract/unit | `unit/` | L0/L1/L2 | 契约检查；`tc_frontend_test`（LEX/SYN、parse IR、位置/限制）；`tc_sem_test`（类型身份、布局、W 尺寸、冻结、模块顺序/实例）；`tc_ct_test`（CT 向量/缓存/局部 const）；`tc_ir_test`（最终 IR 形态/CFG/打印、W32/W64 长基本块与指令/block 多次扩容、分配字节数线性增长回归）；`tc_runtime_test`（类型专用 float32/整数 helper、混合读取、16 KiB Token/restart、allocator 状态码）；`tc_vm_test`（语义核、格式化、输入、内存/指针、trap/位置、调用/`D`、设备策略、W 矩阵）；T3 `gdb_journal.unit`/`gdb_rsp.unit`（原子 journal、可恢复 stdin、RSP 编解码）；`tc_oom_test`（SEM、VM 与三后端逐分配点 OOM 故障注入、多 block/指令扩容及分配清理校验） |
 | Conformance | `conformance/` | L3/L4/L5/L6 | 静态 LEX/SYN/IMPORT/SEM/CFG-DI/调用/安全/注解/CT 用例、接受工具用例、属性用例；VM 运行时用例（`runtime/`）；S7/S8 VM↔AOT 差分（`diff/`）、AAPCS64 ABI（`abi/`）、checked build（`checked/`）、§13.4 八项一致性（`consistency/`）、工具链/ELF/静态一致（`tools/`）；S9 freestanding/裸机与 ARM32 平台（`platform/`）、AAPCS32 互操作（`abi/s9_*`）、双档案静态一致（`tools/s9_*`）；S10 RISC-V 32 平台/ABI/静态一致、checked/规模/长跳转、长期回归语料（`platform/s10_*`、`abi/s10_*`、`tools/s10_*`、`checked/s10_*`、`longterm/`）；见 [conformance/README.md](conformance/README.md) |
-| Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、root-module `--syntax-only`/`--static-only` adapter |
+| Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、root-module `--syntax-only`/`--static-only` adapter；`harness.selftest_stress` 并行重复自测，`adversarial.harness_timeout` 覆盖 deadline/清理/进程身份失败关闭 |
 | Traceability | `traceability/` | — | 80 码表、结构性覆盖矩阵、生成器检查、矩阵 case id 存在性交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导的期望值及规范来源；`validate.py` 校验诊断与运行时 golden，`run.py` 执行 w32/w64 运行时 golden |
 | Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料 |
 | Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测；`toolchain.performance_baseline`（编译/产物/VM/QEMU 规模报告，时间与 RSS 不作阈值）；M0–M2 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.runtime_layout`/`toolchain.arena_prototype`/`runtime.unit`（固定语料、四 profile B0/B1、ELF/归档结构、4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC、双 arena 原型） |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
-| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流负向变异、M0 工具失败关闭、M1/M2 链接布局与运行时模块失败关闭及 35 个布局变异、9 个关键源码变异；见 [adversarial/README.md](adversarial/README.md) |
+| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流负向变异、harness deadline/清理/进程身份、M0 工具失败关闭、M1–M3 链接布局、运行时缓冲失败关闭及 39 个布局变异、9 个关键源码变异；见 [adversarial/README.md](adversarial/README.md) |
 
-对抗套件共 8 个 CTest：6 个 fast，`adversarial.mutation` 与 `adversarial.runtime_layout`
-为 slow；当前必须杀死 9 个关键源码变异和 35 个 M1/M2 链接布局变异。每次实现默认评估并
+对抗套件共 9 个 CTest：7 个 fast，`adversarial.mutation` 与 `adversarial.runtime_layout`
+为 slow；当前必须杀死 9 个关键源码变异和 39 个 M1–M3 链接布局变异。每次实现默认评估并
 补齐对抗覆盖、运行全套对抗测试并完成 `review-tc-code` 自审；CI/ASan/Release 与 PR 模板
 共享同一门禁。`UBScan` 不是当前仓库配置的工作流；UBSan 已包含在 `ASan` 工作流中。
 
@@ -191,7 +191,7 @@ CTest 入口 `toolchain.performance_baseline` 运行小规模 AArch64 裸机报�
 `--qemu` 省略时只验证编译与 VM 执行。其它 profile 可显式选择
 `arm32-baremetal`、`riscv32-baremetal` 或 `aarch64-linux-user`。
 
-### 0.0.48 M0–M2 基线、布局与运行时模块
+### 0.0.48 M0–M3 基线、布局与运行时缓冲
 
 `toolchain.runtime_size_fixtures`（fast）校验 15 个 case id、目录、严格侧车与计划附录。
 `toolchain.size_baseline`（aot/slow）在四 profile 上运行固定语料，生成 B1 的 asm/obj/elf/flat、
@@ -227,7 +227,9 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 耗时脚本支持有界并行，CTest 对适用入口固定传入 `--jobs 4`：
 
 - `tests/harness/runner.py --jobs N`：按 case 分叉 worker，报告仍按 case id 排序；进程树使用
-  Linux procfs/macOS libproc 原生快照，保留 `ps` 回退；
+  Linux procfs/macOS libproc 原生快照，保留 `ps` 回退；macOS libproc 绑定缓存，case deadline
+  与清理 deadline 分离，清理超时失败关闭；
+- `harness.selftest_stress`：4 个 selftest 并发重复，覆盖进程启动/清理在高负载下的行为；
 - `determinism/s1_determinism.py`、`s2s3_determinism.py`、`s4_determinism.py`、
   `s5_determinism.py`、`s6_determinism.py --jobs N`：并行直接重复阶段，并传给 harness；
 - `runtime_size_baseline.py`、`runtime_layout_test.py`、`s9_arm32_cases.py`、
@@ -238,9 +240,9 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 设置 `TC_TEST_METRICS=1` 后，size baseline 与 runtime layout 会输出观测性的
 `TEST-METRICS`（耗时与子进程数）；时间和 RSS 仍不作为门禁阈值。
 
-CTest 注册总数 115（fast 57），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 114 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G11 全部通过，
-0.0.48 M0–M2 通过。对抗套件 8/8 通过，9 个关键源码变异与 35 个 M1/M2 布局变异全部杀死。
+CTest 注册总数 117（fast 58），CI 预设排除资源密集的
+`conformance.s10_long_branch` 后执行 116 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G11 全部通过，
+0.0.48 M0–M3 通过。对抗套件 9/9 通过，9 个关键源码变异与 39 个 M1–M3 布局变异全部杀死。
 0.0.46 harness 873/873
 （608 编译、131 工具、133 运行、1 属性）；单元检查 frontend 688、sem 102、ct 370、
 ir 7308、vm 514、aot 82、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、

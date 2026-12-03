@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.47` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain |
 | Gates | G0–G11 PASS |
-| Current stage | `tc-0.0.48` M0–M2 PASS; M3–M5 have not started |
+| Current stage | `tc-0.0.48` M0–M3 PASS; M4–M5 have not started |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
@@ -23,7 +23,7 @@ acceptance gates for 0.0.48–0.0.56 are defined in the
 [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md). Both documents are
 frozen and the fixed fixtures are registered. M0 baseline, fixture validation and arena
 prototype measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass.
-M2 runtime modules, per-function sections and type-specific helpers also pass; M3–M5/G12 have not started.
+M2 runtime modules, per-function sections and type-specific helpers, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass; M4–M5/G12 have not started.
 
 ## Quick start
 
@@ -55,7 +55,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (six fast + two slow: source and M1/M2 layout mutations)
+# Adversarial tests (seven fast + two slow: source, harness and M1–M3 layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Bounded parallelism and observational metrics (gate semantics are unchanged)
@@ -202,22 +202,24 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
   `tc --init-project` and `tc --test`.
 - CMake presets, unified `tests/run.py` (including `--exec`), `tests/closeout.py`, build-tree
   toolchain manifests, `tc-reduce`, deterministic shards and performance/scale baselines.
-- Test infrastructure supports bounded `--jobs` parallelism, Linux procfs/macOS libproc process
-  snapshots, targeted incremental mutation builds, and observational `TC_TEST_METRICS=1`
-  timing/subprocess counters.
+- Test infrastructure supports bounded `--jobs` parallelism, Linux procfs/cached macOS libproc
+  process snapshots, targeted incremental mutation builds, and observational `TC_TEST_METRICS=1`
+  timing/subprocess counters. Harness case/cleanup deadlines are independent, process/watcher
+  joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
-  negative mutations, M0/M1/M2 tool/module failure closure, 35 layout mutants and critical source mutation tests.
+  negative mutations, M0–M3 tool/module/runtime-buffer failure closure, harness deadline/cleanup/
+  process-identity checks, 39 layout mutants and critical source mutation tests.
 - Automatic and manual tag releases share commit/tag and signed-evidence gates, SHA-pinned actions,
   read-only default permissions, and bans on `pull_request_target` and fail-open steps.
 
 ### Verification status
 
-- 115 registered CTests, including 57 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 114 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 117 registered CTests, including 58 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 116 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- **G0–G11 PASS.** The 0.0.48 M0–M2 focused tests, all 57 fast tests, all 8 adversarial
-  entries and the current 115-test suite pass; all 9 critical and 35 M1/M2 layout mutants are killed.
+- **G0–G11 PASS.** The 0.0.48 M0–M3 focused tests, all 58 fast tests, all 9 adversarial
+  entries and the current 117-test suite pass; all 9 critical and 39 M1–M3 layout mutants are killed.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
@@ -281,6 +283,7 @@ from `PATH`.
 | [M0 baseline record](docs/gates/TC-M0基线记录-0.0.48.md) | Four-profile B0, fixed fixtures and dual-arena prototype evidence |
 | [M1 link-layout record](docs/gates/TC-M1链接布局记录-0.0.48.md) | Four-profile B1, 4 KiB/GC/root evidence and M1 adversarial coverage |
 | [M2 runtime-module record](docs/gates/TC-M2运行时模块记录-0.0.48.md) | Runtime modules, type-specific helpers, named sections, function/descriptor GC and M2 adversarial evidence |
+| [M3 runtime-buffer record](docs/gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` frames, dual arenas, bounded input/decimal buffers and M3 adversarial evidence |
 | [Adversarial testing and review plan](docs/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed and mutation checks for the 0.0.48 M1 link layout."""
+"""Fail-closed and mutation checks for the 0.0.48 M3 link layout and runtime buffers."""
 
 from __future__ import annotations
 
@@ -192,10 +192,12 @@ def unit_checks(root: Path) -> int:
         "                 U tc_sem_type_width\n"
         "runtime_input.o:\n"
         "                 U tc_allocator_libc\n"
-        "                 U tc_input_init\n"
+        "                 U tc_input_init_with_allocator\n"
         "                 U tc_input_read_scalar\n"
+        "                 U tc_rt_allocator_int\n"
         "io_read_float.o:\n"
-        "                 U tc_decimal_to_float\n"
+        "                 U tc_decimal_to_float_with_allocator\n"
+        "                 U tc_rt_allocator_float\n"
         "                 U tc_input_read_token\n"
         "                 U tc_rt_input_state\n"
         "io_write_int.o:\n"
@@ -212,9 +214,9 @@ def unit_checks(root: Path) -> int:
     checks += 1
     layout.check_archive_members(members, "aarch64-linux-user")
     for label, member, symbol in (
-        ("input pulls num", "input.o", "tc_decimal_to_float"),
-        ("runtime input pulls num", "runtime_input.o", "tc_decimal_to_float"),
-        ("integer write pulls input", "io_write_int.o", "tc_input_init"),
+        ("input pulls num", "input.o", "tc_decimal_to_float_with_allocator"),
+        ("runtime input pulls num", "runtime_input.o", "tc_decimal_to_float_with_allocator"),
+        ("integer write pulls input", "io_write_int.o", "tc_input_init_with_allocator"),
         ("float write pulls softfloat", "io_write_float.o",
          "tc_sem_float_binop"),
     ):
@@ -233,14 +235,14 @@ def unit_checks(root: Path) -> int:
         ("min_int", {"tc_main": 1}, True),
         ("min_int", {"tc_main": 1, "sf_add64": 2}, False),
         ("io_read_int", {"tc_rt_read_int": 1}, True),
-        ("io_read_int", {"tc_rt_read_int": 1, "tc_decimal_to_float": 2},
+        ("io_read_int", {"tc_rt_read_int": 1, "tc_decimal_to_float_with_allocator": 2},
          False),
         ("float32", {"tc_sem_float32_binop": 1,
                      "tc_rt_float32_binop": 2}, True),
         ("float32", {"tc_sem_float32_binop": 1,
                      "tc_rt_float32_binop": 2, "sf_add64": 3}, False),
         ("io_write_int", {"tc_rt_write_int": 1}, True),
-        ("io_write_int", {"tc_rt_write_int": 1, "tc_input_init": 2}, False),
+        ("io_write_int", {"tc_rt_write_int": 1, "tc_input_init_with_allocator": 2}, False),
     )
     for directory, values, valid in closure_cases:
         case = {"id": f"synthetic-{directory}", "directory": directory}
@@ -271,13 +273,40 @@ def unit_checks(root: Path) -> int:
     checks += 1
     expect_failure("non-read input BSS survived",
                    lambda: layout.check_bss_sections(
-                       unused, bss + ".bss.tc_input_state\n",
+                       unused, bss + ".bss.tc_rt_input_state\n",
                        "aarch64-linux-user"))
     read_case = {"id": "synthetic-read", "directory": "io_read_int"}
     checks += 1
     layout.check_bss_sections(
-        read_case, bss + ".bss.tc_input_state\n.bss.tc_alloc_arena\n",
+        read_case, bss + ".bss.tc_rt_input_state\n.bss.tc_alloc_int\n",
         "aarch64-linux-user")
+
+    for profile, frames in (("aarch64-linux-user", 513),
+                            ("aarch64-baremetal", 257),
+                            ("arm32-baremetal", 33),
+                            ("riscv32-baremetal", 65)):
+        sizes = {"tc_frames": frames * 48}
+        case = {"id": "synthetic-size", "directory": "io_read_int"}
+        sizes["tc_alloc_int"] = 65536
+        checks += 1
+        layout.check_bss_sizes(case, sizes, profile)
+        for name in ("tc_frames", "tc_alloc_int"):
+            broken = dict(sizes)
+            broken[name] += 1
+            checks += 1
+            expect_failure(f"{profile}: wrong {name}",
+                           lambda broken=broken, profile=profile, case=case:
+                           layout.check_bss_sizes(case, broken, profile))
+        float_case = {"id": "synthetic-float-size",
+                      "directory": "io_read_float32"}
+        sizes = {**sizes, "tc_alloc_float": 393216}
+        checks += 1
+        layout.check_bss_sizes(float_case, sizes, profile)
+        broken = dict(sizes)
+        del broken["tc_alloc_float"]
+        checks += 1
+        expect_failure(f"{profile}: missing float arena",
+                       lambda: layout.check_bss_sizes(float_case, broken, profile))
 
     assembly = (
         '.section .text.tc_main,"ax",%progbits\n'
@@ -298,6 +327,8 @@ def unit_checks(root: Path) -> int:
     section_root = root / "section-source"
     for relative in (
         "src/CMakeLists.txt",
+        "src/runtime/rt_config.h",
+        "src/frontend/num.c",
         "src/backend/aarch64/start.S",
         "src/backend/aarch64/emit.c",
         "src/backend/arm32/start.S",
@@ -327,6 +358,25 @@ def unit_checks(root: Path) -> int:
     expect_failure("runtime section flags missing",
                    lambda: layout.check_runtime_section_sources(section_root))
     cmake.write_text(original_cmake, encoding="utf-8")
+    config = section_root / "src/runtime/rt_config.h"
+    original_config = config.read_text(encoding="utf-8")
+    for required in ("#define TC_RT_MAX_FRAMES (TC_RT_DEPTH_D + 1u)",
+                     "#define TC_RT_INT_ARENA_SIZE (64u * 1024u)",
+                     "#define TC_RT_FLOAT_ARENA_SIZE (384u * 1024u)",
+                     "#define TC_INPUT_TOKEN_CAP 16385u"):
+        config.write_text(original_config.replace(required, "", 1), encoding="utf-8")
+        checks += 1
+        expect_failure(f"missing runtime geometry {required}",
+                       lambda: layout.check_runtime_section_sources(section_root))
+    config.write_text(original_config, encoding="utf-8")
+    num = section_root / "src/frontend/num.c"
+    original_num = num.read_text(encoding="utf-8")
+    num.write_text(original_num.replace("grown *= 2u", "grown = cap", 1),
+                   encoding="utf-8")
+    checks += 1
+    expect_failure("exact-capacity big integer growth",
+                   lambda: layout.check_runtime_section_sources(section_root))
+    num.write_text(original_num, encoding="utf-8")
     return checks
 
 
@@ -499,9 +549,10 @@ MUTANTS = [
         "old": "#ifdef TC_TARGET_RUNTIME\n        return TC_INPUT_IO;\n#else",
         "new": "#ifdef TC_TARGET_RUNTIME\n"
                "        {\n"
-               "            extern int tc_decimal_to_float(const char *, size_t, int, int,\n"
-               "                                           unsigned, uint64_t *, void *);\n"
-               "            return tc_decimal_to_float(\"\", 0, 0, 0, 32, bits, (void *)0) == 0\n"
+               "            extern int tc_decimal_to_float_with_allocator(const char *, size_t, int, int,\n"
+               "                                           unsigned, const void *, uint64_t *, void *);\n"
+               "            return tc_decimal_to_float_with_allocator(\"\", 0, 0, 0, 32,\n"
+               "                   (const void *)tc_rt_allocator_float(), bits, (void *)0) == 0\n"
                "                       ? TC_INPUT_OK : TC_INPUT_IO;\n"
                "        }\n"
                "#else",
@@ -525,9 +576,10 @@ MUTANTS = [
                "    if (tc_input_read_scalar(input, TC_RT_W, &type, &bits) !=",
         "new": "    type.tag = (TcTypeTag)tag;\n"
                "    {\n"
-               "        extern int tc_decimal_to_float(const char *, size_t, int, int,\n"
-               "                                       unsigned, uint64_t *, void *);\n"
-               "        (void)tc_decimal_to_float(\"\", 0, 0, 0, 32, &bits, (void *)0);\n"
+               "        extern int tc_decimal_to_float_with_allocator(const char *, size_t, int, int,\n"
+               "                                       unsigned, const void *, uint64_t *, void *);\n"
+               "        (void)tc_decimal_to_float_with_allocator(\"\", 0, 0, 0, 32,\n"
+               "            (const void *)tc_rt_allocator_float(), &bits, (void *)0);\n"
                "    }\n"
                "    if (tc_input_read_scalar(input, TC_RT_W, &type, &bits) !=",
         "target": "tc_aot_resources",
@@ -632,6 +684,38 @@ MUTANTS = [
         "file": "tests/tools/runtime_layout_test.py",
         "old": '    if cmake.count("-ffunction-sections -fdata-sections") < 5:',
         "new": '    if False and cmake.count("-ffunction-sections -fdata-sections") < 5:',
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "wrong-frame-table-depth",
+        "file": "src/runtime/rt_config.h",
+        "old": "#define TC_RT_MAX_FRAMES (TC_RT_DEPTH_D + 1u)",
+        "new": "#define TC_RT_MAX_FRAMES (TC_RT_DEPTH_D + 2u)",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+    },
+    {
+        "name": "token-capacity-32k",
+        "file": "src/runtime/rt_config.h",
+        "old": "#define TC_INPUT_TOKEN_CAP 16385u",
+        "new": "#define TC_INPUT_TOKEN_CAP 32769u",
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "num-exact-capacity-growth",
+        "file": "src/frontend/num.c",
+        "old": "grown *= 2u",
+        "new": "grown = cap",
+        "target": None,
+        "unit": True,
+    },
+    {
+        "name": "disable-frame-size-check",
+        "file": "tests/tools/runtime_layout_test.py",
+        "old": '    if sizes.get("tc_frames") != frames * frame_bytes:',
+        "new": '    if False and sizes.get("tc_frames") != frames * frame_bytes:',
         "target": None,
         "unit": True,
     },

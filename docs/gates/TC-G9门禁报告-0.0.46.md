@@ -51,8 +51,8 @@ python3 tests/tools/docs_cleanup_check.py .tmp/build
 - ARM32 使用 softfp ABI；binary32 使用 Cortex-M7 FPv5-D，binary64 由整数算法实现，
   不含 `d` 寄存器浮点指令，VFP 寄存器类调用变体不在当前 ABI 范围内。
 - `arm32-baremetal` 的 stdout/终止使用 semihosting，退出记录使用 CMSDK UART0。
-- `arm32-baremetal` 栈为 1 MiB、`D=32`、静态区 1 MiB、运行时 arena 128 KiB；
-  AArch64 freestanding arena 为 8 MiB。资源超限为实现错误（退出 71）。
+- `arm32-baremetal` 栈为 1 MiB、`D=32`、静态区 1 MiB；当前运行时使用 64 KiB 整数 arena
+  与 384 KiB 浮点 arena，帧表为 `D+1`。资源超限为实现错误（退出 71）。
 - ARM32 代码窗口为 1 MiB；超出窗口的函数在链接阶段被拒绝，不发布产物。
 - qemu-user/Linux-user 不在门禁路径；门禁使用 qemu-system。
 - 900005 字节静态对象已占 ARM32 1 MiB 静态区约 86%；更大静态数据需要新的 profile 设计。

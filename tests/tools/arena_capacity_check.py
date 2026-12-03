@@ -28,19 +28,12 @@ def run(command: list[str]) -> subprocess.CompletedProcess:
 
 
 def generate_num(source: str, destination: Path, geometric: bool) -> None:
-    anchor = "tc_arena_init(&arena, NULL);"
+    anchor = "tc_arena_init_with_allocator(&arena, alloc)"
     if anchor not in source:
         raise RuntimeError("num.c arena initializer shape changed")
-    text = source.replace(anchor,
-                          "tc_arena_init(&arena, probe_allocator_float());", 1)
-    if geometric:
-        old = """    fresh = (uint32_t *)tc_arena_alloc(a->arena, cap * sizeof(uint32_t));
-    if (fresh == NULL) {
-        return -1;
-    }
-"""
-        new = """    {
-        size_t grown = a->cap != 0 ? a->cap : 4u;
+    text = source.replace("tc_allocator_libc(), out_bits, out_range);",
+                          "probe_allocator_float(), out_bits, out_range);", 1)
+    growth = """    if (grown < cap) {
         while (grown < cap) {
             if (grown > SIZE_MAX / 2u) {
                 grown = cap;
@@ -48,18 +41,15 @@ def generate_num(source: str, destination: Path, geometric: bool) -> None:
             }
             grown *= 2u;
         }
-        fresh = (uint32_t *)tc_arena_alloc(a->arena, grown * sizeof(uint32_t));
-        if (fresh == NULL) {
-            return -1;
-        }
-        a->cap = grown;
+        cap = grown;
     }
 """
-        if old not in text:
-            raise RuntimeError("num.c big_reserve shape changed")
-        text = text.replace(old, new, 1)
-        text = text.replace("    a->cap = cap;\n    return 0;\n}",
-                            "    return 0;\n}", 1)
+    if growth not in text:
+        raise RuntimeError("num.c big_reserve shape changed")
+    if not geometric:
+        text = text.replace(growth, "", 1)
+        text = text.replace("    size_t grown = a->cap == 0 ? 8u : a->cap;\n",
+                            "", 1)
     declaration = ('#include "runtime/alloc.h"\n'
                    'const TcAllocator *probe_allocator_float(void);\n')
     destination.write_text(declaration + text, encoding="utf-8")

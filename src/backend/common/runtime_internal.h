@@ -10,13 +10,11 @@
 #include "runtime/format.h"
 #include "runtime/rt_memory.h"
 #include "runtime/semantics.h"
-#define TC_RT_MAX_FRAMES 600u
-#if TC_RT_W == 32u
-#define TC_RT_ALLOC_ARENA_SIZE (128u * 1024u)
-#else
-#define TC_RT_ALLOC_ARENA_SIZE (8u * 1024u * 1024u)
-#endif
+#include "runtime/rt_config.h"
 #define TC_RT_RECORD_BUFFER_SIZE 8192u
+const TcAllocator *tc_rt_allocator_int(void);
+const TcAllocator *tc_rt_allocator_float(void);
+_Noreturn void tc_rt_internal_error(const char *message);
 extern unsigned long __tc_call_depth;
 extern const uint64_t __tc_rt_device_base, __tc_rt_device_size, __tc_rt_device_policy;
 extern const uint64_t __tc_rt_heap_base, __tc_rt_heap_size, __tc_rt_checked;

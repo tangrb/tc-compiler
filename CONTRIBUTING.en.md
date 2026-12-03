@@ -5,7 +5,9 @@ the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and pro
 are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/TC开发计划-0.0.48.md)
 and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen, and the
 fixed fixtures are registered. M0 baseline, fixture validation and arena prototype measurements
-pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass; M2 runtime modules and function sections also pass; M3–M5/G12 have not started. Later version order is defined in the
+pass. M1 4 KiB alignment, section GC, explicit roots and B1, M2 runtime modules and
+function sections, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers
+also pass; M4–M5/G12 have not started. Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
@@ -16,7 +18,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- 0.0.48 M3–M5 BSS/arena, integration/adversarial validation and release closeout; M0–M2 baseline tooling, link layout and runtime modularization are complete.
+- 0.0.48 M4–M5 integration/adversarial validation and release closeout; M0–M3 baseline tooling, link layout, runtime modularization and BSS/input buffers are complete.
 - 0.0.49 struct access, stack-frame/call and floating-point fast paths.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
 - Native compiler design: IR, ABI, profiles, roadmap.
@@ -78,8 +80,10 @@ observations. Common commands:
 ```sh
 # Fast regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# Adversarial tests (six fast + two slow: source and M1/M2 layout mutations)
+# Adversarial tests (seven fast + two slow: source, harness and M1–M3 layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+# Harness concurrent stress regression
+ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure
 # Project, debugger and release regressions
 ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)' --output-on-failure
 # S1 determinism shard feedback (not a replacement for determinism.s1)
@@ -102,8 +106,8 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 115 registered tests (57 fast), 2 automation gates and 51 static closing checks; G0–G11 PASS and 0.0.48 M0–M2 PASS.
-The CI preset runs 114 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+There are 117 registered tests (58 fast), 2 automation gates and 51 static closing checks; G0–G11 PASS and 0.0.48 M0–M3 PASS.
+The CI preset runs 116 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
 `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`

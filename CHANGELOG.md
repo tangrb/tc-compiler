@@ -10,7 +10,8 @@
 - 冻结 [0.0.48 开发测试计划](docs/TC开发计划-0.0.48.md)与
   [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)，登记 15 个固定 fixture；
   完成 M0 四 profile B0、fixture 验证与双 arena 原型测量，以及 M1 四 profile 4 KiB/GC/
-  根集合与 B1，以及 M2 运行时模块拆分、类型专用 helper、逐函数 section 与 `runtime.unit`；M3–M5/G12 尚未开始。
+  根集合与 B1、M2 运行时模块拆分、类型专用 helper、逐函数 section 与 `runtime.unit`，
+  以及 M3 `D+1` 帧表、双 arena 与有界输入/十进制缓冲；M4–M5/G12 尚未开始。
 
 ### 测试基建
 
@@ -29,8 +30,10 @@
 - 统一测试工具链环境：CMake 生成构建树工具链清单，CTest 与直接脚本共享同一组
   clang/LLVM/QEMU 路径；新增 `tests/run.py --exec` 与 `tests/closeout.py`，消除手工
   前置 PATH 导致的偶发失败。
-- 优化 harness 正常退出清理路径，在无存活后代时跳过完整进程树 quiesce，并保留
-  timeout/crash/后代回收语义；`determinism.s1` 增加慢宿主超时余量。
+- 优化 harness 正常退出清理路径，在无存活后代时跳过完整进程树 quiesce；case 与清理
+  使用独立 deadline，进程/watcher join 有界，清理失败失败关闭。macOS libproc 绑定缓存，
+  时序逻辑使用注入 clock/poller，真实进程测试使用 readiness 与身份复核；新增并行压力与
+  `adversarial.harness_timeout` 入口。
 
 ## [0.0.47]
 

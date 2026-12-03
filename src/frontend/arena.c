@@ -23,13 +23,28 @@ static size_t align_up(size_t value) {
     return (value + (TC_ARENA_ALIGN - 1u)) & ~(size_t)(TC_ARENA_ALIGN - 1u);
 }
 
+TcRtStatus tc_arena_init_with_allocator(TcArena *arena,
+                                         const TcAllocator *alloc) {
+    if (arena == NULL || !tc_allocator_is_valid(alloc)) {
+        return TC_RT_INVALID_ARGUMENT;
+    }
+    arena->head = NULL;
+    arena->alloc = alloc;
+    arena->total = 0;
+    return TC_RT_OK;
+}
+
 void tc_arena_init(TcArena *arena, const TcAllocator *alloc) {
     if (arena == NULL) {
         return;
     }
-    arena->head = NULL;
-    arena->alloc = alloc != NULL ? alloc : tc_allocator_libc();
-    arena->total = 0;
+    if (tc_arena_init_with_allocator(arena,
+                                    alloc != NULL ? alloc : tc_allocator_libc()) !=
+        TC_RT_OK) {
+        arena->head = NULL;
+        arena->alloc = alloc != NULL ? alloc : tc_allocator_libc();
+        arena->total = 0;
+    }
 }
 
 void tc_arena_destroy(TcArena *arena) {

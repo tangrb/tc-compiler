@@ -1,8 +1,12 @@
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "frontend/input.h"
+#include "frontend/num.h"
 #include "runtime/input.h"
+#include "runtime/rt_config.h"
 #include "runtime/semantics.h"
 
 #define CHECK(condition)                                                       \
@@ -75,6 +79,35 @@ static int source_read(void *ctx, uint8_t *buffer, size_t capacity,
     return 0;
 }
 
+typedef struct {
+    size_t limit;
+    size_t calls;
+} FailingAlloc;
+
+static void *failing_alloc(void *ctx, size_t size) {
+    FailingAlloc *alloc = (FailingAlloc *)ctx;
+    alloc->calls++;
+    return size <= alloc->limit ? malloc(size) : NULL;
+}
+
+static void *failing_realloc(void *ctx, void *ptr, size_t size) {
+    FailingAlloc *alloc = (FailingAlloc *)ctx;
+    alloc->calls++;
+    if (size > alloc->limit) {
+        return NULL;
+    }
+    return realloc(ptr, size);
+}
+
+static void failing_free(void *ctx, void *ptr) {
+    (void)ctx;
+    free(ptr);
+}
+
+static const TcAllocator failing_allocator = {
+    failing_alloc, failing_realloc, failing_free, NULL
+};
+
 int main(void) {
     static const uint64_t values[] = {
         0, UINT64_C(0x80000000), UINT64_C(0x3f800000),
@@ -122,6 +155,65 @@ int main(void) {
     CHECK(tc_input_read_scalar(&input, 64u, &f32, &bits) == TC_INPUT_OK);
     CHECK(bits == UINT64_C(0xc0100000));
     tc_input_destroy(&input);
+
+    {
+        char token_data[TC_INPUT_TOKEN_CAP];
+        FailingAlloc failing = {0, 0};
+        TcAllocator allocator = failing_allocator;
+        TestSource token_source = {token_data, sizeof(token_data), 0};
+        TcIoSrc token_io = {source_read, &token_source};
+        TcArena arena;
+        TcFloatRange range;
+        uint64_t converted = 0;
+        memset(token_data, '1', sizeof(token_data));
+        token_data[sizeof(token_data) - 1u] = ' ';
+        CHECK(tc_input_init_with_allocator(NULL, &token_io, NULL) ==
+              TC_RT_INVALID_ARGUMENT);
+        CHECK(tc_input_init_with_allocator(&input, NULL, NULL) ==
+              TC_RT_INVALID_ARGUMENT);
+        CHECK(tc_input_init_with_allocator(&input, &token_io, NULL) ==
+              TC_RT_INVALID_ARGUMENT);
+        allocator.ctx = &failing;
+        CHECK(tc_input_init_with_allocator(&input, &token_io, &allocator) ==
+              TC_RT_OOM);
+        CHECK(failing.calls == 1u);
+        failing.limit = SIZE_MAX;
+        CHECK(tc_input_init_with_allocator(&input, &token_io, &allocator) ==
+              TC_RT_OK);
+        CHECK(tc_input_read_token(&input) == TC_INPUT_OK);
+        CHECK(input.token_len == (TC_INPUT_TOKEN_CAP - 1u));
+        CHECK(input.token_cap == TC_INPUT_TOKEN_CAP);
+        CHECK(tc_input_restart(&input) == 0);
+        CHECK(tc_input_read_token(&input) == TC_INPUT_OK);
+        tc_input_destroy(&input);
+        CHECK(tc_arena_init_with_allocator(&arena, NULL) ==
+              TC_RT_INVALID_ARGUMENT);
+        CHECK(tc_arena_init_with_allocator(&arena, &allocator) == TC_RT_OK);
+        CHECK(tc_arena_alloc(&arena, 32u) != NULL);
+        tc_arena_destroy(&arena);
+        CHECK(tc_decimal_to_float_with_allocator(
+                  "15", 2u, -1, 0, 32u, &allocator, &converted, &range) ==
+              TC_RT_OK);
+        CHECK(range == TC_FLOAT_OK && converted == UINT64_C(0x3fc00000));
+        CHECK(tc_decimal_to_float_with_allocator(
+                  "1x", 2u, 0, 0, 32u, &allocator, &converted, &range) ==
+              TC_RT_INVALID_ARGUMENT);
+        CHECK(tc_decimal_to_float_with_allocator(
+                  "1", 1u, 0, 0, 31u, &allocator, &converted, &range) ==
+              TC_RT_INVALID_ARGUMENT);
+        CHECK(tc_decimal_to_float_with_allocator(
+                  "1", TC_FRONTEND_MAX_TOKEN_BYTES + 1u, 0, 0, 32u,
+                  &allocator, &converted, &range) == TC_RT_INVALID_ARGUMENT);
+        failing.limit = 0;
+        CHECK(tc_decimal_to_float_with_allocator(
+                  "15", 2u, -1, 0, 32u, &allocator, &converted, &range) ==
+              TC_RT_OOM);
+    }
+    CHECK(TC_RT_MAX_FRAMES == TC_RT_DEPTH_D + 1u);
+    CHECK(TC_RT_INT_ARENA_SIZE == 65536u);
+    CHECK(TC_RT_FLOAT_ARENA_SIZE == 393216u);
+    CHECK(TC_INPUT_TOKEN_CAP == 16385u);
+    CHECK(TC_INPUT_REPLAY_CAP == 16640u);
     printf("runtime.unit: %d checks\n", checks);
     return 0;
 }

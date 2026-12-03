@@ -21,6 +21,7 @@ Chinese: [README.md](README.md).
 | [M0 baseline record](gates/TC-M0基线记录-0.0.48.md) | Current four-profile B0, fixed-fixture and dual-arena prototype evidence |
 | [M1 link-layout record](gates/TC-M1链接布局记录-0.0.48.md) | Four-profile B1, 4 KiB/GC/root evidence and M1 adversarial coverage |
 | [M2 runtime-module record](gates/TC-M2运行时模块记录-0.0.48.md) | Modules, helpers, sections, function/descriptor GC and M2 adversarial evidence |
+| [M3 runtime-buffer record](gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` frames, dual arenas, bounded input/decimal buffers and M3 adversarial evidence |
 | [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
 | [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |
@@ -47,13 +48,16 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
-  M2 runtime modules, function sections and helper isolation also pass; M3–M5/G12 have not started.
+  M2 runtime modules, function sections and helper isolation, and M3 `D+1` frames, dual arenas
+  and bounded input/decimal buffers also pass; M4–M5/G12 have not started.
 - Every implementation assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review by default; CI/ASan/Release and the PR template
   expose the same gates.
-- Test infrastructure supports bounded `--jobs`, Linux procfs/macOS libproc process
-  snapshots, incremental mutation builds and observational `TC_TEST_METRICS=1` counters;
-  see [tests/README.md](../tests/README.md) for entry points and constraints.
+- Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
+  snapshots, incremental mutation builds and observational `TC_TEST_METRICS=1` counters.
+  Harness case/cleanup deadlines are independent, with concurrent stress and
+  deadline/cleanup/process-identity adversarial entries; see
+  [tests/README.md](../tests/README.md) for entry points and constraints.
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - The 0.0.48–0.0.56 development sequence is defined in

@@ -1,5 +1,6 @@
 /* TC 0.0.46 contract: built-in descriptors and profile validation (design §8). */
 #include "runtime/profile.h"
+#include "runtime/rt_config.h"
 
 #include <string.h>
 
@@ -106,7 +107,7 @@ int tc_profile_init_aarch64_linux_user(TcPlatformProfile *out) {
                         0x0000000040000000ull, 0x0000000001000000ull,
                         0x0000000080000000ull, 0x0000000010000000ull);
     out->stack_size = 0x1000000;
-    out->depth_D = 512;
+    out->depth_D = TC_RT_DEPTH_AARCH64_LINUX;
     out->exit.normal_status = 0;
     out->exit.trap_status = 1;
     out->entry = out->region[TC_REG_CODE].base;
@@ -131,7 +132,7 @@ int tc_profile_init_aarch64_baremetal(TcPlatformProfile *out) {
                         0x0000000040000000ull, 0x0000000000100000ull,
                         0x0000000042000000ull, 0x0000000001000000ull);
     out->stack_size = 0x1000000;
-    out->depth_D = 256;
+    out->depth_D = TC_RT_DEPTH_AARCH64_BAREMETAL;
     out->exit.normal_status = 0;
     out->exit.trap_status = 1;
     out->entry = out->region[TC_REG_CODE].base;
@@ -159,7 +160,7 @@ int tc_profile_init_arm32_baremetal(TcPlatformProfile *out) {
                         0x00001000ull, 0x000f0000ull,
                         0x20100000ull, 0x00100000ull);
     out->stack_size = 0x00100000;
-    out->depth_D = 32;
+    out->depth_D = TC_RT_DEPTH_ARM32;
     out->exit.normal_status = 0;
     out->exit.trap_status = 1;
     out->entry = 0x00001000ull;
@@ -188,7 +189,7 @@ int tc_profile_init_riscv32_baremetal(TcPlatformProfile *out) {
                         0x80000000ull, 0x00100000ull,
                         0x82000000ull, 0x00100000ull);
     out->stack_size = 0x00800000;
-    out->depth_D = 64;
+    out->depth_D = TC_RT_DEPTH_RISCV32;
     out->exit.normal_status = 0;
     out->exit.trap_status = 1;
     out->entry = 0x80000000ull;

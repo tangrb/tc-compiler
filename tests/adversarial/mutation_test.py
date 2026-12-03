@@ -87,9 +87,9 @@ MUTANTS = [
     },
     {
         "name": "input-token-limit",
-        "file": "src/runtime/input.c",
-        "old": "#define TC_INPUT_MAX_TOKEN_BYTES 16384u",
-        "new": "#define TC_INPUT_MAX_TOKEN_BYTES 16385u",
+        "file": "src/runtime/rt_config.h",
+        "old": "#define TC_INPUT_TOKEN_CAP 16385u",
+        "new": "#define TC_INPUT_TOKEN_CAP 16386u",
         "target": "tc-vm",
         "test": [sys.executable, str(ROOT / "tests/adversarial/semantics_oracle.py"),
                  "{build}/src/driver/tc-vm"],

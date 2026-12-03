@@ -113,8 +113,9 @@ endif()
 
 set(TC_RUNTIME_COMMON_SOURCES
     backend/common/runtime_core.c
-    backend/common/runtime_memory.c
+    backend/common/rt_alloc.c
     backend/common/rt_alloc_int.c
+    backend/common/rt_alloc_float.c
     backend/common/runtime_input.c
     backend/common/io_read_float.c
     backend/common/io_write_int.c
@@ -138,6 +139,9 @@ set(TC_RUNTIME_DEPENDENCIES
     ${CMAKE_CURRENT_SOURCE_DIR}/diagnostic/codes.h
     ${CMAKE_CURRENT_SOURCE_DIR}/diagnostic/codes.inc
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/rt_memory.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/rt_config.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/rt_status.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/backend/common/rt_alloc.h
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/common/runtime_internal.h
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/wide.h
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime/semantics.h
@@ -266,6 +270,14 @@ set(TC_AARCH64_FLAGS
     -fno-stack-protector -mstrict-align -ffunction-sections -fdata-sections)
 tc_compile_runtime_objects(TC_AARCH64_COMMON_OBJECTS
     ${TC_AARCH64_RUNTIME_DIR}/common ${TC_AARCH64_FLAGS})
+tc_compile_runtime_member(TC_AARCH64_MEMORY
+    ${TC_AARCH64_RUNTIME_DIR}/common/runtime_memory.o
+    backend/common/runtime_memory.c ${TC_AARCH64_RUNTIME_DIR}/common
+    ${TC_AARCH64_FLAGS} -DTC_RT_PROFILE_AARCH64_LINUX=1)
+tc_compile_runtime_member(TC_AARCH64_BAREMETAL_MEMORY
+    ${TC_AARCH64_RUNTIME_DIR}/baremetal-memory/runtime_memory.o
+    backend/common/runtime_memory.c ${TC_AARCH64_RUNTIME_DIR}/baremetal-memory
+    ${TC_AARCH64_FLAGS} -DTC_RT_PROFILE_AARCH64_BAREMETAL=1)
 tc_compile_runtime_member(TC_AARCH64_SEMIHOST_PLATFORM
     ${TC_AARCH64_RUNTIME_DIR}/platform_semihost.o
     backend/aarch64/platform_semihost.c ${TC_AARCH64_RUNTIME_DIR}/common
@@ -279,19 +291,21 @@ tc_compile_runtime_member(TC_AARCH64_START
     ${TC_AARCH64_RUNTIME_DIR}/common ${TC_AARCH64_FLAGS})
 add_custom_command(
     OUTPUT ${TC_AARCH64_RUNTIME_LIB}
+    COMMAND ${CMAKE_COMMAND} -E rm -f ${TC_AARCH64_RUNTIME_LIB}
     COMMAND ${TC_LLVM_ARCHIVER} rcs ${TC_AARCH64_RUNTIME_LIB}
-            ${TC_AARCH64_COMMON_OBJECTS} ${TC_AARCH64_SEMIHOST_PLATFORM}
+            ${TC_AARCH64_COMMON_OBJECTS} ${TC_AARCH64_MEMORY} ${TC_AARCH64_SEMIHOST_PLATFORM}
             ${TC_AARCH64_START}
-    DEPENDS ${TC_AARCH64_COMMON_OBJECTS} ${TC_AARCH64_SEMIHOST_PLATFORM}
+    DEPENDS ${TC_AARCH64_COMMON_OBJECTS} ${TC_AARCH64_MEMORY} ${TC_AARCH64_SEMIHOST_PLATFORM}
             ${TC_AARCH64_START}
     COMMENT "Building AArch64 semihosting runtime archive"
     VERBATIM)
 add_custom_command(
     OUTPUT ${TC_AARCH64_BAREMETAL_RUNTIME_LIB}
+    COMMAND ${CMAKE_COMMAND} -E rm -f ${TC_AARCH64_BAREMETAL_RUNTIME_LIB}
     COMMAND ${TC_LLVM_ARCHIVER} rcs ${TC_AARCH64_BAREMETAL_RUNTIME_LIB}
-            ${TC_AARCH64_COMMON_OBJECTS} ${TC_AARCH64_BAREMETAL_PLATFORM}
+            ${TC_AARCH64_COMMON_OBJECTS} ${TC_AARCH64_BAREMETAL_MEMORY} ${TC_AARCH64_BAREMETAL_PLATFORM}
             ${TC_AARCH64_START}
-    DEPENDS ${TC_AARCH64_COMMON_OBJECTS} ${TC_AARCH64_BAREMETAL_PLATFORM}
+    DEPENDS ${TC_AARCH64_COMMON_OBJECTS} ${TC_AARCH64_BAREMETAL_MEMORY} ${TC_AARCH64_BAREMETAL_PLATFORM}
             ${TC_AARCH64_START}
     COMMENT "Building AArch64 bare-metal runtime archive"
     VERBATIM)
@@ -305,6 +319,10 @@ set(TC_ARM32_FLAGS
     -fno-stack-protector -ffunction-sections -fdata-sections)
 tc_compile_runtime_objects(TC_ARM32_COMMON_OBJECTS
     ${TC_ARM32_RUNTIME_DIR}/common ${TC_ARM32_FLAGS})
+tc_compile_runtime_member(TC_ARM32_MEMORY
+    ${TC_ARM32_RUNTIME_DIR}/common/runtime_memory.o
+    backend/common/runtime_memory.c ${TC_ARM32_RUNTIME_DIR}/common
+    ${TC_ARM32_FLAGS} -DTC_RT_PROFILE_ARM32=1)
 tc_compile_runtime_member(TC_ARM32_PLATFORM
     ${TC_ARM32_RUNTIME_DIR}/platform_mps2.o backend/arm32/platform_mps2.c
     ${TC_ARM32_RUNTIME_DIR}/common ${TC_ARM32_FLAGS})
@@ -322,10 +340,11 @@ tc_compile_runtime_member(TC_ARM32_START
     ${TC_ARM32_RUNTIME_DIR}/common ${TC_ARM32_FLAGS})
 add_custom_command(
     OUTPUT ${TC_ARM32_RUNTIME_LIB}
+    COMMAND ${CMAKE_COMMAND} -E rm -f ${TC_ARM32_RUNTIME_LIB}
     COMMAND ${TC_LLVM_ARCHIVER} rcs ${TC_ARM32_RUNTIME_LIB}
-            ${TC_ARM32_COMMON_OBJECTS} ${TC_ARM32_PLATFORM} ${TC_ARM32_AEABI}
+            ${TC_ARM32_COMMON_OBJECTS} ${TC_ARM32_MEMORY} ${TC_ARM32_PLATFORM} ${TC_ARM32_AEABI}
             ${TC_ARM32_HELPERS} ${TC_ARM32_AEABI_GLUE} ${TC_ARM32_START}
-    DEPENDS ${TC_ARM32_COMMON_OBJECTS} ${TC_ARM32_PLATFORM} ${TC_ARM32_AEABI}
+    DEPENDS ${TC_ARM32_COMMON_OBJECTS} ${TC_ARM32_MEMORY} ${TC_ARM32_PLATFORM} ${TC_ARM32_AEABI}
             ${TC_ARM32_HELPERS} ${TC_ARM32_AEABI_GLUE} ${TC_ARM32_START}
     COMMENT "Building ARM32 freestanding runtime archive"
     VERBATIM)
@@ -339,6 +358,10 @@ set(TC_RISCV32_FLAGS
     -fno-stack-protector -ffunction-sections -fdata-sections)
 tc_compile_runtime_objects(TC_RISCV32_COMMON_OBJECTS
     ${TC_RISCV32_RUNTIME_DIR}/common ${TC_RISCV32_FLAGS})
+tc_compile_runtime_member(TC_RISCV32_MEMORY
+    ${TC_RISCV32_RUNTIME_DIR}/common/runtime_memory.o
+    backend/common/runtime_memory.c ${TC_RISCV32_RUNTIME_DIR}/common
+    ${TC_RISCV32_FLAGS} -DTC_RT_PROFILE_RISCV32=1)
 tc_compile_runtime_member(TC_RISCV32_PLATFORM
     ${TC_RISCV32_RUNTIME_DIR}/platform_virt.o
     backend/riscv32/platform_virt.c ${TC_RISCV32_RUNTIME_DIR}/common
@@ -357,11 +380,12 @@ tc_compile_runtime_member(TC_RISCV32_START
     ${TC_RISCV32_RUNTIME_DIR}/common ${TC_RISCV32_FLAGS})
 add_custom_command(
     OUTPUT ${TC_RISCV32_RUNTIME_LIB}
+    COMMAND ${CMAKE_COMMAND} -E rm -f ${TC_RISCV32_RUNTIME_LIB}
     COMMAND ${TC_LLVM_ARCHIVER} rcs ${TC_RISCV32_RUNTIME_LIB}
-            ${TC_RISCV32_COMMON_OBJECTS} ${TC_RISCV32_PLATFORM}
+            ${TC_RISCV32_COMMON_OBJECTS} ${TC_RISCV32_MEMORY} ${TC_RISCV32_PLATFORM}
             ${TC_RISCV32_HELPERS} ${TC_RISCV32_COMPILER_RT}
             ${TC_RISCV32_SEMI} ${TC_RISCV32_START}
-    DEPENDS ${TC_RISCV32_COMMON_OBJECTS} ${TC_RISCV32_PLATFORM}
+    DEPENDS ${TC_RISCV32_COMMON_OBJECTS} ${TC_RISCV32_MEMORY} ${TC_RISCV32_PLATFORM}
             ${TC_RISCV32_HELPERS} ${TC_RISCV32_COMPILER_RT}
             ${TC_RISCV32_SEMI} ${TC_RISCV32_START}
     COMMENT "Building RISC-V 32 freestanding runtime archive"

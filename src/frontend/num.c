@@ -27,6 +27,20 @@ static int big_reserve(TcBig *a, size_t cap) {
     if (cap <= a->cap) {
         return 0;
     }
+    size_t grown = a->cap == 0 ? 8u : a->cap;
+    if (grown < cap) {
+        while (grown < cap) {
+            if (grown > SIZE_MAX / 2u) {
+                grown = cap;
+                break;
+            }
+            grown *= 2u;
+        }
+        cap = grown;
+    }
+    if (cap > SIZE_MAX / sizeof(uint32_t)) {
+        return -1;
+    }
     fresh = (uint32_t *)tc_arena_alloc(a->arena, cap * sizeof(uint32_t));
     if (fresh == NULL) {
         return -1;
@@ -469,7 +483,8 @@ static int early_range(int dec_exp, const TcFloatFormat *fmt,
 
 static int decimal_to_float(const char *digits, size_t ndigits, int exp10,
                             int negative, const TcFloatFormat *fmt,
-                            uint64_t *out_bits, TcFloatRange *out_range) {
+                            const TcAllocator *alloc, uint64_t *out_bits,
+                             TcFloatRange *out_range) {
     TcArena arena;
     TcBig d;
     TcBig t;
@@ -526,7 +541,9 @@ static int decimal_to_float(const char *digits, size_t ndigits, int exp10,
         return 0;
     }
 
-    tc_arena_init(&arena, NULL);
+    if (alloc == NULL || tc_arena_init_with_allocator(&arena, alloc) != TC_RT_OK) {
+        return -1;
+    }
     big_init(&d, &arena);
     big_init(&t, &arena);
     big_init(&q, &arena);
@@ -708,6 +725,34 @@ static int decimal_to_float(const char *digits, size_t ndigits, int exp10,
     return 0;
 }
 
+TcRtStatus tc_decimal_to_float_with_allocator(const char *digits, size_t ndigits,
+                                               int exp10, int negative,
+                                               unsigned bit_width,
+                                               const TcAllocator *alloc,
+                                               uint64_t *out_bits,
+                                               TcFloatRange *out_range) {
+    TcFloatFormat fmt;
+    size_t i;
+    if (!tc_allocator_is_valid(alloc)) {
+        return TC_RT_INVALID_ARGUMENT;
+    }
+    if (digits == NULL || out_bits == NULL || out_range == NULL ||
+        ndigits > TC_FRONTEND_MAX_TOKEN_BYTES) {
+        return TC_RT_INVALID_ARGUMENT;
+    }
+    for (i = 0; i < ndigits; i++) {
+        if (digits[i] < '0' || digits[i] > '9') {
+            return TC_RT_INVALID_ARGUMENT;
+        }
+    }
+    if (format_init(bit_width, &fmt) != 0) {
+        return TC_RT_INVALID_ARGUMENT;
+    }
+    return decimal_to_float(digits, ndigits, exp10, negative, &fmt, alloc,
+                            out_bits, out_range) == 0
+               ? TC_RT_OK : TC_RT_OOM;
+}
+
 int tc_decimal_to_float(const char *digits, size_t ndigits, int exp10,
                         int negative, unsigned bit_width, uint64_t *out_bits,
                         TcFloatRange *out_range) {
@@ -718,6 +763,6 @@ int tc_decimal_to_float(const char *digits, size_t ndigits, int exp10,
     if (format_init(bit_width, &fmt) != 0) {
         return -1;
     }
-    return decimal_to_float(digits, ndigits, exp10, negative, &fmt, out_bits,
-                            out_range);
+    return decimal_to_float(digits, ndigits, exp10, negative, &fmt,
+                            tc_allocator_libc(), out_bits, out_range);
 }

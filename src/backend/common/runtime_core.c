@@ -73,7 +73,19 @@ _Noreturn void tc_rt_runtime_exit(uint32_t status) {
 
 /* Emitted once per process; a static buffer avoids charging the target stack
  * budget while the trap is being reported. */
-static char tc_rt_trap_record[TC_RT_RECORD_BUFFER_SIZE];
+static __attribute__((section(".bss.tc_rt_trap_record")))
+    char tc_rt_trap_record[TC_RT_RECORD_BUFFER_SIZE];
+
+_Noreturn void tc_rt_internal_error(const char *message) {
+    char buffer[TC_RT_RECORD_BUFFER_SIZE];
+    size_t length = 0;
+    length = record_append(buffer, sizeof(buffer), length, "TC-INTERNAL ");
+    length = record_append(buffer, sizeof(buffer), length,
+                           message != NULL ? message : "runtime contract violation");
+    length = record_append(buffer, sizeof(buffer), length, "\n");
+    record_emit(buffer, length);
+    tc_rt_platform_exit(71);
+}
 
 _Noreturn void tc_rt_trap(uint32_t code, uint32_t line,
                           uint32_t column, const char *file) {

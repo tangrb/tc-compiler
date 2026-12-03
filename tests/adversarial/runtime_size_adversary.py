@@ -339,9 +339,9 @@ leaf.o:
         checks += 1
         geometric_text = geometric.read_text(encoding="utf-8")
         assert "while (grown < cap)" in geometric_text
-        assert "a->cap = grown" in geometric_text
-        broken = num_source.replace("tc_arena_init(&arena, NULL);",
-                                    "tc_arena_init(&arena, 0);")
+        assert "cap = grown" in geometric_text
+        broken = num_source.replace("tc_arena_init_with_allocator(&arena, alloc)",
+                                     "tc_arena_init_with_allocator(&arena, 0)")
         checks += 1
         expect_failure("arena mutation anchor changed",
                        lambda: arena.generate_num(broken, root / "broken.c", True))

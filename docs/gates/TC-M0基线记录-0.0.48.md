@@ -3,7 +3,7 @@
 ## 结论
 
 **M0 PASS。** 已建立四 profile B0、验证 15 个固定 fixture，并在 `.tmp/` 中完成双 allocator
-arena 原型测量。后续 M1/M2 已通过，当前阶段状态见 [门禁总表](README.md)。
+arena 原型测量。后续 M1–M3 已通过，当前阶段状态见 [门禁总表](README.md)。
 
 ## 范围与证据
 

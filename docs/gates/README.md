@@ -17,18 +17,19 @@
 | G9 | S9 freestanding/裸机与 32 位后端 | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 多目标扩展与长期回归 | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 工具链与工程模型 | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 裸机瘦身与运行时模块化 | **进行中（M0–M2 PASS）** | [M0 记录](TC-M0基线记录-0.0.48.md)、[M1 记录](TC-M1链接布局记录-0.0.48.md)、[M2 记录](TC-M2运行时模块记录-0.0.48.md) |
+| G12 | 0.0.48 裸机瘦身与运行时模块化 | **进行中（M0–M3 PASS）** | [M0 记录](TC-M0基线记录-0.0.48.md)、[M1 记录](TC-M1链接布局记录-0.0.48.md)、[M2 记录](TC-M2运行时模块记录-0.0.48.md)、[M3 记录](TC-M3运行时缓冲记录-0.0.48.md) |
 
 ## 当前结论
 
 - G0–G11 全部通过。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
-  验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离已通过，M3–M5/G12 未开始。
-- 当前注册 115 项 CTest（fast 57）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 114 项；`vm.gdb.protocol` 为 451 checks。
-- M0–M2 聚焦结构测试通过；对抗套件 8/8，9 个关键源码变异与 35 个 M1/M2 布局变异全部杀死。
-- 测试基建支持有界 `--jobs`、Linux procfs/macOS libproc 进程快照、mutation 定向增量构建，
-  以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；不改变门禁语义。
+  验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过，M4–M5/G12 未开始。
+- 当前注册 117 项 CTest（fast 58）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 116 项；`vm.gdb.protocol` 为 451 checks。
+- M0–M3 聚焦结构测试通过；对抗套件 9/9，9 个关键源码变异与 39 个 M1–M3 布局变异全部杀死。
+- 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
+  以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离，
+  并行压力与 deadline/清理/进程身份对抗入口覆盖高负载行为。
 - CMake 构建树工具链清单统一 CTest 与直接脚本环境；`tests/run.py --exec` 为手工执行入口，
   `tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 另有独立门禁步骤。
 - 发布门禁校验自动/手动 tag 的 commit/tag 与签名证据，并强制 action SHA 固定、
@@ -75,6 +76,15 @@
 | 函数/描述符 GC、模块闭包、helper 隔离与命名 section | `toolchain.runtime_layout`、`conformance.s8_artifact` |
 | M2 模块/helper/section 对抗 | `adversarial.runtime_layout`（75 checks、35/35 killed） |
 | 自动对抗/差异门禁与静态收尾 | `tests/closeout.py --gates-only`、`tests/closeout.py` |
+
+## 0.0.48 M3 与 harness 证据入口
+
+| 范围 | 当前证据 |
+| ---- | ---- |
+| `D+1` 帧表、64/384 KiB 双 arena、16 KiB Token/replay 与十进制几何增长 | `runtime.unit`、`toolchain.runtime_layout`、`toolchain.arena_prototype` |
+| M3 BSS/arena/状态码失败关闭 | `adversarial.runtime_layout`（100 checks、39/39 killed） |
+| harness deadline、清理预算、PID 复用、快照失败与 libproc 缓存 | `adversarial.harness_timeout` |
+| harness 高负载并发重复 | `harness.selftest_stress` |
 
 ## 0.0.47 证据入口
 

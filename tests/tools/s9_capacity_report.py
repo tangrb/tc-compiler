@@ -176,7 +176,7 @@ def main() -> int:
             failures += 1
             print(f"  {row['profile']}: static span exceeds the 1 MiB profile")
     print("  input image window: 1 MiB; token limit: 16 KiB; "
-          "runtime arena: AArch64 8 MiB / 32-bit targets 128 KiB")
+          "runtime arenas: 64 KiB integer / 384 KiB float on every profile")
     if failures:
         print(f"{CASE_ID}: {failures} capacity failure(s)")
         return 1

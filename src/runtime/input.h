@@ -19,6 +19,9 @@
 #include "ir/type.h"
 #include "runtime/alloc.h"
 #include "runtime/io.h"
+#include "runtime/rt_status.h"
+
+#define TC_INPUT_REPLAY_CAP 16640u
 
 typedef struct {
     const TcIoSrc *src;
@@ -51,6 +54,8 @@ typedef enum {
 
 void tc_input_init(TcInput *input, const TcIoSrc *src,
                    const TcAllocator *alloc);
+TcRtStatus tc_input_init_with_allocator(TcInput *input, const TcIoSrc *src,
+                                         const TcAllocator *alloc);
 void tc_input_destroy(TcInput *input);
 TcInputStatus tc_input_read_token(TcInput *input);
 void tc_input_finish(TcInput *input, TcInputStatus status, uint64_t start);

@@ -13,7 +13,7 @@
 RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
 验证与 arena 原型测量已通过。M1 已实现四 profile 4 KiB 对齐、`--gc-sections`、精确根集合
-并保存 B1；M2 已拆分运行时模块、类型专用 helper 与逐函数 section，M3–M5/G12 尚未开始。
+并保存 B1；M2 已拆分运行时模块、类型专用 helper 与逐函数 section，M3 已落地 `D+1` 帧表、双 arena、16 KiB Token 与十进制几何增长；M4–M5/G12 尚未开始。
 
 ## StepCode 项目资源
 
@@ -91,10 +91,12 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
 - 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
   已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
-  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1` 与双 arena 尚未实现，M3–M5/G12 未执行。
-- 测试基建：harness 在 Linux 使用 procfs、macOS 使用 libproc 读取进程树，保留 `ps` 回退；
-  harness、determinism、size/layout、S9/S10 与 ABI fuzz 支持有界 `--jobs`；mutation 使用
-  定向增量构建并验证目标更新；`TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。
+  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4–M5/G12 未执行。
+- 测试基建：harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，保留 `ps` 回退；
+  case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
+  与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
+  size/layout、S9/S10 与 ABI fuzz 支持有界 `--jobs`；mutation 使用定向增量构建并验证目标更新；
+  `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code`
   自审；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 与 PR 模板同步强制。
 - 版本：已交付工具链为 0.0.47，0.0.48 为当前目标版本；语言与契约仍为 0.0.46/1，
@@ -102,9 +104,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；0.0.48 M0–M2 PASS；已注册 CTest 总数 115（fast 57），收尾包含
-  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 114 项。对抗套件 8/8 通过，
-  9 个关键源码变异与 35 个 M1/M2 布局变异全部杀死，见 `docs/gates/README.md`。
+- 门禁：G0–G11 PASS；0.0.48 M0–M3 PASS；已注册 CTest 总数 117（fast 58），收尾包含
+  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 116 项。对抗套件 9/9 通过，
+  9 个关键源码变异与 39 个 M1–M3 布局变异全部杀死，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -241,6 +243,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.48 M0 基线 / fixture / arena 原型 | `docs/gates/TC-M0基线记录-0.0.48.md`；入口 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.arena_prototype` |
 | 0.0.48 M1 链接布局 / B1 / 对抗 | `docs/gates/TC-M1链接布局记录-0.0.48.md`；入口 `toolchain.runtime_layout`/`adversarial.runtime_layout` |
 | 0.0.48 M2 运行时模块 / section / helper | `docs/gates/TC-M2运行时模块记录-0.0.48.md`；入口 `runtime.unit`/`toolchain.runtime_layout` |
+| 0.0.48 M3 BSS / arena / 输入缓冲 | `docs/gates/TC-M3运行时缓冲记录-0.0.48.md`；入口 `runtime.unit`/`toolchain.runtime_layout`/`adversarial.runtime_layout` |
 | 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |
@@ -262,6 +265,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | AOT 工具链驱动 | `src/driver/aot_driver.h`、`aot_driver.c`；私有临时工作区 `src/driver/aot_workspace.h`、`aot_workspace.c`；`src/driver/cli.h` |
 | VM 接口 / 内存对象 / 解释器 | `src/vm/vm.h`、`src/vm/internal.h`、`src/vm/memory.c`、`src/vm/interp.c` |
 | 测试基建 | `tests/README.md` |
+| Harness 超时、清理与压力回归 | `tests/harness/README.md`、`tests/harness/selftest_stress.py`、`tests/adversarial/harness_timeout_adversary.py` |
 | S1 确定性分片 / 性能基线 | `tests/determinism/s1_determinism.py`、`s1_determinism_unit.py`；`tests/tools/performance_baseline.py`；入口 `determinism.s1_runner`/`toolchain.performance_baseline`；`--jobs` 与 `TC_TEST_METRICS=1` 见 tests README |
 | 对抗测试 / 变异测试 | `tests/adversarial/README.md`；入口 `adversarial.semantics_oracle`/`adversarial.diagnostics`/`adversarial.pointer_state`/`adversarial.filesystem`/`adversarial.release_workflow`/`adversarial.runtime_size`/`adversarial.mutation`/`adversarial.runtime_layout` |
 | 门禁状态 | `docs/gates/README.md` |

@@ -42,7 +42,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 | AArch64 backend | `backend/aarch64/emit.h`, `emit_internal.h`, `emit.c`, `emit_abi.c`, `emit_ops.c`, `start.S`, `link.ld`, `platform_semihost.c`, `platform_baremetal.c`; `backend/common/toolchain.h` | backend | W=64 full lowering and deterministic assembly; AAPCS64 composites/HFA/indirect returns; object-table memory helpers; frame/static layout, static `.data`, reset entry with BSS clearing and region facts; far conditional/switch transfers use a local skip plus `b`; semihosting and bare-metal platform instances; ICF disabled; platform-instance capability limits rejected before emission | `tc-aot`, L5/L6 tests |
 | ARM32 backend | `backend/arm32/emit.h`, `emit_internal.h`, `emit.c`, `emit_abi.c`, `emit_ops.c`, `rt_helpers.c`, `aeabi.c`, `aeabi_glue.S`, `platform_mps2.c`, `start.S`, `link.ld` | backend | Independent W=32 Cortex-M7 lowering; base AAPCS32/ILP32 softfp classifier (core-register pairs for int64/float64; composites marshalled as memory words with Rule C.4/C.5 split; >4-byte returns indirect); object-table helpers, frame/static layout, reset vector with BSS clearing, 1 MiB code window, ICF disabled | `tc-aot`, L5/L6 tests |
 | RISC-V 32 backend | `backend/riscv32/emit.h`, `emit_internal.h`, `emit.c`, `emit_abi.c`, `emit_ops.c`, `rt_helpers.c`, `compiler_rt.c`, `semi.S`, `platform_virt.c`, `start.S`, `link.ld` | backend | Independent RV32IMAFDC lowering; base ILP32 soft-float classifier (a0-a7, aligned 64-bit pairs, 2*XLEN by-value aggregates with the one-register split, >2*XLEN by reference, indirect returns); far `br`/`br_if`/`switch`/`return` use auipc/jalr; reset entry with BSS clearing; NS16550A UART0 stdout/stdin, semihosting exit record, SiFive test finisher; RV32 compiler-runtime 64-bit division helpers; ICF disabled | `tc-aot`, L5/L6 tests |
-| Target runtime modules | `backend/common/runtime_core.c`, `runtime_memory.c`, `runtime_input.c`, `runtime_scalar.c`, `io_read_float.c`, `io_write_int.c`, `io_write_float.c`, `rt_alloc_int.c`, `runtime_internal.h`, `rt_abi.h`, `rt_platform.h` | runtime/backend | Freestanding core/memory/input/scalar/I/O modules with per-function/data sections; object-table memory checks (mandatory and checked), device-policy mapping, type-specific semantic and I/O helpers, arena allocator, 8192-byte static trap/exit record; platform seam supplies program stdout, exit-record channel and termination | AArch64/ARM32/RISC-V AOT, bare-metal tests |
+| Target runtime modules | `backend/common/runtime_core.c`, `runtime_memory.c`, `runtime_input.c`, `runtime_scalar.c`, `io_read_float.c`, `io_write_int.c`, `io_write_float.c`, `rt_alloc.c`, `rt_alloc_int.c`, `rt_alloc_float.c`, `runtime_internal.h`, `rt_abi.h`, `rt_platform.h` | runtime/backend | Freestanding core/memory/input/scalar/I/O modules with per-function/data sections; object-table memory checks (mandatory and checked), device-policy mapping, type-specific semantic and I/O helpers, arena allocator, 8192-byte static trap/exit record; platform seam supplies program stdout, exit-record channel and termination | AArch64/ARM32/RISC-V AOT, bare-metal tests |
 
 `tc_contract_check()` in `contract/contract.c` is the startup/L0 aggregate
 check. It must return `NULL`; any violation is an internal error, never a
@@ -158,10 +158,15 @@ contract check.
   `git diff --check HEAD`, the full adversarial CTest selection and the 51 static
   closing checks through it. `tc-aot` itself continues to resolve tools from
   PATH so relocated release bundles remain relocatable.
-- `tests/harness/runner.py` uses Linux procfs or macOS libproc for process-tree
-  snapshots and retains a `ps` fallback. `--jobs` uses forked case workers while
-  preserving per-case timeouts, isolated work directories, deterministic report
-  ordering and descendant cleanup.
+- `tests/harness/runner.py` uses Linux procfs or cached macOS libproc bindings for
+  process-tree snapshots and retains a `ps` fallback. `--jobs` uses forked case
+  workers while preserving per-case timeouts, isolated work directories,
+  deterministic report ordering and descendant cleanup. Case execution and
+  cleanup have separate monotonic deadlines; watcher/process joins are bounded,
+  and cleanup failure overrides a passing result or adds context to an existing
+  failure. Harness timing logic is tested with injected clocks/pollers, while
+  real-process tests use readiness handshakes and process identity rather than
+  fixed sleeps or wall-clock pass thresholds.
 - Mutation audits run in private `.tmp/` copies, reuse one build tree, delete the
   affected object, `libtc_core.a` and target binary to force a targeted rebuild,
   and verify that the mutant binary or staged linker resource changed before
@@ -486,8 +491,10 @@ contract check.
 - **Device-side imports**: AOT resolves imports at compile time only.  The
   freestanding runtime has no module loader and no host file access; stdin is a
   loader-injected length-plus-bytes image.
-- **Runtime arenas**: 8 MiB on AArch64 and 128 KiB on the 32-bit targets for
-  the runtime's private token/decimal buffers.  The ARM32 profile uses 64-bit
+- **Runtime arenas**: a 64 KiB integer arena serves input token/replay/scratch
+  buffers and a separate 384 KiB float arena serves exact decimal conversion.
+  `runtime/rt_config.h` is the shared source of profile `D`, `D+1` frame
+  capacity and arena sizes. The ARM32 profile uses 64-bit
   and 32-bit helpers from `aeabi.c`/`aeabi_glue.S`; the RISC-V profile uses
   `compiler_rt.c` for 64-bit division/remainder.  No libc or host compiler-rt
   archive is linked.  Checked build is available on all targets and only adds
@@ -865,7 +872,13 @@ implementation error; allocation failure follows the common OOM path.
   (UART0 framing on `aarch64-baremetal`, loader image on the semihosting/MPS2
   instances), the exit record and termination.  ARM32 adds word-pair scalar wrappers and ARM EABI division/
   memory helpers.  Traps use the span of the triggering instruction and the
-  same 15 `TC_RE_*` codes as the VM.
+  same 15 `TC_RE_*` codes as the VM. The target frame table is compiled per
+  profile as `D+1` entries. Runtime-private integer and floating arenas are
+  separate 64 KiB/384 KiB objects; input token growth stops at 16385 bytes
+  including NUL and replay at 16640 bytes. Allocator-aware initialization and
+  decimal conversion return `TC_RT_INVALID_ARGUMENT` for private contract
+  violations and `TC_RT_OOM` for allocation failure; target contract violations
+  use the `TC-INTERNAL` record and exit 71 rather than a language trap.
 - Toolchain: emission is deterministic; clang (`-target` from
   `tc_aot_target_triple`) assembles, `ld.lld` links with the bundled
   freestanding runtime and linker script, with `--icf=none` so distinct
@@ -935,7 +948,7 @@ Current implementation status:
 | 0.0.48 M1 4 KiB alignment, section GC, explicit roots and B1 | implemented |
 | bounded test parallelism, native process snapshots, incremental mutation builds and optional metrics | implemented as test infrastructure |
 | 0.0.48 M2 runtime modules, type-specific helpers and per-function sections | implemented |
-| 0.0.48 M3 `D+1` frame table and dual arena | not implemented; M3–M5/G12 pending |
+| 0.0.48 M3 `D+1` frame table, dual arenas and bounded input/decimal buffers | implemented; M4–M5/G12 pending |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

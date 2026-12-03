@@ -91,9 +91,10 @@ static int parse_float_token(TcInput *input, const char *token, size_t n,
         exponent = -exponent;
     }
     exponent -= (int)after;
-    rc = tc_decimal_to_float(digits, ndigits, exponent, negative, width, &bits,
-                            &range);
-    if (rc != 0 || range != TC_FLOAT_OK) {
+    rc = tc_decimal_to_float_with_allocator(
+        digits, ndigits, exponent, negative, width, tc_rt_allocator_float(),
+        &bits, &range);
+    if (rc != TC_RT_OK || range != TC_FLOAT_OK) {
         goto done;
     }
     *out = bits & tc_sem_mask(width);

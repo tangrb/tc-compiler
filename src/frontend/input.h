@@ -18,6 +18,7 @@
 
 #include "diagnostic/diagnostic.h"
 #include "runtime/alloc.h"
+#include "runtime/rt_status.h"
 
 /* Documented implementation limits (standard §13.5 allows documented
  * implementation limits; they must never be reported as language
@@ -38,6 +39,8 @@ typedef struct {
 } TcArena;
 
 void tc_arena_init(TcArena *arena, const TcAllocator *alloc);
+TcRtStatus tc_arena_init_with_allocator(TcArena *arena,
+                                         const TcAllocator *alloc);
 void tc_arena_destroy(TcArena *arena);
 void *tc_arena_alloc(TcArena *arena, size_t size);
 void *tc_arena_alloc0(TcArena *arena, size_t size);

@@ -1,6 +1,7 @@
 /* TC 0.0.46 standard input token reader. */
 #include "runtime/input.h"
 
+#include "runtime/rt_config.h"
 #include "runtime/rt_memory.h"
 
 #ifndef TC_TARGET_RUNTIME
@@ -14,19 +15,35 @@ static int is_space(uint8_t byte) {
            byte == 0x0du || byte == 0x20u;
 }
 
+TcRtStatus tc_input_init_with_allocator(TcInput *input, const TcIoSrc *src,
+                                         const TcAllocator *alloc) {
+    if (input == NULL || src == NULL || !tc_allocator_is_valid(alloc)) {
+        return TC_RT_INVALID_ARGUMENT;
+    }
+    tc_rt_memset(input, 0, sizeof(*input));
+    input->src = src;
+    input->alloc = alloc;
+    input->token_cap = 64;
+    input->token = (char *)input->alloc->alloc(input->alloc->ctx,
+                                               input->token_cap);
+    if (input->token == NULL) {
+        return TC_RT_OOM;
+    }
+    input->token[0] = '\0';
+    return TC_RT_OK;
+}
+
 void tc_input_init(TcInput *input, const TcIoSrc *src,
                    const TcAllocator *alloc) {
     if (input == NULL) {
         return;
     }
-    tc_rt_memset(input, 0, sizeof(*input));
-    input->src = src;
-    input->alloc = alloc != NULL ? alloc : tc_allocator_libc();
-    input->token_cap = 64;
-    input->token = (char *)input->alloc->alloc(input->alloc->ctx,
-                                               input->token_cap);
-    if (input->token != NULL) {
-        input->token[0] = '\0';
+    if (tc_input_init_with_allocator(input, src,
+                                    alloc != NULL ? alloc : tc_allocator_libc()) !=
+        TC_RT_OK) {
+        tc_rt_memset(input, 0, sizeof(*input));
+        input->src = src;
+        input->alloc = alloc != NULL ? alloc : tc_allocator_libc();
     }
 }
 
@@ -107,7 +124,7 @@ static int next_byte(TcInput *input, uint8_t *out) {
     return consume_byte(input, out);
 }
 
-#define TC_INPUT_MAX_TOKEN_BYTES 16384u
+#define TC_INPUT_MAX_TOKEN_BYTES (TC_INPUT_TOKEN_CAP - 1u)
 
 static TcInputStatus append_token(TcInput *input, char byte) {
     if (input->token == NULL) {
@@ -117,7 +134,8 @@ static TcInputStatus append_token(TcInput *input, char byte) {
         return TC_INPUT_IO;
     }
     if (input->token_len + 1u >= input->token_cap) {
-        size_t cap = input->token_cap * 2u;
+        size_t cap = input->token_cap < TC_INPUT_TOKEN_CAP / 2u
+                         ? input->token_cap * 2u : TC_INPUT_TOKEN_CAP;
         char *fresh = (char *)input->alloc->realloc(
             input->alloc->ctx, input->token, cap);
         if (fresh == NULL) {
@@ -439,6 +457,9 @@ int tc_input_restart(TcInput *input) {
         return -1;
     }
     combined = token_remaining + replay_remaining + buffer_remaining;
+    if (combined > TC_INPUT_REPLAY_CAP) {
+        return -1;
+    }
     if (combined != 0u) {
         replay = (char *)input->alloc->alloc(input->alloc->ctx, combined);
         if (replay == NULL) {
