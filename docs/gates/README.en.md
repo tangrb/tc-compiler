@@ -18,19 +18,20 @@ snapshots stay in git history rather than branch documentation.
 | G9 | S9 freestanding/bare metal and 32-bit backend | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 multi-target expansion and long-term regression | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **IN PROGRESS (M0 PASS)** | [M0 record](TC-M0基线记录-0.0.48.md) |
+| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **IN PROGRESS (M0–M1 PASS)** | [M0 record](TC-M0基线记录-0.0.48.md), [M1 record](TC-M1链接布局记录-0.0.48.md) |
 
 ## Current conclusion
 
 - G0–G11 PASS.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
-  measurements pass; M1–M5/G12 have not started.
-- The current suite registers 112 CTests (56 fast) and 51 closing checks; the CI
-  preset runs 111 tests after excluding the resource-heavy
+  measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
+  M2–M5/G12 have not started.
+- The current suite registers 114 CTests (56 fast) and 51 closing checks; the CI
+  preset runs 113 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
-- M0 focused tests, all 56 fast tests, all 7 adversarial entries, the complete 112-test suite
-  and all 51 closing checks pass; all 9 source mutants are killed.
+- M1 focused tests, all 56 fast tests, all 8 adversarial entries, the current 114-test suite
+  and all 51 closing checks pass; all 9 critical and 20 M1 layout mutants are killed.
 - The build-tree toolchain manifest unifies CTest and direct-script environments;
   `tests/run.py --exec` and `tests/closeout.py` are the current ad-hoc and closing entry points.
 - Release gates validate automatic/manual tag commit/tag binding and signed
@@ -59,7 +60,7 @@ git history rather than branch documentation.
 | Scope | Current evidence |
 | ---- | --------------- |
 | Fixed fixtures, sidecars and case ids | `toolchain.runtime_size_fixtures` |
-| Four-profile B0, ELF/section/BSS/archive closure | `toolchain.size_baseline` |
+| Four-profile B0 (historical M0 baseline), ELF/section/BSS/archive closure | `toolchain.size_baseline` |
 | Dual allocators, 16 KiB tokens, mixed reads and restart/replay | `toolchain.arena_prototype` |
 | Semantics/input, diagnostics, pointers, filesystem identity, release workflows and M0 tool adversaries | `adversarial.semantics_oracle`, `adversarial.diagnostics`, `adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`, `adversarial.runtime_size` |
 | Critical source mutants | `adversarial.mutation` (9/9 killed) |

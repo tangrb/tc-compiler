@@ -28,10 +28,10 @@ PASS 证据。
 
 0.0.48 的固定语料已登记在 `fixtures/runtime_size/`，对应
 [开发测试计划](../docs/TC开发计划-0.0.48.md)与
-[运行时模块化设计](../docs/TC运行时模块化设计-0.0.48.md)。M0 已注册
-`toolchain.runtime_size_fixtures`、`toolchain.size_baseline` 与
-`toolchain.arena_prototype`，覆盖 fixture/侧车追溯、四 profile B0 与独立 ELF/归档
-解析，以及双 allocator 几何增长原型；M1–M5/G12 未执行。
+[运行时模块化设计](../docs/TC运行时模块化设计-0.0.48.md)。M0–M1 已注册
+`toolchain.runtime_size_fixtures`、`toolchain.size_baseline`、`toolchain.runtime_layout` 与
+`toolchain.arena_prototype`，覆盖 fixture/侧车追溯、四 profile B0/B1、独立 ELF/归档解析、
+4 KiB/GC/根集合，以及双 allocator 几何增长原型；M2–M5/G12 未执行。
 
 `determinism.s1` 默认保持完整验证；`--phase=repeated|harness|order` 可单独运行
 重复执行、哈希种子或顺序扰动阶段，`--shard-index`/`--shard-count` 对源与用例
@@ -47,13 +47,14 @@ PASS 证据。
 | Traceability | `traceability/` | — | 80 码表、结构性覆盖矩阵、生成器检查、矩阵 case id 存在性交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导的期望值及规范来源；`validate.py` 校验诊断与运行时 golden，`run.py` 执行 w32/w64 运行时 golden |
 | Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料 |
-| Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测；`toolchain.performance_baseline`（编译/产物/VM/QEMU 规模报告，时间与 RSS 不作阈值）；M0 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.arena_prototype`（固定语料、四 profile B0、ELF/归档结构与双 arena 原型） |
+| Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测；`toolchain.performance_baseline`（编译/产物/VM/QEMU 规模报告，时间与 RSS 不作阈值）；M0–M1 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.runtime_layout`/`toolchain.arena_prototype`（固定语料、四 profile B0/B1、ELF/归档结构、4 KiB/GC/根集合与双 arena 原型） |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
-| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流负向变异、M0 工具失败关闭与 9 个关键源码变异；见 [adversarial/README.md](adversarial/README.md) |
+| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流负向变异、M0 工具失败关闭、M1 链接布局失败关闭与 20 个布局变异、9 个关键源码变异；见 [adversarial/README.md](adversarial/README.md) |
 
-对抗套件共 7 个 CTest：6 个 fast，`adversarial.mutation` 为 slow，当前必须杀死 9 个
-关键源码变异。`UBScan` 不是当前仓库配置的工作流；UBSan 已包含在 `ASan` 工作流中。
+对抗套件共 8 个 CTest：6 个 fast，`adversarial.mutation` 与 `adversarial.runtime_layout`
+为 slow；当前必须杀死 9 个关键源码变异和 20 个 M1 链接布局变异。`UBScan` 不是当前仓库
+配置的工作流；UBSan 已包含在 `ASan` 工作流中。
 
 运行：
 
@@ -187,35 +188,40 @@ CTest 入口 `toolchain.performance_baseline` 运行小规模 AArch64 裸机报�
 `--qemu` 省略时只验证编译与 VM 执行。其它 profile 可显式选择
 `arm32-baremetal`、`riscv32-baremetal` 或 `aarch64-linux-user`。
 
-### 0.0.48 M0 基线与 arena 原型
+### 0.0.48 M0–M1 基线、布局与 arena 原型
 
 `toolchain.runtime_size_fixtures`（fast）校验 15 个 case id、目录、严格侧车与计划附录。
-`toolchain.size_baseline`（aot/slow）在四 profile 上运行固定语料，生成 asm/obj/elf/flat、
+`toolchain.size_baseline`（aot/slow）在四 profile 上运行固定语料，生成 B1 的 asm/obj/elf/flat、
 重复 ELF、VM 期望、独立 ELF section/program header/BSS 和归档依赖闭包报告。
+`toolchain.runtime_layout`（aot/slow）通过测试专用 ld 包装器检查 4 KiB `PT_LOAD`、
+`--gc-sections`、`--icf=none`、RISC-V `--no-relax`、归档成员回收与入口/`tc_main`/向量表/
+`funcaddr` 根集合。
 `toolchain.arena_prototype`（slow）在 `.tmp/` 中编译宿主探针，以独立整数/浮点 allocator
 测量 16 KiB Token、混合读取与 restart/replay，并比较当前精确增长和几何增长原型。
 
 ```sh
 ctest --test-dir .tmp/build --output-on-failure \
-  -R '^toolchain\.(runtime_size_fixtures|size_baseline|arena_prototype)$'
+  -R '^toolchain\.(runtime_size_fixtures|size_baseline|runtime_layout|arena_prototype)$'
 
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/performance_baseline.py \
   --tc-vm .tmp/build/src/driver/tc-vm --tc-aot .tmp/build/src/driver/tc-aot \
   --fixtures tests/fixtures/runtime_size \
-  --output .tmp/runtime-size-b0.json --work-dir .tmp \
-  --repeat 2 --llvm-nm llvm-nm
+  --output .tmp/runtime-size-b1.json --work-dir .tmp \
+  --repeat 2 --kind B1 --llvm-nm llvm-nm
 ```
 
-基线报告 schema 为 1、`kind` 为 `B0`；ELF 解析不依赖 `tc-aot` 自报大小，归档闭包来自
-对象未定义符号的传递成员图，但不是实际 link map。`--qemu` 仅用于单 profile 原生执行，
-省略时仍完成四 profile 编译与 VM 验证。arena 原型只要求几何增长满足 64 KiB/384 KiB；
-时间和 RSS 不作为阈值。当前证据与限制见
-[M0 记录](../docs/gates/TC-M0基线记录-0.0.48.md)。
+基线报告 schema 为 1，M0 使用 `kind: B0`，M1 起使用 `kind: B1`；ELF 解析不依赖
+`tc-aot` 自报大小，归档闭包来自对象未定义符号的传递成员图，实际 link map 由
+`toolchain.runtime_layout` 独立检查。`--qemu` 仅用于单 profile 原生执行，省略时仍完成
+四 profile 编译与 VM 验证。arena 原型只要求几何增长满足 64 KiB/384 KiB；时间和 RSS
+不作为阈值。当前证据与限制见
+[M0 记录](../docs/gates/TC-M0基线记录-0.0.48.md)与
+[M1 记录](../docs/gates/TC-M1链接布局记录-0.0.48.md)。
 
-CTest 注册总数 112（fast 56），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 111 项；收尾检查 51 项，G0–G11 全部通过，
-0.0.48 M0 通过。对抗套件 7/7 通过，9 个关键源码变异全部杀死。
+CTest 注册总数 114（fast 56），CI 预设排除资源密集的
+`conformance.s10_long_branch` 后执行 113 项；收尾检查 51 项，G0–G11 全部通过，
+0.0.48 M0–M1 通过。对抗套件 8/8 通过，9 个关键源码变异与 20 个 M1 布局变异全部杀死。
 0.0.46 harness 873/873
 （608 编译、131 工具、133 运行、1 属性）；单元检查 frontend 688、sem 102、ct 370、
 ir 7308、vm 514、aot 82、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、

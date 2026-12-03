@@ -27,6 +27,8 @@ FIXED_LABELS = {
     "toolchain.runtime_size_fixtures": {"toolchain", "fast"},
     "toolchain.arena_prototype": {"toolchain", "slow"},
     "toolchain.size_baseline": {"toolchain", "aot", "slow"},
+    "toolchain.runtime_layout": {"toolchain", "aot", "slow"},
+    "adversarial.runtime_layout": {"toolchain", "aot", "slow"},
     "adversarial.semantics_oracle": {"unit", "fast"},
     "adversarial.diagnostics": {"conformance", "fast"},
     "adversarial.pointer_state": {"conformance", "fast"},
@@ -35,7 +37,7 @@ FIXED_LABELS = {
     "adversarial.runtime_size": {"toolchain", "fast"},
     "adversarial.mutation": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 112
+TOTAL_CTESTS = 114
 FAST_CTESTS = 56
 CHECKS = 0
 FAILS = 0

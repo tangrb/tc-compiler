@@ -11,13 +11,17 @@
 - Freeze the [0.0.48 development test plan](docs/TC开发计划-0.0.48.md) and
   [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md), and register 15 fixed
   fixtures. M0 four-profile B0, fixture validation and dual-arena prototype measurements
-  pass; M1–M5/G12 have not started.
+  pass. M1 four-profile 4 KiB alignment, section GC, explicit roots and B1 also pass;
+  M2–M5/G12 have not started.
 
 ### Test infrastructure
 
 - Add 0.0.48 M0 fixed-fixture baselines, independent ELF/section/BSS and archive-closure
   inspection, and a dual-allocator geometric-growth arena prototype; time and RSS remain
   non-threshold observations.
+- Complete M1 four-profile 4 KiB alignment, section GC, explicit roots and B1; add
+  all-fixture link-layout checks and `adversarial.runtime_layout` with 49 fail-closed
+  checks and 20 negative mutants.
 - Expand adversarial coverage with M0 tool failure closure, input-token, pointer-state,
   filesystem-identity and release-workflow cases, and increase source mutants to nine.
   Fix ELF32 program-header parsing and arena injector-anchor failure closure.

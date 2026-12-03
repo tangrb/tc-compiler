@@ -12,7 +12,8 @@
 后续 0.0.48–0.0.56 开发顺序见 `docs/TC开发目标规划-0.0.48-0.0.56.md`；
 RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
-验证与 arena 原型测量已通过，M1–M5 与 G12 尚未开始，当前已交付工具链仍为 0.0.47。
+验证与 arena 原型测量已通过。M1 已实现四 profile 4 KiB 对齐、`--gc-sections`、精确根集合
+并保存 B1；M2–M5 与 G12 尚未开始，当前已交付工具链仍为 0.0.47。
 
 ## StepCode 项目资源
 
@@ -89,16 +90,16 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
 - 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
-  已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过。运行时模块
-  拆分、4 KiB/GC、`D+1` 与双 arena 尚未实现，M1–M5/G12 未执行。
+  已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
+  4 KiB/GC/根集合与 B1 已通过。运行时模块拆分、`D+1` 与双 arena 尚未实现，M2–M5/G12 未执行。
 - 版本：已交付工具链为 0.0.47，0.0.48 为当前目标版本；语言与契约仍为 0.0.46/1，
   工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；已注册 CTest 总数 112（fast 56），收尾检查 51 项；CI 预设排除
-  资源密集的 `conformance.s10_long_branch` 后运行 111 项。对抗套件 7/7 通过，9 个关键
-  源码变异全部杀死，见 `docs/gates/README.md`。
+- 门禁：G0–G11 PASS；0.0.48 M0–M1 PASS；已注册 CTest 总数 114（fast 56），收尾检查
+  51 项；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 113 项。对抗套件 8/8 通过，
+  9 个关键源码变异与 20 个 M1 布局变异全部杀死，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

@@ -135,8 +135,8 @@ contract check.
   sizes and alignment. Archive dependency closure starts from object undefined
   symbols and follows the transitive archive-member graph through `llvm-nm`; it
   is not a substitute for the actual linker map. Schema 1 reports use
-  `kind: "B0"` and are generated beneath `.tmp/`; they are baselines, not final
-  size or dependency gates.
+  `kind: "B0"` for the historical M0 baseline and `kind: "B1"` after M1 alignment/GC;
+  they are generated beneath `.tmp/` and are not final size or dependency gates.
 - `tests/tools/arena_capacity_check.py` builds a host-only probe under `.tmp/`
   with separate integer and floating-point allocators. It instruments a generated
   copy of `frontend/num.c`, measures 16 KiB tokens, mixed reads and
@@ -914,7 +914,8 @@ Current implementation status:
 | freestanding/bare-metal platform instances, 32-bit backends | implemented |
 | 0.0.48 M0 baseline tooling and arena prototype | implemented as host-side test tooling |
 | build-tree test toolchain manifest and closeout runner | implemented as test infrastructure |
-| 0.0.48 runtime modularization, 4 KiB/GC, `D+1` frame table and dual arena | not implemented; M1–M5/G12 pending |
+| 0.0.48 M1 4 KiB alignment, section GC, explicit roots and B1 | implemented |
+| 0.0.48 M2–M3 runtime modularization, `D+1` frame table and dual arena | not implemented; M2–M5/G12 pending |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

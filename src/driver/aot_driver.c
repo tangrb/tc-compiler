@@ -2439,6 +2439,9 @@ static int run_aot(const TcAnalysis *analysis,
         /* Standard §3.13.3: distinct function entry addresses; never fold
          * identical code or merge entries. */
         argv[argument_index++] = "--icf=none";
+        argv[argument_index++] = "--gc-sections";
+        argv[argument_index++] = "-z";
+        argv[argument_index++] = "max-page-size=4096";
         if (flat) {
             argv[argument_index++] = "--oformat=binary";
         }

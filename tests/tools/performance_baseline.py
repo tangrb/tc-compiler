@@ -117,6 +117,8 @@ def main() -> int:
     parser.add_argument("--qemu", help="QEMU executable; enables native execution")
     parser.add_argument("--fixtures", type=Path,
                         help="use the fixed 0.0.48 runtime-size fixture corpus")
+    parser.add_argument("--kind", choices=("B0", "B1"), default="B0",
+                        help="runtime-size baseline kind (default: B0)")
     parser.add_argument("--profiles", nargs="+",
                         choices=("aarch64-baremetal", "arm32-baremetal",
                                  "riscv32-baremetal", "aarch64-linux-user"),
@@ -131,7 +133,8 @@ def main() -> int:
         fixture_args = ["--tc-vm", str(args.tc_vm), "--tc-aot", str(args.tc_aot),
                         "--fixtures", str(args.fixtures), "--output", str(args.output),
                         "--work-dir", str(args.work_dir or args.output.parent),
-                        "--repeat", str(args.repeat), "--timeout", str(args.timeout)]
+                        "--repeat", str(args.repeat), "--timeout", str(args.timeout),
+                         "--kind", args.kind]
         if args.profiles:
             fixture_args += ["--profiles", *args.profiles]
         if args.llvm_nm:

@@ -4,7 +4,8 @@
 0.0.47 工具链与工程模型已交付，G0–G11 全部通过。0.0.48 的
 [开发测试计划](docs/TC开发计划-0.0.48.md)与
 [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)已冻结，固定 fixture 已登记；
-M0 基线、fixture 验证与 arena 原型测量已通过，M1–M5/G12 未开始。后续版本顺序见
+M0 基线、fixture 验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1 已通过，
+M2–M5/G12 未开始。后续版本顺序见
 [TC 开发目标规划 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md)。
@@ -15,7 +16,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 当前可贡献内容
 
-- 0.0.48 M1–M5 裸机瘦身、链接期 section 回收与运行时模块化；M0 基线工具已完成。
+- 0.0.48 M2–M5 运行时模块化、BSS/arena、集成对抗与发布收尾；M0–M1 基线工具与链接布局已完成。
 - 0.0.49 结构体访问、栈帧/调用与浮点快速路径。
 - 0.0.46 标准勘误、歧义澄清、诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
@@ -86,8 +87,8 @@ python3 tests/closeout.py --build-dir .tmp/build
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 112 项（fast 56），收尾检查 51 项，G0–G11 全部通过，0.0.48 M0 通过；CI 预设排除
-资源密集的 `conformance.s10_long_branch` 后运行 111 项。发布工作流变更必须保持自动/手动 tag 的
+当前注册 114 项（fast 56），收尾检查 51 项，G0–G11 全部通过，0.0.48 M0–M1 通过；CI 预设排除
+资源密集的 `conformance.s10_long_branch` 后运行 113 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要

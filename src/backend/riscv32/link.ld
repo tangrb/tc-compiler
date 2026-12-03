@@ -16,17 +16,21 @@ SECTIONS
   . = 0x80000000;
   .text : {
     __tc_code_start = .;
-    *(.text._start)
+    KEEP(*(.text._start))
+    KEEP(*(.text.tc_main))
     *(.text*)
     __tc_code_end = .;
   }
+  . = ALIGN(0x1000);
   .rodata : { *(.rodata*) }
 
   /* The emitter writes the static language region first in .data, so this
    * address is also __tc_static_region.  Code and rodata may grow to 16 MiB
    * below it. */
+  . = ALIGN(0x1000);
   . = 0x81000000;
   .data : { *(.data*) }
+  . = ALIGN(0x1000);
   .bss : {
     . = ALIGN(16);
     __bss_start = .;

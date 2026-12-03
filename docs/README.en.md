@@ -44,7 +44,8 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
   for closing checks.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
-  measurements pass; M1–M5/G12 have not started.
+  measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
+  M2–M5/G12 have not started.
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - The 0.0.48–0.0.56 development sequence is defined in

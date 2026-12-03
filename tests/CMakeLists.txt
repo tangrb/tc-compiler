@@ -414,12 +414,29 @@ if(TC_ENABLE_AOT_TESTS)
                      --tc-vm $<TARGET_FILE:tc-vm>
                      --tc-aot $<TARGET_FILE:tc-aot>
                      --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size
-                     --output ${CMAKE_BINARY_DIR}/runtime-size-b0.json
+                     --output ${CMAKE_BINARY_DIR}/runtime-size-b1.json
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-size-baseline
                      --repeat 2
+                     --kind B1
                      --llvm-nm ${TC_LLVM_NM})
     set_tests_properties(toolchain.size_baseline PROPERTIES
                          TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME toolchain.runtime_layout
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/runtime_layout_test.py
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --clang ${TC_TARGET_CLANG}
+                     --llvm-ar ${TC_LLVM_ARCHIVER}
+                     --llvm-nm ${TC_LLVM_NM}
+                     --ld ${TC_LLD}
+                     --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-layout)
+    set_tests_properties(toolchain.runtime_layout PROPERTIES TIMEOUT 180)
+    add_test(NAME adversarial.runtime_layout
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/runtime_layout_adversary.py)
+    set_tests_properties(adversarial.runtime_layout PROPERTIES
+                         TIMEOUT 1800 RUN_SERIAL TRUE)
     add_test(NAME p4a.debug
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/p4a_debug_cases.py
@@ -768,7 +785,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|mutation)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|mutation)$")
         list(APPEND tc_labels toolchain)
     else()
         list(APPEND tc_labels unit)
@@ -785,6 +802,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^determinism\\.s(7|8|9|10)$" OR
        tc_test_name STREQUAL "toolchain.performance_baseline" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
+       tc_test_name STREQUAL "toolchain.runtime_layout" OR
+       tc_test_name STREQUAL "adversarial.runtime_layout" OR
        tc_test_name MATCHES "^release\\.(layout|t6_repro|s10_audit)$")
         set(tc_is_aot TRUE)
         list(APPEND tc_labels aot)
@@ -794,6 +813,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
     if(tc_test_name STREQUAL "adversarial.mutation" OR
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
+       tc_test_name STREQUAL "toolchain.runtime_layout" OR
+       tc_test_name STREQUAL "adversarial.runtime_layout" OR
        tc_test_name STREQUAL "toolchain.arena_prototype" OR
        tc_test_name MATCHES "^gdb_(journal|rsp)\\.unit$" OR
        tc_test_name MATCHES "^vm\\.gdb\\.(protocol|semantics)$")

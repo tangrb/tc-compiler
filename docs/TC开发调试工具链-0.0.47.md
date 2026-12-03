@@ -1194,8 +1194,8 @@ PASS 证据。
 | S1 确定性阶段/分片反馈与性能观测（不改变语言契约） | `determinism.s1_runner`、`toolchain.performance_baseline` |
 | 独立 Oracle、文件身份与发布门禁对抗验证 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.mutation` |
 
-当前注册 112 项 CTest（fast 56）；CI 预设排除资源密集的
-`conformance.s10_long_branch` 后运行 111 项。S8 生成式套件每个 family 运行 64 seeds，
+当前注册 114 项 CTest（fast 56）；CI 预设排除资源密集的
+`conformance.s10_long_branch` 后运行 113 项。S8 生成式套件每个 family 运行 64 seeds，
 S10 ABI fuzz 运行 32 seeds。`UBScan` 不是仓库工作流；UBSan 已包含在 `ASan` 工作流中。
 标签集合固定为 `unit`、`conformance`、`determinism`、`toolchain`、`aot`、`slow`、`fast`；每个测试至少一个
 标签，`fast` 与 `slow` 互斥。`fast` 不依赖 gdb/qemu/clang/lld，且不含 scale/longterm/slow
@@ -1208,8 +1208,8 @@ S10 ABI fuzz 运行 32 seeds。`UBScan` 不是仓库工作流；UBSan 已包含�
 - G11 证据按 §6.10 验收；证据缺失、SKIP、字段不完整、签名或来源校验失败均不构成 PASS。
 - 新增测试全部进入 `ctest`，`fast` 子集在 CI 上通过；既有 `ctest`、golden、确定性、
   `docs.cleanup` 与发布审计零回归。语言差分仍只比较 stdout、首个 trap 与退出状态。
-- 当前注册 112 项 CTest（fast 56）；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 111 项。S8 fuzz 每个 family 64 seeds，
+- 当前注册 114 项 CTest（fast 56）；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 113 项。S8 fuzz 每个 family 64 seeds，
   S10 ABI fuzz 32 seeds；`adversarial.mutation` 的 9 个关键变异必须全部被杀。
 - 发布工作流必须保持 action SHA 固定、默认只读权限、禁止 `pull_request_target` 与
   失败开放步骤、证据查询绑定 commit、候选目录限定清理，并通过

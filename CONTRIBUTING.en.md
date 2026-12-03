@@ -5,7 +5,7 @@ the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and pro
 are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/TC开发计划-0.0.48.md)
 and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen, and the
 fixed fixtures are registered. M0 baseline, fixture validation and arena prototype measurements
-pass; M1–M5/G12 have not started. Later version order is defined in the
+pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass; M2–M5/G12 have not started. Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
@@ -16,7 +16,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- 0.0.48 M1–M5 bare-metal size reduction, link-time section collection and runtime modularization; M0 baseline tooling is complete.
+- 0.0.48 M2–M5 runtime modularization, BSS/arena, integration/adversarial validation and release closeout; M0–M1 baseline tooling and link layout are complete.
 - 0.0.49 struct access, stack-frame/call and floating-point fast paths.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
 - Native compiler design: IR, ABI, profiles, roadmap.
@@ -94,8 +94,8 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 112 registered tests (56 fast), 51 closing checks, G0–G11 PASS and 0.0.48 M0 PASS.
-The CI preset runs 111 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+There are 114 registered tests (56 fast), 51 closing checks, G0–G11 PASS and 0.0.48 M0–M1 PASS.
+The CI preset runs 113 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
 `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`

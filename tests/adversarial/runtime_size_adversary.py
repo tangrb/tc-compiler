@@ -118,6 +118,20 @@ def main() -> int:
             assert info["sections"][".text"]["size"] == 4
             assert info["load_segments"] == [
                 {"offset": 0x200, "file_size": 4, "align": 0x1000}]
+            assert info["sections"][".text"]["address"] == info["entry"]
+            assert info["sections"][".text"]["align"] == 4
+            checks += 1
+            baseline.validate_b1_elf(info, "valid-b1")
+            checks += 1
+            expect_failure("B1 without PT_LOAD",
+                           lambda: baseline.validate_b1_elf(
+                               {**info, "load_segments": []}, "no-load"))
+            checks += 1
+            expect_failure("B1 with non-4 KiB PT_LOAD",
+                           lambda: baseline.validate_b1_elf(
+                               {**info, "load_segments": [
+                                   {"offset": 0x200, "file_size": 4, "align": 0x2000}]},
+                               "bad-align"))
 
             bad_magic = bytearray(image)
             bad_magic[:4] = b"NOPE"

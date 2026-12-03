@@ -41,8 +41,8 @@ arena 原型峰值（四 profile 相同）：
 
 ## 验证状态
 
-- M0 聚焦 5 项 CTest、fast 56 项与完整 112 项 CTest 全部通过。
-- 对抗套件 7/7 通过，9 个关键源码变异全部杀死。
+- M0 聚焦 5 项 CTest、fast 56 项与 M0 退出时完整 CTest 全部通过。
+- M0 退出时对抗套件 7/7 通过，9 个关键源码变异全部杀死。
 - `docs.cleanup`、`toolchain.presets` 与 case id 检查通过。
 
 ## 复现

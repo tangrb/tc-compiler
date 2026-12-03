@@ -37,7 +37,7 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
 - CMake 配置生成构建树工具链清单，CTest 与直接脚本共用 `tests/toolchain.py`；手工命令使用
   `tests/run.py --exec`，收尾静态检查使用 `tests/closeout.py`。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
-  验证与 arena 原型测量已通过，M1–M5/G12 未开始。
+  验证与 arena 原型测量已通过；M1 的 4 KiB/GC/根集合与 B1 已通过，M2–M5/G12 未开始。
 - 宿主实现使用严格 C11 与 POSIX 2008；实现约定见
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
 - 0.0.48–0.0.56 开发顺序见 [TC 开发目标规划](TC开发目标规划-0.0.48-0.0.56.md)；

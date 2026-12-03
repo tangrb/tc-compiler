@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.47` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain |
 | Gates | G0–G11 PASS |
-| Current stage | `tc-0.0.48` M0 PASS; M1–M5 have not started |
+| Current stage | `tc-0.0.48` M0–M1 PASS; M2–M5 have not started |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
@@ -22,8 +22,8 @@ acceptance gates for 0.0.48–0.0.56 are defined in the
 0.0.48 work is split into a [development test plan](docs/TC开发计划-0.0.48.md) and a
 [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md). Both documents are
 frozen and the fixed fixtures are registered. M0 baseline, fixture validation and arena
-prototype measurements pass; the product runtime remains the 0.0.47 implementation, and
-M1–M5/G12 have not started.
+prototype measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass.
+The product runtime remains the 0.0.47 implementation; M2–M5/G12 have not started.
 
 ## Quick start
 
@@ -202,14 +202,15 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 
 ### Verification status
 
-- 112 registered CTests, including 56 fast tests, and 51 closing checks.
-- The CI preset runs 111 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 114 registered CTests, including 56 fast tests, and 51 closing checks.
+- The CI preset runs 113 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- **G0–G11 PASS.** The 0.0.48 M0 focused tests, all 56 fast tests, all 7 adversarial
-  entries and the complete 112-test suite pass; all 9 mutants are killed.
+- **G0–G11 PASS.** The 0.0.48 M0–M1 focused tests, all 56 fast tests, all 8 adversarial
+  entries and the current 114-test suite pass; all 9 critical and 20 M1 layout mutants are killed.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
-  the [M0 record](docs/gates/TC-M0基线记录-0.0.48.md) and [tests/README.md](tests/README.md).
+  the [M0 record](docs/gates/TC-M0基线记录-0.0.48.md), the
+  [M1 record](docs/gates/TC-M1链接布局记录-0.0.48.md) and [tests/README.md](tests/README.md).
 
 ## Development roadmap
 

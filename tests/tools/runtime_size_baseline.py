@@ -141,22 +141,25 @@ def elf_info(data: bytes) -> dict:
             offset = shoff + index * shentsize
             fields = struct.unpack_from(
                 "<IIQQQQIIQQ" if is64 else "<IIIIIIIIII", data, offset)
-            name_offset, sh_type, _, _, sh_offset, sh_size = fields[:6]
+            name_offset, sh_type, _, sh_addr, sh_offset, sh_size = fields[:6]
+            sh_addralign = fields[8]
             if sh_type != 8 and sh_size:
                 _check_range(data, sh_offset, sh_size,
                              f"ELF section {index} data")
-            sections[index] = (name_offset, sh_type, sh_offset, sh_size)
+            sections[index] = (name_offset, sh_type, sh_addr, sh_offset, sh_size,
+                               sh_addralign)
     if shstr_index >= shnum:
         fail("ELF section-name string-table index is out of range")
     names = b""
     if shstr_index in sections:
-        _, sh_type, offset, size = sections[shstr_index]
+        _, sh_type, _, offset, size, _ = sections[shstr_index]
         if sh_type != 3:
             fail("ELF section-name string table has the wrong type")
         _check_range(data, offset, size, "ELF section-name string table")
         names = data[offset:offset + size]
     named = {}
-    for index, (name_offset, sh_type, offset, size) in sections.items():
+    for index, (name_offset, sh_type, address, offset, size,
+                section_align) in sections.items():
         if name_offset >= len(names):
             if name_offset != 0 or names:
                 fail(f"ELF section {index} name is outside the string table")
@@ -170,7 +173,8 @@ def elf_info(data: bytes) -> dict:
             if name in named:
                 fail(f"duplicate ELF section name: {name}")
             named[name] = {"index": index, "type": sh_type,
-                           "offset": offset, "size": size,
+                           "address": address, "offset": offset, "size": size,
+                           "align": section_align,
                            "sha256": sha256(data[offset:offset + size])}
     loads = []
     minimum_program_size = 56 if is64 else 32
@@ -193,6 +197,14 @@ def elf_info(data: bytes) -> dict:
     return {"elf_class": elf_class, "type": etype, "machine": machine,
             "entry": entry, "sha256": sha256(data), "bytes": len(data),
             "sections": named, "load_segments": loads}
+
+
+def validate_b1_elf(info: dict, label: str) -> None:
+    loads = info.get("load_segments")
+    if not loads:
+        fail(f"{label}: ELF has no PT_LOAD segments")
+    if any(load.get("align") != 4096 for load in loads):
+        fail(f"{label}: every PT_LOAD segment must be 4 KiB aligned")
 
 
 def parse_archive_nm(text: str) -> dict[str, dict[str, set[str]]]:
@@ -286,7 +298,7 @@ def qemu_command(qemu: str, image: Path, profile: str, work: Path,
 
 
 def emit_case(case: dict, profile: str, tc_aot: Path, work: Path,
-              repeat: int, nm: str | None, timeout: int) -> dict:
+              repeat: int, nm: str | None, timeout: int, kind: str) -> dict:
     root = case["path"]
     source = root / "root.tc"
     common = [str(tc_aot.resolve()), f"--profile={profile}"]
@@ -311,6 +323,8 @@ def emit_case(case: dict, profile: str, tc_aot: Path, work: Path,
         fail(f"{case['id']}: ELF machine {info['machine']} does not match {profile}")
     if info["type"] != 2:
         fail(f"{case['id']}: ELF is not ET_EXEC")
+    if kind == "B1":
+        validate_b1_elf(info, case["id"])
     if "_start" not in info["sections"] and ".text" not in info["sections"]:
         fail(f"{case['id']}: ELF has no code section")
     record = {
@@ -337,12 +351,13 @@ def emit_case(case: dict, profile: str, tc_aot: Path, work: Path,
 
 def collect(args: argparse.Namespace, cases: list[dict]) -> dict:
     report = {
-        "schema": 1, "kind": "B0", "profiles": list(args.profiles),
+        "schema": 1, "kind": args.kind, "profiles": list(args.profiles),
         "timing_is_threshold": False, "fixture_manifest_sha256":
             sha256((args.fixtures / "manifest.json").read_bytes()),
         "cases": [],
     }
-    with tempfile.TemporaryDirectory(prefix="tc-size-b0-", dir=args.work_dir) as temporary:
+    with tempfile.TemporaryDirectory(prefix=f"tc-size-{args.kind.lower()}-",
+                                     dir=args.work_dir) as temporary:
         root = Path(temporary)
         for profile in args.profiles:
             for case in cases:
@@ -365,7 +380,8 @@ def collect(args: argparse.Namespace, cases: list[dict]) -> dict:
                         "vm_trap": observed_trap(executed.stderr),
                         "vm_stdout_sha256": sha256(executed.stdout)}
                 item.update(emit_case(case, profile, args.tc_aot, work,
-                                      args.repeat, args.llvm_nm, args.timeout))
+                                      args.repeat, args.llvm_nm, args.timeout,
+                                      args.kind))
                 if args.qemu:
                     command, native_stdin, diagnostic = qemu_command(
                         args.qemu, work / f"{case['id']}.elf", profile, work,
@@ -379,7 +395,7 @@ def collect(args: argparse.Namespace, cases: list[dict]) -> dict:
                     item["native_exit"] = native.returncode
                     item["native_trap"] = observed_trap(native.stderr)
                 report["cases"].append(item)
-                print(f"B0 {profile} {case['id']}: "
+                print(f"{args.kind} {profile} {case['id']}: "
                       f"elf={item['elf_bytes']} bss={item['elf']['sections'].get('.bss', {}).get('size', 0)}",
                       file=sys.stderr)
     return report
@@ -412,6 +428,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fixtures", type=Path)
     parser.add_argument("--check-fixtures", action="store_true")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--kind", choices=("B0", "B1"), default="B0")
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--profiles", nargs="+", choices=PROFILES, default=list(PROFILES))
     parser.add_argument("--repeat", type=int, default=2)

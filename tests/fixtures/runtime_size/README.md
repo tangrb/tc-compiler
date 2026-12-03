@@ -12,7 +12,7 @@ compiler output.
 ctest --test-dir .tmp/build -R '^toolchain\.runtime_size_fixtures$' \
   --output-on-failure
 
-# Collect the four-profile B0 report
+# Collect the four-profile B1 report
 ctest --test-dir .tmp/build -R '^toolchain\.size_baseline$' \
   --output-on-failure
 ```
@@ -44,8 +44,8 @@ not in this directory.
   sizes, repeated-ELF identity, independent ELF section/program-header/BSS data
   and archive dependency closure.
 
-The baseline report is evidence for M0 only; it is not a final size or dependency
-gate.
+The current CTest writes the M1 B1 report. B0 remains the historical M0 baseline;
+neither is the final M5 size or dependency gate.
 
 ## References
 

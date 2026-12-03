@@ -16,8 +16,9 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/adversarial/semantics_oracle.py .tmp/build/src/driver/tc-vm
 ```
 
-The first six entries are `fast`; `adversarial.mutation` is `slow` and builds a
-private repository copy under `.tmp/`.
+The first six entries are `fast`; `adversarial.mutation` and
+`adversarial.runtime_layout` are `slow` and build private repository copies under
+`.tmp/`.
 
 ## Entry points
 
@@ -30,6 +31,7 @@ private repository copy under `.tmp/`.
 | `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax and negative mutations | `toolchain`, `fast` |
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input and M0 tools | `toolchain`, `slow` |
+| `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1 4 KiB/GC/root/ICF/no-relax contracts, malformed evidence and 20 negative mutants | `toolchain`, `aot`, `slow` |
 
 ## Coverage snapshot
 
@@ -40,8 +42,9 @@ The current suite covers:
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
 - 69 release-workflow structure/mutation/shell checks;
-- 42 M0 tool fail-closed checks;
-- 9 critical source mutants, all of which must be killed.
+- 48 M0 tool fail-closed checks;
+- 49 M1 link-layout fail-closed checks;
+- 9 critical source mutants and 20 M1 layout mutants, all of which must be killed.
 
 Counts are maintained in the individual scripts and summarized here only for
 navigation. The authoritative test index is [tests/README.md](../README.md).

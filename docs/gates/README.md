@@ -17,17 +17,16 @@
 | G9 | S9 freestanding/裸机与 32 位后端 | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 多目标扩展与长期回归 | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 工具链与工程模型 | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 裸机瘦身与运行时模块化 | **进行中（M0 PASS）** | [M0 记录](TC-M0基线记录-0.0.48.md) |
+| G12 | 0.0.48 裸机瘦身与运行时模块化 | **进行中（M0–M1 PASS）** | [M0 记录](TC-M0基线记录-0.0.48.md)、[M1 记录](TC-M1链接布局记录-0.0.48.md) |
 
 ## 当前结论
 
 - G0–G11 全部通过。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
-  验证与 arena 原型测量已通过，M1–M5/G12 未开始。
-- 当前注册 112 项 CTest（fast 56）、51 项收尾检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 111 项；`vm.gdb.protocol` 为 451 checks。
-- M0 聚焦测试、fast 56 项、对抗套件 7/7、完整 112 项 CTest 与 51 项收尾静态检查全部通过，
-  9 个关键源码变异全部杀死。
+  验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1 已通过，M2–M5/G12 未开始。
+- 当前注册 114 项 CTest（fast 56）、51 项收尾检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 113 项；`vm.gdb.protocol` 为 451 checks。
+- M1 聚焦结构测试通过；对抗套件 8/8，9 个关键源码变异与 20 个 M1 布局变异全部杀死。
 - CMake 构建树工具链清单统一 CTest 与直接脚本环境；`tests/run.py --exec` 与
   `tests/closeout.py` 为当前手工执行和收尾入口。
 - 发布门禁校验自动/手动 tag 的 commit/tag 与签名证据，并强制 action SHA 固定、
@@ -53,10 +52,17 @@
 | 范围 | 当前证据 |
 | ---- | ---- |
 | 固定 fixture、侧车与 case id | `toolchain.runtime_size_fixtures` |
-| 四 profile B0、ELF/section/BSS/归档闭包 | `toolchain.size_baseline` |
+| 四 profile B0（M0 历史基线）、ELF/section/BSS/归档闭包 | `toolchain.size_baseline` |
 | 双 allocator、16 KiB Token、混合读取与 restart/replay | `toolchain.arena_prototype` |
 | 语义/输入、诊断、指针、文件身份、发布工作流与 M0 工具对抗 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.runtime_size` |
 | 关键源码变异 | `adversarial.mutation`（9/9 killed） |
+
+## 0.0.48 M1 证据入口
+
+| 范围 | 当前证据 |
+| ---- | ---- |
+| 四 profile B1、4 KiB、GC、根集合、ICF、flat 重复 | `toolchain.size_baseline`、`toolchain.runtime_layout` |
+| M1 失败关闭与负向变异 | `adversarial.runtime_layout`（49 checks、20/20 killed） |
 
 ## 0.0.47 证据入口
 

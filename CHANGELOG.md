@@ -9,12 +9,15 @@
   C 互操作规划至 0.0.55。
 - 冻结 [0.0.48 开发测试计划](docs/TC开发计划-0.0.48.md)与
   [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)，登记 15 个固定 fixture；
-  完成 M0 四 profile B0、fixture 验证与双 arena 原型测量，M1–M5/G12 尚未开始。
+  完成 M0 四 profile B0、fixture 验证与双 arena 原型测量，以及 M1 四 profile 4 KiB/GC/
+  根集合与 B1；M2–M5/G12 尚未开始。
 
 ### 测试基建
 
 - 新增 0.0.48 M0 固定 fixture 基线、独立 ELF/section/BSS 与归档闭包解析，以及双
   allocator arena 几何增长原型；时间和 RSS 仍不作为阈值。
+- 完成 M1 四 profile 4 KiB/GC/根集合与 B1；新增全 fixture 链接布局检查和
+  `adversarial.runtime_layout`，49 项失败关闭检查与 20 个负向变异全部通过。
 - 扩大对抗覆盖：新增 M0 工具失败关闭入口，扩展输入 Token、指针状态、文件身份和
   发布工作流变异，并将关键源码变异增至 9 个；修复 ELF32 program-header 解析与
   arena 注入锚点失败关闭。
