@@ -18,7 +18,9 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 ## CTest and adapter behavior
 
 The harness requires an adapter.  `tests/CMakeLists.txt` configures
-`.tmp/build/tc_adapter.py` with this build tree's `tc-vm` path and registers:
+`.tmp/build/tc_adapter.py` with this build tree's `tc-vm` path and registers
+`harness.conformance` with `--jobs 4`; per-case isolation, timeouts and report
+ordering are unchanged:
 
 ```sh
 ctest --test-dir .tmp/build -R harness.conformance --output-on-failure

@@ -8,6 +8,7 @@ adapter result is a failure.
 """
 
 import argparse
+import concurrent.futures
 import copy
 import fnmatch
 import importlib
@@ -40,9 +41,11 @@ DEFAULT_TIMEOUT_S = 10.0
 CAPTURE_LIMIT = 8192
 MAX_FRAME_BYTES = 1024 * 1024
 TERM_GRACE_S = 0.1
-PROCESS_POLL_S = 0.02
+PROCESS_POLL_S = 0.05
+CLEANUP_POLL_S = 0.02
 MAX_POLL_MS = 2_147_483_647
 MAX_JOIN_S = 1.0
+_PARALLEL_ADAPTER = None
 _ProcessInfo = namedtuple("_ProcessInfo", "ppid pgid identity state", defaults=[None])
 _DIRECTORY_FLAGS = (
     os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW |
@@ -194,6 +197,29 @@ def _report(case, decision):
         "status": decision.status,
         "details": decision.details,
     }
+
+
+def _init_parallel_worker(adapter):
+    global _PARALLEL_ADAPTER
+    _PARALLEL_ADAPTER = adapter
+
+
+def _parallel_case(task):
+    case, default_timeout, suite_root, case_file = task
+    try:
+        return execute_case(
+            case, _PARALLEL_ADAPTER,
+            default_timeout=default_timeout,
+            suite_root=suite_root,
+            case_file=case_file,
+        )
+    except Exception as exc:
+        return {
+            "id": case["id"], "kind": case["kind"], "status": "fail",
+            "details": {
+                "reason": f"harness exception: {type(exc).__name__}: {exc}"
+            },
+        }
 
 
 def _payload_decision(payload):
@@ -409,8 +435,8 @@ def _fork_context():
         ) from exc
 
 
-def _process_table():
-    """Return pid -> parent/group/start identity and state for cleanup."""
+def _process_table_ps():
+    """Portable fallback when no native process snapshot is available."""
     try:
         result = subprocess.run(
             ["ps", "-axo", "pid=,ppid=,pgid=,stat=,lstart="],
@@ -436,6 +462,129 @@ def _process_table():
                 ppid, pgid, " ".join(fields[4:]), fields[3]
             )
     return table
+
+
+def _process_table_linux():
+    """Read process relationships directly from procfs."""
+    table = {}
+    try:
+        entries = os.scandir("/proc")
+    except OSError:
+        return {}
+    with entries:
+        for entry in entries:
+            if not entry.name.isdigit():
+                continue
+            try:
+                with open(os.path.join(entry.path, "stat"), "r",
+                          encoding="ascii") as handle:
+                    data = handle.read()
+            except OSError:
+                continue
+            # The command name is parenthesized and may contain spaces or ')'.
+            # Fields after the final ')' start with state (field 3).
+            close = data.rfind(")")
+            if close < 0:
+                continue
+            fields = data[close + 2:].split()
+            if len(fields) < 20:
+                continue
+            try:
+                pid = int(entry.name)
+                ppid = int(fields[1])
+                pgid = int(fields[2])
+            except ValueError:
+                continue
+            table[pid] = _ProcessInfo(ppid, pgid, fields[19], fields[0])
+    return table
+
+
+def _process_table_macos():
+    """Read process relationships through libproc without spawning ps."""
+    import ctypes
+    import ctypes.util
+
+    class ProcBsdInfo(ctypes.Structure):
+        _fields_ = [
+            ("pbi_flags", ctypes.c_uint32),
+            ("pbi_status", ctypes.c_uint32),
+            ("pbi_xstatus", ctypes.c_uint32),
+            ("pbi_pid", ctypes.c_uint32),
+            ("pbi_ppid", ctypes.c_uint32),
+            ("pbi_uid", ctypes.c_uint32),
+            ("pbi_gid", ctypes.c_uint32),
+            ("pbi_ruid", ctypes.c_uint32),
+            ("pbi_rgid", ctypes.c_uint32),
+            ("pbi_svuid", ctypes.c_uint32),
+            ("pbi_svgid", ctypes.c_uint32),
+            ("rfu_1", ctypes.c_uint32),
+            ("pbi_comm", ctypes.c_char * 16),
+            ("pbi_name", ctypes.c_char * 32),
+            ("pbi_nfiles", ctypes.c_uint32),
+            ("pbi_pgid", ctypes.c_uint32),
+            ("pbi_pjobc", ctypes.c_uint32),
+            ("e_tdev", ctypes.c_uint32),
+            ("e_tpgid", ctypes.c_uint32),
+            ("pbi_nice", ctypes.c_int32),
+            ("pbi_start_tvsec", ctypes.c_uint64),
+            ("pbi_start_tvusec", ctypes.c_uint64),
+        ]
+
+    try:
+        library = ctypes.util.find_library("proc") or "/usr/lib/libproc.dylib"
+        libproc = ctypes.CDLL(library, use_errno=True)
+    except OSError:
+        return {}
+    libproc.proc_listpids.argtypes = [
+        ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_int,
+    ]
+    libproc.proc_listpids.restype = ctypes.c_int
+    libproc.proc_pidinfo.argtypes = [
+        ctypes.c_int, ctypes.c_int, ctypes.c_uint64,
+        ctypes.c_void_p, ctypes.c_int,
+    ]
+    libproc.proc_pidinfo.restype = ctypes.c_int
+
+    capacity = 4096
+    while True:
+        buffer = (ctypes.c_uint32 * capacity)()
+        count = libproc.proc_listpids(1, 0, buffer, ctypes.sizeof(buffer))
+        if count <= 0:
+            return {}
+        if count < capacity:
+            break
+        capacity *= 2
+        if capacity > 1024 * 1024:
+            return {}
+
+    table = {}
+    size = ctypes.sizeof(ProcBsdInfo)
+    for pid in buffer[:count]:
+        info = ProcBsdInfo()
+        if libproc.proc_pidinfo(pid, 3, 0, ctypes.byref(info), size) != size:
+            continue
+        if info.pbi_status == 5:  # SZOMB
+            state = "Z"
+        elif info.pbi_status == 4:  # SSTOP
+            state = "T"
+        else:
+            state = "R"
+        identity = f"{info.pbi_start_tvsec}:{info.pbi_start_tvusec}"
+        table[pid] = _ProcessInfo(info.pbi_ppid, info.pbi_pgid, identity, state)
+    return table
+
+
+def _process_table():
+    """Return pid -> parent/group/start identity and state for cleanup."""
+    if sys.platform.startswith("linux"):
+        table = _process_table_linux()
+    elif sys.platform == "darwin":
+        table = _process_table_macos()
+    else:
+        table = {}
+    if table and os.getpid() in table:
+        return table
+    return _process_table_ps()
 
 
 class _ProcessTracker:
@@ -529,7 +678,7 @@ def _wait_for_stop(pids, timeout=TERM_GRACE_S):
                 pending.discard(pid)
         if not pending or time.monotonic() >= deadline:
             return
-        time.sleep(PROCESS_POLL_S)
+        time.sleep(CLEANUP_POLL_S)
 
 
 def _quiesce_process_tree(process, tracker):
@@ -912,6 +1061,10 @@ def build_parser():
         "--timeout-s", type=float, default=DEFAULT_TIMEOUT_S,
         help=f"default hard timeout per case (default {DEFAULT_TIMEOUT_S:g})",
     )
+    parser.add_argument(
+        "--jobs", type=int, default=1,
+        help="number of forked case workers (default: 1)",
+    )
     return parser
 
 
@@ -950,6 +1103,8 @@ def main(argv=None):
         args.timeout_s = _validate_timeout(args.timeout_s)
     except ValueError as exc:
         parser.error(f"--timeout-s {exc}")
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     try:
         entries = discover_cases(args.paths)
     except FileNotFoundError as exc:
@@ -1000,24 +1155,37 @@ def main(argv=None):
              "exit_code": 2},
         )
         return 2
-    reports = []
-    for case in selected:
-        try:
-            reports.append(
-                execute_case(
-                    case, adapter,
-                    default_timeout=args.timeout_s,
-                    suite_root=case["_suite_root"],
-                    case_file=case["_origin"],
+    if args.jobs == 1 or adapter is None or len(selected) < 2:
+        reports = []
+        for case in selected:
+            try:
+                reports.append(
+                    execute_case(
+                        case, adapter,
+                        default_timeout=args.timeout_s,
+                        suite_root=case["_suite_root"],
+                        case_file=case["_origin"],
+                    )
                 )
-            )
-        except Exception as exc:  # harness failure is still a case failure
-            reports.append({
-                "id": case["id"], "kind": case["kind"], "status": "fail",
-                "details": {
-                    "reason": f"harness exception: {type(exc).__name__}: {exc}"
-                },
-            })
+            except Exception as exc:  # harness failure is still a case failure
+                reports.append({
+                    "id": case["id"], "kind": case["kind"], "status": "fail",
+                    "details": {
+                        "reason": f"harness exception: {type(exc).__name__}: {exc}"
+                    },
+                })
+    else:
+        tasks = [
+            (case, args.timeout_s, case["_suite_root"], case["_origin"])
+            for case in selected
+        ]
+        context = _fork_context()
+        with concurrent.futures.ProcessPoolExecutor(
+                max_workers=min(args.jobs, len(tasks)),
+                mp_context=context,
+                initializer=_init_parallel_worker,
+                initargs=(adapter,)) as pool:
+            reports = list(pool.map(_parallel_case, tasks))
     reports.sort(key=lambda report: report["id"])
     summary = _summary(reports)
     fail_count = summary["fail"]

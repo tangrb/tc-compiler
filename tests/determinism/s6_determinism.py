@@ -13,6 +13,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import os
 import subprocess
 import sys
@@ -22,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from harness import case_schema  # noqa: E402
+from parallel_utils import run_ordered  # noqa: E402
 
 FAILS = 0
 
@@ -55,23 +57,26 @@ def _run(argv, env, timeout=60, stdin_bytes=b""):
 
 
 def main() -> int:
-    if len(sys.argv) != 5:
-        print(
-            "usage: s6_determinism.py <tc-vm> <adapter> <suite> <workdir>",
-            file=sys.stderr,
-        )
-        return 2
-    tool = Path(sys.argv[1]).resolve()
-    adapter = Path(sys.argv[2]).resolve()
-    suite = Path(sys.argv[3]).resolve()
-    workdir = Path(sys.argv[4]).resolve()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("tc_vm")
+    parser.add_argument("adapter")
+    parser.add_argument("suite")
+    parser.add_argument("workdir")
+    parser.add_argument("--jobs", type=int, default=1)
+    args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    tool = Path(args.tc_vm).resolve()
+    adapter = Path(args.adapter).resolve()
+    suite = Path(args.suite).resolve()
+    workdir = Path(args.workdir).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
     runner = Path(__file__).resolve().parents[1] / "harness" / "runner.py"
     runtime = suite / "runtime"
     yaml_files = sorted(runtime.rglob("*.yaml"))
     check(bool(yaml_files), "no S6 runtime cases found")
 
-    for yaml_path in yaml_files:
+    def repeat_case(yaml_path):
         case = case_schema.parse_case_file(str(yaml_path))
         case_dir = yaml_path.parent
         source = (case_dir / case["source"]).resolve()
@@ -90,6 +95,9 @@ def main() -> int:
         for _ in range(3):
             proc = _run(argv + [], _env("0"), stdin_bytes=stdin_bytes)
             runs.append((proc.returncode, proc.stdout, proc.stderr))
+        return yaml_path, runs
+
+    for yaml_path, runs in run_ordered(yaml_files, repeat_case, args.jobs):
         check(
             runs[0] == runs[1] == runs[2],
             f"repeated run differs for {yaml_path.name}",
@@ -107,6 +115,8 @@ def main() -> int:
                 str(adapter),
                 "--json-out",
                 str(out),
+                "--jobs",
+                str(args.jobs),
             ],
             _env(seed),
             timeout=300,
@@ -128,6 +138,8 @@ def main() -> int:
             str(adapter),
             "--json-out",
             str(reversed_out),
+            "--jobs",
+            str(args.jobs),
         ],
         _env("7"),
         timeout=300,
@@ -143,7 +155,7 @@ def main() -> int:
         return 1
     print(
         f"s6 determinism: {len(yaml_files)} cases x3 runs and harness "
-        "hash-seed/order perturbations passed"
+        f"hash-seed/order perturbations passed (jobs={args.jobs})"
     )
     return 0
 

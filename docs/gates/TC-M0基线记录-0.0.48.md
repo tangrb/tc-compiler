@@ -36,7 +36,8 @@ arena 原型峰值（四 profile 相同）：
 
 报告为 schema 1：B0 报告包含 `kind: "B0"`、fixture 清单摘要、逐 case 源/产物摘要、
 独立 ELF section/program header/BSS 与归档闭包；arena 报告按 variant/profile 记录
-整数/浮点峰值。当前生成路径为 `.tmp/build/runtime-size-b0.json` 与
+整数/浮点峰值。M0 退出时的 B0 生成路径为 `.tmp/build/runtime-size-b0.json`；当前 CTest
+已转为生成 M1 B1 报告 `.tmp/build/runtime-size-b1.json`，arena 报告仍为
 `.tmp/build/arena-prototype.json`。
 
 ## 验证状态

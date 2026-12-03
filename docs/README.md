@@ -17,6 +17,7 @@ English: [README.en.md](README.en.md)。
 | [TC 开发计划-0.0.48.md](TC开发计划-0.0.48.md) | 0.0.48 开发测试计划：范围、质量目标、测试体系、阶段与 G12 门禁 |
 | [TC 运行时模块化设计-0.0.48.md](TC运行时模块化设计-0.0.48.md) | 0.0.48 详细设计：模块、私有 API、构建/链接、arena 与错误模型 |
 | [M0 基线记录](gates/TC-M0基线记录-0.0.48.md) | 四 profile B0、固定 fixture 与双 arena 原型的当前证据 |
+| [M1 链接布局记录](gates/TC-M1链接布局记录-0.0.48.md) | 四 profile B1、4 KiB/GC/根集合与 M1 对抗证据 |
 | [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |
 | [ABI 规则矩阵](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 参考版本、双向 C/TC 互操作、规则覆盖与明确范围限制 |
 | [实现模块边界](../src/README.md) | 源码目录、模块所有权与目标无关/目标相关边界 |
@@ -38,6 +39,8 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
   `tests/run.py --exec`，收尾静态检查使用 `tests/closeout.py`。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
   验证与 arena 原型测量已通过；M1 的 4 KiB/GC/根集合与 B1 已通过，M2–M5/G12 未开始。
+- 测试基建支持有界 `--jobs`、Linux procfs/macOS libproc 进程快照、mutation 增量构建与
+  `TC_TEST_METRICS=1` 观测性计数；入口与约束见 [tests/README.md](../tests/README.md)。
 - 宿主实现使用严格 C11 与 POSIX 2008；实现约定见
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
 - 0.0.48–0.0.56 开发顺序见 [TC 开发目标规划](TC开发目标规划-0.0.48-0.0.56.md)；

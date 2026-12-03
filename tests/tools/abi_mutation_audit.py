@@ -19,11 +19,13 @@ Run:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -125,24 +127,54 @@ def run_suite(source: Path, build: Path, suite: str) -> tuple[bool, str]:
     return proc.returncode == 0, text
 
 
-def audit_one(mutant: dict, keep: bool) -> bool:
-    temp = Path(tempfile.mkdtemp(prefix=f"tc-mutant-{mutant['name']}-"))
-    source = temp / "src-tree"
-    build = temp / "build"
+def file_digest(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def source_object(build: Path, source: Path, path: Path) -> Path:
+    relative = path.relative_to(source / "src")
+    return build / "src/CMakeFiles/tc_core.dir" / (str(relative) + ".o")
+
+
+def build_tc_aot(source: Path, build: Path) -> tuple[bool, str]:
+    built = subprocess.run(
+        ["cmake", "--build", str(build), "--target", "tc-aot", "-j", "8"],
+        cwd=str(source), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        timeout=1800)
+    return built.returncode == 0, built.stdout.decode("utf-8", "replace")
+
+
+def run_mutant(mutant: dict, source: Path, build: Path) -> bool:
+    path = source / mutant["file"]
+    original = path.read_text(encoding="utf-8")
+    if original.count(mutant["old"]) != mutant["count"]:
+        print(f"{mutant['name']}: patch site count mismatch")
+        return False
+    binary = build / "src/driver/tc-aot"
+    before = file_digest(binary)
     try:
-        copy_tree(source)
-        path = source / mutant["file"]
-        text = path.read_text(encoding="utf-8")
-        if text.count(mutant["old"]) != mutant["count"]:
-            print(f"{mutant['name']}: patch site count mismatch")
-            return False
-        path.write_text(text.replace(mutant["old"], mutant["new"],
-                                     mutant["count"]), encoding="utf-8")
+        path.write_text(original.replace(mutant["old"], mutant["new"],
+                                         mutant["count"]), encoding="utf-8")
+        future = time.time() + 5.0
+        os.utime(path, (future, future))
         print(f"{mutant['name']}: building ({mutant['file']})")
-        ok, log = configure_and_build(source, build)
+        object_path = source_object(build, source, path)
+        if object_path.is_file():
+            object_path.unlink()
+        if binary.is_file():
+            binary.unlink()
+        core_library = build / "src/libtc_core.a"
+        if core_library.is_file():
+            core_library.unlink()
+        ok, log = build_tc_aot(source, build)
         if not ok:
             print(f"{mutant['name']}: build failed")
             print("\n".join(log.splitlines()[-20:]))
+            return False
+        if before is not None and file_digest(binary) == before:
+            print(f"{mutant['name']}: incremental build did not change tc-aot")
             return False
         for suite in mutant["suites"]:
             passed, output = run_suite(source, build, suite)
@@ -154,6 +186,24 @@ def audit_one(mutant: dict, keep: bool) -> bool:
             print(f"{mutant['name']}: survived {suite}")
         print(f"{mutant['name']}: SURVIVED ({mutant['expect']})")
         return False
+    finally:
+        path.write_text(original, encoding="utf-8")
+        future = time.time() + 5.0
+        os.utime(path, (future, future))
+
+
+def audit_one(mutant: dict, keep: bool) -> bool:
+    temp = Path(tempfile.mkdtemp(prefix=f"tc-mutant-{mutant['name']}-"))
+    source = temp / "src-tree"
+    build = temp / "build"
+    try:
+        copy_tree(source)
+        ok, log = configure_and_build(source, build)
+        if not ok:
+            print(f"{mutant['name']}: baseline build failed")
+            print("\n".join(log.splitlines()[-20:]))
+            return False
+        return run_mutant(mutant, source, build)
     finally:
         if keep:
             print(f"{mutant['name']}: kept {temp}")
@@ -175,9 +225,26 @@ def main() -> int:
     selected = [m for m in MUTANTS
                 if args.mutant is None or m["name"] in args.mutant]
     survivors = 0
-    for mutant in selected:
-        if not audit_one(mutant, args.keep):
-            survivors += 1
+    if args.keep:
+        for mutant in selected:
+            if not audit_one(mutant, True):
+                survivors += 1
+    else:
+        temp = Path(tempfile.mkdtemp(prefix="tc-abi-mutation-audit-"))
+        source = temp / "src-tree"
+        build = temp / "build"
+        try:
+            copy_tree(source)
+            ok, log = configure_and_build(source, build)
+            if not ok:
+                print("mutation.audit: baseline build failed")
+                print("\n".join(log.splitlines()[-20:]))
+                return 1
+            for mutant in selected:
+                if not run_mutant(mutant, source, build):
+                    survivors += 1
+        finally:
+            shutil.rmtree(temp, ignore_errors=True)
     if survivors:
         print(f"mutation.audit: {survivors} survivor(s) of {len(selected)}")
         return 1

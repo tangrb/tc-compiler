@@ -19,6 +19,7 @@ Chinese: [README.md](README.md).
 | [TC Development Test Plan 0.0.48](TC开发计划-0.0.48.md) | Scope, quality goals, test system, stages and G12 gate for 0.0.48 |
 | [TC Runtime Modularization Design 0.0.48](TC运行时模块化设计-0.0.48.md) | Detailed design: modules, private APIs, build/link, arenas and error model |
 | [M0 baseline record](gates/TC-M0基线记录-0.0.48.md) | Current four-profile B0, fixed-fixture and dual-arena prototype evidence |
+| [M1 link-layout record](gates/TC-M1链接布局记录-0.0.48.md) | Four-profile B1, 4 KiB/GC/root evidence and M1 adversarial coverage |
 | [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
 | [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |
@@ -46,6 +47,9 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
   M2–M5/G12 have not started.
+- Test infrastructure supports bounded `--jobs`, Linux procfs/macOS libproc process
+  snapshots, incremental mutation builds and observational `TC_TEST_METRICS=1` counters;
+  see [tests/README.md](../tests/README.md) for entry points and constraints.
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - The 0.0.48–0.0.56 development sequence is defined in

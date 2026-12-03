@@ -24,6 +24,7 @@ Run:
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import os
 import re
@@ -890,15 +891,35 @@ def compare_rejection(vm, build, failures: list[str], label: str) -> None:
         failures.append(f"{label}: static rejection {aot_code} != {vm_code}")
 
 
+def _run_engine_case(item: Case, profile: str, prefix: str):
+    directory = engine.temporary_directory(prefix)
+    try:
+        vm, aot, build = engine.run_case(item, profile, directory)
+    except Exception as exc:  # noqa: BLE001 - report and continue
+        return item, directory, None, None, None, exc
+    return item, directory, vm, aot, build, None
+
+
+def _ordered_results(items, worker, jobs: int):
+    if jobs < 1:
+        raise ValueError("jobs must be positive")
+    if jobs == 1 or len(items) < 2:
+        return [worker(item) for item in items]
+    with ThreadPoolExecutor(max_workers=min(jobs, len(items))) as pool:
+        return list(pool.map(worker, items))
+
+
 def run_curated(failures: list[str], profile: str = PROFILE,
-                cases: list[Case] | None = None) -> None:
+                cases: list[Case] | None = None, jobs: int = 1) -> None:
     selected = CASES if cases is None else cases
-    for item in selected:
-        directory = engine.temporary_directory("tc-s9-arm32-")
-        try:
-            vm, aot, build = engine.run_case(item, profile, directory)
-        except Exception as exc:  # noqa: BLE001 - report and continue
-            failures.append(f"{item.case_id}: {exc}")
+    results = _ordered_results(
+        selected,
+        lambda item: _run_engine_case(item, profile, "tc-s9-arm32-"),
+        jobs,
+    )
+    for item, directory, vm, aot, build, error in results:
+        if error is not None:
+            failures.append(f"{item.case_id}: {error}")
             shutil.rmtree(directory, ignore_errors=True)
             continue
         if vm.stdout != item.stdout.encode():
@@ -938,10 +959,10 @@ def load_s8() -> list[Case]:
     return list(module.CASES)
 
 
-def run_corpus(failures: list[str], profile: str = PROFILE) -> None:
-    corpus = 0
+def run_corpus(failures: list[str], profile: str = PROFILE,
+               jobs: int = 1) -> None:
+    tasks = []
     for item in load_s6():
-        directory = engine.temporary_directory("tc-s9-arm32-s6-")
         files = {name: text for name, text in item["files"].items()}
         corpus_case = Case(
             case_id=f"{item['id']}",
@@ -955,44 +976,40 @@ def run_corpus(failures: list[str], profile: str = PROFILE) -> None:
             opt=item.get("opt"),
             spec=item.get("spec", ""),
         )
-        try:
-            vm, aot, build = engine.run_case(corpus_case, profile, directory)
-        except Exception as exc:  # noqa: BLE001
-            failures.append(f"S6 {item['id']}: {exc}")
+        tasks.append(("S6", item, corpus_case))
+    for item in load_s8():
+        tasks.append(("S8", item, item))
+
+    def run_task(task):
+        label, item, corpus_case = task
+        prefix = "tc-s9-arm32-s6-" if label == "S6" else "tc-s9-arm32-s8-"
+        result = _run_engine_case(corpus_case, profile, prefix)
+        return label, item, corpus_case, result
+
+    results = _ordered_results(tasks, run_task, jobs)
+    corpus = 0
+    for label, item, corpus_case, result in results:
+        _case, directory, vm, aot, build, error = result
+        case_id = item["id"] if label == "S6" else item.case_id
+        if error is not None:
+            failures.append(f"{label} {case_id}: {error}")
             shutil.rmtree(directory, ignore_errors=True)
             continue
         corpus += 1
-        if item.get("profile") == "w32":
+        if label == "S6" and item.get("profile") == "w32":
             if vm.stdout != corpus_case.stdout.encode():
-                failures.append(f"S6 {item['id']}: VM stdout "
+                failures.append(f"S6 {case_id}: VM stdout "
                                 f"{vm.stdout!r} != expected")
             if vm.trap != corpus_case.trap or vm.exit != corpus_case.exit:
-                failures.append(f"S6 {item['id']}: VM trap/exit "
+                failures.append(f"S6 {case_id}: VM trap/exit "
                                 f"{vm.trap}/{vm.exit} != "
                                 f"{corpus_case.trap}/{corpus_case.exit}")
         if aot is None:
-            compare_rejection(vm, build, failures, f"S6 {item['id']}")
+            compare_rejection(vm, build, failures, f"{label} {case_id}")
         elif vm.stdout != aot.stdout or vm.trap != aot.trap or \
                 vm.exit != aot.exit:
             failures.append(
-                f"S6 {item['id']}: VM {vm.stdout!r}/{vm.trap}/{vm.exit} != "
-                f"AOT {aot.stdout!r}/{aot.trap}/{aot.exit}")
-        shutil.rmtree(directory, ignore_errors=True)
-    for item in load_s8():
-        directory = engine.temporary_directory("tc-s9-arm32-s8-")
-        try:
-            vm, aot, build = engine.run_case(item, profile, directory)
-        except Exception as exc:  # noqa: BLE001
-            failures.append(f"S8 {item.case_id}: {exc}")
-            shutil.rmtree(directory, ignore_errors=True)
-            continue
-        corpus += 1
-        if aot is None:
-            compare_rejection(vm, build, failures, f"S8 {item.case_id}")
-        elif vm.stdout != aot.stdout or vm.trap != aot.trap or \
-                vm.exit != aot.exit:
-            failures.append(
-                f"S8 {item.case_id}: VM {vm.stdout!r}/{vm.trap}/{vm.exit} != "
+                f"{label} {case_id}: VM {vm.stdout!r}/{vm.trap}/{vm.exit} != "
                 f"AOT {aot.stdout!r}/{aot.trap}/{aot.exit}")
         shutil.rmtree(directory, ignore_errors=True)
     print(f"{CASE_ID}: {len(CASES)} curated and {corpus} corpus cases")
@@ -1001,13 +1018,16 @@ def run_corpus(failures: list[str], profile: str = PROFILE) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
     if not args.check:
         parser.error("use --check")
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     failures: list[str] = []
     check_elf_contract(failures)
-    run_curated(failures)
-    run_corpus(failures)
+    run_curated(failures, jobs=args.jobs)
+    run_corpus(failures, jobs=args.jobs)
     if failures:
         for failure in failures:
             print(failure)

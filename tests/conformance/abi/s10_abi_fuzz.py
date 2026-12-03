@@ -25,6 +25,7 @@ Run:
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import os
 import random
@@ -410,12 +411,13 @@ def main() -> int:
     parser.add_argument("--seeds", type=int, default=8)
     parser.add_argument("--profile", default=None)
     parser.add_argument("--profiles", default=",".join(PROFILES))
+    parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
     if not args.check:
         parser.error("use --check")
-    if args.seeds < 1:
-        parser.error("--seeds must be positive")
+    if args.seeds < 1 or args.jobs < 1:
+        parser.error("--seeds and --jobs must be positive")
     profiles = ([args.profile] if args.profile is not None
                 else [item for item in args.profiles.split(",") if item])
     for profile in profiles:
@@ -424,33 +426,40 @@ def main() -> int:
     interop = load_module("s10_interop", "tests/conformance/abi/s9_arm32_interop.py")
     reverse = load_module("s10_reverse",
                           "tests/conformance/abi/reverse_interop_cases.py")
-    failures: list[str] = []
-    total = 0
+    clang = toolchain.which("clang")
+    interop.CLANG = clang
+    reverse.CLANG = clang
+    tasks = []
     for profile in profiles:
-        clang = toolchain.which("clang")
-        interop.CLANG = clang
-        reverse.CLANG = clang
         for seed in range(args.seeds):
             signature = make_signature(seed)
             expected = expected_checksum(signature)
-            ok, detail = run_one(
+            tasks.append((profile, seed, "c-to-tc", expected))
+            tasks.append((profile, seed, "tc-to-c", expected))
+
+    def run_task(task):
+        profile, seed, direction, expected = task
+        if direction == "c-to-tc":
+            return run_one(
                 seed, profile,
                 lambda sig: build_c_to_tc(sig),
                 lambda lib_text, c_text, directory: interop.build_and_run(
                     lib_text, c_text, directory, profile),
                 expected, args.keep)
-            total += 1
-            if not ok:
-                failures.append(detail)
-            ok, detail = run_one(
-                seed, profile,
-                lambda sig: build_tc_to_c(sig),
-                lambda lib_text, c_text, directory: reverse.build_and_run(
-                    profile, lib_text, c_text, directory),
-                expected, args.keep)
-            total += 1
-            if not ok:
-                failures.append(detail)
+        return run_one(
+            seed, profile,
+            lambda sig: build_tc_to_c(sig),
+            lambda lib_text, c_text, directory: reverse.build_and_run(
+                profile, lib_text, c_text, directory),
+            expected, args.keep)
+
+    if args.jobs == 1:
+        results = [run_task(task) for task in tasks]
+    else:
+        with ThreadPoolExecutor(max_workers=min(args.jobs, len(tasks))) as pool:
+            results = list(pool.map(run_task, tasks))
+    failures = [detail for ok, detail in results if not ok]
+    total = len(results)
     if failures:
         for item in failures[:20]:
             print(item)

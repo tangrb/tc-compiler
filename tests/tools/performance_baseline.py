@@ -119,6 +119,8 @@ def main() -> int:
                         help="use the fixed 0.0.48 runtime-size fixture corpus")
     parser.add_argument("--kind", choices=("B0", "B1"), default="B0",
                         help="runtime-size baseline kind (default: B0)")
+    parser.add_argument("--jobs", type=int, default=1,
+                        help="parallel fixture workers for --fixtures")
     parser.add_argument("--profiles", nargs="+",
                         choices=("aarch64-baremetal", "arm32-baremetal",
                                  "riscv32-baremetal", "aarch64-linux-user"),
@@ -129,12 +131,13 @@ def main() -> int:
                         help="parent directory for temporary fixture artifacts")
     args = parser.parse_args()
     if args.fixtures:
+        from runtime_size_baseline import METRICS as runtime_size_metrics
         from runtime_size_baseline import main as runtime_size_main
         fixture_args = ["--tc-vm", str(args.tc_vm), "--tc-aot", str(args.tc_aot),
                         "--fixtures", str(args.fixtures), "--output", str(args.output),
                         "--work-dir", str(args.work_dir or args.output.parent),
                         "--repeat", str(args.repeat), "--timeout", str(args.timeout),
-                         "--kind", args.kind]
+                         "--kind", args.kind, "--jobs", str(args.jobs)]
         if args.profiles:
             fixture_args += ["--profiles", *args.profiles]
         if args.llvm_nm:
@@ -143,7 +146,9 @@ def main() -> int:
             if not args.profiles or len(args.profiles) != 1:
                 parser.error("--fixtures --qemu requires exactly one --profile")
             fixture_args += ["--qemu", args.qemu]
-        return runtime_size_main(fixture_args)
+        result = runtime_size_main(fixture_args)
+        runtime_size_metrics.finish()
+        return result
     if args.repeat < 1 or args.timeout < 1:
         parser.error("--repeat and --timeout must be positive")
     report = {"schema": 1, "profile": args.profile,

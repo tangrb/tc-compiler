@@ -219,6 +219,22 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 [M0 记录](../docs/gates/TC-M0基线记录-0.0.48.md)与
 [M1 记录](../docs/gates/TC-M1链接布局记录-0.0.48.md)。
 
+### 性能与并行
+
+耗时脚本支持有界并行，CTest 对适用入口固定传入 `--jobs 4`：
+
+- `tests/harness/runner.py --jobs N`：按 case 分叉 worker，报告仍按 case id 排序；进程树使用
+  Linux procfs/macOS libproc 原生快照，保留 `ps` 回退；
+- `determinism/s1_determinism.py`、`s2s3_determinism.py`、`s4_determinism.py`、
+  `s5_determinism.py`、`s6_determinism.py --jobs N`：并行直接重复阶段，并传给 harness；
+- `runtime_size_baseline.py`、`runtime_layout_test.py`、`s9_arm32_cases.py`、
+  `s10_riscv32_cases.py`、`s10_abi_fuzz.py --jobs N`：并行独立 case/profile，结果保持原顺序；
+- mutation 脚本删除受影响 object、`libtc_core.a` 与目标二进制做定向增量构建，
+  并验证目标二进制或暂存 linker script 确实更新。
+
+设置 `TC_TEST_METRICS=1` 后，size baseline 与 runtime layout 会输出观测性的
+`TEST-METRICS`（耗时与子进程数）；时间和 RSS 仍不作为门禁阈值。
+
 CTest 注册总数 114（fast 56），CI 预设排除资源密集的
 `conformance.s10_long_branch` 后执行 113 项；收尾检查 51 项，G0–G11 全部通过，
 0.0.48 M0–M1 通过。对抗套件 8/8 通过，9 个关键源码变异与 20 个 M1 布局变异全部杀死。

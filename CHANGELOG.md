@@ -18,6 +18,9 @@
   allocator arena 几何增长原型；时间和 RSS 仍不作为阈值。
 - 完成 M1 四 profile 4 KiB/GC/根集合与 B1；新增全 fixture 链接布局检查和
   `adversarial.runtime_layout`，49 项失败关闭检查与 20 个负向变异全部通过。
+- 优化测试基建：harness 改用 Linux procfs/macOS libproc 进程快照，mutation 改为增量构建，
+  size/layout、S9/S10、ABI fuzz 与 determinism 支持有界并行；可选 `TC_TEST_METRICS=1`
+  输出观测性耗时与子进程计数。
 - 扩大对抗覆盖：新增 M0 工具失败关闭入口，扩展输入 Token、指针状态、文件身份和
   发布工作流变异，并将关键源码变异增至 9 个；修复 ELF32 program-header 解析与
   arena 注入锚点失败关闭。

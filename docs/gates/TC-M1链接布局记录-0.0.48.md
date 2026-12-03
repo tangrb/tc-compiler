@@ -16,6 +16,7 @@
 | 目标参数 | `--icf=none` 先于 `--gc-sections`；RISC-V 保留 `--no-relax` | `toolchain.runtime_layout` |
 | 全 fixture 结构覆盖 | 15 个 fixture × 四 profile；入口/锚点/段地址/flat 重复/ICF 地址 | `toolchain.runtime_layout` |
 | 对抗验证 | 49 项失败关闭检查、20 个 M1 负向变异全部杀死 | `adversarial.runtime_layout` |
+| 测试基建 | 有界 `--jobs`、原生进程快照、mutation 增量构建与观测性 `TC_TEST_METRICS=1` | `tests/README.md`、`src/CONTRACTS.md` |
 
 B1 ELF 字节范围与 `.bss`：
 
@@ -36,6 +37,10 @@ cmake -S . -B .tmp/build
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure \
   -R '^(toolchain\.(size_baseline|runtime_layout)|adversarial\.runtime_layout)$'
+
+# 可选观测性耗时与子进程计数，不形成时间阈值
+TC_TEST_METRICS=1 ctest --test-dir .tmp/build \
+  -R '^toolchain\.runtime_layout$' --output-on-failure
 ```
 
 ## 当前限制

@@ -49,8 +49,13 @@ python3 tests/closeout.py --build-dir .tmp/build
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# 对抗测试（6 个 fast + 1 个 slow 变异测试）
+# 对抗测试（6 个 fast + 2 个 slow：源码变异与 M1 布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+
+# 有界并行与观测性性能计数（不改变门禁语义）
+ctest --test-dir .tmp/build -R '^harness\.conformance$' --output-on-failure
+TC_TEST_METRICS=1 ctest --test-dir .tmp/build \
+  -R '^toolchain\.runtime_layout$' --output-on-failure
 
 # S1 确定性单阶段/分片反馈（不能替代完整 determinism.s1）
 python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
@@ -179,7 +184,9 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 - `tc --init-project` 与 `tc --test` 的原子写入、回滚、私有快照、超时与有界流捕获。
 - CMake presets、统一 `tests/run.py`（含 `--exec`）、`tests/closeout.py`、构建树工具链清单、
   `tc-reduce`、确定性分片与性能/规模基线。
-- 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异与关键源码变异测试。
+- 测试基建支持有界 `--jobs` 并行、Linux procfs/macOS libproc 进程快照、mutation 定向增量构建，
+  以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数。
+- 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、M0/M1 工具失败关闭与关键源码变异测试。
 - 自动/手动 tag 发布统一校验 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、
   禁止 `pull_request_target` 与失败开放步骤。
 
@@ -244,6 +251,7 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 | [TC 开发计划 0.0.48](docs/TC开发计划-0.0.48.md) | 0.0.48 开发测试计划与 G12 门禁 |
 | [TC 运行时模块化设计 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 模块、私有 API、构建/链接与 arena 详细设计 |
 | [M0 基线记录](docs/gates/TC-M0基线记录-0.0.48.md) | 四 profile B0、固定 fixture 与双 arena 原型证据 |
+| [M1 链接布局记录](docs/gates/TC-M1链接布局记录-0.0.48.md) | 四 profile B1、4 KiB/GC/根集合与 M1 对抗证据 |
 | [对抗性测试与审查方案](docs/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、发布门禁与审查清单 |
 | [测试指南](tests/README.md) | CTest 入口、标签、证据、确定性与性能基线 |
 | [文档地图](docs/README.md) | 文档入口与阅读顺序 |

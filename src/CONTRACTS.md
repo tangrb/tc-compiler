@@ -129,7 +129,9 @@ contract check.
   `tests/tools/runtime_size_baseline.py` for the fixed 0.0.48 corpus. It runs the
   15 cases on all four profiles by default, checks static/VM expectations, emits
   asm/obj/elf/flat, and proves repeated ELF bytes are identical. Optional native
-  execution requires one explicit profile and its QEMU executable.
+  execution requires one explicit profile and its QEMU executable. `--jobs` runs
+  independent profile/case work in bounded threads and preserves report order;
+  runtime archive symbol graphs are cached per profile.
 - `runtime_size_baseline.py` independently decodes little-endian ELF32/ELF64
   headers, sections and `PT_LOAD` entries, recording artifact/section SHA-256,
   sizes and alignment. Archive dependency closure starts from object undefined
@@ -154,14 +156,27 @@ contract check.
   runs arbitrary commands in that environment, and `tests/closeout.py` runs the
   closing checklist through it. `tc-aot` itself continues to resolve tools from
   PATH so relocated release bundles remain relocatable.
+- `tests/harness/runner.py` uses Linux procfs or macOS libproc for process-tree
+  snapshots and retains a `ps` fallback. `--jobs` uses forked case workers while
+  preserving per-case timeouts, isolated work directories, deterministic report
+  ordering and descendant cleanup.
+- Mutation audits run in private `.tmp/` copies, reuse one build tree, delete the
+  affected object, `libtc_core.a` and target binary to force a targeted rebuild,
+  and verify that the mutant binary or staged linker resource changed before
+  applying the kill criterion. A stale artifact is a test failure, not a killed
+  mutant.
+- `TC_TEST_METRICS=1` enables observational elapsed-time and subprocess counters
+  for size/layout tools. It does not alter exit status, reports used as evidence,
+  or any timing/RSS threshold.
 - `tests/adversarial/` contains independent, fail-closed checks. Arithmetic,
   input, diagnostic and pointer expectations use Python models or explicit
   standard tables rather than VM/AOT agreement. M0 tool adversaries construct
-  malformed ELF/fixture/archive inputs and require clean rejection. Source
-  mutation runs in a private `.tmp/` copy and must kill every registered mutant.
-  Release-workflow mutations must be rejected by the release audit. Timing and
-  RSS remain observational unless a documented implementation limit is the
-  subject of the test.
+  malformed ELF/fixture/archive inputs and require clean rejection; M1 layout
+  adversaries cover alignment, GC, roots, ICF, target flags and malformed link
+  evidence. Source mutation runs in a private `.tmp/` copy and must kill every
+  registered mutant. Release-workflow mutations must be rejected by the release
+  audit. Timing and RSS remain observational unless a documented implementation
+  limit is the subject of the test.
 
 ### Project model conventions (implemented)
 
@@ -915,6 +930,7 @@ Current implementation status:
 | 0.0.48 M0 baseline tooling and arena prototype | implemented as host-side test tooling |
 | build-tree test toolchain manifest and closeout runner | implemented as test infrastructure |
 | 0.0.48 M1 4 KiB alignment, section GC, explicit roots and B1 | implemented |
+| bounded test parallelism, native process snapshots, incremental mutation builds and optional metrics | implemented as test infrastructure |
 | 0.0.48 M2–M3 runtime modularization, `D+1` frame table and dual arena | not implemented; M2–M5/G12 pending |
 
 Changing a frozen structure requires a contract review, updating this file, the

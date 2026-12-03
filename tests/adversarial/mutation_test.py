@@ -9,6 +9,7 @@ failure also kills the mutant.  The real working tree is never modified.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -121,6 +122,34 @@ def failure_tail(result: subprocess.CompletedProcess, limit: int = 4000) -> str:
     return text[-limit:]
 
 
+def target_binary(build: Path, target: str) -> Path | None:
+    if target == "tc-aot":
+        return build / "src/driver/tc-aot"
+    if target == "tc-vm":
+        return build / "src/driver/tc-vm"
+    if target.startswith("tc_"):
+        return build / "tests" / target
+    return None
+
+
+def file_digest(path: Path | None) -> str | None:
+    if path is None or not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def source_object(build: Path, repo: Path, source: Path) -> Path:
+    relative = source.relative_to(repo / "src")
+    return build / "src/CMakeFiles/tc_core.dir" / (str(relative) + ".o")
+
+
+def build_target(repo: Path, build: Path, target: str, jobs: int) -> subprocess.CompletedProcess:
+    cmake = shutil.which("cmake")
+    assert cmake is not None
+    return run([cmake, "--build", str(build), "--target", target,
+                "-j", str(jobs)], repo, 900)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=4)
@@ -154,23 +183,53 @@ def main() -> int:
         if baseline.returncode != 0:
             print("mutation test: baseline build failed\n" + failure_tail(baseline), file=sys.stderr)
             return 1
-        for mutant in MUTANTS:
+        target_order = {
+            "tc_contract_test": 0, "tc_vm_test": 1, "tc_aot_test": 2,
+            "tc-aot": 3, "tc-vm": 4, None: 5,
+        }
+        ordered = sorted(MUTANTS, key=lambda item: (
+            target_order.get(item["target"], 99), item["name"]))
+        previous_target = None
+        for mutant in ordered:
+            if previous_target is not None and previous_target != mutant["target"]:
+                restored = build_target(repo, build, previous_target, args.jobs)
+                if restored.returncode != 0:
+                    failures.append(
+                        f"baseline restore for {previous_target} failed\n"
+                        + failure_tail(restored))
+            previous_target = mutant["target"]
             path = repo / mutant["file"]
             original = path.read_text(encoding="utf-8")
             if mutant["old"] not in original:
                 failures.append(f"{mutant['name']}: mutation anchor not found")
                 continue
+            binary = target_binary(build, mutant["target"]) \
+                if mutant["target"] is not None else None
+            before = file_digest(binary)
             try:
                 path.write_text(original.replace(mutant["old"], mutant["new"], 1),
                                 encoding="utf-8")
                 future = time.time() + 5.0
                 os.utime(path, (future, future))
                 if mutant["target"] is not None:
-                    built = run([cmake, "--build", str(build), "--clean-first",
-                                 "--target", mutant["target"], "-j", str(args.jobs)],
-                                repo, 900)
+                    object_path = source_object(build, repo, path)
+                    if object_path.is_file():
+                        object_path.unlink()
+                    if binary is not None and binary.is_file():
+                        binary.unlink()
+                    core_library = build / "src/libtc_core.a"
+                    if core_library.is_file():
+                        core_library.unlink()
+                    built = build_target(repo, build, mutant["target"], args.jobs)
                     if built.returncode != 0:
                         print(f"{mutant['name']}: killed at build")
+                        continue
+                    after = file_digest(binary)
+                    if before is not None and after == before:
+                        failures.append(
+                            f"{mutant['name']}: incremental build did not change "
+                            f"{mutant['target']} (object={object_path}, "
+                            f"binary={binary}, before={before}, after={after})")
                         continue
                 command = [part.format(build=build) for part in mutant["test"]]
                 result = run(command, repo, 900)

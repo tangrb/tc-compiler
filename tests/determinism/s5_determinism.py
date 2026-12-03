@@ -12,10 +12,13 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+from parallel_utils import run_ordered
 
 FAILS = 0
 
@@ -44,16 +47,19 @@ def _run(argv, env, timeout=180):
 
 
 def main() -> int:
-    if len(sys.argv) != 5:
-        print(
-            "usage: s5_determinism.py <tc-vm> <adapter> <suite> <workdir>",
-            file=sys.stderr,
-        )
-        return 2
-    tool = Path(sys.argv[1]).resolve()
-    adapter = Path(sys.argv[2]).resolve()
-    suite = Path(sys.argv[3]).resolve()
-    workdir = Path(sys.argv[4]).resolve()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("tc_vm")
+    parser.add_argument("adapter")
+    parser.add_argument("suite")
+    parser.add_argument("workdir")
+    parser.add_argument("--jobs", type=int, default=1)
+    args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    tool = Path(args.tc_vm).resolve()
+    adapter = Path(args.adapter).resolve()
+    suite = Path(args.suite).resolve()
+    workdir = Path(args.workdir).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
     runner = Path(__file__).resolve().parents[1] / "harness" / "runner.py"
     roots = [
@@ -62,11 +68,15 @@ def main() -> int:
     ]
     sources = sorted(path for root in roots for path in root.rglob("*.tc"))
     check(bool(sources), "no S5 sources found")
-    for source in sources:
+
+    def repeat_source(source):
         runs = []
         for _ in range(3):
             proc = _run([str(tool), "--static-only", str(source)], _env("0"))
             runs.append((proc.returncode, proc.stdout, proc.stderr))
+        return source, runs
+
+    for source, runs in run_ordered(sources, repeat_source, args.jobs):
         check(
             runs[0] == runs[1] == runs[2],
             f"repeated run differs for {source.relative_to(suite)}",
@@ -84,6 +94,8 @@ def main() -> int:
                 str(adapter),
                 "--json-out",
                 str(out),
+                "--jobs",
+                str(args.jobs),
             ],
             _env(seed),
         )
@@ -105,6 +117,8 @@ def main() -> int:
             str(adapter),
             "--json-out",
             str(reversed_out),
+            "--jobs",
+            str(args.jobs),
         ],
         _env("7"),
     )
@@ -119,7 +133,7 @@ def main() -> int:
         return 1
     print(
         f"s5 determinism: {len(sources)} sources x3, {len(yaml_files)} cases "
-        "across hash seeds/order passed"
+        f"across hash seeds/order passed (jobs={args.jobs})"
     )
     return 0
 

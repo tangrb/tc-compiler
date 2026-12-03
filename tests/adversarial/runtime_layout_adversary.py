@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -361,6 +362,41 @@ def failure_tail(result: subprocess.CompletedProcess, limit: int = 4000) -> str:
     return (result.stdout + result.stderr).decode("utf-8", "replace")[-limit:]
 
 
+def file_digest(path: Path | None) -> str | None:
+    if path is None or not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def source_object(build: Path, repo: Path, source: Path) -> Path:
+    relative = source.relative_to(repo / "src")
+    return build / "src/CMakeFiles/tc_core.dir" / (str(relative) + ".o")
+
+
+def build_target(repo: Path, build: Path, target: str) -> subprocess.CompletedProcess:
+    command = ["cmake", "--build", str(build), "--target", target]
+    if target == "tc-aot":
+        command.append("tc_aot_resources")
+    command += ["-j", "4"]
+    return run(command, repo, 900)
+
+
+def staged_linker_script(build: Path, source: Path) -> Path | None:
+    relative = source.relative_to(repo_root(source))
+    parts = relative.parts
+    if len(parts) >= 4 and parts[0] == "src" and parts[1] == "backend":
+        name = parts[2] + ".ld"
+        return build / "src/driver/resources/linker-scripts" / name
+    return None
+
+
+def repo_root(source: Path) -> Path:
+    for parent in source.parents:
+        if (parent / "tests").is_dir() and (parent / "src").is_dir():
+            return parent
+    raise RuntimeError(f"cannot locate repository root for {source}")
+
+
 def layout_command(repo: Path, build: Path, profile: str) -> list[str]:
     return [sys.executable, str(repo / "tests/tools/runtime_layout_test.py"),
             "--tc-aot", str(build / "src/driver/tc-aot"),
@@ -393,29 +429,59 @@ def mutation_checks() -> int:
                      "tc_aot_resources", "-j", "4"], repo, 900)
         if built.returncode != 0:
             raise RuntimeError("mutation baseline build failed\n" + failure_tail(built))
-        for mutant in MUTANTS:
+        target_order = {"tc-aot": 0, "tc_aot_resources": 1, None: 2}
+        ordered = sorted(MUTANTS, key=lambda item: (
+            target_order.get(item["target"], 99), item["name"]))
+        previous_target = None
+        for mutant in ordered:
+            if previous_target is not None and previous_target != mutant["target"]:
+                restored = build_target(repo, build, previous_target)
+                if restored.returncode != 0:
+                    failures.append(
+                        f"baseline restore for {previous_target} failed\n"
+                        + failure_tail(restored))
+            previous_target = mutant["target"]
             path = repo / mutant["file"]
             original = path.read_text(encoding="utf-8")
             if mutant["old"] not in original:
                 failures.append(f"{mutant['name']}: mutation anchor not found")
                 continue
+            binary = build / "src/driver/tc-aot" \
+                if mutant["target"] == "tc-aot" else None
+            before = file_digest(binary)
             try:
                 path.write_text(original.replace(mutant["old"], mutant["new"], 1),
                                 encoding="utf-8")
                 future = time.time() + 5.0
                 os.utime(path, (future, future))
                 if mutant["target"] is not None:
-                    build_args = ["cmake", "--build", str(build)]
                     if mutant["target"] == "tc-aot":
-                        build_args.append("--clean-first")
-                    build_args += ["--target", mutant["target"]]
-                    if mutant["target"] == "tc-aot":
-                        build_args.append("tc_aot_resources")
-                    build_args += ["-j", "4"]
-                    result = run(build_args, repo, 900)
-                    if result.returncode != 0:
+                        object_path = source_object(build, repo, path)
+                        if object_path.is_file():
+                            object_path.unlink()
+                        if binary is not None and binary.is_file():
+                            binary.unlink()
+                        core_library = build / "src/libtc_core.a"
+                        if core_library.is_file():
+                            core_library.unlink()
+                    built = build_target(repo, build, mutant["target"])
+                    if built.returncode != 0:
                         print(f"{mutant['name']}: killed at build")
                         continue
+                    if mutant["target"] == "tc-aot":
+                        after = file_digest(binary)
+                        if before is not None and after == before:
+                            failures.append(
+                                f"{mutant['name']}: incremental build did not change "
+                                f"tc-aot (object={object_path}, binary={binary}, "
+                                f"before={before}, after={after})")
+                            continue
+                    else:
+                        staged = staged_linker_script(build, path)
+                        if staged is None or file_digest(staged) != file_digest(path):
+                            failures.append(
+                                f"{mutant['name']}: staged linker resource is stale")
+                            continue
                 if mutant.get("unit"):
                     command = [sys.executable,
                                str(repo / "tests/adversarial/runtime_layout_adversary.py"),
@@ -432,17 +498,6 @@ def mutation_checks() -> int:
                 path.write_text(original, encoding="utf-8")
                 future = time.time() + 5.0
                 os.utime(path, (future, future))
-                if mutant["target"] is not None:
-                    build_args = ["cmake", "--build", str(build)]
-                    if mutant["target"] == "tc-aot":
-                        build_args.append("--clean-first")
-                    build_args += ["--target", mutant["target"]]
-                    if mutant["target"] == "tc-aot":
-                        build_args.append("tc_aot_resources")
-                    build_args += ["-j", "4"]
-                    restored = run(build_args, repo, 900)
-                    if restored.returncode != 0:
-                        failures.append(f"{mutant['name']}: baseline restore build failed")
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")

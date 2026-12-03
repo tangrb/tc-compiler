@@ -104,6 +104,14 @@ observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
 
+The test harness reads process relationships through Linux procfs or macOS libproc,
+with a `ps` fallback, and supports bounded `--jobs` case workers. Determinism,
+size/layout, S9/S10 and ABI-fuzz scripts expose ordered `--jobs` parallelism.
+Mutation audits reuse private build trees and force targeted object/binary rebuilds,
+then verify that the mutant artifact changed. `TC_TEST_METRICS=1` enables optional
+observational timing/subprocess counters for size/layout tools; time and RSS remain
+non-threshold measurements.
+
 The 0.0.48 runtime modularization design is frozen. M0 baseline collection,
 fixed-fixture validation and arena prototype measurements pass. M1 now enables
 4 KiB ELF alignment, section GC and explicit link roots, with B1 captured. The
@@ -116,7 +124,8 @@ archive-closure inspection, while `tests/tools/arena_capacity_check.py` builds t
 host-only dual-allocator prototype under `.tmp/`.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
-filesystem identity and output-publication attacks, negative release-workflow
+filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure
+closure, M1 link-layout failure closure and 20 layout mutants, negative release-workflow
 mutations, and source mutation tests for diagnostic ordering, signed overflow,
 the AArch64 composite threshold, output identity and release auditing. The
 release workflow requires SHA-pinned actions, read-only default permissions,

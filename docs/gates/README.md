@@ -27,6 +27,8 @@
 - 当前注册 114 项 CTest（fast 56）、51 项收尾检查；CI 预设排除资源密集的
   `conformance.s10_long_branch` 后运行 113 项；`vm.gdb.protocol` 为 451 checks。
 - M1 聚焦结构测试通过；对抗套件 8/8，9 个关键源码变异与 20 个 M1 布局变异全部杀死。
+- 测试基建支持有界 `--jobs`、Linux procfs/macOS libproc 进程快照、mutation 定向增量构建，
+  以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；不改变门禁语义。
 - CMake 构建树工具链清单统一 CTest 与直接脚本环境；`tests/run.py --exec` 与
   `tests/closeout.py` 为当前手工执行和收尾入口。
 - 发布门禁校验自动/手动 tag 的 commit/tag 与签名证据，并强制 action SHA 固定、
@@ -63,6 +65,7 @@
 | ---- | ---- |
 | 四 profile B1、4 KiB、GC、根集合、ICF、flat 重复 | `toolchain.size_baseline`、`toolchain.runtime_layout` |
 | M1 失败关闭与负向变异 | `adversarial.runtime_layout`（49 checks、20/20 killed） |
+| 并行、进程快照、增量 mutation 与性能观测 | `tests/README.md`、`src/CONTRACTS.md` |
 
 ## 0.0.47 证据入口
 

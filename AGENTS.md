@@ -92,6 +92,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
   已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
   4 KiB/GC/根集合与 B1 已通过。运行时模块拆分、`D+1` 与双 arena 尚未实现，M2–M5/G12 未执行。
+- 测试基建：harness 在 Linux 使用 procfs、macOS 使用 libproc 读取进程树，保留 `ps` 回退；
+  harness、determinism、size/layout、S9/S10 与 ABI fuzz 支持有界 `--jobs`；mutation 使用
+  定向增量构建并验证目标更新；`TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。
 - 版本：已交付工具链为 0.0.47，0.0.48 为当前目标版本；语言与契约仍为 0.0.46/1，
   工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
@@ -134,10 +137,10 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `llvm-dwarfdump`，T2/T3 真实 gdb 冒烟另需 `gdb`（或 `gdb-multiarch`）；缺失时配置失败。
    `-DTC_ENABLE_AOT_TESTS=OFF` 只关闭 lld/qemu 测试项；运行时构建仍需 clang 与
    llvm-ar（或对应 target ar），且不用于门禁。
-   S1 长测试可用 `--phase` 与分片做本地反馈，但不得替代完整 `determinism.s1`；
+   S1 长测试可用 `--phase`、`--jobs` 与分片做本地反馈，但不得替代完整 `determinism.s1`；
    性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
-   其中 `adversarial.mutation` 为 slow，其余 5 项为 fast。发布工作流变更还必须通过
+   其中 `adversarial.mutation` 与 `adversarial.runtime_layout` 为 slow，其余 6 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
 6. **提交信息**：`docs(0.0.48): ...` 或 `chore(0.0.48): ...`。
 7. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
@@ -227,6 +230,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.48 开发测试计划 / G12 门禁 | `docs/TC开发计划-0.0.48.md` |
 | 0.0.48 运行时模块化详细设计 | `docs/TC运行时模块化设计-0.0.48.md` |
 | 0.0.48 M0 基线 / fixture / arena 原型 | `docs/gates/TC-M0基线记录-0.0.48.md`；入口 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.arena_prototype` |
+| 0.0.48 M1 链接布局 / B1 / 对抗 | `docs/gates/TC-M1链接布局记录-0.0.48.md`；入口 `toolchain.runtime_layout`/`adversarial.runtime_layout` |
 | 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |
@@ -248,8 +252,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | AOT 工具链驱动 | `src/driver/aot_driver.h`、`aot_driver.c`；私有临时工作区 `src/driver/aot_workspace.h`、`aot_workspace.c`；`src/driver/cli.h` |
 | VM 接口 / 内存对象 / 解释器 | `src/vm/vm.h`、`src/vm/internal.h`、`src/vm/memory.c`、`src/vm/interp.c` |
 | 测试基建 | `tests/README.md` |
-| S1 确定性分片 / 性能基线 | `tests/determinism/s1_determinism.py`、`s1_determinism_unit.py`；`tests/tools/performance_baseline.py`；入口 `determinism.s1_runner`/`toolchain.performance_baseline` |
-| 对抗测试 / 变异测试 | `tests/adversarial/README.md`；入口 `adversarial.semantics_oracle`/`adversarial.diagnostics`/`adversarial.pointer_state`/`adversarial.filesystem`/`adversarial.release_workflow`/`adversarial.mutation` |
+| S1 确定性分片 / 性能基线 | `tests/determinism/s1_determinism.py`、`s1_determinism_unit.py`；`tests/tools/performance_baseline.py`；入口 `determinism.s1_runner`/`toolchain.performance_baseline`；`--jobs` 与 `TC_TEST_METRICS=1` 见 tests README |
+| 对抗测试 / 变异测试 | `tests/adversarial/README.md`；入口 `adversarial.semantics_oracle`/`adversarial.diagnostics`/`adversarial.pointer_state`/`adversarial.filesystem`/`adversarial.release_workflow`/`adversarial.runtime_size`/`adversarial.mutation`/`adversarial.runtime_layout` |
 | 门禁状态 | `docs/gates/README.md` |
 | 文档收尾检查 | `tests/tools/docs_cleanup_check.py`（`docs.cleanup`） |
 | 一致性用例表 | `tests/conformance/static/s1_cases.py`、`s2s3_cases.py`、`s4_cases.py`、`s5_cases.py`、`s6_static_cases.py`；`tests/conformance/runtime/s6_cases.py` |

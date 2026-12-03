@@ -415,9 +415,12 @@ def check_stdin(failures: list[str]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
     if not args.check:
         parser.error("use --check")
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     failures: list[str] = []
     arm32 = load_arm32_suite()
     arm32.CASE_ID = CASE_ID
@@ -427,8 +430,8 @@ def main() -> int:
         for item in arm32.CASES
     ]
     check_elf_contract(failures)
-    arm32.run_curated(failures, PROFILE, cases)
-    arm32.run_corpus(failures, PROFILE)
+    arm32.run_curated(failures, PROFILE, cases, jobs=args.jobs)
+    arm32.run_corpus(failures, PROFILE, jobs=args.jobs)
     check_device_policies(failures)
     check_checked_build(failures)
     check_stdin(failures)

@@ -418,6 +418,7 @@ if(TC_ENABLE_AOT_TESTS)
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-size-baseline
                      --repeat 2
                      --kind B1
+                     --jobs 4
                      --llvm-nm ${TC_LLVM_NM})
     set_tests_properties(toolchain.size_baseline PROPERTIES
                          TIMEOUT 600 RUN_SERIAL TRUE)
@@ -430,7 +431,8 @@ if(TC_ENABLE_AOT_TESTS)
                      --llvm-nm ${TC_LLVM_NM}
                      --ld ${TC_LLD}
                      --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size
-                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-layout)
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-layout
+                     --jobs 4)
     set_tests_properties(toolchain.runtime_layout PROPERTIES TIMEOUT 180)
     add_test(NAME adversarial.runtime_layout
              COMMAND ${Python3_EXECUTABLE}
@@ -548,7 +550,7 @@ if(TC_ENABLE_AOT_TESTS)
     add_test(NAME conformance.s9_arm32
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/platform/s9_arm32_cases.py
-                     --check)
+                     --check --jobs 4)
     add_test(NAME conformance.s9_arm32_interop
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/abi/s9_arm32_interop.py
@@ -573,7 +575,7 @@ if(TC_ENABLE_AOT_TESTS)
     add_test(NAME conformance.s10_riscv32
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/platform/s10_riscv32_cases.py
-                     --check)
+                     --check --jobs 4)
     add_test(NAME conformance.s10_interop
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/abi/s10_riscv32_interop.py
@@ -597,7 +599,7 @@ if(TC_ENABLE_AOT_TESTS)
     add_test(NAME conformance.s10_abi_fuzz
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/abi/s10_abi_fuzz.py
-                     --check --seeds 32)
+                     --check --seeds 32 --jobs 4)
     add_test(NAME conformance.s10_limits
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/platform/s10_limits_cases.py
@@ -675,7 +677,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism)
+            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
 set_tests_properties(determinism.s1 PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} RUN_SERIAL TRUE TIMEOUT 1800)
 
@@ -695,7 +697,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism)
+            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
 set_tests_properties(determinism.s2s3 PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_test(
@@ -705,7 +707,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism)
+            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
 set_tests_properties(determinism.s5 PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_test(
@@ -715,7 +717,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism)
+            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
 set_tests_properties(determinism.s6 PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_test(
@@ -725,7 +727,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism)
+            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
 set_tests_properties(determinism.s4 PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_test(
@@ -743,7 +745,8 @@ add_test(
             ${CMAKE_CURRENT_SOURCE_DIR}/harness/runner.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
             --adapter ${CMAKE_BINARY_DIR}/tc_adapter.py
-            --json-out ${CMAKE_BINARY_DIR}/harness-report.json)
+            --json-out ${CMAKE_BINARY_DIR}/harness-report.json
+            --jobs 4)
 set_tests_properties(harness.conformance PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 # CTest and direct scripts consume the same configure-time toolchain manifest.

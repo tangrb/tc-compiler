@@ -14,6 +14,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 TMP_ROOT = ROOT / ".tmp"
+sys.path.insert(0, str(ROOT / "tests/tools"))
 BASELINE_PATH = ROOT / "tests/tools/runtime_size_baseline.py"
 ARENA_PATH = ROOT / "tests/tools/arena_capacity_check.py"
 FIXTURES = ROOT / "tests/fixtures/runtime_size"
@@ -199,6 +200,39 @@ def main() -> int:
             checks += 1
             expect_failure("PT_LOAD file range outside artifact",
                            lambda: baseline.elf_info(bytes(bad_load)))
+
+        bad_b1 = bytearray(make_elf(False))
+        struct.pack_into("<I", bad_b1, 52, 0)  # no PT_LOAD program header
+        bad_b1_path = root / "no-load.elf"
+        bad_b1_path.write_bytes(bad_b1)
+        fake_dir = root / "fake-aot"
+        fake_dir.mkdir()
+        fake_aot = fake_dir / "tc-aot"
+        fake_aot.write_text(
+            f"#!{sys.executable}\n"
+            "import pathlib, shutil, sys\n"
+            "for argument in sys.argv[1:]:\n"
+            "    if argument.startswith('--output='):\n"
+            "        shutil.copy2(pathlib.Path(__file__).with_name('no-load.elf'), "
+            "pathlib.Path(argument[9:]))\n",
+            encoding="ascii",
+        )
+        fake_aot.chmod(0o755)
+        shutil.copy2(bad_b1_path, fake_dir / "no-load.elf")
+        case_dir = root / "baseline-case"
+        case_dir.mkdir()
+        (case_dir / "root.tc").write_text("#program\n", encoding="ascii")
+        baseline_case = {"id": "TC-SIZE-S11-BAD", "path": case_dir,
+                         "checked": False}
+        emit_work = root / "baseline-emit"
+        emit_work.mkdir()
+        checks += 1
+        expect_failure(
+            "B1 baseline rejects ELF without PT_LOAD",
+            lambda: baseline.emit_case(
+                baseline_case, "arm32-baremetal", fake_aot, emit_work,
+                1, None, 10, "B1"),
+        )
 
         nm_text = """
 root.o:

@@ -4,19 +4,20 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
 from runtime_size_baseline import (
-    MACHINES, PROFILES, elf_info, fail, load_cases, run, validate_b1_elf,
+    MACHINES, PROFILES, elf_info, fail, load_cases, validate_b1_elf,
 )
+from script_metrics import ScriptMetrics
 
 
 TARGET_FLAGS = {
@@ -45,6 +46,7 @@ EXPECTED_ANCHORS = {
     "arm32-baremetal": (0x1000, 0x100000, 0x400000),
     "riscv32-baremetal": (0x80000000, 0x81000000, 0x88000000),
 }
+METRICS = ScriptMetrics("runtime_layout")
 LINK_WRAPPER = '''#!{python}
 import json
 import os
@@ -58,8 +60,8 @@ os.execv(real, [real, *args, "-Map", os.environ["TC_LAYOUT_MAP"]])
 
 
 def defined_symbols(elf: Path, nm: str) -> dict[str, int]:
-    result = subprocess.run([nm, "--defined-only", str(elf)], capture_output=True,
-                            text=True, check=False)
+    result = METRICS.run([nm, "--defined-only", str(elf)], capture_output=True,
+                         text=True, check=False)
     if result.returncode != 0:
         fail(f"llvm-nm failed: {result.stderr.strip()}")
     symbols: dict[str, int] = {}
@@ -169,8 +171,8 @@ def emit_layout(case: dict, profile: str, args: argparse.Namespace,
         command.append("--checked")
     command += [f"--runtime={archive}", f"--ld={wrapper}", "--emit=elf",
                 f"--output={elf}", str(case["path"] / "root.tc")]
-    result = subprocess.run(command, capture_output=True, env=environment,
-                            timeout=args.timeout, check=False)
+    result = METRICS.run(command, capture_output=True, env=environment,
+                         timeout=args.timeout, check=False)
     if result.returncode != 0:
         fail(f"{case_id}: link failed: {result.stderr.decode(errors='replace')[-2000:]}")
     if not map_path.is_file() or not log_path.is_file():
@@ -229,8 +231,8 @@ def emit_flat(case: dict, profile: str, args: argparse.Namespace,
         command = [str(args.tc_aot.resolve()), f"--profile={profile}",
                    f"--runtime={archive}", f"--ld={wrapper}", "--emit=flat",
                    f"--output={image}", str(case["path"] / "root.tc")]
-        result = subprocess.run(command, capture_output=True, env=environment,
-                                timeout=args.timeout, check=False)
+        result = METRICS.run(command, capture_output=True, env=environment,
+                             timeout=args.timeout, check=False)
         if result.returncode != 0:
             fail(f"{case_id}: flat link failed: "
                  f"{result.stderr.decode(errors='replace')[-2000:]}")
@@ -300,10 +302,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profiles", nargs="+", choices=PROFILES, default=list(PROFILES))
     parser.add_argument("--cases", nargs="+",
                         help="fixture directories to check (default: all 15)")
+    parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--timeout", type=int, default=120)
     args = parser.parse_args(argv)
-    if args.timeout < 1:
-        parser.error("--timeout must be positive")
+    if args.timeout < 1 or args.jobs < 1:
+        parser.error("--timeout and --jobs must be positive")
     args.work_dir.mkdir(parents=True, exist_ok=True)
     source_root = (args.source_root or args.fixtures.resolve().parents[2]).resolve()
     check_linker_scripts(source_root)
@@ -323,6 +326,7 @@ def main(argv: list[str] | None = None) -> int:
         wrapper.write_text(LINK_WRAPPER.format(python=sys.executable), encoding="utf-8")
         wrapper.chmod(0o755)
         icf_case = write_icf_case(root)
+        prepared = {}
         for profile in args.profiles:
             work = root / profile
             work.mkdir()
@@ -330,29 +334,50 @@ def main(argv: list[str] | None = None) -> int:
             sentinel.write_text("int tc_layout_unused(void) { return 73; }\n",
                                 encoding="ascii")
             sentinel_obj = work / "layout_unused.o"
-            result = run([str(args.clang.resolve()), *TARGET_FLAGS[profile], "-c",
-                          str(sentinel), "-o", str(sentinel_obj)], args.timeout)
+            result = METRICS.run(
+                [str(args.clang.resolve()), *TARGET_FLAGS[profile], "-c",
+                 str(sentinel), "-o", str(sentinel_obj)],
+                capture_output=True, timeout=args.timeout, check=False)
             if result.returncode != 0:
                 fail(f"{profile}: sentinel compile failed: {result.stderr!r}")
             resources = args.tc_aot.resolve().parent / "resources" / "runtimes"
             archive = work / RUNTIME_NAMES[profile]
             shutil.copy2(resources / RUNTIME_NAMES[profile], archive)
-            result = run([str(args.llvm_ar.resolve()), "r", str(archive),
-                          str(sentinel_obj)], args.timeout)
+            result = METRICS.run(
+                [str(args.llvm_ar.resolve()), "r", str(archive), str(sentinel_obj)],
+                capture_output=True, timeout=args.timeout, check=False)
             if result.returncode != 0:
                 fail(f"{profile}: sentinel archive update failed: {result.stderr!r}")
+            prepared[profile] = (work, archive)
+
+        tasks = []
+        for profile in args.profiles:
+            work, archive = prepared[profile]
             for case in selected:
-                record = emit_layout(case, profile, args, work, wrapper, archive)
-                records.append(record)
-                print(f"M1 {profile} {case['id']}: alignment/GC/roots OK")
+                tasks.append(("elf", case, profile, work, archive))
             min_int = cases["min_int"]
             if min_int in selected:
-                record = emit_flat(min_int, profile, args, work, wrapper, archive)
-                records.append(record)
-                print(f"M1 {profile} {min_int['id']}: flat repeat OK")
-            record = emit_layout(icf_case, profile, args, work, wrapper, archive)
-            records.append(record)
-            print(f"M1 {profile} {icf_case['id']}: distinct entries OK")
+                tasks.append(("flat", min_int, profile, work, archive))
+            tasks.append(("elf", icf_case, profile, work, archive))
+
+        def run_task(task):
+            kind, case, profile, work, archive = task
+            if kind == "flat":
+                return emit_flat(case, profile, args, work, wrapper, archive)
+            return emit_layout(case, profile, args, work, wrapper, archive)
+
+        if args.jobs == 1:
+            records = [run_task(task) for task in tasks]
+        else:
+            with ThreadPoolExecutor(max_workers=min(args.jobs, len(tasks))) as pool:
+                records = list(pool.map(run_task, tasks))
+        for record in records:
+            if "flat_sha256" in record:
+                print(f"M1 {record['profile']} {record['id']}: flat repeat OK")
+            elif record["id"] == icf_case["id"]:
+                print(f"M1 {record['profile']} {record['id']}: distinct entries OK")
+            else:
+                print(f"M1 {record['profile']} {record['id']}: alignment/GC/roots OK")
     output = args.work_dir / "runtime-layout.json"
     output.write_text(json.dumps({"schema": 1, "kind": "M1", "checks": records},
                                  indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -366,3 +391,5 @@ if __name__ == "__main__":
     except (RuntimeError, OSError, ValueError) as error:
         print(f"runtime layout: {error}", file=sys.stderr)
         raise SystemExit(1)
+    finally:
+        METRICS.finish()

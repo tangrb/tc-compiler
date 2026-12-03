@@ -22,6 +22,9 @@
 - Complete M1 four-profile 4 KiB alignment, section GC, explicit roots and B1; add
   all-fixture link-layout checks and `adversarial.runtime_layout` with 49 fail-closed
   checks and 20 negative mutants.
+- Optimize test infrastructure with Linux procfs/macOS libproc process snapshots,
+  incremental mutation builds, bounded parallelism for size/layout, S9/S10, ABI fuzz
+  and determinism, plus optional `TC_TEST_METRICS=1` timing/subprocess observations.
 - Expand adversarial coverage with M0 tool failure closure, input-token, pointer-state,
   filesystem-identity and release-workflow cases, and increase source mutants to nine.
   Fix ELF32 program-header parsing and arena injector-anchor failure closure.

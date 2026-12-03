@@ -42,7 +42,10 @@ not in this directory.
 - `toolchain.size_baseline` executes all 15 cases on all four profiles and writes
   a schema 1 JSON report containing source/artifact hashes, asm/obj/elf/flat
   sizes, repeated-ELF identity, independent ELF section/program-header/BSS data
-  and archive dependency closure.
+  and archive dependency closure. It supports ordered `--jobs` parallelism and
+  caches runtime archive symbol graphs per profile.
+- `TC_TEST_METRICS=1` adds observational elapsed-time and subprocess counters;
+  it does not change the report schema or introduce a timing threshold.
 
 The current CTest writes the M1 B1 report. B0 remains the historical M0 baseline;
 neither is the final M5 size or dependency gate.
@@ -52,4 +55,5 @@ neither is the final M5 size or dependency gate.
 - [0.0.48 development test plan](../../../docs/TC开发计划-0.0.48.md)
 - [Runtime modularization design](../../../docs/TC运行时模块化设计-0.0.48.md)
 - [M0 baseline record](../../../docs/gates/TC-M0基线记录-0.0.48.md)
+- [M1 link-layout record](../../../docs/gates/TC-M1链接布局记录-0.0.48.md)
 - [Testing guide](../../README.md)

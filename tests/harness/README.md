@@ -18,7 +18,7 @@ ctest --test-dir .tmp/build -R '^harness\.conformance$' --output-on-failure
 # Direct runner with a machine-readable report
 python3 tests/harness/runner.py tests/conformance \
   --adapter .tmp/build/tc_adapter.py \
-  --json-out .tmp/build/harness-report.json
+  --json-out .tmp/build/harness-report.json --jobs 4
 ```
 
 The harness is standard-library-only, deterministic and offline. It never invokes a
@@ -33,7 +33,7 @@ compiler itself; the caller supplies an adapter.
 | `case_schema.py` | Strict metadata validation, kind inference, hex parsing |
 | `deciders.py` | compile / run / diff / unit / platform / tool / property |
 | `runner.py` | Discovery, fork worker, timeout, environment, CLI |
-| `selftest.py` | 54 named fake scenarios for all 7 deciders, schema, timeout/crash, normal-exit descendant cleanup, IMPORT-stage, empty-suite and missing-path failure closure |
+| `selftest.py` | 55 named fake scenarios for all 7 deciders, schema, timeout/crash, native process snapshots, normal-exit descendant cleanup, IMPORT-stage, empty-suite and missing-path failure closure |
 
 ## CLI
 
@@ -46,6 +46,7 @@ python3 tests/harness/runner.py PATH [PATH ...] [options]
 --json-out PATH            write a deterministic JSON report
 --allow-not-implemented    allow only not_implemented cases to exit 0
 --timeout-s SECONDS        default per-case hard timeout (default 10)
+--jobs N                   forked case workers (default 1)
 ```
 
 Examples:
@@ -74,6 +75,12 @@ Directory arguments are searched recursively for `*.yaml` / `*.yml`; hidden
 files and directories are skipped.  Explicit file arguments are always read.
 Output is sorted by case id.  Case ids must be unique across the selected
 inputs.
+
+`--jobs N` runs independent cases in forked workers. Each case still receives its
+own work directory, hard timeout, environment reset and descendant cleanup; the
+final JSON and console order remain sorted by case id. Process relationships are
+read through Linux procfs or macOS libproc, with a `ps` fallback when a native
+snapshot is unavailable or incomplete.
 
 Exit status:
 
@@ -418,7 +425,8 @@ add_test(
             ${CMAKE_CURRENT_SOURCE_DIR}/harness/runner.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
             --adapter ${CMAKE_BINARY_DIR}/tc_adapter.py
-            --json-out ${CMAKE_BINARY_DIR}/harness-report.json)
+            --json-out ${CMAKE_BINARY_DIR}/harness-report.json
+            --jobs 4)
 set_tests_properties(
     harness.conformance
     PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

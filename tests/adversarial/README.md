@@ -42,12 +42,20 @@ The current suite covers:
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
 - 69 release-workflow structure/mutation/shell checks;
-- 48 M0 tool fail-closed checks;
+- 49 M0 tool fail-closed checks;
 - 49 M1 link-layout fail-closed checks;
 - 9 critical source mutants and 20 M1 layout mutants, all of which must be killed.
 
 Counts are maintained in the individual scripts and summarized here only for
 navigation. The authoritative test index is [tests/README.md](../README.md).
+
+## Mutation build strategy
+
+`adversarial.mutation`, `adversarial.runtime_layout` and the ABI mutation audit
+reuse a private build tree. They delete the affected object, `libtc_core.a` and
+target binary, rebuild only the required target, and verify that the mutant
+binary or staged linker script changed before applying the kill criterion. A
+stale artifact is a test failure, never a killed mutant.
 
 ## Oracle and failure policy
 

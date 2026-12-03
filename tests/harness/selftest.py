@@ -591,6 +591,21 @@ def handshake_timeout_reaps_descendants_after_leader_exit():
 
 
 @scenario
+def process_table_native_snapshot_contains_current_process():
+    table = runner._process_table()
+    current = table.get(os.getpid())
+    if current is None:
+        raise AssertionError("native process snapshot omitted the current process")
+    if current.ppid != os.getppid() or current.pgid != os.getpgrp():
+        raise AssertionError(
+            f"process snapshot relationships differ: {current!r}, "
+            f"ppid={os.getppid()}, pgid={os.getpgrp()}"
+        )
+    if not current.identity:
+        raise AssertionError("process snapshot omitted start identity")
+
+
+@scenario
 def normal_exit_without_live_descendants_skips_quiesce():
     original_quiesce = runner._quiesce_process_tree
 

@@ -19,6 +19,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from parallel_utils import run_ordered
+
 FAILS = 0
 HARNESS_TIMEOUT_S = 600
 
@@ -55,12 +57,15 @@ def _report_path(workdir: Path, name: str, suffix: str) -> Path:
 
 
 def _run_harness(runner: Path, suite: Path, adapter: Path, cases: list[Path],
-                 output: Path, seed: str, directory: bool = False) -> bool:
-    print(f"determinism: harness {output.name} ({len(cases)} cases)", flush=True)
+                 output: Path, seed: str, directory: bool = False,
+                 jobs: int = 1) -> bool:
+    print(f"determinism: harness {output.name} ({len(cases)} cases, jobs={jobs})",
+          flush=True)
     inputs = [str(suite)] if directory else [str(path) for path in cases]
     proc = _run(
         [sys.executable, str(runner), *inputs,
-         "--adapter", str(adapter), "--json-out", str(output)],
+         "--adapter", str(adapter), "--json-out", str(output),
+         "--jobs", str(jobs)],
         _env(seed), timeout=HARNESS_TIMEOUT_S,
     )
     check(proc.returncode == 0, f"runner failed for {output.name}")
@@ -75,9 +80,12 @@ def main() -> int:
     parser.add_argument("workdir")
     parser.add_argument("--phase", choices=("all", "repeated", "harness", "order"),
                         default="all")
+    parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--shard-count", type=int, default=1)
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     if args.shard_count < 1 or not 0 <= args.shard_index < args.shard_count:
         parser.error("shards require --shard-count >= 1 and "
                      "0 <= --shard-index < --shard-count")
@@ -102,14 +110,19 @@ def main() -> int:
             check(bool(cases), "case shard is empty")
 
     if args.phase in ("all", "repeated"):
-        print(f"determinism: repeated {len(sources)}/{len(all_sources)} sources",
-              flush=True)
-        for number, source in enumerate(sources, 1):
+        print(f"determinism: repeated {len(sources)}/{len(all_sources)} sources "
+              f"(jobs={args.jobs})", flush=True)
+
+        def repeat_source(source):
             runs = []
             for _ in range(3):
                 proc = _run([str(tool), "--syntax-only", str(source)],
                             _env("0"), timeout=20)
                 runs.append((proc.returncode, proc.stdout, proc.stderr))
+            return source, runs
+
+        repeated = run_ordered(sources, repeat_source, args.jobs)
+        for number, (source, runs) in enumerate(repeated, 1):
             check(runs[0] == runs[1] == runs[2],
                   f"repeated run differs for {source.relative_to(suite)}")
             if number % 100 == 0 or number == len(sources):
@@ -120,7 +133,7 @@ def main() -> int:
         for index, seed in enumerate(("0", "1", "42")):
             output = _report_path(workdir, f"report-{index}", suffix)
             if _run_harness(runner, suite, adapter, cases, output, seed,
-                            args.shard_count == 1):
+                            args.shard_count == 1, args.jobs):
                 reports.append(output.read_bytes())
         if len(reports) == 3:
             check(reports[0] == reports[1] == reports[2],
@@ -130,14 +143,14 @@ def main() -> int:
         baseline = _report_path(workdir, "report-0", suffix)
         if args.phase == "order" or len(reports) != 3:
             if _run_harness(runner, suite, adapter, cases, baseline, "0",
-                            args.shard_count == 1):
+                            args.shard_count == 1, args.jobs):
                 reports = [baseline.read_bytes()]
         if not reports:
             print("determinism: no baseline report available")
             return 1
         reversed_out = _report_path(workdir, "report-reversed", suffix)
         if _run_harness(runner, suite, adapter, list(reversed(cases)),
-                        reversed_out, "7"):
+                        reversed_out, "7", jobs=args.jobs):
             check(reversed_out.read_bytes() == reports[0],
                   "harness JSON changes with case argument order")
 

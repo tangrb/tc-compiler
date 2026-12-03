@@ -63,12 +63,14 @@ python3 tests/run.py --build-dir .tmp/build
 [src/CONTRACTS.md](src/CONTRACTS.md)。`--syntax-only`/`--sem-only`/`--static-only`
 都是部分检查；普通 `tc-vm` 执行参考 VM，普通 `tc-aot` 发射目标汇编。
 
-测试入口、标签、证据与性能口径统一见 [tests/README.md](tests/README.md)。常用命令：
+测试入口、标签、证据与性能口径统一见 [tests/README.md](tests/README.md)。耗时脚本支持
+`--jobs` 有界并行；mutation 使用定向增量构建；`TC_TEST_METRICS=1` 可开启观测性耗时与
+子进程计数，时间与 RSS 仍不作为门禁阈值。常用命令：
 
 ```sh
 # 快速回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# 对抗测试（6 个 fast + 1 个 slow 变异测试）
+# 对抗测试（6 个 fast + 2 个 slow：源码变异与 M1 布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # 工程、调试与发布回归
 ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)' --output-on-failure

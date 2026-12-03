@@ -53,8 +53,13 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (six fast + one slow mutation test)
+# Adversarial tests (six fast + two slow: source and M1 layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+
+# Bounded parallelism and observational metrics (gate semantics are unchanged)
+ctest --test-dir .tmp/build -R '^harness\.conformance$' --output-on-failure
+TC_TEST_METRICS=1 ctest --test-dir .tmp/build \
+  -R '^toolchain\.runtime_layout$' --output-on-failure
 
 # S1 determinism phase/shard feedback (not a replacement for determinism.s1)
 python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
@@ -195,8 +200,11 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
   `tc --init-project` and `tc --test`.
 - CMake presets, unified `tests/run.py` (including `--exec`), `tests/closeout.py`, build-tree
   toolchain manifests, `tc-reduce`, deterministic shards and performance/scale baselines.
+- Test infrastructure supports bounded `--jobs` parallelism, Linux procfs/macOS libproc process
+  snapshots, targeted incremental mutation builds, and observational `TC_TEST_METRICS=1`
+  timing/subprocess counters.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
-  negative mutations and critical source mutation tests.
+  negative mutations, M0/M1 tool failure closure and critical source mutation tests.
 - Automatic and manual tag releases share commit/tag and signed-evidence gates, SHA-pinned actions,
   read-only default permissions, and bans on `pull_request_target` and fail-open steps.
 
@@ -266,6 +274,7 @@ from `PATH`.
 | [TC Development Test Plan 0.0.48](docs/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
 | [TC Runtime Modularization Design 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
 | [M0 baseline record](docs/gates/TC-M0基线记录-0.0.48.md) | Four-profile B0, fixed fixtures and dual-arena prototype evidence |
+| [M1 link-layout record](docs/gates/TC-M1链接布局记录-0.0.48.md) | Four-profile B1, 4 KiB/GC/root evidence and M1 adversarial coverage |
 | [Adversarial testing and review plan](docs/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

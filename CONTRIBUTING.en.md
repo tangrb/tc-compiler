@@ -70,12 +70,15 @@ and [src/CONTRACTS.md](src/CONTRACTS.md). The `--syntax-only`/`--sem-only`/
 a normal `tc-aot` emits target assembly.
 
 Test entry points, labels, evidence and measurement contracts are maintained in
-[tests/README.md](tests/README.md). Common commands:
+[tests/README.md](tests/README.md). Long-running scripts support bounded `--jobs`
+parallelism; mutation checks use targeted incremental builds; `TC_TEST_METRICS=1`
+enables observational timing/subprocess counters. Time and RSS remain non-threshold
+observations. Common commands:
 
 ```sh
 # Fast regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# Adversarial tests (six fast + one slow mutation test)
+# Adversarial tests (six fast + two slow: source and M1 layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Project, debugger and release regressions
 ctest --test-dir .tmp/build -R '^project\.|^linemap\.|^p4a\.|^toolchain\.(debug_elf|g11_evidence|diag_json|presets|reduce|performance_baseline)|^determinism\.s1_runner$|^t[124]\.|^gdb_|^vm\.gdb\.|^release\.(layout|t6_repro|s10_audit|audit_selftest)' --output-on-failure

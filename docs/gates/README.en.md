@@ -32,6 +32,9 @@ snapshots stay in git history rather than branch documentation.
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
 - M1 focused tests, all 56 fast tests, all 8 adversarial entries, the current 114-test suite
   and all 51 closing checks pass; all 9 critical and 20 M1 layout mutants are killed.
+- Test infrastructure supports bounded `--jobs`, Linux procfs/macOS libproc process
+  snapshots, targeted incremental mutation builds and observational
+  `TC_TEST_METRICS=1` timing/subprocess counters without changing gate semantics.
 - The build-tree toolchain manifest unifies CTest and direct-script environments;
   `tests/run.py --exec` and `tests/closeout.py` are the current ad-hoc and closing entry points.
 - Release gates validate automatic/manual tag commit/tag binding and signed
@@ -64,6 +67,14 @@ git history rather than branch documentation.
 | Dual allocators, 16 KiB tokens, mixed reads and restart/replay | `toolchain.arena_prototype` |
 | Semantics/input, diagnostics, pointers, filesystem identity, release workflows and M0 tool adversaries | `adversarial.semantics_oracle`, `adversarial.diagnostics`, `adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`, `adversarial.runtime_size` |
 | Critical source mutants | `adversarial.mutation` (9/9 killed) |
+
+## 0.0.48 M1 evidence entry points
+
+| Scope | Current evidence |
+| ---- | --------------- |
+| Four-profile B1, 4 KiB, GC, roots, ICF and flat repetition | `toolchain.size_baseline`, `toolchain.runtime_layout` |
+| M1 failure closure and negative mutants | `adversarial.runtime_layout` (49 checks, 20/20 killed) |
+| Parallelism, process snapshots, incremental mutation and metrics | `tests/README.md`, `src/CONTRACTS.md` |
 
 ## 0.0.47 evidence entry points
 

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -14,11 +15,14 @@ import subprocess
 import sys
 import tempfile
 
+from script_metrics import ScriptMetrics
+
 PROFILES = ("aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal",
             "riscv32-baremetal")
 MACHINES = {"aarch64-linux-user": 183, "aarch64-baremetal": 183,
             "arm32-baremetal": 40, "riscv32-baremetal": 243}
 CASE_IDS = [f"TC-SIZE-S11-{number:04d}" for number in range(1, 16)]
+METRICS = ScriptMetrics("runtime_size_baseline")
 
 
 def fail(message: str) -> None:
@@ -27,8 +31,8 @@ def fail(message: str) -> None:
 
 def run(command: list[str], timeout: int, stdin: bytes = b"") -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(command, input=stdin, capture_output=True,
-                              timeout=timeout, check=False)
+        return METRICS.run(command, input=stdin, capture_output=True,
+                           timeout=timeout, check=False)
     except subprocess.TimeoutExpired as exc:
         fail(f"command timed out after {timeout}s: {' '.join(command)}")
     except OSError as exc:
@@ -263,9 +267,11 @@ def undefined_symbols(obj: Path, nm: str) -> set[str]:
     return parse_undefined_nm(result.stdout)
 
 
-def archive_closure(obj: Path, archive: Path, nm: str) -> list[str]:
-    return archive_closure_from_symbols(
-        undefined_symbols(obj, nm), archive_members(archive, nm))
+def archive_closure(obj: Path, archive: Path, nm: str,
+                    members: dict[str, dict[str, set[str]]] | None = None) -> list[str]:
+    if members is None:
+        members = archive_members(archive, nm)
+    return archive_closure_from_symbols(undefined_symbols(obj, nm), members)
 
 
 def qemu_command(qemu: str, image: Path, profile: str, work: Path,
@@ -298,20 +304,22 @@ def qemu_command(qemu: str, image: Path, profile: str, work: Path,
 
 
 def emit_case(case: dict, profile: str, tc_aot: Path, work: Path,
-              repeat: int, nm: str | None, timeout: int, kind: str) -> dict:
+              repeat: int, nm: str | None, timeout: int, kind: str,
+              archive_members_cache: dict | None = None) -> dict:
     root = case["path"]
     source = root / "root.tc"
     common = [str(tc_aot.resolve()), f"--profile={profile}"]
     if case["checked"]:
         common.append("--checked")
     outputs = {}
-    for kind in ("asm", "obj", "elf", "flat"):
-        path = work / f"{case['id']}.{kind}"
-        result = run(common + [f"--emit={kind}", f"--output={path}", str(source)], timeout)
+    for emit_kind in ("asm", "obj", "elf", "flat"):
+        path = work / f"{case['id']}.{emit_kind}"
+        result = run(common + [f"--emit={emit_kind}", f"--output={path}", str(source)],
+                     timeout)
         if result.returncode != 0:
-            fail(f"{case['id']}: {kind} emission failed: "
+            fail(f"{case['id']}: {emit_kind} emission failed: "
                  f"{result.stderr.decode(errors='replace')[-2000:]}")
-        outputs[kind] = path
+        outputs[emit_kind] = path
     first_elf = outputs["elf"].read_bytes()
     if repeat > 1:
         repeated = work / f"{case['id']}.repeat.elf"
@@ -345,7 +353,11 @@ def emit_case(case: dict, profile: str, tc_aot: Path, work: Path,
                  "riscv32-baremetal": "libtc_riscv32_runtime.a"}[profile])))
         if not runtime.is_file():
             fail(f"runtime archive missing: {runtime}")
-        record["archive_closure"] = archive_closure(outputs["obj"], runtime, nm)
+        members = None
+        if archive_members_cache is not None:
+            members = archive_members_cache.get(profile)
+        record["archive_closure"] = archive_closure(
+            outputs["obj"], runtime, nm, members)
     return record
 
 
@@ -359,45 +371,69 @@ def collect(args: argparse.Namespace, cases: list[dict]) -> dict:
     with tempfile.TemporaryDirectory(prefix=f"tc-size-{args.kind.lower()}-",
                                      dir=args.work_dir) as temporary:
         root = Path(temporary)
-        for profile in args.profiles:
-            for case in cases:
-                work = root / profile / case["directory"]
-                work.mkdir(parents=True)
-                vm = [str(args.tc_vm.resolve()), f"--profile={profile}"]
-                if case["checked"]:
-                    vm.append("--checked")
-                source = str(case["path"] / "root.tc")
-                static = run(vm + ["--static-only", source], args.timeout)
-                if static.returncode != 0:
-                    fail(f"{case['id']}: static check failed: "
-                         f"{static.stderr.decode(errors='replace')[-2000:]}")
-                executed = run(vm + [source], args.timeout, case["stdin"])
-                check_process(executed, case)
-                item = {"id": case["id"], "directory": case["directory"],
-                        "profile": profile, "checked": case["checked"],
-                        "source_sha256": sha256((case["path"] / "root.tc").read_bytes()),
-                        "vm_exit": executed.returncode,
-                        "vm_trap": observed_trap(executed.stderr),
-                        "vm_stdout_sha256": sha256(executed.stdout)}
-                item.update(emit_case(case, profile, args.tc_aot, work,
-                                      args.repeat, args.llvm_nm, args.timeout,
-                                      args.kind))
-                if args.qemu:
-                    command, native_stdin, diagnostic = qemu_command(
-                        args.qemu, work / f"{case['id']}.elf", profile, work,
-                        case["stdin"])
-                    native = run(command, args.timeout, native_stdin)
-                    stderr = native.stderr
-                    if diagnostic is not None and diagnostic.is_file():
-                        stderr += diagnostic.read_bytes()
-                    native.stderr = stderr
-                    check_process(native, case, native=True)
-                    item["native_exit"] = native.returncode
-                    item["native_trap"] = observed_trap(native.stderr)
-                report["cases"].append(item)
-                print(f"{args.kind} {profile} {case['id']}: "
-                      f"elf={item['elf_bytes']} bss={item['elf']['sections'].get('.bss', {}).get('size', 0)}",
-                      file=sys.stderr)
+        archive_cache = {}
+        if args.llvm_nm:
+            resources = args.tc_aot.resolve().parent / "resources" / "runtimes"
+            for profile in args.profiles:
+                runtime = resources / {
+                    "aarch64-linux-user": "libtc_aarch64_runtime.a",
+                    "aarch64-baremetal": "libtc_aarch64_baremetal_runtime.a",
+                    "arm32-baremetal": "libtc_arm32_runtime.a",
+                    "riscv32-baremetal": "libtc_riscv32_runtime.a",
+                }[profile]
+                if not runtime.is_file():
+                    fail(f"runtime archive missing: {runtime}")
+                archive_cache[profile] = archive_members(runtime, args.llvm_nm)
+
+        def collect_one(task):
+            profile, case = task
+            work = root / profile / case["directory"]
+            work.mkdir(parents=True)
+            vm = [str(args.tc_vm.resolve()), f"--profile={profile}"]
+            if case["checked"]:
+                vm.append("--checked")
+            source = str(case["path"] / "root.tc")
+            static = run(vm + ["--static-only", source], args.timeout)
+            if static.returncode != 0:
+                fail(f"{case['id']}: static check failed: "
+                     f"{static.stderr.decode(errors='replace')[-2000:]}")
+            executed = run(vm + [source], args.timeout, case["stdin"])
+            check_process(executed, case)
+            item = {"id": case["id"], "directory": case["directory"],
+                    "profile": profile, "checked": case["checked"],
+                    "source_sha256": sha256((case["path"] / "root.tc").read_bytes()),
+                    "vm_exit": executed.returncode,
+                    "vm_trap": observed_trap(executed.stderr),
+                    "vm_stdout_sha256": sha256(executed.stdout)}
+            item.update(emit_case(case, profile, args.tc_aot, work,
+                                  args.repeat, args.llvm_nm, args.timeout,
+                                  args.kind, archive_cache))
+            if args.qemu:
+                command, native_stdin, diagnostic = qemu_command(
+                    args.qemu, work / f"{case['id']}.elf", profile, work,
+                    case["stdin"])
+                native = run(command, args.timeout, native_stdin)
+                stderr = native.stderr
+                if diagnostic is not None and diagnostic.is_file():
+                    stderr += diagnostic.read_bytes()
+                native.stderr = stderr
+                check_process(native, case, native=True)
+                item["native_exit"] = native.returncode
+                item["native_trap"] = observed_trap(native.stderr)
+            return item
+
+        tasks = [(profile, case) for profile in args.profiles for case in cases]
+        if args.jobs == 1:
+            results = [collect_one(task) for task in tasks]
+        else:
+            with ThreadPoolExecutor(max_workers=min(args.jobs, len(tasks))) as pool:
+                results = list(pool.map(collect_one, tasks))
+        for item in results:
+            report["cases"].append(item)
+            print(f"{args.kind} {item['profile']} {item['id']}: "
+                  f"elf={item['elf_bytes']} "
+                  f"bss={item['elf']['sections'].get('.bss', {}).get('size', 0)}",
+                  file=sys.stderr)
     return report
 
 
@@ -432,12 +468,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--profiles", nargs="+", choices=PROFILES, default=list(PROFILES))
     parser.add_argument("--repeat", type=int, default=2)
+    parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--llvm-nm", type=Path)
     parser.add_argument("--qemu", type=Path)
     args = parser.parse_args(argv)
-    if args.repeat < 1 or args.timeout < 1:
-        parser.error("--repeat and --timeout must be positive")
+    if args.repeat < 1 or args.timeout < 1 or args.jobs < 1:
+        parser.error("--repeat, --jobs and --timeout must be positive")
     if args.check_fixtures:
         if not args.fixtures:
             parser.error("--check-fixtures requires --fixtures")
@@ -464,3 +501,5 @@ if __name__ == "__main__":
     except (RuntimeError, OSError, ValueError) as error:
         print(f"runtime size baseline: {error}", file=sys.stderr)
         raise SystemExit(1)
+    finally:
+        METRICS.finish()
