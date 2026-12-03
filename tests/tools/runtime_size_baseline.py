@@ -457,6 +457,50 @@ def check_fixtures(fixtures: Path) -> int:
     return 0
 
 
+def compare_b1(baseline_path: Path, final_path: Path) -> dict:
+    try:
+        baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+        final = json.loads(final_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        fail(f"cannot read size reports: {exc}")
+    if baseline.get("kind") != "B1" or final.get("kind") != "final":
+        fail("size comparison requires a B1 baseline and a final report")
+    if baseline.get("fixture_manifest_sha256") != final.get("fixture_manifest_sha256"):
+        fail("B1 and final reports use different fixture manifests")
+    before = {(item["profile"], item["id"]): item for item in baseline["cases"]}
+    after = {(item["profile"], item["id"]): item for item in final["cases"]}
+    if set(before) != set(after) or len(after) != len(PROFILES) * len(CASE_IDS):
+        fail("B1 and final reports do not cover the same 60 profile/case pairs")
+    comparisons = []
+    strict_bss_decrease = set()
+    for profile in PROFILES:
+        for case_id in CASE_IDS:
+            key = (profile, case_id)
+            old, new = before[key], after[key]
+            if old["checked"] != new["checked"] or \
+                    old["source_sha256"] != new["source_sha256"]:
+                fail(f"{key}: source or checked mode changed between B1 and final")
+            old_bss = old["elf"]["sections"].get(".bss", {}).get("size", 0)
+            new_bss = new["elf"]["sections"].get(".bss", {}).get("size", 0)
+            if new_bss < old_bss:
+                strict_bss_decrease.add(profile)
+            directory = old["directory"]
+            if directory in {"min_int", "struct", "call_heavy"} and \
+                    new["elf_bytes"] > old["elf_bytes"]:
+                fail(f"{key}: final ELF exceeds B1 ({new['elf_bytes']} > {old['elf_bytes']})")
+            if directory in {"min_int", "io_read_int"} and new_bss > old_bss:
+                fail(f"{key}: final BSS exceeds B1 ({new_bss} > {old_bss})")
+            comparisons.append({"profile": profile, "id": case_id,
+                                "b1_elf_bytes": old["elf_bytes"],
+                                "final_elf_bytes": new["elf_bytes"],
+                                "b1_bss_bytes": old_bss, "final_bss_bytes": new_bss})
+    missing = sorted(set(PROFILES) - strict_bss_decrease)
+    if missing:
+        fail(f"no strict BSS decrease for profile(s): {missing}")
+    return {"schema": 1, "kind": "B1-to-final", "strict_bss_decrease": True,
+            "comparisons": comparisons}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tc-vm", type=Path)
@@ -464,7 +508,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fixtures", type=Path)
     parser.add_argument("--check-fixtures", action="store_true")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--kind", choices=("B0", "B1"), default="B0")
+    parser.add_argument("--kind", choices=("B0", "B1", "final"), default="B0")
+    parser.add_argument("--compare-b1", type=Path,
+                        help="compare a final report against the saved B1 report")
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--profiles", nargs="+", choices=PROFILES, default=list(PROFILES))
     parser.add_argument("--repeat", type=int, default=2)
@@ -483,6 +529,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("baseline mode requires --tc-vm, --tc-aot, --fixtures and --output")
     if args.qemu and len(args.profiles) != 1:
         parser.error("--qemu requires exactly one --profile")
+    if args.compare_b1 and args.kind != "final":
+        parser.error("--compare-b1 requires --kind=final")
     if args.work_dir is None:
         args.work_dir = args.output.parent
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -492,6 +540,12 @@ def main(argv: list[str] | None = None) -> int:
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
                            encoding="utf-8")
     print(f"runtime size baseline: {len(report['cases'])} cases -> {args.output}")
+    if args.compare_b1:
+        comparison = compare_b1(args.compare_b1, args.output)
+        comparison_path = args.output.with_name(args.output.stem + "-comparison.json")
+        comparison_path.write_text(json.dumps(comparison, indent=2, sort_keys=True) + "\n",
+                                   encoding="utf-8")
+        print(f"B1-to-final size gates passed -> {comparison_path}")
     return 0
 
 

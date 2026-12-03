@@ -32,5 +32,5 @@ ctest --test-dir .tmp/build --output-on-failure
 
 ## 当前限制
 
-- 最终 B1→ELF/BSS 体积门槛、M4 全量目标负向变异与 G12 属于 M4–M5，尚未执行。
+- B1→最终体积门槛与全量目标变异由 M4 验收；G12 在 M5 验收。
 - 自定义 freestanding 目标运行时不由宿主消毒器执行；目标路径由 QEMU、平台与结构测试覆盖。

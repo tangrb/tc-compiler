@@ -6,7 +6,7 @@
 [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)已冻结，固定 fixture 已登记；
 M0 基线、fixture 验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1 已通过，
 M2 的运行时模块与函数 section、M3 的 `D+1` 帧表、双 arena 与有界输入/十进制缓冲已通过，
-M4–M5/G12 未开始。后续版本顺序见
+M4 与 M5 本地收尾已完成；G12 待发布签名证据。后续版本顺序见
 [TC 开发目标规划 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md)。
@@ -96,8 +96,8 @@ python3 tests/closeout.py --build-dir .tmp/build
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 117 项（fast 58），收尾包含 2 项自动门禁与 51 项静态检查，G0–G11 全部通过，0.0.48 M0–M3 通过；CI 预设排除
-资源密集的 `conformance.s10_long_branch` 后运行 116 项。发布工作流变更必须保持自动/手动 tag 的
+当前注册 119 项（fast 58），收尾包含 2 项自动门禁与 51 项静态检查，G0–G11 全部通过，0.0.48 M0–M4 通过；CI 预设排除
+资源密集的 `conformance.s10_long_branch` 后运行 118 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要

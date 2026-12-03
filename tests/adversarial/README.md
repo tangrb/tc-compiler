@@ -49,7 +49,7 @@ review gates.
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.harness_timeout` | `harness_timeout_adversary.py` | Deadline clamping, bounded cleanup, cleanup-result precedence, snapshot failure, PID reuse and cached libproc binding | `toolchain`, `fast` |
 | `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input and M0 tools | `toolchain`, `slow` |
-| `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M3 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, malformed evidence and 39 negative mutants | `toolchain`, `aot`, `slow` |
+| `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 40 negative mutants | `toolchain`, `aot`, `slow` |
 
 ## Coverage snapshot
 
@@ -61,10 +61,10 @@ The current suite covers:
 - 48 filesystem identity/publication checks;
 - 69 release-workflow structure/mutation/shell checks;
 - 49 M0 tool fail-closed checks;
-- 100 M1–M3 link-layout/module/runtime-buffer fail-closed checks;
+- 104 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 11 harness deadline/cleanup/process-identity fail-closed checks, plus 2 macOS
   libproc cache checks;
-- 9 critical source mutants and 39 M1–M3 layout mutants, all of which must be killed.
+- 9 critical source mutants and 40 M1–M4 layout mutants, all of which must be killed.
 
 Counts are maintained in the individual scripts and summarized here only for
 navigation. The authoritative test index is [tests/README.md](../README.md).

@@ -18,7 +18,7 @@ snapshots stay in git history rather than branch documentation.
 | G9 | S9 freestanding/bare metal and 32-bit backend | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 multi-target expansion and long-term regression | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **IN PROGRESS (M0–M3 PASS)** | [M0 record](TC-M0基线记录-0.0.48.md), [M1 record](TC-M1链接布局记录-0.0.48.md), [M2 record](TC-M2运行时模块记录-0.0.48.md), [M3 record](TC-M3运行时缓冲记录-0.0.48.md) |
+| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **LOCAL PASS; signed release evidence pending** | [G12 record](TC-G12门禁报告-0.0.48.md), [M4 record](TC-M4集成对抗记录-0.0.48.md) |
 
 ## Current conclusion
 
@@ -26,12 +26,12 @@ snapshots stay in git history rather than branch documentation.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
-  M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass; M4–M5/G12 have not started.
-- The current suite registers 117 CTests (58 fast); closeout runs 2 automation gates and 51 static checks; the CI
-  preset runs 116 tests after excluding the resource-heavy
+  M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass; M4 and local M5 closeout are complete; G12 awaits signed release evidence.
+- The current suite registers 119 CTests (58 fast); closeout runs 2 automation gates and 51 static checks; the CI
+  preset runs 118 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
-- M0–M3 focused tests, all 58 fast tests, all 9 adversarial entries, the current 117-test suite,
-  both automation gates and all 51 static checks pass; all 9 critical and 39 M1–M3 layout mutants are killed.
+- M0–M3 focused tests, all 58 fast tests, all 9 adversarial entries, the current 119-test suite,
+  both automation gates and all 51 static checks pass; all 9 critical and 40 M1–M4 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are

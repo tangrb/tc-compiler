@@ -7,7 +7,7 @@ and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) a
 fixed fixtures are registered. M0 baseline, fixture validation and arena prototype measurements
 pass. M1 4 KiB alignment, section GC, explicit roots and B1, M2 runtime modules and
 function sections, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers
-also pass; M4–M5/G12 have not started. Later version order is defined in the
+also pass; M4 and local M5 closeout are complete; G12 awaits signed release evidence. Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
@@ -106,8 +106,8 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 117 registered tests (58 fast), 2 automation gates and 51 static closing checks; G0–G11 PASS and 0.0.48 M0–M3 PASS.
-The CI preset runs 116 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+There are 119 registered tests (58 fast), 2 automation gates and 51 static closing checks; G0–G11 PASS and 0.0.48 M0–M4 PASS.
+The CI preset runs 118 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
 `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`

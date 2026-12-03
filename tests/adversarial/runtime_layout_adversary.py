@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -377,10 +378,60 @@ def unit_checks(root: Path) -> int:
     expect_failure("exact-capacity big integer growth",
                    lambda: layout.check_runtime_section_sources(section_root))
     num.write_text(original_num, encoding="utf-8")
+
+    cases = baseline.load_cases(ROOT / "tests/fixtures/runtime_size")
+    base_cases = []
+    final_cases = []
+    for profile in baseline.PROFILES:
+        for case in cases:
+            common = {"profile": profile, "id": case["id"],
+                      "directory": case["directory"], "checked": case["checked"],
+                      "source_sha256": "source"}
+            base_cases.append({**common, "elf_bytes": 100000,
+                               "elf": {"sections": {".bss": {"size": 200000}}}})
+            final_cases.append({**common, "elf_bytes": 90000,
+                                "elf": {"sections": {".bss": {"size": 100000}}}})
+    base_report = root / "base.json"
+    final_report = root / "final.json"
+    base_report.write_text(json.dumps({"kind": "B1", "fixture_manifest_sha256": "m",
+                                       "cases": base_cases}), encoding="utf-8")
+    final_report.write_text(json.dumps({"kind": "final", "fixture_manifest_sha256": "m",
+                                        "cases": final_cases}), encoding="utf-8")
+    checks += 1
+    assert baseline.compare_b1(base_report, final_report)["strict_bss_decrease"]
+    larger = json.loads(final_report.read_text(encoding="utf-8"))
+    larger["cases"][1]["elf_bytes"] = 100001
+    final_report.write_text(json.dumps(larger), encoding="utf-8")
+    checks += 1
+    expect_failure("final min-int ELF exceeds B1",
+                   lambda: baseline.compare_b1(base_report, final_report))
+    larger = json.loads(final_report.read_text(encoding="utf-8"))
+    for item in larger["cases"]:
+        item["elf"]["sections"][".bss"]["size"] = 200000
+    final_report.write_text(json.dumps(larger), encoding="utf-8")
+    checks += 1
+    expect_failure("no strict BSS decrease",
+                   lambda: baseline.compare_b1(base_report, final_report))
+    larger = json.loads(final_report.read_text(encoding="utf-8"))
+    larger["cases"][3]["elf"]["sections"][".bss"]["size"] = 200001
+    final_report.write_text(json.dumps(larger), encoding="utf-8")
+    checks += 1
+    expect_failure("final integer-read BSS exceeds B1",
+                   lambda: baseline.compare_b1(base_report, final_report))
     return checks
 
 
 MUTANTS = [
+    {
+        "name": "null-integer-allocator-internal-error",
+        "file": "src/backend/common/rt_alloc_int.c",
+        "old": "    return tc_rt_arena_allocator(tc_alloc_int, sizeof(tc_alloc_int),\n"
+               "                                 &tc_alloc_int_head);",
+        "new": "    return NULL;",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+        "internal": True,
+    },
     {
         "name": "drop-gc-sections",
         "file": "src/driver/aot_driver.c",
@@ -803,6 +854,29 @@ def layout_command(repo: Path, build: Path, profile: str,
             "--profiles", profile, "--cases", cases]
 
 
+def internal_error_check(tc_aot: Path, profile: str, work: Path) -> None:
+    case = next(item for item in baseline.load_cases(ROOT / "tests/fixtures/runtime_size")
+                if item["directory"] == "io_read_int")
+    elf = work / "internal.elf"
+    built = run([str(tc_aot), f"--profile={profile}", "--emit=elf",
+                 f"--output={elf}", str(case["path"] / "root.tc")], ROOT)
+    if built.returncode != 0:
+        raise AssertionError("internal-error fixture failed to link\n" + failure_tail(built))
+    command, stdin, diagnostic = baseline.qemu_command(
+        toolchain.which(f"qemu-system-{profile.split('-')[0]}"), elf, profile, work,
+        case["stdin"])
+    result = run(command, ROOT)
+    output = result.stderr
+    if diagnostic is not None and diagnostic.is_file():
+        output += diagnostic.read_bytes()
+    if b"TC-INTERNAL invalid integer input allocator" not in output:
+        raise AssertionError(f"missing TC-INTERNAL record: {output!r}")
+    if result.returncode != 71:
+        raise AssertionError(f"internal error exited {result.returncode}, expected 71")
+    if b"TC_RE_" in output:
+        raise AssertionError(f"internal error became a language trap: {output!r}")
+
+
 def mutation_checks() -> int:
     failures: list[str] = []
     with tempfile.TemporaryDirectory(prefix="adversarial-runtime-layout-",
@@ -889,6 +963,11 @@ def mutation_checks() -> int:
                     command = [sys.executable,
                                str(repo / "tests/adversarial/runtime_layout_adversary.py"),
                                "--unit-only"]
+                elif mutant.get("internal"):
+                    command = [sys.executable,
+                               str(repo / "tests/adversarial/runtime_layout_adversary.py"),
+                               "--internal-check",
+                               str(build / "src/driver/tc-aot"), mutant["profile"]]
                 else:
                     command = layout_command(repo, build, mutant["profile"],
                                              mutant.get("cases", "min_int"))
@@ -912,8 +991,15 @@ def mutation_checks() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--unit-only", action="store_true")
+    parser.add_argument("--internal-check", nargs=2, metavar=("TC_AOT", "PROFILE"))
     args = parser.parse_args(argv)
     TMP_ROOT.mkdir(parents=True, exist_ok=True)
+    if args.internal_check:
+        with tempfile.TemporaryDirectory(prefix="runtime-internal-", dir=TMP_ROOT) as tmp:
+            internal_error_check(Path(args.internal_check[0]), args.internal_check[1],
+                                 Path(tmp))
+        print("adversarial runtime-layout: TC-INTERNAL/71 channel passed")
+        return 0
     with tempfile.TemporaryDirectory(prefix="runtime-layout-unit-", dir=TMP_ROOT) as temporary:
         checks = unit_checks(Path(temporary))
     print(f"adversarial runtime-layout: {checks} fail-closed checks passed")

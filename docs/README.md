@@ -41,7 +41,7 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
   `tests/run.py --exec`；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
   验证与 arena 原型测量已通过；M1 的 4 KiB/GC/根集合与 B1、M2 的运行时模块/函数 section 与 helper 隔离、
-  M3 的 `D+1` 帧表、双 arena 与有界输入/十进制缓冲已通过，M4–M5/G12 未开始。
+  M3 的 `D+1` 帧表、双 arena 与有界输入/十进制缓冲已通过，M4 与 M5 本地收尾已完成；G12 待发布签名证据。
 - 每次实现默认评估并补齐对抗覆盖、运行全套对抗测试并执行 `review-tc-code` 自审；CI/ASan/Release 与 PR 模板暴露同一门禁。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 增量构建与
   `TC_TEST_METRICS=1` 观测性计数；harness case/清理 deadline 分离，并提供并发压力与

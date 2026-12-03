@@ -117,8 +117,10 @@ def main() -> int:
     parser.add_argument("--qemu", help="QEMU executable; enables native execution")
     parser.add_argument("--fixtures", type=Path,
                         help="use the fixed 0.0.48 runtime-size fixture corpus")
-    parser.add_argument("--kind", choices=("B0", "B1"), default="B0",
+    parser.add_argument("--kind", choices=("B0", "B1", "final"), default="B0",
                         help="runtime-size baseline kind (default: B0)")
+    parser.add_argument("--compare-b1", type=Path,
+                        help="compare a final fixture report against saved B1")
     parser.add_argument("--jobs", type=int, default=1,
                         help="parallel fixture workers for --fixtures")
     parser.add_argument("--profiles", nargs="+",
@@ -142,6 +144,8 @@ def main() -> int:
             fixture_args += ["--profiles", *args.profiles]
         if args.llvm_nm:
             fixture_args += ["--llvm-nm", str(args.llvm_nm)]
+        if args.compare_b1:
+            fixture_args += ["--compare-b1", str(args.compare_b1)]
         if args.qemu:
             if not args.profiles or len(args.profiles) != 1:
                 parser.error("--fixtures --qemu requires exactly one --profile")

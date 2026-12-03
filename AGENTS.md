@@ -13,7 +13,7 @@
 RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
 验证与 arena 原型测量已通过。M1 已实现四 profile 4 KiB 对齐、`--gc-sections`、精确根集合
-并保存 B1；M2 已拆分运行时模块、类型专用 helper 与逐函数 section，M3 已落地 `D+1` 帧表、双 arena、16 KiB Token 与十进制几何增长；M4–M5/G12 尚未开始。
+并保存 B1；M2 已拆分运行时模块、类型专用 helper 与逐函数 section，M3 已落地 `D+1` 帧表、双 arena、16 KiB Token 与十进制几何增长；M4 与 M5 本地收尾已完成；G12 待发布签名证据。
 
 ## StepCode 项目资源
 
@@ -91,7 +91,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
 - 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
   已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
-  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4–M5/G12 未执行。
+  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4–M5 本地收尾完成；G12 待发布签名证据。
 - 测试基建：harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，保留 `ps` 回退；
   case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
   与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
@@ -99,14 +99,14 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code`
   自审；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 与 PR 模板同步强制。
-- 版本：已交付工具链为 0.0.47，0.0.48 为当前目标版本；语言与契约仍为 0.0.46/1，
+- 版本：工具链为 0.0.48，语言与契约仍为 0.0.46/1；
   工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；0.0.48 M0–M3 PASS；已注册 CTest 总数 117（fast 58），收尾包含
-  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 116 项。对抗套件 9/9 通过，
-  9 个关键源码变异与 39 个 M1–M3 布局变异全部杀死，见 `docs/gates/README.md`。
+- 门禁：G0–G11 PASS；0.0.48 M0–M4 PASS；已注册 CTest 总数 119（fast 58），收尾包含
+  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 118 项。对抗套件 9/9 通过，
+  9 个关键源码变异与 40 个 M1–M4 布局变异全部杀死，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

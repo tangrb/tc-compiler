@@ -39,7 +39,7 @@ FIXED_LABELS = {
     "adversarial.harness_timeout": {"toolchain", "fast"},
     "harness.selftest_stress": {"conformance", "slow"},
 }
-TOTAL_CTESTS = 117
+TOTAL_CTESTS = 119
 FAST_CTESTS = 58
 CHECKS = 0
 FAILS = 0

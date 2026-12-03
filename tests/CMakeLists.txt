@@ -428,10 +428,11 @@ if(TC_ENABLE_AOT_TESTS)
                      --tc-vm $<TARGET_FILE:tc-vm>
                      --tc-aot $<TARGET_FILE:tc-aot>
                      --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size
-                     --output ${CMAKE_BINARY_DIR}/runtime-size-b1.json
+                     --output ${CMAKE_BINARY_DIR}/runtime-size-final.json
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-size-baseline
                      --repeat 2
-                     --kind B1
+                     --kind final
+                     --compare-b1 ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size/b1.json
                      --jobs 4
                      --llvm-nm ${TC_LLVM_NM})
     set_tests_properties(toolchain.size_baseline PROPERTIES
@@ -448,6 +449,22 @@ if(TC_ENABLE_AOT_TESTS)
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-layout
                      --jobs 4)
     set_tests_properties(toolchain.runtime_layout PROPERTIES TIMEOUT 180)
+    add_test(NAME conformance.s11_artifact
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/s11_artifact_cases.py
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size
+                     --output ${CMAKE_BINARY_DIR}/s11-artifact.json
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/s11-artifact
+                     --jobs 4)
+    set_tests_properties(conformance.s11_artifact PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME determinism.s11
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/determinism/s11_determinism.py
+                     --check --tc-aot $<TARGET_FILE:tc-aot>
+                     --output ${CMAKE_BINARY_DIR}/s11-determinism.json
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/determinism-s11)
+    set_tests_properties(determinism.s11 PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
     add_test(NAME adversarial.runtime_layout
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/runtime_layout_adversary.py)
@@ -816,7 +833,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name STREQUAL "project.paths_aot" OR
        tc_test_name MATCHES "^conformance\\.s(7|8|9|10)_" OR
        tc_test_name STREQUAL "conformance.abi_reverse" OR
-       tc_test_name MATCHES "^determinism\\.s(7|8|9|10)$" OR
+       tc_test_name MATCHES "^determinism\\.s(7|8|9|10|11)$" OR
+       tc_test_name STREQUAL "conformance.s11_artifact" OR
        tc_test_name STREQUAL "toolchain.performance_baseline" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
@@ -831,6 +849,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
+       tc_test_name STREQUAL "conformance.s11_artifact" OR
+       tc_test_name STREQUAL "determinism.s11" OR
        tc_test_name STREQUAL "adversarial.runtime_layout" OR
        tc_test_name STREQUAL "harness.selftest_stress" OR
        tc_test_name STREQUAL "toolchain.arena_prototype" OR

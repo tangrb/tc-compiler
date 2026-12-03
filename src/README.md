@@ -98,7 +98,7 @@ records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 117
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 119
 registered CTests (58 fast); closeout runs 2 automation gates and 51 static checks; G0–G11 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
@@ -120,8 +120,9 @@ fixed-fixture validation and arena prototype measurements pass. M1 enables
 4 KiB ELF alignment, section GC and explicit link roots, with B1 captured.
 M2 runtime modules, type-specific helpers, named sections and function/descriptor
 GC also pass. M3 adds profile-specific `D+1` frames, 64/384 KiB dual arenas,
-16 KiB tokens, bounded replay and geometric decimal-buffer growth; M4–M5 and
-G12 are pending; see the
+16 KiB tokens, bounded replay and geometric decimal-buffer growth. M4 integration,
+S11 artifact/determinism gates, final size comparison and local M5 closeout are complete;
+G12 awaits signed release evidence; see the
 [development test plan](../docs/TC开发计划-0.0.48.md) and
 [runtime modularization design](../docs/TC运行时模块化设计-0.0.48.md).
 `tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and

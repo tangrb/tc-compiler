@@ -17,16 +17,16 @@
 | G9 | S9 freestanding/裸机与 32 位后端 | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 多目标扩展与长期回归 | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 工具链与工程模型 | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 裸机瘦身与运行时模块化 | **进行中（M0–M3 PASS）** | [M0 记录](TC-M0基线记录-0.0.48.md)、[M1 记录](TC-M1链接布局记录-0.0.48.md)、[M2 记录](TC-M2运行时模块记录-0.0.48.md)、[M3 记录](TC-M3运行时缓冲记录-0.0.48.md) |
+| G12 | 0.0.48 裸机瘦身与运行时模块化 | **本地 PASS，待发布签名证据** | [G12 记录](TC-G12门禁报告-0.0.48.md)、[M4 记录](TC-M4集成对抗记录-0.0.48.md) |
 
 ## 当前结论
 
 - G0–G11 全部通过。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
-  验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过，M4–M5/G12 未开始。
-- 当前注册 117 项 CTest（fast 58）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 116 项；`vm.gdb.protocol` 为 451 checks。
-- M0–M3 聚焦结构测试通过；对抗套件 9/9，9 个关键源码变异与 39 个 M1–M3 布局变异全部杀死。
+  验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过，M4 与 M5 本地收尾已完成；G12 待发布签名证据。
+- 当前注册 119 项 CTest（fast 58）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 118 项；`vm.gdb.protocol` 为 451 checks。
+- M0–M4 聚焦测试通过；对抗套件 9/9，9 个关键源码变异与 40 个 M1–M4 布局变异全部杀死。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离，
   并行压力与 deadline/清理/进程身份对抗入口覆盖高负载行为。
@@ -85,6 +85,15 @@
 | M3 BSS/arena/状态码失败关闭 | `adversarial.runtime_layout`（100 checks、39/39 killed） |
 | harness deadline、清理预算、PID 复用、快照失败与 libproc 缓存 | `adversarial.harness_timeout` |
 | harness 高负载并发重复 | `harness.selftest_stress` |
+
+## 0.0.48 M4 证据入口
+
+| 范围 | 当前证据 |
+| ---- | ---- |
+| 四 profile asm/obj/ELF/flat 与重复静态字节 | `conformance.s11_artifact` |
+| 四 profile 重复/跨根/O0/O2/checked 分离 | `determinism.s11` |
+| B1→最终 ELF/BSS 门槛 | `toolchain.size_baseline` |
+| M4 失败关闭与空 allocator 内部错误 | `adversarial.runtime_layout`（104 checks、40/40 killed） |
 
 ## 0.0.47 证据入口
 

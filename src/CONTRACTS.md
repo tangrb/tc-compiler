@@ -948,7 +948,8 @@ Current implementation status:
 | 0.0.48 M1 4 KiB alignment, section GC, explicit roots and B1 | implemented |
 | bounded test parallelism, native process snapshots, incremental mutation builds and optional metrics | implemented as test infrastructure |
 | 0.0.48 M2 runtime modules, type-specific helpers and per-function sections | implemented |
-| 0.0.48 M3 `D+1` frame table, dual arenas and bounded input/decimal buffers | implemented; M4–M5/G12 pending |
+| 0.0.48 M3 `D+1` frame table, dual arenas and bounded input/decimal buffers | implemented |
+| 0.0.48 M4 S11 artifact/determinism, B1-to-final size gates and adversarial validation | implemented; local M5 complete; G12 awaits signed evidence |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

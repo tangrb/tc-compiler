@@ -22,7 +22,7 @@
 | 流程自动化 | 对抗覆盖评估、全套对抗测试、`review-tc-code` 与 closeout 门禁默认执行 | `AGENTS.md`、`tests/closeout.py`、CI/ASan/Release |
 
 结构报告为 `.tmp/runtime-layout/runtime-layout.json`（schema 1、`kind: "M2"`）。当前 CTest
-当前注册 117 项（fast 58）；收尾包含 2 项自动门禁与 51 项静态检查。
+当前注册 119 项（fast 58）；收尾包含 2 项自动门禁与 51 项静态检查。
 
 ## 复现
 
@@ -38,4 +38,4 @@ python3 tests/closeout.py --build-dir .tmp/build
 
 ## 当前限制
 
-- 最终 B1→ELF/BSS 体积门槛、M4 全量对抗变异与 G12 属于 M4–M5，尚未执行。
+- 运行时缓冲由 M3 验收；最终体积门槛与全量对抗变异由 M4 验收，G12 在 M5 验收。

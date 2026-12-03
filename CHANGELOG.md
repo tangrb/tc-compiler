@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.48]
 
 ### 开发规划
 
@@ -11,7 +11,7 @@
   [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)，登记 15 个固定 fixture；
   完成 M0 四 profile B0、fixture 验证与双 arena 原型测量，以及 M1 四 profile 4 KiB/GC/
   根集合与 B1、M2 运行时模块拆分、类型专用 helper、逐函数 section 与 `runtime.unit`，
-  以及 M3 `D+1` 帧表、双 arena 与有界输入/十进制缓冲；M4–M5/G12 尚未开始。
+  以及 M3 `D+1` 帧表、双 arena 与有界输入/十进制缓冲；M4 四 profile 集成对抗、S11 产物/确定性、B1→最终体积门槛与 M5 本地收尾已完成。工具链版本为 0.0.48；G12 待发布签名证据。
 
 ### 测试基建
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S10 release audit (test plan S10 / design §12/§14/§15).
 
-Checks the release surface of the 0.0.47 toolchain with frozen 0.0.46
+Checks the release surface of the 0.0.48 toolchain with frozen 0.0.46
 language contracts:
 
   * closed diagnostic set (65 TC_CE_* + 15 TC_RE_*), no extra codes;
@@ -456,9 +456,9 @@ def check_artifacts(failures: list[str]) -> None:
     finally:
         shutil.rmtree(directory, ignore_errors=True)
     versions = {
-        "tc": ("TC_PROJECT", "tc 0.0.47 (language 0.0.46; project tool)\n"),
-        "tc-vm": ("TC_VM", "tc-vm 0.0.47 (language 0.0.46; reference VM)\n"),
-        "tc-aot": ("TC_AOT", "tc-aot 0.0.47 (language 0.0.46; native AOT)\n"),
+        "tc": ("TC_PROJECT", "tc 0.0.48 (language 0.0.46; project tool)\n"),
+        "tc-vm": ("TC_VM", "tc-vm 0.0.48 (language 0.0.46; reference VM)\n"),
+        "tc-aot": ("TC_AOT", "tc-aot 0.0.48 (language 0.0.46; native AOT)\n"),
     }
     for name, (env, expected) in versions.items():
         proc = subprocess.run([tool(name, env), "--version"],
@@ -523,18 +523,18 @@ def check_docs(failures: list[str]) -> None:
     version_h = read("src/base/version.h")
     if '#define TC_LANGUAGE_VERSION "0.0.46"' not in version_h:
         failures.append(f"{CASE_ID}: language version is not 0.0.46")
-    if '#define TC_TOOLCHAIN_VERSION "0.0.47"' not in version_h:
-        failures.append(f"{CASE_ID}: toolchain version is not 0.0.47")
-    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.47(?:\s|\))",
+    if '#define TC_TOOLCHAIN_VERSION "0.0.48"' not in version_h:
+        failures.append(f"{CASE_ID}: toolchain version is not 0.0.48")
+    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.48(?:\s|\))",
                      read("CMakeLists.txt")):
-        failures.append(f"{CASE_ID}: CMake project version is not 0.0.47")
+        failures.append(f"{CASE_ID}: CMake project version is not 0.0.48")
     for changelog in ("CHANGELOG.md", "CHANGELOG.en.md"):
         text = read(changelog)
         if "0.0.46" not in text:
             failures.append(f"{CASE_ID}: {changelog} lacks the language version")
-        if len(re.findall(r"(?m)^## \[0\.0\.47\](?:\s|$)", text)) != 1:
+        if len(re.findall(r"(?m)^## \[0\.0\.48\](?:\s|$)", text)) != 1:
             failures.append(
-                f"{CASE_ID}: {changelog} lacks one exact 0.0.47 heading")
+                f"{CASE_ID}: {changelog} lacks one exact 0.0.48 heading")
         headings = re.findall(r"(?m)^#{1,3} .*?(\d+\.\d+\.\d+)", text)
         duplicates = {item for item in headings if headings.count(item) > 1}
         if duplicates:
@@ -730,13 +730,13 @@ def selftest() -> int:
              "path: dist/tc-${{ matrix.platform }}.tar.gz", "path: dist/"),
          check_release_surface),
         ("CMakeLists.txt",
-         lambda text: text.replace("VERSION 0.0.47", "VERSION 0.0.470"),
+         lambda text: text.replace("VERSION 0.0.48", "VERSION 0.0.480"),
          check_docs),
         ("CHANGELOG.md",
-         lambda text: text.replace("## [0.0.47]", "### [0.0.47]"),
+         lambda text: text.replace("## [0.0.48]", "### [0.0.48]"),
          check_docs),
         ("CHANGELOG.en.md",
-         lambda text: text.replace("## [0.0.47]", "### [0.0.47]"),
+         lambda text: text.replace("## [0.0.48]", "### [0.0.48]"),
          check_docs),
         ("docs/README.md",
          lambda text: text.replace("TC开发调试工具链-0.0.47.md", "missing.md"),

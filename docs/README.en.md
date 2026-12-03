@@ -49,7 +49,7 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
   M2 runtime modules, function sections and helper isolation, and M3 `D+1` frames, dual arenas
-  and bounded input/decimal buffers also pass; M4–M5/G12 have not started.
+  and bounded input/decimal buffers also pass; M4 and local M5 closeout are complete; G12 awaits signed release evidence.
 - Every implementation assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review by default; CI/ASan/Release and the PR template
   expose the same gates.

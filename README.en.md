@@ -10,10 +10,10 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | ---- | -------------- |
 | Language version | `0.0.46` |
 | Contract version | `1` |
-| Toolchain version | `0.0.47` |
-| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain |
+| Toolchain version | `0.0.48` |
+| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime |
 | Gates | G0–G11 PASS |
-| Current stage | `tc-0.0.48` M0–M3 PASS; M4–M5 have not started |
+| Current stage | `tc-0.0.48` M0–M4 PASS; local M5 complete; G12 awaits signed evidence |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
@@ -23,7 +23,7 @@ acceptance gates for 0.0.48–0.0.56 are defined in the
 [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md). Both documents are
 frozen and the fixed fixtures are registered. M0 baseline, fixture validation and arena
 prototype measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass.
-M2 runtime modules, per-function sections and type-specific helpers, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass; M4–M5/G12 have not started.
+M2 runtime modules, per-function sections and type-specific helpers, M3 `D+1` frames, dual arenas and bounded input/decimal buffers, M4 four-profile integration/adversarial validation and local M5 closeout are complete. Version 0.0.48 delivers four-profile 4 KiB alignment, runtime dependency closure, S11 artifact/determinism gates and B1-to-final size comparison; G12 awaits signed release evidence.
 
 ## Quick start
 
@@ -214,12 +214,12 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 
 ### Verification status
 
-- 117 registered CTests, including 58 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 116 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 119 registered CTests, including 58 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 118 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
 - **G0–G11 PASS.** The 0.0.48 M0–M3 focused tests, all 58 fast tests, all 9 adversarial
-  entries and the current 117-test suite pass; all 9 critical and 39 M1–M3 layout mutants are killed.
+  entries and the current 119-test suite pass; all 9 critical and 40 M1–M4 layout mutants are killed.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
