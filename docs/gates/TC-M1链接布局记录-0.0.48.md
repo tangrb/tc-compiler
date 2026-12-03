@@ -3,7 +3,7 @@
 ## 结论
 
 **M1 PASS。** 四 profile 已启用 4 KiB 最大页对齐、`--gc-sections` 与精确根集合，保留
-`--icf=none` 和 RISC-V `--no-relax`，并保存 B1。后续 M2 已通过，当前阶段状态见
+`--icf=none` 和 RISC-V `--no-relax`，并保存 B1。后续 M2–M3 已通过，当前阶段状态见
 [门禁总表](README.md)。
 
 ## 范围与证据
