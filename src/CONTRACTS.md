@@ -875,8 +875,11 @@ implementation error; allocation failure follows the common OOM path.
   same 15 `TC_RE_*` codes as the VM. The target frame table is compiled per
   profile as `D+1` entries. Runtime-private integer and floating arenas are
   separate 64 KiB/384 KiB objects; input token growth stops at 16385 bytes
-  including NUL and replay at 16640 bytes. Allocator-aware initialization and
-  decimal conversion return `TC_RT_INVALID_ARGUMENT` for private contract
+  including NUL and replay at 16640 bytes. The fixed runtime allocator requires a
+  16-byte-aligned arena and returns 16-byte-aligned payloads; its aligned header
+  size is included in all split, free and realloc calculations. Invalid arena
+  arguments are rejected. Allocator-aware initialization and decimal conversion
+  return `TC_RT_INVALID_ARGUMENT` for private contract
   violations and `TC_RT_OOM` for allocation failure; target contract violations
   use the `TC-INTERNAL` record and exit 71 rather than a language trap.
 - Toolchain: emission is deterministic; clang (`-target` from

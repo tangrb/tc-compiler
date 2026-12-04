@@ -22,6 +22,9 @@ Chinese: [README.md](README.md).
 | [M1 link-layout record](gates/TC-M1链接布局记录-0.0.48.md) | Four-profile B1, 4 KiB/GC/root evidence and M1 adversarial coverage |
 | [M2 runtime-module record](gates/TC-M2运行时模块记录-0.0.48.md) | Modules, helpers, sections, function/descriptor GC and M2 adversarial evidence |
 | [M3 runtime-buffer record](gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` frames, dual arenas, bounded input/decimal buffers and M3 adversarial evidence |
+| [M4 integration record](gates/TC-M4集成对抗记录-0.0.48.md) | Four-profile regression, S11 artifact/determinism, allocator alignment and maximum-token gates |
+| [G12 gate record](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 local gate conclusion, signed-evidence closure conditions and current limits |
+| [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure for review evidence |
 | [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
 | [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |
@@ -41,7 +44,7 @@ Evidence quick index: RISC-V/`riscv32` platform coverage is in the S10 suites;
 source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 `vm.gdb.protocol`. Full entry points and reproduction commands live in the tests README.
 
-- Delivered toolchain 0.0.47 keeps language/contract 0.0.46/1; G0–G11 PASS.
+- Current toolchain 0.0.48 keeps language/contract 0.0.46/1; G0–G11 PASS and G12 awaits signed release evidence.
 - CMake writes a build-tree toolchain manifest shared by CTest and direct scripts through
   `tests/toolchain.py`; use `tests/run.py --exec` for ad-hoc commands. `tests/closeout.py`
   automatically runs the diff/adversarial gates and 51 static checks.
@@ -49,7 +52,9 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
   M2 runtime modules, function sections and helper isolation, and M3 `D+1` frames, dual arenas
-  and bounded input/decimal buffers also pass; M4 and local M5 closeout are complete; G12 awaits signed release evidence.
+  and bounded input/decimal buffers also pass. M4 S11 gates, real allocator 16-byte alignment,
+  four-profile maximum-token/mixed reads and local M5 closeout are complete. Current verification
+  status is in [README.en.md](../README.en.md); gate conclusions are in [gate status](gates/README.en.md).
 - Every implementation assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review by default; CI/ASan/Release and the PR template
   expose the same gates.

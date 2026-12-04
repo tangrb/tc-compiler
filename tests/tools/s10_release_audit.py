@@ -212,6 +212,12 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "evidence publication can merge into an existing directory")
     require("printf 'commit=%s\\ntag=%s\\n'",
             "gate does not write validated outputs")
+    require("steps.release.outputs.base_commit",
+            "release gate does not export the validated branch-diff base")
+    require('--base "$RELEASE_BASE_COMMIT"',
+            "release closeout does not check the committed branch diff")
+    require("a previous stable release tag is required",
+            "release branch-diff base is not bound to a previous stable tag")
     evidence_check = workflow.find('-s "$candidate/result.json"')
     evidence_publish = workflow.find('mv -- "$candidate" build/gdb-e2e')
     output_write = workflow.find("printf 'commit=%s\\ntag=%s\\n'")
@@ -469,7 +475,23 @@ def check_artifacts(failures: list[str]) -> None:
             failures.append(f"{CASE_ID}: {name} has an incorrect dual-version line")
 
 
+def check_review_evidence_schema(failures: list[str]) -> None:
+    try:
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tests/tools/review_evidence_check.py"),
+             "--check", str(ROOT / "tests/fixtures/adversarial_review/schema-example.json")],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
+            check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        failures.append(f"{CASE_ID}: review evidence schema validator unavailable: {exc}")
+        return
+    if result.returncode != 0:
+        failures.append(f"{CASE_ID}: review evidence schema validation failed: "
+                        f"{result.stderr.decode(errors='replace').strip()}")
+
+
 def check_docs(failures: list[str]) -> None:
+    check_review_evidence_schema(failures)
     required = {
         "README.md": ["riscv32-baremetal", "RISC-V", "t2.debug", "t2.gdb",
                       "--dump-linemap", "--gdb-stdout-journal", "vm.gdb.protocol"],
@@ -728,6 +750,13 @@ def selftest() -> int:
         (".github/workflows/release.yml",
          lambda text: text.replace(
              "path: dist/tc-${{ matrix.platform }}.tar.gz", "path: dist/"),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace('--base "$RELEASE_BASE_COMMIT"', "", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "a previous stable release tag is required", "optional release base", 1),
          check_release_surface),
         ("CMakeLists.txt",
          lambda text: text.replace("VERSION 0.0.48", "VERSION 0.0.480"),

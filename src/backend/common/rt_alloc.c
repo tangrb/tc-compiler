@@ -9,36 +9,41 @@ int tc_allocator_is_valid(const TcAllocator *alloc) {
 }
 
 static size_t alloc_align(size_t value) {
-    return (value + 15u) & ~(size_t)15u;
+    return (value + TC_RT_ALLOC_ALIGNMENT - 1u) &
+           ~(TC_RT_ALLOC_ALIGNMENT - 1u);
 }
 
 static void *runtime_alloc(TcRtAllocBlock **head, unsigned char *arena,
                            size_t capacity, size_t size) {
     TcRtAllocBlock *block = *head;
     size_t need;
-    if (size > SIZE_MAX - 15u) {
+    if (capacity < TC_RT_ALLOC_HEADER_SIZE) {
+        return NULL;
+    }
+    if (size > SIZE_MAX - (TC_RT_ALLOC_ALIGNMENT - 1u)) {
         return NULL;
     }
     need = alloc_align(size == 0 ? 1u : size);
     while (block != NULL) {
         if (block->free && block->size >= need) {
-            if (block->size - need >= sizeof(TcRtAllocBlock) + 16u) {
+            if (block->size - need >=
+                TC_RT_ALLOC_HEADER_SIZE + TC_RT_ALLOC_ALIGNMENT) {
                 TcRtAllocBlock *rest = (TcRtAllocBlock *)(void *)
-                    ((unsigned char *)block + sizeof(TcRtAllocBlock) + need);
-                rest->size = block->size - need - sizeof(TcRtAllocBlock);
+                    ((unsigned char *)block + TC_RT_ALLOC_HEADER_SIZE + need);
+                rest->size = block->size - need - TC_RT_ALLOC_HEADER_SIZE;
                 rest->free = 1;
                 rest->next = block->next;
                 block->next = rest;
                 block->size = need;
             }
             block->free = 0;
-            return (unsigned char *)block + sizeof(TcRtAllocBlock);
+            return (unsigned char *)block + TC_RT_ALLOC_HEADER_SIZE;
         }
         block = block->next;
     }
     if (*head == NULL) {
         *head = (TcRtAllocBlock *)(void *)arena;
-        (*head)->size = capacity - sizeof(TcRtAllocBlock);
+        (*head)->size = capacity - TC_RT_ALLOC_HEADER_SIZE;
         (*head)->free = 1;
         (*head)->next = NULL;
         return runtime_alloc(head, arena, capacity, size);
@@ -51,7 +56,7 @@ static void runtime_free(void *ptr) {
     if (ptr == NULL) {
         return;
     }
-    block = (TcRtAllocBlock *)((unsigned char *)ptr - sizeof(TcRtAllocBlock));
+    block = (TcRtAllocBlock *)((unsigned char *)ptr - TC_RT_ALLOC_HEADER_SIZE);
     block->free = 1;
 }
 
@@ -67,7 +72,7 @@ static void *runtime_realloc(TcRtAllocBlock **head, unsigned char *arena,
         runtime_free(ptr);
         return NULL;
     }
-    block = (TcRtAllocBlock *)((unsigned char *)ptr - sizeof(TcRtAllocBlock));
+    block = (TcRtAllocBlock *)((unsigned char *)ptr - TC_RT_ALLOC_HEADER_SIZE);
     if (block->size >= size) {
         return ptr;
     }
@@ -108,7 +113,12 @@ const TcAllocator *tc_rt_arena_allocator(unsigned char *arena, size_t capacity,
     static TcRtAllocCtx float_ctx;
     static const TcAllocator int_alloc = {alloc_ctx, realloc_ctx, free_ctx, &int_ctx};
     static const TcAllocator float_alloc = {alloc_ctx, realloc_ctx, free_ctx, &float_ctx};
-    TcRtAllocCtx *ctx = capacity == 64u * 1024u ? &int_ctx : &float_ctx;
+    TcRtAllocCtx *ctx;
+    if (arena == NULL || head == NULL || capacity < TC_RT_ALLOC_HEADER_SIZE ||
+        (uintptr_t)arena % TC_RT_ALLOC_ALIGNMENT != 0) {
+        return NULL;
+    }
+    ctx = capacity == 64u * 1024u ? &int_ctx : &float_ctx;
     ctx->arena = arena;
     ctx->capacity = capacity;
     ctx->head = head;

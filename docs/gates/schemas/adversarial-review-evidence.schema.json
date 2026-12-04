@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:adversarial-review-evidence:1",
+  "title": "TC adversarial review evidence",
+  "type": "object",
+  "required": [
+    "schema",
+    "generated_at",
+    "repository",
+    "branch",
+    "commit",
+    "toolchain",
+    "local_validation",
+    "remote_validation",
+    "extra_tests",
+    "artifacts",
+    "findings",
+    "decision"
+  ],
+  "properties": {
+    "schema": { "const": 1 },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "repository": { "type": "string" },
+    "branch": { "type": "string" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "toolchain": {
+      "type": "object",
+      "required": ["clang", "lld", "qemu"],
+      "properties": {
+        "clang": { "type": "string" },
+        "lld": { "type": "string" },
+        "qemu": { "type": "string" }
+      }
+    },
+    "local_validation": {
+      "type": "object",
+      "required": ["build", "ctest", "closeout", "asan_ubsan"],
+      "properties": {
+        "build": { "$ref": "#/$defs/result" },
+        "ctest": { "$ref": "#/$defs/result" },
+        "closeout": { "$ref": "#/$defs/result" },
+        "asan_ubsan": { "$ref": "#/$defs/result" }
+      }
+    },
+    "remote_validation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["workflow", "run_id", "commit", "result", "url"],
+        "properties": {
+          "workflow": { "type": "string" },
+          "run_id": { "type": "integer" },
+          "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+          "result": { "enum": ["success", "failure", "in_progress", "queued"] },
+          "url": { "type": "string" }
+        }
+      }
+    },
+    "extra_tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "command", "result"],
+        "properties": {
+          "name": { "type": "string" },
+          "command": { "type": "string" },
+          "result": { "$ref": "#/$defs/result" },
+          "source_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "input_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "exit_code": { "type": "integer" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "title", "reproduced"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "enum": ["B1", "B2", "B3", "B4", "process-blocker"] },
+          "title": { "type": "string" },
+          "reproduced": { "type": "boolean" },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "required": ["technical_readiness", "formal_entry_to_next_version"],
+      "properties": {
+        "technical_readiness": { "type": "boolean" },
+        "formal_entry_to_next_version": { "type": "boolean" },
+        "reason": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": ["result", "total", "failed"],
+      "properties": {
+        "result": { "enum": ["success", "failure", "not_run"] },
+        "total": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

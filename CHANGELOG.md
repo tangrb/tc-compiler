@@ -17,6 +17,9 @@
 
 - arena prototype 继承 CMake 编译与链接 flags，ASan/UBSan 构建不再缺少 sanitizer runtime。
 - 修复零字段名称路径中的空指针 `+0` 运算，并增加 W32/W64 语义回归。
+- 统一目标分配器 header 与 payload 的 16 字节对齐，新增真实分配器单测和四 profile 16 KiB 浮点 token/混合读取门禁。
+- closeout 支持 `--base` 分支 diff 空白检查；标准构建命令显式使用 Clang，对抗审查证据增加统一 schema。
+- 根据独立审查修复 S11 原生退出码与超时进程树清理，补齐分配器 realloc/ILP32 布局测试、CTest 属性与文档回退计数；Release workflow 以最近稳定 release tag 为权威分支基线。
 
 ### 测试基建
 

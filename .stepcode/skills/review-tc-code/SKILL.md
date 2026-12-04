@@ -94,7 +94,7 @@ the full suite when the change crosses modules or affects observable
 behavior:
 
 ```sh
-cmake -S . -B .tmp/build
+cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 ```

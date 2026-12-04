@@ -89,16 +89,45 @@ def run_gate(command: list[str], label: str, environment: dict[str, str]) -> int
     return 0
 
 
-def main() -> int:
+def automation_gates(build_dir: Path, base_commit: str | None = None) -> list[tuple[str, list[str]]]:
+    gates = [
+        ("git diff --check", ["git", "diff", "--check", "HEAD"]),
+        ("adversarial CTest", ["ctest", "--test-dir", str(build_dir),
+                               "--output-on-failure", "-R",
+                               r"^adversarial\.", "-j", "4"]),
+    ]
+    if base_commit is not None:
+        gates.append(("branch diff --check",
+                      ["git", "diff", "--check", f"{base_commit}..HEAD"]))
+    return gates
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", default=".tmp/build")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--gates-only", action="store_true",
                         help="run only the adversarial and diff gates")
-    args = parser.parse_args()
+    parser.add_argument("--base",
+                        help="also check the committed branch diff from this revision")
+    args = parser.parse_args(argv)
     if args.list and args.gates_only:
         parser.error("--list cannot be combined with --gates-only")
     build_dir = (ROOT / args.build_dir).resolve()
+    base_commit = None
+    if args.base:
+        try:
+            verified = subprocess.run(
+                ["git", "rev-parse", "--verify", "--end-of-options",
+                 f"{args.base}^{{commit}}"], cwd=ROOT, capture_output=True,
+                text=True, check=False)
+        except OSError as exc:
+            print(f"closeout: cannot execute git: {exc}", file=sys.stderr)
+            return 70
+        if verified.returncode != 0:
+            print(f"closeout: invalid base revision {args.base!r}", file=sys.stderr)
+            return 2
+        base_commit = verified.stdout.strip()
     selected = commands(build_dir)
     if args.list:
         for command in selected:
@@ -109,18 +138,13 @@ def main() -> int:
     environment["LC_ALL"] = "C"
     environment["LANG"] = "C"
     environment["TZ"] = "UTC"
-    gates = (
-        ("git diff --check", ["git", "diff", "--check", "HEAD"]),
-        ("adversarial CTest", ["ctest", "--test-dir", str(build_dir),
-                               "--output-on-failure", "-R",
-                               r"^adversarial\.", "-j", "4"]),
-    )
+    gates = automation_gates(build_dir, base_commit)
     for label, command in gates:
         status = run_gate(command, label, environment)
         if status != 0:
             return status
     if args.gates_only:
-        print("closeout: 2 automation gates passed")
+        print(f"closeout: {len(gates)} automation gates passed")
         return 0
     for index, command in enumerate(selected, 1):
         print(f"[{index}/{len(selected)}] {' '.join(command)}", flush=True)

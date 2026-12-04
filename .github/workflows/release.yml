@@ -42,6 +42,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ env.RELEASE_COMMIT }}
+          fetch-depth: 0
 
       - name: Install dependencies (Ubuntu)
         run: |
@@ -66,11 +67,27 @@ jobs:
             echo "release commit must be a full lowercase SHA" >&2
             exit 1
           fi
-          git fetch --no-tags --depth=1 origin \
+          git fetch --no-tags origin \
             "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
           tag_commit="$(git rev-list -n 1 "${RELEASE_TAG}^{commit}")"
           if [[ "$tag_commit" != "$RELEASE_COMMIT" ]]; then
             echo "release tag does not point at the audited commit" >&2
+            exit 1
+          fi
+          previous_tag=""
+          while read -r tag; do
+            if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              previous_tag="$tag"
+              break
+            fi
+          done < <(git tag --sort=-v:refname --merged "$RELEASE_TAG^")
+          if [[ -z "$previous_tag" ]]; then
+            echo "a previous stable release tag is required for the branch-diff base" >&2
+            exit 1
+          fi
+          base_commit="$(git rev-list -n 1 "$previous_tag^{commit}")"
+          if [[ ! "$base_commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "failed to resolve the previous release base" >&2
             exit 1
           fi
           mkdir -p build
@@ -102,6 +119,7 @@ jobs:
           mv -- "$candidate" build/gdb-e2e
           printf 'commit=%s\ntag=%s\n' "$RELEASE_COMMIT" "$RELEASE_TAG" \
             >> "$GITHUB_OUTPUT"
+          printf 'base_commit=%s\n' "$base_commit" >> "$GITHUB_OUTPUT"
 
       - name: Configure and build audited commit
         run: |
@@ -112,7 +130,9 @@ jobs:
         run: python3 tests/run.py --preset release --build-dir build --no-build
 
       - name: Run adversarial and diff gate
-        run: python3 tests/closeout.py --build-dir build --gates-only
+        env:
+          RELEASE_BASE_COMMIT: ${{ steps.release.outputs.base_commit }}
+        run: python3 tests/closeout.py --build-dir build --gates-only --base "$RELEASE_BASE_COMMIT"
 
       - name: Run release audit
         env:

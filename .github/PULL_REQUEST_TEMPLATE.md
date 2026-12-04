@@ -5,7 +5,7 @@
 
 ## Test plan / 测试清单
 
-- [ ] Full verification: `cmake -S . -B .tmp/build && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`
+- [ ] Full verification: `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`
 - [ ] `review-tc-code` self-review completed; findings fixed or documented
 - [ ] Full adversarial suite passes: `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`
 - [ ] New conformance cases registered under `tests/conformance/**` with traceability ids

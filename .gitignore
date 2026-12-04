@@ -25,6 +25,9 @@
 __pycache__/
 *.py[cod]
 
+# StepCode workflow run state
+/.stepcode/workflows/
+
 # macOS
 .DS_Store
 

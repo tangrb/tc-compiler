@@ -93,13 +93,14 @@ selection, deterministic sharding and progress output, with
 `determinism.s1_runner` covering that interface. CMake also writes a build-tree
 `tc-toolchain.json`; `tests/toolchain.py` shares the selected tools between CTest
 and direct scripts, `tests/run.py --exec` runs ad-hoc commands in that environment,
-and `tests/closeout.py` runs the diff/adversarial gates plus the 51 static closing checks. `tests/tools/performance_baseline.py`
+and `tests/closeout.py` runs the diff/adversarial gates plus the 51 static closing checks;
+`--base <revision>` also checks the committed branch diff for whitespace errors. `tests/tools/performance_baseline.py`
 records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 119
-registered CTests (58 fast); closeout runs 2 automation gates and 51 static checks; G0–G11 PASS. Compiler and
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 121
+registered CTests (59 fast); closeout runs 2 automation gates and 51 static checks; G0–G11 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
@@ -120,9 +121,11 @@ fixed-fixture validation and arena prototype measurements pass. M1 enables
 4 KiB ELF alignment, section GC and explicit link roots, with B1 captured.
 M2 runtime modules, type-specific helpers, named sections and function/descriptor
 GC also pass. M3 adds profile-specific `D+1` frames, 64/384 KiB dual arenas,
-16 KiB tokens, bounded replay and geometric decimal-buffer growth. M4 integration,
-S11 artifact/determinism gates, final size comparison and local M5 closeout are complete;
-G12 awaits signed release evidence; see the
+16 KiB tokens, bounded replay and geometric decimal-buffer growth. The fixed runtime
+allocator now aligns headers and payloads to 16 bytes, with direct `runtime.allocator`
+unit coverage and four-profile maximum-token/mixed-read coverage in
+`conformance.s11_runtime_alloc`. M4 integration, S11 artifact/determinism gates,
+final size comparison and local M5 closeout are complete; G12 awaits signed release evidence; see the
 [development test plan](../docs/TC开发计划-0.0.48.md) and
 [runtime modularization design](../docs/TC运行时模块化设计-0.0.48.md).
 `tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and
@@ -131,7 +134,7 @@ host-only dual-allocator prototype under `.tmp/`.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure
-closure, M1–M3 link-layout/module/runtime-buffer failure closure and 39 layout mutants,
+closure, M1–M4 link-layout/module/runtime-buffer failure closure and 44 layout mutants,
 harness deadline/cleanup/process-identity checks, negative release-workflow mutations,
 and source mutation tests for diagnostic ordering, signed overflow,
 the AArch64 composite threshold, output identity and release auditing. The

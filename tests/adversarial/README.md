@@ -49,7 +49,7 @@ review gates.
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.harness_timeout` | `harness_timeout_adversary.py` | Deadline clamping, bounded cleanup, cleanup-result precedence, snapshot failure, PID reuse and cached libproc binding | `toolchain`, `fast` |
 | `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input and M0 tools | `toolchain`, `slow` |
-| `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 40 negative mutants | `toolchain`, `aot`, `slow` |
+| `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 44 negative mutants | `toolchain`, `aot`, `slow` |
 
 ## Coverage snapshot
 

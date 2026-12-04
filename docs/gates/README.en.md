@@ -26,12 +26,13 @@ snapshots stay in git history rather than branch documentation.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
-  M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass; M4 and local M5 closeout are complete; G12 awaits signed release evidence.
-- The current suite registers 119 CTests (58 fast); closeout runs 2 automation gates and 51 static checks; the CI
-  preset runs 118 tests after excluding the resource-heavy
+  M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass. M4 adds S11 artifact/determinism gates, real allocator 16-byte alignment and four-profile maximum-token/mixed-read coverage; local M5 closeout is complete. G12 awaits signed release evidence.
+- The current suite registers 121 CTests (59 fast); closeout runs 2 automation gates and 51 static checks; the CI
+  preset runs 120 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
-- M0–M3 focused tests, all 58 fast tests, all 9 adversarial entries, the current 119-test suite,
-  both automation gates and all 51 static checks pass; all 9 critical and 44 M1–M4 layout mutants are killed.
+- M0–M4 and local M5 focused tests pass: ordinary CTest 121/121, ASan/UBSan 120/120, all 9 adversarial
+  entries, both automation gates and all 51 static checks; all 9 critical and 44 M1–M4 layout
+  mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are
@@ -47,6 +48,14 @@ snapshots stay in git history rather than branch documentation.
   Local, SKIP or incomplete evidence cannot close G11.
 - Current capabilities, implementation boundaries and full reproduction commands are in the
   [README](../../README.md), [AGENTS](../../AGENTS.md) and [tests/README](../../tests/README.md).
+
+## Adversarial review evidence
+
+Adversarial review JSON uses the [shared schema](schemas/adversarial-review-evidence.schema.json)
+and records the candidate commit, toolchain versions, local/remote results, extra-test commands,
+artifact SHA-256 values and findings. `tests/tools/review_evidence_check.py` provides
+positive/negative validation consumed by `toolchain.presets` and `release.s10_audit`.
+It is a review summary, not a replacement for CTest transcripts, release audits or signed G11 evidence.
 
 ## Gate record template
 
@@ -86,6 +95,15 @@ git history rather than branch documentation.
 | Function/descriptor GC, module closure, helper isolation and named sections | `toolchain.runtime_layout`, `conformance.s8_artifact` |
 | M2 module/helper/section adversaries | `adversarial.runtime_layout` (75 checks, 35/35 killed) |
 | Automated adversarial/diff gates and static closeout | `tests/closeout.py --gates-only`, `tests/closeout.py` |
+
+## 0.0.48 M4 evidence entry points
+
+| Scope | Current evidence |
+| ---- | ---------------- |
+| Four-profile S11 artifacts, determinism and B1-to-final size gates | `conformance.s11_artifact`, `determinism.s11`, `toolchain.size_baseline` |
+| Real allocator alignment and four-profile maximum-token/mixed reads | `runtime.allocator`, `conformance.s11_runtime_alloc` |
+| Failure closure, internal-error/OOM separation and negative mutants | `adversarial.runtime_layout` (118 checks, 44/44 killed, 2 fault injections) |
+| Committed branch-diff whitespace and review-evidence structure | `tests/closeout.py --base`, [evidence schema](schemas/adversarial-review-evidence.schema.json) |
 
 ## 0.0.48 M3 and harness evidence entry points
 

@@ -19,6 +19,9 @@
 - The arena prototype now inherits CMake compile and link flags, so ASan/UBSan builds
   no longer lack the sanitizer runtime.
 - Fix null-pointer `+0` arithmetic in zero-field name paths and add W32/W64 semantic regressions.
+- Align target allocator headers and payloads to 16 bytes, add direct allocator unit tests and a four-profile 16 KiB float-token/mixed-read gate.
+- Add closeout `--base` branch-diff whitespace checks, make standard build commands Clang-explicit and add a shared adversarial-review evidence schema.
+- Address independent review findings: harden S11 native exit and timeout process-tree cleanup, expand allocator realloc/ILP32 layout tests, fix CTest property and documentation fallback counts, and bind Release branch-diff checks to the latest stable release tag.
 
 ### Test infrastructure
 

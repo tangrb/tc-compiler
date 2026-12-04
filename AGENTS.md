@@ -91,7 +91,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
 - 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
   已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
-  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4–M5 本地收尾完成；G12 待发布签名证据。
+  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4 的 S11 产物/确定性、四 profile 最大 token/混合读取与 B1→最终门槛已通过。真实分配器统一 16 字节 header/payload 对齐，由 `runtime.allocator` 直接覆盖；`tests/closeout.py --base` 提供分支提交差异空白门禁。M5 本地收尾完成；G12 待发布签名证据。
 - 测试基建：harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，保留 `ps` 回退；
   case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
   与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
@@ -101,11 +101,11 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   自审；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 与 PR 模板同步强制。
 - 版本：工具链为 0.0.48，语言与契约仍为 0.0.46/1；
   工具链版本不参与语言契约检查。
-- 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主工具要求 POSIX 2008。
+- 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；0.0.48 M0–M4 PASS；已注册 CTest 总数 119（fast 58），收尾包含
-  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 118 项。对抗套件 9/9 通过，
+- 门禁：G0–G11 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成；已注册 CTest 总数 121（fast 59），收尾包含
+  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 120 项。对抗套件 9/9 通过，
   9 个关键源码变异与 44 个 M1–M4 布局变异全部杀死，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
@@ -126,7 +126,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 3. **文档改动最小化**：只改相关章节；不要凭旧实现行为反推语义。
 4. **32/64 同时考虑**：`usize`/`isize`、`sizeof`、`bitcast`/`trunc`、布局与诊断的字长差异
    必须显式处理。
-5. **构建与测试**：`cmake -S . -B .tmp/build && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`。
+5. **构建与测试**：`cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`。
    CTest 将 `TMPDIR` 固定为项目 `.tmp/`；临时测试脚本、fixture 与编译产物均置于 `.tmp/`，
    版本控制测试源仍位于 `tests/`。不得提交 `build/`、`.tmp/` 或生成物。
    `--syntax-only`/`--sem-only`/`--static-only` 都是部分检查，退出 0 不表示程序有效；
@@ -178,7 +178,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 5. **同步当前状态**：更新 README/AGENTS/CONTRIBUTING/文档地图/测试 README 的当前能力、
    测试计数、门禁状态与链接；CHANGELOG 按发布版本收敛为当前条目。
 6. **全量验证**：先执行
-   `cmake -S . -B .tmp/build && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`，
+   `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`，
    再运行 `python3 tests/closeout.py --build-dir .tmp/build`；该命令默认先执行
    `git diff --check HEAD` 与全套 `adversarial.*` CTest，再完成下列 51 项静态检查；
    并确认 `tests/conformance/static/*_cases.py --check`、
@@ -244,12 +244,15 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.48 M1 链接布局 / B1 / 对抗 | `docs/gates/TC-M1链接布局记录-0.0.48.md`；入口 `toolchain.runtime_layout`/`adversarial.runtime_layout` |
 | 0.0.48 M2 运行时模块 / section / helper | `docs/gates/TC-M2运行时模块记录-0.0.48.md`；入口 `runtime.unit`/`toolchain.runtime_layout` |
 | 0.0.48 M3 BSS / arena / 输入缓冲 | `docs/gates/TC-M3运行时缓冲记录-0.0.48.md`；入口 `runtime.unit`/`toolchain.runtime_layout`/`adversarial.runtime_layout` |
+| 0.0.48 M4 集成 / S11 / 分配器对齐 | `docs/gates/TC-M4集成对抗记录-0.0.48.md`；入口 `conformance.s11_artifact`/`conformance.s11_runtime_alloc`/`determinism.s11`/`runtime.allocator` |
+| 0.0.48 G12 / 审查证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
 | 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_driver.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |
 | VM 调试 ELF / GDBstub | `src/vm/debug_elf.h`、`debug_elf.c`、`gdb.h`、`gdb.c`、`gdb_rsp.h`、`gdb_rsp.c`、`gdb_journal.h`、`gdb_journal.c`；P4b 入口 `toolchain.debug_elf`，T3 入口 `gdb_journal.unit`/`gdb_rsp.unit`/`vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e` |
 | G11 证据 / 发布审计 | `tests/tools/g11_evidence.py`、`s10_release_audit.py`；入口 `toolchain.g11_evidence`、`release.audit_selftest`、`release.s10_audit`；发布工作流约束见 `src/CONTRACTS.md` |
+| 对抗审查证据 schema | `docs/gates/schemas/adversarial-review-evidence.schema.json`、`tests/tools/review_evidence_check.py`；由 `toolchain.presets` 与 `release.s10_audit` 校验 |
 | VM/AOT 观测 | `src/driver/observe.h`、`observe.c`、`src/vm/observe.h`、`observe.c`、`src/backend/common/emit_stats.h`、`emit_stats.c`；T1 入口 `t1.observe` |
 | 诊断 JSON / 测试基建 / 可复现发布 | T4 入口 `t4.diag`/`toolchain.diag_json`；T5 入口 `toolchain.presets`/`toolchain.reduce`；T6 入口 `release.t6_repro` |
 | 实现模块边界 | `src/README.md` |

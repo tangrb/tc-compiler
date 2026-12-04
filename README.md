@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.48` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化 |
 | 门禁 | G0–G11 全部通过 |
-| 当前阶段 | `tc-0.0.48` M0–M4 已通过，M5 本地收尾完成；G12 待签名证据 |
+| 当前阶段 | `tc-0.0.48` M0–M4 PASS；M5 本地收尾完成；G12 待签名证据 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。后续 0.0.48–0.0.56 的目标、里程碑与验收门槛见
@@ -27,7 +27,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 ### 构建与测试
 
 ```sh
-cmake -S . -B .tmp/build
+cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 
@@ -51,7 +51,7 @@ python3 tests/closeout.py --build-dir .tmp/build --gates-only
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# 对抗测试（7 个 fast + 2 个 slow：源码、harness 与 M1–M3 布局变异）
+# 对抗测试（7 个 fast + 2 个 slow：源码、harness 与 M1–M4 布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # 有界并行与观测性性能计数（不改变门禁语义）
@@ -189,25 +189,31 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 - 测试基建支持有界 `--jobs` 并行、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
-- 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、M0–M3 工具/模块/运行时缓冲失败关闭、
+- 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、M0–M4 工具/模块/运行时缓冲失败关闭、
   harness deadline/清理/进程身份检查、44 个布局变异与关键源码变异测试。
+- 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
+  与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
+- `tests/closeout.py --base <revision>` 增加分支提交差异的 `git diff --check` 门禁；对抗审查证据使用
+  [统一 schema](docs/gates/schemas/adversarial-review-evidence.schema.json)。
 - 自动/手动 tag 发布统一校验 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、
   禁止 `pull_request_target` 与失败开放步骤。
 
 ### 验证状态
 
-- CTest 注册总数 119，其中 fast 58；收尾包含 2 项自动门禁与 51 项静态检查。
-- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 118 项。
+- CTest 注册总数 121，其中 fast 59；收尾包含 2 项自动门禁与 51 项静态检查。
+- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 120 项。
 - 0.0.46 baseline harness 873/873，覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
-- **G0–G11 PASS**；0.0.48 M0–M4 通过，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1` 与双 arena 结构测试，
-  当前注册 119 项 CTest；9 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。
+- **G0–G11 PASS**；0.0.48 M0–M4 PASS、M5 本地收尾完成，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1`、双 arena、真实分配器对齐与 S11 运行时门禁。
+  普通 CTest 121/121、ASan/UBSan 120/120 通过；9 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。G12 待发布签名证据。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
   [M0 记录](docs/gates/TC-M0基线记录-0.0.48.md)、
   [M1 记录](docs/gates/TC-M1链接布局记录-0.0.48.md)、[M2 记录](docs/gates/TC-M2运行时模块记录-0.0.48.md)、
-  [M3 记录](docs/gates/TC-M3运行时缓冲记录-0.0.48.md) 与 [tests/README.md](tests/README.md)。
+  [M3 记录](docs/gates/TC-M3运行时缓冲记录-0.0.48.md)、
+  [M4 记录](docs/gates/TC-M4集成对抗记录-0.0.48.md)、
+  [G12 记录](docs/gates/TC-G12门禁报告-0.0.48.md) 与 [tests/README.md](tests/README.md)。
 
 ## 开发路线
 

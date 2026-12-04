@@ -18,7 +18,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- 0.0.48 M4–M5 integration/adversarial validation and release closeout; M0–M3 baseline tooling, link layout, runtime modularization and BSS/input buffers are complete.
+- 0.0.48 release closure: generate signed G11 evidence for the final candidate commit, create the `v0.0.48` release and close G12; M0–M5 local implementation and validation are complete.
 - 0.0.49 struct access, stack-frame/call and floating-point fast paths.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
 - Native compiler design: IR, ABI, profiles, roadmap.
@@ -80,7 +80,7 @@ observations. Common commands:
 ```sh
 # Fast regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# Adversarial tests (seven fast + two slow: source, harness and M1–M3 layout mutations)
+# Adversarial tests (seven fast + two slow: source, harness and M1–M4 layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Harness concurrent stress regression
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure
@@ -106,8 +106,8 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 119 registered tests (58 fast), 2 automation gates and 51 static closing checks; G0–G11 PASS and 0.0.48 M0–M4 PASS.
-The CI preset runs 118 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+There are 121 registered tests (59 fast), 2 automation gates and 51 static closing checks; G0–G11 PASS, 0.0.48 M0–M4 PASS and local M5 closeout complete.
+The CI preset runs 120 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
 `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests"))
 ALLOWED = {"unit", "conformance", "determinism", "toolchain", "aot", "slow", "fast"}
 FAST_FORBIDDEN = re.compile(
     r"(^|\.)(gdb|qemu|aot_debug|debug_smoke|codegen_invariance)|"
@@ -28,6 +30,10 @@ FIXED_LABELS = {
     "toolchain.arena_prototype": {"toolchain", "slow"},
     "toolchain.size_baseline": {"toolchain", "aot", "slow"},
     "toolchain.runtime_layout": {"toolchain", "aot", "slow"},
+    "runtime.allocator": {"unit", "fast"},
+    "conformance.s11_artifact": {"conformance", "aot", "slow"},
+    "conformance.s11_runtime_alloc": {"conformance", "aot", "slow"},
+    "determinism.s11": {"conformance", "aot", "slow"},
     "adversarial.runtime_layout": {"toolchain", "aot", "slow"},
     "adversarial.semantics_oracle": {"unit", "fast"},
     "adversarial.diagnostics": {"conformance", "fast"},
@@ -39,8 +45,8 @@ FIXED_LABELS = {
     "adversarial.harness_timeout": {"toolchain", "fast"},
     "harness.selftest_stress": {"conformance", "slow"},
 }
-TOTAL_CTESTS = 119
-FAST_CTESTS = 58
+TOTAL_CTESTS = 121
+FAST_CTESTS = 59
 CHECKS = 0
 FAILS = 0
 
@@ -167,6 +173,22 @@ def main() -> int:
               executed.stdout.decode("utf-8", "replace").strip() == expected_clang,
               "tests/run.py --exec uses the configured toolchain")
 
+        layout_probe = ROOT / "tests/unit/rt_alloc_layout_probe.c"
+        for label, flags in (
+            ("ARM32 ILP32", ["-target", "thumbv7em-none-eabihf",
+                             "-mcpu=cortex-m7", "-mfloat-abi=softfp",
+                             "-mfpu=fpv5-d16"]),
+            ("RISC-V32 ILP32", ["-target", "riscv32-unknown-elf",
+                                "-march=rv32imafdc", "-mabi=ilp32"]),
+        ):
+            compiled = subprocess.run(
+                [expected_clang, "-std=c11", "-fsyntax-only",
+                 f"-I{ROOT / 'src'}", *flags, str(layout_probe)],
+                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                check=False)
+            check(compiled.returncode == 0,
+                  f"{label} runtime allocator layout assertions pass")
+
     with tempfile.TemporaryDirectory(prefix="toolchain-env-",
                                      dir=ROOT / ".tmp") as temporary:
         work = Path(temporary)
@@ -224,8 +246,48 @@ def main() -> int:
     check(closeout.returncode == 0 and
           len(closeout.stdout.decode("utf-8", "replace").splitlines()) == 51,
           "tests/closeout.py lists all 51 closing checks")
+    no_build_docs = subprocess.run(
+        [sys.executable, str(ROOT / "tests/tools/docs_cleanup_check.py"),
+         str(build_dir / "no-such-build-directory")],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(no_build_docs.returncode == 0,
+          "docs.cleanup fallback counts pass without a build directory")
+    evidence_checker = ROOT / "tests/tools/review_evidence_check.py"
+    for arguments in (["--selftest"], ["--check", str(
+            ROOT / "tests/fixtures/adversarial_review/schema-example.json")]):
+        evidence_result = subprocess.run(
+            [sys.executable, str(evidence_checker), *arguments],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
+            check=False)
+        check(evidence_result.returncode == 0,
+              f"review evidence schema gate passes: {arguments}")
     closeout_text = (ROOT / "tests/closeout.py").read_text(encoding="utf-8")
-    for required in ('"--gates-only"', 'r"^adversarial\\."',
+    invalid_base = subprocess.run(
+        [sys.executable, str(ROOT / "tests/closeout.py"),
+         "--build-dir", str(build_dir), "--base", "not-a-revision", "--list"],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(invalid_base.returncode == 2,
+          "closeout rejects an invalid branch-diff base")
+    missing_git_env = dict(os.environ)
+    missing_git_env["PATH"] = "/nonexistent"
+    missing_git = subprocess.run(
+        [sys.executable, str(ROOT / "tests/closeout.py"),
+         "--build-dir", str(build_dir), "--base", "HEAD", "--list"],
+        cwd=ROOT, env=missing_git_env, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, check=False)
+    check(missing_git.returncode == 70,
+          "closeout maps a missing git executable to unavailable status")
+    closeout_spec = importlib.util.spec_from_file_location(
+        "closeout_gate_model", ROOT / "tests/closeout.py")
+    closeout_module = importlib.util.module_from_spec(closeout_spec)
+    assert closeout_spec.loader is not None
+    closeout_spec.loader.exec_module(closeout_module)
+    base_commit = "a" * 40
+    gates = closeout_module.automation_gates(build_dir, base_commit)
+    check(len(gates) == 3 and gates[-1][0] == "branch diff --check" and
+          gates[-1][1] == ["git", "diff", "--check", f"{base_commit}..HEAD"],
+          "closeout --base adds the committed branch-diff gate")
+    for required in ('"--gates-only"', '"--base"', 'r"^adversarial\\."',
                      '["git", "diff", "--check", "HEAD"]'):
         check(required in closeout_text,
               f"closeout automation gate is wired: {required}")
@@ -323,6 +385,11 @@ def main() -> int:
         if name in FIXED_LABELS:
             check(labels == FIXED_LABELS[name],
                   f"{name} has fixed labels {sorted(FIXED_LABELS[name])}")
+        if name == "conformance.s11_runtime_alloc":
+            check(properties.get("TIMEOUT") == 600.0,
+                  "conformance.s11_runtime_alloc keeps its 600 second timeout")
+            check(properties.get("RUN_SERIAL") is True,
+                  "conformance.s11_runtime_alloc runs serially")
         check(not ("fast" in labels and "slow" in labels),
               f"{name} fast and slow are mutually exclusive")
         raw_environment = properties.get("ENVIRONMENT", [])

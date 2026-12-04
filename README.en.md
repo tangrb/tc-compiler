@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.48` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime |
 | Gates | G0–G11 PASS |
-| Current stage | `tc-0.0.48` M0–M4 PASS; local M5 complete; G12 awaits signed evidence |
+| Current stage | `tc-0.0.48` M0–M4 PASS; local M5 closeout complete; G12 awaits signed evidence |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
@@ -30,7 +30,7 @@ M2 runtime modules, per-function sections and type-specific helpers, M3 `D+1` fr
 ### Build and test
 
 ```sh
-cmake -S . -B .tmp/build
+cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 
@@ -55,7 +55,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (seven fast + two slow: source, harness and M1–M3 layout mutations)
+# Adversarial tests (seven fast + two slow: source, harness and M1–M4 layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Bounded parallelism and observational metrics (gate semantics are unchanged)
@@ -207,25 +207,35 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
   timing/subprocess counters. Harness case/cleanup deadlines are independent, process/watcher
   joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
-  negative mutations, M0–M3 tool/module/runtime-buffer failure closure, harness deadline/cleanup/
-  process-identity checks, 39 layout mutants and critical source mutation tests.
+  negative mutations, M0–M4 tool/module/runtime-buffer failure closure, harness deadline/cleanup/
+  process-identity checks, 44 layout mutants and critical source mutation tests.
+- The real runtime allocator aligns headers and payloads to 16 bytes; `runtime.allocator` covers
+  alignment, splitting, reuse, realloc and capacity boundaries, while
+  `conformance.s11_runtime_alloc` covers four-profile 16 KiB float tokens and mixed reads.
+- `tests/closeout.py --base <revision>` adds a committed branch-diff whitespace gate; adversarial
+  review evidence uses the [shared schema](docs/gates/schemas/adversarial-review-evidence.schema.json).
 - Automatic and manual tag releases share commit/tag and signed-evidence gates, SHA-pinned actions,
   read-only default permissions, and bans on `pull_request_target` and fail-open steps.
 
 ### Verification status
 
-- 119 registered CTests, including 58 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 118 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 121 registered CTests, including 59 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 120 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- **G0–G11 PASS.** The 0.0.48 M0–M3 focused tests, all 58 fast tests, all 9 adversarial
-  entries and the current 119-test suite pass; all 9 critical and 44 M1–M4 layout mutants are killed.
+- **G0–G11 PASS.** 0.0.48 M0–M4 pass and local M5 closeout is complete, including four-profile 4 KiB/GC/roots,
+  module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
+  runtime gates. Ordinary CTest passes 121/121 and ASan/UBSan passes 120/120; all 9 critical and
+  44 M1–M4 layout mutants are killed. G12 awaits signed release evidence.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
   the [M0 record](docs/gates/TC-M0基线记录-0.0.48.md), the
   [M1 record](docs/gates/TC-M1链接布局记录-0.0.48.md), the
-  [M2 record](docs/gates/TC-M2运行时模块记录-0.0.48.md) and [tests/README.md](tests/README.md).
+  [M2 record](docs/gates/TC-M2运行时模块记录-0.0.48.md), the
+  [M3 record](docs/gates/TC-M3运行时缓冲记录-0.0.48.md), the
+  [M4 record](docs/gates/TC-M4集成对抗记录-0.0.48.md), the
+  [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md) and [tests/README.md](tests/README.md).
 
 ## Development roadmap
 

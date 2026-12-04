@@ -68,6 +68,11 @@ target_link_libraries(tc_runtime_test PRIVATE tc_core)
 target_include_directories(tc_runtime_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_runtime_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
+add_executable(tc_rt_alloc_test unit/rt_alloc_test.c
+               ${PROJECT_SOURCE_DIR}/src/backend/common/rt_alloc.c)
+target_include_directories(tc_rt_alloc_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(tc_rt_alloc_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
+
 add_executable(tc_vm_test unit/vm_test.c)
 target_link_libraries(tc_vm_test PRIVATE tc_core)
 target_include_directories(tc_vm_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -122,6 +127,7 @@ add_test(NAME ct.unit COMMAND tc_ct_test)
 add_test(NAME ir.unit COMMAND tc_ir_test)
 add_test(NAME linemap.unit COMMAND tc_linemap_test)
 add_test(NAME runtime.unit COMMAND tc_runtime_test)
+add_test(NAME runtime.allocator COMMAND tc_rt_alloc_test)
 add_test(NAME vm.unit COMMAND tc_vm_test)
 add_test(NAME gdb_journal.unit COMMAND tc_gdb_journal_test)
 add_test(NAME gdb_rsp.unit COMMAND tc_gdb_rsp_test)
@@ -460,6 +466,17 @@ if(TC_ENABLE_AOT_TESTS)
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/s11-artifact
                      --jobs 4)
     set_tests_properties(conformance.s11_artifact PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME conformance.s11_runtime_alloc
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/s11_runtime_alloc.py
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --qemu-aarch64 ${TC_QEMU_SYSTEM_AARCH64}
+                     --qemu-arm ${TC_QEMU_SYSTEM_ARM}
+                     --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
+                     --output ${CMAKE_BINARY_DIR}/s11-runtime-alloc.json
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/s11-runtime-alloc
+                     --jobs 4)
+    set_tests_properties(conformance.s11_runtime_alloc PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
     add_test(NAME determinism.s11
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/determinism/s11_determinism.py
@@ -836,7 +853,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^conformance\\.s(7|8|9|10)_" OR
        tc_test_name STREQUAL "conformance.abi_reverse" OR
        tc_test_name MATCHES "^determinism\\.s(7|8|9|10|11)$" OR
-       tc_test_name STREQUAL "conformance.s11_artifact" OR
+       tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "toolchain.performance_baseline" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
@@ -851,7 +868,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
-       tc_test_name STREQUAL "conformance.s11_artifact" OR
+       tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "determinism.s11" OR
        tc_test_name STREQUAL "adversarial.runtime_layout" OR
        tc_test_name STREQUAL "harness.selftest_stress" OR

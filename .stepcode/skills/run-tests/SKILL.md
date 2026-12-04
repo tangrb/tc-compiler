@@ -16,7 +16,7 @@ rely on historical scripts or copied test counts.
 ## Configure and build
 
 ```sh
-cmake -S . -B .tmp/build
+cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
 ```
 

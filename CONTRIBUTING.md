@@ -17,7 +17,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 当前可贡献内容
 
-- 0.0.48 M4–M5 集成对抗与发布收尾；M0–M3 基线工具、链接布局、运行时模块化与 BSS/输入缓冲已完成。
+- 0.0.48 发布关闭：在最终候选 commit 上生成签名 G11 证据、创建 `v0.0.48` release 并关闭 G12；M0–M5 本地实现与验证已完成。
 - 0.0.49 结构体访问、栈帧/调用与浮点快速路径。
 - 0.0.46 标准勘误、歧义澄清、诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
@@ -71,7 +71,7 @@ python3 tests/run.py --build-dir .tmp/build
 ```sh
 # 快速回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# 对抗测试（7 个 fast + 2 个 slow：源码、harness 与 M1–M3 布局变异）
+# 对抗测试（7 个 fast + 2 个 slow：源码、harness 与 M1–M4 布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # harness 高负载压力回归
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure
@@ -96,8 +96,8 @@ python3 tests/closeout.py --build-dir .tmp/build
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 119 项（fast 58），收尾包含 2 项自动门禁与 51 项静态检查，G0–G11 全部通过，0.0.48 M0–M4 通过；CI 预设排除
-资源密集的 `conformance.s10_long_branch` 后运行 118 项。发布工作流变更必须保持自动/手动 tag 的
+当前注册 121 项（fast 59），收尾包含 2 项自动门禁与 51 项静态检查，G0–G11 全部通过，0.0.48 M0–M4 PASS、M5 本地收尾完成；CI 预设排除
+资源密集的 `conformance.s10_long_branch` 后运行 120 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要

@@ -103,7 +103,7 @@ build products under `.tmp/`; version-controlled test sources remain under
 Start with the narrowest relevant CTest or script, then run:
 
 ```sh
-cmake -S . -B .tmp/build
+cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure

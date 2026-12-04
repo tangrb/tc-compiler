@@ -65,7 +65,7 @@ FORBIDDEN = [
 
 MAX_GATE_LINES = 120
 CLOSING_CHECKS = 51
-FAST_CTESTS = 56
+FAST_CTESTS = 59
 
 
 def strip_cmake_comments(text: str) -> str:

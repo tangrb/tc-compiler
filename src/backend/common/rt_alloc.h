@@ -11,6 +11,11 @@ typedef struct TcRtAllocBlock {
     struct TcRtAllocBlock *next;
 } TcRtAllocBlock;
 
+#define TC_RT_ALLOC_ALIGNMENT ((size_t)16u)
+#define TC_RT_ALLOC_HEADER_SIZE \
+    ((sizeof(TcRtAllocBlock) + TC_RT_ALLOC_ALIGNMENT - 1u) & \
+     ~(TC_RT_ALLOC_ALIGNMENT - 1u))
+
 const TcAllocator *tc_rt_arena_allocator(unsigned char *arena, size_t capacity,
                                           TcRtAllocBlock **head);
 

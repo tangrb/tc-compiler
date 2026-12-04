@@ -113,4 +113,3 @@ _Noreturn void tc_rt_trap(uint32_t code, uint32_t line,
     record_emit(buffer, length);
     tc_rt_platform_exit(profile_status);
 }
-

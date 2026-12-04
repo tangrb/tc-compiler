@@ -98,9 +98,15 @@ def observed_trap(stderr: bytes) -> str:
 
 
 def check_process(result: subprocess.CompletedProcess, case: dict,
-                  native: bool = False) -> None:
+                  native: bool = False, native_profile: str | None = None) -> None:
     expected_code = case["exit_status"]
-    allowed = {0, 1} if native else {expected_code}
+    if native and native_profile is None:
+        fail("native process checking requires a profile")
+    allowed = {expected_code}
+    # QEMU semihosting/PSCI does not expose a reliable process status here;
+    # the RISC-V test finisher does, so only that profile is status-authoritative.
+    if native and native_profile != "riscv32-baremetal":
+        allowed = {0, 1}
     if result.returncode not in allowed:
         fail(f"{case['id']}: exit {result.returncode}, expected {sorted(allowed)}; "
              f"stderr={result.stderr.decode(errors='replace')[-2000:]}")
@@ -300,8 +306,11 @@ def qemu_command(qemu: str, image: Path, profile: str, work: Path,
                     "-chardev", "stdio,id=semio", "-serial", f"file:{diagnostic}",
                     "-device", f"loader,file={image_path},addr=0x20000000,force-raw=on"]
         return command + ["-kernel", str(image)], b"", diagnostic
+    image_path = work / "stdin.img"
+    image_path.write_bytes(struct.pack("<Q", len(stdin)) + stdin)
     command += ["-semihosting-config", "enable=on,target=native,chardev=semio",
-                "-chardev", "stdio,id=semio", "-serial", f"file:{diagnostic}"]
+                "-chardev", "stdio,id=semio", "-serial", f"file:{diagnostic}",
+                "-device", f"loader,file={image_path},addr=0x41000000,force-raw=on"]
     return command + ["-kernel", str(image)], b"", diagnostic
 
 
@@ -419,7 +428,7 @@ def collect(args: argparse.Namespace, cases: list[dict]) -> dict:
                 if diagnostic is not None and diagnostic.is_file():
                     stderr += diagnostic.read_bytes()
                 native.stderr = stderr
-                check_process(native, case, native=True)
+                check_process(native, case, native=True, native_profile=profile)
                 item["native_exit"] = native.returncode
                 item["native_trap"] = observed_trap(native.stderr)
             return item

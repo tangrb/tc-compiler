@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-04T00:00:00Z",
+  "repository": "https://github.com/tangrb/tc-compiler",
+  "branch": "tc-0.0.48",
+  "commit": "4676e0738e962f1c6aa093ab4294cdff912ebb22",
+  "example": true,
+  "toolchain": {
+    "clang": "schema example",
+    "lld": "schema example",
+    "qemu": "schema example"
+  },
+  "local_validation": {
+    "build": { "result": "success", "total": 1, "failed": 0 },
+    "ctest": { "result": "success", "total": 121, "failed": 0 },
+    "closeout": { "result": "success", "total": 51, "failed": 0 },
+    "asan_ubsan": { "result": "success", "total": 120, "failed": 0 }
+  },
+  "remote_validation": [
+    {
+      "workflow": "CI",
+      "run_id": 47146628425,
+      "commit": "4676e0738e962f1c6aa093ab4294cdff912ebb22",
+      "result": "success",
+      "url": "https://github.com/tangrb/tc-compiler/actions/runs/47146628425"
+    },
+    {
+      "workflow": "ASan",
+      "run_id": 47146628371,
+      "commit": "4676e0738e962f1c6aa093ab4294cdff912ebb22",
+      "result": "success",
+      "url": "https://github.com/tangrb/tc-compiler/actions/runs/47146628371"
+    }
+  ],
+  "extra_tests": [],
+  "artifacts": [],
+  "findings": [],
+  "decision": {
+    "technical_readiness": true,
+    "formal_entry_to_next_version": false,
+    "reason": "Schema example only; signed release evidence is still required."
+  }
+}
