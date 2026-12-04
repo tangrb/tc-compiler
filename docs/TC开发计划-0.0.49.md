@@ -9,7 +9,7 @@ G13 门禁、追溯、环境与交付；附录 A 只列 fixture 目录与期望�
 ## 0. 文档定位
 
 - 基线分支：`tc-0.0.49`。
-- 文档状态：冻结候选；M0 尚未开始，当前不代表实现或门禁通过。
+- 文档状态：冻结候选；M0a 前置证据尚未完成，当前不代表实现或门禁通过。
 - 交付基线：0.0.48 工具链与运行时模块化，G0–G12 已通过。
 - 工具链版本目标：`0.0.49`；语言版本保持 `0.0.46`；契约版本保持 `1`。
 - 验收门禁：G13。
@@ -19,12 +19,12 @@ G13 门禁、追溯、环境与交付；附录 A 只列 fixture 目录与期望�
 ### 0.1 规范分层
 
 本文遵循[设计说明书](TC后端执行效率设计-0.0.49.md) §0.1 的 `CONTRACT`/`GUIDANCE`/
-`OPEN`/`EVIDENCE` 分层：
+`EVIDENCE` 分层：
 
-- 出口准则、G13、语义/ABI/退出码和最终 schema 是 `CONTRACT`；
-- 测试入口、workload、fixture 和报告格式是 `EVIDENCE`；
+- 出口准则、G13、语义/ABI/退出码和最终报告契约是 `CONTRACT`；
+- 测试入口、workload、fixture、原始计数日志和报告是 `EVIDENCE`；
 - 模块名、分析算法、lowering 序列和工具方案是 `GUIDANCE`，不单独构成失败；
-- §1.5 的未决事项在 M0 冻结前不得作为验收依据。
+- 0.0.49 不再保留 `OPEN` 验收项；M0a 只验证已冻结决策，不改变范围、阈值或报告契约。
 
 ## 1. 范围、依据与原则
 
@@ -32,10 +32,10 @@ G13 门禁、追溯、环境与交付；附录 A 只列 fixture 目录与期望�
 
 | 范围 | 内容 |
 | --- | --- |
-| 能力与基线 | 四 profile 后端私有能力矩阵、固定 workload、B0、reason code、报告 schema |
+| 能力与基线 | 四 profile 后端私有能力矩阵、固定 workload、B0、reason code、报告契约 |
 | 字段/复制 | 1/2/4/8 字节宽度、紧凑布局、bool、端序、未对齐、1–16 字节 `copy` |
 | 帧/调用 | 保守逃逸、内联帧表、saved mask、machine leaf、base 省略、outgoing 预算 |
-| 浮点 | AArch64 F32/F64、ARM32 F32、RISC-V32 F/D（M0 冻结）、strict fallback、FP 状态 |
+| 浮点 | AArch64 F32/F64、ARM32 F32、RISC-V32 F/D、strict fallback、FP 状态 |
 | 报告 | `tc-opt-report-v1`、稳定 reason code、确定性与失败关闭 |
 | 验证 | 汇编形态、未对齐、重叠、浮点 fuzz、`D`/递归/ABI、checked、调试、确定性、性能、对抗 |
 | 交付 | 0.0.49 版本、G13 记录、文档/测试计数/CHANGELOG 同步 |
@@ -56,6 +56,9 @@ packed/sparse flat。
 | [TC 开发调试工具链 0.0.47](TC开发调试工具链-0.0.47.md) | CLI、输出安全、调试、确定性与退出码基线 |
 | [TC 工程模型 0.0.47](TC工程模型-0.0.47.md) | 工程根、路径、测试布局与文件身份基线 |
 
+0.0.47/0.0.48 是 0.0.49 必须继承的冻结基线；允许的增量边界由
+[后端设计 §0.2](TC后端执行效率设计-0.0.49.md#02-继承的冻结契约) 统一维护，本计划不重复列表。
+
 禁止以历史实现、旧测试或当前编译器输出反推验收期望；除差分对拍外，期望必须来自标准、
 设计契约或独立 Oracle。被测模块或编译器生成的报告不得作为自身的唯一 oracle；报告计数必须
 由独立汇编、符号、依赖闭包或平台探针交叉验证。
@@ -63,13 +66,13 @@ packed/sparse flat。
 ### 1.3 阶段化原则
 
 1. **计划与设计分离**：本计划规定做什么、怎样算完成；详细设计规定怎样实现。
-2. **先冻结、后 lowering**：M0 冻结能力、workload、schema、reason code、fixture 和性能口径。
+2. **先冻结、后 lowering**：M0a 验证并冻结能力、workload、报告契约、reason code、fixture 和性能口径；M0a 不修改产品 lowering。
 3. **逐阶段保存证据**：M1 保存 B1，M2 保存 B2，M3 保存 B3，M4 保存 Bf；未通过不得进入
    下一阶段。
-4. **四 profile 对 M0 冻结范围同门禁**：AArch64 Linux user、AArch64 baremetal、ARM32、
+4. **四 profile 对 M0a 冻结范围同门禁**：AArch64 Linux user、AArch64 baremetal、ARM32、
    RISC-V32 均须通过其适用条目；显式后移项不得以 SKIP 混入，也不得以部分 profile 冒充全量支持。
 5. **语义优先**：任何语义、ABI、checked、调试或确定性回归都优先于性能收益。
-6. **失败关闭**：SKIP、未实现、工具缺失、schema 错误、基线缺失或性能未达标均不得计入 PASS。
+6. **失败关闭**：SKIP、未实现、工具缺失、报告契约错误、基线缺失或性能未达标均不得计入 PASS。
 7. **零 pass 不变**：快速路径是后端局部 lowering，不引入 IR pass，不改变 O0/O2 的已定义行为。
 
 ### 1.4 术语
@@ -81,7 +84,7 @@ packed/sparse flat。
 | B2 | M2 帧/调用完成后的阶段报告 |
 | B3 | M3 浮点完成后的阶段报告 |
 | Bf | M4 最终报告，用于 G13 性能与体积判定 |
-| access fact | 类型宽度、字段 offset、紧凑布局、bool、端序与地址来源 |
+| access fact | 类型宽度、字段 offset、紧凑布局、bool、端序、写保护、边界、defined-byte 与地址来源 |
 | frame escape | 帧对象地址或内容可能被运行时、间接访问或外部代码观察 |
 | saved mask | 函数实际使用并需要保存的 callee-saved 寄存器集合 |
 | machine leaf | 最终机器码不调用其他函数、无需保存链接寄存器的叶函数 |
@@ -89,21 +92,22 @@ packed/sparse flat。
 | dynamic insns | 固定 QEMU 执行配置下实际执行的 guest 指令数，是性能硬门禁指标 |
 | reason code | 稳定、枚举化的后端优化决策或内部诊断代码 |
 
-### 1.5 开放决策与冻结条件
+### 1.5 冻结决策与 M0a 验证
 
-以下事项在 M0 出口前必须关闭；未关闭时不得宣称文档冻结，也不得进入 M1。
+0.0.49 不在实施阶段保留开放验收项。下列决策自本文修订起作为冻结候选契约；M0a 只负责验证
+其可执行性。验证失败必须停止并修订设计，不得通过自动降级、跳过 profile 或放宽阈值维持通过。
 
-| ID | 开放决策 | 冻结条件 | 未决时默认行为 |
-| --- | --- | --- | --- |
-| OD-01 | RISC-V32 F/D 是否纳入 0.0.49 | 四 profile FP 状态、ILP32 ABI 与平台执行方案可验证 | 显式后移，不自动并入 0.0.50 |
-| OD-02 | 性能阈值与 workload 迭代规模 | B0 provenance、测量重复性和启动开销影响已验证，并记录阈值理由 | 仅作观测，不构成 G13 硬门禁 |
-| OD-03 | 浮点 cast/操作硬件required 矩阵 | 按 opcode×类型×profile 明确“必须原生/允许 helper/本版不优化” | 未明确操作走 helper，且不进入硬件性能 workload |
-| OD-04 | `tc-opt-report-v1` 字段类型、枚举数值与输出顺序 | schema 正负向测试、稳定排序和 CLI 组合规则通过 | 不发布报告接口 |
-| OD-05 | dynamic insns 工具、解析器和 ELF 体积指标 | QEMU 版本/参数、计数解析、ELF 文本段/总大小与舍入规则可复现 | 性能/体积门禁失败关闭 |
-| OD-06 | fixture manifest、子用例 ID 与契约追溯矩阵 | 每条 `CONTRACT` 至少映射一个测试或明确豁免 | 不得声明 fixture 完整 |
+| ID | 冻结决策 | M0a 验证与失败动作 |
+| --- | --- | --- |
+| FD-01 | RISC-V32 F/D 纳入 0.0.49；F32/F64 内部使用 F/D，保持 ILP32 soft-float ABI | 验证 `mstatus.FS`、`fcsr`、`frm`、`fflags` 恢复和平台执行；失败则停止并修订范围，不自动后移 |
+| FD-02 | 阈值按 profile×workload 分别判定，阶段与最终均相对 B0；重复 3 次；startup 占比 ≤1%；体积最小分母 4096 字节 | 验证 `v0.0.48` 临时基线 provenance、计数重复性和启动开销；失败则停止并修订测量方案 |
+| FD-03 | 浮点 required-native 矩阵以设计 §8.1 为准；float↔int cast 本版保持 helper | 逐 opcode×类型×profile 核对能力表、workload 和报告计数；失败则修订矩阵后再冻结 |
+| FD-04 | `tc-opt-report-v1` 的字段、类型、顺序、reason code 与 invariants 以设计 §9 为准 | 由 `backend.report` 正负向测试校验结构、排序、计数和 CLI 组合；失败不得发布报告接口 |
+| FD-05 | dynamic insns 使用 QEMU `-singlestep -d exec -D <log>`；独立解析 `Trace` 记录；ELF 独立解析 | 验证原始日志、解析器、ELF32/ELF64 和跨根重复；失败则性能/体积门禁失败关闭 |
+| FD-06 | fixture manifest 字段以本计划 §3.3 为准，具体 manifest 在 M0a 冻结 | 严格解析器与 traceability 测试校验每条 `CONTRACT` 映射具体测试 ID，豁免显式登记；缺失则不得宣称 fixture 完整 |
 
-M0 冻结后修改上述事项必须重新评审计划和设计，不得通过放宽阈值、替换基线或增加例外
-维持通过。
+M0a 出口后修改上述任一项必须重新评审两份文档并重新冻结。不得通过替换基线、降低重复次数、
+增加例外或把必做项改为 SKIP 维持通过。
 
 ## 2. 质量目标与验收维度
 
@@ -122,33 +126,36 @@ M0 冻结后修改上述事项必须重新评审计划和设计，不得通过�
 | Q9 | 无 static slot 不加载 static base | 汇编形态、优化报告 |
 | Q10 | outgoing 区按最大调用计划分配 | 栈预算、大参数、sret、递归 |
 | Q11 | strict trap、canonical NaN、精确 underflow 与 trap span 不变 | 浮点边界 fuzz、VM/AOT、独立 Oracle |
-| Q12 | M0 冻结后，结构体、调用、浮点 workload 达到性能目标 | 固定 dynamic insns 与 ELF 比较 |
-| Q13 | M0 冻结后，单用例 ELF 文本段/总大小回退不超过 3% | 独立 ELF 解析，口径见 §6.1.2 |
+| Q12 | M0a 冻结后，结构体、调用、浮点 workload 达到性能目标 | 固定 dynamic insns 与 ELF 比较 |
+| Q13 | M0a 冻结后，单用例 ELF 文本段/总大小回退不超过 3% | 独立 ELF 解析，口径见 §6.1.2 |
 
 ### 2.2 性能门槛
 
-所有比较使用相同 profile、构建模式、优化级别、fixture、输入、工具链和重复次数。下表为
-`OPEN` 候选目标，M0 冻结前不构成 G13 硬门禁。冻结后硬门禁只使用确定性 dynamic insns；
-墙钟时间、RSS 和 QEMU 耗时记录为观测值，不参与判定。
+所有比较使用相同 profile、构建模式、优化级别、fixture、输入、工具链和重复次数。硬门禁只
+使用确定性 dynamic insns 和独立 ELF 结构指标；墙钟时间、RSS 与 QEMU 耗时仅作观测。
 
-| workload | 对比 | 候选门槛 |
-| --- | --- | --- |
-| `struct.field` | B0→B1→Bf dynamic insns | ≥15% |
-| `struct.copy` | B0→B1→Bf dynamic insns | ≥12% |
-| `call.leaf` | B0→B2→Bf dynamic insns | ≥10% |
-| `call.nested` | B0→B2→Bf dynamic insns | ≥6% |
-| `float.normal.f32` | B0→B3→Bf，AArch64/ARM32/RISC-V32（若纳入） | ≥20% |
-| `float.normal.f64` | B0→B3→Bf，AArch64/RISC-V32（若纳入） | ≥20% |
-| 综合几何均值 | 所有适用 profile×workload 加速比 | ≥1.10× |
-| 单用例体积回退 | B0→Bf ELF 文本段/总大小 | ≤3% |
+| workload | 适用 profile | 阶段出口 | G13 | 动态指令下降门槛 |
+| --- | --- | --- | --- | --- |
+| `struct.field` | 四 profile 分别 | B0→B1 | B0→Bf | ≥15% |
+| `struct.copy` | 四 profile 分别 | B0→B1 | B0→Bf | ≥12% |
+| `call.leaf` | 四 profile 分别 | B0→B2 | B0→Bf | ≥10% |
+| `call.nested` | 四 profile 分别 | B0→B2 | B0→Bf | ≥6% |
+| `float.normal.f32` | 四 profile 分别 | B0→B3 | B0→Bf | ≥20% |
+| `float.normal.f64` | AArch64 两 profile、RISC-V32 | B0→B3 | B0→Bf | ≥20% |
 
-百分比下降按 `(B0 - Bf) / B0` 计算，阶段出口使用对应阶段报告，G13 使用 Bf。综合几何均值
-只对 M0 冻结的适用 profile×workload 对计算，加速比为 `B0 / Bf`，各对等权；ARM32 F64 与
-未纳入的 RISC-V32 F/D 不参与，除此之外不得静默排除。
+判定规则：
 
-M0 采集 B0 后确认上述目标；若需调整，必须在 M0 冻结前完成并记录理由。M0 冻结后不得通过
-修改 workload、降低重复次数、更换基线或放宽阈值来通过。ARM32 `float64` 不参与 F64 硬件
-性能门槛，但必须保持软件语义与依赖隔离。
+- 每个 profile×workload 对独立达标，不得用跨 profile 平均值掩盖失败；
+- 百分比下降按 `(B0 - Bstage) / B0` 计算，阶段出口和 G13 都相对 B0；
+- B1→B2、B2→B3 的增量视图只作观测，不替代 B0 基线；
+- 综合几何均值对全部适用 profile×workload 对等权计算，加速比为 `B0 / Bf`，必须 ≥1.10×；
+- ARM32 F64 不参与 F64 硬件性能门槛，但必须保持软件语义与依赖隔离；
+- 迭代次数、startup 占比、重复次数和 dynamic insns 测量方法见 §6.1；
+- 单用例 release、非 debug ELF 的 `text_bytes` 和 `file_bytes` 分别相对 B0 判定，公式见
+  §6.1.2。
+
+M0a 只验证上述已冻结规则。失败时停止并修订测量方案；M0a 后不得通过修改 workload、降低重复
+次数、更换基线或放宽阈值来通过。
 
 ### 2.3 确定性目标
 
@@ -156,10 +163,10 @@ M0 采集 B0 后确认上述目标；若需调整，必须在 M0 冻结前完成
 | --- | --- | --- |
 | D1 | 相同输入产生相同 asm、ELF、flat 和优化报告 | 重复构建逐字节比较 |
 | D2 | 跨根构建归一化后一致 | 既有确定性套件 |
-| D3 | release/checked 分开报告 | 报告 schema 与测试标签 |
+| D3 | release/checked 分开报告 | 报告契约与测试标签 |
 | D4 | reason code、函数顺序、字段顺序稳定 | JSON 规范化比较 |
 | D5 | 随机 fuzz 使用固定种子并可复现 | seed、case id、最小化产物 |
-| D6 | 外部工具缺失、schema 错误、基线缺失失败关闭 | 负向测试 |
+| D6 | 外部工具缺失、报告契约错误、基线缺失失败关闭 | 负向测试 |
 | D7 | dynamic insns 在固定 QEMU 配置下重复一致 | 原始计数日志与解析结果比较 |
 
 ### 2.4 不得作为通过依据
@@ -176,15 +183,8 @@ M0 采集 B0 后确认上述目标；若需调整，必须在 M0 冻结前完成
 
 ### 3.1 层级
 
-| 层级 | 目标 | 主要入口 |
-| --- | --- | --- |
-| 宿主单元 | 事实、布局、帧分析、报告 schema | `backend.opt_facts`、`backend.frame_analysis`、`backend.report` |
-| 结构/汇编 | 指令宽度、section、prologue/epilogue、FPU 形态 | `backend.asm_shape` |
-| 执行/差分 | VM↔AOT、四 profile、checked、平台 | `backend.execution`、`backend.frame_abi` |
-| 浮点 fuzz | 位模式、边界、trap、NaN、underflow | `backend.float_fuzz` |
-| 性能/体积 | workload、B0/B1/B2/B3/Bf、dynamic insns | `backend.perf` |
-| 对抗 | 负向变异、失败关闭、错误事实 | `adversarial.backend_efficiency` |
-| 发布 | 完整 CTest、G13、发布审计 | 既有 release/closeout 流程 |
+测试分为宿主单元、结构/汇编、执行/差分、浮点 fuzz、性能/体积、对抗和发布七层；具体套件、
+覆盖与标签统一由 §3.2 维护，不再重复列表。
 
 ### 3.2 套件布局
 
@@ -197,7 +197,7 @@ M0 采集 B0 后确认上述目标；若需调整，必须在 M0 冻结前完成
 | `backend.float_fuzz` | F32/F64 边界、trap、NaN、underflow、fcsr | `conformance`, `aot`, `slow` |
 | `backend.frame_abi` | 递归、sret、callee-saved、C/TC ABI、调试 | `conformance`, `aot`, `slow` |
 | `backend.perf` | 固定 workload、阶段报告、dynamic insns 与体积门槛 | `toolchain`, `aot`, `slow` |
-| `backend.report` | JSON schema、确定性、reason code、负向输入 | `unit`, `toolchain`, `fast` |
+| `backend.report` | 报告契约、确定性、reason code、负向输入 | `unit`, `toolchain`, `fast` |
 | `adversarial.backend_efficiency` | 错误宽度/布局/帧/浮点/报告/性能失败关闭 | `toolchain`, `aot`, `slow` |
 
 新增测试必须注册到 CMake/CTest，并使用上述稳定名称。标签只能使用现有 preset 白名单，
@@ -211,9 +211,11 @@ Release 配置和既有汇编断言。
 - 子用例 id 采用 `TC-BE-0001.01`、`TC-BE-0001.02` 等形式，由 manifest 显式枚举，不得靠目录遍历
   推断覆盖。
 - 每个子用例记录 profile、构建模式、checked、debug、优化级别、stdin、stdout、退出码、trap、
-  结构断言、期望来源和对应契约 ID。
+  结构断言、期望来源、契约 ID 和具体测试 ID。
 - 随机 fuzz 额外记录 seed、操作数位模式、最小化后的 TC 源码、profile、优化报告和 VM/AOT 输出。
-- 删除或修改 fixture 必须同步 manifest、侧车、traceability 和附录 A；M0 冻结 manifest schema。
+- manifest 字段由本节定义；M0a 冻结具体 `manifest.json`，M0b 实现严格解析器并登记测试入口，
+  M4 审计全部子用例。
+- 删除或修改 fixture 必须同步 manifest、侧车、traceability 和附录 A。
 
 ### 3.4 期望值来源
 
@@ -245,27 +247,50 @@ Release 配置和既有汇编断言。
 
 | 阶段 | 名称 | 主要开发交付 | 主要测试交付 | 门禁 |
 | --- | --- | --- | --- | --- |
-| M0 | 能力、基线与冻结验证 | 能力矩阵、workload、B0、reason code、报告 schema | 事实单测骨架、fixture 验证、基线工具 | M0 退出 |
+| M0a | 前置证据与冻结验证 | 决策验证、测量协议、报告契约/manifest 草案 | B0 工具原型、RISC-V FP 探针、fixture 草案 | 文档冻结 |
+| M0b | 实施基线与接口骨架 | 能力表、B0、reason code、报告契约落地 | 事实单测骨架、fixture 验证、基线工具 | M0b 退出 |
 | M1 | 字段访问与小结构体复制 | 宽度选择、未对齐策略、1–16 字节内联复制 | 汇编、重叠、紧凑布局/bool/endian/checked、差分 | M1 退出 |
 | M2 | 栈帧与调用快速路径 | 帧逃逸、内联帧表、saved mask、叶函数、base 省略、outgoing | ABI、递归、栈边界、调试、报告 | M2 退出 |
-| M3 | 浮点硬件快速路径 | AArch64/ARM32 F32、RISC-V32 F/D（M0 冻结）、strict fallback、FPU 状态 | 浮点 fuzz、trap/NaN/underflow、平台执行 | M3 退出 |
+| M3 | 浮点硬件快速路径 | AArch64/ARM32 F32、RISC-V32 F/D、strict fallback、FPU 状态 | 浮点 fuzz、trap/NaN/underflow、平台执行 | M3 退出 |
 | M4 | 集成、性能与对抗 | 四 profile 回归、报告与文档 | 完整 CTest、性能/体积、确定性、对抗、G13 | G13 |
 
-阶段是依赖顺序，不是日历顺序；前一阶段未通过不得进入下一阶段。
+M0a/M0b 是路线图 M0 的前置证据与实施基线拆分。阶段是依赖顺序，不是日历顺序；前一阶段
+未通过不得进入下一阶段。
 
 ## 5. 各阶段开发与测试
 
-### M0：能力、基线与冻结验证
+### M0a：前置证据与冻结验证
 
-**进入条件**：范围、能力矩阵、workload 与验收口径已确认。
+**进入条件**：两份文档完成本轮修订，§1.5 的冻结决策已写入。
+
+**开发交付**：
+
+- 验证 RISC-V32 F/D 的 `mstatus.FS`、`fcsr`、`frm`、`fflags` 恢复与 ILP32 ABI；
+- 扩展性能工具原型，验证 `-singlestep -d exec -D` 计数、ELF 解析和 `v0.0.48` 临时基线 provenance；
+- 校准 workload 迭代次数与 startup 占比；
+- 完成 `tc-opt-report-v1` 正负向测试草案和 fixture manifest 草案；
+- 建立契约→测试 ID 矩阵草案。
+
+**测试活动**：
+
+- 运行 RISC-V FP 平台探针；
+- 验证空 workload 与固定 workload 的 dynamic insns 重复性；
+- 验证报告契约、字段顺序和 reason code 枚举；
+- 验证 fixture manifest 结构和追溯矩阵。
+
+**出口准则**：§1.5 全部决策通过验证；具体 fixture manifest、报告契约和测量协议冻结；两份
+文档状态改为“已冻结”。M0a 不得修改产品源码、目标运行时或既有 lowering 行为。
+
+### M0b：实施基线与接口骨架
+
+**进入条件**：M0a 通过，两份文档已冻结。
 
 **开发交付**：
 
 - 建立 `target_caps`、`opt_facts` 与 `frame_analysis` 的接口和单元测试骨架；
-- 冻结四 profile 能力矩阵、workload、case id、reason code 和报告 schema；
-- 确认 RISC-V32 F/D 纳入 0.0.49；若无法满足 FP 状态/ILP32 契约，则修订设计并显式后移；
-- 扩展性能工具，采集四 profile B0、dynamic insns 和独立 ELF 数据；
-- 登记 fixture、侧车与 traceability；
+- 落地 reason code、报告契约和 fixture manifest；
+- 采集四 profile B0、dynamic insns 和独立 ELF 数据；
+- 登记 fixture、侧车、traceability 与 CTest 入口；
 - 表达结构断言，允许在旧实现上失败。
 
 **测试活动**：
@@ -273,93 +298,51 @@ Release 配置和既有汇编断言。
 - 验证全部 fixture 的静态与运行期望；
 - 验证 B0 的 asm/ELF/flat/报告重复构建逐字节一致；
 - 验证固定 QEMU 配置下 dynamic insns 重复一致；
-- 验证报告 schema、字段顺序和 reason code 枚举；
-- 确认 ARM32 F64 保持软件路径，AArch64 F32/F64 与 RISC-V32 F/D 的候选范围。
+- 验证报告契约、字段顺序和 reason code 枚举；
+- 确认 ARM32 F64 保持软件路径，RISC-V32 F/D 按冻结范围执行。
 
-**出口准则**：B0 可复现；fixture 完整；能力矩阵、schema、性能口径和 reason code 冻结。
-M0 可新增不参与 lowering 的接口和测试骨架，但不得改变既有产品 lowering 行为或生成指令。
+**出口准则**：B0 可复现；fixture 完整；能力矩阵、报告契约、性能口径和 reason code 落地。
+M0b 可新增不参与 lowering 的接口和测试骨架，但不得改变既有产品 lowering 行为或生成指令。
 
 ### M1：字段访问与小结构体复制
 
-**进入条件**：M0 通过。
+**进入条件**：M0b 通过。
 
-**开发交付**：
+**开发交付**：按设计 §6 实现访问事实、字段 load/store 和 1–16 字节小结构体 `copy` 内联；
+`memmove` 保持既有 helper。保存 B1。
 
-- 实现字段宽度、offset、紧凑布局、bool、端序和地址来源事实；
-- AArch64 使用最小合法宽度，消除 1/2/4/8 字节字段的字节拆裂；
-- ARM32 使用 1/2/4 字节未对齐访问和保持端序的 8 字节策略；
-- RISC-V32 实现对齐快路径与不对齐字节回退，不引入同步异常处理器；
-- 对 1–16 字节小结构体 `copy` 实现保持值语义的内联；
-- 保存 B1。
+**测试活动**：执行 §6.2、§6.3 的字段宽度、紧凑布局、bool/endian、未对齐、写保护、checked
+shadow、一次提交、`copy`/`memmove` 矩阵和 VM/AOT differential；按 §2.2、§6.1 比较 B0→B1。
 
-**测试活动**：
-
-- 1/2/4/8 字节字段的汇编形态；
-- 紧凑布局、bool、端序、跨字段边界和未对齐地址；
-- 小 `copy` 的恒等、不同对象/字段、padding、bool、checked `define_range` 与 VM/AOT differential；
-- `memmove` 继续 helper 的重叠、越界、悬垂和未初始化读取；
-- RISC-V 字节回退的端序、对齐检查和异常状态；
-- B0→B1 性能与体积比较。
-
-**出口准则**：字段访问与复制语义零回归；`struct.field` 至少下降 15%，`struct.copy`
-至少下降 12%；单用例体积回退不超过 3%。
+**出口准则**：字段访问与复制语义零回归；`struct.field`、`struct.copy` 和体积门槛按 §2.2、
+§6.1.2 达标。
 
 ### M2：栈帧与调用快速路径
 
 **进入条件**：M1 通过。
 
-**开发交付**：
+**开发交付**：按设计 §7 实现保守帧逃逸、内联帧表、saved mask、machine leaf、base 省略和
+outgoing 预算；扩展优化报告并保存 B2。
 
-- 实现保守帧逃逸分析和 registry/frame pointer 候选；
-- 合并私有帧表数据布局，内联不可省略帧的 push/pop；
-- 由后端 `frame_plan` 计算 saved mask、machine leaf、base 需求和 outgoing budget；
-- 可省略帧不登记，不可省略帧保持对象表与 checked shadow 契约；
-- 叶函数不保存 `lr/ra`；无 static slot 不加载 static base；
-- 按最大调用计划一次预留 outgoing 区；
-- 扩展优化报告并保存 B2。
+**测试活动**：执行 §6.4 的 registry/shadow、逃逸、`D` 边界、`call_indirect` 优先级、C/TC ABI、
+sret、callee-saved、栈预算、BSS 和 GDB 断点/单步；按 §2.2、§6.1 比较 B0→B2，B1→B2 仅作
+增量观测。
 
-**测试活动**：
-
-- 帧逃逸、悬垂、间接访问、运行时对象查询；
-- checked shadow 与 `TC_RE_ADDR_UNAVAILABLE`；
-- `D-1`、`D`、`D+1` 递归和调用深度；
-- C/TC 双向调用、sret、by-reference、大参数、栈对齐；
-- callee-saved 预置特殊值并逐寄存器验证；
-- GDB 断点、单步、源码行、函数名、backtrace；
-- B1→B2 性能、栈预算和 BSS 比较。
-
-**出口准则**：ABI、checked、调试和递归零回归；`call.leaf` 至少下降 10%，`call.nested`
-至少下降 6%；栈预算、帧表和帧登记断言通过。
+**出口准则**：ABI、checked、调试和递归零回归；`call.leaf`、`call.nested`、栈预算、帧表和体积
+门槛按 §2.2、§6.1.2 达标。
 
 ### M3：浮点硬件快速路径
 
 **进入条件**：M2 通过。
 
-**开发交付**：
+**开发交付**：按设计 §8 实现 required-native 浮点路径、strict/边界 helper oracle、FP 状态
+保存/恢复和报告计数；ARM32 F64 保持软件 helper。保存 B3。
 
-- AArch64 F32/F64 原生算术、比较、符号位一元运算和可证明 cast；
-- ARM32 F32 使用 `s0-s15`/`d0-d7`；F64 保持软件 helper；
-- RISC-V32 F32 使用 F 扩展，F64 使用 D 扩展，保持 ILP32 soft-float ABI（若 M0 纳入）；
-- strict/边界路径保留原始操作数后调用既有 helper oracle；
-- 保持 canonical NaN、异常优先级、trap span 和精确 underflow；
-- 禁止 FMA、FTZ、DAZ，保持或恢复默认舍入；
-- 报告 `native_float_ops`、`software_arithmetic_ops`、`trap_fallbacks` 与
-  `helper_fallbacks`，保存 B3。
+**测试活动**：执行 §6.5 的正常/特殊位模式、strict trap、NaN/cast、underflow、FP 状态、四 profile
+平台执行和固定种子 fuzz；按 §2.2、§6.1 比较 B0→B3，B2→B3 仅作增量观测。
 
-**测试活动**：
-
-- 正常数值、零、Inf、sNaN、qNaN、非规格数；
-- overflow、underflow、div-zero、invalid 和 strict trap；
-- `tininess-after-rounding` 与精确非规格数；
-- strict 探测前后原始操作数、NaN 位模式和 FP 状态；
-- VM↔AOT、四 profile 平台执行、FPCR/FPSCR/fcsr；
-- ARM32 `d8-d15` 不使用与 F64 无 D 寄存器审计；
-- RISC-V `mstatus.FS`、`fcsr` 和默认舍入；
-- 浮点 fuzz 固定种子、最小化和复现；
-- B2→B3 性能与体积比较。
-
-**出口准则**：适用 profile 的正常硬件路径 `software_arithmetic_ops=0`；F32/F64 workload
-在适用后端均至少下降 20%；特殊位模式、trap、ABI 和平台状态零回归。
+**出口准则**：适用正常路径 `software_arithmetic_ops=0`；F32/F64 性能、体积、特殊位模式、trap、
+ABI 和平台状态按 §2.2、§6.1.2 及设计 §8 达标。
 
 ### M4：集成、性能与对抗
 
@@ -373,9 +356,7 @@ M0 可新增不参与 lowering 的接口和测试骨架，但不得改变既有�
 - 四 profile release/checked、VM↔AOT、平台、ABI、调试和确定性；
 - B0→B1→B2→B3→Bf 性能、体积、观测时间和回退分析；
 - 普通构建与 ASan/UBSan 的宿主单元测试；
-- 负向变异：错误宽度、忽略紧凑布局/bool/端序、错误对齐、`copy` 值语义/padding/bool 错误、帧错误省略、
-  saved mask 遗漏、outgoing 低估、叶函数误判、软件算术冒充硬件、FMA/FTZ/DAZ、strict trap
-  丢失、underflow 误判、报告字段漂移；
+- 执行 §6.8 全部负向变异并确认全部被杀死；
 - 发布审计和 `docs.cleanup`。
 
 **出口准则**：第 7 节 G13 条件全部满足；所有变异被杀死；四 profile 无语义回归；未通过前
@@ -393,8 +374,8 @@ M0 可新增不参与 lowering 的接口和测试骨架，但不得改变既有�
 | `struct.copy` | 1–16 字节小结构体 `copy` 内联路径 | M1 |
 | `call.leaf` | 最终机器码无 TC/helper/trap 调用的叶子函数 | M2 |
 | `call.nested` | 多层调用、sret、大参数、递归 | M2 |
-| `float.normal.f32` | 正常 F32 原生算术/比较/OD-03 冻结的必须原生 cast | M3 |
-| `float.normal.f64` | 正常 F64 原生算术/比较/OD-03 冻结的必须原生 cast | M3 |
+| `float.normal.f32` | 正常 F32 原生算术/比较/设计 §8.1 中必须原生的 float↔float cast | M3 |
+| `float.normal.f64` | 正常 F64 原生算术/比较/设计 §8.1 中必须原生的 float↔float cast | M3 |
 | `float.boundary` | NaN/Inf/非规格数/overflow/underflow/trap | M3 |
 | `checked.frame` | 帧省略、逃逸、shadow、间接访问 | M2/M4 |
 
@@ -406,15 +387,18 @@ M0 可新增不参与 lowering 的接口和测试骨架，但不得改变既有�
 
 - 硬门禁使用 `dynamic_insns`。它是 QEMU guest 指令数量的代理指标，不等同真实周期、缓存
   行为或墙钟时间；文档不得把它表述为完整“执行效率”证明。
-- M0 冻结 QEMU 版本、插件或日志参数、解析器和原始日志格式。若使用 TCG `insn` 插件，必须
-  固定插件 API/构建方式；若使用 `-singlestep -d exec -D <log>`，必须验证 `Trace` 记录计数。
-- 计数覆盖固定镜像的完整执行。M0 必须冻结每个 workload 的迭代次数，并验证启动/运行时可占
-  比例低于冻结上界，避免启动开销淹没优化效果。
-- 相同配置重复计数必须一致；原始日志、解析结果和产物摘要一并保存。墙钟时间、RSS 和 QEMU
-  耗时只作观测。
+- 0.0.49 固定使用 QEMU `-singlestep -d exec -D <log>`，由独立解析器统计有效 `Trace` 记录；
+  QEMU 版本和每个 profile 的完整参数写入 B0 manifest。不得使用 TCG 插件或第二套计数口径。
+- 计数覆盖固定镜像的完整执行，不减去 startup。空 workload 的计数占每个 workload B0 的
+  比例不得超过 1%。
+- workload 迭代次数在 M0a 使用 `v0.0.48` 临时基线校准：取使完整执行达到至少 1,000,000
+  guest 指令的最小固定迭代数，写入 fixture manifest；M0b 使用该迭代次数重新采集正式 B0，
+  校准后不得降低。
+- 相同配置重复 3 次，三次计数必须完全一致；原始日志、解析结果和产物摘要一并保存。墙钟
+  时间、RSS 和 QEMU 耗时只作观测。
 - 性能 JSON 由独立测试工具生成，编译器优化报告只解释 lowering，不得替代测量工具。
 - 性能与体积分开判定，不以体积下降抵消语义失败。
-- 工具链、QEMU、fixture 或测量脚本变化必须重新采集 B0，不得混比。
+- 工具链、QEMU、fixture、解析器或测量脚本变化必须重新采集 B0，不得混比。
 
 ### 6.1.1 基线 provenance
 
@@ -428,81 +412,72 @@ clang/llvm-ar/lld/QEMU/gdb 版本、profile、构建模式、checked/debug/O0/O2
 - `text_bytes`：ELF 中带 `SHF_EXECINSTR` 的已分配 section 的 `sh_size` 之和，不含调试 section。
 - `file_bytes`：ELF 文件总字节数；`flat_bytes` 可作补充观测。
 - release/checked、debug/非 debug 分开报告；体积门禁只使用 release、非 debug 产物。
-- 3% 比较使用整数有理式 `100 * (Bf - B0) <= 3 * B0`，不先做百分比舍入。M0 必须冻结最小
-  分母或绝对字节容差，避免小用例被对齐放大；未冻结前该门槛不生效。
+- `text_bytes` 与 `file_bytes` 分别使用整数有理式
+  `100 * (Bf - B0) <= 3 * max(B0, 4096)`，不先做百分比舍入；两项都必须通过。
+- `flat_bytes` 只作补充观测，不参与 3% 硬门禁。
 
 ### 6.2 access fact 与汇编形态
 
-- 字段宽度必须来自类型与 `TcStructDef`，不得从指针或自然对齐推断；
-- 1 字节字段不得出现更宽 load/store；
-- 2/4/8 字节字段在目标允许时不得拆成字节；
-- 紧凑布局字段不得按自然对齐访问；
-- bool 写入必须归一化，读取不得把非 0/1 位模式当作未定义；
-- 端序跨字段、跨结构和未对齐地址必须与 VM 一致；
-- 汇编断言同时检查指令、寄存器、控制流和 section，不只做字符串包含。
+访问事实模型与直接原生访问资格以设计 §6.1、§6.2 为准。测试至少断言：
+
+- 字段宽度来自类型与 `TcStructDef`，1 字节字段不出现更宽访问，2/4/8 字节字段按目标能力选择；
+- 紧凑布局、bool 归一化、端序和未对齐地址与 VM 一致；
+- 只读参数地址的 store 保持 `TC_RE_WRITE_PROTECTED`；
+- 外部、设备、代码区和不确定来源保持 helper 回退；
+- 汇编断言同时检查指令、寄存器、控制流、shadow 操作和 section，不只做字符串包含。
 
 ### 6.3 未对齐与重叠
 
-- AArch64 两 profile 分别验证已知 TC 内存的未对齐访问；
-- ARM32 验证 1/2/4 字节未对齐访问和 8 字节端序；
-- RISC-V32 验证对齐检查、原生快路径、字节回退和 fallback 不再触发异常；
-- 外部指针、设备区域和不确定来源地址保持保守 helper 回退；
-- 小 `copy` 对恒等、不同对象/字段、padding 和 bool 组合保持值复制语义；
-- `memmove` 对前、后、相同、部分重叠和边界组合与既有 runtime 一致；
-- checked 路径在越界、悬垂和未定义字节上保持语言 trap/UB 分离。
+未对齐、`copy`/`memmove` 和提交语义以设计 §6.2、§6.3、§7.1 为准。测试矩阵覆盖：
+
+- AArch64 两 profile 的已知 TC 内存未对齐访问；
+- ARM32 1/2/4 字节未对齐访问和 8 字节端序；
+- RISC-V32 对齐快路径、字节回退及 fallback 不再触发异常；
+- 小 `copy` 的恒等、不同对象/字段、padding、bool 和 checked shadow；
+- `memmove` 的前向、后向、相同、部分重叠和边界组合；
+- checked 越界、悬垂、未定义字节，以及拆分访问失败时不部分提交；
+- registry 省略时的 shadow 维护与 helper 回退。
 
 ### 6.4 帧、调用与 ABI
 
-- 直接局部标量访问且无逃逸：registry 可省略；
-- 地址逃逸、可能查询该帧对象地址的运行时访问、checked shadow、间接访问、对象边界不确定：
-  registry 必须保留；
-- machine leaf 不保存链接寄存器，非叶函数按 ABI 保存；
-- saved mask 只包含实际使用且需要保存的 callee-saved；
-- 无 static slot 不加载 static base；
-- outgoing 区覆盖最大调用计划、helper、sret、by-reference、对齐和递归；
-- `D-1` 成功、`D` 成功、`D+1` 在正确调用点 trap；
-- C 调用者预置 callee-saved 特殊值，返回后逐寄存器验证；
-- GDB 断点、单步、源码行、函数名和 backtrace 通过。
+帧、调用和私有运行时契约以设计 §7 为准。测试至少覆盖：
+
+- registry 省略/保留、帧逃逸、悬垂、间接访问和 checked shadow；
+- machine leaf、saved mask、frame/static base 和 outgoing 预算；
+- `D-1`、`D`、`D+1` 边界及 `call_indirect` null/depth 优先级；
+- C/TC 双向调用、sret、by-reference、大参数、栈对齐和 callee-saved 预置值；
+- GDB 断点、单步、源码行和函数名；0.0.49 不新增原生 backtrace/CFI 验收项。
 
 ### 6.5 浮点语义与 FPU 状态
 
-- OD-03 冻结为“必须原生”的 F32/F64 操作在适用 profile 使用硬件；ARM32 F64 保持软件 helper；
-- `mod` 保持 helper，单独计入 `helper_fallbacks`；
-- 未证明场景必须正确回退；`trap_fallbacks` 单独报告且不混入正常软件算术，但调用次数不作
-  独立通过 oracle；
-- canonical NaN、异常优先级、trap span 和 `tininess-after-rounding` 与 VM 一致；
-- 精确非规格数不触发 underflow；
-- 禁止 FMA、FTZ、DAZ，保持默认舍入；
-- AArch64 只使用 `v0-v7`；ARM32 只使用 caller-saved VFP；RISC-V32（若纳入）验证
-  `mstatus.FS`、`fcsr` 和 cast 的 RTZ 临时状态；
-- FP 状态由独立 C harness、调试器或平台探针观察，M0 冻结观察者和保存/恢复范围；
-- soft 能力只要求宿主能力表回退单测；当前没有 soft runtime profile，不虚构平台覆盖。
+浮点能力、trap 和 FP 状态契约以设计 §8 为准。测试至少覆盖：
+
+- required-native 矩阵、ARM32 F64 软件 helper 和未证明场景回退；
+- 正常数值、零、Inf、sNaN/qNaN、非规格数、overflow、underflow、div-zero、invalid 和 strict trap；
+- canonical NaN、负零、cast 溢出、异常优先级、trap span 和精确非规格数；
+- AArch64/ARM32/RISC-V32 FP 状态保存/恢复与独立探针观察；
+- 禁止 FMA、FTZ、DAZ，报告计数只作解释；
+- soft 能力只做宿主能力表回退单测，不虚构平台执行覆盖。
 
 ### 6.6 报告、诊断与失败关闭
 
-- JSON schema 为 `tc-opt-report-v1`，字段和 reason code 稳定；
-- 报告包含 profile、优化级别、checked、debug、函数、registry、frame pointer、leaf、
-  saved mask、outgoing、浮点计数和 reasons；
-- `frame_registry` 只允许 `omitted`、`inline` 或 `helper`；
-- 相同输入重复生成逐字节一致；跨根构建归一化后一致；
-- 非法 schema、缺失字段、未知 reason code、错误排序均失败关闭；
-- 宿主内部契约错误退出 71，报告文件 I/O 失败退出 70；
-- 内部诊断包含 reason code、profile、函数和阶段，不包含随机地址；
-- 报告不得进入目标运行时，不得改变语言诊断集合。
-- 报告计数只作解释；G13-C 必须由独立汇编、符号和依赖闭包审计交叉验证。
-- 测试 `--opt-report` 与 `--emit=asm|obj|elf|flat`、`--debug`、`--checked`、O0/O2 的组合，
-  以及部分检查拒绝、stderr 单文档顺序、显式路径原子发布和别名拒绝。
+报告字段、计数语义、reason code 和 CLI/输出规则以设计 §9 为准。测试至少覆盖：
+
+- `backend.report` 对报告契约的正向、缺字段、未知枚举、重复 symbol、错误排序、saved mask
+  越界和计数 invariants 负向校验；
+- 相同输入与跨根构建的报告确定性；
+- 设计 §9.1 的 partial check 拒绝、CLI 组合、stderr 单文档、显式路径原子发布、别名拒绝和
+  双输出提交规则；
+- 宿主内部契约错误退出 71、报告文件 I/O 失败退出 70；
+- 报告不进入目标运行时、不改变 80 码语言诊断集合；
+- G13-C 的独立汇编、符号和依赖闭包审计，不以报告计数作为唯一 oracle。
 
 ### 6.7 checked、调试与确定性
 
-- 可省略 registry 的直接访问不得产生伪 `TC_RE_ADDR_UNAVAILABLE`；
-- 逃逸后的间接访问正确查询对象并 trap；
-- 内联复制保持 checked defined-byte shadow；
-- release/checked 分开报告，不互比大小；
-- 重复 asm/ELF/flat/报告构建逐字节一致；
-- 跨根构建归一化后一致；
-- 外部工具缺失、基线缺失、schema 错误和符号歧义失败关闭；
-- `--debug` 不改变非 debug 代码字节，非叶函数保留 backtrace 所需 frame pointer。
+checked shadow 按 §6.3、§6.4 测试，调试按 §6.4 测试，确定性按 §2.3 测试。本节只补充：
+可省略 registry 的直接访问不得产生伪 `TC_RE_ADDR_UNAVAILABLE`，逃逸后的间接访问必须正确
+查询对象并 trap；release/checked 分开报告；外部工具、基线、报告契约或符号歧义失败关闭；
+`--debug` 不改变非 debug 代码字节。
 
 ### 6.8 对抗验证
 
@@ -513,32 +488,37 @@ clang/llvm-ar/lld/QEMU/gdb 版本、profile、构建模式、checked/debug/O0/O2
 | --- | --- |
 | 字段宽度放大或缩小 | `backend.opt_facts`、`backend.asm_shape` |
 | 忽略紧凑布局/bool/端序 | `backend.execution`、VM/AOT |
+| 直接 store 绕过参数写保护 | `TC-BE-0019`、checked/必选 trap |
+| checked shadow 漏检或伪报 | `TC-BE-0020`、`TC-BE-0022` |
+| 拆分 load/store 部分提交 | `TC-BE-0021`、trap 后对象状态 |
 | RISC-V 字节回退再次未对齐 | 平台执行、异常状态测试 |
 | 小 `copy` 破坏值语义、padding 或 bool | `copy` 恒等/不同对象矩阵、checked |
 | `memmove` 重叠顺序错误 | `memmove` 前向/后向/部分重叠矩阵 |
 | 帧错误省略 | checked、运行时对象查询、对抗 |
+| registry 省略但 shadow 未维护 | `TC-BE-0022`、checked |
 | saved mask 遗漏 | C/TC ABI、callee-saved 预置值 |
 | outgoing 低估 | 栈预算、大参数、递归 |
 | 叶函数误判 | 汇编形态、调用返回 |
+| `call_indirect` null/depth 顺序反转 | `TC-BE-0023` |
 | 当前 profile 正常路径调用软件算术 | 优化报告、依赖审计 |
 | 引入 FMA/FTZ/DAZ | 汇编扫描、浮点 fuzz |
+| FP 状态未保存/恢复 | `TC-BE-0024`、独立探针 |
+| NaN 未 canonicalize 或 sNaN 被静默 quiet | `TC-BE-0025`、位模式 Oracle |
+| float cast 溢出未 trap | `TC-BE-0025`、VM/AOT |
 | strict trap 丢失 | 浮点边界、trap span |
 | underflow 使用错误 tininess | 位模式 Oracle、fuzz |
-| 报告字段或 reason code 漂移 | schema、确定性、负向测试 |
+| 报告字段、reason code 或计数口径漂移 | 报告契约、确定性、负向测试 |
+| 基线/产物哈希被替换 | `TC-BE-0026`、provenance 校验 |
+| dynamic insns 解析漏计 | `TC-BE-0026`、原始日志交叉检查 |
+| ELF `text_bytes`/`file_bytes` 统计错误 | `TC-BE-0026`、独立 ELF Oracle |
 
 ### 6.9 四 profile 矩阵
 
 | 验证项 | AArch64 Linux user | AArch64 baremetal | ARM32 baremetal | RISC-V32 baremetal |
 | --- | --- | --- | --- | --- |
-| 字段宽度与未对齐 | 必做 | 必做 | 必做 | 必做 |
-| 小 `copy`/`memmove` | 必做 | 必做 | 必做 | 必做 |
-| 帧/调用/ABI | AAPCS64 | AAPCS64 | AAPCS32/ILP32 | RISC-V ILP32 |
-| F32 硬件 | 必做 | 必做 | VFP | M0 冻结；纳入后 F 扩展必做 |
-| F64 路径 | 必做 | 必做 | 软件 helper | M0 冻结；纳入后 D 扩展必做 |
-| strict/NaN/underflow | 必做 | 必做 | 必做 | 必做 |
-| checked/差分 | 必做 | 必做 | 必做 | 必做 |
-| 调试/GDB | 必做 | 必做 | 必做 | 必做 |
-| 确定性/性能/体积 | 必做 | 必做 | 必做 | 必做 |
+| 字段、复制、帧/调用、checked、差分、调试、确定性、性能、体积 | 必做 | 必做 | 必做 | 必做 |
+| ABI | AAPCS64 | AAPCS64 | AAPCS32/ILP32 | RISC-V ILP32 |
+| 浮点范围 | 按设计 §5.2、§8.1 | 按设计 §5.2、§8.1 | F32 硬件；F64 软件 helper | F/D 硬件 |
 
 freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEMU、平台测试、结构审计和
 对抗测试覆盖，并在 G13 记录中说明 sanitizer 边界。
@@ -560,14 +540,13 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 
 ### 7.2 退出准则
 
-- M0–M4 全部完成；
-- 字段访问、小 `copy`、帧/调用和适用浮点快速路径符合设计；
-- ARM32 F64 保持软件实现；RISC-V32 F/D 按 M0 冻结结果完成或显式后移；
-- 适用正常路径 `software_arithmetic_ops=0`；`mod` 单独计入 `helper_fallbacks`；
-- 未证明场景正确回退；报告中的 fallback 计数与独立审计一致，但不以特定 helper 调用次数作为通过条件；
+- M0a–M4 全部完成，G13-A–G13-H 全部通过；
+- 设计 §5–§10 的 `CONTRACT` 全部实现；ARM32 F64 保持软件 helper，RISC-V32 F/D 按冻结范围完成；
+- required-native 正常路径 `software_arithmetic_ops=0`，`mod` 单独计入 `helper_fallbacks`，未证明
+  场景正确回退；
 - 四 profile 差分、checked、确定性、ABI、平台、调试和发布审计通过；
-- 性能和体积门槛全部通过，无例外；
-- 负向变异全部被杀死；
+- 性能与体积按 §2.2、§6.1、§6.1.2 全部达标，无例外；
+- §6.8 负向变异全部被杀死；
 - G13 一页记录写入 `docs/gates/TC-G13门禁报告-0.0.49.md`。
 
 ### 7.3 缺陷等级
@@ -583,7 +562,7 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 
 - 不可变 B0 基线 manifest、四 profile B1/B2/B3/Bf 性能/体积 JSON、原始计数日志与产物摘要；
 - fixture manifest、目录组/子用例 id、侧车期望、契约 ID 与 traceability；
-- access fact、帧分析、saved mask、outgoing 和报告 schema 单测；
+- access fact、帧分析、saved mask、outgoing 和报告契约单测；
 - 三后端汇编形态、未对齐、`copy`/`memmove` 和平台执行报告；
 - 独立的浮点 helper/硬件路径汇编、符号与依赖闭包审计；
 - 浮点边界 fuzz、trap span、NaN/underflow/FP 状态证据及观察者说明；
@@ -597,7 +576,8 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 
 | 路线图要求 | 阶段/工作包 | 主要证据 |
 | --- | --- | --- |
-| M0 范围冻结 | M0 | 能力矩阵、B0、schema、fixture |
+| M0a 范围冻结 | M0a | 决策验证、测量协议、报告契约/manifest 草案 |
+| M0b 实施基线 | M0b | 能力矩阵、B0、报告契约、fixture、CTest 骨架 |
 | M1 struct-access | M1 | `backend.opt_facts`、`backend.asm_shape`、`backend.execution` |
 | M2 frame/call | M2 | `backend.frame_analysis`、`backend.frame_abi` |
 | M3 float hardware | M3 | `backend.float_fuzz`、`backend.execution` |
@@ -609,23 +589,29 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 | --- | --- | --- |
 | BE-C-001 | 语言、opcode、80 码、公开 ABI、平台映射不变 | 既有契约、发布审计、S7–S10 |
 | BE-C-010 | 字段宽度、紧凑布局、bool/endian、未对齐 | `backend.opt_facts`、`backend.asm_shape`、`backend.execution` |
+| BE-C-011 | 直接访问资格、写保护与 helper 回退 | `backend.opt_facts`、`TC-BE-0019`、必选 trap 回归 |
 | BE-C-020 | `copy` 值语义与 `memmove` 重叠/检查 | `backend.execution`、checked |
+| BE-C-021 | 拆分访问预检与一次提交 | `TC-BE-0021`、trap 后对象状态 |
 | BE-C-030 | 帧逃逸、registry、checked shadow | `backend.frame_analysis`、`backend.frame_abi` |
 | BE-C-031 | saved mask、base、outgoing、machine leaf | `backend.frame_abi`、C/TC ABI、栈预算 |
+| BE-C-032 | `call_indirect` null/depth trap 优先级 | `TC-BE-0023`、VM/AOT |
+| BE-C-033 | 内联帧表数据契约、容量与 BSS | 静态断言、`toolchain.runtime_layout`、递归 |
 | BE-C-040 | 浮点硬件路径、trap、NaN、underflow | `backend.float_fuzz`、`backend.execution`、独立审计 |
 | BE-C-041 | FP 平台/ABI 状态保存与恢复 | 独立 C harness/调试器/平台探针 |
-| BE-C-050 | 报告 schema、reason code、确定性 | `backend.report`、`determinism.s11` |
+| BE-C-050 | 报告契约、reason code、确定性 | `backend.report`、`determinism.s11` |
+| BE-C-051 | 报告 CLI、stderr 与输出安全 | `backend.report`、filesystem、diag、release |
 | BE-C-060 | 性能与体积 | `backend.perf`、独立 ELF/计数解析 |
 | BE-C-070 | 构建、section、链接、GC 与依赖隔离 | `conformance.s11_artifact`、`determinism.s11`、`toolchain.runtime_layout` |
 
-每条契约的测试映射必须细化到测试 ID；豁免只能在 M0 manifest 中显式登记理由，不得静默缺失。
+每条契约的测试映射必须细化到 `TC-BE-xxxx.yy` 子用例 ID 和 CTest 入口；豁免只能在 M0a
+冻结的 manifest 中显式登记理由，不得静默缺失。
 
 ### 8.3 fixture 追溯
 
-`tests/fixtures/backend_efficiency/manifest.json` 将目录组 case id 和子用例 id 映射到源码、
-侧车、profile/构建模式、契约 ID 和测试 ID；M0 冻结 schema 并登记覆盖入口，M4 审计全部
-子用例在四 profile 上的执行与结构断言。删除或修改 fixture 必须同步 manifest、侧车期望、
-traceability 与本计划附录 A。
+`tests/fixtures/backend_efficiency/manifest.json` 按 §3.3 的字段契约严格解析，将目录组
+case id 和子用例 id 映射到源码、侧车、profile/构建模式、契约 ID 和测试 ID。M0a 冻结具体
+manifest，M0b 登记覆盖入口，M4 审计全部子用例在四 profile 上的执行与结构断言。删除或修改
+fixture 必须同步 manifest、侧车期望、traceability 与本计划附录 A。
 
 ## 9. 配置与环境矩阵
 
@@ -737,10 +723,18 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 | `TC-BE-0009` | `call_recursion_d/` | 深度 `D-1`、`D` 成功；`D+1` 在正确调用点 trap |
 | `TC-BE-0010` | `callee_saved/` | C/TC 双向调用后 callee-saved 保持 |
 | `TC-BE-0011` | `float_normal_f32/` | 适用 profile F32 硬件正常路径；`software_arithmetic_ops=0` |
-| `TC-BE-0012` | `float_normal_f64/` | AArch64/RISC-V32（若纳入）F64 硬件；ARM32 F64 helper；报告分开断言 |
+| `TC-BE-0012` | `float_normal_f64/` | AArch64/RISC-V32 F64 硬件；ARM32 F64 helper；报告分开断言 |
 | `TC-BE-0013` | `float_special/` | NaN/Inf/零/非规格数/overflow/underflow 位模式一致 |
 | `TC-BE-0014` | `float_strict_trap/` | strict trap 优先级、span、FP 状态和 fallback 计数正确 |
 | `TC-BE-0015` | `checked_frame/` | registry 省略/逃逸/shadow/间接访问 checked 语义正确 |
-| `TC-BE-0016` | `debug_frame/` | GDB 断点、单步、源码行、函数名、backtrace |
-| `TC-BE-0017` | `opt_report/` | JSON schema、确定性、reason code 和负向输入 |
+| `TC-BE-0016` | `debug_frame/` | GDB 断点、单步、源码行和函数名 |
+| `TC-BE-0017` | `opt_report/` | 报告契约、确定性、reason code 和负向输入 |
 | `TC-BE-0018` | `perf_workloads/` | 固定 workload、dynamic insns、ELF 文本段/总大小与阶段报告 |
+| `TC-BE-0019` | `param_write_protected/` | 参数地址直接 store 必须 `TC_RE_WRITE_PROTECTED` |
+| `TC-BE-0020` | `checked_direct_access/` | registry 省略下的未初始化读与 shadow 更新 |
+| `TC-BE-0021` | `unaligned_checked_commit/` | ARM32/RISC-V 拆分访问失败时不部分提交 |
+| `TC-BE-0022` | `frame_shadow_omit/` | omitted registry 与 checked shadow 共存 |
+| `TC-BE-0023` | `call_indirect_null_at_depth/` | 深度 D 且 fnptr 为 null 时优先 `TC_RE_NULL_FUNCTION_POINTER` |
+| `TC-BE-0024` | `fp_state_restore/` | FPCR/FPSR/FPSCR/fcsr/FS 保存恢复 |
+| `TC-BE-0025` | `float_nan_cast/` | canonical NaN、sNaN、负零和 cast 溢出 |
+| `TC-BE-0026` | `perf_evidence_negative/` | 基线替换、日志漏计和 ELF 指标篡改必须失败关闭 |

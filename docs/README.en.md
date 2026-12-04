@@ -19,7 +19,7 @@ Chinese: [README.md](README.md).
 | [TC Development Test Plan 0.0.48](TC开发计划-0.0.48.md) | Scope, quality goals, test system, stages and G12 gate for 0.0.48 |
 | [TC Runtime Modularization Design 0.0.48](TC运行时模块化设计-0.0.48.md) | Detailed design: modules, private APIs, build/link, arenas and error model |
 | [TC Backend Efficiency Design 0.0.49](TC后端执行效率设计-0.0.49.md) | Detailed design: access facts, frames/calls, floating point, reports and backend capabilities |
-| [TC Development Test Plan 0.0.49](TC开发计划-0.0.49.md) | M0–M4, performance criteria, test system and G13 gate for 0.0.49 |
+| [TC Development Test Plan 0.0.49](TC开发计划-0.0.49.md) | M0a–M4, performance criteria, test system and G13 gate for 0.0.49 |
 | [M0 baseline record](gates/TC-M0基线记录-0.0.48.md) | Current four-profile B0, fixed-fixture and dual-arena prototype evidence |
 | [M1 link-layout record](gates/TC-M1链接布局记录-0.0.48.md) | Four-profile B1, 4 KiB/GC/root evidence and M1 adversarial coverage |
 | [M2 runtime-module record](gates/TC-M2运行时模块记录-0.0.48.md) | Modules, helpers, sections, function/descriptor GC and M2 adversarial evidence |
@@ -69,7 +69,7 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - The 0.0.49 backend efficiency design and development test plan are freeze candidates;
-  M0 has not started. The sequence is defined in
+  M0a pre-freeze evidence is not complete. The sequence is defined in
   [TC Development Goal Plan](TC开发目标规划-0.0.48-0.0.56.md). Optional
   SSA/regalloc/inlining passes are not implemented.
 - No C host public library, embedding API or ABI is provided; the private entry

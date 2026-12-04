@@ -6,7 +6,7 @@
 
 ## 0. 依据与范围
 
-- 文档状态：冻结候选；经 0.0.49 计划评审后冻结，M0 尚未开始。
+- 文档状态：冻结候选；M0a 前置证据尚未完成，当前不代表实现或门禁通过。
 - 语言语义以 [TC 语言及编译器标准 0.0.46](TC语言及编译器标准-0.0.46.md) 为唯一权威；
   51 个 opcode、80 个诊断码、零 pass 基线、公开 ABI 与平台档案保持冻结。
 - 本文规定 0.0.49 的字段访问、小结构体复制、栈帧/调用和浮点快速路径实现：共享事实、
@@ -25,12 +25,28 @@
 | --- | --- | --- |
 | `CONTRACT` | 语义、ABI、能力矩阵、退出码、报告接口、失败关闭与 G13 等必须满足的契约 | 阻塞对应里程碑或 G13 |
 | `GUIDANCE` | 推荐模块划分、分析算法、lowering 序列、私有布局或工具方案 | 不单独构成失败；替代方案必须证明满足 `CONTRACT` |
-| `OPEN` | 尚待 M0 冻结的范围、数值、schema 或测量方法 | 冻结前不得作为验收依据 |
-| `EVIDENCE` | 测试、fixture、报告、 provenance 与复现要求 | 缺失阻塞对应门禁 |
+| `EVIDENCE` | 测试、fixture、报告、provenance 与复现要求 | 缺失阻塞对应门禁 |
 
 除明确标为 `CONTRACT` 外，本文中的模块名、文件名、算法、私有符号和指令序列均为
-`GUIDANCE`。既有私有 helper C ABI、公开 ABI、退出码、能力矩阵和最终报告 schema 属于
-`CONTRACT`。M0 开放决策见 [TC 开发计划 0.0.49](TC开发计划-0.0.49.md) §1.5。
+`GUIDANCE`。既有私有 helper C ABI、公开 ABI、退出码、能力矩阵和最终报告契约属于
+`CONTRACT`。0.0.49 不在实施阶段保留 `OPEN` 验收项；M0a 只验证已冻结决策，见
+[TC 开发计划 0.0.49](TC开发计划-0.0.49.md) §1.5。
+
+### 0.2 继承的冻结契约
+
+0.0.47/0.0.48 是 0.0.49 的稳定地基，不是可忽略的历史参考。下列契约继续生效：
+
+| 继承契约 | 来源 | 0.0.49 增量边界 |
+| --- | --- | --- |
+| CLI、退出码、输出身份、原子发布 | 0.0.47 工具链/工程模型 | 仅新增 `--opt-report`，既有安全规则不变 |
+| linemap、DWARF、源级断点/单步 | 0.0.47 工具链 | 不改变既有能力，不新增 backtrace/CFI |
+| 私有 helper C ABI | 0.0.48 运行时模块化 | 符号和 C ABI 不变 |
+| section、GC 根、依赖隔离 | 0.0.48 运行时模块化 | 闭包可收缩，根语义和禁止依赖不变 |
+| `D+1` 帧表 | 0.0.48 运行时模块化 | 仅允许 §7.2 的私有布局合并 |
+| 双 arena | 0.0.48 运行时模块化 | 不得回退或改变容量/依赖方向 |
+| 确定性 | 0.0.47/0.0.48 | 新增报告同样必须确定 |
+
+任何与此表冲突的 0.0.49 设计都必须先修订对应基线文档并重新冻结，不得隐性覆盖。
 
 ## 1. 目标与约束
 
@@ -49,9 +65,9 @@
 5. **保守优化**：帧登记、callee-saved、frame/static base、outgoing 区和浮点快速路径必须由
    可证明事实驱动；任何不确定都回退既有保守实现。
 6. **ABI 稳定**：AAPCS64、AAPCS32/ILP32 softfp、RISC-V ILP32 soft-float ABI 不变；
-   ARM32 F32 只使用 caller-saved `s0-s15`/`d0-d7`，AArch64 M3 只使用 `v0-v7`。
-7. **失败关闭**：事实冲突、布局不一致、非法 saved mask、未支持 lowering 或报告 schema
-   错误必须产生稳定的内部诊断，不得静默生成错误代码。
+   ARM32 F32 只使用 caller-saved `s0-s15`/`d0-d7`，AArch64 浮点路径只使用 `v0-v7`。
+7. **失败关闭**：事实冲突、布局不一致、非法 saved mask、未支持 lowering 或报告契约错误
+   必须产生稳定的内部诊断，不得静默生成错误代码。
 8. **确定可测**：相同输入、profile、构建与优化级别必须产生相同汇编、优化报告和测试结论；
    release/checked 分开报告，`--debug` 不改变非 debug 代码字节。
 
@@ -62,12 +78,12 @@
   允许按 §7.2 扩展私有帧表数据契约。
 - 不把 ARM32 `float64` 硬件化；不把 RISC-V32 F/D 自动并入 0.0.50。
 - 不实现 RISC-V 未对齐同步异常处理器；0.0.49 使用静态/运行时对齐检查和字节回退。
-- 不新增目标 helper 符号；允许按 §7.2 新增私有帧表数据契约，具体符号/布局由 M0 冻结，
-  既有 helper C ABI 不变。
-- 不改变 `.debug_*`、linemap、源定位或 GDB 既有能力；非叶函数保留 frame pointer 以维持
-  原生 backtrace，机器叶函数可省略。
+- 不新增目标 helper 符号；允许按 §7.2 新增私有帧表数据契约，符号与布局已冻结，既有 helper
+  C ABI 不变。
+- 不改变 `.debug_*`、linemap、源定位或 GDB 既有能力；0.0.49 不新增原生 backtrace/CFI。
+  非叶函数保持既有 frame pointer 行为，机器叶函数可按 §7.3 省略。
 - 不新增动态内存标准库、GC、协程、线程或并发安全保证。
-- 不实现本版本范围外的进一步优化；本版本只规定 M0–M4。
+- 不实现本版本范围外的进一步优化；本版本只规定 M0a–M4。
 
 ## 3. 版本与兼容性模型
 
@@ -78,7 +94,7 @@
 | 契约版本 | `1` | 不变 |
 | 公开 ABI | 不变 | AAPCS64、AAPCS32/ILP32 softfp、RISC-V ILP32 soft-float |
 | 既有私有 helper C ABI | 不变 | 复用 frame、float、cast、call-depth 符号 |
-| 私有生成代码/运行时数据契约 | M0 冻结 | 具体符号/布局见 §7.2 `GUIDANCE`；必须满足容量、BSS、helper C ABI 与失败关闭 `CONTRACT` |
+| 私有生成代码/运行时数据契约 | 按 §7.2 冻结 | `TcRtFrameTable`/`__tc_frame_table` 布局属于 `CONTRACT`；必须满足容量、BSS、helper C ABI 与失败关闭 |
 | 宿主 CLI 退出码 | 不变 | `OK→0`、`USAGE→2`、IO/UNAVAILABLE/OOM→70、INTERNAL→71 |
 | 目标正常/trap 退出策略 | 不变 | 正常 0、语言 trap 1，以各平台既有观测方式为准 |
 | 新增优化报告 | 私有 CLI/JSON | 仅宿主工具接口，不进入目标运行时 |
@@ -90,26 +106,17 @@
 
 ## 4. 里程碑与实现边界
 
-| 里程碑 | 交付物 | 依赖 | 验收 |
-| --- | --- | --- | --- |
-| M0 | 后端私有能力矩阵、固定 workload、B0、reason code、报告 schema | — | 四 profile B0 可复现；范围、指标和 fixture 冻结 |
-| M1 | 字段宽度选择、未对齐策略、1–16 字节小结构体内联复制 | M0 | 汇编形态、紧凑布局/bool/endian/checked、重叠矩阵与差分通过 |
-| M2 | 保守帧逃逸、内联帧表、saved mask、叶函数、base 省略、outgoing 预算 | M1 | 帧登记、ABI、递归、栈边界、调试与 checked 通过 |
-| M3 | AArch64/ARM32 F32、RISC-V32 F/D（M0 冻结）硬件快速路径、strict fallback、FPU 状态 | M2 | 浮点边界 fuzz、trap/NaN/underflow、ABI 与平台执行通过 |
-| M4 | 四 profile 集成、性能/体积、确定性、对抗与 G13 证据 | M3 | 全部套件通过，无 SKIP；性能门禁和发布审计通过 |
+阶段顺序、交付物和出口准则由 [TC 开发计划 0.0.49](TC开发计划-0.0.49.md) §4–§5 统一维护。
+本设计只规定以下实现边界：
 
-本设计将 RISC-V32 F/D 纳入 0.0.49 候选范围，M0 负责最终冻结。若 M0 证明 §8.3 的 FP 状态
-或软浮点 ABI 契约无法满足，必须修订设计并显式后移该能力，不得默许降级或自动并入 0.0.50。
-ARM32 `float64` 不在 M0 可选项内，始终保持软件实现。
-
-M0 开放决策见 [TC 开发计划 0.0.49](TC开发计划-0.0.49.md) §1.5。冻结前，标为 `OPEN` 的
-范围、数值、schema 和测量方法不得作为 M1–M4 验收依据；`GUIDANCE` 不限制满足
-`CONTRACT` 的替代实现。
-
-M0 只冻结事实和基线；可新增不参与 lowering 的接口和测试骨架，但不得改变既有产品 lowering
-行为或生成指令。M1–M3 每阶段必须先保存阶段报告；任一阶段出现语义、ABI、checked、确定性或
-调试回归，必须停止并回退该阶段的快速路径，不得进入下一阶段。M4 的对抗变异只能在 `.tmp/`
-私有副本中进行。
+- RISC-V32 F/D 已纳入冻结范围，能力矩阵见 §5.2、§8.1；M0a 必须验证 §8.3 的 FP 状态与
+  ILP32 soft-float ABI。验证失败时停止并修订设计，不得默许降级或自动后移。
+- ARM32 `float64` 始终保持软件实现，不在可选项内。
+- M0a 不得修改产品源码、目标运行时或既有 lowering；M0b 可新增不参与 lowering 的接口和
+  测试骨架，但不得改变既有产品 lowering 行为或生成指令。
+- M1–M3 每阶段先保存阶段报告；出现语义、ABI、checked、确定性或调试回归时停止并回退该
+  阶段快速路径。M4 对抗变异只能在 `.tmp/` 私有副本中进行。
+- 冻结决策见开发计划 §1.5；M0a 只验证已冻结决策，不改变范围、阈值、报告契约或测量方法。
 
 ## 5. 模块与依赖契约
 
@@ -121,11 +128,11 @@ M0 只冻结事实和基线；可新增不参与 lowering 的接口和测试骨�
 | 模块 | 职责 | 主要依赖 | 禁止依赖/说明 |
 | --- | --- | --- | --- |
 | `backend/common/target_caps` | 逐 profile 的后端能力事实：F32/F64 原生路径、未对齐策略、可用 FP 寄存器 | `runtime/profile.h`、目标描述 | 不修改冻结的 `TcPlatformProfile`；不生成指令 |
-| `backend/common/opt_facts` | 类型宽度、字段 offset、紧凑布局、bool、端序、地址来源等规范事实 | IR、profile、target_caps | 不依赖具体后端；不缓存 profile 布局 |
+| `backend/common/opt_facts` | 类型宽度、字段 offset、紧凑布局、bool、端序、地址来源、写保护、边界与 defined-byte 事实 | IR、profile、target_caps | 不依赖具体后端；不缓存 profile 布局 |
 | `backend/common/frame_analysis` | 帧对象逃逸、registry 需求、frame pointer 候选、checked shadow 需求 | IR、object、address、profile | 不计算 saved mask/outgoing，不依赖具体后端 ABI |
 | `backend/<target>/frame_plan` | saved mask、machine leaf、base 使用、outgoing 最大调用计划 | frame_analysis、本后端 ABI planner、target_caps | 三后端独立；不得复制共享布局/逃逸事实 |
 | `backend/<target>/emit*` | 字段/复制、帧/调用、F32/F64 lowering | opt_facts、frame_analysis、frame_plan、runtime ABI | 不改变共享事实；未证明场景回退 |
-| `backend/common/opt_report` | 结构化 JSON、稳定 reason code、schema 校验 | 中性报告 DTO、CLI diagnostic | 不进入目标运行时，不改变语言诊断 |
+| `backend/common/opt_report` | 结构化 JSON、稳定 reason code、报告契约校验 | 中性报告 DTO、CLI diagnostic | 不进入目标运行时，不改变语言诊断 |
 | `backend tests` | 事实单测、汇编形态、差分、性能与对抗 | 上述模块、既有 conformance | 不复制第二套语义实现 |
 
 `target_caps`、`opt_facts`、`frame_analysis` 和报告代码作为宿主编译器后端对象构建，加入
@@ -139,10 +146,10 @@ M0 只冻结事实和基线；可新增不参与 lowering 的接口和测试骨�
 | `aarch64-linux-user` | 64 | AArch64 原生 | AArch64 原生 | 已知 TC 内存硬件未对齐访问；外部/不确定地址回退 | AAPCS64 |
 | `aarch64-baremetal` | 64 | AArch64 原生 | AArch64 原生 | 同 Linux user；验证 `SCTLR_EL1.A=0` | AAPCS64 |
 | `arm32-baremetal` | 32 | VFP `s0-s15` | 软件 helper | 1/2/4 字节原生未对齐；8 字节按端序拆分 | AAPCS32/ILP32 softfp |
-| `riscv32-baremetal` | 32 | M0 冻结；纳入后 F 扩展 | M0 冻结；纳入后 D 扩展 | 对齐快路径；不对齐字节回退；不使用同步异常捕获 | RISC-V ILP32 soft-float |
+| `riscv32-baremetal` | 32 | F 扩展原生 | D 扩展原生 | 对齐快路径；不对齐字节回退；不使用同步异常捕获 | RISC-V ILP32 soft-float |
 
 能力模型是后端私有表，不向 `TcPlatformProfile` 新增字段，也不使用单一 FPU 枚举覆盖
-ARM32 F64 的软件例外。未来 soft 能力目标必须按操作/精度显式扩展该表，并在各自版本 M0 冻结。
+ARM32 F64 的软件例外。未来 soft 能力目标必须按操作/精度显式扩展该表，并在各自版本 M0a 冻结。
 
 ### 5.3 依赖与 lowering 规则
 
@@ -176,6 +183,14 @@ ARM32 F64 的软件例外。未来 soft 能力目标必须按操作/精度显式
 | `volatile` | 保留 volatile 访问顺序和设备策略 |
 | `checked` | 是否需要保持 defined-byte shadow 与 `define_range` |
 | `address_source` | 地址来源类别，决定能否省略运行时对象查询 |
+| `writable` | 目标对象/子对象是否可写；参数及其字段为只读 |
+| `bounds_proven` | 整个访问是否已证明位于同一 live 对象/子对象内 |
+| `defined_range_proven` | checked load 是否已证明全部字节已定义 |
+| `inline_shadow_check_available` | 是否能在直接路径中内联 defined-byte 检查与更新 |
+| `region_permission` | `NORMAL_MEMORY`、只读、代码区、设备区或未知 |
+| `native_volatile_supported` | 当前目标是否允许原生 volatile 访问并保持顺序 |
+| `commit_mode` | 单指令原生提交，或先检查/暂存再一次提交 |
+| `object_identity` | 支持恒等 `copy`、同对象派生与字段边界证明 |
 
 地址来源建议使用 `DIRECT_FRAME`、`DIRECT_STATIC`、`DIRECT_FIELD`、`DERIVED_IN_OBJECT` 和
 `UNKNOWN` 等类别。直接对象/字段路径可证明；`copy`、`bitcast ptr↔ptr`、`ptradd`/`ptrsub` 只有在
@@ -188,16 +203,29 @@ ARM32 F64 的软件例外。未来 soft 能力目标必须按操作/精度显式
 
 ### 6.2 字段 load/store
 
+直接原生访问必须同时满足以下 `CONTRACT`：
+
+```text
+address_source ∈ {DIRECT_FRAME, DIRECT_STATIC, DIRECT_FIELD, DERIVED_IN_OBJECT}
+&& bounds_proven
+&& (load || writable)
+&& region_permission == NORMAL_MEMORY
+&& (!checked || defined_range_proven || inline_shadow_check_available)
+&& (!volatile || native_volatile_supported)
+```
+
+不满足任一项即回退既有 `tc_rt_load`/`tc_rt_store`。只读参数及其字段的 `writable=false`，
+直接 store 必须保留 `TC_RE_WRITE_PROTECTED`，不得因 `DIRECT_FRAME` 绕过。
+
 - 1 字节字段使用字节 load/store；2/4/8 字节字段在目标能力允许时使用对应宽度。
-- AArch64 对 `DIRECT_FRAME`、`DIRECT_STATIC`、`DIRECT_FIELD` 和已证明的
-  `DERIVED_IN_OBJECT` 使用原生 1/2/4/8 字节访问；8 字节访问不得拆成字节。
-- ARM32 对 1/2/4 字节使用原生未对齐访问；8 字节按小端拆为两个 4 字节访问。该拆分不承诺
-  标准未要求的原子性，但必须保持单条 TC 指令的检查、trap 和提交语义。
-- RISC-V32 对地址对齐可证明的访问直接使用对应宽度；已知 TC 内存但对齐未知时，推荐先发射
-  运行时对齐检查，对齐走原生宽度，不对齐走字节序列。替代方案必须保持同等保守性；字节回退
-  自身不得再次触发未对齐异常。
-- 外部指针、设备区域、volatile 不确定访问和 `UNKNOWN` 来源继续调用既有 `tc_rt_load`/
-  `tc_rt_store`，不得绕过空指针、只读区、代码区、设备策略或 checked 对象查询。
+- AArch64 对满足上述条件的访问使用原生 1/2/4/8 字节访问；8 字节访问不得拆成字节。
+- ARM32 对 1/2/4 字节使用原生未对齐访问；8 字节按小端拆为两个 4 字节访问。拆分前必须完成
+  整个范围的权限与 defined-byte 检查，读取先进入 scratch，全部成功后一次提交。
+- RISC-V32 对地址对齐可证明的访问直接使用对应宽度；已知 TC 内存但对齐未知时，先发射对齐
+  检查，对齐走原生宽度，不对齐走字节序列。字节回退自身不得再次触发未对齐异常，并遵守相同
+  的整范围预检与一次提交规则。
+- 外部指针、设备区域、volatile 不确定访问和 `UNKNOWN` 来源继续调用既有 helper，不得绕过
+  空指针、只读区、代码区、设备策略或 checked 对象查询。
 - bool 读取必须把任意非零字节归一化为 `true`，写入必须归一化为 `0x00/0x01`；结构体整块
   `copy`/`memmove` 仍按字节复制，可保留非规范 bool 字节。
 
@@ -207,7 +235,7 @@ ARM32 F64 的软件例外。未来 soft 能力目标必须按操作/精度显式
 - 内联序列必须覆盖 1–16 的所有尺寸和 padding。源/目的地址相同按恒等处理；不同存储对象或
   不同字段按值复制语义处理。文档不要求为安全 TC 中不可表达的部分重叠形态增加专门机制。
 - `copy` 的 checked 路径必须在写入后保持既有 `define_range`，不得把 padding 或 bool 的
-  已定义状态改成另一套规则。
+  已定义状态改成另一套规则；内联序列必须先完成源范围检查，再按值提交，失败时不得部分写入。
 - `memmove T, dst, src, n` 是 unsafe、带指针状态检查和重叠语义的显式操作。0.0.49 继续调用
   `tc_rt_memmove`；不为它新增内联路径，避免把 `copy` 的编译期尺寸优化误用到运行时 `n`。
 - `copy` 矩阵覆盖恒等、不同对象/字段、padding、bool 和 checked shadow；前向、后向、相同、
@@ -224,7 +252,7 @@ ARM32 F64 的软件例外。未来 soft 能力目标必须按操作/精度显式
 | --- | --- |
 | `registry_required` | 帧对象地址可能返回、存储、传给调用、交给运行时 helper、用于间接访问或边界不确定 |
 | `checked_shadow_required` | checked 构建中存在需要 defined-byte 跟踪的语言帧对象 |
-| `frame_pointer_candidate` | 是否存在可能破坏原生 backtrace 的调用/helper/trap 路径；最终值由后端 `frame_plan` 判定 |
+| `frame_pointer_candidate` | 是否存在调用/helper/trap 路径或既有调试约束要求保留 frame pointer；最终值由后端 `frame_plan` 判定 |
 | `static_base_required` | 函数存在静态对象访问 |
 
 帧对象地址仅在编译器证明不会离开直接访问范围时才可省略 registry。指针的 `copy`、比较和
@@ -234,12 +262,20 @@ ARM32 F64 的软件例外。未来 soft 能力目标必须按操作/精度显式
 `registry_required` 与后端最终的 `frame_pointer_required` 独立：可省略 registry 的函数仍可能
 因非叶调用保留 frame pointer；可省略 frame pointer 的机器叶函数仍可能因逃逸登记 registry。
 
+checked shadow 与 registry 省略的关系是 `CONTRACT`：
+
+- registry 省略不代表 shadow 省略；
+- 若函数没有任何帧地址交给运行时、外部调用、返回值或未知存储，checked shadow 由生成代码
+  按帧内固定偏移维护：load 前检查，store/`copy`/`make` 后标记；
+- 一旦帧地址可能交给 `tc_rt_*`、调用参数、返回值或未知存储，registry 必须保留，shadow 指针
+  按帧表契约登记并在 enter 时清零；
+- 无法证明 shadow 维护正确时必须保守回退 helper，不得静默省略。
+
 ### 7.2 内联帧表私有数据契约
 
-0.0.49 必须为内联 registry 定义单一私有帧表数据契约。下列布局是推荐 `GUIDANCE`；M0 可以
-冻结替代布局，但必须满足容量、BSS 预算、既有 helper C ABI、checked shadow 和失败关闭
-`CONTRACT`。若采用下列方案，0.0.48 的 `tc_frames` 与 `tc_frame_count` 合并为私有
-`TcRtFrameTable`，由单一私有头文件定义，并继续使用既有 `.bss.tc_frames`。
+0.0.49 为内联 registry 冻结单一私有帧表数据契约。0.0.48 的 `tc_frames` 与
+`tc_frame_count` 合并为私有 `TcRtFrameTable`，由单一私有头文件定义，并使用既有
+`.bss.tc_frames`。下列布局、符号和字段顺序属于 `CONTRACT`，不再保留替代布局。
 
 ```c
 typedef struct {
@@ -251,8 +287,10 @@ extern TcRtFrameTable __tc_frame_table;
 ```
 
 `TcRtFrame` 的字段、顺序和目标宽度保持 0.0.48 契约；`TC_RT_MAX_FRAMES = D + 1`，四 profile
-分别为 513、257、33、65。合并后的总 BSS 不得增加；M0 以静态断言和四 profile ELF/BSS 解析
-核对填充与容量，不要求结构体 `sizeof` 与旧分离布局逐字节相同。
+分别为 513、257、33、65。`__tc_frame_table` 的对齐为该 profile 的
+`_Alignof(TcRtFrameTable)`，且必须同时满足 `TcRtFrame` 与 `uintptr_t` 的要求；合并后的总 BSS
+不得增加。M0b 以静态断言和四 profile ELF/BSS 解析核对填充与容量，不要求结构体 `sizeof` 与
+旧分离布局逐字节相同。
 
 推荐 `GUIDANCE` 序列：
 
@@ -264,8 +302,9 @@ extern TcRtFrameTable __tc_frame_table;
 
 `CONTRACT` 要求：正常登记/注销路径不调用 helper；容量溢出保持既有 stack-overflow 行为；
 checked shadow 正确清除；`__tc_call_depth` 仍在所有 TC `call`/`call_indirect` 点独立检查和
-更新，不得用帧表 count 替代。`FRAME_HELPER_REGISTRY` 仅用于后端未实现内联或能力不足的
-显式回退；M2 验收路径不得用 helper registry 替代已冻结的内联快路径。
+更新，不得用帧表 count 替代。`call_indirect` 必须先检查 fnptr 非空，再检查/更新调用深度；
+深度 D 且 fnptr 为 null 时优先 `TC_RE_NULL_FUNCTION_POINTER`。`FRAME_HELPER_REGISTRY` 仅用于
+后端未实现内联或能力不足的显式回退；M2 验收路径不得用 helper registry 替代已冻结的内联快路径。
 
 ### 7.3 后端帧规划
 
@@ -277,13 +316,24 @@ checked shadow 正确清除；`__tc_call_depth` 仍在所有 TC `call`/`call_ind
    和 trap 路径。只有 machine leaf 可省略 `lr/ra` 保存。
 3. `frame_base`/`static_base`：无帧对象时可用 `sp` 相对寻址；无静态对象时不加载 static base。
 4. `frame_pointer_required`：最终 machine code 为非叶或无法证明可省略时保留 frame pointer；
-   只有 machine leaf 可省略，且不得改变 `--debug` 与非 debug 代码字节关系。
+   只有 machine leaf 可省略，且不得改变 `--debug` 与非 debug 代码字节关系。0.0.49 不据此
+   新增原生 backtrace/CFI 能力。
 5. `outgoing_bytes`：函数内所有 TC 调用、helper 调用、sret、by-reference 副本、栈参数和对齐
    填充的最大值，在入口一次预留。
 
-AArch64 M3 只使用 `v0-v7`，避免 `v8-v15` callee-saved；ARM32 只使用 `s0-s15`/`d0-d7`，
-避免 `d8-d15`；RISC-V32（若纳入）只使用标量 F/D 寄存器，整数 saved mask 按实际使用覆盖
-`s0-s11`。
+helper outgoing 预留预算按目标 C ABI 冻结为下表；这些是覆盖现有 helper 签名的保守上界，
+不是逐调用点的精确栈参数大小。`outgoing_bytes` 必须取 TC 调用计划与 helper 预算的较大值。
+M0b 以静态断言和四 profile 栈预算测试核对这些预算覆盖全部 helper 调用。
+
+| helper 类别 | AArch64 | ARM32 | RISC-V32 |
+| --- | ---: | ---: | ---: |
+| load/store/memmove | 0 | 32 | 16 |
+| scalar/float helper | 0 | 32 | 16 |
+| trap | 0 | 16 | 16 |
+| frame helper fallback | 0 | 16 | 16 |
+
+AArch64 只使用 `v0-v7`，避免 `v8-v15` callee-saved；ARM32 只使用 `s0-s15`/`d0-d7`，
+避免 `d8-d15`；RISC-V32 只使用标量 F/D 寄存器，整数 saved mask 按实际使用覆盖 `s0-s11`。
 
 报告中的 `saved_mask` 使用寄存器编号作为位号，未明确列出的位必须为 0：
 
@@ -299,20 +349,20 @@ AArch64 M3 只使用 `v0-v7`，避免 `v8-v15` callee-saved；ARM32 只使用 `s
 
 ### 8.1 操作范围
 
-| 操作 | AArch64 | ARM32 | RISC-V32（若 M0 纳入） |
-| --- | --- | --- | --- |
-| F32/F64 `add/sub/mul/div` | 原生 | F32 原生；F64 helper | 原生 |
-| 比较 | 原生 | F32 原生；F64 helper | 原生 |
-| `abs/neg` | 符号位整数操作 | 符号位整数操作 | 符号位整数操作 |
-| `mod` | 既有 helper | 既有 helper | 既有 helper |
-| float↔float cast | 原生 + NaN/溢出检查 | F32 相关原生；F64 helper | 原生 + NaN/溢出检查 |
-| float↔整数 cast | OD-03 `OPEN`；冻结前 helper | OD-03 `OPEN`；冻结前 helper | OD-03 `OPEN`；冻结前 helper |
+| 操作 | AArch64 F32/F64 | ARM32 F32 | ARM32 F64 | RISC-V32 F32/F64 |
+| --- | --- | --- | --- | --- |
+| `add/sub/mul/div` | 必须原生 | 必须原生 | helper | 必须原生 |
+| 比较 | 必须原生 | 必须原生 | helper | 必须原生 |
+| `abs/neg` | 符号位整数操作 | 符号位整数操作 | 符号位整数操作 | 符号位整数操作 |
+| `mod` | 既有 helper | 既有 helper | 既有 helper | 既有 helper |
+| float↔float cast | 原生 + NaN/溢出检查 | 同型 F32 恒等；涉及 F64 均 helper | helper | 原生 + NaN/溢出检查 |
+| float↔整数 cast | helper | helper | helper | helper |
+| 未证明场景 | helper | helper | helper | helper |
 
-`mod` 的精确有理商语义在 0.0.49 不原生化，也不计入 `software_arithmetic_ops`；它单独计入
-`helper_fallbacks` 并使用 `FP_MOD_HELPER`。`software_arithmetic_ops` 只统计“已冻结为硬件
-正常路径、却降级到软件 helper”的操作数。OD-03 必须在 M0 按 opcode×类型×profile 冻结
-“必须原生/允许 helper/本版不优化”矩阵；上表只给出能力方向，不是完整验收清单。未列入
-“必须原生”的操作使用 helper，且不进入硬件性能 workload。
+上表是 0.0.49 的 required-native 矩阵。`software_arithmetic_ops` 只统计“必须原生、却降级到
+软件 helper”的操作数；helper cast 和未证明场景不计入该集合，也不进入硬件性能 workload。
+`mod` 的精确有理商语义在 0.0.49 不原生化，单独计入 `helper_fallbacks` 并使用
+`FP_MOD_HELPER`。任何扩大原生集合的变更都必须先修订本设计并重新冻结。
 
 ### 8.2 strict、IEEE 与 trap fallback
 
@@ -324,15 +374,18 @@ AArch64 M3 只使用 `v0-v7`，避免 `v8-v15` callee-saved；ARM32 只使用 `s
 禁止 FTZ/DAZ、禁用同步异常陷阱，并在正常出口恢复；函数体内每条硬件浮点指令：
 
 1. 清除本次探测相关的累计标志，保留原始操作数位模式。
-2. 执行原生操作；`.ieee` 下规范化 NaN 结果，strict 下检查异常标志。
-3. 若无异常标志，硬件结果权威。若存在或无法排除 invalid/div-zero/overflow/underflow，
-   调用既有 helper 作为 trap oracle；helper trap 时保持原 span，helper 返回时保留已证明有效
-   的硬件结果。
-4. helper 返回后、下一条浮点指令前重新建立本版本要求的 FP 控制状态。trap 路径不恢复，
+2. 执行原生操作；strict 下检查异常标志，`.ieee` 下检查标志并规范化 NaN 结果。
+3. 若无异常标志且结果已满足 canonical NaN 规则，硬件结果权威。
+4. 若存在或无法排除 invalid/div-zero/overflow/underflow，调用既有 helper 作为 trap oracle；
+   helper trap 时保持原 span，helper 返回时以 helper 结果为权威，除非证明其与硬件结果位模式
+   完全相同。
+5. helper 返回后、下一条浮点指令前重新建立本版本要求的 FP 控制状态。trap 路径不恢复，
    直接按既有目标 trap 出口终止。
 
-替代实现可以使用不同的状态保存或 oracle 机制，但必须满足上述 `CONTRACT`，且不得改变
-正常路径的硬件算术性质。
+`.ieee` 的 NaN 结果必须替换为该精度的 canonical quiet NaN，不得保留硬件传播的 payload；
+sNaN 输入不得绕过 invalid 判定。float↔float cast 的 NaN 规范化与有限值→inf 溢出检查遵循同一
+规则。替代实现可以使用不同的状态保存或 oracle 机制，但必须满足上述 `CONTRACT`，且不得
+改变正常路径的硬件算术性质。
 
 underflow 必须在结果为 tiny 且 inexact，或硬件 underflow 标志出现时进入 oracle；精确非规格数
 不得 trap。异常优先级始终为 `INVALID → DIV_ZERO → OVERFLOW → UNDERFLOW`。canonical NaN、
@@ -340,20 +393,22 @@ underflow 必须在结果为 tiny 且 inexact，或硬件 underflow 标志出现
 
 ### 8.3 各 ISA 的 FP 状态契约
 
-- **AArch64**：保存/恢复 FPCR 与 FPSR 的相关控制位和累计标志；只使用 `v0-v7`；禁止
-  `fmadd/fmsub` 等融合指令。`abs/neg` 使用整数符号位操作，避免静默 quiet sNaN。
-- **ARM32**：保存/恢复 FPSCR 的相关控制位和标志；F32 只使用 `s0-s15`/`d0-d7`；F64 继续
-  调用软件 helper，生成代码不得出现 D 寄存器 binary64 算术。
-- **RISC-V32（若 M0 纳入）**：启动已验证 `mstatus.FS`；函数入口保存 `fcsr` 和 FS 状态，设置
-  `frm=RNE`，正常出口恢复；float→int cast 临时使用 RTZ 后恢复；只使用标量 F/D，禁止 FMA、
-  FTZ、DAZ。
+- **AArch64**：函数入口保存整个 FPCR 与 FPSR，设置 roundTiesToEven、`FZ=0`、异常陷阱使能为
+  0，每次探测前清除异常标志，正常出口恢复整个寄存器；只使用 `v0-v7`，禁止 `fmadd/fmsub`
+  等融合指令。`abs/neg` 使用整数符号位操作，避免静默 quiet sNaN。
+- **ARM32**：函数入口保存整个 FPSCR，设置 roundTiesToEven、`FZ=0`、异常陷阱使能为 0，每次
+  探测前清除异常标志，正常出口恢复；F32 只使用 `s0-s15`/`d0-d7`；F64 继续调用软件 helper，
+  生成代码不得出现 D 寄存器 binary64 算术。
+- **RISC-V32**：启动已验证 `mstatus.FS`；函数入口保存整个 `fcsr` 与 `mstatus.FS`，设置
+  `frm=RNE`，每次探测前清除 `fflags`，正常出口恢复；只使用标量 F/D，禁止 FMA、FTZ、DAZ。
+  本版 float↔整数 cast 保持 helper，不引入原生 RTZ 状态切换。
 
 ### 8.4 测试观察边界
 
 - TC 语言可见 oracle 限于 stdout、trap 码/span 以及经 `bitcast` 读出的结果位模式；FP 标志
   不是 TC 语言可观察状态。
 - FPCR/FPSR/FPSCR/fcsr/`mstatus.FS` 属于平台或 C ABI 状态契约，必须由独立 C harness、
-  调试器或平台探针观察；M0 冻结观察者、保存/恢复范围和期望值。
+  调试器或平台探针观察；M0a 冻结观察者、保存/恢复范围和期望值。
 - `native_float_ops`、`software_arithmetic_ops`、`trap_fallbacks` 等报告计数用于解释 lowering，
   不得单独作为通过 oracle。G13-C 必须同时使用独立汇编、符号和依赖闭包审计。
 - 验收要求“未证明场景正确回退”和“正常路径不降级为软件算术”，不要求特定 helper 调用次数。
@@ -364,18 +419,23 @@ underflow 必须在结果为 tiny 且 inexact，或硬件 underflow 标志出现
 
 `tc-aot` 新增私有开关 `--opt-report[=<path>]`，只输出 `tc-opt-report-v1` JSON：
 
-- 未给路径时写 stderr，不占用程序 stdout；给路径时复用既有输出预留、身份检查、同目录私有
-  staging、flush/sync 和原子替换流程。
+- 未给路径时只允许用于 `--emit=asm`，写 stderr 且不占用程序 stdout；`obj/elf/flat` 必须显式
+  路径，避免 clang/lld warning 污染单一 JSON stderr。
+- 给路径时复用既有输出预留、身份检查、同目录私有 staging、flush/sync 和原子替换流程。
 - 报告路径与源文件、import、manifest、显式产物或 stdio 身份冲突时按既有 USAGE/IO 规则处理。
-- 编译失败、外部工具失败或 schema 内部错误不得发布部分 JSON；报告文件 I/O 失败映射 70。
+- 编译失败、外部工具失败或报告契约内部错误不得发布部分 JSON；报告文件 I/O 失败映射 70。
 - `--syntax-only`、`--sem-only`、`--static-only` 拒绝该开关；`--debug` 只改变报告元数据，不改
   变非 debug 代码字节。
 - 该开关可与 `--emit=asm|obj|elf|flat`、`--debug`、`--checked` 和 O0/O2 组合；报告不得改变
   目标产物或既有 stdout/stderr 观察语义。
-- 未给路径时，stderr 只输出一个完整 JSON 文档，且作为成功编译的最后宿主输出；不得与诊断、
-  IR、trace 或统计交错。显式路径输出独立于 stderr，仍须满足原子发布和身份检查。
+- 未给路径的报告与 `--dump-ir`、`--dump-linemap`、`--stats`、`--trace` 组合时拒绝；显式路径
+  仍须通过联合输出身份预检。
+- 未给路径时，stderr 只输出一个完整 JSON 文档，且作为成功编译的最后宿主输出。显式路径输出
+  独立于 stderr，仍须满足原子发布和身份检查。
+- 报告是观察输出：正式产物成功提交后，报告可独立提交；报告失败映射 70，但不撤销已提交的
+  正式产物。所有输出必须在任何发布前完成联合别名预检。
 
-### 9.2 schema 与计数语义
+### 9.2 报告结构与计数语义
 
 报告字段固定排序，函数按最终 IR 的稳定单元顺序排列，唯一性以 `symbol` 为准。所有计数均为
 **静态 lowering 计数**，不是目标运行时动态执行次数。
@@ -390,12 +450,12 @@ underflow 必须在结果为 tiny 且 inexact，或硬件 underflow 标志出现
 | `functions[].frame_registry` | `omitted`、`inline` 或 `helper` |
 | `functions[].frame_pointer` | 是否保留 frame pointer |
 | `functions[].leaf` | machine leaf |
-| `functions[].saved_mask` | 目标特定十六进制掩码，位映射见 §7.3 |
+| `functions[].saved_mask` | 固定小写 `0x` 十六进制掩码，不补零；位映射见 §7.3 |
 | `functions[].outgoing_bytes` | 入口预留的最大 outgoing 区 |
 | `functions[].native_float_ops` | F32/F64 硬件正常路径操作数 |
 | `functions[].software_arithmetic_ops` | 已冻结为硬件正常路径的操作降级为软件 helper 的次数 |
 | `functions[].trap_fallbacks` | strict/边界 oracle fallback 调用点次数 |
-| `functions[].helper_fallbacks` | 其他 helper 回退次数，含 `mod` |
+| `functions[].helper_fallbacks` | 快速路径候选回退与 `mod` 的静态调用点数；不含普通 I/O、call-depth、trap 等固定 helper |
 | `functions[].reasons` | 稳定枚举，按数值序排列 |
 
 所有顶层字段和 `functions[]` 字段均为必填，`functions` 为数组。类型约束为：
@@ -403,43 +463,52 @@ underflow 必须在结果为 tiny 且 inexact，或硬件 underflow 标志出现
 `source_name`、`saved_mask` 为字符串；`contract_version` 为无符号整数；
 checked/debug/frame_pointer/leaf 为布尔值；frame_registry 为枚举；outgoing_bytes 和各类计数
 为无符号 64 位整数；reasons 为字符串数组。source_name 的顶层固定标记为 `<program>`，函数
-唯一性以 symbol 为准。M0 必须冻结机器可读 JSON Schema、枚举数值和兼容策略；未冻结前报告
-接口不属于可发布 `CONTRACT`。
+唯一性以 symbol 为准。
 
-未知字段、缺失必填字段、重复函数、非法枚举、错误排序、saved mask 越界或计数不一致均为
-`TC_BE_OPT_REPORT_INVALID`，失败关闭。
+本节字段表、类型约束和计数 invariants 是报告契约；reason code 数值表见 §9.3。
+计数 invariants：
+
+- `software_arithmetic_ops` 只统计 §8.1 的 required-native 集合；
+- `trap_fallbacks` 是静态 oracle 调用点数，不是动态执行次数；
+- `helper_fallbacks` 只统计快速路径候选回退和 `mod`；
+- reasons 唯一且按数值递增；
+- saved mask 只允许 §7.3 列出的位。
+
+未知字段、缺失必填字段、重复函数、非法枚举、错误排序、saved mask 越界或计数 invariants
+违反均为 `TC_BE_OPT_REPORT_INVALID`，失败关闭。
 
 ### 9.3 reason code
 
 reason code 分为优化决策、保守回退和内部错误三类，均不进入 80 个语言诊断码。
 
-| 类别 | reason code | 含义 |
-| --- | --- | --- |
-| 决策 | `FIELD_MIN_WIDTH` | 按冻结布局选择最小合法宽度 |
-| 决策 | `FIELD_COMPACT` | 按紧凑布局访问，不提升自然对齐 |
-| 决策 | `FIELD_UNALIGNED_NATIVE` | 目标允许的未对齐原生访问 |
-| 决策 | `FIELD_UNALIGNED_BYTES` | 不对齐字节回退 |
-| 决策 | `COPY_INLINE_1_16` | 1–16 字节值语义内联复制 |
-| 决策 | `FRAME_NO_ESCAPE` | 证明无逃逸，省略 registry |
-| 决策 | `FRAME_INLINE_REGISTRY` | 必须登记，内联帧表 push/pop |
-| 决策 | `FRAME_HELPER_REGISTRY` | 保留既有 helper 登记 |
-| 决策 | `FRAME_POINTER_KEPT` | 非叶或无法证明时保留 frame pointer |
-| 决策 | `LEAF_NO_LR_SAVE` | machine leaf 不保存链接寄存器 |
-| 决策 | `SAVED_MASK_MINIMAL` | 按实际使用计算最小 saved mask |
-| 决策 | `STATIC_BASE_OMITTED` | 无 static slot，省略 static base |
-| 决策 | `OUTGOING_BUDGET` | 按最大调用计划预留 outgoing |
-| 决策 | `FP_HARDWARE_F32`、`FP_HARDWARE_F64` | 对应精度硬件正常路径 |
-| 决策 | `FP_STRICT_TRAP_ORACLE` | 保留操作数后调用 helper 判定 trap |
-| 决策 | `FP_MOD_HELPER` | `mod` 使用既有 helper |
-| 回退 | `TC_BE_OPT_FRAME_UNSAFE` | 帧分析无法证明安全，保守登记 |
-| 回退 | `TC_BE_OPT_FP_UNSUPPORTED` | 当前能力无法证明硬件路径 |
-| 回退 | `TC_BE_OPT_LOWERING_UNSUPPORTED` | 快速路径未实现，回退既有 lowering |
-| 内部 | `TC_BE_OPT_FACT_MISMATCH` | 共享布局/宽度事实冲突 |
-| 内部 | `TC_BE_OPT_LAYOUT_MISMATCH` | 后端解释与 `TcStructDef` 不一致 |
-| 内部 | `TC_BE_OPT_REPORT_INVALID` | 报告字段、排序或 schema 非法 |
+| ID | 类别 | reason code | 含义 |
+| ---: | --- | --- | --- |
+| 1 | 决策 | `FIELD_MIN_WIDTH` | 按冻结布局选择最小合法宽度 |
+| 2 | 决策 | `FIELD_COMPACT` | 按紧凑布局访问，不提升自然对齐 |
+| 3 | 决策 | `FIELD_UNALIGNED_NATIVE` | 目标允许的未对齐原生访问 |
+| 4 | 决策 | `FIELD_UNALIGNED_BYTES` | 不对齐字节回退 |
+| 5 | 决策 | `COPY_INLINE_1_16` | 1–16 字节值语义内联复制 |
+| 6 | 决策 | `FRAME_NO_ESCAPE` | 证明无逃逸，省略 registry |
+| 7 | 决策 | `FRAME_INLINE_REGISTRY` | 必须登记，内联帧表 push/pop |
+| 8 | 决策 | `FRAME_HELPER_REGISTRY` | 保留既有 helper 登记 |
+| 9 | 决策 | `FRAME_POINTER_KEPT` | 非叶或无法证明时保留 frame pointer |
+| 10 | 决策 | `LEAF_NO_LR_SAVE` | machine leaf 不保存链接寄存器 |
+| 11 | 决策 | `SAVED_MASK_MINIMAL` | 按实际使用计算最小 saved mask |
+| 12 | 决策 | `STATIC_BASE_OMITTED` | 无 static slot，省略 static base |
+| 13 | 决策 | `OUTGOING_BUDGET` | 按最大调用计划预留 outgoing |
+| 14 | 决策 | `FP_HARDWARE_F32` | F32 硬件正常路径 |
+| 15 | 决策 | `FP_HARDWARE_F64` | F64 硬件正常路径 |
+| 16 | 决策 | `FP_STRICT_TRAP_ORACLE` | 保留操作数后调用 helper 判定 trap |
+| 17 | 决策 | `FP_MOD_HELPER` | `mod` 使用既有 helper |
+| 101 | 回退 | `TC_BE_OPT_FRAME_UNSAFE` | 帧分析无法证明安全，保守登记 |
+| 102 | 回退 | `TC_BE_OPT_FP_UNSUPPORTED` | 当前能力无法证明硬件路径 |
+| 103 | 回退 | `TC_BE_OPT_LOWERING_UNSUPPORTED` | 快速路径未实现，回退既有 lowering |
+| 201 | 内部 | `TC_BE_OPT_FACT_MISMATCH` | 共享布局/宽度事实冲突 |
+| 202 | 内部 | `TC_BE_OPT_LAYOUT_MISMATCH` | 后端解释与 `TcStructDef` 不一致 |
+| 203 | 内部 | `TC_BE_OPT_REPORT_INVALID` | 报告字段、排序或结构非法 |
 
-reason code 的数值 ID 由 M0 冻结；上表顺序是规范化类别顺序，在数值冻结前不代表数值序。
-未知 code、重复 code 或数值/字符串映射漂移均失败关闭。
+reason code 数值 ID 已冻结，本表是唯一数值表。报告中的 `reasons` 按 ID 递增排列。未知
+code、重复 code 或数值/字符串映射漂移均失败关闭。
 
 内部错误通过既有 `TcImplError` 通道退出 71，消息包含 reason code、profile、函数和阶段，不
 使用指针地址或随机顺序，不新增 `TC-INTERNAL` 宿主输出格式。目标运行时内部违例仍沿用
@@ -451,9 +520,9 @@ reason code 的数值 ID 由 M0 冻结；上表顺序是规范化类别顺序，
   protector、`-ffp-contract=off` 与实例特有 linker flags。
 - `target_caps`、`opt_facts`、`frame_analysis`、`opt_report` 和后端 `frame_plan` 作为宿主编译器
   对象加入 `tc_core`；不得加入四个目标运行时归档。
-- 不新增目标 section 或 helper 符号。若采用 §7.2 推荐布局，`__tc_frame_table` 是唯一新增
-  私有目标数据符号，位于既有 `.bss.tc_frames`；替代布局不得增加总 BSS，具体大小由 M0
-  静态断言和四 profile ELF/BSS 解析核对。
+- 不新增目标 section 或 helper 符号。`__tc_frame_table` 是唯一新增私有目标数据符号，位于
+  既有 `.bss.tc_frames`；布局按 §7.2 冻结，总 BSS 不得增加，具体大小由 M0b 静态断言和四
+  profile ELF/BSS 解析核对。
 - TC 函数、描述符、静态对象、trap 记录和手工汇编继续使用既有命名 section；优化不得把只读
   常量、描述符或 trap 记录搬入 `.text`。
 - `.loc`、源注释、DWARF 和 linemap 继续跟随对应函数/section；`.debug_*` 不得进入 flat，
@@ -467,26 +536,15 @@ reason code 的数值 ID 由 M0 冻结；上表顺序是规范化类别顺序，
 
 ## 11. 验证映射
 
-| 设计契约 | 测试入口/证据 |
-| --- | --- |
-| §5 能力矩阵与共享事实 | `backend.opt_facts`、`backend.frame_analysis` |
-| §6 字段宽度、紧凑布局、bool/endian、未对齐 | `backend.asm_shape`、`backend.execution`、S8/S9/S10 未对齐用例 |
-| §6 小 `copy` 与 `memmove` | `backend.execution` 的 `copy` 恒等/不同对象矩阵、`memmove` 重叠矩阵、checked、VM/AOT differential |
-| §7 帧逃逸与 registry | `backend.frame_abi`、checked 悬垂/逃逸、混合递归、报告断言 |
-| §7 saved mask/base/outgoing | C/TC ABI 正反向互操作、`D` 边界、栈预算 |
-| §8 浮点硬件与 trap | `backend.float_fuzz`、`backend.execution`、VM/AOT differential |
-| §8 ARM32 F32/F64 边界 | generated-code `s0-s15`/`d0-d7` 审计、runtime helper 无 D64 审计 |
-| §8 RISC-V F/D（若纳入） | QEMU 实际执行、ILP32 ABI、`mstatus.FS/fcsr` 平台测试 |
-| §9 报告与诊断 | `backend.report`、schema、确定性、负向测试 |
-| §10 构建/链接/BSS | `conformance.s11_artifact`、`determinism.s11`、`toolchain.runtime_layout` |
-| 性能与体积 | `backend.perf`、基线 manifest、原始计数日志与独立 ELF 解析 |
-
-fixture 源码与侧车位于 `tests/fixtures/backend_efficiency/`，case id 与期望由
-[TC 开发计划 0.0.49](TC开发计划-0.0.49.md) 附录 A 维护；设计文档不重复 fixture 源码。
+设计契约到 `BE-C-*`、`TC-BE-*` 子用例和 CTest 入口的唯一映射由
+[TC 开发计划 0.0.49](TC开发计划-0.0.49.md) §8.2 维护；fixture 目录与期望见该计划附录 A。
+本节不重复测试列表。设计 §5–§10 的每项 `CONTRACT` 必须在该映射中至少命中一个测试或显式豁免。
 
 ## 12. 实现约束与风险
 
 - 共享事实必须是唯一事实源；三后端不得各自缓存或重新计算 profile 相关布局。
+- 直接原生访问必须消费写保护、边界和 defined-byte 事实；不得把 `DIRECT_FRAME` 等同于可写。
+- 拆分访问必须先检查后提交，任何失败都不得留下部分目标写入。
 - 帧逃逸分析必须保守且对象敏感；任何不确定都登记，不能把“函数含运行时查询”误判为
   “该帧被查询”。
 - saved mask 和 outgoing 必须在后端寄存器/ABI 规划之后计算，不能由目标无关模块凭空产生。
@@ -495,14 +553,15 @@ fixture 源码与侧车位于 `tests/fixtures/backend_efficiency/`，case id 与
 - 浮点硬件化必须处理 sNaN、qNaN、Inf、零、非规格数、overflow、underflow、div-zero、
   invalid 和 strict trap；不能只覆盖正常数值。
 - `mod` 保持 helper 是本版本明确范围，不得用 `software_arithmetic_ops=0` 掩盖未覆盖操作。
-- frame pointer 省略只发生在 machine leaf；非叶函数保留 FP 链，保证 GDB backtrace。
+- frame pointer 省略只发生在 machine leaf；非叶函数保持既有 frame pointer 行为。0.0.49 不新增
+  原生 backtrace/CFI 能力。
 - 性能硬门禁只使用确定性动态指令数代理指标和 ELF 结构指标；该代理不等同真实周期，墙钟时间、
   RSS 和 QEMU 耗时仅作观测。
 - 优化报告和 reason code 必须稳定、结构化、可断言，不得依赖自然语言或地址。
 
 ## 13. 0.0.50 及后续移交
 
-- `target_caps`、`opt_facts`、`frame_analysis`、后端 `frame_plan`、reason code 和报告 schema
+- `target_caps`、`opt_facts`、`frame_analysis`、后端 `frame_plan`、reason code 和报告契约
   是后续优化的稳定基础；后续版本不得复制第二套布局、能力或帧分析。
 - 后续版本若引入更强寄存器分配、内联或跨函数优化，必须保留本版本的 ABI、checked、调试、
   确定性和失败关闭契约。
