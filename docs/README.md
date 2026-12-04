@@ -56,7 +56,7 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
   deadline/清理/进程身份对抗入口，见 [tests/README.md](../tests/README.md)。
 - 宿主实现使用严格 C11 与 POSIX 2008；实现约定见
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
-- 0.0.49 后端执行效率设计与开发测试计划已形成冻结候选，M0a 前置证据尚未完成；范围见
+- 0.0.49 后端执行效率设计与开发测试计划已冻结，M0a 前置证据尚未完成；范围见
   [TC 开发目标规划](TC开发目标规划-0.0.48-0.0.56.md)。可选优化管线（SSA/regalloc/内联）未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型（§13.2.1/§13.2.2）。

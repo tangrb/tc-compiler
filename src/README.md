@@ -100,7 +100,7 @@ high-water marks without imposing timing or memory thresholds; its CTest entry i
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
 [docs/gates/README.md](../docs/gates/README.md).  The current suite has 121
-registered CTests (59 fast); closeout runs 2 automation gates and 51 static checks; G0–G11 PASS. Compiler and
+registered CTests (59 fast); closeout runs 2 automation gates and 51 static checks; G0–G12 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
@@ -131,6 +131,10 @@ final size comparison and local M5 closeout are complete; 0.0.48 is released and
 `tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and
 archive-closure inspection, while `tests/tools/arena_capacity_check.py` builds the
 host-only dual-allocator prototype under `.tmp/`.
+
+The 0.0.49 [backend efficiency design](../docs/TC后端执行效率设计-0.0.49.md) and
+[development test plan](../docs/TC开发计划-0.0.49.md) are frozen. Implementation has not
+started; M0a evidence is pending and G13 has not started.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure

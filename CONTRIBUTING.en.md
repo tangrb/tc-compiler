@@ -1,13 +1,16 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. The current released branch is **`tc-0.0.48`**, and 0.0.49 has not started:
+Thanks for your interest in TC-Compiler. The current released branch is **`tc-0.0.48`**; 0.0.49 design is frozen and M0a evidence is pending:
 the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and project model
 are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/TC开发计划-0.0.48.md)
 and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen, and the
 fixed fixtures are registered. M0 baseline, fixture validation and arena prototype measurements
 pass. M1 4 KiB alignment, section GC, explicit roots and B1, M2 runtime modules and
 function sections, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers
-also pass; M4 and local M5 closeout are complete, 0.0.48 is released and G12 is PASS. Later version order is defined in the
+also pass; M4 and local M5 closeout are complete, 0.0.48 is released and G12 is PASS. The 0.0.49
+[backend efficiency design](docs/TC后端执行效率设计-0.0.49.md) and
+[development test plan](docs/TC开发计划-0.0.49.md) are frozen; M0a evidence is incomplete and G13 has not started.
+Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
@@ -42,7 +45,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Released branch: `tc-0.0.48`; the 0.0.49 development branch has not been created.
+- Released branch: `tc-0.0.48`; current development branch: `tc-0.0.49`, with M0a evidence pending.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 

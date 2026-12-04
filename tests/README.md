@@ -33,6 +33,10 @@ PASS 证据。
 `toolchain.arena_prototype`，覆盖 fixture/侧车追溯、四 profile B0/B1、独立 ELF/归档解析、
 4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC；M3 增加 `D+1` 帧表、64/384 KiB 双 arena、16 KiB Token/replay、混合读取与 allocator 状态码断言。M4 增加 `conformance.s11_artifact`、`conformance.s11_runtime_alloc`、`determinism.s11` 与 B1→最终 ELF/BSS 比较；真实分配器由 `runtime.allocator` 覆盖对齐、拆分、复用、realloc 与容量边界。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 [TC 发布流程](../docs/TC发布流程.md)。
 
+0.0.49 后端执行效率设计与开发测试计划已冻结，fixture 根目录为
+`fixtures/backend_efficiency/`。具体 manifest、子用例与 CTest 入口分别在 M0a/M0b 落地；
+当前未注册 0.0.49 测试套件，不得作为 PASS 证据。
+
 `determinism.s1` 默认保持完整验证；`--phase=repeated|harness|order` 可单独运行
 重复执行、哈希种子或顺序扰动阶段，`--shard-index`/`--shard-count` 对源与用例
 确定性分片并输出进度。分片报告使用独立文件名，不能替代完整门禁；

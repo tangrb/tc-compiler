@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.48` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime |
 | Gates | G0–G12 PASS |
-| Current stage | 0.0.48 released; 0.0.49 not started |
+| Current stage | 0.0.48 released; 0.0.49 design frozen, M0a evidence pending |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
@@ -24,6 +24,12 @@ acceptance gates for 0.0.48–0.0.56 are defined in the
 frozen and the fixed fixtures are registered. M0 baseline, fixture validation and arena
 prototype measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass.
 M2 runtime modules, per-function sections and type-specific helpers, M3 `D+1` frames, dual arenas and bounded input/decimal buffers, M4 four-profile integration/adversarial validation and local M5 closeout are complete. Version 0.0.48 delivers four-profile 4 KiB alignment, runtime dependency closure, S11 artifact/determinism gates and B1-to-final size comparison. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) closed G12. The formal procedure is documented in the [TC release process](docs/TC发布流程.md).
+
+The 0.0.49 [backend efficiency design](docs/TC后端执行效率设计-0.0.49.md) and
+[development test plan](docs/TC开发计划-0.0.49.md) are frozen. Scope covers field access,
+small-struct copies, frames/calls, AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D fast paths;
+ARM32 F64 remains software-implemented. M0a evidence is incomplete, G13 has not started,
+and this does not claim 0.0.49 implementation or gate passage.
 
 ## Quick start
 
@@ -223,6 +229,7 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 - The CI preset runs 120 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
+- The 0.0.49 backend efficiency design and development test plan are frozen; M0a evidence is incomplete and G13 has not started.
 - **G0–G12 PASS.** 0.0.48 M0–M4 pass, local M5 closeout is complete and the release is published, including four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. Ordinary CTest passes 121/121 and ASan/UBSan passes 120/120; all 9 critical and
@@ -242,7 +249,7 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 | Version | Theme |
 | ------- | ----- |
 | 0.0.48 | Bare-metal size reduction and runtime modularization |
-| 0.0.49 | Backend efficiency: structs, stack frames/calls and AArch64 floating-point fast paths |
+| 0.0.49 | Backend efficiency: structs, stack frames/calls, AArch64/ARM32 F32 and RISC-V32 F/D fast paths |
 | 0.0.50 | Inline assembly and hidden runtime intrinsics |
 | 0.0.51 | Manual dynamic-memory standard library (`alloc`/`free`) |
 | 0.0.52 | I/O standard-library migration and core I/O deprecation |

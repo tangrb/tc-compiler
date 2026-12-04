@@ -1,4 +1,4 @@
-# Gate status (0.0.46–0.0.48)
+# Gate status (0.0.46–0.0.49)
 
 This directory keeps only the current gate conclusion and reproducible evidence
 entry points. Round-by-round audits, fix logs, historical commits and environment
@@ -19,10 +19,12 @@ snapshots stay in git history rather than branch documentation.
 | G10 | S10 multi-target expansion and long-term regression | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12 record](TC-G12门禁报告-0.0.48.md), [M4 record](TC-M4集成对抗记录-0.0.48.md) |
+| G13 | 0.0.49 backend execution efficiency | **NOT STARTED** | [Development test plan §7](../TC开发计划-0.0.49.md), [Backend design](../TC后端执行效率设计-0.0.49.md) |
 
 ## Current conclusion
 
 - G0–G12 PASS.
+- The 0.0.49 backend efficiency design and development test plan are frozen; M0a evidence is incomplete and G13 has not started.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;

@@ -14,6 +14,9 @@ RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
 验证与 arena 原型测量已通过。M1 已实现四 profile 4 KiB 对齐、`--gc-sections`、精确根集合
 并保存 B1；M2 已拆分运行时模块、类型专用 helper 与逐函数 section，M3 已落地 `D+1` 帧表、双 arena、16 KiB Token 与十进制几何增长；M4 与 M5 本地收尾已完成，0.0.48 已正式发布且 G12 PASS。正式发布流程见 `docs/TC发布流程.md`。
+0.0.49 后端执行效率设计与开发测试计划已冻结，覆盖字段访问、小结构体复制、栈帧/调用、
+AArch64 F32/F64、ARM32 F32 与 RISC-V32 F/D 快速路径；ARM32 F64 保持软件实现。M0a 前置
+证据尚未完成，G13 未开始，当前不代表 0.0.49 实现或门禁通过。
 
 ## StepCode 项目资源
 
@@ -92,6 +95,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
   已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
   4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4 的 S11 产物/确定性、四 profile 最大 token/混合读取与 B1→最终门槛已通过。真实分配器统一 16 字节 header/payload 对齐，由 `runtime.allocator` 直接覆盖；`tests/closeout.py --base` 提供分支提交差异空白门禁。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 `docs/TC发布流程.md`。
+- 0.0.49 文档状态：后端执行效率设计与开发测试计划已冻结；`tests/fixtures/backend_efficiency/`
+  已登记 fixture 目录与字段契约，具体 manifest 由 M0a 冻结。M0a 前置证据未完成，G13 未开始。
 - 测试基建：harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，保留 `ps` 回退；
   case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
   与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
@@ -152,7 +157,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `/skill:review-tc-code` 审查本次 diff 并修复发现的问题。阶段实现提示词完成后自动执行
    全套对抗测试、自审与 `tests/closeout.py` 的 `git diff --check`，无需用户再次输入
    `/closeout` 或其它提醒。
-7. **提交信息**：`docs(0.0.48): ...` 或 `chore(0.0.48): ...`。
+7. **提交信息**：`docs(0.0.49): ...` 或 `chore(0.0.49): ...`。
 8. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
 9. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
@@ -224,7 +229,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `tests/golden/validate.py`、
    `tests/golden/run.py .tmp/build/src/driver/tc-vm`、`tests/traceability/coverage.py --check`
    与 `tests/tools/docs_cleanup_check.py` 均通过。
-7. **提交与洁净**：以 `docs(0.0.48): ...` 提交清理结果；确认 `git status` 干净，
+7. **提交与洁净**：以 `docs(0.0.49): ...` 提交清理结果；确认 `git status` 干净，
    `build/`、`.tmp/` 与生成物未入库。
 
 `docs.cleanup`（`tests/tools/docs_cleanup_check.py`）是上述清理的固定门禁：
@@ -242,6 +247,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.48–0.0.56 开发目标 / 里程碑 / 验收 | `docs/TC开发目标规划-0.0.48-0.0.56.md` |
 | 0.0.48 开发测试计划 / G12 门禁 | `docs/TC开发计划-0.0.48.md` |
 | 0.0.48 运行时模块化详细设计 | `docs/TC运行时模块化设计-0.0.48.md` |
+| 0.0.49 后端执行效率详细设计 | `docs/TC后端执行效率设计-0.0.49.md` |
+| 0.0.49 开发测试计划 / G13 门禁 | `docs/TC开发计划-0.0.49.md` |
+| 0.0.49 fixture / 追溯 | `tests/fixtures/backend_efficiency/`；manifest 字段见开发测试计划 §3.3 |
 | 0.0.48 M0 基线 / fixture / arena 原型 | `docs/gates/TC-M0基线记录-0.0.48.md`；入口 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.arena_prototype` |
 | 0.0.48 M1 链接布局 / B1 / 对抗 | `docs/gates/TC-M1链接布局记录-0.0.48.md`；入口 `toolchain.runtime_layout`/`adversarial.runtime_layout` |
 | 0.0.48 M2 运行时模块 / section / helper | `docs/gates/TC-M2运行时模块记录-0.0.48.md`；入口 `runtime.unit`/`toolchain.runtime_layout` |

@@ -68,8 +68,8 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
   [tests/README.md](../tests/README.md) for entry points and constraints.
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
-- The 0.0.49 backend efficiency design and development test plan are freeze candidates;
-  M0a pre-freeze evidence is not complete. The sequence is defined in
+- The 0.0.49 backend efficiency design and development test plan are frozen;
+  M0a evidence is not complete. The sequence is defined in
   [TC Development Goal Plan](TC开发目标规划-0.0.48-0.0.56.md). Optional
   SSA/regalloc/inlining passes are not implemented.
 - No C host public library, embedding API or ABI is provided; the private entry

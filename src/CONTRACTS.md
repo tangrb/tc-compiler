@@ -1,6 +1,6 @@
 # TC frozen contracts and toolchain governance
 
-**Language status: frozen at 0.0.46. Toolchain version: 0.0.47.** This file is the
+**Language status: frozen at 0.0.46. Toolchain version: 0.0.48.** This file is the
 index for frozen language contracts and current private implementation conventions.
 Language legality, diagnostics
 and observable behavior remain governed only by
@@ -16,7 +16,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 
 | Contract | Header(s) | Owner | Frozen facts | Consumers |
 | --- | --- | --- | --- | --- |
-| Foundation | `base/assert.h`, `base/version.h` | contract/build | compile-time assertions; language 0.0.46, contract 1, toolchain 0.0.47 | all modules |
+| Foundation | `base/assert.h`, `base/version.h` | contract/build | compile-time assertions; language 0.0.46, contract 1, toolchain 0.0.48 | all modules |
 | Type identity | `ir/type.h` | IR + SEM | scalar singletons; interned `ptr`/`fnptr`/struct nodes; pointer equality; no W-dependent layout in a type; freeze after Analyze | SEM, CT, VM, AOT |
 | Span | `ir/span.h` | LEX/SYN | file + 1-based line/column (Unicode scalar column); LEX valid-prefix bytes + 0-based invalid byte offset; `TC_SPAN_NO_INVALID_BYTE` | all diagnostics |
 | Operands/args | `ir/operand.h` | SYN + SEM | VREG/FIELD/CONST/LABEL/FUNC/STRUCT/DISCARD; `_` is LHS-only; `TcArg.name == NULL` means positional; field names disappear after SEM | SEM, IR freeze, VM, AOT |
@@ -52,7 +52,7 @@ contract check.
 ## Toolchain governance
 
 - `TC_LANGUAGE_VERSION` is `0.0.46`, `TC_CONTRACT_VERSION` is `1`, and
-  `TC_TOOLCHAIN_VERSION` is `0.0.47`. Version output identifies both versions and
+  `TC_TOOLCHAIN_VERSION` is `0.0.48`. Version output identifies both versions and
   the tool role; the three exact lines are asserted by the CLI and release tests.
 - `tc_impl_error_exit()` in `driver/cli.c` is the only private implementation-error
   mapping: `TC_IMPL_OK`→0, `TC_IMPL_USAGE`→2, `TC_IMPL_IO`→70,
@@ -960,6 +960,7 @@ Current implementation status:
 | 0.0.48 M2 runtime modules, type-specific helpers and per-function sections | implemented |
 | 0.0.48 M3 `D+1` frame table, dual arenas and bounded input/decimal buffers | implemented |
 | 0.0.48 M4 S11 artifact/determinism, B1-to-final size gates and adversarial validation | implemented; local M5 complete; released; G12 PASS |
+| 0.0.49 backend efficiency design and development test plan | frozen; implementation not started; M0a evidence pending; G13 not started |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.
