@@ -52,6 +52,17 @@ def shell_blocks(text: str) -> list[str]:
     return blocks
 
 
+def evidence_collection_failures(text: str) -> list[str]:
+    marker = "      - name: Collect real GDB evidence\n"
+    if marker not in text:
+        return ["signed-evidence collection step is missing"]
+    section = text.split(marker, 1)[1].split("\n      - name:", 1)[0]
+    expected = 'sudo chown -R "$(id -u):$(id -g)" build'
+    if expected not in section:
+        return ["container build output is not returned to the runner user"]
+    return []
+
+
 def evidence_audit_failures(text: str) -> list[str]:
     marker = "      - name: Verify signed evidence and release audit\n"
     if marker not in text:
@@ -165,6 +176,14 @@ def main() -> int:
                   f"{relative}: shell block {index} failed bash -n: {result.stderr}")
 
     ci = (ROOT / WORKFLOWS[1]).read_text(encoding="utf-8")
+    baseline_collection = evidence_collection_failures(ci)
+    check(not baseline_collection,
+          f"CI evidence collection baseline rejected: {baseline_collection}")
+    chown_line = '          sudo chown -R "$(id -u):$(id -g)" build\n'
+    mutated_collection = ci.replace(chown_line, "", 1)
+    check(mutated_collection != ci and
+          bool(evidence_collection_failures(mutated_collection)),
+          "CI evidence collection mutation was not rejected: build-ownership")
     baseline_ci = evidence_audit_failures(ci)
     check(not baseline_ci, f"CI evidence audit baseline rejected: {baseline_ci}")
     for name, expected in (
