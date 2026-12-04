@@ -52,6 +52,24 @@ def shell_blocks(text: str) -> list[str]:
     return blocks
 
 
+def evidence_audit_failures(text: str) -> list[str]:
+    marker = "      - name: Verify signed evidence and release audit\n"
+    if marker not in text:
+        return ["signed-evidence audit step is missing"]
+    section = text.split(marker, 1)[1].split("\n      - name:", 1)[0]
+    blocks = [block for block in shell_blocks(section)
+              if "--require-g11-evidence=build/gdb-e2e" in block]
+    if len(blocks) != 1:
+        return [f"expected one signed-evidence audit block, found {len(blocks)}"]
+    failures: list[str] = []
+    for expected in (
+            'TC_BUILD_DIR: ${{ github.workspace }}/build',
+            'TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json'):
+        if expected not in section:
+            failures.append(f"signed-evidence audit is not bound to {expected}")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
@@ -147,6 +165,16 @@ def main() -> int:
                   f"{relative}: shell block {index} failed bash -n: {result.stderr}")
 
     ci = (ROOT / WORKFLOWS[1]).read_text(encoding="utf-8")
+    baseline_ci = evidence_audit_failures(ci)
+    check(not baseline_ci, f"CI evidence audit baseline rejected: {baseline_ci}")
+    for name, expected in (
+            ("evidence-build-dir",
+             'TC_BUILD_DIR: ${{ github.workspace }}/build'),
+            ("evidence-manifest",
+             'TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json')):
+        mutated_ci = ci.replace(expected + "\n", "", 1)
+        check(mutated_ci != ci and bool(evidence_audit_failures(mutated_ci)),
+              f"CI evidence audit mutation was not rejected: {name}")
     asan = (ROOT / WORKFLOWS[2]).read_text(encoding="utf-8")
     for name, text in (("CI", ci), ("ASan", asan)):
         check('branches: [master, "tc-0.0.*"]' in text,
