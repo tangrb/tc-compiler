@@ -99,6 +99,24 @@ def release_audit_failures(text: str) -> list[str]:
     return failures
 
 
+def release_layout_failures(text: str) -> list[str]:
+    marker = "      - name: Verify relocated release layout\n"
+    if marker not in text:
+        return ["release layout step is missing"]
+    section = text.split(marker, 1)[1].split("\n      - name:", 1)[0]
+    blocks = [block for block in shell_blocks(section)
+              if "tests/tools/release_layout_test.py" in block]
+    if len(blocks) != 1:
+        return [f"expected one release layout block, found {len(blocks)}"]
+    failures: list[str] = []
+    for expected in (
+            'TC_BUILD_DIR: ${{ github.workspace }}/build',
+            'TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json'):
+        if expected not in section:
+            failures.append(f"release layout check is not bound to {expected}")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
@@ -116,6 +134,23 @@ def main() -> int:
     baseline: list[str] = []
     audit.check_release_workflow(baseline, release)
     check(not baseline, f"release workflow baseline rejected: {baseline}")
+    baseline_release_layout = release_layout_failures(release)
+    check(not baseline_release_layout,
+          f"release layout baseline rejected: {baseline_release_layout}")
+    layout_marker = "      - name: Verify relocated release layout\n"
+    layout_start = release.index(layout_marker)
+    layout_end = release.index("\n      - name:", layout_start + len(layout_marker))
+    layout_section = release[layout_start:layout_end]
+    for name, expected in (
+            ("release-layout-build-dir",
+             'TC_BUILD_DIR: ${{ github.workspace }}/build'),
+            ("release-layout-manifest",
+             'TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json')):
+        mutated_section = layout_section.replace(expected + "\n", "", 1)
+        mutated_release = release[:layout_start] + mutated_section + release[layout_end:]
+        check(mutated_section != layout_section and
+              bool(release_layout_failures(mutated_release)),
+              f"release layout mutation was not rejected: {name}")
     baseline_release_audit = release_audit_failures(release)
     check(not baseline_release_audit,
           f"release audit baseline rejected: {baseline_release_audit}")

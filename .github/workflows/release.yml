@@ -210,6 +210,9 @@ jobs:
           cp -R build/src/driver/resources dist/package/resources
 
       - name: Verify relocated release layout
+        env:
+          TC_BUILD_DIR: ${{ github.workspace }}/build
+          TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json
         run: |
           python3 tests/tools/release_layout_test.py \
             dist/package/tc-aot \
