@@ -2,46 +2,21 @@
 
 ## [0.0.48]
 
-### 开发规划
+### 交付
 
-- 新增 [0.0.48–0.0.56 开发目标规划](docs/TC开发目标规划-0.0.48-0.0.56.md)：
-  0.0.48 先做裸机瘦身与运行时模块化，RTOS/中断/并发规划至 0.0.53–0.0.54，
-  C 互操作规划至 0.0.55。
-- 冻结 [0.0.48 开发测试计划](docs/TC开发计划-0.0.48.md)与
-  [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)，登记 15 个固定 fixture；
-  完成 M0 四 profile B0、fixture 验证与双 arena 原型测量，以及 M1 四 profile 4 KiB/GC/
-  根集合与 B1、M2 运行时模块拆分、类型专用 helper、逐函数 section 与 `runtime.unit`，
-  以及 M3 `D+1` 帧表、双 arena 与有界输入/十进制缓冲；M4 四 profile 集成对抗、S11 产物/确定性、B1→最终体积门槛与 M5 本地收尾已完成。工具链版本为 0.0.48；G12 待发布签名证据。
+- 工具链版本为 0.0.48，语言与契约版本保持 0.0.46/1；G0–G11 PASS，G12 待发布签名证据。
+- 四 profile ELF 统一 4 KiB 对齐，启用 section GC、精确根集合与 `--icf=none`。
+- 运行时按模块与类型专用 helper 拆分，TC 函数、描述符和汇编使用独立 section。
+- 帧表采用 `D+1`，输入与十进制转换分别使用 64 KiB/384 KiB arena；Token 上限为 16 KiB 加 NUL。
+- 真实分配器统一 16 字节 header/payload 对齐，并提供直接单元测试与四 profile 最大 token/混合读取门禁。
+- 新增 S11 产物、确定性、运行时分配器与 B1→最终 ELF/BSS 体积门槛。
 
-### 修复
+### 测试与发布
 
-- arena prototype 继承 CMake 编译与链接 flags，ASan/UBSan 构建不再缺少 sanitizer runtime。
-- 修复零字段名称路径中的空指针 `+0` 运算，并增加 W32/W64 语义回归。
-- 统一目标分配器 header 与 payload 的 16 字节对齐，新增真实分配器单测和四 profile 16 KiB 浮点 token/混合读取门禁。
-- closeout 支持 `--base` 分支 diff 空白检查；标准构建命令显式使用 Clang，对抗审查证据增加统一 schema。
-- 根据独立审查修复 S11 原生退出码与超时进程树清理，补齐分配器 realloc/ILP32 布局测试、CTest 属性与文档回退计数；Release workflow 以最近稳定 release tag 为权威分支基线。
-
-### 测试基建
-
-- 新增 0.0.48 M0 固定 fixture 基线、独立 ELF/section/BSS 与归档闭包解析，以及双
-  allocator arena 几何增长原型；时间和 RSS 仍不作为阈值。
-- 完成 M1 四 profile 4 KiB/GC/根集合与 B1；新增全 fixture 链接布局检查和
-  `adversarial.runtime_layout`，49 项 M1 失败关闭检查与 20 个 M1 负向变异全部通过；M2 扩展为 75 项检查与 35 个 M1/M2 变异。
-- 将对抗覆盖评估、全套对抗测试与 `review-tc-code` 自审固化为默认开发流程；`tests/closeout.py`
-  自动执行差异与对抗门禁，CI/ASan/Release 增加独立门禁步骤，PR 模板强制勾选审查与对抗结果。
-- 优化测试基建：harness 改用 Linux procfs/macOS libproc 进程快照，mutation 改为增量构建，
-  size/layout、S9/S10、ABI fuzz 与 determinism 支持有界并行；可选 `TC_TEST_METRICS=1`
-  输出观测性耗时与子进程计数。
-- 扩大对抗覆盖：新增 M0 工具失败关闭入口，扩展输入 Token、指针状态、文件身份和
-  发布工作流变异，并将关键源码变异增至 9 个；修复 ELF32 program-header 解析与
-  arena 注入锚点失败关闭。
-- 统一测试工具链环境：CMake 生成构建树工具链清单，CTest 与直接脚本共享同一组
-  clang/LLVM/QEMU 路径；新增 `tests/run.py --exec` 与 `tests/closeout.py`，消除手工
-  前置 PATH 导致的偶发失败。
-- 优化 harness 正常退出清理路径，在无存活后代时跳过完整进程树 quiesce；case 与清理
-  使用独立 deadline，进程/watcher join 有界，清理失败失败关闭。macOS libproc 绑定缓存，
-  时序逻辑使用注入 clock/poller，真实进程测试使用 readiness 与身份复核；新增并行压力与
-  `adversarial.harness_timeout` 入口。
+- 当前注册 121 项 CTest（59 fast）；CI 预设排除资源密集的 long-branch 用例后运行 120 项。
+- `tests/closeout.py --base <revision>` 检查已提交分支差异；Release workflow 以最近稳定 release tag 为权威基线。
+- 对抗审查证据使用统一 schema，并由 `toolchain.presets` 与 `release.s10_audit` 校验。
+- 标准构建命令显式使用 Clang；宿主 ASan/UBSan 与 freestanding 目标测试分别验证。
 
 ## [0.0.47]
 

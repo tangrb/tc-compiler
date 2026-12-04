@@ -2,52 +2,21 @@
 
 ## [0.0.48]
 
-### Development planning
+### Delivery
 
-- Add the [0.0.48–0.0.56 development goal plan](docs/TC开发目标规划-0.0.48-0.0.56.md):
-  0.0.48 starts with bare-metal size reduction and runtime modularization,
-  RTOS/interrupts/concurrency are planned for 0.0.53–0.0.54, and C interoperability
-  is planned for 0.0.55.
-- Freeze the [0.0.48 development test plan](docs/TC开发计划-0.0.48.md) and
-  [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md), and register 15 fixed
-  fixtures. M0 four-profile B0, fixture validation and dual-arena prototype measurements
-  pass. M1 four-profile 4 KiB alignment, section GC, explicit roots and B1 also pass;
-  M2 runtime module splitting, type-specific helpers, per-function sections and `runtime.unit`, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass. M4 four-profile integration/adversarial validation, S11 artifact/determinism gates, B1-to-final size gates and local M5 closeout are complete. The toolchain version is 0.0.48; G12 awaits signed release evidence.
+- Toolchain 0.0.48 keeps language/contract versions at 0.0.46/1; G0–G11 PASS and G12 awaits signed release evidence.
+- All four profiles use 4 KiB ELF alignment, section GC, explicit roots and `--icf=none`.
+- Runtime modules and type-specific helpers are split, with independent sections for TC functions, descriptors and assembly.
+- Frame tables use `D+1`; input and decimal conversion use separate 64 KiB/384 KiB arenas, with a 16 KiB token limit plus NUL.
+- The real allocator aligns headers and payloads to 16 bytes, with direct unit tests and four-profile maximum-token/mixed-read coverage.
+- S11 adds artifact, determinism, runtime-allocator and B1-to-final ELF/BSS size gates.
 
-### Fixes
+### Testing and release
 
-- The arena prototype now inherits CMake compile and link flags, so ASan/UBSan builds
-  no longer lack the sanitizer runtime.
-- Fix null-pointer `+0` arithmetic in zero-field name paths and add W32/W64 semantic regressions.
-- Align target allocator headers and payloads to 16 bytes, add direct allocator unit tests and a four-profile 16 KiB float-token/mixed-read gate.
-- Add closeout `--base` branch-diff whitespace checks, make standard build commands Clang-explicit and add a shared adversarial-review evidence schema.
-- Address independent review findings: harden S11 native exit and timeout process-tree cleanup, expand allocator realloc/ILP32 layout tests, fix CTest property and documentation fallback counts, and bind Release branch-diff checks to the latest stable release tag.
-
-### Test infrastructure
-
-- Add 0.0.48 M0 fixed-fixture baselines, independent ELF/section/BSS and archive-closure
-  inspection, and a dual-allocator geometric-growth arena prototype; time and RSS remain
-  non-threshold observations.
-- Complete M1 four-profile 4 KiB alignment, section GC, explicit roots and B1; add
-  all-fixture link-layout checks and `adversarial.runtime_layout` with 49 fail-closed
-  checks and 20 negative mutants. M2 expands this to 75 checks and 35 M1/M2 mutants.
-- Make adversarial-coverage assessment, the full adversarial suite and `review-tc-code`
-  self-review part of the default development flow. `tests/closeout.py` now runs the
-  diff and adversarial gates automatically; CI/ASan/Release expose explicit gate steps,
-  and the PR template requires review and adversarial results.
-- Optimize test infrastructure with Linux procfs/macOS libproc process snapshots,
-  incremental mutation builds, bounded parallelism for size/layout, S9/S10, ABI fuzz
-  and determinism, plus optional `TC_TEST_METRICS=1` timing/subprocess observations.
-- Expand adversarial coverage with M0 tool failure closure, input-token, pointer-state,
-  filesystem-identity and release-workflow cases, and increase source mutants to nine.
-  Fix ELF32 program-header parsing and arena injector-anchor failure closure.
-- Unify the test toolchain environment with a configure-time build-tree manifest shared
-  by CTest and direct scripts, plus `tests/run.py --exec` and `tests/closeout.py`; this
-  removes intermittent failures caused by manually prefixing PATH.
-- Separate harness case and cleanup deadlines, bound process/watcher joins and fail
-  closed on cleanup errors. Cache macOS libproc bindings, test timing logic with
-  injected clocks/pollers, and use readiness/identity checks in real-process tests;
-  add concurrent stress and `adversarial.harness_timeout` entries.
+- The suite registers 121 CTests (59 fast); the CI preset runs 120 after excluding the resource-heavy long-branch case.
+- `tests/closeout.py --base <revision>` checks committed branch diffs; Release uses the latest stable release tag as its authoritative base.
+- Adversarial review evidence uses a shared schema validated by `toolchain.presets` and `release.s10_audit`.
+- Standard build commands select Clang explicitly; hosted ASan/UBSan and freestanding target tests are verified separately.
 
 ## [0.0.47]
 

@@ -60,4 +60,4 @@ ctest --test-dir .tmp/build --output-on-failure \
 - B0 来自 0.0.47 产品运行时，不代表 M1–M3 后的最终体积或依赖闭包。
 - 归档闭包是未定义符号传递图；实际链接器抽取与函数/描述符级 GC 已由 M1/M2 验收。
 - arena 原型是宿主 allocator 注入测量；目标 freestanding 容量与错误映射已由 M3 验收，M4 继续覆盖全路径与目标负向变异。
-- 四 profile 原生差分已随完整 CTest 执行；G12 尚未执行。
+- 四 profile 原生差分已随完整 CTest 执行；G12 待发布签名证据。
