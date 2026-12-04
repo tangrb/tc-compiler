@@ -81,6 +81,24 @@ def evidence_audit_failures(text: str) -> list[str]:
     return failures
 
 
+def release_audit_failures(text: str) -> list[str]:
+    marker = "      - name: Run release audit\n"
+    if marker not in text:
+        return ["release audit step is missing"]
+    section = text.split(marker, 1)[1].split("\n  build:", 1)[0]
+    blocks = [block for block in shell_blocks(section)
+              if "--require-g11-evidence=build/gdb-e2e" in block]
+    if len(blocks) != 1:
+        return [f"expected one release audit block, found {len(blocks)}"]
+    failures: list[str] = []
+    for expected in (
+            'TC_BUILD_DIR: ${{ github.workspace }}/build',
+            'TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json'):
+        if expected not in section:
+            failures.append(f"release audit is not bound to {expected}")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
@@ -98,6 +116,18 @@ def main() -> int:
     baseline: list[str] = []
     audit.check_release_workflow(baseline, release)
     check(not baseline, f"release workflow baseline rejected: {baseline}")
+    baseline_release_audit = release_audit_failures(release)
+    check(not baseline_release_audit,
+          f"release audit baseline rejected: {baseline_release_audit}")
+    for name, expected in (
+            ("release-audit-build-dir",
+             'TC_BUILD_DIR: ${{ github.workspace }}/build'),
+            ("release-audit-manifest",
+             'TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json')):
+        mutated_release = release.replace(expected + "\n", "", 1)
+        check(mutated_release != release and
+              bool(release_audit_failures(mutated_release)),
+              f"release audit mutation was not rejected: {name}")
 
     mutations = (
         ("manual-tag-guard", release.replace(

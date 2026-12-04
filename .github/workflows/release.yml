@@ -137,6 +137,8 @@ jobs:
       - name: Run release audit
         env:
           GH_TOKEN: ${{ github.token }}
+          TC_BUILD_DIR: ${{ github.workspace }}/build
+          TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json
           TC_PROJECT: ${{ github.workspace }}/build/src/driver/tc
           TC_VM: ${{ github.workspace }}/build/src/driver/tc-vm
           TC_AOT: ${{ github.workspace }}/build/src/driver/tc-aot
