@@ -6,7 +6,7 @@
 
 ## 0. 依据与范围
 
-- 文档状态：已冻结；M0 基线工具与 arena 原型、M1 的 4 KiB/GC/根集合与 B1、M2 的运行时模块/类型专用 helper/逐函数 section、M3 的 `D+1`/双 arena/输入与十进制缓冲已通过；M4–M5 本地收尾完成，真实分配器统一 16 字节 header/payload 对齐并增加直接与四 profile 回归；G12 待发布签名证据。测试基建并行与增量构建不属于运行时模块契约。
+- 文档状态：已冻结；M0 基线工具与 arena 原型、M1 的 4 KiB/GC/根集合与 B1、M2 的运行时模块/类型专用 helper/逐函数 section、M3 的 `D+1`/双 arena/输入与十进制缓冲已通过；M4–M5 本地收尾完成，真实分配器统一 16 字节 header/payload 对齐并增加直接与四 profile 回归；G12 已随 [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 关闭，当前状态见 [G12 记录](gates/TC-G12门禁报告-0.0.48.md)。测试基建并行与增量构建不属于运行时模块契约。
 - 语言语义以 [TC 语言及编译器标准 0.0.46](TC语言及编译器标准-0.0.46.md) 为唯一权威；
   51 个 opcode、80 个诊断码、零 pass 基线、公开 ABI 与平台档案保持冻结。
 - 本文规定 0.0.48 的裸机瘦身与运行时模块化实现：模块边界、profile 对象共享、section

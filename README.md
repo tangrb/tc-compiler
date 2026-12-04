@@ -11,8 +11,8 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 契约版本 | `1` |
 | 工具链版本 | `0.0.48` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化 |
-| 门禁 | G0–G11 全部通过 |
-| 当前阶段 | `tc-0.0.48` M0–M4 PASS；M5 本地收尾完成；G12 待签名证据 |
+| 门禁 | G0–G12 全部通过 |
+| 当前阶段 | 0.0.48 已发布；下一版本 0.0.49 待启动 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。后续 0.0.48–0.0.56 的目标、里程碑与验收门槛见
@@ -20,7 +20,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 拆分为 [开发测试计划](docs/TC开发计划-0.0.48.md) 与
 [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)。两份文档已冻结，固定 fixture
 已登记；M0 基线、fixture 验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1
-已通过；M2 的运行时模块、逐函数 section 与类型专用 helper、M3 的 `D+1` 帧表、双 arena 与输入/十进制缓冲、M4 四 profile 集成对抗与 M5 本地收尾均已完成。0.0.48 交付四 profile 4 KiB 对齐、运行时依赖闭包、S11 产物/确定性门禁与 B1→最终体积比较；G12 待发布签名证据。
+已通过；M2 的运行时模块、逐函数 section 与类型专用 helper、M3 的 `D+1` 帧表、双 arena 与输入/十进制缓冲、M4 四 profile 集成对抗与 M5 本地收尾均已完成。0.0.48 已交付四 profile 4 KiB 对齐、运行时依赖闭包、S11 产物/确定性门禁与 B1→最终体积比较，并已通过 [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 关闭 G12。正式发布流程见 [TC 发布流程](docs/TC发布流程.md)。
 
 ## 快速开始
 
@@ -204,8 +204,8 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 - CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 120 项。
 - 0.0.46 baseline harness 873/873，覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
-- **G0–G11 PASS**；0.0.48 M0–M4 PASS、M5 本地收尾完成，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1`、双 arena、真实分配器对齐与 S11 运行时门禁。
-  普通 CTest 121/121、ASan/UBSan 120/120 通过；9 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。G12 待发布签名证据。
+- **G0–G12 PASS**；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1`、双 arena、真实分配器对齐与 S11 运行时门禁。
+  普通 CTest 121/121、ASan/UBSan 120/120 通过；9 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 的 Gate、双平台构建与 Publish 全部成功。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、

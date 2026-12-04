@@ -4,7 +4,7 @@
 
 ### 交付
 
-- 工具链版本为 0.0.48，语言与契约版本保持 0.0.46/1；G0–G11 PASS，G12 待发布签名证据。
+- 工具链版本为 0.0.48，语言与契约版本保持 0.0.46/1；G0–G12 PASS，[v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已正式发布。
 - 四 profile ELF 统一 4 KiB 对齐，启用 section GC、精确根集合与 `--icf=none`。
 - 运行时按模块与类型专用 helper 拆分，TC 函数、描述符和汇编使用独立 section。
 - 帧表采用 `D+1`，输入与十进制转换分别使用 64 KiB/384 KiB arena；Token 上限为 16 KiB 加 NUL。
@@ -17,6 +17,7 @@
 - `tests/closeout.py --base <revision>` 检查已提交分支差异；Release workflow 以最近稳定 release tag 为权威基线。
 - 对抗审查证据使用统一 schema，并由 `toolchain.presets` 与 `release.s10_audit` 校验。
 - 标准构建命令显式使用 Clang；宿主 ASan/UBSan 与 freestanding 目标测试分别验证。
+- 正式发布流程固化在 [TC 发布流程](docs/TC发布流程.md)，包括签名证据、master 快进、tag、自动 Release 与资产验收。
 
 ## [0.0.47]
 

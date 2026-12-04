@@ -47,3 +47,4 @@
   [TC 运行时模块化设计 0.0.48](../docs/TC运行时模块化设计-0.0.48.md)
 - 测试入口与门禁：[tests/README.md](../tests/README.md)、
   [docs/gates/README.md](../docs/gates/README.md)
+- 正式发布流程：[TC 发布流程](../docs/TC发布流程.md)

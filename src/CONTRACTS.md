@@ -351,6 +351,13 @@ contract check.
   Evidence run queries must bind the audited commit, manual-dispatch event and
   successful status. Candidate cleanup is limited to the `mktemp` directory.
   `adversarial.release_workflow` and `release.s10_audit` enforce these controls.
+- Automatic Release is triggered by `workflow_run` and reads the workflow file
+  from the default branch. The final candidate commit and Release workflow must
+  therefore be fast-forwarded to `master` before the release tag is pushed.
+- Every Release step that calls `toolchain.install()` must bind
+  `TC_BUILD_DIR` and `TC_TOOLCHAIN_JSON` to the configured build tree. The
+  signed-evidence signer ref must match the release branch. The authoritative
+  procedure is `docs/TC发布流程.md`.
 - VM observation output is deterministic and stays on stderr or an explicit
   path, never program stdout. Shared-stderr order is diagnostics, IR dump,
   line map, trace/footer, trap, then stats. VM region peaks measure logical
@@ -952,7 +959,7 @@ Current implementation status:
 | bounded test parallelism, native process snapshots, incremental mutation builds and optional metrics | implemented as test infrastructure |
 | 0.0.48 M2 runtime modules, type-specific helpers and per-function sections | implemented |
 | 0.0.48 M3 `D+1` frame table, dual arenas and bounded input/decimal buffers | implemented |
-| 0.0.48 M4 S11 artifact/determinism, B1-to-final size gates and adversarial validation | implemented; local M5 complete; G12 awaits signed evidence |
+| 0.0.48 M4 S11 artifact/determinism, B1-to-final size gates and adversarial validation | implemented; local M5 complete; released; G12 PASS |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

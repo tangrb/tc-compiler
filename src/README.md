@@ -125,7 +125,7 @@ GC also pass. M3 adds profile-specific `D+1` frames, 64/384 KiB dual arenas,
 allocator now aligns headers and payloads to 16 bytes, with direct `runtime.allocator`
 unit coverage and four-profile maximum-token/mixed-read coverage in
 `conformance.s11_runtime_alloc`. M4 integration, S11 artifact/determinism gates,
-final size comparison and local M5 closeout are complete; G12 awaits signed release evidence; see the
+final size comparison and local M5 closeout are complete; 0.0.48 is released and G12 is PASS; see the
 [development test plan](../docs/TC开发计划-0.0.48.md) and
 [runtime modularization design](../docs/TC运行时模块化设计-0.0.48.md).
 `tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and

@@ -13,7 +13,7 @@
 RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
 验证与 arena 原型测量已通过。M1 已实现四 profile 4 KiB 对齐、`--gc-sections`、精确根集合
-并保存 B1；M2 已拆分运行时模块、类型专用 helper 与逐函数 section，M3 已落地 `D+1` 帧表、双 arena、16 KiB Token 与十进制几何增长；M4 与 M5 本地收尾已完成；G12 待发布签名证据。
+并保存 B1；M2 已拆分运行时模块、类型专用 helper 与逐函数 section，M3 已落地 `D+1` 帧表、双 arena、16 KiB Token 与十进制几何增长；M4 与 M5 本地收尾已完成，0.0.48 已正式发布且 G12 PASS。正式发布流程见 `docs/TC发布流程.md`。
 
 ## StepCode 项目资源
 
@@ -91,7 +91,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
 - 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
   已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
-  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4 的 S11 产物/确定性、四 profile 最大 token/混合读取与 B1→最终门槛已通过。真实分配器统一 16 字节 header/payload 对齐，由 `runtime.allocator` 直接覆盖；`tests/closeout.py --base` 提供分支提交差异空白门禁。M5 本地收尾完成；G12 待发布签名证据。
+  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4 的 S11 产物/确定性、四 profile 最大 token/混合读取与 B1→最终门槛已通过。真实分配器统一 16 字节 header/payload 对齐，由 `runtime.allocator` 直接覆盖；`tests/closeout.py --base` 提供分支提交差异空白门禁。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 `docs/TC发布流程.md`。
 - 测试基建：harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，保留 `ps` 回退；
   case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
   与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
@@ -104,7 +104,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G11 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成；已注册 CTest 总数 121（fast 59），收尾包含
+- 门禁：G0–G12 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；已注册 CTest 总数 121（fast 59），收尾包含
   2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 120 项。对抗套件 9/9 通过，
   9 个关键源码变异与 44 个 M1–M4 布局变异全部杀死，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
@@ -157,6 +157,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
 9. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
    不是可选的整理工作。
+10. **正式发布**：必须遵循 `docs/TC发布流程.md`；最终候选提交、签名证据、master、tag 与
+    Release 必须一致，未完成发布门禁前不得启动下一版本。
 
 ## 收尾工作
 
@@ -246,6 +248,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.48 M3 BSS / arena / 输入缓冲 | `docs/gates/TC-M3运行时缓冲记录-0.0.48.md`；入口 `runtime.unit`/`toolchain.runtime_layout`/`adversarial.runtime_layout` |
 | 0.0.48 M4 集成 / S11 / 分配器对齐 | `docs/gates/TC-M4集成对抗记录-0.0.48.md`；入口 `conformance.s11_artifact`/`conformance.s11_runtime_alloc`/`determinism.s11`/`runtime.allocator` |
 | 0.0.48 G12 / 审查证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
+| 正式发布 / master 快进 / tag / Release | `docs/TC发布流程.md` |
 | 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |

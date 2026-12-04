@@ -4,7 +4,7 @@
 
 ### Delivery
 
-- Toolchain 0.0.48 keeps language/contract versions at 0.0.46/1; G0–G11 PASS and G12 awaits signed release evidence.
+- Toolchain 0.0.48 keeps language/contract versions at 0.0.46/1; G0–G12 PASS and [v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) is released.
 - All four profiles use 4 KiB ELF alignment, section GC, explicit roots and `--icf=none`.
 - Runtime modules and type-specific helpers are split, with independent sections for TC functions, descriptors and assembly.
 - Frame tables use `D+1`; input and decimal conversion use separate 64 KiB/384 KiB arenas, with a 16 KiB token limit plus NUL.
@@ -17,6 +17,7 @@
 - `tests/closeout.py --base <revision>` checks committed branch diffs; Release uses the latest stable release tag as its authoritative base.
 - Adversarial review evidence uses a shared schema validated by `toolchain.presets` and `release.s10_audit`.
 - Standard build commands select Clang explicitly; hosted ASan/UBSan and freestanding target tests are verified separately.
+- The formal procedure is documented in the [TC release process](docs/TC发布流程.md), including signed evidence, master fast-forward, tagging, automatic Release and artifact verification.
 
 ## [0.0.47]
 

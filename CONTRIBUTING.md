@@ -1,12 +1,12 @@
 # 贡献指南
 
-感谢关注 TC-Compiler。当前开发分支是 **`tc-0.0.48`**：0.0.46 clean-sheet 基线已实现，
+感谢关注 TC-Compiler。当前已发布分支是 **`tc-0.0.48`**，0.0.49 尚未启动：0.0.46 clean-sheet 基线已实现，
 0.0.47 工具链与工程模型已交付，G0–G11 全部通过。0.0.48 的
 [开发测试计划](docs/TC开发计划-0.0.48.md)与
 [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)已冻结，固定 fixture 已登记；
 M0 基线、fixture 验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1 已通过，
 M2 的运行时模块与函数 section、M3 的 `D+1` 帧表、双 arena 与有界输入/十进制缓冲已通过，
-M4 与 M5 本地收尾已完成；G12 待发布签名证据。后续版本顺序见
+M4 与 M5 本地收尾已完成，0.0.48 已发布且 G12 PASS。后续版本顺序见
 [TC 开发目标规划 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md)。
@@ -17,8 +17,8 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 当前可贡献内容
 
-- 0.0.48 发布关闭：在最终候选 commit 上生成签名 G11 证据、创建 `v0.0.48` release 并关闭 G12；M0–M5 本地实现与验证已完成。
 - 0.0.49 结构体访问、栈帧/调用与浮点快速路径。
+- 发布流程与 Release 门禁维护。
 - 0.0.46 标准勘误、歧义澄清、诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
 - `src/` 冻结契约、模块边界与前端接口。
@@ -40,7 +40,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 当前开发分支：`tc-0.0.48`。
+- 当前已发布分支：`tc-0.0.48`；0.0.49 开发分支尚未建立。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -96,7 +96,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 121 项（fast 59），收尾包含 2 项自动门禁与 51 项静态检查，G0–G11 全部通过，0.0.48 M0–M4 PASS、M5 本地收尾完成；CI 预设排除
+当前注册 121 项（fast 59），收尾包含 2 项自动门禁与 51 项静态检查，G0–G12 全部通过，0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；CI 预设排除
 资源密集的 `conformance.s10_long_branch` 后运行 120 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
@@ -104,6 +104,16 @@ AOT 差分/工具链测试需要
 `clang`、`llvm-ar`、`llvm-nm`、`ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与
 `qemu-system-riscv32`；P4a 另需 `llvm-dwarfdump`，T2/T3 另需 `gdb`。完整依赖与
 `-DTC_ENABLE_AOT_TESTS=OFF` 边界见 README。
+
+## 发布
+
+正式发布必须遵循 [TC 发布流程](docs/TC发布流程.md)。核心约束：
+
+- 分支 CI、ASan、签名 G11 证据、tag 与 Release 绑定同一个最终候选提交；
+- 自动 Release 的 `workflow_run` 使用 `master` 上的工作流，因此必须先将 `master` 快进到最终候选提交；
+- 手动 CI 生成的签名证据必须绑定最终提交和发布分支；
+- tag CI/ASan、Release Gate、双平台构建、布局验证与 Publish 全部成功后才能关闭门禁；
+- 已发布 tag 不得移动；未发布 tag 的移动必须取得明确确认。
 
 ## 提 Issue
 
@@ -116,7 +126,7 @@ AOT 差分/工具链测试需要
 
 ## 提 Pull Request
 
-1. 基于 `tc-0.0.48` 开短生命周期分支。
+1. 基于 `master` 或当前开发分支开短生命周期分支。
 2. 做最小必要改动；避免无关格式化。
 3. 检查文档内部链接与 `§` 引用。
 4. 用户可见变更更新 [CHANGELOG.md](CHANGELOG.md) / [CHANGELOG.en.md](CHANGELOG.en.md)。

@@ -21,7 +21,8 @@ English: [README.en.md](README.en.md)。
 | [M2 运行时模块记录](gates/TC-M2运行时模块记录-0.0.48.md) | 模块、helper、section、函数/描述符 GC 与 M2 对抗证据 |
 | [M3 运行时缓冲记录](gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` 帧表、双 arena、有界输入/十进制缓冲与 M3 对抗证据 |
 | [M4 集成对抗记录](gates/TC-M4集成对抗记录-0.0.48.md) | 四 profile 回归、S11 产物/确定性、分配器对齐与最大 token 门禁 |
-| [G12 门禁报告](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 本地门禁结论、发布签名证据关闭条件与当前限制 |
+| [G12 门禁报告](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论、发布证据与当前限制 |
+| [TC 发布流程](TC发布流程.md) | 候选提交、签名证据、master 快进、tag、自动 Release、资产验收与门禁关闭 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |
 | [ABI 规则矩阵](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 参考版本、双向 C/TC 互操作、规则覆盖与明确范围限制 |
@@ -39,7 +40,7 @@ English: [README.en.md](README.en.md)。
 证据速查：RISC-V/`riscv32` 平台见 S10 套件；源级调试见 `t2.debug`、`t2.gdb`；
 VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 tests README。
 
-- 当前工具链版本为 0.0.48，语言与契约版本保持 0.0.46/1；G0–G11 全部通过，G12 待发布签名证据。
+- 当前工具链版本为 0.0.48，语言与契约版本保持 0.0.46/1；G0–G12 全部通过，[v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已正式发布。发布流程见 [TC 发布流程](TC发布流程.md)。
 - CMake 配置生成构建树工具链清单，CTest 与直接脚本共用 `tests/toolchain.py`；手工命令使用
   `tests/run.py --exec`；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture

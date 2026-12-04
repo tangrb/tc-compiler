@@ -1,0 +1,147 @@
+# TC 发布流程
+
+本文规定 TC 工具链从候选分支到 GitHub Release 的标准发布流程。语言语义、诊断、ABI 与平台契约仍以
+[TC 语言及编译器标准 0.0.46](TC语言及编译器标准-0.0.46.md) 为准；发布流程不改变这些契约。
+
+## 1. 发布原则
+
+1. **唯一候选提交**：分支 CI、ASan、签名证据、tag 与 Release 必须绑定同一个最终候选提交。
+2. **先同步 master，再发布 tag**：`workflow_run` 触发的 Release 使用默认分支 `master` 上的工作流文件，
+   因此 master 必须先包含最终候选提交和最终 Release workflow。
+3. **证据绑定提交与分支**：手动 CI 生成的 G11 证据必须绑定最终候选提交，签名分支必须与发布分支一致。
+4. **失败关闭**：SKIP、缺失工具、证据不完整、审计失败或资产校验失败均不得发布。
+5. **已发布 tag 不可移动**：Release 已发布后，修复必须使用新版本或 patch 版本，不得重写 tag。
+6. **未发布 tag 移动需确认**：tag 已推送但 Release 尚不存在时，修复会产生新候选提交；移动 tag 前必须确认
+   没有已发布 Release 或下游依赖。
+
+## 2. 发布前检查
+
+发布分支约定为 `tc-X.Y.Z`，发布 tag 约定为 `vX.Y.Z`。命令中使用以下变量：
+
+```sh
+VERSION=0.0.49
+BRANCH="tc-$VERSION"
+TAG="v$VERSION"
+BASE_TAG=v0.0.48
+CANDIDATE="$(git rev-parse HEAD)"
+```
+
+开始前确认：
+
+- 工具链版本、语言版本与契约版本已按本版本目标更新；
+- CHANGELOG、README、文档地图、测试计数与门禁记录已同步；
+- `tests/tools/g11_evidence.py` 的 `SIGNER_REF` 指向本版本发布分支；
+- 工作区干净，没有未提交或未跟踪的发布相关文件；
+- Release workflow 中所有调用 `toolchain.install()` 的步骤都显式绑定 `TC_BUILD_DIR` 与
+  `TC_TOOLCHAIN_JSON`，且 `adversarial.release_workflow` 覆盖这些绑定。
+
+本地完整验证：
+
+```sh
+cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
+cmake --build .tmp/build
+ctest --test-dir .tmp/build --output-on-failure
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+python3 tests/tools/s10_release_audit.py --check
+python3 tests/adversarial/release_workflow_adversary.py
+python3 tests/closeout.py --build-dir .tmp/build --base "$BASE_TAG"
+git diff --check "$BASE_TAG..HEAD"
+```
+
+## 3. 推送候选分支并等待 CI
+
+```sh
+git push origin "tc-$VERSION"
+```
+
+等待分支 CI 与 ASan 全部成功。普通 push 不会生成签名证据，因为 `gdb-evidence` 仅限手动触发。
+
+## 4. 生成签名 G11 证据
+
+在最终候选提交上手动运行 CI：
+
+```sh
+gh workflow run ci.yml --ref "tc-$VERSION" \
+  -f container_digest="$(gh variable get TC_GDB_CONTAINER_DIGEST)"
+```
+
+等待 Linux、macOS 与 `gdb-evidence` 全部成功，并确认 `gdb-e2e-evidence` artifact 存在且未过期。
+证据查询必须绑定最终提交、`workflow_dispatch` 事件与成功状态；本地合成证据不能替代签名 artifact。
+
+## 5. 快进 master
+
+确认 master 是候选提交的祖先，然后将 master 快进到同一个候选提交：
+
+```sh
+git fetch origin master
+git merge-base --is-ancestor origin/master "$CANDIDATE"
+git push origin "$CANDIDATE":refs/heads/master
+git fetch origin master
+test "$(git rev-parse origin/master)" = "$CANDIDATE"
+```
+
+不要创建 merge commit；快进可保持候选 SHA 不变，继续使用刚生成的签名证据。
+
+## 6. 创建并推送发布 tag
+
+使用 annotated tag：
+
+```sh
+git tag -a "v$VERSION" -m "TC $VERSION release" "$CANDIDATE"
+git push origin "v$VERSION"
+```
+
+若 tag 已存在但 Release 尚未发布，必须先取得明确确认，才能执行：
+
+```sh
+git tag -f -a "v$VERSION" -m "TC $VERSION release" "$CANDIDATE"
+git push --force origin "v$VERSION"
+```
+
+## 7. 等待自动 Release
+
+tag push 会触发 tag CI 与 ASan；tag CI 成功后，`workflow_run` 会从 master 读取 Release workflow 并自动执行。
+标准流程不需要手动触发 Release。
+
+依次确认：
+
+- tag CI 的 Linux 与 macOS job 成功；
+- tag ASan 成功；
+- Release 的 Gate 成功；
+- Ubuntu 与 macOS 构建成功；
+- `Verify relocated release layout` 成功；
+- Publish 成功。
+
+若自动 Release 已失败但尚未发布，修复后必须生成新的候选提交和签名证据，重新快进 master，并按第 6 节
+处理未发布 tag。手动 dispatch Release 仅作为恢复手段，且必须选择 tag ref。
+
+## 8. 发布验收
+
+```sh
+gh release view "v$VERSION" \
+  --json tagName,isDraft,isPrerelease,publishedAt,url,assets
+gh run list --workflow Release --limit 5
+```
+
+确认：
+
+- Release 不是 draft 或 prerelease；
+- Linux 与 macOS 资产都存在且状态为 `uploaded`；
+- tag、master 与最终候选提交一致；
+- Release workflow 的 Gate、双平台构建与 Publish 全部成功。
+
+## 9. 关闭门禁与同步文档
+
+发布成功后：
+
+- 将对应 G 门禁记录更新为 PASS，并链接成功 Release run；
+- 同步 README、AGENTS、CONTRIBUTING、CHANGELOG、文档地图与测试 README；
+- 提交发布后的文档同步；不要移动已发布 tag；
+- 确认 `git status` 干净，`build/`、`.tmp/` 与生成物未入库。
+
+## 10. 失败分类
+
+- **确定性失败**：manifest 路径错误、权限不足、签名分支不匹配、digest/identity 不匹配、资产布局失败。
+  必须修复后重新生成候选提交与证据，不得靠重试绕过。
+- **瞬时失败**：网络中断、GitHub API 限流或 artifact 尚未传播。可有限重试，但必须保持 fail-closed。
+- **发布后失败**：已发布 tag 不得移动；使用新 patch 版本修复并重新执行完整流程。

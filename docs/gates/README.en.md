@@ -18,15 +18,15 @@ snapshots stay in git history rather than branch documentation.
 | G9 | S9 freestanding/bare metal and 32-bit backend | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 multi-target expansion and long-term regression | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **LOCAL PASS; signed release evidence pending** | [G12 record](TC-G12门禁报告-0.0.48.md), [M4 record](TC-M4集成对抗记录-0.0.48.md) |
+| G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12 record](TC-G12门禁报告-0.0.48.md), [M4 record](TC-M4集成对抗记录-0.0.48.md) |
 
 ## Current conclusion
 
-- G0–G11 PASS.
+- G0–G12 PASS.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
-  M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass. M4 adds S11 artifact/determinism gates, real allocator 16-byte alignment and four-profile maximum-token/mixed-read coverage; local M5 closeout is complete. G12 awaits signed release evidence.
+  M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass. M4 adds S11 artifact/determinism gates, real allocator 16-byte alignment and four-profile maximum-token/mixed-read coverage; local M5 closeout is complete. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) closed G12. See the [TC release process](../TC发布流程.md).
 - The current suite registers 121 CTests (59 fast); closeout runs 2 automation gates and 51 static checks; the CI
   preset runs 120 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
@@ -45,7 +45,7 @@ snapshots stay in git history rather than branch documentation.
   `pull_request_target` or fail-open steps, commit-bound evidence queries and
   identity-scoped candidate cleanup.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-  Local, SKIP or incomplete evidence cannot close G11.
+  Local, SKIP or incomplete evidence cannot close G11/G12.
 - Current capabilities, implementation boundaries and full reproduction commands are in the
   [README](../../README.md), [AGENTS](../../AGENTS.md) and [tests/README](../../tests/README.md).
 

@@ -17,13 +17,13 @@
 | G9 | S9 freestanding/裸机与 32 位后端 | **PASS** | [G9](TC-G9门禁报告-0.0.46.md) |
 | G10 | S10 多目标扩展与长期回归 | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 工具链与工程模型 | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
-| G12 | 0.0.48 裸机瘦身与运行时模块化 | **本地 PASS，待发布签名证据** | [G12 记录](TC-G12门禁报告-0.0.48.md)、[M4 记录](TC-M4集成对抗记录-0.0.48.md) |
+| G12 | 0.0.48 裸机瘦身与运行时模块化 | **PASS** | [G12 记录](TC-G12门禁报告-0.0.48.md)、[M4 记录](TC-M4集成对抗记录-0.0.48.md) |
 
 ## 当前结论
 
-- G0–G11 全部通过。
+- G0–G12 全部通过。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
-  验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过；M4 增加 S11 产物/确定性、真实分配器 16 字节对齐与四 profile 最大 token/混合读取门禁，M5 本地收尾已完成；G12 待发布签名证据。
+  验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过；M4 增加 S11 产物/确定性、真实分配器 16 字节对齐与四 profile 最大 token/混合读取门禁，M5 本地收尾已完成。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已成功关闭 G12，发布流程见 [TC 发布流程](../TC发布流程.md)。
 - 当前注册 121 项 CTest（fast 59）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
   `conformance.s10_long_branch` 后运行 120 项；`vm.gdb.protocol` 为 451 checks。
 - M0–M4 与 M5 本地聚焦测试通过；普通 CTest 121/121、ASan/UBSan 120/120、对抗套件 9/9；9 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。
@@ -35,7 +35,7 @@
 - 发布门禁校验自动/手动 tag 的 commit/tag 与签名证据，并强制 action SHA 固定、
   默认只读权限、禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit 与
   候选目录限定清理。
-- 固定 Linux CI 的四 profile 真实 gdb 签名证据已通过发布审计；本地、SKIP 或不完整证据不能关闭 G11。
+- 固定 Linux CI 的四 profile 真实 gdb 签名证据已通过发布审计；本地、SKIP 或不完整证据不能关闭 G11/G12。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与
   [tests/README](../../tests/README.md)。
 

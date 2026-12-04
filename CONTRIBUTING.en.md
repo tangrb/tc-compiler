@@ -1,13 +1,13 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. The current development branch is **`tc-0.0.48`**:
+Thanks for your interest in TC-Compiler. The current released branch is **`tc-0.0.48`**, and 0.0.49 has not started:
 the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and project model
 are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/TC开发计划-0.0.48.md)
 and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen, and the
 fixed fixtures are registered. M0 baseline, fixture validation and arena prototype measurements
 pass. M1 4 KiB alignment, section GC, explicit roots and B1, M2 runtime modules and
 function sections, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers
-also pass; M4 and local M5 closeout are complete; G12 awaits signed release evidence. Later version order is defined in the
+also pass; M4 and local M5 closeout are complete, 0.0.48 is released and G12 is PASS. Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
@@ -18,8 +18,8 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- 0.0.48 release closure: generate signed G11 evidence for the final candidate commit, create the `v0.0.48` release and close G12; M0–M5 local implementation and validation are complete.
 - 0.0.49 struct access, stack-frame/call and floating-point fast paths.
+- Release-process and Release-gate maintenance.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
 - Native compiler design: IR, ABI, profiles, roadmap.
 - `src/` frozen contracts, module boundaries and front-end interfaces.
@@ -42,7 +42,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Development branch: `tc-0.0.48`.
+- Released branch: `tc-0.0.48`; the 0.0.49 development branch has not been created.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
@@ -106,7 +106,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 121 registered tests (59 fast), 2 automation gates and 51 static closing checks; G0–G11 PASS, 0.0.48 M0–M4 PASS and local M5 closeout complete.
+There are 121 registered tests (59 fast), 2 automation gates and 51 static closing checks; G0–G12 PASS, 0.0.48 M0–M4 PASS, local M5 closeout complete and the release is published.
 The CI preset runs 120 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
@@ -116,6 +116,16 @@ AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,
 `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32`; P4a also needs
 `llvm-dwarfdump`, and T2/T3 need `gdb`. Full dependencies and the
 `-DTC_ENABLE_AOT_TESTS=OFF` boundary are documented in the README.
+
+## Releases
+
+Formal releases must follow the [TC release process](docs/TC发布流程.md). Core requirements:
+
+- Branch CI, ASan, signed G11 evidence, tag and Release bind the same final candidate commit.
+- Automatic Release uses the workflow on `master` through `workflow_run`, so `master` must be fast-forwarded to the final candidate before tagging.
+- Manually dispatched CI evidence must bind the final commit and release branch.
+- Tag CI/ASan, Release Gate, both platform builds, layout verification and Publish must all succeed before closing the gate.
+- Published tags must not move; moving an unpublished tag requires explicit confirmation.
 
 ## Issues
 
@@ -128,7 +138,7 @@ Please search existing issues and documents first. Include:
 
 ## Pull requests
 
-1. Branch from `tc-0.0.48` with a short-lived branch.
+1. Branch from `master` or the current development branch with a short-lived branch.
 2. Keep the change minimal; avoid unrelated formatting.
 3. Check internal links and `§` references.
 4. Update [CHANGELOG.md](CHANGELOG.md) / [CHANGELOG.en.md](CHANGELOG.en.md) for user-visible changes.

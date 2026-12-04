@@ -31,7 +31,7 @@ PASS 证据。
 [运行时模块化设计](../docs/TC运行时模块化设计-0.0.48.md)。M0–M3 已注册
 `toolchain.runtime_size_fixtures`、`toolchain.size_baseline`、`toolchain.runtime_layout` 与
 `toolchain.arena_prototype`，覆盖 fixture/侧车追溯、四 profile B0/B1、独立 ELF/归档解析、
-4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC；M3 增加 `D+1` 帧表、64/384 KiB 双 arena、16 KiB Token/replay、混合读取与 allocator 状态码断言。M4 增加 `conformance.s11_artifact`、`conformance.s11_runtime_alloc`、`determinism.s11` 与 B1→最终 ELF/BSS 比较；真实分配器由 `runtime.allocator` 覆盖对齐、拆分、复用、realloc 与容量边界。M5 本地收尾完成；G12 待发布签名证据。
+4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC；M3 增加 `D+1` 帧表、64/384 KiB 双 arena、16 KiB Token/replay、混合读取与 allocator 状态码断言。M4 增加 `conformance.s11_artifact`、`conformance.s11_runtime_alloc`、`determinism.s11` 与 B1→最终 ELF/BSS 比较；真实分配器由 `runtime.allocator` 覆盖对齐、拆分、复用、realloc 与容量边界。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 [TC 发布流程](../docs/TC发布流程.md)。
 
 `determinism.s1` 默认保持完整验证；`--phase=repeated|harness|order` 可单独运行
 重复执行、哈希种子或顺序扰动阶段，`--shard-index`/`--shard-count` 对源与用例

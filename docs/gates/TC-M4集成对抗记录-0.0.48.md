@@ -45,4 +45,4 @@ python3 tests/closeout.py --build-dir .tmp/build --base "$TC_RELEASE_BASE_REF"
 - macOS 不支持 AddressSanitizer leak detection；本机使用 `detect_leaks=0`，Linux CI 保持
   `detect_leaks=1`。
 - 自定义 freestanding 目标运行时不由宿主消毒器执行；目标路径由 QEMU、平台与结构测试覆盖。
-- M5 本地版本与文档收尾完成；G12 必须在发布流水线校验签名 G11 证据后关闭。
+- M5 本地版本与文档收尾完成；G12 已随 0.0.48 发布关闭，见 [G12 记录](TC-G12门禁报告-0.0.48.md)。

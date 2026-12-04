@@ -23,7 +23,8 @@ Chinese: [README.md](README.md).
 | [M2 runtime-module record](gates/TC-M2运行时模块记录-0.0.48.md) | Modules, helpers, sections, function/descriptor GC and M2 adversarial evidence |
 | [M3 runtime-buffer record](gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` frames, dual arenas, bounded input/decimal buffers and M3 adversarial evidence |
 | [M4 integration record](gates/TC-M4集成对抗记录-0.0.48.md) | Four-profile regression, S11 artifact/determinism, allocator alignment and maximum-token gates |
-| [G12 gate record](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 local gate conclusion, signed-evidence closure conditions and current limits |
+| [G12 gate record](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion, release evidence and current limits |
+| [TC release process](TC发布流程.md) | Candidate commit, signed evidence, master fast-forward, tag, automatic Release, artifact verification and gate closure |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure for review evidence |
 | [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
@@ -44,7 +45,7 @@ Evidence quick index: RISC-V/`riscv32` platform coverage is in the S10 suites;
 source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 `vm.gdb.protocol`. Full entry points and reproduction commands live in the tests README.
 
-- Current toolchain 0.0.48 keeps language/contract 0.0.46/1; G0–G11 PASS and G12 awaits signed release evidence.
+- Current toolchain 0.0.48 keeps language/contract 0.0.46/1; G0–G12 PASS and [v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) is released. See the [TC release process](TC发布流程.md).
 - CMake writes a build-tree toolchain manifest shared by CTest and direct scripts through
   `tests/toolchain.py`; use `tests/run.py --exec` for ad-hoc commands. `tests/closeout.py`
   automatically runs the diff/adversarial gates and 51 static checks.
