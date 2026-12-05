@@ -10,6 +10,7 @@
  */
 #include "backend/arm32/emit_internal.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -91,7 +92,74 @@ static void emit_int_compare(TcArm32Emitter *emitter, const TcInstr *instr) {
     tc_arm32_store_result64(emitter, instr, 0u, 1u);
 }
 
+static void arm32_check_f32_nan(TcArm32Emitter *emitter, unsigned reg,
+                                const char *fallback) {
+    tc_arm32_write(emitter,
+                   "  and r12, r%u, #0x7fffffff\n"
+                   "  lsr r12, r12, #23\n"
+                   "  cmp r12, #0xff\n"
+                   "  bne 1f\n"
+                   "  lsl r12, r%u, #9\n"
+                   "  lsr r12, r12, #9\n"
+                   "  cmp r12, #0\n"
+                   "  bne %s\n"
+                   "1:\n", reg, reg, fallback);
+}
+
+static void arm32_canonical_f32_nan(TcArm32Emitter *emitter, unsigned id) {
+    tc_arm32_write(emitter,
+                   "  and r12, r0, #0x7fffffff\n"
+                   "  lsr r12, r12, #23\n"
+                   "  cmp r12, #0xff\n"
+                   "  bne .Lfloat_nan_done_%u\n"
+                   "  lsl r12, r0, #9\n"
+                   "  lsr r12, r12, #9\n"
+                   "  cmp r12, #0\n"
+                   "  beq .Lfloat_nan_done_%u\n"
+                   "  movw r0, #0x7fc0\n"
+                   "  lsl r0, r0, #16\n"
+                   ".Lfloat_nan_done_%u:\n", id, id, id);
+}
+
 static void emit_float_binop(TcArm32Emitter *emitter, const TcInstr *instr) {
+    if (instr->type->tag == TC_TY_F32 && instr->op != TC_MOD) {
+        unsigned id = tc_arm32_label(emitter);
+        char fallback[64];
+        const char *mnemonic = instr->op == TC_ADD ? "vadd.f32" :
+                               instr->op == TC_SUB ? "vsub.f32" :
+                               instr->op == TC_MUL ? "vmul.f32" : "vdiv.f32";
+        snprintf(fallback, sizeof(fallback), ".Lfloat_fallback_%u", id);
+        tc_arm32_load_operand32(emitter, &instr->args[0].value, 3u);
+        tc_arm32_write(emitter, "  movs r4, #0\n");
+        tc_arm32_load_operand32(emitter, &instr->args[1].value, 5u);
+        tc_arm32_write(emitter, "  movs r6, #0\n");
+        arm32_check_f32_nan(emitter, 3u, fallback);
+        arm32_check_f32_nan(emitter, 5u, fallback);
+        tc_arm32_write(emitter,
+                       "  movs r12, #0\n  vmsr fpscr, r12\n"
+                       "  vmov s0, r3\n  vmov s1, r5\n"
+                       "  %s s0, s0, s1\n"
+                       "  vmrs r12, fpscr\n  and r12, r12, #0x1f\n"
+                       "  cmp r12, #0\n  bne %s\n"
+                       "  vmov r0, s0\n", mnemonic, fallback);
+        if (instr->mode == TC_IEEE) {
+            arm32_canonical_f32_nan(emitter, id);
+        }
+        tc_arm32_write(emitter, "  b .Lfloat_done_%u\n%s:\n", id, fallback);
+        tc_arm32_arg_immediate(emitter, 0u, (uint32_t)instr->op);
+        tc_arm32_arg_immediate(emitter, 1u, (uint32_t)instr->mode);
+        tc_arm32_arg_immediate(emitter, 2u, (uint32_t)instr->type->tag);
+        tc_arm32_write(emitter, "  str r4, [sp, #0]\n  str r5, [sp, #4]\n"
+                                "  str r6, [sp, #8]\n");
+        tc_arm32_arg_immediate(emitter, 7u, instr->span.line);
+        tc_arm32_arg_immediate(emitter, 8u, instr->span.column);
+        tc_arm32_arg_file(emitter, 9u, &instr->span);
+        tc_arm32_emit_call0(emitter, "tc_arm32_float32_binop");
+        tc_arm32_write(emitter, "  movs r12, #0\n  vmsr fpscr, r12\n"
+                                ".Lfloat_done_%u:\n", id);
+        tc_arm32_store_result64(emitter, instr, 0u, 1u);
+        return;
+    }
     tc_arm32_arg_immediate(emitter, 0u, (uint32_t)instr->op);
     tc_arm32_arg_immediate(emitter, 1u, (uint32_t)instr->mode);
     tc_arm32_arg_immediate(emitter, 2u, (uint32_t)instr->type->tag);
@@ -109,16 +177,21 @@ static void emit_float_binop(TcArm32Emitter *emitter, const TcInstr *instr) {
 }
 
 static void emit_float_unop(TcArm32Emitter *emitter, const TcInstr *instr) {
-    tc_arm32_arg_immediate(emitter, 0u, (uint32_t)instr->op);
-    tc_arm32_arg_immediate(emitter, 1u, (uint32_t)instr->type->tag);
     tc_arm32_arg_operand(emitter, 2u, &instr->args[0].value, 0);
     tc_arm32_arg_operand(emitter, 3u, &instr->args[0].value, 1);
-    tc_arm32_emit_call0(emitter, "tc_arm32_float_unop");
+    if (instr->type->tag == TC_TY_F32) {
+        tc_arm32_write(emitter, "  %s r0, r2, #0x%x\n",
+                       instr->op == TC_ABS ? "and" : "eor",
+                       instr->op == TC_ABS ? 0x7fffffff : 0x80000000);
+        tc_arm32_write(emitter, "  movs r1, #0\n");
+    } else {
+        tc_arm32_write(emitter, "  mov r0, r2\n  %s r1, r3, #0x80000000\n",
+                       instr->op == TC_ABS ? "bic" : "eor");
+    }
     tc_arm32_store_result64(emitter, instr, 0u, 1u);
 }
 
-static void emit_float_compare(TcArm32Emitter *emitter,
-                               const TcInstr *instr) {
+static void emit_float_compare_legacy(TcArm32Emitter *emitter, const TcInstr *instr) {
     tc_arm32_arg_immediate(emitter, 0u, (uint32_t)instr->op);
     tc_arm32_arg_immediate(emitter, 1u, (uint32_t)instr->type->tag);
     tc_arm32_arg_operand(emitter, 2u, &instr->args[0].value, 0);
@@ -129,6 +202,77 @@ static void emit_float_compare(TcArm32Emitter *emitter,
         emitter, instr->type->tag == TC_TY_F64 ? "tc_arm32_float64_compare"
                                                : "tc_arm32_float32_compare");
     tc_arm32_store_result64(emitter, instr, 0u, 1u);
+}
+
+static void emit_float_compare(TcArm32Emitter *emitter,
+                               const TcInstr *instr) {
+    if (instr->type->tag != TC_TY_F32) {
+        emit_float_compare_legacy(emitter, instr);
+        return;
+    }
+    {
+        unsigned id = tc_arm32_label(emitter);
+        char fallback[64];
+        snprintf(fallback, sizeof(fallback), ".Lfloat_cmp_fallback_%u", id);
+        tc_arm32_load_operand32(emitter, &instr->args[0].value, 2u);
+        tc_arm32_write(emitter, "  movs r3, #0\n");
+        tc_arm32_load_operand32(emitter, &instr->args[1].value, 4u);
+        tc_arm32_write(emitter, "  movs r5, #0\n");
+        arm32_check_f32_nan(emitter, 2u, fallback);
+        arm32_check_f32_nan(emitter, 4u, fallback);
+        tc_arm32_write(emitter,
+                       "  movs r12, #0\n  vmsr fpscr, r12\n"
+                       "  vmov s0, r2\n  vmov s1, r4\n  vcmp.f32 s0, s1\n"
+                       "  vmrs r11, fpscr\n  and r12, r11, #0x1f\n"
+                       "  cmp r12, #0\n  bne %s\n"
+                       "  lsr r11, r11, #28\n",
+                       fallback);
+        switch (instr->op) {
+        case TC_EQ:
+            tc_arm32_write(emitter, "  tst r11, #4\n  bne .Lfloat_cmp_true_%u\n"
+                                    "  b .Lfloat_cmp_false_%u\n", id, id);
+            break;
+        case TC_NE:
+            tc_arm32_write(emitter, "  tst r11, #4\n  beq .Lfloat_cmp_true_%u\n"
+                                    "  b .Lfloat_cmp_false_%u\n", id, id);
+            break;
+        case TC_LT:
+            tc_arm32_write(emitter, "  tst r11, #8\n  beq .Lfloat_cmp_false_%u\n"
+                                    "  tst r11, #1\n  bne .Lfloat_cmp_false_%u\n"
+                                    "  b .Lfloat_cmp_true_%u\n", id, id, id);
+            break;
+        case TC_LE:
+            tc_arm32_write(emitter, "  tst r11, #2\n  beq .Lfloat_cmp_true_%u\n"
+                                    "  tst r11, #4\n  bne .Lfloat_cmp_true_%u\n"
+                                    "  b .Lfloat_cmp_false_%u\n", id, id, id);
+            break;
+        case TC_GT:
+            tc_arm32_write(emitter, "  tst r11, #4\n  bne .Lfloat_cmp_false_%u\n"
+                                    "  lsr r12, r11, #3\n  eor r12, r12, r11\n"
+                                    "  tst r12, #1\n  bne .Lfloat_cmp_false_%u\n"
+                                    "  b .Lfloat_cmp_true_%u\n", id, id, id);
+            break;
+        default:
+            tc_arm32_write(emitter, "  lsr r12, r11, #3\n  eor r12, r12, r11\n"
+                                    "  tst r12, #1\n  beq .Lfloat_cmp_true_%u\n"
+                                    "  b .Lfloat_cmp_false_%u\n", id, id);
+            break;
+        }
+        tc_arm32_write(emitter,
+                       ".Lfloat_cmp_true_%u:\n  movs r0, #1\n  b .Lfloat_cmp_done_%u\n"
+                       ".Lfloat_cmp_false_%u:\n  movs r0, #0\n"
+                       ".Lfloat_cmp_done_%u:\n  b .Lfloat_cmp_after_%u\n",
+                       id, id, id, id, id);
+        tc_arm32_write(emitter, "%s:\n", fallback);
+        tc_arm32_arg_immediate(emitter, 0u, (uint32_t)instr->op);
+        tc_arm32_arg_immediate(emitter, 1u, (uint32_t)instr->type->tag);
+        tc_arm32_write(emitter, "  str r3, [sp, #0]\n  str r4, [sp, #4]\n"
+                                "  str r5, [sp, #8]\n");
+        tc_arm32_emit_call0(emitter, "tc_arm32_float32_compare");
+        tc_arm32_write(emitter, "  movs r12, #0\n  vmsr fpscr, r12\n"
+                                ".Lfloat_cmp_after_%u:\n", id);
+        tc_arm32_store_result64(emitter, instr, 0u, 1u);
+    }
 }
 
 static const char *arm32_cast_symbol(uint32_t source, uint32_t destination) {
@@ -151,6 +295,12 @@ static void emit_cast(TcArm32Emitter *emitter, const TcInstr *instr) {
         tc_arm32_value_type(emitter, &instr->args[0].value);
     if (source == NULL || instr->type == NULL) {
         tc_arm32_error(emitter, "cast without source or destination type");
+        return;
+    }
+    if (source->tag == TC_TY_F32 && instr->type->tag == TC_TY_F32) {
+        tc_arm32_load_operand32(emitter, &instr->args[0].value, 2u);
+        tc_arm32_write(emitter, "  movs r3, #0\n  mov r0, r2\n  mov r1, r3\n");
+        tc_arm32_store_result64(emitter, instr, 0u, 1u);
         return;
     }
     tc_arm32_arg_immediate(emitter, 0u, (uint32_t)source->tag);
@@ -749,9 +899,7 @@ static void emit_copy(TcArm32Emitter *emitter, const TcInstr *instr) {
         tc_arm32_operand_address(emitter, &instr->args[0].value,
                                  TC_ARM32_TMP0);
         emit_dst_address(emitter, instr, 0u);
-        tc_arm32_write(emitter, "  mov r1, r%u\n", TC_ARM32_TMP0);
-        tc_arm32_move_immediate(emitter, 2u, (uint32_t)size);
-        tc_arm32_write(emitter, "  bl memcpy\n");
+        tc_arm32_copy_bytes(emitter, TC_ARM32_TMP0, 0u, size);
         if (emitter->profile->checked_build) {
             define_dst_range(emitter, instr, size);
         }

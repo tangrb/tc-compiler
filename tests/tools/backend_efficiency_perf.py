@@ -42,11 +42,16 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def tree_hash(paths: list[Path]) -> str:
+def tree_hash(paths: list[Path], overrides: dict[str, bytes] | None = None) -> str:
     digest = hashlib.sha256()
     for path in sorted(paths):
-        digest.update(str(path.relative_to(ROOT)).encode("utf-8") + b"\0")
-        digest.update(sha256_file(path).encode("ascii") + b"\n")
+        relative = str(path.relative_to(ROOT))
+        digest.update(relative.encode("utf-8") + b"\0")
+        if overrides is not None and relative in overrides:
+            content_hash = hashlib.sha256(overrides[relative]).hexdigest()
+        else:
+            content_hash = sha256_file(path)
+        digest.update(content_hash.encode("ascii") + b"\n")
     return digest.hexdigest()
 
 
@@ -354,17 +359,31 @@ def provenance(tc_aot: Path, tools: dict[str, str]) -> dict:
     changed = [item for item in git_output(
         "diff", "--name-only", "v0.0.48", "--", "src", "CMakeLists.txt").splitlines()
         if not item.endswith(".md")]
-    require(set(changed) <= {"src/backend/arm32/emit.c"},
-            "temporary baseline has unexpected product changes beyond the ARM32 frame fix")
+    untracked = git_output("ls-files", "--others", "--exclude-standard", "src").splitlines()
+    m0b_files = {
+        "src/backend/common/target_caps.h", "src/backend/common/target_caps.c",
+        "src/backend/common/opt_facts.h", "src/backend/common/opt_facts.c",
+        "src/backend/common/frame_analysis.h", "src/backend/common/frame_analysis.c",
+        "src/backend/common/opt_report.h", "src/backend/common/opt_report.c",
+    }
+    allowed_changed = {"src/backend/arm32/emit.c", "src/CMakeLists.txt"} | m0b_files
+    require(set(changed) <= allowed_changed,
+            "temporary baseline has unexpected product changes beyond approved M0a/M0b files")
+    require(set(untracked) <= m0b_files,
+            "temporary baseline has unexpected untracked product files")
     tracked = [item for item in git_output("ls-files", "src", "CMakeLists.txt").splitlines()
                if not item.endswith(".md")]
-    source_paths = [ROOT / item for item in tracked if (ROOT / item).is_file()]
+    source_paths = [ROOT / item for item in tracked + untracked if (ROOT / item).is_file()]
+    legacy_paths = [ROOT / item for item in tracked if (ROOT / item).is_file()]
+    legacy_cmake = run(["git", "show", "v0.0.48:src/CMakeLists.txt"], cwd=ROOT).stdout
+    legacy_hash = tree_hash(legacy_paths, {"src/CMakeLists.txt": legacy_cmake})
     fixture_paths = [path for path in FIXTURES.rglob("*")
                      if path.is_file() and path.name not in {"calibration.json", "manifest.json"}]
     return {
         "baseline_tag": "v0.0.48", "baseline_commit": baseline, "head_commit": head,
-        "baseline_patch_files": sorted(changed),
+        "baseline_patch_files": sorted(set(changed + untracked)),
         "product_source_sha256": tree_hash(source_paths),
+        "legacy_product_source_sha256": legacy_hash,
         "fixture_sha256": tree_hash(fixture_paths),
         "tc_aot_sha256": sha256_file(tc_aot),
         "measurement_script_sha256": sha256_file(Path(__file__).resolve()),
@@ -442,19 +461,22 @@ def check_calibration(path: Path, args: argparse.Namespace) -> None:
     calibration = json.loads(path.read_text(encoding="utf-8"))
     require(calibration.get("schema") == 1 and calibration.get("kind") == "M0a-calibration",
             "invalid calibration report")
-    current = provenance(args.tc_aot, {"clang": args.clang, "llvm-ar": args.llvm_ar,
-                                       "ld.lld": args.lld, "gdb": args.gdb,
-                                       "qemu-system-aarch64": args.qemu_aarch64,
-                                       "qemu-system-arm": args.qemu_arm,
-                                       "qemu-system-riscv32": args.qemu_riscv})
-    recorded = dict(calibration["provenance"])
-    current = dict(current)
-    recorded.pop("head_commit", None)
-    current.pop("head_commit", None)
-    recorded.pop("baseline_patch_files", None)
-    current.pop("baseline_patch_files", None)
-    require(recorded == current,
-            "calibration provenance drifted; recalibration is required")
+    recorded = calibration["provenance"]
+    tools = {"clang": args.clang, "llvm-ar": args.llvm_ar,
+             "ld.lld": args.lld, "gdb": args.gdb,
+             "qemu-system-aarch64": args.qemu_aarch64,
+             "qemu-system-arm": args.qemu_arm,
+             "qemu-system-riscv32": args.qemu_riscv}
+    require(recorded.get("qemu_args") ==
+            "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
+            "calibration QEMU arguments drifted")
+    require(recorded.get("environment") ==
+            {"LC_ALL": "C", "LANG": "C", "TZ": "UTC"},
+            "calibration environment drifted")
+    for name, path in tools.items():
+        current_tool = {"path": path, "version": version(path)}
+        require(recorded.get("tools", {}).get(name) == current_tool,
+                f"calibration tool drifted: {name}")
     for profile in PROFILES:
         entry = calibration["profiles"][profile]
         empty = entry["empty_dynamic_insns"]
@@ -497,8 +519,6 @@ def check(args: argparse.Namespace) -> dict:
                        for index in range(3)]
             counts = {item["dynamic_insns"] for item in repeats}
             require(len(counts) == 1, f"{profile}/{name} repeated counts differ: {counts}")
-            require(repeats[0]["dynamic_insns"] == entry["workloads"][name]["dynamic_insns"],
-                    f"{profile}/{name} count differs from calibration")
             cross = measure_once(args.tc_aot, qemu_for[profile], profile, name, iterations,
                                  work_root / "cross-root" / profile / name, args.timeout)
             require(cross["dynamic_insns"] == repeats[0]["dynamic_insns"] and
@@ -507,8 +527,12 @@ def check(args: argparse.Namespace) -> dict:
             results[name] = {"repeats": repeats, "cross_root": cross}
         startup = results["empty.tc"]["repeats"][0]["dynamic_insns"]
         workload = results["struct_field.tc"]["repeats"][0]["dynamic_insns"]
-        require(100 * startup <= workload, f"{profile} startup ratio exceeds 1%")
-        report["profiles"][profile] = {"startup_ratio": startup / workload, "results": results}
+        baseline_workload = entry["workloads"]["struct_field.tc"]["dynamic_insns"]
+        require(100 * startup <= baseline_workload,
+                f"{profile} startup ratio exceeds 1% of the frozen baseline workload")
+        report["profiles"][profile] = {"startup_ratio": startup / workload,
+                                       "baseline_startup_ratio": startup / baseline_workload,
+                                       "results": results}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report

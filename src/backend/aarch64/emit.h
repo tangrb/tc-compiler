@@ -17,6 +17,7 @@
 #include <stdio.h>
 
 #include "backend/common/emit_stats.h"
+#include "backend/common/opt_report.h"
 #include "ir/ir.h"
 #include "ir/linemap.h"
 #include "runtime/profile.h"
@@ -37,7 +38,7 @@ TcAArch64EmitStatus tc_aarch64_emit_asm(
     FILE *out, const TcIR *ir, const TcPlatformProfile *profile,
     const TcTargetDesc *target, const TcLineMap *linemap,
     char *error_message, size_t error_message_capacity,
-    TcTargetStats *target_stats);
+    TcTargetStats *target_stats, TcBeOptCollector *opt_collector);
 
 /* Symbol names used by the emitted assembly and supplied by the AArch64
  * runtime below.  Kept here so the toolchain driver can audit the link. */

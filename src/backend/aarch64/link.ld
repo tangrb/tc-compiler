@@ -21,7 +21,10 @@ SECTIONS
     __tc_code_end = .;
   }
   . = ALIGN(0x1000);
-  .rodata : { *(.rodata*) }
+  .rodata : {
+    KEEP(*(.tc_page_table))
+    *(.rodata*)
+  }
   . = ALIGN(0x1000);
   .data : { *(.data*) }
   . = ALIGN(0x1000);

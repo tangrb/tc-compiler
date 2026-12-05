@@ -1548,11 +1548,12 @@ TcImplError tc_aot_outputs_preflight(const TcAotStdio *stdio,
                                      TcAotOutputs *outputs) {
     static const size_t slots[] = {
         TC_AOT_OUTPUT_DUMP, TC_AOT_OUTPUT_LINEMAP, TC_AOT_OUTPUT_TRACE,
-        TC_AOT_OUTPUT_STATS, TC_AOT_OUTPUT_GDB_ELF, TC_AOT_OUTPUT_RESULT
+        TC_AOT_OUTPUT_STATS, TC_AOT_OUTPUT_GDB_ELF, TC_AOT_OUTPUT_RESULT,
+        TC_AOT_OUTPUT_OPT_REPORT
     };
     const char *paths[TC_AOT_OUTPUT_COUNT] = { NULL, NULL, NULL,
-                                               NULL, NULL, NULL };
-    int enabled[TC_AOT_OUTPUT_COUNT] = { 0, 0, 0, 0, 0, 0 };
+                                               NULL, NULL, NULL, NULL };
+    int enabled[TC_AOT_OUTPUT_COUNT] = { 0, 0, 0, 0, 0, 0, 0 };
     TcImplError impl = TC_IMPL_OK;
     size_t i;
     if (stdio == NULL || options == NULL || outputs == NULL ||
@@ -1607,6 +1608,11 @@ TcImplError tc_aot_outputs_preflight(const TcAotStdio *stdio,
     if (options->gdb_elf_out_seen) {
         paths[TC_AOT_OUTPUT_GDB_ELF] = options->gdb_elf_out;
         enabled[TC_AOT_OUTPUT_GDB_ELF] = 1;
+    }
+    if (options->opt_report_seen) {
+        paths[TC_AOT_OUTPUT_OPT_REPORT] = options->opt_report[0] != '\0'
+                                               ? options->opt_report : NULL;
+        enabled[TC_AOT_OUTPUT_OPT_REPORT] = 1;
     }
     if (aot) {
         paths[TC_AOT_OUTPUT_RESULT] = options->output;
@@ -1730,7 +1736,8 @@ static int emit_assembly_to(const TcIR *ir,
                             const TcLineMap *linemap,
                             int output_fd, char *error_message,
                             size_t error_capacity, int *is_unsupported,
-                            TcTargetStats *target_stats) {
+                            TcTargetStats *target_stats,
+                            TcBeOptCollector *opt_collector) {
     FILE *output_file;
     int unsupported = 0;
     const char *io_detail = output_fd >= 0
@@ -1755,7 +1762,7 @@ static int emit_assembly_to(const TcIR *ir,
     if (instance->is_arm32) {
         TcArm32EmitStatus status =
             tc_arm32_emit_asm(output_file, ir, profile, profile->target, linemap,
-                              error_message, error_capacity, target_stats);
+                              error_message, error_capacity, target_stats, opt_collector);
         unsupported = status == TC_ARM32_EMIT_UNSUPPORTED;
         io_error = status == TC_ARM32_EMIT_IO;
         oom_error = status == TC_ARM32_EMIT_OOM;
@@ -1763,7 +1770,7 @@ static int emit_assembly_to(const TcIR *ir,
     } else if (instance->is_riscv32) {
         TcRiscv32EmitStatus status =
             tc_riscv32_emit_asm(output_file, ir, profile, profile->target, linemap,
-                                error_message, error_capacity, target_stats);
+                                error_message, error_capacity, target_stats, opt_collector);
         unsupported = status == TC_RISCV32_EMIT_UNSUPPORTED;
         io_error = status == TC_RISCV32_EMIT_IO;
         oom_error = status == TC_RISCV32_EMIT_OOM;
@@ -1771,7 +1778,7 @@ static int emit_assembly_to(const TcIR *ir,
     } else {
         TcAArch64EmitStatus status =
             tc_aarch64_emit_asm(output_file, ir, profile, profile->target, linemap,
-                                error_message, error_capacity, target_stats);
+                                error_message, error_capacity, target_stats, opt_collector);
         unsupported = status == TC_AARCH64_EMIT_UNSUPPORTED;
         io_error = status == TC_AARCH64_EMIT_IO;
         oom_error = status == TC_AARCH64_EMIT_OOM;
@@ -2082,12 +2089,58 @@ static int finish_ir_stats(TcAotObserveStats *stats) {
     return impl == TC_IMPL_OK ? 0 : report(impl, "cannot finish statistics");
 }
 
+static int publish_opt_report(TcBeOptCollector *collector,
+                              const TcCliOptions *options,
+                              TcAotOutputs *outputs) {
+    TcAotOutput *output;
+    FILE *stream;
+    const char *error = NULL;
+    int failed = 0;
+    if (collector == NULL || options == NULL || outputs == NULL ||
+        !options->opt_report_seen) {
+        return 0;
+    }
+    if (tc_be_opt_report_validate(&collector->report, &error) != 0) {
+        return report(TC_IMPL_INTERNAL, error);
+    }
+    if (options->opt_report[0] == '\0') {
+        if (tc_be_opt_report_write_json(stderr, &collector->report) != 0 ||
+            tc_cli_flush(stderr) != 0) {
+            return report(TC_IMPL_IO, "cannot write optimization report");
+        }
+        return 0;
+    }
+    output = &outputs->output[TC_AOT_OUTPUT_OPT_REPORT];
+    stream = tc_aot_output_stage(output, 0);
+    if (stream == NULL) {
+        return report(TC_IMPL_IO, "cannot stage optimization report");
+    }
+    if (tc_be_opt_report_write_json(stream, &collector->report) != 0 ||
+        fflush(stream) != 0 || fsync(fileno(stream)) != 0) {
+        failed = 1;
+    }
+    if (fclose(stream) != 0) {
+        failed = 1;
+    }
+    output->staging_fd = -1;
+    if (failed) {
+        (void)discard_output(output);
+        return report(TC_IMPL_IO, "cannot write optimization report");
+    }
+    if (tc_aot_output_commit(output) != TC_IMPL_OK) {
+        (void)discard_output(output);
+        return report(TC_IMPL_IO, "cannot publish optimization report");
+    }
+    return 0;
+}
+
 static int run_aot(const TcAnalysis *analysis,
                    const TcPlatformProfile *profile,
                    const TcCliOptions *options,
                    const TcLineMap *linemap,
                    TcAotOutputs *outputs,
-                   TcAotObserveStats *observe_stats) {
+                   TcAotObserveStats *observe_stats,
+                   TcBeOptCollector *opt_collector) {
     const TcIR *ir;
     char error_message[512];
     TcAotWorkspace workspace = {-1, {0}, {0}};
@@ -2169,7 +2222,8 @@ static int run_aot(const TcAnalysis *analysis,
         int status = emit_assembly_to(ir, profile, &instance, linemap, -1,
                                       error_message, sizeof(error_message),
                                       &unsupported,
-                                      options->stats ? &target_stats : NULL);
+                                      options->stats ? &target_stats : NULL,
+                                    opt_collector);
         if (status != 0) {
             int stats_status = finish_ir_stats(observe_stats);
             if (stats_status != 0) {
@@ -2226,7 +2280,8 @@ static int run_aot(const TcAnalysis *analysis,
     exit_status = emit_assembly_to(ir, profile, &instance, linemap, assembly.fd,
                                    error_message, sizeof(error_message),
                                    &is_unsupported,
-                                   options->stats ? &target_stats : NULL);
+                                   options->stats ? &target_stats : NULL,
+                                   opt_collector);
     if (exit_status != 0) {
         int stats_status;
         (void)tc_aot_temps_cleanup(&assembly, &object, &image, &workspace,
@@ -2512,6 +2567,8 @@ int tc_aot_driver_run_prepared(const TcAotStdio *stdio,
                                TcAotOutputs *outputs) {
     TcLineMap *linemap = NULL;
     TcAotObserveStats observe_stats;
+    TcBeOptCollector opt_collector;
+    int have_opt_collector = 0;
     TcImplError impl;
     int result;
     if (stdio == NULL || analysis == NULL || profile == NULL || options == NULL ||
@@ -2557,13 +2614,29 @@ int tc_aot_driver_run_prepared(const TcAotStdio *stdio,
         tc_linemap_destroy(linemap);
         return tc_impl_error_exit(impl);
     }
+    if (options->opt_report_seen) {
+        if (tc_be_opt_collector_init(&opt_collector, tc_analysis_ir(analysis),
+                                     profile,
+                                     options->opt == TC_OPT_O2 ? "O2" : "O0",
+                                     options->checked, options->debug) != 0) {
+            tc_linemap_destroy(linemap);
+            return report(TC_IMPL_OOM, NULL);
+        }
+        have_opt_collector = 1;
+    }
     result = run_aot(analysis, profile, options, linemap, outputs,
-                     &observe_stats);
+                     &observe_stats, have_opt_collector ? &opt_collector : NULL);
     if (observe_stats.stream.file != NULL) {
         TcImplError stats_impl = tc_observe_stats_finish_aot(&observe_stats, NULL);
         if (stats_impl != TC_IMPL_OK) {
             result = report(stats_impl, "cannot finish statistics");
         }
+    }
+    if (result == TC_EXIT_OK && have_opt_collector) {
+        result = publish_opt_report(&opt_collector, options, outputs);
+    }
+    if (have_opt_collector) {
+        tc_be_opt_collector_destroy(&opt_collector);
     }
     impl = tc_aot_outputs_release_observations(outputs);
     if (impl != TC_IMPL_OK) {

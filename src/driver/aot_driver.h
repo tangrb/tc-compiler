@@ -48,7 +48,8 @@ typedef struct {
 #define TC_AOT_OUTPUT_STATS 3u
 #define TC_AOT_OUTPUT_GDB_ELF 4u
 #define TC_AOT_OUTPUT_RESULT 5u
-#define TC_AOT_OUTPUT_COUNT 6u
+#define TC_AOT_OUTPUT_OPT_REPORT 6u
+#define TC_AOT_OUTPUT_COUNT 7u
 
 struct TcAotOutputs {
     TcAotOutput output[TC_AOT_OUTPUT_COUNT];

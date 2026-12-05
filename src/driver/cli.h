@@ -42,6 +42,8 @@ typedef struct {
     int dump_ir_seen;
     const char *dump_linemap;   /* NULL = disabled; "" = stderr */
     int dump_linemap_seen;
+    const char *opt_report;     /* NULL = disabled; "" = stderr */
+    int opt_report_seen;
     uint32_t trace_kinds;
     const char *trace_out;
     const char *trace_format;

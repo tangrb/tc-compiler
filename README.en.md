@@ -10,10 +10,10 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | ---- | -------------- |
 | Language version | `0.0.46` |
 | Contract version | `1` |
-| Toolchain version | `0.0.48` |
-| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime |
-| Gates | G0–G12 PASS |
-| Current stage | 0.0.48 released; 0.0.49 design frozen, M0a evidence pending |
+| Toolchain version | `0.0.49` |
+| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths |
+| Gates | G0–G13 PASS |
+| Current stage | 0.0.48 released; 0.0.49 M0a–M4 and G13 development complete |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
@@ -28,8 +28,8 @@ M2 runtime modules, per-function sections and type-specific helpers, M3 `D+1` fr
 The 0.0.49 [backend efficiency design](docs/TC后端执行效率设计-0.0.49.md) and
 [development test plan](docs/TC开发计划-0.0.49.md) are frozen. Scope covers field access,
 small-struct copies, frames/calls, AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D fast paths;
-ARM32 F64 remains software-implemented. M0a evidence is incomplete, G13 has not started,
-and this does not claim 0.0.49 implementation or gate passage.
+ARM32 F64 remains software-implemented. M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point
+and M4 report/integration work is complete; G13 is PASS.
 
 ## Quick start
 
@@ -225,14 +225,14 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 
 ### Verification status
 
-- 126 registered CTests, including 62 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 125 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 138 registered CTests, including 68 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 137 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- The 0.0.49 backend efficiency design and development test plan are frozen; M0a evidence passes, M0b has not started and G13 has not started.
+- **G13 PASS:** 0.0.49 backend efficiency M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point and M4 `--opt-report`/integration are complete; full CTest 138/138, adversarial 13/13, ASan/UBSan 137/137 and closeout 51/51 pass.
 - **G0–G12 PASS.** 0.0.48 M0–M4 pass, local M5 closeout is complete and the release is published, including four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
-  runtime gates. Current ordinary CTest passes 126/126; the 0.0.48 release passed ASan/UBSan 120/120;
+  runtime gates. The suite currently registers 138 CTests and the focused backend-efficiency gates pass; the 0.0.48 release passed ASan/UBSan 120/120;
   all 10 critical and 44 M1–M4 layout mutants are killed. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
@@ -242,7 +242,8 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
   [M2 record](docs/gates/TC-M2运行时模块记录-0.0.48.md), the
   [M3 record](docs/gates/TC-M3运行时缓冲记录-0.0.48.md), the
   [M4 record](docs/gates/TC-M4集成对抗记录-0.0.48.md), the
-  [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md) and [tests/README.md](tests/README.md).
+  [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md), the
+  [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md) and [tests/README.md](tests/README.md).
 
 ## Development roadmap
 

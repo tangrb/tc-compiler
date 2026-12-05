@@ -8,6 +8,7 @@
  */
 #include "backend/aarch64/emit_internal.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -97,13 +98,18 @@ static void emit_add_sub(TcA64Emitter *emitter, const TcInstr *instr) {
     if (strict) {
         unsigned id = tc_a64_label(emitter);
         unsigned width = tc_a64_type_width(type);
-        tc_a64_write(emitter, "  %s x11, x9, x10\n  b.vs .Loverflow_%u\n",
-                     instr->op == TC_ADD ? "adds" : "subs", id);
-        if (width < 64u) {
-            tc_a64_write(emitter,
-                         "  sxt%c x12, w11\n  cmp x12, x11\n"
-                         "  b.ne .Loverflow_%u\n",
-                         width == 8u ? 'b' : (width == 16u ? 'h' : 'w'), id);
+        if (width == 32u) {
+            tc_a64_write(emitter, "  %s w11, w9, w10\n  b.vs .Loverflow_%u\n",
+                         instr->op == TC_ADD ? "adds" : "subs", id);
+        } else {
+            tc_a64_write(emitter, "  %s x11, x9, x10\n  b.vs .Loverflow_%u\n",
+                         instr->op == TC_ADD ? "adds" : "subs", id);
+            if (width < 64u) {
+                tc_a64_write(emitter,
+                             "  sxt%c x12, w11\n  cmp x12, x11\n"
+                             "  b.ne .Loverflow_%u\n",
+                             width == 8u ? 'b' : 'h', id);
+            }
         }
         tc_a64_write(emitter, "  b .Lsuccess_%u\n.Loverflow_%u:\n", id, id);
         emit_overflow_trap(emitter, &instr->span);
@@ -392,33 +398,154 @@ static void emit_ptr_compare(TcA64Emitter *emitter, const TcInstr *instr) {
 /* Runtime-backed scalar operations.                                         */
 /* ------------------------------------------------------------------------- */
 
+static void a64_float_check_nan_operand(TcA64Emitter *emitter, unsigned reg,
+                                        const TcType *type,
+                                        const char *fallback_label) {
+    if (type->tag == TC_TY_F32) {
+        tc_a64_write(emitter,
+                     "  and w5, w%u, #0x7fffffff\n"
+                     "  lsr w5, w5, #23\n"
+                     "  cmp w5, #0xff\n"
+                     "  b.ne 1f\n"
+                     "  and w5, w%u, #0x7fffff\n"
+                     "  cbnz w5, %s\n"
+                     "1:\n", reg, reg, fallback_label);
+    } else {
+        tc_a64_write(emitter,
+                     "  and x5, x%u, #0x7fffffffffffffff\n"
+                     "  lsr x5, x5, #52\n"
+                     "  cmp x5, #0x7ff\n"
+                     "  b.ne 1f\n"
+                     "  and x5, x%u, #0xfffffffffffff\n"
+                     "  cbnz x5, %s\n"
+                     "1:\n", reg, reg, fallback_label);
+    }
+}
+
+static void a64_float_canonical_nan(TcA64Emitter *emitter, const TcType *type,
+                                    unsigned id) {
+    if (type->tag == TC_TY_F32) {
+        tc_a64_write(emitter,
+                     "  and w5, w0, #0x7fffffff\n"
+                     "  lsr w5, w5, #23\n"
+                     "  cmp w5, #0xff\n"
+                     "  b.ne .Lfloat_nan_done_%u\n"
+                     "  and w5, w0, #0x7fffff\n"
+                     "  cbz w5, .Lfloat_nan_done_%u\n"
+                     "  movz w0, #0x7fc0\n"
+                     "  lsl w0, w0, #16\n"
+                     ".Lfloat_nan_done_%u:\n", id, id, id);
+    } else {
+        tc_a64_write(emitter,
+                     "  and x5, x0, #0x7fffffffffffffff\n"
+                     "  lsr x5, x5, #52\n"
+                     "  cmp x5, #0x7ff\n"
+                     "  b.ne .Lfloat_nan_done_%u\n"
+                     "  and x5, x0, #0xfffffffffffff\n"
+                     "  cbz x5, .Lfloat_nan_done_%u\n"
+                     "  movz x0, #0x7ff8\n"
+                     "  lsl x0, x0, #48\n"
+                     ".Lfloat_nan_done_%u:\n", id, id, id);
+    }
+}
+
 static void emit_float_binop(TcA64Emitter *emitter, const TcInstr *instr) {
+    if (instr->op == TC_MOD) {
+        tc_a64_load_operand(emitter, &instr->args[0].value, 3u, 0);
+        tc_a64_load_operand(emitter, &instr->args[1].value, 4u, 0);
+        tc_a64_move_immediate(emitter, 0u, (uint64_t)instr->op);
+        tc_a64_move_immediate(emitter, 1u, (uint64_t)instr->mode);
+        tc_a64_move_immediate(emitter, 2u, (uint64_t)instr->type->tag);
+        tc_a64_span_arguments(emitter, &instr->span, 5u);
+        tc_a64_emit_call0(
+            emitter, tc_rt_float_binop_symbol((uint32_t)instr->type->tag));
+        tc_a64_store_result(emitter, instr, 0u);
+        return;
+    }
+    unsigned id = tc_a64_label(emitter);
+    char fallback[64];
+    snprintf(fallback, sizeof(fallback), ".Lfloat_fallback_%u", id);
+    int is32 = instr->type->tag == TC_TY_F32;
+    const char *mnemonic = instr->op == TC_ADD ? "fadd" :
+                           instr->op == TC_SUB ? "fsub" :
+                           instr->op == TC_MUL ? "fmul" : "fdiv";
     tc_a64_load_operand(emitter, &instr->args[0].value, 3u, 0);
     tc_a64_load_operand(emitter, &instr->args[1].value, 4u, 0);
+    if (is32) {
+        tc_a64_write(emitter, "  fmov s0, w3\n  fmov s1, w4\n  fcmp s0, s1\n"
+                              "  b.vs %s\n  msr fpsr, xzr\n"
+                              "  %s s0, s0, s1\n", fallback, mnemonic);
+    } else {
+        tc_a64_write(emitter, "  fmov d0, x3\n  fmov d1, x4\n  fcmp d0, d1\n"
+                              "  b.vs %s\n  msr fpsr, xzr\n"
+                              "  %s d0, d0, d1\n", fallback, mnemonic);
+    }
+    tc_a64_write(emitter, "  mrs x5, fpsr\n  and x5, x5, #0x1f\n"
+                          "  cbnz x5, .Lfloat_fallback_%u\n", id);
+    if (is32) {
+        tc_a64_write(emitter, "  fmov w0, s0\n");
+    } else {
+        tc_a64_write(emitter, "  fmov x0, d0\n");
+    }
+    if (instr->mode == TC_IEEE) {
+        a64_float_canonical_nan(emitter, instr->type, id);
+    }
+    tc_a64_write(emitter, "  b .Lfloat_done_%u\n.Lfloat_fallback_%u:\n", id, id);
     tc_a64_move_immediate(emitter, 0u, (uint64_t)instr->op);
     tc_a64_move_immediate(emitter, 1u, (uint64_t)instr->mode);
     tc_a64_move_immediate(emitter, 2u, (uint64_t)instr->type->tag);
     tc_a64_span_arguments(emitter, &instr->span, 5u);
     tc_a64_emit_call0(
         emitter, tc_rt_float_binop_symbol((uint32_t)instr->type->tag));
+    tc_a64_write(emitter, "  msr fpcr, xzr\n  msr fpsr, xzr\n"
+                          ".Lfloat_done_%u:\n", id);
     tc_a64_store_result(emitter, instr, 0u);
 }
 
 static void emit_float_unop(TcA64Emitter *emitter, const TcInstr *instr) {
+    int is32 = instr->type->tag == TC_TY_F32;
     tc_a64_load_operand(emitter, &instr->args[0].value, 2u, 0);
-    tc_a64_move_immediate(emitter, 0u, (uint64_t)instr->op);
-    tc_a64_move_immediate(emitter, 1u, (uint64_t)instr->type->tag);
-    tc_a64_emit_call0(emitter, TC_RT_SYM_FLOAT_UNOP);
+    if (is32) {
+        tc_a64_write(emitter, "  %s w0, w2, #0x%x\n",
+                     instr->op == TC_ABS ? "and" : "eor",
+                     instr->op == TC_ABS ? 0x7fffffff : 0x80000000);
+    } else {
+        tc_a64_write(emitter, "  %s x0, x2, #0x%llx\n",
+                     instr->op == TC_ABS ? "and" : "eor",
+                     (unsigned long long)(instr->op == TC_ABS
+                         ? UINT64_C(0x7fffffffffffffff) : UINT64_C(0x8000000000000000)));
+    }
     tc_a64_store_result(emitter, instr, 0u);
 }
 
 static void emit_float_compare(TcA64Emitter *emitter, const TcInstr *instr) {
+    unsigned id = tc_a64_label(emitter);
+    char fallback[64];
+    snprintf(fallback, sizeof(fallback), ".Lfloat_cmp_fallback_%u", id);
+    int is32 = instr->type->tag == TC_TY_F32;
+    const char *condition = instr->op == TC_EQ ? "eq" :
+                            instr->op == TC_NE ? "ne" :
+                            instr->op == TC_LT ? "mi" :
+                            instr->op == TC_LE ? "ls" :
+                            instr->op == TC_GT ? "gt" : "ge";
     tc_a64_load_operand(emitter, &instr->args[0].value, 2u, 0);
     tc_a64_load_operand(emitter, &instr->args[1].value, 3u, 0);
+    tc_a64_write(emitter, "  msr fpsr, xzr\n");
+    if (is32) {
+        tc_a64_write(emitter, "  fmov s0, w2\n  fmov s1, w3\n  fcmp s0, s1\n");
+    } else {
+        tc_a64_write(emitter, "  fmov d0, x2\n  fmov d1, x3\n  fcmp d0, d1\n");
+    }
+    tc_a64_write(emitter, "  b.vs .Lfloat_cmp_fallback_%u\n"
+                          "  cset w0, %s\n"
+                          "  b .Lfloat_cmp_done_%u\n"
+                          ".Lfloat_cmp_fallback_%u:\n", id, condition, id, id);
     tc_a64_move_immediate(emitter, 0u, (uint64_t)instr->op);
     tc_a64_move_immediate(emitter, 1u, (uint64_t)instr->type->tag);
     tc_a64_emit_call0(
         emitter, tc_rt_float_compare_symbol((uint32_t)instr->type->tag));
+    tc_a64_write(emitter, "  msr fpcr, xzr\n  msr fpsr, xzr\n"
+                          ".Lfloat_cmp_done_%u:\n", id);
     tc_a64_store_result(emitter, instr, 0u);
 }
 
@@ -429,6 +556,45 @@ static void emit_cast(TcA64Emitter *emitter, const TcInstr *instr) {
         return;
     }
     tc_a64_load_operand(emitter, &instr->args[0].value, 2u, 0);
+    if ((source->tag == TC_TY_F32 || source->tag == TC_TY_F64) &&
+        (instr->type->tag == TC_TY_F32 || instr->type->tag == TC_TY_F64)) {
+        unsigned id = tc_a64_label(emitter);
+        if (source->tag == instr->type->tag) {
+            tc_a64_write(emitter, "  mov x0, x2\n");
+        } else {
+            char fallback[64];
+            snprintf(fallback, sizeof(fallback), ".Lfloat_cast_fallback_%u", id);
+            a64_float_check_nan_operand(emitter, 2u, source, fallback);
+            tc_a64_write(emitter, "  msr fpsr, xzr\n");
+            if (source->tag == TC_TY_F32) {
+                tc_a64_write(emitter, "  fmov s0, w2\n  fcvt d0, s0\n");
+            } else {
+                tc_a64_write(emitter, "  fmov d0, x2\n  fcvt s0, d0\n");
+            }
+            tc_a64_write(emitter, "  mrs x5, fpsr\n  and x5, x5, #0x1f\n"
+                                  "  cbnz x5, .Lfloat_cast_fallback_%u\n", id);
+            if (instr->type->tag == TC_TY_F32) {
+                tc_a64_write(emitter, "  fmov w0, s0\n");
+            } else {
+                tc_a64_write(emitter, "  fmov x0, d0\n");
+            }
+            if (instr->mode == TC_IEEE) {
+                a64_float_canonical_nan(emitter, instr->type, id);
+            }
+            tc_a64_write(emitter, "  b .Lfloat_cast_done_%u\n"
+                                  ".Lfloat_cast_fallback_%u:\n", id, id);
+            tc_a64_move_immediate(emitter, 0u, (uint64_t)source->tag);
+            tc_a64_move_immediate(emitter, 1u, (uint64_t)instr->type->tag);
+            tc_a64_span_arguments(emitter, &instr->span, 3u);
+            tc_a64_emit_call0(
+                emitter, tc_rt_cast_symbol((uint32_t)source->tag,
+                                           (uint32_t)instr->type->tag));
+            tc_a64_write(emitter, "  msr fpcr, xzr\n  msr fpsr, xzr\n"
+                                  ".Lfloat_cast_done_%u:\n", id);
+        }
+        tc_a64_store_result(emitter, instr, 0u);
+        return;
+    }
     tc_a64_move_immediate(emitter, 0u, (uint64_t)source->tag);
     tc_a64_move_immediate(emitter, 1u, (uint64_t)instr->type->tag);
     tc_a64_span_arguments(emitter, &instr->span, 3u);

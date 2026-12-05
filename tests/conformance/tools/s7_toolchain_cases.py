@@ -264,7 +264,7 @@ def check_cli(tmp: Path, failures: list[str]) -> None:
         failures.append("cli: --help does not document the AOT options")
     result = run([tt, "--version"])
     if result.returncode != 0 or result.stdout != \
-            b"tc-aot 0.0.48 (language 0.0.46; native AOT)\n" or result.stderr:
+            b"tc-aot 0.0.49 (language 0.0.46; native AOT)\n" or result.stderr:
         failures.append("cli: --version does not identify native AOT and both versions")
 
 

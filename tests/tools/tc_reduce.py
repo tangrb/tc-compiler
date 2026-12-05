@@ -389,7 +389,7 @@ class Reducer:
             st = os.stat(resolved)
         except (UnicodeDecodeError, ValueError, OSError) as exc:
             raise ReduceFailure(EXIT_USAGE, "tool authentication failed") from exc
-        if (not isinstance(record, dict) or record.get("version") != "0.0.48" or
+        if (not isinstance(record, dict) or record.get("version") != "0.0.49" or
                 record.get("dev") != st.st_dev or record.get("ino") != st.st_ino):
             self.fail(EXIT_USAGE, "tool authentication failed")
         try:

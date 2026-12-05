@@ -292,7 +292,7 @@ def main() -> int:
         check(result.stderr == "", "tc --help stderr empty")
         result = run(project_tool, ["--version"], project_cwd)
         check(result.returncode == 0, "tc --version exit 0")
-        check(result.stdout == "tc 0.0.48 (language 0.0.46; project tool)\n",
+        check(result.stdout == "tc 0.0.49 (language 0.0.46; project tool)\n",
               "tc exact dual-version output")
         check(result.stderr == "", "tc --version stderr empty")
         code, terminal = run_on_pty(project_tool, ["--help"], project_cwd)
@@ -466,8 +466,8 @@ def main() -> int:
                       "is rejected")
 
         versions = {
-            "tc-vm": "tc-vm 0.0.48 (language 0.0.46; reference VM)\n",
-            "tc-aot": "tc-aot 0.0.48 (language 0.0.46; native AOT)\n",
+            "tc-vm": "tc-vm 0.0.49 (language 0.0.46; reference VM)\n",
+            "tc-aot": "tc-aot 0.0.49 (language 0.0.46; native AOT)\n",
         }
         for tool in tools:
             name = Path(tool).name

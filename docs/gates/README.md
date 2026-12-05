@@ -18,17 +18,17 @@
 | G10 | S10 多目标扩展与长期回归 | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 工具链与工程模型 | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 裸机瘦身与运行时模块化 | **PASS** | [G12 记录](TC-G12门禁报告-0.0.48.md)、[M4 记录](TC-M4集成对抗记录-0.0.48.md) |
-| G13 | 0.0.49 后端执行效率 | **未开始（M0a PASS）** | [M0a 记录](TC-M0a前置证据记录-0.0.49.md)、[开发测试计划 §7](../TC开发计划-0.0.49.md)、[后端设计](../TC后端执行效率设计-0.0.49.md) |
+| G13 | 0.0.49 后端执行效率 | **PASS** | [G13 记录](TC-G13门禁报告-0.0.49.md)、[M0a 记录](TC-M0a前置证据记录-0.0.49.md)、[M0b 记录](TC-M0b实施基线记录-0.0.49.md)、[M1 记录](TC-M1字段复制记录-0.0.49.md)、[M2 记录](TC-M2帧调用记录-0.0.49.md)、[M3 记录](TC-M3浮点记录-0.0.49.md)、[开发测试计划 §7](../TC开发计划-0.0.49.md)、[后端设计](../TC后端执行效率设计-0.0.49.md) |
 
 ## 当前结论
 
-- G0–G12 全部通过。
-- 0.0.49 后端执行效率设计与开发测试计划已冻结；M0a 前置证据通过，G13 未开始。
+- G0–G13 全部通过。
+- 0.0.49 后端执行效率设计与开发测试计划已冻结；M0a–M4 开发完成，Bf 与 G13 PASS；0.0.49 尚未正式发布。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
   验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过；M4 增加 S11 产物/确定性、真实分配器 16 字节对齐与四 profile 最大 token/混合读取门禁，M5 本地收尾已完成。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已成功关闭 G12，发布流程见 [TC 发布流程](../TC发布流程.md)。
-- 当前注册 126 项 CTest（fast 62）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 125 项；`vm.gdb.protocol` 为 451 checks。
-- 当前普通 CTest 126/126、对抗套件 10/10 通过；0.0.48 发布时 ASan/UBSan 120/120 通过；10 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。
+- 当前注册 138 项 CTest（fast 68）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 137 项；`vm.gdb.protocol` 为 451 checks。
+- 当前注册 138 项 CTest；0.0.49 完整 CTest 138/138、对抗 13/13、ASan/UBSan 137/137 与 closeout 51/51 通过；10 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离，
   并行压力与 deadline/清理/进程身份对抗入口覆盖高负载行为。
@@ -52,6 +52,28 @@
 | M0a 失败关闭 | `adversarial.backend_efficiency_m0a` |
 
 结论、复现命令与当前限制见 [M0a 记录](TC-M0a前置证据记录-0.0.49.md)。
+
+## 0.0.49 M0b 证据入口
+
+| 范围 | 当前证据 |
+| --- | --- |
+| 宿主能力、访问事实、帧分析与报告契约 | `backend.opt_facts`、`backend.frame_analysis`、`backend.report` |
+| fixture 静态/运行期望与结构断言 | `backend.execution` |
+| 四 profile B0、asm/obj/ELF/flat 跨根确定性与 dynamic insns | `backend.perf`、`.tmp/build/backend-efficiency-b0.json` |
+| M0b 失败关闭 | `adversarial.backend_efficiency_m0b` |
+
+结论、复现命令与当前限制见 [M0b 记录](TC-M0b实施基线记录-0.0.49.md)。
+
+## 0.0.49 M3 证据入口
+
+| 范围 | 当前证据 |
+| --- | --- |
+| 四 profile 浮点执行、特殊位模式与固定种子 fuzz | `backend.float_fuzz` |
+| 原生指令、helper 回退与 FP 状态保存恢复 | `backend.float_fuzz`、`toolchain.backend_efficiency_fp` |
+| 四 profile B3 dynamic insn/ELF 门槛 | `backend.perf`、`.tmp/build/backend-efficiency-b3.json` |
+| M3 失败关闭 | `adversarial.backend_efficiency_m3` |
+
+结论、复现命令与当前限制见 [M3 记录](TC-M3浮点记录-0.0.49.md)。
 
 ## 对抗审查证据
 

@@ -18,6 +18,7 @@
 
 #include "backend/arm32/emit.h"
 #include "backend/common/emit_stats.h"
+#include "backend/common/opt_report.h"
 #include "backend/common/rt_abi.h"
 #include "ir/ir.h"
 #include "runtime/profile.h"
@@ -85,7 +86,16 @@ typedef struct TcArm32Emitter {
     int unit_has_read;
     uint64_t frame_desc_count;
     uint64_t frame_max;
+    int registry_required;
+    int inline_registry;
+    int has_static_access;
+    int machine_leaf;
+    int frame_pointer;
+    uint64_t saved_mask;
+    int unit_has_float;
+    uint64_t float_state_offset;
     TcEmitCounter emit_counter;
+    TcBeOptCollector *opt_collector;
 } TcArm32Emitter;
 
 typedef enum {

@@ -15,6 +15,8 @@
 #include <string.h>
 
 #include "backend/common/debug_emit.h"
+#include "backend/common/frame_analysis.h"
+#include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
 #include "ir/type_width.h"
 #include "runtime/trap.h"
@@ -374,20 +376,27 @@ void tc_riscv32_load_bits(TcRiscv32Emitter *emitter, unsigned base_reg,
         offset = 0;
     }
     scratch = pick_scratch(base_reg, dst_reg, 32u);
-    tc_riscv32_write(emitter, "  li %s, 0\n", tc_riscv32_reg_name(dst_reg));
-    for (i = 0; i < bytes; i++) {
+    if (dst_reg != base_reg) {
+        tc_riscv32_write(emitter, "  lbu %s, %llu(%s)\n",
+                         tc_riscv32_reg_name(dst_reg),
+                         (unsigned long long)offset,
+                         tc_riscv32_reg_name(base_reg));
+    } else {
+        tc_riscv32_write(emitter, "  lbu %s, %llu(%s)\n",
+                         tc_riscv32_reg_name(scratch),
+                         (unsigned long long)offset,
+                         tc_riscv32_reg_name(base_reg));
+        tc_riscv32_write(emitter, "  mv %s, %s\n", tc_riscv32_reg_name(dst_reg),
+                         tc_riscv32_reg_name(scratch));
+    }
+    for (i = 1; i < bytes; i++) {
         tc_riscv32_write(emitter, "  lbu %s, %llu(%s)\n", tc_riscv32_reg_name(scratch),
                          (unsigned long long)(offset + (uint64_t)i),
                          tc_riscv32_reg_name(base_reg));
-        if (i == 0) {
-            tc_riscv32_write(emitter, "  mv %s, %s\n", tc_riscv32_reg_name(dst_reg),
-                             tc_riscv32_reg_name(scratch));
-        } else {
-            tc_riscv32_write(emitter, "  slli %s, %s, %u\n",
-                             tc_riscv32_reg_name(scratch), tc_riscv32_reg_name(scratch), 8u * i);
-            tc_riscv32_write(emitter, "  or %s, %s, %s\n", tc_riscv32_reg_name(dst_reg),
-                             tc_riscv32_reg_name(dst_reg), tc_riscv32_reg_name(scratch));
-        }
+        tc_riscv32_write(emitter, "  slli %s, %s, %u\n",
+                         tc_riscv32_reg_name(scratch), tc_riscv32_reg_name(scratch), 8u * i);
+        tc_riscv32_write(emitter, "  or %s, %s, %s\n", tc_riscv32_reg_name(dst_reg),
+                         tc_riscv32_reg_name(dst_reg), tc_riscv32_reg_name(scratch));
     }
 }
 
@@ -417,6 +426,48 @@ void tc_riscv32_store_bits(TcRiscv32Emitter *emitter, unsigned base_reg,
                              tc_riscv32_reg_name(scratch), tc_riscv32_reg_name(scratch));
         }
     }
+}
+
+void tc_riscv32_load_bits_native(TcRiscv32Emitter *emitter, unsigned base_reg,
+                                uint64_t offset, unsigned bytes,
+                                unsigned dst_reg) {
+    const char *instruction;
+    if (bytes != 1u && bytes != 2u && bytes != 4u) {
+        tc_riscv32_error(emitter, "internal: native load size %u", bytes);
+        return;
+    }
+    if (offset > 2047u) {
+        unsigned new_base = pick_scratch(base_reg, dst_reg, 32u);
+        tc_riscv32_add_constant(emitter, new_base, base_reg, offset);
+        base_reg = new_base;
+        offset = 0;
+    }
+    instruction = bytes == 1u ? "lbu" : bytes == 2u ? "lhu" : "lw";
+    tc_riscv32_write(emitter, "  %s %s, %llu(%s)\n", instruction,
+                     tc_riscv32_reg_name(dst_reg),
+                     (unsigned long long)offset,
+                     tc_riscv32_reg_name(base_reg));
+}
+
+void tc_riscv32_store_bits_native(TcRiscv32Emitter *emitter, unsigned base_reg,
+                                 uint64_t offset, unsigned bytes,
+                                 unsigned src_reg) {
+    const char *instruction;
+    if (bytes != 1u && bytes != 2u && bytes != 4u) {
+        tc_riscv32_error(emitter, "internal: native store size %u", bytes);
+        return;
+    }
+    if (offset > 2047u) {
+        unsigned new_base = pick_scratch(base_reg, src_reg, 32u);
+        tc_riscv32_add_constant(emitter, new_base, base_reg, offset);
+        base_reg = new_base;
+        offset = 0;
+    }
+    instruction = bytes == 1u ? "sb" : bytes == 2u ? "sh" : "sw";
+    tc_riscv32_write(emitter, "  %s %s, %llu(%s)\n", instruction,
+                     tc_riscv32_reg_name(src_reg),
+                     (unsigned long long)offset,
+                     tc_riscv32_reg_name(base_reg));
 }
 
 /* ------------------------------------------------------------------------- */
@@ -476,8 +527,8 @@ void tc_riscv32_slot_address(TcRiscv32Emitter *emitter, uint32_t vreg,
     }
     slot = &emitter->slots[vreg];
     if (slot->kind == TC_RISCV32_SLOT_STATIC) {
-        tc_riscv32_load_symbol(emitter, dst_reg, TC_RT_SYM_STATIC_START);
-        tc_riscv32_add_constant(emitter, dst_reg, dst_reg, slot->offset);
+        tc_riscv32_add_constant(emitter, dst_reg, TC_RISCV32_STATIC,
+                                slot->offset);
     } else {
         tc_riscv32_add_constant(emitter, dst_reg, TC_RISCV32_LOCALS,
                                 slot->offset);
@@ -541,11 +592,11 @@ void tc_riscv32_operand_address(TcRiscv32Emitter *emitter,
         const TcType *base;
         size_t i;
         uint64_t offset = 0;
-        if (operand->field.base >= emitter->unit->nvregs) {
+        if (operand->field.base >= emitter->slot_count) {
             tc_riscv32_error(emitter, "invalid field base vreg");
             return;
         }
-        tc_riscv32_slot_address(emitter, operand->field.base, dst_reg);
+        offset = emitter->slots[operand->field.base].offset;
         base = emitter->unit->vreg_types[operand->field.base];
         for (i = 0; i < operand->field.nfields; i++) {
             const TcField *field = tc_riscv32_field_at(
@@ -557,9 +608,11 @@ void tc_riscv32_operand_address(TcRiscv32Emitter *emitter,
             offset += field->offset;
             base = field->type;
         }
-        if (offset != 0) {
-            tc_riscv32_add_constant(emitter, dst_reg, dst_reg, offset);
-        }
+        tc_riscv32_add_constant(
+            emitter, dst_reg,
+            emitter->slots[operand->field.base].kind == TC_RISCV32_SLOT_STATIC
+                ? TC_RISCV32_STATIC : TC_RISCV32_LOCALS,
+            offset);
         return;
     }
     if (operand->kind == TC_OP_CONST) {
@@ -582,6 +635,52 @@ void tc_riscv32_operand_address(TcRiscv32Emitter *emitter,
                      (int)operand->kind);
 }
 
+static void riscv32_operand_location(TcRiscv32Emitter *emitter,
+                                     const TcOperand *operand,
+                                     unsigned *base_reg, uint64_t *offset) {
+    const TcRiscv32Slot *slot;
+    const TcType *base;
+    size_t i;
+    *offset = 0;
+    if (operand->kind == TC_OP_VREG) {
+        if (operand->vreg >= emitter->slot_count) {
+            tc_riscv32_error(emitter, "invalid vreg %u", (unsigned)operand->vreg);
+            *base_reg = TC_RISCV32_LOCALS;
+            return;
+        }
+        slot = &emitter->slots[operand->vreg];
+        *base_reg = slot->kind == TC_RISCV32_SLOT_STATIC
+                        ? TC_RISCV32_STATIC : TC_RISCV32_LOCALS;
+        *offset = slot->offset;
+        return;
+    }
+    if (operand->kind == TC_OP_FIELD) {
+        if (operand->field.base >= emitter->slot_count) {
+            tc_riscv32_error(emitter, "invalid field base vreg");
+            *base_reg = TC_RISCV32_LOCALS;
+            return;
+        }
+        slot = &emitter->slots[operand->field.base];
+        *base_reg = slot->kind == TC_RISCV32_SLOT_STATIC
+                        ? TC_RISCV32_STATIC : TC_RISCV32_LOCALS;
+        *offset = slot->offset;
+        base = emitter->unit->vreg_types[operand->field.base];
+        for (i = 0; i < operand->field.nfields; i++) {
+            const TcField *field = tc_riscv32_field_at(
+                emitter->ir, base, operand->field.fields[i]);
+            if (field == NULL) {
+                tc_riscv32_error(emitter, "invalid field path");
+                return;
+            }
+            *offset += field->offset;
+            base = field->type;
+        }
+        return;
+    }
+    tc_riscv32_error(emitter, "operand has no memory location");
+    *base_reg = TC_RISCV32_LOCALS;
+}
+
 void tc_riscv32_load_operand32(TcRiscv32Emitter *emitter,
                                const TcOperand *operand, unsigned dst_reg) {
     if (operand->kind == TC_OP_CONST) {
@@ -589,12 +688,45 @@ void tc_riscv32_load_operand32(TcRiscv32Emitter *emitter,
                                   (uint32_t)operand->konst.bits);
         return;
     }
-    tc_riscv32_operand_address(emitter, operand, TC_RISCV32_TMP0);
     {
         unsigned width = tc_riscv32_type_width(
             tc_riscv32_value_type(emitter, operand));
         unsigned bytes = width == 0 ? 4u : (width >= 32u ? 4u : width / 8u);
-        tc_riscv32_load_bits(emitter, TC_RISCV32_TMP0, 0, bytes, dst_reg);
+        unsigned base_reg;
+        uint64_t offset;
+        riscv32_operand_location(emitter, operand, &base_reg, &offset);
+        if (offset % bytes == 0) {
+            tc_riscv32_load_bits_native(emitter, base_reg, offset, bytes,
+                                        dst_reg);
+        } else {
+            tc_riscv32_load_bits(emitter, base_reg, offset, bytes, dst_reg);
+        }
+    }
+}
+
+static void riscv32_load_operand_high32(TcRiscv32Emitter *emitter,
+                                        const TcOperand *operand,
+                                        unsigned dst_reg) {
+    const TcType *type = tc_riscv32_value_type(emitter, operand);
+    if (operand->kind == TC_OP_CONST) {
+        tc_riscv32_move_immediate(emitter, dst_reg,
+                                  (uint32_t)(operand->konst.bits >> 32));
+        return;
+    }
+    if (type != NULL && tc_riscv32_type_width(type) <= 32u) {
+        tc_riscv32_move_immediate(emitter, dst_reg, 0u);
+        return;
+    }
+    {
+        unsigned base_reg;
+        uint64_t offset;
+        riscv32_operand_location(emitter, operand, &base_reg, &offset);
+        offset += 4u;
+        if (offset % 4u == 0) {
+            tc_riscv32_load_bits_native(emitter, base_reg, offset, 4u, dst_reg);
+        } else {
+            tc_riscv32_load_bits(emitter, base_reg, offset, 4u, dst_reg);
+        }
     }
 }
 
@@ -614,14 +746,30 @@ void tc_riscv32_load_operand64(TcRiscv32Emitter *emitter,
         }
         return;
     }
-    tc_riscv32_operand_address(emitter, operand, TC_RISCV32_TMP0);
-    if (width > 32u) {
-        tc_riscv32_load_bits(emitter, TC_RISCV32_TMP0, 0, 4u, dst_lo);
-        tc_riscv32_load_bits(emitter, TC_RISCV32_TMP0, 4, 4u, dst_hi);
-    } else {
-        unsigned bytes = width == 0 ? 4u : width / 8u;
-        tc_riscv32_load_bits(emitter, TC_RISCV32_TMP0, 0, bytes, dst_lo);
-        tc_riscv32_write(emitter, "  li %s, 0\n", tc_riscv32_reg_name(dst_hi));
+    {
+        unsigned base_reg;
+        uint64_t offset;
+        riscv32_operand_location(emitter, operand, &base_reg, &offset);
+        if (width > 32u) {
+            if (offset % 4u == 0) {
+                tc_riscv32_load_bits_native(emitter, base_reg, offset, 4u,
+                                            dst_lo);
+                tc_riscv32_load_bits_native(emitter, base_reg, offset + 4u, 4u,
+                                            dst_hi);
+            } else {
+                tc_riscv32_load_bits(emitter, base_reg, offset, 4u, dst_lo);
+                tc_riscv32_load_bits(emitter, base_reg, offset + 4u, 4u, dst_hi);
+            }
+        } else {
+            unsigned bytes = width == 0 ? 4u : width / 8u;
+            if (offset % bytes == 0) {
+                tc_riscv32_load_bits_native(emitter, base_reg, offset, bytes,
+                                            dst_lo);
+            } else {
+                tc_riscv32_load_bits(emitter, base_reg, offset, bytes, dst_lo);
+            }
+            tc_riscv32_write(emitter, "  li %s, 0\n", tc_riscv32_reg_name(dst_hi));
+        }
     }
 }
 
@@ -649,17 +797,32 @@ static void store_at_operand(TcRiscv32Emitter *emitter,
     const TcType *type = tc_riscv32_value_type(emitter, operand);
     unsigned width = tc_riscv32_type_width(type);
     unsigned bytes;
-    tc_riscv32_operand_address(emitter, operand, TC_RISCV32_TMP0);
+    unsigned base_reg;
+    uint64_t offset;
+    riscv32_operand_location(emitter, operand, &base_reg, &offset);
     if (width > 32u) {
-        tc_riscv32_store_bits(emitter, TC_RISCV32_TMP0, 0, 4u, src_lo);
-        tc_riscv32_store_bits(emitter, TC_RISCV32_TMP0, 4, 4u, src_hi);
+        if (offset % 4u == 0) {
+            tc_riscv32_store_bits_native(emitter, base_reg, offset, 4u,
+                                         src_lo);
+            tc_riscv32_store_bits_native(emitter, base_reg, offset + 4u, 4u,
+                                         src_hi);
+        } else {
+            tc_riscv32_store_bits(emitter, base_reg, offset, 4u, src_lo);
+            tc_riscv32_store_bits(emitter, base_reg, offset + 4u, 4u, src_hi);
+        }
         bytes = 8u;
     } else {
         bytes = width == 0 ? 4u : width / 8u;
-        tc_riscv32_store_bits(emitter, TC_RISCV32_TMP0, 0, bytes, src_lo);
+        if (offset % bytes == 0) {
+            tc_riscv32_store_bits_native(emitter, base_reg, offset, bytes,
+                                         src_lo);
+        } else {
+            tc_riscv32_store_bits(emitter, base_reg, offset, bytes, src_lo);
+        }
     }
     if (emitter->profile->checked_build &&
         operand_is_tracked_object(emitter, operand)) {
+        tc_riscv32_operand_address(emitter, operand, TC_RISCV32_TMP0);
         tc_riscv32_define_range(emitter, TC_RISCV32_TMP0, bytes);
     }
 }
@@ -688,6 +851,53 @@ void tc_riscv32_store_operand64(TcRiscv32Emitter *emitter,
 
 void tc_riscv32_copy_bytes(TcRiscv32Emitter *emitter, unsigned src_reg,
                            unsigned dst_reg, uint64_t size) {
+    unsigned word_id;
+    unsigned byte_id;
+    uint64_t offset;
+    if (size <= 16u) {
+        if (src_reg == 10u) {
+            tc_riscv32_write(emitter, "  mv t3, a0\n");
+            tc_riscv32_write(emitter, "  mv a0, %s\n", tc_riscv32_reg_name(dst_reg));
+            tc_riscv32_write(emitter, "  mv a1, t3\n");
+        } else {
+            tc_riscv32_write(emitter, "  mv a0, %s\n", tc_riscv32_reg_name(dst_reg));
+            tc_riscv32_write(emitter, "  mv a1, %s\n", tc_riscv32_reg_name(src_reg));
+        }
+        if (size < 4u) {
+            byte_id = tc_riscv32_label(emitter);
+            tc_riscv32_move_immediate(emitter, 6u, (uint32_t)size);
+            tc_riscv32_write(emitter, ".Lcopy_byte_%u:\n", byte_id);
+            tc_riscv32_write(emitter, "  lbu t0, 0(a1)\n  sb t0, 0(a0)\n"
+                         "  addi a1, a1, 1\n  addi a0, a0, 1\n"
+                         "  addi t1, t1, -1\n  bnez t1, .Lcopy_byte_%u\n",
+                         byte_id);
+            return;
+        }
+        word_id = tc_riscv32_label(emitter);
+        byte_id = tc_riscv32_label(emitter);
+        tc_riscv32_write(emitter, "  andi t0, a0, 3\n  bnez t0, .Lcopy_byte_%u\n"
+                     "  andi t0, a1, 3\n  bnez t0, .Lcopy_byte_%u\n",
+                     byte_id, byte_id);
+        for (offset = 0; offset + 4u <= size; offset += 4u) {
+            tc_riscv32_write(emitter, "  lw t0, %llu(a1)\n  sw t0, %llu(a0)\n",
+                             (unsigned long long)offset,
+                             (unsigned long long)offset);
+        }
+        for (; offset < size; offset++) {
+            tc_riscv32_write(emitter, "  lbu t0, %llu(a1)\n  sb t0, %llu(a0)\n",
+                             (unsigned long long)offset,
+                             (unsigned long long)offset);
+        }
+        tc_riscv32_write(emitter, "  j .Lcopy_done_%u\n.Lcopy_byte_%u:\n",
+                         word_id, byte_id);
+        tc_riscv32_move_immediate(emitter, 6u, (uint32_t)size);
+        tc_riscv32_write(emitter, ".Lcopy_byte_loop_%u:\n"
+                     "  lbu t0, 0(a1)\n  sb t0, 0(a0)\n"
+                     "  addi a1, a1, 1\n  addi a0, a0, 1\n"
+                     "  addi t1, t1, -1\n  bnez t1, .Lcopy_byte_loop_%u\n"
+                     ".Lcopy_done_%u:\n", byte_id, byte_id, word_id);
+        return;
+    }
     tc_riscv32_write(emitter, "  mv a0, %s\n", tc_riscv32_reg_name(dst_reg));
     tc_riscv32_write(emitter, "  mv a1, %s\n", tc_riscv32_reg_name(src_reg));
     tc_riscv32_move_immediate(emitter, 12u, (uint32_t)size);
@@ -734,24 +944,37 @@ void tc_riscv32_arg_reg(TcRiscv32Emitter *emitter, unsigned word,
 
 void tc_riscv32_arg_operand(TcRiscv32Emitter *emitter, unsigned word,
                             const TcOperand *operand, int high) {
+    const TcType *type = tc_riscv32_value_type(emitter, operand);
+    if (high && type != NULL && tc_riscv32_type_width(type) <= 32u) {
+        if (word < TC_RISCV32_ARG_REGS) {
+            tc_riscv32_move_immediate(emitter, 10u + word, 0u);
+        } else {
+            tc_riscv32_move_immediate(emitter, TC_RISCV32_TMP0, 0u);
+            tc_riscv32_write(emitter, "  sw %s, %u(sp)\n",
+                             tc_riscv32_reg_name(TC_RISCV32_TMP0),
+                             (unsigned)((word - TC_RISCV32_ARG_REGS) * 4u));
+        }
+        return;
+    }
     if (word < TC_RISCV32_ARG_REGS) {
         if (!high) {
             tc_riscv32_load_operand32(emitter, operand, 10u + word);
         } else {
-            tc_riscv32_load_operand64(emitter, operand, TC_RISCV32_VALUE0,
-                                      TC_RISCV32_VALUE1);
-            tc_riscv32_write(emitter, "  mv %s, %s\n",
-                             tc_riscv32_reg_name(10u + word),
-                             tc_riscv32_reg_name(TC_RISCV32_VALUE1));
+            riscv32_load_operand_high32(emitter, operand, 10u + word);
         }
         return;
     }
-    tc_riscv32_load_operand64(emitter, operand, TC_RISCV32_VALUE0,
-                              TC_RISCV32_VALUE1);
-    tc_riscv32_write(emitter, "  sw %s, %u(sp)\n",
-                     high ? tc_riscv32_reg_name(TC_RISCV32_VALUE1)
-                          : tc_riscv32_reg_name(TC_RISCV32_VALUE0),
-                     (unsigned)((word - TC_RISCV32_ARG_REGS) * 4u));
+    if (high) {
+        riscv32_load_operand_high32(emitter, operand, TC_RISCV32_VALUE1);
+        tc_riscv32_write(emitter, "  sw %s, %u(sp)\n",
+                         tc_riscv32_reg_name(TC_RISCV32_VALUE1),
+                         (unsigned)((word - TC_RISCV32_ARG_REGS) * 4u));
+    } else {
+        tc_riscv32_load_operand32(emitter, operand, TC_RISCV32_VALUE0);
+        tc_riscv32_write(emitter, "  sw %s, %u(sp)\n",
+                         tc_riscv32_reg_name(TC_RISCV32_VALUE0),
+                         (unsigned)((word - TC_RISCV32_ARG_REGS) * 4u));
+    }
 }
 
 void tc_riscv32_arg_address(TcRiscv32Emitter *emitter, unsigned word,
@@ -1062,6 +1285,26 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
         emitter->read_scratch_offset = align_up(cursor, 8u);
         cursor = emitter->read_scratch_offset + 8u;
     }
+    emitter->unit_has_float = 0;
+    for (b = 0; b < unit->nblocks; b++) {
+        for (i = 0; i < unit->blocks[b].n; i++) {
+            const TcInstr *instr = &unit->blocks[b].instrs[i];
+            if ((instr->type != NULL &&
+                 (instr->type->tag == TC_TY_F32 || instr->type->tag == TC_TY_F64)) ||
+                ((instr->op == TC_CAST || instr->op == TC_TRUNC ||
+                  instr->op == TC_BITCAST) && instr->nargs != 0 &&
+                 tc_riscv32_value_type(emitter, &instr->args[0].value) != NULL &&
+                 (tc_riscv32_value_type(emitter, &instr->args[0].value)->tag == TC_TY_F32 ||
+                  tc_riscv32_value_type(emitter, &instr->args[0].value)->tag == TC_TY_F64))) {
+                emitter->unit_has_float = 1;
+            }
+        }
+    }
+    emitter->float_state_offset = 0;
+    if (emitter->unit_has_float) {
+        emitter->float_state_offset = align_up(cursor, 4u);
+        cursor = emitter->float_state_offset + 8u;
+    }
     emitter->shadow_offset = 0;
     emitter->shadow_size = 0;
     if (emitter->profile->checked_build) {
@@ -1151,7 +1394,21 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
             emitter->frame_desc_count += count;
         }
     }
-    emitter->outgoing_size = 16u;
+    {
+        TcBeFrameFacts facts;
+        tc_be_frame_analysis_unit(emitter->profile, emitter->ir, unit, &facts);
+        emitter->registry_required = facts.registry_required;
+        emitter->inline_registry = facts.registry_required;
+        emitter->has_static_access = facts.static_base_required;
+        emitter->machine_leaf = !facts.registry_required &&
+            tc_be_unit_machine_leaf(emitter->profile, emitter->ir, unit);
+        emitter->frame_pointer = 1;
+        emitter->saved_mask = UINT64_C(1) << 8;
+        if (facts.static_base_required) {
+            emitter->saved_mask |= UINT64_C(1) << 9;
+        }
+    }
+    emitter->outgoing_size = emitter->machine_leaf ? 0u : 16u;
     for (b = 0; b < unit->nblocks; b++) {
         for (i = 0; i < unit->blocks[b].n; i++) {
             const TcInstr *instr = &unit->blocks[b].instrs[i];
@@ -1432,25 +1689,114 @@ static void emit_epilogue(TcRiscv32Emitter *emitter, size_t unit_index) {
     uint64_t total = emitter->frame_total;
     uint64_t ret_save = emitter->scratch_offset;
     tc_riscv32_write(emitter, ".Lreturn_%zu:\n", unit_index);
-    /* tc_rt_frame_leave is an ordinary C function and may clobber the
-     * caller-saved return registers, so preserve a0/a1 across the call. */
-    tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS, ret_save, 4u, 10u);
-    tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS, ret_save + 4u, 4u,
-                          11u);
-    tc_riscv32_write(emitter, "  call %s\n", TC_RT_SYM_FRAME_LEAVE);
-    tc_riscv32_load_bits(emitter, TC_RISCV32_LOCALS, ret_save, 4u, 10u);
-    tc_riscv32_load_bits(emitter, TC_RISCV32_LOCALS, ret_save + 4u, 4u,
-                         11u);
-    tc_riscv32_write(emitter, "  lw ra, -4(s0)\n");
-    tc_riscv32_write(emitter, "  lw %s, -8(s0)\n",
+    if (emitter->inline_registry) {
+        tc_riscv32_write(emitter,
+                         "  lui t0, %%hi(%s)\n"
+                         "  addi t0, t0, %%lo(%s)\n"
+                         "  lw t0, 0(t0)\n"
+                         "  beq t0, zero, .Lframe_leave_done_%zu\n"
+                         "  addi t0, t0, -1\n"
+                         "  lui t1, %%hi(%s)\n"
+                         "  addi t1, t1, %%lo(%s)\n"
+                         "  sw t0, 0(t1)\n"
+                         ".Lframe_leave_done_%zu:\n",
+                         TC_RT_SYM_FRAME_TABLE, TC_RT_SYM_FRAME_TABLE, unit_index,
+                         TC_RT_SYM_FRAME_TABLE, TC_RT_SYM_FRAME_TABLE, unit_index);
+    } else if (emitter->registry_required) {
+        tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS, ret_save, 4u, 10u);
+        tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS, ret_save + 4u, 4u, 11u);
+        tc_riscv32_write(emitter, "  call %s\n", TC_RT_SYM_FRAME_LEAVE);
+        tc_riscv32_load_bits(emitter, TC_RISCV32_LOCALS, ret_save, 4u, 10u);
+        tc_riscv32_load_bits(emitter, TC_RISCV32_LOCALS, ret_save + 4u, 4u, 11u);
+    }
+    if (emitter->unit_has_float) {
+        tc_riscv32_write(emitter,
+                         "  lw t0, %llu(s0)\n"
+                         "  csrw mstatus, t0\n"
+                         "  lw t0, %llu(s0)\n"
+                         "  csrw fcsr, t0\n",
+                         (unsigned long long)(emitter->float_state_offset + 4u),
+                         (unsigned long long)emitter->float_state_offset);
+    }
+    if (!emitter->machine_leaf) {
+        tc_riscv32_write(emitter, "  lw ra, -8(s0)\n");
+    }
+    tc_riscv32_write(emitter, "  lw %s, -16(s0)\n",
                      tc_riscv32_reg_name(TC_RISCV32_TMP0));
-    tc_riscv32_write(emitter, "  lw s1, -12(s0)\n");
+    if (emitter->has_static_access) {
+        tc_riscv32_write(emitter, "  lw s1, -12(s0)\n");
+    }
     tc_riscv32_move_immediate(emitter, TC_RISCV32_TMP1, (uint32_t)total);
     tc_riscv32_write(emitter, "  add sp, sp, %s\n",
                      tc_riscv32_reg_name(TC_RISCV32_TMP1));
     tc_riscv32_write(emitter, "  mv s0, %s\n",
                      tc_riscv32_reg_name(TC_RISCV32_TMP0));
     tc_riscv32_write(emitter, "  ret\n");
+}
+
+static void emit_frame_enter(TcRiscv32Emitter *emitter, size_t unit_index) {
+    char label[64];
+    if (!emitter->registry_required) {
+        return;
+    }
+    snprintf(label, sizeof(label), ".Lunit_objs_%zu", unit_index);
+    tc_riscv32_load_symbol(emitter, 10u, label);
+    tc_riscv32_move_immediate(emitter, 11u, (uint32_t)emitter->frame_desc_count);
+    tc_riscv32_write(emitter, "  mv a2, s0\n");
+    tc_riscv32_move_immediate(emitter, 13u, (uint32_t)emitter->frame_size);
+    if (emitter->profile->checked_build) {
+        tc_riscv32_add_constant(emitter, TC_RISCV32_TMP0,
+                                TC_RISCV32_LOCALS, emitter->shadow_offset);
+        tc_riscv32_write(emitter, "  mv a4, %s\n",
+                         tc_riscv32_reg_name(TC_RISCV32_TMP0));
+        tc_riscv32_move_immediate(emitter, 15u, (uint32_t)emitter->shadow_size);
+    } else {
+        tc_riscv32_write(emitter, "  li a4, 0\n  li a5, 0\n");
+    }
+    if (!emitter->inline_registry) {
+        tc_riscv32_emit_call0(emitter, TC_RT_SYM_FRAME_ENTER);
+        return;
+    }
+    tc_riscv32_write(emitter,
+                     "  lui t0, %%hi(%s)\n"
+                     "  addi t0, t0, %%lo(%s)\n"
+                     "  lw t1, 0(t0)\n"
+                     "  li t2, %llu\n"
+                     "  bgeu t1, t2, .Lframe_enter_fallback_%zu\n"
+                     "  addi t2, t0, %u\n"
+                     "  slli t3, t1, 4\n"
+                     "  add t2, t2, t3\n"
+                     "  slli t3, t1, 5\n"
+                     "  add t2, t2, t3\n"
+                     "  sw a0, 0(t2)\n"
+                     "  sw a1, %u(t2)\n"
+                     "  sw a2, %u(t2)\n"
+                     "  sw a3, %u(t2)\n"
+                     "  sw a4, %u(t2)\n"
+                     "  sw a5, %u(t2)\n"
+                     "  addi t1, t1, 1\n"
+                     "  sw t1, 0(t0)\n"
+                     "  beq a4, zero, .Lframe_shadow_done_%zu\n"
+                     "  mv t0, a4\n"
+                     "  mv t1, a5\n"
+                     ".Lframe_shadow_clear_%zu:\n"
+                     "  sb zero, 0(t0)\n"
+                     "  addi t0, t0, 1\n"
+                     "  addi t1, t1, -1\n"
+                     "  bnez t1, .Lframe_shadow_clear_%zu\n"
+                     ".Lframe_shadow_done_%zu:\n"
+                     "  j .Lframe_enter_done_%zu\n"
+                     ".Lframe_enter_fallback_%zu:\n"
+                     "  call %s\n"
+                     ".Lframe_enter_done_%zu:\n",
+                     TC_RT_SYM_FRAME_TABLE, TC_RT_SYM_FRAME_TABLE,
+                     (unsigned long long)(emitter->profile->depth_D + 1u), unit_index,
+                     TC_RT_FRAME_TABLE_FRAMES_OFFSET,
+                     TC_RT_FRAME_COUNT_OFFSET, TC_RT_FRAME_BASE_OFFSET,
+                     TC_RT_FRAME_SIZE_OFFSET, TC_RT_FRAME_SHADOW_OFFSET,
+                     TC_RT_FRAME_SHADOW_SIZE_OFFSET, unit_index, unit_index,
+                     unit_index, unit_index, unit_index, unit_index,
+                     TC_RT_SYM_FRAME_ENTER, unit_index);
 }
 
 static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
@@ -1464,6 +1810,28 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
         return;
     }
     emitter->unit_index = unit_index;
+    if (emitter->opt_collector != NULL) {
+        if (tc_be_opt_collector_begin(
+                emitter->opt_collector, unit_index,
+                emitter->registry_required ? TC_BE_FRAME_INLINE : TC_BE_FRAME_OMITTED,
+                emitter->frame_pointer, emitter->machine_leaf,
+                emitter->saved_mask, emitter->outgoing_size) != 0) {
+            tc_riscv32_oom(emitter, "out of memory");
+            free_layout(emitter);
+            return;
+        }
+        tc_be_opt_collector_reason(emitter->opt_collector,
+                                   emitter->registry_required ? 7u : 6u);
+        tc_be_opt_collector_reason(emitter->opt_collector, 9u);
+        if (emitter->machine_leaf) {
+            tc_be_opt_collector_reason(emitter->opt_collector, 10u);
+        }
+        tc_be_opt_collector_reason(emitter->opt_collector, 11u);
+        tc_be_opt_collector_reason(emitter->opt_collector, 13u);
+        if (!emitter->has_static_access) {
+            tc_be_opt_collector_reason(emitter->opt_collector, 12u);
+        }
+    }
     if (unit->func_id == TC_UNIT_TOP_LEVEL) {
         symbol = TC_RISCV32_TOP_LEVEL_SYMBOL;
     } else {
@@ -1494,24 +1862,37 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
                               (uint32_t)emitter->frame_total);
     tc_riscv32_write(emitter, "  sub sp, sp, %s\n",
                      tc_riscv32_reg_name(TC_RISCV32_TMP0));
-    /* Save the caller's s0/s1 through the outgoing area before constructing
-     * the new locals base; the area is overwritten by real outgoing arguments
-     * only after the prologue. */
-    tc_riscv32_write(emitter, "  sw s0, 8(sp)\n  sw s1, 12(sp)\n");
+    tc_riscv32_write(emitter, "  sw s0, %llu(sp)\n",
+                     (unsigned long long)emitter->outgoing_size);
+    if (emitter->has_static_access) {
+        tc_riscv32_write(emitter, "  sw s1, %llu(sp)\n",
+                         (unsigned long long)(emitter->outgoing_size + 4u));
+    }
+    if (!emitter->machine_leaf) {
+        tc_riscv32_write(emitter, "  sw ra, %llu(sp)\n",
+                         (unsigned long long)(emitter->outgoing_size + 8u));
+    }
     tc_riscv32_move_immediate(emitter, TC_RISCV32_TMP0,
                               (uint32_t)(emitter->outgoing_size +
                                          TC_RISCV32_SAVED_AREA));
     tc_riscv32_write(emitter, "  add s0, sp, %s\n",
                      tc_riscv32_reg_name(TC_RISCV32_TMP0));
-    tc_riscv32_write(emitter, "  sw ra, -4(s0)\n");
-    tc_riscv32_write(emitter, "  lw %s, 8(sp)\n", tc_riscv32_reg_name(TC_RISCV32_TMP0));
-    tc_riscv32_write(emitter, "  sw %s, -8(s0)\n",
-                     tc_riscv32_reg_name(TC_RISCV32_TMP0));
-    tc_riscv32_write(emitter, "  lw %s, 12(sp)\n", tc_riscv32_reg_name(TC_RISCV32_TMP0));
-    tc_riscv32_write(emitter, "  sw %s, -12(s0)\n",
-                     tc_riscv32_reg_name(TC_RISCV32_TMP0));
-    tc_riscv32_load_symbol(emitter, TC_RISCV32_STATIC,
-                           TC_RT_SYM_STATIC_START);
+    if (emitter->has_static_access) {
+        tc_riscv32_load_symbol(emitter, TC_RISCV32_STATIC,
+                               TC_RT_SYM_STATIC_START);
+    }
+    if (emitter->unit_has_float) {
+        tc_riscv32_write(emitter,
+                         "  csrrw t0, fcsr, zero\n"
+                         "  sw t0, %llu(s0)\n"
+                         "  csrr t0, mstatus\n"
+                         "  sw t0, %llu(s0)\n"
+                         "  li t1, 0x6000\n"
+                         "  or t0, t0, t1\n"
+                         "  csrw mstatus, t0\n",
+                         (unsigned long long)emitter->float_state_offset,
+                         (unsigned long long)(emitter->float_state_offset + 4u));
+    }
     if (emitter->sret_offset != 0) {
         tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS,
                               emitter->sret_offset, 4u, 10u);
@@ -1526,26 +1907,7 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
     if (unit->func_id == TC_UNIT_TOP_LEVEL) {
         tc_riscv32_emit_call0(emitter, TC_RT_SYM_PROGRAM_INIT);
     }
-    {
-        char label[64];
-        snprintf(label, sizeof(label), ".Lunit_objs_%zu", unit_index);
-        tc_riscv32_load_symbol(emitter, 10u, label);
-    }
-    tc_riscv32_move_immediate(emitter, 11u,
-                              (uint32_t)emitter->frame_desc_count);
-    tc_riscv32_write(emitter, "  mv a2, s0\n");
-    tc_riscv32_move_immediate(emitter, 13u, (uint32_t)emitter->frame_size);
-    if (emitter->profile->checked_build) {
-        tc_riscv32_add_constant(emitter, TC_RISCV32_TMP0,
-                                TC_RISCV32_LOCALS, emitter->shadow_offset);
-        tc_riscv32_write(emitter, "  mv a4, %s\n",
-                         tc_riscv32_reg_name(TC_RISCV32_TMP0));
-        tc_riscv32_move_immediate(emitter, 15u,
-                                  (uint32_t)emitter->shadow_size);
-    } else {
-        tc_riscv32_write(emitter, "  li a4, 0\n  li a5, 0\n");
-    }
-    tc_riscv32_emit_call0(emitter, TC_RT_SYM_FRAME_ENTER);
+    emit_frame_enter(emitter, unit_index);
     if (emitter->profile->checked_build && func != NULL) {
         size_t p;
         for (p = 0; p < func->sig.nparams; p++) {
@@ -1578,6 +1940,8 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
                     return;
                 }
             }
+            tc_be_opt_collector_instruction(emitter->opt_collector,
+                                            &unit->blocks[b].instrs[i]);
             tc_riscv32_emit_instruction(emitter,
                                         &unit->blocks[b].instrs[i]);
             if (emitter->failed) {
@@ -2120,7 +2484,8 @@ TcRiscv32EmitStatus tc_riscv32_emit_asm(FILE *out, const TcIR *ir,
                                         const TcLineMap *linemap,
                                         char *error_message,
                                         size_t error_capacity,
-                                        TcTargetStats *target_stats) {
+                                        TcTargetStats *target_stats,
+                                         TcBeOptCollector *opt_collector) {
     TcRiscv32Emitter emitter;
     size_t u;
     int saw_top = 0;
@@ -2160,6 +2525,7 @@ TcRiscv32EmitStatus tc_riscv32_emit_asm(FILE *out, const TcIR *ir,
     emitter.out = out;
     emitter.error_message = error_message;
     emitter.error_capacity = error_capacity;
+    emitter.opt_collector = opt_collector;
     if (!preflight_ir(&emitter)) {
         emitter.alloc->free(emitter.alloc->ctx, emitter.types);
         emitter.alloc->free(emitter.alloc->ctx, emitter.type_ids);

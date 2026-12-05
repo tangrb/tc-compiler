@@ -93,6 +93,11 @@ target_link_libraries(tc_aot_test PRIVATE tc_core)
 target_include_directories(tc_aot_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_aot_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
+add_executable(tc_backend_efficiency_test unit/backend_efficiency_test.c)
+target_link_libraries(tc_backend_efficiency_test PRIVATE tc_core)
+target_include_directories(tc_backend_efficiency_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(tc_backend_efficiency_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
+
 add_executable(tc_oom_test unit/oom_test.c)
 target_link_libraries(tc_oom_test PRIVATE tc_core)
 target_include_directories(tc_oom_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -142,6 +147,9 @@ add_test(NAME vm.gdb.semantics
 set_tests_properties(gdb_journal.unit gdb_rsp.unit vm.gdb.protocol vm.gdb.semantics
                     PROPERTIES TIMEOUT 180)
 add_test(NAME aot.unit COMMAND tc_aot_test)
+add_test(NAME backend.opt_facts COMMAND tc_backend_efficiency_test opt_facts)
+add_test(NAME backend.frame_analysis COMMAND tc_backend_efficiency_test frame_analysis)
+add_test(NAME backend.report COMMAND tc_backend_efficiency_test report)
 add_test(NAME oom.unit COMMAND tc_oom_test)
 add_test(NAME adversarial.semantics_oracle
          COMMAND ${Python3_EXECUTABLE}
@@ -168,6 +176,15 @@ add_test(NAME adversarial.runtime_size
 add_test(NAME adversarial.backend_efficiency_m0a
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/backend_efficiency_m0a_adversary.py)
+add_test(NAME adversarial.backend_efficiency_m0b
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/backend_efficiency_m0b_adversary.py)
+add_test(NAME adversarial.backend_efficiency_m1
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/backend_efficiency_m1_adversary.py)
+add_test(NAME adversarial.backend_efficiency_m3
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/backend_efficiency_m3_adversary.py)
 add_test(NAME adversarial.mutation
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/mutation_test.py
@@ -468,6 +485,69 @@ if(TC_ENABLE_AOT_TESTS)
                      --output ${CMAKE_BINARY_DIR}/backend-efficiency-perf.json
                      --timeout 180)
     set_tests_properties(toolchain.backend_efficiency_perf PROPERTIES TIMEOUT 1800 RUN_SERIAL TRUE)
+    add_test(NAME backend.execution
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_fixtures.py
+                     --check
+                     --tc-vm $<TARGET_FILE:tc-vm>
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/backend_efficiency
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-fixtures)
+    set_tests_properties(backend.execution PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)
+    add_test(NAME backend.asm_shape
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_m1.py
+                     --check
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --qemu-aarch64 ${TC_QEMU_SYSTEM_AARCH64}
+                     --qemu-arm ${TC_QEMU_SYSTEM_ARM}
+                     --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-m1)
+    set_tests_properties(backend.asm_shape PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME backend.frame_abi
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_m2.py
+                     --check
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --qemu-aarch64 ${TC_QEMU_SYSTEM_AARCH64}
+                     --qemu-arm ${TC_QEMU_SYSTEM_ARM}
+                     --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-m2)
+    set_tests_properties(backend.frame_abi PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME backend.float_fuzz
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_m3.py
+                     --check
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --seeds 8
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-m3)
+    set_tests_properties(backend.float_fuzz PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
+    add_test(NAME backend.report_cli
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_m4.py
+                     --check
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-m4)
+    set_tests_properties(backend.report_cli PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)
+    add_test(NAME backend.perf
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_stage.py
+                     --check
+                     --stage Bf
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --clang ${TC_TARGET_CLANG}
+                     --llvm-ar ${TC_LLVM_ARCHIVER}
+                     --lld ${TC_LLD}
+                     --gdb "${TC_GDB}"
+                     --qemu-aarch64 ${TC_QEMU_SYSTEM_AARCH64}
+                     --qemu-arm ${TC_QEMU_SYSTEM_ARM}
+                     --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
+                     --baseline ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/backend_efficiency/perf_workloads/b0.json
+                     --calibration ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/backend_efficiency/perf_workloads/calibration.json
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-bf
+                     --output ${CMAKE_BINARY_DIR}/backend-efficiency-bf.json
+                     --timeout 180)
+    set_tests_properties(backend.perf PROPERTIES TIMEOUT 1800 RUN_SERIAL TRUE)
     add_test(NAME toolchain.size_baseline
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/performance_baseline.py
@@ -876,7 +956,13 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|backend_efficiency_m0a)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m3)$")
+        list(APPEND tc_labels toolchain)
+    elseif(tc_test_name MATCHES "^backend\\.(opt_facts|frame_analysis|report)$")
+        list(APPEND tc_labels unit)
+    elseif(tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli)$")
+        list(APPEND tc_labels conformance)
+    elseif(tc_test_name STREQUAL "backend.perf")
         list(APPEND tc_labels toolchain)
     else()
         list(APPEND tc_labels unit)
@@ -894,6 +980,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "toolchain.performance_baseline" OR
        tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|perf)$" OR
+       tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)$" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
        tc_test_name STREQUAL "adversarial.runtime_layout" OR
@@ -907,6 +994,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|perf)$" OR
+       tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)$" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "determinism.s11" OR

@@ -75,8 +75,19 @@ uint64_t tc_riscv32_int_compare(uint32_t op, uint32_t tag, uint32_t a_lo,
                                 uint32_t a_hi, uint32_t b_lo, uint32_t b_hi) {
     TcType type = type_from_tag(tag);
     uint64_t out = 0;
-    if (!tc_sem_compare_int(TC_RT_W, &type, (TcOpcode)op, pack64(a_lo, a_hi),
-                        pack64(b_lo, b_hi), &out)) {
+    if (tag == TC_TY_BOOL) {
+        uint64_t a = pack64(a_lo, a_hi);
+        uint64_t b = pack64(b_lo, b_hi);
+        if (op == TC_EQ) {
+            out = (a != 0) == (b != 0);
+        } else if (op == TC_NE) {
+            out = (a != 0) != (b != 0);
+        } else {
+            raise_trap((uint32_t)TC_EK_TRAP, 0, 0, "<runtime>");
+        }
+    } else if (!tc_sem_compare_int(TC_RT_W, &type, (TcOpcode)op,
+                                   pack64(a_lo, a_hi), pack64(b_lo, b_hi),
+                                   &out)) {
         raise_trap((uint32_t)TC_EK_TRAP, 0, 0, "<runtime>");
     }
     return out;

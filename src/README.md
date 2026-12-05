@@ -99,8 +99,8 @@ records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 126
-registered CTests (62 fast); closeout runs 2 automation gates and 51 static checks; G0–G12 PASS. Compiler and
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 138
+registered CTests (68 fast); closeout runs 2 automation gates and 51 static checks; G0–G12 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
@@ -133,8 +133,8 @@ archive-closure inspection, while `tests/tools/arena_capacity_check.py` builds t
 host-only dual-allocator prototype under `.tmp/`.
 
 The 0.0.49 [backend efficiency design](../docs/TC后端执行效率设计-0.0.49.md) and
-[development test plan](../docs/TC开发计划-0.0.49.md) are frozen. Implementation has not
-started; M0a evidence is pending and G13 has not started.
+[development test plan](../docs/TC开发计划-0.0.49.md) are frozen. M0a–M4 implementation is
+complete and G13 is PASS.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure

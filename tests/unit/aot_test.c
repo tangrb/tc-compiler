@@ -108,7 +108,7 @@ static char *emit_fixture_ex(const Fixture *fixture, int checked,
     }
     *out_status = tc_aarch64_emit_asm(
         stream, tc_analysis_ir(analysis), &profile, profile.target, NULL,
-        error_message, error_message_capacity, NULL);
+        error_message, error_message_capacity, NULL, NULL);
     fclose(stream);
     tc_analysis_destroy(analysis);
     *out_len = length;
@@ -168,7 +168,7 @@ static void test_lowering_shapes(void) {
         return;
     }
     CHECK(len != 0);
-    CHECK(strstr(text, "adds x11, x9, x10") != NULL);
+    CHECK(strstr(text, "adds w11, w9, w10") != NULL);
     CHECK(strstr(text, "b.vs ") != NULL);
     CHECK(strstr(text, "sdiv x12, x9, x10") != NULL);
     CHECK(strstr(text, "msub x11, x10, x12, x9") != NULL);
@@ -299,8 +299,8 @@ static void test_full_value_shapes(void) {
         CHECK(strstr(text, "bl tc_rt_store") != NULL);
         CHECK(strstr(text, "bl tc_rt_ptradd") != NULL);
         CHECK(strstr(text, "bl tc_rt_memmove") != NULL);
-        CHECK(strstr(text, "bl tc_rt_frame_enter") != NULL);
-        CHECK(strstr(text, "bl tc_rt_frame_leave") != NULL);
+        CHECK(strstr(text, "bl tc_rt_frame_enter") == NULL);
+        CHECK(strstr(text, "bl tc_rt_frame_leave") == NULL);
         CHECK(strstr(text, ".Lunit_objs_0:") != NULL);
         CHECK(strstr(text, "bl memset") != NULL);
         free(text);
@@ -451,7 +451,7 @@ static char *emit_arm32_fixture(const Fixture *fixture,
     }
     *out_status = tc_arm32_emit_asm(
         stream, tc_analysis_ir(analysis), &profile, profile.target, NULL,
-        error_message, error_message_capacity, NULL);
+        error_message, error_message_capacity, NULL, NULL);
     fclose(stream);
     tc_analysis_destroy(analysis);
     return buffer;
@@ -555,7 +555,7 @@ static void test_abi_descriptor_match(void) {
     }
     emit_status = tc_aarch64_emit_asm(
         stream, tc_analysis_ir(analysis), &profile, &target, NULL, error_message,
-        sizeof(error_message), NULL);
+        sizeof(error_message), NULL, NULL);
     fclose(stream);
     tc_analysis_destroy(analysis);
     free(buffer);
@@ -597,9 +597,9 @@ static void test_arm32_emitter(void) {
     CHECK(status == TC_ARM32_EMIT_OK && status2 == TC_ARM32_EMIT_OK);
     if (first != NULL) {
         CHECK(strstr(first, ".cpu cortex-m7") != NULL);
-        CHECK(strstr(first, "push {r4-r11, lr}") != NULL);
+        CHECK(strstr(first, "push {r7, r8, r9, r11, lr}") != NULL);
         CHECK(strstr(first, "bl tc_arm32_int_binop") != NULL);
-        CHECK(strstr(first, "bl tc_rt_frame_enter") != NULL);
+        CHECK(strstr(first, "bl tc_rt_frame_enter") == NULL);
         CHECK(strstr(first, "bl tc_rt_write_int") != NULL);
         CHECK(strstr(first, "bl tc_function_0") != NULL);
         CHECK(strstr(first, "movw r") != NULL);

@@ -1,18 +1,525 @@
 #program
-struct S then
-var a: int32
-var b: int32
-var c: int32
-var d: int32
+struct S1 then
+var f0: int8
 end
-var s: S = make S, 1, 2, 3, 4
-var t: S = copy S, s
-t.a = add int32, t.a, 8
-var ok1: bool = eq int32, s.a, 1
-var ok2: bool = eq int32, t.a, 9
-var ok3: bool = eq int32, t.d, 4
-var ok12: bool = and bool, ok1, ok2
-var ok: bool = and bool, ok12, ok3
-_ = br_if ok, done
+struct S2 then
+var f0: int8
+var f1: int8
+end
+struct S3 then
+var f0: int8
+var f1: int8
+var f2: int8
+end
+struct S4 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+end
+struct S5 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+end
+struct S6 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+end
+struct S7 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+end
+struct S8 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+var f7: int8
+end
+struct S9 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+var f7: int8
+var f8: int8
+end
+struct S10 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+var f7: int8
+var f8: int8
+var f9: int8
+end
+struct S11 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+var f7: int8
+var f8: int8
+var f9: int8
+var f10: int8
+end
+struct S12 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+var f7: int8
+var f8: int8
+var f9: int8
+var f10: int8
+var f11: int8
+end
+struct S13 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+var f7: int8
+var f8: int8
+var f9: int8
+var f10: int8
+var f11: int8
+var f12: int8
+end
+struct S14 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+var f7: int8
+var f8: int8
+var f9: int8
+var f10: int8
+var f11: int8
+var f12: int8
+var f13: int8
+end
+struct S15 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+var f7: int8
+var f8: int8
+var f9: int8
+var f10: int8
+var f11: int8
+var f12: int8
+var f13: int8
+var f14: int8
+end
+struct S16 then
+var f0: int8
+var f1: int8
+var f2: int8
+var f3: int8
+var f4: int8
+var f5: int8
+var f6: int8
+var f7: int8
+var f8: int8
+var f9: int8
+var f10: int8
+var f11: int8
+var f12: int8
+var f13: int8
+var f14: int8
+var f15: int8
+end
+struct P then
+var a: int8
+var pad: int8 @padding(3)
+var b: int32
+var flag: bool
+end
+var s1: S1 = make S1, 1
+var t1: S1 = copy S1, s1
+var c1_0: bool = eq int8, t1.f0, 1
+var ok1: bool = copy bool, true
+ok1 = and bool, ok1, c1_0
+var s2: S2 = make S2, 2, 9
+var t2: S2 = copy S2, s2
+var c2_0: bool = eq int8, t2.f0, 2
+var c2_1: bool = eq int8, t2.f1, 9
+var ok2: bool = copy bool, true
+ok2 = and bool, ok2, c2_0
+ok2 = and bool, ok2, c2_1
+var s3: S3 = make S3, 3, 10, 17
+var t3: S3 = copy S3, s3
+var c3_0: bool = eq int8, t3.f0, 3
+var c3_1: bool = eq int8, t3.f1, 10
+var c3_2: bool = eq int8, t3.f2, 17
+var ok3: bool = copy bool, true
+ok3 = and bool, ok3, c3_0
+ok3 = and bool, ok3, c3_1
+ok3 = and bool, ok3, c3_2
+var s4: S4 = make S4, 4, 11, 18, 25
+var t4: S4 = copy S4, s4
+var c4_0: bool = eq int8, t4.f0, 4
+var c4_1: bool = eq int8, t4.f1, 11
+var c4_2: bool = eq int8, t4.f2, 18
+var c4_3: bool = eq int8, t4.f3, 25
+var ok4: bool = copy bool, true
+ok4 = and bool, ok4, c4_0
+ok4 = and bool, ok4, c4_1
+ok4 = and bool, ok4, c4_2
+ok4 = and bool, ok4, c4_3
+var s5: S5 = make S5, 5, 12, 19, 26, 33
+var t5: S5 = copy S5, s5
+var c5_0: bool = eq int8, t5.f0, 5
+var c5_1: bool = eq int8, t5.f1, 12
+var c5_2: bool = eq int8, t5.f2, 19
+var c5_3: bool = eq int8, t5.f3, 26
+var c5_4: bool = eq int8, t5.f4, 33
+var ok5: bool = copy bool, true
+ok5 = and bool, ok5, c5_0
+ok5 = and bool, ok5, c5_1
+ok5 = and bool, ok5, c5_2
+ok5 = and bool, ok5, c5_3
+ok5 = and bool, ok5, c5_4
+var s6: S6 = make S6, 6, 13, 20, 27, 34, 41
+var t6: S6 = copy S6, s6
+var c6_0: bool = eq int8, t6.f0, 6
+var c6_1: bool = eq int8, t6.f1, 13
+var c6_2: bool = eq int8, t6.f2, 20
+var c6_3: bool = eq int8, t6.f3, 27
+var c6_4: bool = eq int8, t6.f4, 34
+var c6_5: bool = eq int8, t6.f5, 41
+var ok6: bool = copy bool, true
+ok6 = and bool, ok6, c6_0
+ok6 = and bool, ok6, c6_1
+ok6 = and bool, ok6, c6_2
+ok6 = and bool, ok6, c6_3
+ok6 = and bool, ok6, c6_4
+ok6 = and bool, ok6, c6_5
+var s7: S7 = make S7, 7, 14, 21, 28, 35, 42, 49
+var t7: S7 = copy S7, s7
+var c7_0: bool = eq int8, t7.f0, 7
+var c7_1: bool = eq int8, t7.f1, 14
+var c7_2: bool = eq int8, t7.f2, 21
+var c7_3: bool = eq int8, t7.f3, 28
+var c7_4: bool = eq int8, t7.f4, 35
+var c7_5: bool = eq int8, t7.f5, 42
+var c7_6: bool = eq int8, t7.f6, 49
+var ok7: bool = copy bool, true
+ok7 = and bool, ok7, c7_0
+ok7 = and bool, ok7, c7_1
+ok7 = and bool, ok7, c7_2
+ok7 = and bool, ok7, c7_3
+ok7 = and bool, ok7, c7_4
+ok7 = and bool, ok7, c7_5
+ok7 = and bool, ok7, c7_6
+var s8: S8 = make S8, 8, 15, 22, 29, 36, 43, 50, 57
+var t8: S8 = copy S8, s8
+var c8_0: bool = eq int8, t8.f0, 8
+var c8_1: bool = eq int8, t8.f1, 15
+var c8_2: bool = eq int8, t8.f2, 22
+var c8_3: bool = eq int8, t8.f3, 29
+var c8_4: bool = eq int8, t8.f4, 36
+var c8_5: bool = eq int8, t8.f5, 43
+var c8_6: bool = eq int8, t8.f6, 50
+var c8_7: bool = eq int8, t8.f7, 57
+var ok8: bool = copy bool, true
+ok8 = and bool, ok8, c8_0
+ok8 = and bool, ok8, c8_1
+ok8 = and bool, ok8, c8_2
+ok8 = and bool, ok8, c8_3
+ok8 = and bool, ok8, c8_4
+ok8 = and bool, ok8, c8_5
+ok8 = and bool, ok8, c8_6
+ok8 = and bool, ok8, c8_7
+var s9: S9 = make S9, 9, 16, 23, 30, 37, 44, 51, 58, 65
+var t9: S9 = copy S9, s9
+var c9_0: bool = eq int8, t9.f0, 9
+var c9_1: bool = eq int8, t9.f1, 16
+var c9_2: bool = eq int8, t9.f2, 23
+var c9_3: bool = eq int8, t9.f3, 30
+var c9_4: bool = eq int8, t9.f4, 37
+var c9_5: bool = eq int8, t9.f5, 44
+var c9_6: bool = eq int8, t9.f6, 51
+var c9_7: bool = eq int8, t9.f7, 58
+var c9_8: bool = eq int8, t9.f8, 65
+var ok9: bool = copy bool, true
+ok9 = and bool, ok9, c9_0
+ok9 = and bool, ok9, c9_1
+ok9 = and bool, ok9, c9_2
+ok9 = and bool, ok9, c9_3
+ok9 = and bool, ok9, c9_4
+ok9 = and bool, ok9, c9_5
+ok9 = and bool, ok9, c9_6
+ok9 = and bool, ok9, c9_7
+ok9 = and bool, ok9, c9_8
+var s10: S10 = make S10, 10, 17, 24, 31, 38, 45, 52, 59, 66, 73
+var t10: S10 = copy S10, s10
+var c10_0: bool = eq int8, t10.f0, 10
+var c10_1: bool = eq int8, t10.f1, 17
+var c10_2: bool = eq int8, t10.f2, 24
+var c10_3: bool = eq int8, t10.f3, 31
+var c10_4: bool = eq int8, t10.f4, 38
+var c10_5: bool = eq int8, t10.f5, 45
+var c10_6: bool = eq int8, t10.f6, 52
+var c10_7: bool = eq int8, t10.f7, 59
+var c10_8: bool = eq int8, t10.f8, 66
+var c10_9: bool = eq int8, t10.f9, 73
+var ok10: bool = copy bool, true
+ok10 = and bool, ok10, c10_0
+ok10 = and bool, ok10, c10_1
+ok10 = and bool, ok10, c10_2
+ok10 = and bool, ok10, c10_3
+ok10 = and bool, ok10, c10_4
+ok10 = and bool, ok10, c10_5
+ok10 = and bool, ok10, c10_6
+ok10 = and bool, ok10, c10_7
+ok10 = and bool, ok10, c10_8
+ok10 = and bool, ok10, c10_9
+var s11: S11 = make S11, 11, 18, 25, 32, 39, 46, 53, 60, 67, 74, 81
+var t11: S11 = copy S11, s11
+var c11_0: bool = eq int8, t11.f0, 11
+var c11_1: bool = eq int8, t11.f1, 18
+var c11_2: bool = eq int8, t11.f2, 25
+var c11_3: bool = eq int8, t11.f3, 32
+var c11_4: bool = eq int8, t11.f4, 39
+var c11_5: bool = eq int8, t11.f5, 46
+var c11_6: bool = eq int8, t11.f6, 53
+var c11_7: bool = eq int8, t11.f7, 60
+var c11_8: bool = eq int8, t11.f8, 67
+var c11_9: bool = eq int8, t11.f9, 74
+var c11_10: bool = eq int8, t11.f10, 81
+var ok11: bool = copy bool, true
+ok11 = and bool, ok11, c11_0
+ok11 = and bool, ok11, c11_1
+ok11 = and bool, ok11, c11_2
+ok11 = and bool, ok11, c11_3
+ok11 = and bool, ok11, c11_4
+ok11 = and bool, ok11, c11_5
+ok11 = and bool, ok11, c11_6
+ok11 = and bool, ok11, c11_7
+ok11 = and bool, ok11, c11_8
+ok11 = and bool, ok11, c11_9
+ok11 = and bool, ok11, c11_10
+var s12: S12 = make S12, 12, 19, 26, 33, 40, 47, 54, 61, 68, 75, 82, 89
+var t12: S12 = copy S12, s12
+var c12_0: bool = eq int8, t12.f0, 12
+var c12_1: bool = eq int8, t12.f1, 19
+var c12_2: bool = eq int8, t12.f2, 26
+var c12_3: bool = eq int8, t12.f3, 33
+var c12_4: bool = eq int8, t12.f4, 40
+var c12_5: bool = eq int8, t12.f5, 47
+var c12_6: bool = eq int8, t12.f6, 54
+var c12_7: bool = eq int8, t12.f7, 61
+var c12_8: bool = eq int8, t12.f8, 68
+var c12_9: bool = eq int8, t12.f9, 75
+var c12_10: bool = eq int8, t12.f10, 82
+var c12_11: bool = eq int8, t12.f11, 89
+var ok12: bool = copy bool, true
+ok12 = and bool, ok12, c12_0
+ok12 = and bool, ok12, c12_1
+ok12 = and bool, ok12, c12_2
+ok12 = and bool, ok12, c12_3
+ok12 = and bool, ok12, c12_4
+ok12 = and bool, ok12, c12_5
+ok12 = and bool, ok12, c12_6
+ok12 = and bool, ok12, c12_7
+ok12 = and bool, ok12, c12_8
+ok12 = and bool, ok12, c12_9
+ok12 = and bool, ok12, c12_10
+ok12 = and bool, ok12, c12_11
+var s13: S13 = make S13, 13, 20, 27, 34, 41, 48, 55, 62, 69, 76, 83, 90, 97
+var t13: S13 = copy S13, s13
+var c13_0: bool = eq int8, t13.f0, 13
+var c13_1: bool = eq int8, t13.f1, 20
+var c13_2: bool = eq int8, t13.f2, 27
+var c13_3: bool = eq int8, t13.f3, 34
+var c13_4: bool = eq int8, t13.f4, 41
+var c13_5: bool = eq int8, t13.f5, 48
+var c13_6: bool = eq int8, t13.f6, 55
+var c13_7: bool = eq int8, t13.f7, 62
+var c13_8: bool = eq int8, t13.f8, 69
+var c13_9: bool = eq int8, t13.f9, 76
+var c13_10: bool = eq int8, t13.f10, 83
+var c13_11: bool = eq int8, t13.f11, 90
+var c13_12: bool = eq int8, t13.f12, 97
+var ok13: bool = copy bool, true
+ok13 = and bool, ok13, c13_0
+ok13 = and bool, ok13, c13_1
+ok13 = and bool, ok13, c13_2
+ok13 = and bool, ok13, c13_3
+ok13 = and bool, ok13, c13_4
+ok13 = and bool, ok13, c13_5
+ok13 = and bool, ok13, c13_6
+ok13 = and bool, ok13, c13_7
+ok13 = and bool, ok13, c13_8
+ok13 = and bool, ok13, c13_9
+ok13 = and bool, ok13, c13_10
+ok13 = and bool, ok13, c13_11
+ok13 = and bool, ok13, c13_12
+var s14: S14 = make S14, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84, 91, 98, 5
+var t14: S14 = copy S14, s14
+var c14_0: bool = eq int8, t14.f0, 14
+var c14_1: bool = eq int8, t14.f1, 21
+var c14_2: bool = eq int8, t14.f2, 28
+var c14_3: bool = eq int8, t14.f3, 35
+var c14_4: bool = eq int8, t14.f4, 42
+var c14_5: bool = eq int8, t14.f5, 49
+var c14_6: bool = eq int8, t14.f6, 56
+var c14_7: bool = eq int8, t14.f7, 63
+var c14_8: bool = eq int8, t14.f8, 70
+var c14_9: bool = eq int8, t14.f9, 77
+var c14_10: bool = eq int8, t14.f10, 84
+var c14_11: bool = eq int8, t14.f11, 91
+var c14_12: bool = eq int8, t14.f12, 98
+var c14_13: bool = eq int8, t14.f13, 5
+var ok14: bool = copy bool, true
+ok14 = and bool, ok14, c14_0
+ok14 = and bool, ok14, c14_1
+ok14 = and bool, ok14, c14_2
+ok14 = and bool, ok14, c14_3
+ok14 = and bool, ok14, c14_4
+ok14 = and bool, ok14, c14_5
+ok14 = and bool, ok14, c14_6
+ok14 = and bool, ok14, c14_7
+ok14 = and bool, ok14, c14_8
+ok14 = and bool, ok14, c14_9
+ok14 = and bool, ok14, c14_10
+ok14 = and bool, ok14, c14_11
+ok14 = and bool, ok14, c14_12
+ok14 = and bool, ok14, c14_13
+var s15: S15 = make S15, 15, 22, 29, 36, 43, 50, 57, 64, 71, 78, 85, 92, 99, 6, 13
+var t15: S15 = copy S15, s15
+var c15_0: bool = eq int8, t15.f0, 15
+var c15_1: bool = eq int8, t15.f1, 22
+var c15_2: bool = eq int8, t15.f2, 29
+var c15_3: bool = eq int8, t15.f3, 36
+var c15_4: bool = eq int8, t15.f4, 43
+var c15_5: bool = eq int8, t15.f5, 50
+var c15_6: bool = eq int8, t15.f6, 57
+var c15_7: bool = eq int8, t15.f7, 64
+var c15_8: bool = eq int8, t15.f8, 71
+var c15_9: bool = eq int8, t15.f9, 78
+var c15_10: bool = eq int8, t15.f10, 85
+var c15_11: bool = eq int8, t15.f11, 92
+var c15_12: bool = eq int8, t15.f12, 99
+var c15_13: bool = eq int8, t15.f13, 6
+var c15_14: bool = eq int8, t15.f14, 13
+var ok15: bool = copy bool, true
+ok15 = and bool, ok15, c15_0
+ok15 = and bool, ok15, c15_1
+ok15 = and bool, ok15, c15_2
+ok15 = and bool, ok15, c15_3
+ok15 = and bool, ok15, c15_4
+ok15 = and bool, ok15, c15_5
+ok15 = and bool, ok15, c15_6
+ok15 = and bool, ok15, c15_7
+ok15 = and bool, ok15, c15_8
+ok15 = and bool, ok15, c15_9
+ok15 = and bool, ok15, c15_10
+ok15 = and bool, ok15, c15_11
+ok15 = and bool, ok15, c15_12
+ok15 = and bool, ok15, c15_13
+ok15 = and bool, ok15, c15_14
+var s16: S16 = make S16, 16, 23, 30, 37, 44, 51, 58, 65, 72, 79, 86, 93, 0, 7, 14, 21
+var t16: S16 = copy S16, s16
+var c16_0: bool = eq int8, t16.f0, 16
+var c16_1: bool = eq int8, t16.f1, 23
+var c16_2: bool = eq int8, t16.f2, 30
+var c16_3: bool = eq int8, t16.f3, 37
+var c16_4: bool = eq int8, t16.f4, 44
+var c16_5: bool = eq int8, t16.f5, 51
+var c16_6: bool = eq int8, t16.f6, 58
+var c16_7: bool = eq int8, t16.f7, 65
+var c16_8: bool = eq int8, t16.f8, 72
+var c16_9: bool = eq int8, t16.f9, 79
+var c16_10: bool = eq int8, t16.f10, 86
+var c16_11: bool = eq int8, t16.f11, 93
+var c16_12: bool = eq int8, t16.f12, 0
+var c16_13: bool = eq int8, t16.f13, 7
+var c16_14: bool = eq int8, t16.f14, 14
+var c16_15: bool = eq int8, t16.f15, 21
+var ok16: bool = copy bool, true
+ok16 = and bool, ok16, c16_0
+ok16 = and bool, ok16, c16_1
+ok16 = and bool, ok16, c16_2
+ok16 = and bool, ok16, c16_3
+ok16 = and bool, ok16, c16_4
+ok16 = and bool, ok16, c16_5
+ok16 = and bool, ok16, c16_6
+ok16 = and bool, ok16, c16_7
+ok16 = and bool, ok16, c16_8
+ok16 = and bool, ok16, c16_9
+ok16 = and bool, ok16, c16_10
+ok16 = and bool, ok16, c16_11
+ok16 = and bool, ok16, c16_12
+ok16 = and bool, ok16, c16_13
+ok16 = and bool, ok16, c16_14
+ok16 = and bool, ok16, c16_15
+var p: P = make P, 1, 2, 3, true
+var q: P = copy P, p
+var pa: bool = eq int8, q.a, 1
+var pb: bool = eq int32, q.b, 3
+var pf: bool = eq bool, q.flag, true
+var pok: bool = and bool, pa, pb
+pok = and bool, pok, pf
+var identity: S16 = copy S16, s16
+identity = copy S16, identity
+var all_ok: bool = copy bool, true
+all_ok = and bool, all_ok, ok1
+all_ok = and bool, all_ok, ok2
+all_ok = and bool, all_ok, ok3
+all_ok = and bool, all_ok, ok4
+all_ok = and bool, all_ok, ok5
+all_ok = and bool, all_ok, ok6
+all_ok = and bool, all_ok, ok7
+all_ok = and bool, all_ok, ok8
+all_ok = and bool, all_ok, ok9
+all_ok = and bool, all_ok, ok10
+all_ok = and bool, all_ok, ok11
+all_ok = and bool, all_ok, ok12
+all_ok = and bool, all_ok, ok13
+all_ok = and bool, all_ok, ok14
+all_ok = and bool, all_ok, ok15
+all_ok = and bool, all_ok, ok16
+all_ok = and bool, all_ok, pok
+_ = br_if all_ok, done
 _ = trap
 label done:

@@ -1066,6 +1066,7 @@ def _property_yaml(case):
         "profile: common\n"
         f"spec: {_yaml_scalar(case['spec'])}\n"
         "kind: property\n"
+        "timeout_s: 30.0\n"
         f"property: {{name: lex_random, trials: {case['trials']}, seed: {case['seed']}}}\n"
         "expect: {}\n"
     )

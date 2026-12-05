@@ -14,13 +14,25 @@
 - FD-02 now selects the minimum iteration count satisfying both ≥1,000,000 guest instructions and startup≤1%; FD-05 uses QEMU `-accel tcg,one-insn-per-tb=on -d exec -D` ignores consecutive duplicate PCs from TCG TB-chain restarts, and stops at the target exit instruction, excluding QEMU shutdown tail while preserving independent `Trace` parsing, three repeats and fail-closed behavior.
 - Fixed ARM32 function returns to balance the frame registry, with a 600-call loop/int64-return regression and a matching source mutant.
 
+### M0b
+
+- Added host-only `target_caps`, `opt_facts`, `frame_analysis` and `opt_report` modules with reason-code/JSON contracts; the M0b baseline leaves lowering unchanged, and M1–M4 consume them in the final implementation.
+- Registered `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution` and `backend.perf`, covering fixture static/runtime expectations and four-profile B0 cross-root determinism.
+
+### M1–M4
+
+- M1 adds four-profile direct field access, inline 1–16 byte small-struct `copy`, static-base/offset reuse and checked fallback; `memmove` remains a helper.
+- M2 adds conservative frame analysis, inline `TcRtFrameTable` registry updates, capacity-overflow fallback, machine-leaf/saved-mask reporting and the AArch64 strict-int32 fast path.
+- M3 adds native AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D arithmetic/comparison with FP-state preservation; NaN, exceptions, strict traps, `mod` and unproven cases fall back to helpers, while ARM32 F64 remains software-implemented.
+- M4 adds `tc-aot --opt-report[=<path>]` with output-identity checks and atomic publication; all four-profile Bf dynamic-instruction and ELF-size gates pass.
+
 ### Testing and release
 
-- The suite registers 126 CTests (62 fast) and ordinary CTest passes 126/126; the CI preset runs 125 after excluding the resource-heavy long-branch case.
+- The suite registers 138 CTests (68 fast); full CTest 138/138, adversarial 13/13, ASan/UBSan 137/137 and closeout 51/51 pass. The CI preset runs 137 after excluding the resource-heavy long-branch case.
 
 ### Status
 
-- 0.0.49 is unreleased; M0a evidence passes, M0b has not started and G13 has not started. This does not claim product-lowering implementation or gate passage.
+- 0.0.49 is unreleased; M0a–M4 implementation is complete and G13 is PASS. Formal release still follows the [TC release process](docs/TC发布流程.md).
 
 ## [0.0.48]
 

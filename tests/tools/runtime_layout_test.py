@@ -341,9 +341,10 @@ def check_bss_sizes(case: dict, sizes: dict[str, int], profile: str) -> None:
     frames = {"aarch64-linux-user": 513, "aarch64-baremetal": 257,
               "arm32-baremetal": 33, "riscv32-baremetal": 65}[profile]
     frame_bytes = 48
-    if sizes.get("tc_frames") != frames * frame_bytes:
+    frame_table_bytes = 8 + frames * frame_bytes
+    if sizes.get("__tc_frame_table") != frame_table_bytes:
         fail(f"{profile} {case['id']}: frame table is not D+1: "
-             f"{sizes.get('tc_frames')} != {frames * frame_bytes}")
+             f"{sizes.get('__tc_frame_table')} != {frame_table_bytes}")
     directory = case["directory"]
     expected = {"tc_alloc_int": 65536} if directory == "io_read_int" else {}
     if directory in {"io_read_float32", "io_read_float64"}:
@@ -483,7 +484,7 @@ def emit_layout(case: dict, profile: str, args: argparse.Namespace,
     check_bss_sizes(case, sizes, profile)
     return {"id": case_id, "profile": profile, "entry": info["entry"],
             "bss_sizes": {name: sizes[name] for name in
-                          ("tc_frames", "tc_alloc_int", "tc_alloc_float")
+                          ("__tc_frame_table", "tc_alloc_int", "tc_alloc_float")
                           if name in sizes},
             "load_alignments": [load["align"] for load in info["load_segments"]],
             "section_addresses": {name: info["sections"][name]["address"]

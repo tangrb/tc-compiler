@@ -26,6 +26,11 @@ English: [README.en.md](README.en.md)。
 | [M4 集成对抗记录](gates/TC-M4集成对抗记录-0.0.48.md) | 四 profile 回归、S11 产物/确定性、分配器对齐与最大 token 门禁 |
 | [G12 门禁报告](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论、发布证据与当前限制 |
 | [M0a 前置证据记录](gates/TC-M0a前置证据记录-0.0.49.md) | 0.0.49 fixture/报告/FP/性能协议证据与当前限制 |
+| [M0b 实施基线记录](gates/TC-M0b实施基线记录-0.0.49.md) | 0.0.49 宿主接口、fixture 验证、四 profile B0 与当前限制 |
+| [M1 字段复制记录](gates/TC-M1字段复制记录-0.0.49.md) | 0.0.49 四 profile 字段/复制快速路径、B1 与对抗证据 |
+| [M2 帧调用记录](gates/TC-M2帧调用记录-0.0.49.md) | 0.0.49 内联帧表、调用快速路径、B2 与对抗证据 |
+| [M3 浮点记录](gates/TC-M3浮点记录-0.0.49.md) | 0.0.49 三后端浮点快速路径、FP 状态、B3 与对抗证据 |
+| [G13 门禁报告](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
 | [TC 发布流程](TC发布流程.md) | 候选提交、签名证据、master 快进、tag、自动 Release、资产验收与门禁关闭 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |
@@ -44,7 +49,7 @@ English: [README.en.md](README.en.md)。
 证据速查：RISC-V/`riscv32` 平台见 S10 套件；源级调试见 `t2.debug`、`t2.gdb`；
 VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 tests README。
 
-- 当前工具链版本为 0.0.48，语言与契约版本保持 0.0.46/1；G0–G12 全部通过，[v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已正式发布。发布流程见 [TC 发布流程](TC发布流程.md)。
+- 当前工具链版本为 0.0.49，语言与契约版本保持 0.0.46/1；G0–G13 全部通过，0.0.49 尚未正式发布；[v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已正式发布。发布流程见 [TC 发布流程](TC发布流程.md)。
 - CMake 配置生成构建树工具链清单，CTest 与直接脚本共用 `tests/toolchain.py`；手工命令使用
   `tests/run.py --exec`；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
@@ -57,7 +62,7 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
   deadline/清理/进程身份对抗入口，见 [tests/README.md](../tests/README.md)。
 - 宿主实现使用严格 C11 与 POSIX 2008；实现约定见
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
-- 0.0.49 后端执行效率设计与开发测试计划已冻结，M0a 前置证据尚未完成；范围见
+- 0.0.49 后端执行效率设计与开发测试计划已冻结，M0a–M4 开发完成，G13 PASS；范围见
   [TC 开发目标规划](TC开发目标规划-0.0.48-0.0.56.md)。可选优化管线（SSA/regalloc/内联）未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型（§13.2.1/§13.2.2）。

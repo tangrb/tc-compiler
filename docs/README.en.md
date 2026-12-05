@@ -27,6 +27,11 @@ Chinese: [README.md](README.md).
 | [M4 integration record](gates/TC-M4集成对抗记录-0.0.48.md) | Four-profile regression, S11 artifact/determinism, allocator alignment and maximum-token gates |
 | [G12 gate record](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion, release evidence and current limits |
 | [M0a evidence record](gates/TC-M0a前置证据记录-0.0.49.md) | 0.0.49 fixture/report/FP/performance-protocol evidence and current limits |
+| [M0b baseline record](gates/TC-M0b实施基线记录-0.0.49.md) | 0.0.49 host interfaces, fixture validation, four-profile B0 and current limits |
+| [M1 field/copy record](gates/TC-M1字段复制记录-0.0.49.md) | 0.0.49 four-profile field/copy fast paths, B1 and adversarial evidence |
+| [M2 frame/call record](gates/TC-M2帧调用记录-0.0.49.md) | 0.0.49 inline frame table, call fast paths, B2 and adversarial evidence |
+| [M3 floating-point record](gates/TC-M3浮点记录-0.0.49.md) | 0.0.49 three-backend FP fast paths, FP state, B3 and adversarial evidence |
+| [G13 gate record](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
 | [TC release process](TC发布流程.md) | Candidate commit, signed evidence, master fast-forward, tag, automatic Release, artifact verification and gate closure |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure for review evidence |
 | [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
@@ -48,7 +53,7 @@ Evidence quick index: RISC-V/`riscv32` platform coverage is in the S10 suites;
 source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 `vm.gdb.protocol`. Full entry points and reproduction commands live in the tests README.
 
-- Current toolchain 0.0.48 keeps language/contract 0.0.46/1; G0–G12 PASS and [v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) is released. See the [TC release process](TC发布流程.md).
+- Current toolchain 0.0.49 keeps language/contract 0.0.46/1; G0–G13 PASS, 0.0.49 is not yet released, and [v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) is released. See the [TC release process](TC发布流程.md).
 - CMake writes a build-tree toolchain manifest shared by CTest and direct scripts through
   `tests/toolchain.py`; use `tests/run.py --exec` for ad-hoc commands. `tests/closeout.py`
   automatically runs the diff/adversarial gates and 51 static checks.
@@ -70,7 +75,7 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - The 0.0.49 backend efficiency design and development test plan are frozen;
-  M0a evidence passes. The sequence is defined in
+  M0a–M4 implementation is complete and G13 is PASS. The sequence is defined in
   [TC Development Goal Plan](TC开发目标规划-0.0.48-0.0.56.md). Optional
   SSA/regalloc/inlining passes are not implemented.
 - No C host public library, embedding API or ABI is provided; the private entry

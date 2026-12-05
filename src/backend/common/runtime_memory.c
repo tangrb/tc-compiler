@@ -1,4 +1,5 @@
 #include "backend/common/runtime_internal.h"
+#include "backend/common/rt_frame_table.h"
 #include "runtime/rt_memory.h"
 #include "ir/instr.h"
 #include "ir/type.h"
@@ -9,18 +10,8 @@
 /* Region and object facts.                                                  */
 /* ------------------------------------------------------------------------- */
 
-typedef struct {
-    const TcRtObjectDesc *objects;
-    uint64_t count;
-    uint64_t base;
-    uint64_t size;
-    uint8_t *shadow;
-    uint64_t shadow_size;
-} TcRtFrame;
-
-static __attribute__((section(".bss.tc_frames")))
-    TcRtFrame tc_frames[TC_RT_MAX_FRAMES];
-static uint64_t tc_frame_count = 0;
+__attribute__((section(".bss.tc_frames")))
+    TcRtFrameTable __tc_frame_table;
 
 static int checked_build(void) {
     return __tc_rt_checked != 0;
@@ -47,8 +38,8 @@ static int locate_address(uint64_t address, TcRegionKind *out_region,
         *out_region = TC_REG_STATIC;
         return 1;
     }
-    for (i = tc_frame_count; i > 0; i--) {
-        TcRtFrame *frame = &tc_frames[i - 1u];
+    for (i = __tc_frame_table.count; i > 0; i--) {
+        TcRtFrame *frame = &__tc_frame_table.frames[i - 1u];
         if (address >= frame->base &&
             address - frame->base < frame->size) {
             *out_region = TC_REG_FRAME;
@@ -100,19 +91,19 @@ static int object_lookup(uint64_t address, uint32_t prefer_type,
     if (out_one_past != NULL) {
         *out_one_past = 0;
     }
-    for (i = 0; i <= tc_frame_count; i++) {
+    for (i = 0; i <= __tc_frame_table.count; i++) {
         const TcRtObjectDesc *descs;
         uint64_t count;
         uint64_t base;
         uint64_t k;
-        if (i == tc_frame_count) {
+        if (i == __tc_frame_table.count) {
             descs = __tc_static_objects;
             count = __tc_static_object_count;
             base = (uintptr_t)__tc_static_region;
         } else {
-            descs = tc_frames[tc_frame_count - 1u - i].objects;
-            count = tc_frames[tc_frame_count - 1u - i].count;
-            base = tc_frames[tc_frame_count - 1u - i].base;
+            descs = __tc_frame_table.frames[__tc_frame_table.count - 1u - i].objects;
+            count = __tc_frame_table.frames[__tc_frame_table.count - 1u - i].count;
+            base = __tc_frame_table.frames[__tc_frame_table.count - 1u - i].base;
         }
         for (k = 0; k < count; k++) {
             const TcRtObjectDesc *desc = &descs[k];
@@ -175,19 +166,19 @@ static int access_object(uint64_t address, uint64_t size, uint32_t type_id,
     uint64_t best_size = 0;
     int best_writable = 0;
     uint64_t i;
-    for (i = 0; i <= tc_frame_count; i++) {
+    for (i = 0; i <= __tc_frame_table.count; i++) {
         const TcRtObjectDesc *descs;
         uint64_t count;
         uint64_t base;
         uint64_t k;
-        if (i == tc_frame_count) {
+        if (i == __tc_frame_table.count) {
             descs = __tc_static_objects;
             count = __tc_static_object_count;
             base = (uintptr_t)__tc_static_region;
         } else {
-            descs = tc_frames[tc_frame_count - 1u - i].objects;
-            count = tc_frames[tc_frame_count - 1u - i].count;
-            base = tc_frames[tc_frame_count - 1u - i].base;
+            descs = __tc_frame_table.frames[__tc_frame_table.count - 1u - i].objects;
+            count = __tc_frame_table.frames[__tc_frame_table.count - 1u - i].count;
+            base = __tc_frame_table.frames[__tc_frame_table.count - 1u - i].base;
         }
         for (k = 0; k < count; k++) {
             const TcRtObjectDesc *desc = &descs[k];
@@ -247,19 +238,19 @@ static int access_object(uint64_t address, uint64_t size, uint32_t type_id,
 static int ptr_bounds_ok(uint64_t pointer, uint64_t result, uint64_t count,
                          int add) {
     uint64_t i;
-    for (i = 0; i <= tc_frame_count; i++) {
+    for (i = 0; i <= __tc_frame_table.count; i++) {
         const TcRtObjectDesc *descs;
         uint64_t count_desc;
         uint64_t base;
         uint64_t k;
-        if (i == tc_frame_count) {
+        if (i == __tc_frame_table.count) {
             descs = __tc_static_objects;
             count_desc = __tc_static_object_count;
             base = (uintptr_t)__tc_static_region;
         } else {
-            descs = tc_frames[tc_frame_count - 1u - i].objects;
-            count_desc = tc_frames[tc_frame_count - 1u - i].count;
-            base = tc_frames[tc_frame_count - 1u - i].base;
+            descs = __tc_frame_table.frames[__tc_frame_table.count - 1u - i].objects;
+            count_desc = __tc_frame_table.frames[__tc_frame_table.count - 1u - i].count;
+            base = __tc_frame_table.frames[__tc_frame_table.count - 1u - i].base;
         }
         for (k = 0; k < count_desc; k++) {
             const TcRtObjectDesc *desc = &descs[k];
@@ -359,10 +350,10 @@ void tc_rt_frame_enter(const TcRtObjectDesc *objects, size_t count,
                        uintptr_t base, size_t size, uint8_t *shadow,
                        size_t shadow_size) {
     TcRtFrame *frame;
-    if (tc_frame_count >= TC_RT_MAX_FRAMES) {
+    if (__tc_frame_table.count >= TC_RT_MAX_FRAMES) {
         tc_rt_trap((uint32_t)TC_EK_STACK_OVERFLOW, 0, 0, "<runtime>");
     }
-    frame = &tc_frames[tc_frame_count++];
+    frame = &__tc_frame_table.frames[__tc_frame_table.count++];
     frame->objects = objects;
     frame->count = (uint64_t)count;
     frame->base = (uint64_t)base;
@@ -375,8 +366,8 @@ void tc_rt_frame_enter(const TcRtObjectDesc *objects, size_t count,
 }
 
 void tc_rt_frame_leave(void) {
-    if (tc_frame_count != 0) {
-        tc_frame_count--;
+    if (__tc_frame_table.count != 0) {
+        __tc_frame_table.count--;
     }
 }
 

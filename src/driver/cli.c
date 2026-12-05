@@ -180,6 +180,7 @@ int tc_cli_print_usage(FILE *stream, const char *tool_name) {
             "  --debug             emit tc-aot source-level debug information\n"
             "  --dump-ir[=<path>]  dump finalized IR (default stderr)\n"
             "  --dump-linemap[=<path>]  dump IR source map (default stderr)\n"
+            "  --opt-report[=<path>]  emit tc-opt-report-v1 JSON (default stderr)\n"
             "  --trace=<kinds>     tc-vm events: ir,call,mem,io,trap\n"
             "  --trace-out=<path>  trace destination (default stderr)\n"
             "  --trace-format=text|jsonl  trace encoding (default text)\n"
@@ -451,6 +452,25 @@ TcCliParseResult tc_cli_parse(int argc, char **argv, TcCliOptions *options,
             options->dump_linemap_seen = 1;
             continue;
         }
+        if (!only_positional && strcmp(arg, "--opt-report") == 0) {
+            if (options->opt_report_seen) {
+                parse_error(options, "%s: --opt-report cannot repeat\n", tool_name);
+            }
+            options->opt_report = "";
+            options->opt_report_seen = 1;
+            continue;
+        }
+        if (!only_positional && strncmp(arg, "--opt-report=", 13) == 0) {
+            if (options->opt_report_seen) {
+                parse_error(options, "%s: --opt-report cannot repeat\n", tool_name);
+            } else if (arg[13] == '\0') {
+                parse_error(options, "%s: missing value for --opt-report\n",
+                            tool_name);
+            }
+            options->opt_report = arg + 13;
+            options->opt_report_seen = 1;
+            continue;
+        }
         if (!only_positional && strncmp(arg, "--trace=", 8) == 0) {
             if (options->trace_seen) {
                 parse_error(options, "%s: --trace cannot repeat\n", tool_name);
@@ -619,6 +639,25 @@ TcCliParseResult tc_cli_parse(int argc, char **argv, TcCliOptions *options,
                     tool_name);
     } else if (strcmp(tool_name, "tc-vm") == 0 && options->debug) {
         parse_error(options, "%s: --debug is only available in tc-aot\n",
+                    tool_name);
+    } else if (options->opt_report_seen && strcmp(tool_name, "tc-aot") != 0) {
+        parse_error(options, "%s: --opt-report is only available in tc-aot\n",
+                    tool_name);
+    } else if (options->opt_report_seen && options->opt_report[0] == '\0' &&
+               options->emit_kind != NULL && strcmp(options->emit_kind, "asm") != 0) {
+        parse_error(options,
+                    "%s: --opt-report without a path requires --emit=asm\n",
+                    tool_name);
+    } else if (options->opt_report_seen && options->opt_report[0] == '\0' &&
+               (options->dump_ir_seen || options->dump_linemap_seen ||
+                options->stats || options->trace_seen)) {
+        parse_error(options,
+                    "%s: --opt-report without a path cannot mix with other stderr observations\n",
+                    tool_name);
+    } else if (options->opt_report_seen &&
+               (options->syntax_only || options->sem_only || options->static_only)) {
+        parse_error(options,
+                    "%s: --opt-report requires code generation\n",
                     tool_name);
     } else if (strcmp(tool_name, "tc-vm") == 0 &&
                (options->emit_seen || options->output_seen)) {

@@ -222,7 +222,7 @@ def check_artifacts(tmp: Path, failures: list[str]) -> None:
         "__tc_rt_device_policy", "__tc_rt_heap_base", "__tc_rt_heap_size",
         "__tc_rt_normal_status", "__tc_rt_trap_status",
         "__tc_static_shadow", "tc_rt_load", "tc_rt_store",
-        "tc_rt_frame_enter", "tc_rt_frame_leave",
+        "__tc_frame_table",
     ):
         if required not in symbols:
             failures.append(f"artifact: missing symbol {required}")

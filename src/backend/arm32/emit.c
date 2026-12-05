@@ -15,6 +15,8 @@
 #include <string.h>
 
 #include "backend/common/debug_emit.h"
+#include "backend/common/frame_analysis.h"
+#include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
 #include "ir/type_width.h"
 #include "runtime/trap.h"
@@ -332,6 +334,21 @@ void tc_arm32_load_bits(TcArm32Emitter *emitter, unsigned base_reg,
         base_reg = new_base;
         offset = 0;
     }
+    if (bytes == 4u) {
+        tc_arm32_write(emitter, "  ldr r%u, [r%u, #%llu]\n", dst_reg,
+                       base_reg, (unsigned long long)offset);
+        return;
+    }
+    if (bytes == 2u) {
+        tc_arm32_write(emitter, "  ldrh r%u, [r%u, #%llu]\n", dst_reg,
+                       base_reg, (unsigned long long)offset);
+        return;
+    }
+    if (bytes == 1u) {
+        tc_arm32_write(emitter, "  ldrb r%u, [r%u, #%llu]\n", dst_reg,
+                       base_reg, (unsigned long long)offset);
+        return;
+    }
     scratch = TC_ARM32_TMP0;
     if (scratch == base_reg || scratch == dst_reg) {
         scratch = TC_ARM32_TMP1;
@@ -381,7 +398,17 @@ void tc_arm32_store_bits(TcArm32Emitter *emitter, unsigned base_reg,
     if (scratch == base_reg || scratch == src_reg) {
         scratch = TC_ARM32_VALUE0;
     }
-    if (bytes < 4u) {
+    if (bytes == 2u) {
+        tc_arm32_write(emitter, "  strh r%u, [r%u, #%llu]\n", src_reg,
+                       base_reg, (unsigned long long)offset);
+        return;
+    }
+    if (bytes == 1u) {
+        tc_arm32_write(emitter, "  strb r%u, [r%u, #%llu]\n", src_reg,
+                       base_reg, (unsigned long long)offset);
+        return;
+    }
+    if (bytes == 3u) {
         tc_arm32_write(emitter, "  mov r%u, r%u\n", scratch, src_reg);
         for (i = 0; i < bytes; i++) {
             tc_arm32_write(emitter, "  strb r%u, [r%u, #%llu]\n", scratch,
@@ -454,8 +481,7 @@ void tc_arm32_slot_address(TcArm32Emitter *emitter, uint32_t vreg,
     }
     slot = &emitter->slots[vreg];
     if (slot->kind == TC_ARM32_SLOT_STATIC) {
-        tc_arm32_load_symbol(emitter, dst_reg, TC_RT_SYM_STATIC_START);
-        tc_arm32_add_constant(emitter, dst_reg, dst_reg, slot->offset);
+        tc_arm32_add_constant(emitter, dst_reg, 10u, slot->offset);
     } else {
         tc_arm32_add_constant(emitter, dst_reg, 9u, slot->offset);
     }
@@ -518,11 +544,11 @@ void tc_arm32_operand_address(TcArm32Emitter *emitter,
         const TcType *base;
         size_t i;
         uint64_t offset = 0;
-        if (operand->field.base >= emitter->unit->nvregs) {
+        if (operand->field.base >= emitter->slot_count) {
             tc_arm32_error(emitter, "invalid field base vreg");
             return;
         }
-        tc_arm32_slot_address(emitter, operand->field.base, dst_reg);
+        offset = emitter->slots[operand->field.base].offset;
         base = emitter->unit->vreg_types[operand->field.base];
         for (i = 0; i < operand->field.nfields; i++) {
             const TcField *field = tc_arm32_field_at(emitter->ir, base,
@@ -534,9 +560,10 @@ void tc_arm32_operand_address(TcArm32Emitter *emitter,
             offset += field->offset;
             base = field->type;
         }
-        if (offset != 0) {
-            tc_arm32_add_constant(emitter, dst_reg, dst_reg, offset);
-        }
+        tc_arm32_add_constant(
+            emitter, dst_reg,
+            emitter->slots[operand->field.base].kind == TC_ARM32_SLOT_STATIC ? 10u : 9u,
+            offset);
         return;
     }
     if (operand->kind == TC_OP_CONST) {
@@ -559,6 +586,50 @@ void tc_arm32_operand_address(TcArm32Emitter *emitter,
     tc_arm32_error(emitter, "operand kind %d has no address", (int)operand->kind);
 }
 
+static void arm32_operand_location(TcArm32Emitter *emitter,
+                                   const TcOperand *operand, unsigned *base_reg,
+                                   uint64_t *offset) {
+    const TcArm32Slot *slot;
+    const TcType *base;
+    size_t i;
+    *offset = 0;
+    if (operand->kind == TC_OP_VREG) {
+        if (operand->vreg >= emitter->slot_count) {
+            tc_arm32_error(emitter, "invalid vreg %u", (unsigned)operand->vreg);
+            *base_reg = 9u;
+            return;
+        }
+        slot = &emitter->slots[operand->vreg];
+        *base_reg = slot->kind == TC_ARM32_SLOT_STATIC ? 10u : 9u;
+        *offset = slot->offset;
+        return;
+    }
+    if (operand->kind == TC_OP_FIELD) {
+        if (operand->field.base >= emitter->slot_count) {
+            tc_arm32_error(emitter, "invalid field base vreg");
+            *base_reg = 9u;
+            return;
+        }
+        slot = &emitter->slots[operand->field.base];
+        *base_reg = slot->kind == TC_ARM32_SLOT_STATIC ? 10u : 9u;
+        *offset = slot->offset;
+        base = emitter->unit->vreg_types[operand->field.base];
+        for (i = 0; i < operand->field.nfields; i++) {
+            const TcField *field = tc_arm32_field_at(
+                emitter->ir, base, operand->field.fields[i]);
+            if (field == NULL) {
+                tc_arm32_error(emitter, "invalid field path");
+                return;
+            }
+            *offset += field->offset;
+            base = field->type;
+        }
+        return;
+    }
+    tc_arm32_error(emitter, "operand has no memory location");
+    *base_reg = 9u;
+}
+
 void tc_arm32_load_operand32(TcArm32Emitter *emitter,
                              const TcOperand *operand, unsigned dst_reg) {
     if (operand->kind == TC_OP_CONST) {
@@ -566,12 +637,35 @@ void tc_arm32_load_operand32(TcArm32Emitter *emitter,
                                 (uint32_t)operand->konst.bits);
         return;
     }
-    tc_arm32_operand_address(emitter, operand, TC_ARM32_TMP0);
     {
         unsigned width = tc_arm32_type_width(
             tc_arm32_value_type(emitter, operand));
         unsigned bytes = width == 0 ? 4u : (width >= 32u ? 4u : width / 8u);
-        tc_arm32_load_bits(emitter, TC_ARM32_TMP0, 0, bytes, dst_reg);
+        unsigned base_reg;
+        uint64_t offset;
+        arm32_operand_location(emitter, operand, &base_reg, &offset);
+        tc_arm32_load_bits(emitter, base_reg, offset, bytes, dst_reg);
+    }
+}
+
+static void arm32_load_operand_high32(TcArm32Emitter *emitter,
+                                      const TcOperand *operand,
+                                      unsigned dst_reg) {
+    const TcType *type = tc_arm32_value_type(emitter, operand);
+    if (operand->kind == TC_OP_CONST) {
+        tc_arm32_move_immediate(emitter, dst_reg,
+                                (uint32_t)(operand->konst.bits >> 32));
+        return;
+    }
+    if (type != NULL && tc_arm32_type_width(type) <= 32u) {
+        tc_arm32_move_immediate(emitter, dst_reg, 0u);
+        return;
+    }
+    {
+        unsigned base_reg;
+        uint64_t offset;
+        arm32_operand_location(emitter, operand, &base_reg, &offset);
+        tc_arm32_load_bits(emitter, base_reg, offset + 4u, 4u, dst_reg);
     }
 }
 
@@ -591,14 +685,18 @@ void tc_arm32_load_operand64(TcArm32Emitter *emitter,
         }
         return;
     }
-    tc_arm32_operand_address(emitter, operand, TC_ARM32_TMP0);
-    if (width > 32u) {
-        tc_arm32_load_bits(emitter, TC_ARM32_TMP0, 0, 4u, dst_lo);
-        tc_arm32_load_bits(emitter, TC_ARM32_TMP0, 4, 4u, dst_hi);
-    } else {
-        unsigned bytes = width == 0 ? 4u : width / 8u;
-        tc_arm32_load_bits(emitter, TC_ARM32_TMP0, 0, bytes, dst_lo);
-        tc_arm32_write(emitter, "  movs r%u, #0\n", dst_hi);
+    {
+        unsigned base_reg;
+        uint64_t offset;
+        arm32_operand_location(emitter, operand, &base_reg, &offset);
+        if (width > 32u) {
+            tc_arm32_load_bits(emitter, base_reg, offset, 4u, dst_lo);
+            tc_arm32_load_bits(emitter, base_reg, offset + 4u, 4u, dst_hi);
+        } else {
+            unsigned bytes = width == 0 ? 4u : width / 8u;
+            tc_arm32_load_bits(emitter, base_reg, offset, bytes, dst_lo);
+            tc_arm32_write(emitter, "  movs r%u, #0\n", dst_hi);
+        }
     }
 }
 
@@ -625,17 +723,20 @@ static void store_at_operand(TcArm32Emitter *emitter,
     const TcType *type = tc_arm32_value_type(emitter, operand);
     unsigned width = tc_arm32_type_width(type);
     unsigned bytes;
-    tc_arm32_operand_address(emitter, operand, TC_ARM32_TMP0);
+    unsigned base_reg;
+    uint64_t offset;
+    arm32_operand_location(emitter, operand, &base_reg, &offset);
     if (width > 32u) {
-        tc_arm32_store_bits(emitter, TC_ARM32_TMP0, 0, 4u, src_lo);
-        tc_arm32_store_bits(emitter, TC_ARM32_TMP0, 4, 4u, src_hi);
+        tc_arm32_store_bits(emitter, base_reg, offset, 4u, src_lo);
+        tc_arm32_store_bits(emitter, base_reg, offset + 4u, 4u, src_hi);
         bytes = 8u;
     } else {
         bytes = width == 0 ? 4u : width / 8u;
-        tc_arm32_store_bits(emitter, TC_ARM32_TMP0, 0, bytes, src_lo);
+        tc_arm32_store_bits(emitter, base_reg, offset, bytes, src_lo);
     }
     if (emitter->profile->checked_build &&
         operand_is_tracked_object(emitter, operand)) {
+        tc_arm32_operand_address(emitter, operand, TC_ARM32_TMP0);
         tc_arm32_define_range(emitter, TC_ARM32_TMP0, bytes);
     }
 }
@@ -662,6 +763,32 @@ void tc_arm32_store_operand64(TcArm32Emitter *emitter,
 
 void tc_arm32_copy_bytes(TcArm32Emitter *emitter, unsigned src_reg,
                          unsigned dst_reg, uint64_t size) {
+    if (size <= 16u) {
+        uint64_t offset = 0;
+        if (src_reg == 0u) {
+            tc_arm32_write(emitter, "  mov r3, r0\n");
+            tc_arm32_write(emitter, "  mov r0, r%u\n", dst_reg);
+            tc_arm32_write(emitter, "  mov r1, r3\n");
+        } else {
+            tc_arm32_write(emitter, "  mov r0, r%u\n", dst_reg);
+            tc_arm32_write(emitter, "  mov r1, r%u\n", src_reg);
+        }
+        while (size - offset >= 4u) {
+            tc_arm32_write(emitter, "  ldr r2, [r1], #4\n"
+                         "  str r2, [r0], #4\n");
+            offset += 4u;
+        }
+        if (size - offset >= 2u) {
+            tc_arm32_write(emitter, "  ldrh r2, [r1], #2\n"
+                         "  strh r2, [r0], #2\n");
+            offset += 2u;
+        }
+        if (offset < size) {
+            tc_arm32_write(emitter, "  ldrb r2, [r1], #1\n"
+                         "  strb r2, [r0], #1\n");
+        }
+        return;
+    }
     tc_arm32_write(emitter, "  mov r0, r%u\n", dst_reg);
     tc_arm32_write(emitter, "  mov r1, r%u\n", src_reg);
     tc_arm32_move_immediate(emitter, 2u, (uint32_t)size);
@@ -705,22 +832,34 @@ void tc_arm32_arg_reg(TcArm32Emitter *emitter, unsigned word, unsigned reg) {
 
 void tc_arm32_arg_operand(TcArm32Emitter *emitter, unsigned word,
                           const TcOperand *operand, int high) {
+    const TcType *type = tc_arm32_value_type(emitter, operand);
+    if (high && type != NULL && tc_arm32_type_width(type) <= 32u) {
+        if (word < 4u) {
+            tc_arm32_move_immediate(emitter, word, 0u);
+        } else {
+            tc_arm32_move_immediate(emitter, TC_ARM32_TMP0, 0u);
+            tc_arm32_write(emitter, "  str r%u, [sp, #%u]\n", TC_ARM32_TMP0,
+                           (word - 4u) * 4u);
+        }
+        return;
+    }
     if (word < 4u) {
         if (!high) {
             tc_arm32_load_operand32(emitter, operand, word);
         } else {
-            tc_arm32_load_operand64(emitter, operand, TC_ARM32_VALUE0,
-                                    TC_ARM32_VALUE1);
-            tc_arm32_write(emitter, "  mov r%u, r%u\n", word,
-                           TC_ARM32_VALUE1);
+            arm32_load_operand_high32(emitter, operand, word);
         }
         return;
     }
-    tc_arm32_load_operand64(emitter, operand, TC_ARM32_VALUE0,
-                            TC_ARM32_VALUE1);
-    tc_arm32_write(emitter, "  str r%u, [sp, #%u]\n",
-                   high ? TC_ARM32_VALUE1 : TC_ARM32_VALUE0,
-                   (word - 4u) * 4u);
+    if (high) {
+        arm32_load_operand_high32(emitter, operand, TC_ARM32_VALUE1);
+        tc_arm32_write(emitter, "  str r%u, [sp, #%u]\n", TC_ARM32_VALUE1,
+                       (word - 4u) * 4u);
+    } else {
+        tc_arm32_load_operand32(emitter, operand, TC_ARM32_VALUE0);
+        tc_arm32_write(emitter, "  str r%u, [sp, #%u]\n", TC_ARM32_VALUE0,
+                       (word - 4u) * 4u);
+    }
 }
 
 void tc_arm32_arg_address(TcArm32Emitter *emitter, unsigned word,
@@ -819,6 +958,135 @@ void tc_arm32_function_signature(TcArm32Emitter *emitter,
         return;
     }
     tc_arm32_error(emitter, "instruction is not a call");
+}
+
+static uint64_t arm32_saved_bytes(const TcArm32Emitter *emitter);
+static uint64_t arm32_frame_padding(const TcArm32Emitter *emitter);
+static uint64_t frame_total(const TcArm32Emitter *emitter);
+
+static uint64_t arm32_unit_saved_mask(TcArm32Emitter *emitter,
+                                      const TcUnit *unit) {
+    const TcFunc *func = unit->func_id < emitter->ir->nfuncs
+                             ? &emitter->ir->funcs[unit->func_id]
+                             : NULL;
+    uint64_t mask = UINT64_C(1) << 9;
+    unsigned parameter_words = 0;
+    size_t b;
+    size_t i;
+    if (emitter->has_static_access) {
+        mask |= UINT64_C(1) << 10;
+    }
+    if (emitter->registry_required) {
+        mask |= (UINT64_C(1) << 4) | (UINT64_C(1) << 5) |
+                (UINT64_C(1) << 6) | (UINT64_C(1) << 7);
+    }
+    if (func != NULL) {
+        for (i = 0; i < func->sig.nparams; i++) {
+            const TcType *type = func->sig.params[i].type;
+            if (type->tag == TC_TY_STRUCT) {
+                parameter_words = 5u;
+                break;
+            }
+            parameter_words += tc_arm32_type_width(type) > 32u ? 2u : 1u;
+        }
+        if (parameter_words > 4u) {
+            mask |= (UINT64_C(1) << 7) | (UINT64_C(1) << 8) |
+                    (UINT64_C(1) << 11);
+        }
+        if (func->sig.ret != NULL && func->sig.ret->tag == TC_TY_STRUCT) {
+            mask |= UINT64_C(1) << 8;
+        }
+    }
+    for (b = 0; b < unit->nblocks; b++) {
+        const TcBlock *block = &unit->blocks[b];
+        for (i = 0; i < block->n; i++) {
+            const TcInstr *instr = &block->instrs[i];
+            switch (instr->op) {
+            case TC_ADD:
+            case TC_SUB:
+            case TC_MUL:
+            case TC_DIV:
+            case TC_MOD:
+            case TC_SHL:
+            case TC_SHR:
+            case TC_AND:
+            case TC_OR:
+            case TC_XOR:
+            case TC_NOT:
+            case TC_EQ:
+            case TC_NE:
+            case TC_LT:
+            case TC_LE:
+            case TC_GT:
+            case TC_GE:
+                mask |= (UINT64_C(1) << 7) | (UINT64_C(1) << 8);
+                if (instr->type != NULL && instr->type->tag == TC_TY_F32) {
+                    if (instr->op == TC_EQ || instr->op == TC_NE ||
+                        instr->op == TC_LT || instr->op == TC_LE ||
+                        instr->op == TC_GT || instr->op == TC_GE) {
+                        mask |= (UINT64_C(1) << 4) | (UINT64_C(1) << 5) |
+                                (UINT64_C(1) << 11);
+                    } else if (instr->op == TC_ADD || instr->op == TC_SUB ||
+                               instr->op == TC_MUL || instr->op == TC_DIV) {
+                        mask |= (UINT64_C(1) << 4) | (UINT64_C(1) << 5) |
+                                (UINT64_C(1) << 6);
+                    }
+                }
+                break;
+            case TC_NEG:
+            case TC_ABS:
+                if (instr->type != NULL && !tc_type_is_float(instr->type)) {
+                    mask |= (UINT64_C(1) << 7) | (UINT64_C(1) << 8);
+                }
+                break;
+            case TC_CAST:
+            case TC_LOAD:
+            case TC_STORE:
+            case TC_MEMMOVE:
+            case TC_PTRADD:
+            case TC_PTRSUB:
+            case TC_PTRDIFF:
+                mask |= (UINT64_C(1) << 7) | (UINT64_C(1) << 8);
+                break;
+            case TC_MAKE:
+                mask |= (UINT64_C(1) << 8) | (UINT64_C(1) << 11);
+                break;
+            case TC_CALL:
+            case TC_CALL_INDIRECT:
+                mask |= (UINT64_C(1) << 7) | (UINT64_C(1) << 8);
+                if (instr->op == TC_CALL_INDIRECT) {
+                    mask |= UINT64_C(1) << 11;
+                } else if (instr->nargs != 0 &&
+                           instr->args[0].value.kind == TC_OP_FUNC &&
+                           instr->args[0].value.func < emitter->ir->nfuncs) {
+                    const TcFunc *callee = &emitter->ir->funcs[instr->args[0].value.func];
+                    size_t k;
+                    for (k = 0; k < callee->sig.nparams; k++) {
+                        if (callee->sig.params[k].type->tag == TC_TY_STRUCT) {
+                            mask |= UINT64_C(1) << 11;
+                            break;
+                        }
+                    }
+                }
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    if (emitter->frame_size + 40u > 4095u ||
+        emitter->outgoing_size > 4095u) {
+        mask |= UINT64_C(1) << 11;
+    }
+    for (i = 0; i < emitter->slot_count; i++) {
+        if (emitter->slots[i].offset > 4095u ||
+            (emitter->slots[i].type != NULL &&
+             tc_arm32_type_width(emitter->slots[i].type) == 24u)) {
+            mask |= UINT64_C(1) << 11;
+            break;
+        }
+    }
+    return mask;
 }
 
 static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
@@ -968,6 +1236,26 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
         emitter->read_scratch_offset = (cursor + 7u) & ~UINT64_C(7);
         cursor = emitter->read_scratch_offset + 8u;
     }
+    emitter->unit_has_float = 0;
+    for (b = 0; b < unit->nblocks; b++) {
+        for (i = 0; i < unit->blocks[b].n; i++) {
+            const TcInstr *instr = &unit->blocks[b].instrs[i];
+            if ((instr->type != NULL &&
+                 (instr->type->tag == TC_TY_F32 || instr->type->tag == TC_TY_F64)) ||
+                ((instr->op == TC_CAST || instr->op == TC_TRUNC ||
+                  instr->op == TC_BITCAST) && instr->nargs != 0 &&
+                 tc_arm32_value_type(emitter, &instr->args[0].value) != NULL &&
+                 (tc_arm32_value_type(emitter, &instr->args[0].value)->tag == TC_TY_F32 ||
+                  tc_arm32_value_type(emitter, &instr->args[0].value)->tag == TC_TY_F64))) {
+                emitter->unit_has_float = 1;
+            }
+        }
+    }
+    emitter->float_state_offset = 0;
+    if (emitter->unit_has_float) {
+        emitter->float_state_offset = (cursor + 3u) & ~UINT64_C(3);
+        cursor = emitter->float_state_offset + 4u;
+    }
     emitter->shadow_offset = 0;
     emitter->shadow_size = 0;
     if (emitter->profile->checked_build) {
@@ -1058,11 +1346,21 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
             emitter->frame_desc_count += count;
         }
     }
+    {
+        TcBeFrameFacts facts;
+        tc_be_frame_analysis_unit(emitter->profile, emitter->ir, unit, &facts);
+        emitter->registry_required = facts.registry_required;
+        emitter->inline_registry = facts.registry_required;
+        emitter->has_static_access = facts.static_base_required;
+        emitter->machine_leaf = !facts.registry_required &&
+            tc_be_unit_machine_leaf(emitter->profile, emitter->ir, unit);
+        emitter->frame_pointer = 1;
+    }
     /* Helper calls also use the outgoing area: load/store/memmove/ptradd pass
      * four words on the stack, the scalar wrappers up to six.  Reserve a
      * fixed 32-byte area so helper stack arguments never overlap locals even
      * when the unit makes no TC calls. */
-    emitter->outgoing_size = 32u;
+    emitter->outgoing_size = emitter->machine_leaf ? 0u : 32u;
     for (b = 0; b < unit->nblocks; b++) {
         for (i = 0; i < unit->blocks[b].n; i++) {
             const TcInstr *instr = &unit->blocks[b].instrs[i];
@@ -1120,9 +1418,11 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
         }
     }
     emitter->frame_size = cursor;
-    emitter->incoming_stack_offset = 40u + emitter->frame_size;
+    emitter->saved_mask = arm32_unit_saved_mask(emitter, unit);
+    emitter->incoming_stack_offset = arm32_saved_bytes(emitter) +
+        arm32_frame_padding(emitter) + emitter->frame_size;
     {
-        uint64_t total = 4u + cursor + emitter->outgoing_size;
+        uint64_t total = arm32_saved_bytes(emitter) + frame_total(emitter);
         if (total > emitter->frame_max) {
             emitter->frame_max = total;
         }
@@ -1263,22 +1563,155 @@ static void emit_parameter_setup(TcArm32Emitter *emitter,
 /* Unit emission.                                                            */
 /* ------------------------------------------------------------------------- */
 
+static unsigned arm32_mask_popcount(uint64_t mask) {
+    unsigned count = 0;
+    while (mask != 0) {
+        count += (mask & 1u) != 0 ? 1u : 0u;
+        mask >>= 1;
+    }
+    return count;
+}
+
+static uint64_t arm32_saved_bytes(const TcArm32Emitter *emitter) {
+    return (uint64_t)(arm32_mask_popcount(emitter->saved_mask) +
+                      (emitter->machine_leaf ? 0u : 1u)) * 4u;
+}
+
+static uint64_t arm32_frame_padding(const TcArm32Emitter *emitter) {
+    uint64_t saved = arm32_saved_bytes(emitter);
+    return (8u - (saved & 7u)) & 7u;
+}
+
 static uint64_t frame_total(const TcArm32Emitter *emitter) {
-    return 4u + emitter->frame_size + emitter->outgoing_size;
+    return arm32_frame_padding(emitter) + emitter->frame_size +
+           emitter->outgoing_size;
+}
+
+static void arm32_write_saved_list(TcArm32Emitter *emitter, int return_value) {
+    uint64_t mask = emitter->saved_mask;
+    unsigned reg;
+    int first = 1;
+    tc_arm32_write(emitter, "  %s {", return_value ? "pop" : "push");
+    for (reg = 4u; reg <= 11u; reg++) {
+        if ((mask & (UINT64_C(1) << reg)) != 0) {
+            tc_arm32_write(emitter, "%sr%u", first ? "" : ", ", reg);
+            first = 0;
+        }
+    }
+    if (!emitter->machine_leaf) {
+        tc_arm32_write(emitter, "%s%s", first ? "" : ", ",
+                       return_value ? "pc" : "lr");
+        first = 0;
+    }
+    (void)first;
+    tc_arm32_write(emitter, "}\n");
 }
 
 static void emit_epilogue(TcArm32Emitter *emitter, size_t unit_index) {
     uint64_t total = frame_total(emitter);
     tc_arm32_write(emitter, ".Lreturn_%zu:\n", unit_index);
-    /* The frame registry is a runtime stack separate from the machine stack.
-     * Leave it before restoring the frame, preserving the AAPCS32 scalar
-     * return pair across the helper call. */
-    tc_arm32_write(emitter, "  push {r0, r1}\n");
-    tc_arm32_emit_call0(emitter, TC_RT_SYM_FRAME_LEAVE);
-    tc_arm32_write(emitter, "  pop {r0, r1}\n");
+    if (emitter->inline_registry) {
+        tc_arm32_write(emitter,
+                       "  ldr r4, =%s\n"
+                       "  ldr r4, [r4]\n"
+                       "  cmp r4, #0\n"
+                       "  beq .Lframe_leave_done_%zu\n"
+                       "  sub r4, r4, #1\n"
+                       "  ldr r5, =%s\n"
+                       "  str r4, [r5]\n"
+                       ".Lframe_leave_done_%zu:\n",
+                       TC_RT_SYM_FRAME_TABLE, unit_index,
+                       TC_RT_SYM_FRAME_TABLE, unit_index);
+    } else if (emitter->registry_required) {
+        tc_arm32_write(emitter, "  push {r0, r1}\n");
+        tc_arm32_emit_call0(emitter, TC_RT_SYM_FRAME_LEAVE);
+        tc_arm32_write(emitter, "  pop {r0, r1}\n");
+    }
+    if (emitter->unit_has_float) {
+        tc_arm32_write(emitter, "  ldr r12, [r9, #%llu]\n"
+                                  "  vmsr fpscr, r12\n",
+                       (unsigned long long)emitter->float_state_offset);
+    }
     tc_arm32_move_immediate(emitter, TC_ARM32_TMP0, (uint32_t)total);
     tc_arm32_write(emitter, "  add sp, sp, r%u\n", TC_ARM32_TMP0);
-    tc_arm32_write(emitter, "  pop {r4-r11, pc}\n");
+    arm32_write_saved_list(emitter, 1);
+    if (emitter->machine_leaf) {
+        tc_arm32_write(emitter, "  bx lr\n");
+    }
+}
+
+static void emit_frame_enter(TcArm32Emitter *emitter, size_t unit_index) {
+    char label[64];
+    if (!emitter->registry_required) {
+        return;
+    }
+    snprintf(label, sizeof(label), ".Lunit_objs_%zu", unit_index);
+    tc_arm32_load_symbol(emitter, 0u, label);
+    tc_arm32_move_immediate(emitter, 1u, (uint32_t)emitter->frame_desc_count);
+    tc_arm32_write(emitter, "  mov r2, r9\n");
+    tc_arm32_move_immediate(emitter, 3u, (uint32_t)emitter->frame_size);
+    if (emitter->profile->checked_build) {
+        tc_arm32_add_constant(emitter, TC_ARM32_TMP0, 9u,
+                              emitter->shadow_offset);
+        tc_arm32_write(emitter, "  str r%u, [sp, #0]\n", TC_ARM32_TMP0);
+        tc_arm32_move_immediate(emitter, TC_ARM32_TMP0,
+                                (uint32_t)emitter->shadow_size);
+        tc_arm32_write(emitter, "  str r%u, [sp, #4]\n", TC_ARM32_TMP0);
+    } else {
+        tc_arm32_write(emitter, "  movs r%u, #0\n  str r%u, [sp, #0]\n"
+                                "  str r%u, [sp, #4]\n",
+                       TC_ARM32_TMP0, TC_ARM32_TMP0, TC_ARM32_TMP0);
+    }
+    if (!emitter->inline_registry) {
+        tc_arm32_emit_call0(emitter, TC_RT_SYM_FRAME_ENTER);
+        return;
+    }
+    tc_arm32_write(emitter,
+                   "  ldr r4, =%s\n"
+                   "  ldr r5, [r4]\n"
+                   "  cmp r5, #%llu\n"
+                   "  bhs .Lframe_enter_fallback_%zu\n"
+                   "  add r6, r4, #%u\n"
+                   "  lsl r7, r5, #4\n"
+                   "  add r6, r6, r7\n"
+                   "  lsl r7, r5, #5\n"
+                   "  add r6, r6, r7\n"
+                   "  cmp r3, #0\n"
+                   "  bne 1f\n"
+                   "  movs r3, #1\n"
+                   "1:\n"
+                   "  str r0, [r6, #0]\n"
+                   "  str r1, [r6, #%u]\n"
+                   "  str r2, [r6, #%u]\n"
+                   "  str r3, [r6, #%u]\n"
+                   "  ldr r7, [sp, #0]\n"
+                   "  str r7, [r6, #%u]\n"
+                   "  ldr r7, [sp, #4]\n"
+                   "  str r7, [r6, #%u]\n"
+                   "  add r5, r5, #1\n"
+                   "  str r5, [r4]\n"
+                   "  ldr r6, [sp, #0]\n"
+                   "  cmp r6, #0\n"
+                   "  beq .Lframe_shadow_done_%zu\n"
+                   "  ldr r7, [sp, #4]\n"
+                   "  movs r5, #0\n"
+                   ".Lframe_shadow_clear_%zu:\n"
+                   "  strb r5, [r6], #1\n"
+                   "  subs r7, r7, #1\n"
+                   "  bne .Lframe_shadow_clear_%zu\n"
+                   ".Lframe_shadow_done_%zu:\n"
+                   "  b .Lframe_enter_done_%zu\n"
+                   ".Lframe_enter_fallback_%zu:\n"
+                   "  bl %s\n"
+                   ".Lframe_enter_done_%zu:\n",
+                   TC_RT_SYM_FRAME_TABLE,
+                   (unsigned long long)(emitter->profile->depth_D + 1u), unit_index,
+                   TC_RT_FRAME_TABLE_FRAMES_OFFSET,
+                   TC_RT_FRAME_COUNT_OFFSET, TC_RT_FRAME_BASE_OFFSET,
+                   TC_RT_FRAME_SIZE_OFFSET, TC_RT_FRAME_SHADOW_OFFSET,
+                   TC_RT_FRAME_SHADOW_SIZE_OFFSET, unit_index, unit_index,
+                   unit_index, unit_index, unit_index, unit_index,
+                   TC_RT_SYM_FRAME_ENTER, unit_index);
 }
 
 static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
@@ -1292,6 +1725,28 @@ static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
         return;
     }
     emitter->unit_index = unit_index;
+    if (emitter->opt_collector != NULL) {
+        if (tc_be_opt_collector_begin(
+                emitter->opt_collector, unit_index,
+                emitter->registry_required ? TC_BE_FRAME_INLINE : TC_BE_FRAME_OMITTED,
+                emitter->frame_pointer, emitter->machine_leaf,
+                emitter->saved_mask, emitter->outgoing_size) != 0) {
+            tc_arm32_oom(emitter, "out of memory");
+            free_layout(emitter);
+            return;
+        }
+        tc_be_opt_collector_reason(emitter->opt_collector,
+                                   emitter->registry_required ? 7u : 6u);
+        tc_be_opt_collector_reason(emitter->opt_collector, 9u);
+        if (emitter->machine_leaf) {
+            tc_be_opt_collector_reason(emitter->opt_collector, 10u);
+        }
+        tc_be_opt_collector_reason(emitter->opt_collector, 11u);
+        tc_be_opt_collector_reason(emitter->opt_collector, 13u);
+        if (!emitter->has_static_access) {
+            tc_be_opt_collector_reason(emitter->opt_collector, 12u);
+        }
+    }
     if (unit->func_id == TC_UNIT_TOP_LEVEL) {
         symbol = TC_ARM32_TOP_LEVEL_SYMBOL;
     } else {
@@ -1319,7 +1774,7 @@ static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
                        "tc_function_%u:\n",
                        (unsigned)unit->func_id, (unsigned)unit->func_id);
     }
-    tc_arm32_write(emitter, "  push {r4-r11, lr}\n");
+    arm32_write_saved_list(emitter, 0);
     tc_arm32_move_immediate(emitter, TC_ARM32_TMP0,
                             (uint32_t)frame_total(emitter));
     tc_arm32_write(emitter, "  sub sp, sp, r%u\n", TC_ARM32_TMP0);
@@ -1328,7 +1783,17 @@ static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
     } else {
         tc_arm32_write(emitter, "  mov r9, sp\n");
     }
-    tc_arm32_load_symbol(emitter, 10u, TC_RT_SYM_STATIC_START);
+    if (emitter->has_static_access) {
+        tc_arm32_load_symbol(emitter, 10u, TC_RT_SYM_STATIC_START);
+    }
+    if (emitter->unit_has_float) {
+        tc_arm32_write(emitter,
+                       "  vmrs r12, fpscr\n"
+                       "  str r12, [r9, #%llu]\n"
+                       "  movs r12, #0\n"
+                       "  vmsr fpscr, r12\n",
+                       (unsigned long long)emitter->float_state_offset);
+    }
     if (emitter->sret_offset != 0) {
         tc_arm32_store_bits(emitter, 9u, emitter->sret_offset, 4u, 0u);
     }
@@ -1342,29 +1807,7 @@ static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
     if (unit->func_id == TC_UNIT_TOP_LEVEL) {
         tc_arm32_emit_call0(emitter, TC_RT_SYM_PROGRAM_INIT);
     }
-    /* Frame descriptor registration. */
-    {
-        char label[64];
-        snprintf(label, sizeof(label), ".Lunit_objs_%zu", unit_index);
-        tc_arm32_load_symbol(emitter, 0u, label);
-    }
-    tc_arm32_move_immediate(emitter, 1u,
-                            (uint32_t)emitter->frame_desc_count);
-    tc_arm32_write(emitter, "  mov r2, r9\n");
-    tc_arm32_move_immediate(emitter, 3u, (uint32_t)emitter->frame_size);
-    if (emitter->profile->checked_build) {
-        tc_arm32_add_constant(emitter, TC_ARM32_TMP0, 9u,
-                              emitter->shadow_offset);
-        tc_arm32_write(emitter, "  str r%u, [sp, #0]\n", TC_ARM32_TMP0);
-        tc_arm32_move_immediate(emitter, TC_ARM32_TMP0,
-                                (uint32_t)emitter->shadow_size);
-        tc_arm32_write(emitter, "  str r%u, [sp, #4]\n", TC_ARM32_TMP0);
-    } else {
-        tc_arm32_write(emitter, "  movs r%u, #0\n  str r%u, [sp, #0]\n"
-                                "  str r%u, [sp, #4]\n",
-                       TC_ARM32_TMP0, TC_ARM32_TMP0, TC_ARM32_TMP0);
-    }
-    tc_arm32_emit_call0(emitter, TC_RT_SYM_FRAME_ENTER);
+    emit_frame_enter(emitter, unit_index);
     if (emitter->profile->checked_build && func != NULL) {
         size_t p;
         for (p = 0; p < func->sig.nparams; p++) {
@@ -1398,6 +1841,8 @@ static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
                     return;
                 }
             }
+            tc_be_opt_collector_instruction(emitter->opt_collector,
+                                            &unit->blocks[b].instrs[i]);
             tc_arm32_emit_instruction(emitter, &unit->blocks[b].instrs[i]);
             if (emitter->failed) {
                 free_layout(emitter);
@@ -1923,7 +2368,8 @@ TcArm32EmitStatus tc_arm32_emit_asm(FILE *out, const TcIR *ir,
                                     const TcLineMap *linemap,
                                     char *error_message,
                                     size_t error_capacity,
-                                    TcTargetStats *target_stats) {
+                                    TcTargetStats *target_stats,
+                                     TcBeOptCollector *opt_collector) {
     TcArm32Emitter emitter;
     size_t u;
     int saw_top = 0;
@@ -1962,6 +2408,7 @@ TcArm32EmitStatus tc_arm32_emit_asm(FILE *out, const TcIR *ir,
     emitter.out = out;
     emitter.error_message = error_message;
     emitter.error_capacity = error_capacity;
+    emitter.opt_collector = opt_collector;
     if (!preflight_ir(&emitter)) {
         emitter.alloc->free(emitter.alloc->ctx, emitter.types);
         emitter.alloc->free(emitter.alloc->ctx, emitter.type_ids);

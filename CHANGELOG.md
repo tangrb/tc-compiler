@@ -14,13 +14,25 @@
 - FD-02 明确迭代数取同时满足 ≥1,000,000 guest 指令与 startup≤1% 的最小值；FD-05 改为 QEMU `-accel tcg,one-insn-per-tb=on -d exec -D`，解析器忽略 TCG TB-chain 连续重复 PC，计数截至目标退出指令、不计 QEMU 关闭尾，保留独立 `Trace` 解析、三次重复与失败关闭要求。
 - 修复 ARM32 函数返回时未平衡帧表的问题，新增 600 次循环调用与 int64 返回回归及对应源码变异。
 
+### M0b
+
+- 新增 `target_caps`、`opt_facts`、`frame_analysis`、`opt_report` 宿主模块与 reason code/JSON 契约；M0b 基线阶段不改变 lowering，最终由 M1–M4 接入。
+- 登记 `backend.opt_facts`、`backend.frame_analysis`、`backend.report`、`backend.execution` 与 `backend.perf`，完成 fixture 静态/运行期望和四 profile B0 跨根确定性验证。
+
+### M1–M4
+
+- M1 接入四 profile 字段直接访问、1–16 字节小结构体 `copy` 内联、静态基址/offset 复用与 checked 回退；`memmove` 保持 helper。
+- M2 接入保守帧分析、`TcRtFrameTable` 内联 registry、容量溢出回退、machine-leaf/saved-mask 报告与 AArch64 strict int32 快速路径。
+- M3 接入 AArch64 F32/F64、ARM32 F32、RISC-V32 F/D 原生算术/比较与 FP 状态保存恢复；NaN、异常、strict trap、`mod` 和未证明场景回退 helper，ARM32 F64 保持软件实现。
+- M4 接入 `tc-aot --opt-report[=<path>]`，复用输出身份检查与原子发布；Bf 四 profile 动态指令和 ELF 体积门槛全部通过。
+
 ### 测试与发布
 
-- 当前注册 126 项 CTest（62 fast），普通 CTest 126/126 通过；CI 预设排除资源密集的 long-branch 用例后运行 125 项。
+- 当前注册 138 项 CTest（68 fast），完整 CTest 138/138、对抗 13/13、ASan/UBSan 137/137 与 closeout 51/51 通过；CI 预设排除资源密集的 long-branch 用例后运行 137 项。
 
 ### 状态
 
-- 0.0.49 尚未发布；M0a 前置证据通过，M0b 尚未开始，G13 未开始，当前不代表产品 lowering 实现或门禁通过。
+- 0.0.49 尚未发布；M0a–M4 开发完成，G13 PASS。正式发布仍须遵循 [TC 发布流程](docs/TC发布流程.md)。
 
 ## [0.0.48]
 

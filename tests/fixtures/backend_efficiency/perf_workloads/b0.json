@@ -1,0 +1,706 @@
+{
+  "calibration_provenance": {
+    "baseline_commit": "92d50b7238b2805a24cae2c90904c05c3f162ef8",
+    "baseline_patch_files": [
+      "src/CMakeLists.txt",
+      "src/backend/arm32/emit.c",
+      "src/backend/common/frame_analysis.c",
+      "src/backend/common/frame_analysis.h",
+      "src/backend/common/opt_facts.c",
+      "src/backend/common/opt_facts.h",
+      "src/backend/common/opt_report.c",
+      "src/backend/common/opt_report.h",
+      "src/backend/common/target_caps.c",
+      "src/backend/common/target_caps.h"
+    ],
+    "baseline_tag": "v0.0.48",
+    "environment": {
+      "LANG": "C",
+      "LC_ALL": "C",
+      "TZ": "UTC"
+    },
+    "fixture_sha256": "f90e121ba91bc9d53a552f1b79eb23acef63535c496b4d83e830d3c484f11cd1",
+    "head_commit": "f6da969cf831d61bc02d309523fc8e6e096148fa",
+    "legacy_product_source_sha256": "0cccf62253f22e287d74e0c50ab52e46f957b54f3fb4457a7e4e3db497cb3236",
+    "measurement_script_sha256": "71a9269f64c9f154f052506d080f2dd1c1a50462c67d14c00d037c8d765a7247",
+    "product_source_sha256": "21d5e83dd7aad6b9416debc12aa0547cfdb73e2a9ce2a7f4260d5410f638dbc7",
+    "qemu_args": "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
+    "tc_aot_sha256": "ae964d8d28ebd52a79d2e0efcb61281ec51c7f62c701fa01042d4e21c015416e",
+    "tools": {
+      "clang": {
+        "path": "/opt/homebrew/opt/llvm/bin/clang",
+        "version": "Homebrew clang version 23.1.5"
+      },
+      "gdb": {
+        "path": "/opt/homebrew/bin/gdb",
+        "version": "GNU gdb (GDB) 18.1"
+      },
+      "ld.lld": {
+        "path": "/opt/homebrew/bin/ld.lld",
+        "version": "Homebrew LLD 23.1.5 (compatible with GNU linkers)"
+      },
+      "llvm-ar": {
+        "path": "/opt/homebrew/opt/llvm/bin/llvm-ar",
+        "version": "Homebrew LLVM version 23.1.5"
+      },
+      "qemu-system-aarch64": {
+        "path": "/opt/homebrew/bin/qemu-system-aarch64",
+        "version": "QEMU emulator version 11.1.3"
+      },
+      "qemu-system-arm": {
+        "path": "/opt/homebrew/bin/qemu-system-arm",
+        "version": "QEMU emulator version 11.1.3"
+      },
+      "qemu-system-riscv32": {
+        "path": "/opt/homebrew/bin/qemu-system-riscv32",
+        "version": "QEMU emulator version 11.1.3"
+      }
+    }
+  },
+  "calibration_sha256": "615abe918bbb421684246800e94db118166fb7a6c8de48dec02eb10ffc38fd4e",
+  "kind": "M0b-B0",
+  "profiles": {
+    "aarch64-baremetal": {
+      "call_leaf.tc": {
+        "artifacts": {
+          "asm": "2c2ff0f520871f33be64e7312edf58e78a9c5845221c318a991006c3b172ec0c",
+          "elf": "1e75ab080fc2846ffb5ff6093c227459b3214137bf82b62c57aee3a0eb7824a8",
+          "flat": "0bcc1287627cde96914e89edac858551b6fce1592473fce13af91f996fd3fdcd",
+          "obj": "2cc49d2ea165a00caddf33605b84eba506e3c2d12e7be1013d8564172be5d964"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000198,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "1e75ab080fc2846ffb5ff6093c227459b3214137bf82b62c57aee3a0eb7824a8",
+          "file_bytes": 20744,
+          "text_bytes": 4752
+        }
+      },
+      "call_nested.tc": {
+        "artifacts": {
+          "asm": "d1ce224b70768fcd74e1d69f3c3778158b0ca6b5c9a72f6207ca2eeb758cf66b",
+          "elf": "eb987b9a7129d9492ca1e69748120e36d893efd8e55e2c513e6f6ca2a4d7fbc3",
+          "flat": "73d011e68ccae9546020110af1ef46d63df60cb1afc9f39d9bec6f3c9b57b21f",
+          "obj": "e9435e6e87ced104cf345743ed43b4530290a43868a12e959ce0f564ec051ac5"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000116,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "eb987b9a7129d9492ca1e69748120e36d893efd8e55e2c513e6f6ca2a4d7fbc3",
+          "file_bytes": 20928,
+          "text_bytes": 5344
+        }
+      },
+      "checked_frame.tc": {
+        "artifacts": {
+          "asm": "83de6bae225c8ed4838bc857585e81d9c4df725de2022256a3fc526b5e5891b9",
+          "elf": "9f21fc137f5f166a605d893c717a80a50972ce193991ffafa563e86619f94ca9",
+          "flat": "203662735f5df3553e232839fd2bcd32bbb5c2b292b535471f86c8dfc0d99649",
+          "obj": "cd2e9ed79a6e7906d7107b85b6b5417681fa657dbcb4b5cb26a3fb531547b2b2"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000200,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "9f21fc137f5f166a605d893c717a80a50972ce193991ffafa563e86619f94ca9",
+          "file_bytes": 20792,
+          "text_bytes": 5856
+        }
+      },
+      "empty.tc": {
+        "artifacts": {
+          "asm": "7df02d2942ef337cb2db21cca3e01cb1ef50124cf4f7c166757497860384c9a6",
+          "elf": "0d5f62638f086bb742c2a1764146f88fe856673f4669761cfbab3ecac1773936",
+          "flat": "40dd9d20400c0c876e367cd3166573de51e5ef7a4cfe9722b35987443993013f",
+          "obj": "36dbc64aa5a0a987327c44a5426933f04abd0bb6efee0a23447b9a7141d411f5"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 8141,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "0d5f62638f086bb742c2a1764146f88fe856673f4669761cfbab3ecac1773936",
+          "file_bytes": 16080,
+          "text_bytes": 3292
+        }
+      },
+      "float_boundary.tc": {
+        "artifacts": {
+          "asm": "e1b4345307fc67a69db9d0772c475a079c3436f17b7de00d41d37af19932d773",
+          "elf": "ff77a84f2a03bfc481ce21a9ef24b7dfcc3e3e93f11bb93c2599b617e55c31df",
+          "flat": "c8dd78589c79ff832b40619a1c17555f9c383e7314fa05a0485d8276164f39f5",
+          "obj": "329792a25d7446499f4479524043df75c16b6379c7eb1583b2b80dc91c4a58cc"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000186,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "ff77a84f2a03bfc481ce21a9ef24b7dfcc3e3e93f11bb93c2599b617e55c31df",
+          "file_bytes": 21016,
+          "text_bytes": 6388
+        }
+      },
+      "float_normal_f32.tc": {
+        "artifacts": {
+          "asm": "074ef14c868d3b788fca738f623a488b4f0e400533fe5ebb10fbb1ba16c0ed34",
+          "elf": "b981989cb9b799d6460162a9deb6f1d7f618b568012f24aa9607ebe1f2ab2f4b",
+          "flat": "9143605a81c74b3952f37d8e7731974a0898693c7b7c89723c1ad41e2992091c",
+          "obj": "133f45aaf118135cf14e6b4f9fad4bc807b83c91eac625c86f9bfefa401a124a"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000344,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "b981989cb9b799d6460162a9deb6f1d7f618b568012f24aa9607ebe1f2ab2f4b",
+          "file_bytes": 21800,
+          "text_bytes": 8168
+        }
+      },
+      "float_normal_f64.tc": {
+        "artifacts": {
+          "asm": "191f19e842f3efb1b765b652c2bb56ec09feeee62933565753a7e5600f715248",
+          "elf": "d22ca6537a1eda89d26b81a1fc18fa8e7cfaf9ada17889454bf3a6b665445e01",
+          "flat": "031a6e18b8c8898a16d49660dbd875b30e6c61f21947006793310df47fb36a6a",
+          "obj": "bc7941f5c5f167b8be45f485c54432081f3c787d11c2cc719367f48fb15e6115"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000536,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "d22ca6537a1eda89d26b81a1fc18fa8e7cfaf9ada17889454bf3a6b665445e01",
+          "file_bytes": 30496,
+          "text_bytes": 12396
+        }
+      },
+      "struct_copy.tc": {
+        "artifacts": {
+          "asm": "84762deb6529b6a3842ec6b3aedbe8e42f0057332fff6d3f857fa95bb230f311",
+          "elf": "f3388c560c5981c17f98898c2e5aa32b66749420db13f5729d77b67d7d9768f6",
+          "flat": "29803dc0d894bea39a1b153a46d514957a11893bb408a0fe7f300fea30a7a949",
+          "obj": "a3bd99c4a9403a531ae1cdbd82dc98e36f3709aa0bb0604cd4dfb44407ae6456"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000133,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "f3388c560c5981c17f98898c2e5aa32b66749420db13f5729d77b67d7d9768f6",
+          "file_bytes": 20672,
+          "text_bytes": 4744
+        }
+      },
+      "struct_field.tc": {
+        "artifacts": {
+          "asm": "fbfa30e0208838600940a9dbefb49d8290b65521dce48cb84b846618145296eb",
+          "elf": "39e024481191b2be6b905ff762dd30f21e30dd753c4c10e72940f6e2caab8f3d",
+          "flat": "01388ba7d6f7df9428eb75fe5b52a453fc6c6a9373ab9d31a6b68506ca4d0109",
+          "obj": "c49fe9f79387de8e61455d1db2c10b8041600f0471b7faec09ade4f993be11be"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000183,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "39e024481191b2be6b905ff762dd30f21e30dd753c4c10e72940f6e2caab8f3d",
+          "file_bytes": 20656,
+          "text_bytes": 5276
+        }
+      }
+    },
+    "aarch64-linux-user": {
+      "call_leaf.tc": {
+        "artifacts": {
+          "asm": "c2b20b8339d97dae5aa57eb2792efca6ec44aaa266891846db4054b5165ade95",
+          "elf": "32e3760ebffb41219c6d583fae29eabe953c799c02ed0e8cfd6a5b5ee99fb4f2",
+          "flat": "0367c9f05a253e8e8e2815338d5fe0641c52088684826faecfdecb119ca54774",
+          "obj": "266b2d6c7575d949a09f76a84d9de6d1db140402c4816503cf4c790d8443fbe5"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1273845,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "32e3760ebffb41219c6d583fae29eabe953c799c02ed0e8cfd6a5b5ee99fb4f2",
+          "file_bytes": 20592,
+          "text_bytes": 4784
+        }
+      },
+      "call_nested.tc": {
+        "artifacts": {
+          "asm": "04f1b530b6e644a81e22fce34e0883c5aded646b2fada9e98fc10d025ae685ea",
+          "elf": "9c262636fb583b38ba56adce45c909cffd64c8a935842cffc550d35f495339eb",
+          "flat": "c1b8643e3831e52721aac4569a485934f4c0fe0c05b21e44ce7125b04d404634",
+          "obj": "be1e2f41de0ec8f87892ced0a19958e1d4143f7c7b672ae82a92f5a227dd6ea2"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1273745,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "9c262636fb583b38ba56adce45c909cffd64c8a935842cffc550d35f495339eb",
+          "file_bytes": 20776,
+          "text_bytes": 5376
+        }
+      },
+      "checked_frame.tc": {
+        "artifacts": {
+          "asm": "d97042dd5e30ae6cfe9c77b29a83f4b05e789a9fe3ee1c7c25fc5c1d41091a02",
+          "elf": "0aca45cb52508c01982fce44e776f095409e893277e1ce0158458dd2a867206b",
+          "flat": "fc0d2a029a5fd5cb905b145b6515dfc90ec90138299f82393e9096864cd9d493",
+          "obj": "bc6bc5344bd39b8aca396f599108593f255e310ba82115d523b75196b7d2f31b"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1273712,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "0aca45cb52508c01982fce44e776f095409e893277e1ce0158458dd2a867206b",
+          "file_bytes": 20632,
+          "text_bytes": 5888
+        }
+      },
+      "empty.tc": {
+        "artifacts": {
+          "asm": "57c647613f1f1343ede3639fe72a11a89938cfd311d43f3ab3e0966b937ae1d3",
+          "elf": "f4f460551e9217bd27b2b7b7706b8a6bad26007e3f6b43b0e91853124cc5fa37",
+          "flat": "1b6277ce76d13ec62111c57e8c106acd69565e9bf62a9d94080a8403fee414d7",
+          "obj": "55407549c21d1289d013f0999e3a03d4f04b3cd5141afdc0a7bd64840db3d8ef"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 12736,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "f4f460551e9217bd27b2b7b7706b8a6bad26007e3f6b43b0e91853124cc5fa37",
+          "file_bytes": 15928,
+          "text_bytes": 3324
+        }
+      },
+      "float_boundary.tc": {
+        "artifacts": {
+          "asm": "81d4db04850070aa8f7df66d4148218cfb09aa81eec3478de25ec442521328df",
+          "elf": "8b37d735ff72a5c04b8343fde29c3ce3468e5d999e0eb6573edf03d1f9b37de3",
+          "flat": "a88c96b5158393f9e0d932d5c02c59179a2459239811611cdd8a5c16af7fc05b",
+          "obj": "d24bd14ccc92893b2af1241adf74a61023cc4dbc96fdcee6c500c0c8cb5b69fd"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1273779,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "8b37d735ff72a5c04b8343fde29c3ce3468e5d999e0eb6573edf03d1f9b37de3",
+          "file_bytes": 20856,
+          "text_bytes": 6420
+        }
+      },
+      "float_normal_f32.tc": {
+        "artifacts": {
+          "asm": "9b9e5e3047f6c9682c8b9843fe9a9621d3d19b4a9c44baf0c1ebb16fada03cda",
+          "elf": "c5b32baf512adcb21f81bbdfde938775ddde841a9ad36c6c9a760a0a4a268bcb",
+          "flat": "30fbd29698055c0e4b527f06efc787f203f46b7c828e204d559256ee9f9e05b3",
+          "obj": "eec9071d8bd23656766fa0e9baf901fe99e547a92b51f83ee5cc840d096356fc"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1273948,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "c5b32baf512adcb21f81bbdfde938775ddde841a9ad36c6c9a760a0a4a268bcb",
+          "file_bytes": 25736,
+          "text_bytes": 8200
+        }
+      },
+      "float_normal_f64.tc": {
+        "artifacts": {
+          "asm": "8e2ac68d51405a04914eece776aaa1c4462100ba4a323650637d43bec20221a0",
+          "elf": "6c774ad9748563d8c1767859c1c674d9a8634660fea3560bef44445bbbb835c9",
+          "flat": "1cfbe11cd06cbd2da76ebb1c4fca6ca77409cb1a9c3ac07480600406e01016b0",
+          "obj": "2761054eddd01f8fdbf861d6279c974a7a6ac534640d9ab416974687e71d5713"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1274318,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "6c774ad9748563d8c1767859c1c674d9a8634660fea3560bef44445bbbb835c9",
+          "file_bytes": 30344,
+          "text_bytes": 12428
+        }
+      },
+      "struct_copy.tc": {
+        "artifacts": {
+          "asm": "0d2e357fa2bbaa1a67b5189dee74623363d054ada22a920d320b728729b57add",
+          "elf": "24f96d591b1d199353004dc6745ddeae29ab7ad9407996c93b61e94d8c160716",
+          "flat": "f6d7f1d1260e92eab022028d029dab9d6549539e60c9183a0edbc58f935bf3c2",
+          "obj": "45647efdbeb5e76b192aad211cdbb13d3c6e4490e72b94c9ac9ab30f3d49f7a7"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1273652,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "24f96d591b1d199353004dc6745ddeae29ab7ad9407996c93b61e94d8c160716",
+          "file_bytes": 20512,
+          "text_bytes": 4776
+        }
+      },
+      "struct_field.tc": {
+        "artifacts": {
+          "asm": "086cd094d3b19cc9c5376125f3b52c9410b53603856f6ec0497a598c53d4f459",
+          "elf": "e6bb5b65a4fb20c35f0acc1de18ac2484e5083ddfb6c99f0fa88fbb4ab336d2d",
+          "flat": "c8634221709faef9be017f3d6f11da34619365cb8827603094565b5623f41113",
+          "obj": "d80eacfc8ddde5dcb12e84c56860eb7d0f58bd2c70212764dbd37a13ab73fa36"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1273954,
+        "elf": {
+          "elf_class": 64,
+          "elf_sha256": "e6bb5b65a4fb20c35f0acc1de18ac2484e5083ddfb6c99f0fa88fbb4ab336d2d",
+          "file_bytes": 20496,
+          "text_bytes": 5308
+        }
+      }
+    },
+    "arm32-baremetal": {
+      "call_leaf.tc": {
+        "artifacts": {
+          "asm": "2335001d9eb986cb538cb643953cedb4f930dc58f163e0b166cff1b585721289",
+          "elf": "e0fd2183f3a1fed73b0b985b44d91388163e9be3b1a942f11e71d2accf3e2fb3",
+          "flat": "ef58db5653f32e97081fde3edafd9536340082e45d0693d7beaf6c0a75e58170",
+          "obj": "2c194cd040339533a73e8e3c80dba10c4d427536314733768d61b70470246af1"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000815,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "e0fd2183f3a1fed73b0b985b44d91388163e9be3b1a942f11e71d2accf3e2fb3",
+          "file_bytes": 33052,
+          "text_bytes": 12634
+        }
+      },
+      "call_nested.tc": {
+        "artifacts": {
+          "asm": "3ad43d2bea9d6b09c60b65e7dd123f37549e40bfda1f56b9d4f4922a5689767e",
+          "elf": "e81e995a9f27782f792b0146b720f36114765150246237519200939eed73b87f",
+          "flat": "7ef1a91e7bd6b640046d901ffec6e38f656ad80e4ba2772cd7c81ecc8ae38705",
+          "obj": "dd76e72e657ed94730e744c9e36ee02addf51af0bf306d4a1f9904ba43671342"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1001459,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "e81e995a9f27782f792b0146b720f36114765150246237519200939eed73b87f",
+          "file_bytes": 33208,
+          "text_bytes": 13426
+        }
+      },
+      "checked_frame.tc": {
+        "artifacts": {
+          "asm": "fa5f1df4448ccf6a65932a0651de8eb69cd58009011fc3ef8c529d1f436b00f1",
+          "elf": "86cf6fe48b7027a1f2dcef808cfa3d65a1dabe710612d98b2f5cf9caadbcfcc6",
+          "flat": "58bb79e2cc2c10b80abe372d8399fe27b713acbbf3cac11371507547d9c02561",
+          "obj": "b321f0e14c2246e89371c92f726cdaaf19c622788c7abe82117022d66376b893"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000200,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "86cf6fe48b7027a1f2dcef808cfa3d65a1dabe710612d98b2f5cf9caadbcfcc6",
+          "file_bytes": 33092,
+          "text_bytes": 14010
+        }
+      },
+      "empty.tc": {
+        "artifacts": {
+          "asm": "fbc4a52c06555708ac9f188f46d91ea448a4aea79a3f4ac9c2cba9c73c84d9eb",
+          "elf": "96ece1437c368ebbe16087c5ee42a86438e9791e0541c3a51154c9d28c95910b",
+          "flat": "494d94412a4da4ddada779ae230844f3d936d735954116ff769dceae4e818fea",
+          "obj": "d0673fb12ca6047952b4da3202af46bab36e38486170a1861df5c3d6b32bdfff"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 7858,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "96ece1437c368ebbe16087c5ee42a86438e9791e0541c3a51154c9d28c95910b",
+          "file_bytes": 23512,
+          "text_bytes": 6090
+        }
+      },
+      "float_boundary.tc": {
+        "artifacts": {
+          "asm": "51f34a9a52d049832dbf9ee632e0dedf3e5208cdec20583a314f894bdf207ad9",
+          "elf": "2c8c29574a99445e4a9efef73be9fbf682e691f7a83de92e80bfa63744c76ddf",
+          "flat": "79cdc4f760451ef87d7f4ebff1980bc07d3cf0ca31ab3924bc1aebead37a7959",
+          "obj": "18dd54e7f0067f806a9232608839cf9b32e7308333765c6b6e56801ac4b9b522"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1001342,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "2c8c29574a99445e4a9efef73be9fbf682e691f7a83de92e80bfa63744c76ddf",
+          "file_bytes": 33164,
+          "text_bytes": 13866
+        }
+      },
+      "float_normal_f32.tc": {
+        "artifacts": {
+          "asm": "6859099c5b21a1f401556c162ce202d9190ee36fcf4aebface2c2772da913024",
+          "elf": "889a12cfd00f2f14f2e96d3809db28e96811060cfdf057b21addc52e5a43f805",
+          "flat": "6179e2e663b4e82c631265606bc7bf4c0dae776bc7e2acca06070fe47584c721",
+          "obj": "4369857f5891cfaad2e2ce8088c5ae3d09f332edbad1660c21e5cf287e3c7c62"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000065,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "889a12cfd00f2f14f2e96d3809db28e96811060cfdf057b21addc52e5a43f805",
+          "file_bytes": 33788,
+          "text_bytes": 15610
+        }
+      },
+      "float_normal_f64.tc": {
+        "artifacts": {
+          "asm": "3a627acee1471f000832f7caf506a97ff98233fa61d00bfcbe9b76e747660e12",
+          "elf": "156f2f16c926abd163deacd7d7386618c9ce61ba2d1e0145c49680c3383b7833",
+          "flat": "cc52002f2ddb8b0c2d15b517470c47c57c5bd96d62ee2ed42740075cb26449ff",
+          "obj": "71b5c486929e877da4f238dfa7c7f41a08cb5603674cf366f3e457897ab701cb"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000481,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "156f2f16c926abd163deacd7d7386618c9ce61ba2d1e0145c49680c3383b7833",
+          "file_bytes": 42224,
+          "text_bytes": 20842
+        }
+      },
+      "struct_copy.tc": {
+        "artifacts": {
+          "asm": "1447dcb15f1090e2f0bbb054a7329e7ed5f922b3c5db4c42abca0979cb45732b",
+          "elf": "6774a1dde5b667b1b073948e0c737e4a3fb631a6ea01961398a6340662c8651a",
+          "flat": "852d1c1b191bcd7fc5bf6bc30a23ef001bf133b51a2b3a1a06b6d0332dc3f98c",
+          "obj": "30fe975eb49a5fd01ccb10f6230adca114bc646e75134c2c205c1e5ca6416272"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1000921,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "6774a1dde5b667b1b073948e0c737e4a3fb631a6ea01961398a6340662c8651a",
+          "file_bytes": 33016,
+          "text_bytes": 12570
+        }
+      },
+      "struct_field.tc": {
+        "artifacts": {
+          "asm": "a4a753e101615c0da2499309ef96b9adbeb396101078f3aff816b88f0a8a99d2",
+          "elf": "4a67c2e0aff702aee2dbfae5be4d43df0cfc4ddae846ad4a35a7c07ea8841946",
+          "flat": "4ad3d676636eb8eacd2c796960cbd2da587d93c5576cd03ae07423143e381978",
+          "obj": "cbfcc1005346ff3998f6db6c3326e5a2eca1278e3483a6778977022bfb8f9ac4"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 1001155,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "4a67c2e0aff702aee2dbfae5be4d43df0cfc4ddae846ad4a35a7c07ea8841946",
+          "file_bytes": 32960,
+          "text_bytes": 13098
+        }
+      }
+    },
+    "riscv32-baremetal": {
+      "call_leaf.tc": {
+        "artifacts": {
+          "asm": "38d11a34d444389dd1ce42b83e27d3e3873995a173706d77f5ff9575a86a4a3a",
+          "elf": "4cd5f0b9aa25aec76f4a2af96d359a2a3e655284dbe381e7996b3c528210faba",
+          "flat": "242f1dff9af20adf52ac43b37330dca942fa2d0f75a6974d422109eef865537e",
+          "obj": "f491a740dc2cd94c2c8449315c73c3f9d49156cc38c26bef6ba542bc4fd79c04"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 3473048,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "4cd5f0b9aa25aec76f4a2af96d359a2a3e655284dbe381e7996b3c528210faba",
+          "file_bytes": 30384,
+          "text_bytes": 11038
+        }
+      },
+      "call_nested.tc": {
+        "artifacts": {
+          "asm": "267ac55b181a9f2003c7ecf5d86c52e2c7505fdf566c5fbe676948bfb3147900",
+          "elf": "1380a7571d4fb36e108a14db90c29c6dc54aac913029e061c3d160dc135039ce",
+          "flat": "80bd3aceb4e5ae71278ff535b8322d7d40c6d64175861a1a368ae0e0991f7e00",
+          "obj": "de6c5340eccf757c9e839f84f0afe7399600c143990848cd759352bfeb570943"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 3473176,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "1380a7571d4fb36e108a14db90c29c6dc54aac913029e061c3d160dc135039ce",
+          "file_bytes": 34860,
+          "text_bytes": 12302
+        }
+      },
+      "checked_frame.tc": {
+        "artifacts": {
+          "asm": "95439f9027e535af6bfc8d2e0e78aa1e046aa24c07ab11b37ed1cd0566caddb9",
+          "elf": "d3c3715fa69cd3ef6d8118298665f31ea39e8064d7f6f6a5e82eb1ebf6c2513b",
+          "flat": "054e8cef4fca1adba30b8b913ddff8480f41b97d688ee48da75ca9cfedb21795",
+          "obj": "fc9ba7cf8ac7c1eba1685e3abacda7e3d3a24981e9039748c172e012a10c8157"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 3472638,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "d3c3715fa69cd3ef6d8118298665f31ea39e8064d7f6f6a5e82eb1ebf6c2513b",
+          "file_bytes": 34628,
+          "text_bytes": 12462
+        }
+      },
+      "empty.tc": {
+        "artifacts": {
+          "asm": "0ed4da6424c6833f9af94060e1c0ef71eaecfa0d582ed1aef8d60691e6dae91d",
+          "elf": "d2f2a52b11bd2d8997c2db608c38c8320f6e1214b4f361f26e8111b3d97b554a",
+          "flat": "0a3922c1712b3c4d73ffc40bf6c17ca637f1d1f9cba1ed1fbfc7204358d518ec",
+          "obj": "7a1bce6b3b0a1ca7296fb988674d4f00820690e48717135c8a34f23420a33f14"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 34724,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "d2f2a52b11bd2d8997c2db608c38c8320f6e1214b4f361f26e8111b3d97b554a",
+          "file_bytes": 18380,
+          "text_bytes": 3614
+        }
+      },
+      "float_boundary.tc": {
+        "artifacts": {
+          "asm": "5eecdc8a7166b9171378c4150fb417a33e4b15c07cb660b30e20111066b13e36",
+          "elf": "d7364cee54c0ce8b94f6ae0e63748b0844c55095a71d3f1dff5f70089212849e",
+          "flat": "b43a156748187a95cabcedce1cd754fd657cd4ca084fb8410f4fcd444ceeb2be",
+          "obj": "8625afeef73ea5664d77ba92d6437cac7202ed1f01184d50ac2ad701a0f26f5f"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 3472490,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "d7364cee54c0ce8b94f6ae0e63748b0844c55095a71d3f1dff5f70089212849e",
+          "file_bytes": 30888,
+          "text_bytes": 12094
+        }
+      },
+      "float_normal_f32.tc": {
+        "artifacts": {
+          "asm": "2578c3fa5f401a17bdd15c496fcd612f5a87030eec66175cca79c75a12dfcd92",
+          "elf": "38f1a4c71cbc96a485d306b9f8849a81afa551f5cbdce49a7cc295357f02cb88",
+          "flat": "702ce647d01203501e528f24d6f06a102a69a80ad27989b9e43a279205178163",
+          "obj": "e7f11d0cbf40b005db76233970ee012bcc56df8e672a3aa76fc373cbb77967a5"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 3472445,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "38f1a4c71cbc96a485d306b9f8849a81afa551f5cbdce49a7cc295357f02cb88",
+          "file_bytes": 36700,
+          "text_bytes": 14062
+        }
+      },
+      "float_normal_f64.tc": {
+        "artifacts": {
+          "asm": "78c8f1d4765d2f5aa5fccc82118f88c5879d6a740f155929db5b182d7415dab1",
+          "elf": "3eb3a67cbf6286dd394a87f6726ee4185833256218d1f77767ad7770ef7d1c67",
+          "flat": "94d95a7b4b251e472f2e667140937a851b36239a442af25dd5a56a11c7566491",
+          "obj": "8d08ba4da2824fa461174da7976253d5183ed1efff38faec1900ecad9b8d8963"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 3473864,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "3eb3a67cbf6286dd394a87f6726ee4185833256218d1f77767ad7770ef7d1c67",
+          "file_bytes": 41608,
+          "text_bytes": 19070
+        }
+      },
+      "struct_copy.tc": {
+        "artifacts": {
+          "asm": "e975bf2dbc66416b6d9a37c09f6fdb7650bf495c31f2bae12ef6ea3c319a31b2",
+          "elf": "5813139a87bda4f6a3fb28f61ba8b07b7a6c3ae6b37d9774c31408f27b6db5be",
+          "flat": "5793d63707df1d66fae006bacaaadb4569dae130a1b710cba5b0b8d5750b29de",
+          "obj": "cfc9c0d8f08f5c67e8eb47fbeda0cb547cf2b5ec7c7d81f6ffa29c120ba6e65f"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 3472859,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "5813139a87bda4f6a3fb28f61ba8b07b7a6c3ae6b37d9774c31408f27b6db5be",
+          "file_bytes": 30404,
+          "text_bytes": 10686
+        }
+      },
+      "struct_field.tc": {
+        "artifacts": {
+          "asm": "0f4304eacfbbcc7f162ee0cc3c7915a9850a17cee84809289b204aa9211a81c4",
+          "elf": "cf88a498b9014bb03a5e707444671cf9e107ae0bb95ae8a5bf85a85e5ee466bf",
+          "flat": "42b8b21dc758ec4cb85c503c59b0939658610f3e18871c9eafbc7d3fd4171d59",
+          "obj": "1fa72666ca8caefb5bd9ce77b77cb0ac3e3c68bb64b14833df7e94f3280eb2c1"
+        },
+        "duplicate_trace_records": 0,
+        "dynamic_insns": 3473581,
+        "elf": {
+          "elf_class": 32,
+          "elf_sha256": "cf88a498b9014bb03a5e707444671cf9e107ae0bb95ae8a5bf85a85e5ee466bf",
+          "file_bytes": 30256,
+          "text_bytes": 11262
+        }
+      }
+    }
+  },
+  "provenance": {
+    "baseline_commit": "92d50b7238b2805a24cae2c90904c05c3f162ef8",
+    "baseline_patch_files": [
+      "src/CMakeLists.txt",
+      "src/backend/arm32/emit.c",
+      "src/backend/common/frame_analysis.c",
+      "src/backend/common/frame_analysis.h",
+      "src/backend/common/opt_facts.c",
+      "src/backend/common/opt_facts.h",
+      "src/backend/common/opt_report.c",
+      "src/backend/common/opt_report.h",
+      "src/backend/common/target_caps.c",
+      "src/backend/common/target_caps.h"
+    ],
+    "baseline_tag": "v0.0.48",
+    "environment": {
+      "LANG": "C",
+      "LC_ALL": "C",
+      "TZ": "UTC"
+    },
+    "fixture_sha256": "f90e121ba91bc9d53a552f1b79eb23acef63535c496b4d83e830d3c484f11cd1",
+    "head_commit": "f6da969cf831d61bc02d309523fc8e6e096148fa",
+    "measurement_script_sha256": "6cae28b4ae6d409dfbbc19f17d909e7c8fefba9366a673ad1fa16417c383477d",
+    "product_source_sha256": "21d5e83dd7aad6b9416debc12aa0547cfdb73e2a9ce2a7f4260d5410f638dbc7",
+    "qemu_args": "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
+    "tc_aot_sha256": "ae964d8d28ebd52a79d2e0efcb61281ec51c7f62c701fa01042d4e21c015416e",
+    "tools": {
+      "clang": {
+        "path": "/opt/homebrew/opt/llvm/bin/clang",
+        "version": "Homebrew clang version 23.1.5"
+      },
+      "gdb": {
+        "path": "/opt/homebrew/bin/gdb",
+        "version": "GNU gdb (GDB) 18.1"
+      },
+      "ld.lld": {
+        "path": "/opt/homebrew/bin/ld.lld",
+        "version": "Homebrew LLD 23.1.5 (compatible with GNU linkers)"
+      },
+      "llvm-ar": {
+        "path": "/opt/homebrew/opt/llvm/bin/llvm-ar",
+        "version": "Homebrew LLVM version 23.1.5"
+      },
+      "qemu-system-aarch64": {
+        "path": "/opt/homebrew/bin/qemu-system-aarch64",
+        "version": "QEMU emulator version 11.1.3"
+      },
+      "qemu-system-arm": {
+        "path": "/opt/homebrew/bin/qemu-system-arm",
+        "version": "QEMU emulator version 11.1.3"
+      },
+      "qemu-system-riscv32": {
+        "path": "/opt/homebrew/bin/qemu-system-riscv32",
+        "version": "QEMU emulator version 11.1.3"
+      }
+    }
+  },
+  "schema": 1
+}

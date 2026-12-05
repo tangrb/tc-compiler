@@ -113,10 +113,13 @@ MUTANTS = [
     {
         "name": "arm32-frame-leave",
         "file": "src/backend/arm32/emit.c",
-        "old": "    tc_arm32_emit_call0(emitter, TC_RT_SYM_FRAME_LEAVE);",
-        "new": "    (void)emitter;",
+        "old": "                       \"  sub r4, r4, #1\\n\"\n",
+        "new": "                       \"  sub r4, r4, #0\\n\"\n",
         "target": "tc-aot",
-        "test": [sys.executable, "tests/conformance/platform/s9_arm32_cases.py", "--check"],
+        "test": [sys.executable, "tests/tools/backend_efficiency_m2_mutation.py", "--check",
+                 "--tc-aot", "{build}/src/driver/tc-aot",
+                 "--qemu-arm", "qemu-system-arm",
+                 "--work-dir", "{build}/mutation-frame-leave"],
     },
 ]
 

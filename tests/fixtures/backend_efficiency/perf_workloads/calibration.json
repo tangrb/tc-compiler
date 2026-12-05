@@ -1,4 +1,52 @@
 {
+  "calibration_environment": {
+    "baseline_commit": "92d50b7238b2805a24cae2c90904c05c3f162ef8",
+    "baseline_patch_files": [
+      "src/backend/arm32/emit.c"
+    ],
+    "baseline_tag": "v0.0.48",
+    "environment": {
+      "LANG": "C",
+      "LC_ALL": "C",
+      "TZ": "UTC"
+    },
+    "fixture_sha256": "f90e121ba91bc9d53a552f1b79eb23acef63535c496b4d83e830d3c484f11cd1",
+    "head_commit": "67c5411360d81caa5f8a74674450084c9c544dcd",
+    "measurement_script_sha256": "1f02bb11b0c43a7442312ca967e734f937b79dacb0ab5a6ad1acb12a7a035634",
+    "product_source_sha256": "0cccf62253f22e287d74e0c50ab52e46f957b54f3fb4457a7e4e3db497cb3236",
+    "qemu_args": "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
+    "tc_aot_sha256": "ae964d8d28ebd52a79d2e0efcb61281ec51c7f62c701fa01042d4e21c015416e",
+    "tools": {
+      "clang": {
+        "path": "/opt/homebrew/opt/llvm/bin/clang",
+        "version": "Homebrew clang version 23.1.5"
+      },
+      "gdb": {
+        "path": "/opt/homebrew/bin/gdb",
+        "version": "GNU gdb (GDB) 18.1"
+      },
+      "ld.lld": {
+        "path": "/opt/homebrew/bin/ld.lld",
+        "version": "Homebrew LLD 23.1.5 (compatible with GNU linkers)"
+      },
+      "llvm-ar": {
+        "path": "/opt/homebrew/opt/llvm/bin/llvm-ar",
+        "version": "Homebrew LLVM version 23.1.5"
+      },
+      "qemu-system-aarch64": {
+        "path": "/opt/homebrew/bin/qemu-system-aarch64",
+        "version": "QEMU emulator version 11.1.3"
+      },
+      "qemu-system-arm": {
+        "path": "/opt/homebrew/bin/qemu-system-arm",
+        "version": "QEMU emulator version 11.1.3"
+      },
+      "qemu-system-riscv32": {
+        "path": "/opt/homebrew/bin/qemu-system-riscv32",
+        "version": "QEMU emulator version 11.1.3"
+      }
+    }
+  },
   "kind": "M0a-calibration",
   "profiles": {
     "aarch64-baremetal": {
@@ -533,7 +581,16 @@
   "provenance": {
     "baseline_commit": "92d50b7238b2805a24cae2c90904c05c3f162ef8",
     "baseline_patch_files": [
-      "src/backend/arm32/emit.c"
+      "src/CMakeLists.txt",
+      "src/backend/arm32/emit.c",
+      "src/backend/common/frame_analysis.c",
+      "src/backend/common/frame_analysis.h",
+      "src/backend/common/opt_facts.c",
+      "src/backend/common/opt_facts.h",
+      "src/backend/common/opt_report.c",
+      "src/backend/common/opt_report.h",
+      "src/backend/common/target_caps.c",
+      "src/backend/common/target_caps.h"
     ],
     "baseline_tag": "v0.0.48",
     "environment": {
@@ -542,9 +599,10 @@
       "TZ": "UTC"
     },
     "fixture_sha256": "f90e121ba91bc9d53a552f1b79eb23acef63535c496b4d83e830d3c484f11cd1",
-    "head_commit": "67c5411360d81caa5f8a74674450084c9c544dcd",
-    "measurement_script_sha256": "1f02bb11b0c43a7442312ca967e734f937b79dacb0ab5a6ad1acb12a7a035634",
-    "product_source_sha256": "0cccf62253f22e287d74e0c50ab52e46f957b54f3fb4457a7e4e3db497cb3236",
+    "head_commit": "f6da969cf831d61bc02d309523fc8e6e096148fa",
+    "legacy_product_source_sha256": "0cccf62253f22e287d74e0c50ab52e46f957b54f3fb4457a7e4e3db497cb3236",
+    "measurement_script_sha256": "71a9269f64c9f154f052506d080f2dd1c1a50462c67d14c00d037c8d765a7247",
+    "product_source_sha256": "21d5e83dd7aad6b9416debc12aa0547cfdb73e2a9ce2a7f4260d5410f638dbc7",
     "qemu_args": "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
     "tc_aot_sha256": "ae964d8d28ebd52a79d2e0efcb61281ec51c7f62c701fa01042d4e21c015416e",
     "tools": {

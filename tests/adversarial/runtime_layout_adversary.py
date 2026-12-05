@@ -307,12 +307,12 @@ def unit_checks(root: Path) -> int:
                             ("aarch64-baremetal", 257),
                             ("arm32-baremetal", 33),
                             ("riscv32-baremetal", 65)):
-        sizes = {"tc_frames": frames * 48}
+        sizes = {"__tc_frame_table": 8 + frames * 48}
         case = {"id": "synthetic-size", "directory": "io_read_int"}
         sizes["tc_alloc_int"] = 65536
         checks += 1
         layout.check_bss_sizes(case, sizes, profile)
-        for name in ("tc_frames", "tc_alloc_int"):
+        for name in ("__tc_frame_table", "tc_alloc_int"):
             broken = dict(sizes)
             broken[name] += 1
             checks += 1
@@ -594,8 +594,8 @@ MUTANTS = [
     {
         "name": "aarch64-rodata-unaligned",
         "file": "src/backend/aarch64/link.ld",
-        "old": "  . = ALIGN(0x1000);\n  .rodata : { *(.rodata*) }",
-        "new": "  .rodata : { *(.rodata*) }",
+        "old": "  . = ALIGN(0x1000);\n  .rodata : {",
+        "new": "  .rodata : {",
         "target": "tc_aot_resources",
         "profile": "aarch64-linux-user",
     },
@@ -884,8 +884,8 @@ MUTANTS = [
     {
         "name": "disable-frame-size-check",
         "file": "tests/tools/runtime_layout_test.py",
-        "old": '    if sizes.get("tc_frames") != frames * frame_bytes:',
-        "new": '    if False and sizes.get("tc_frames") != frames * frame_bytes:',
+        "old": '    if sizes.get("__tc_frame_table") != frame_table_bytes:',
+        "new": '    if False and sizes.get("__tc_frame_table") != frame_table_bytes:',
         "target": None,
         "unit": True,
     },

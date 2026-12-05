@@ -33,6 +33,10 @@ add_library(tc_core STATIC
     backend/common/toolchain.c
     backend/common/debug_emit.c
     backend/common/emit_stats.c
+    backend/common/target_caps.c
+    backend/common/opt_facts.c
+    backend/common/frame_analysis.c
+    backend/common/opt_report.c
     # IR representation and shape helpers.
     ir/type.c
     ir/instr.c

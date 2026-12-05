@@ -9,10 +9,10 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | ---- | -------- |
 | 语言版本 | `0.0.46` |
 | 契约版本 | `1` |
-| 工具链版本 | `0.0.48` |
-| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化 |
-| 门禁 | G0–G12 全部通过 |
-| 当前阶段 | 0.0.48 已发布；0.0.49 设计已冻结，M0a 前置证据通过，M0b 待开始 |
+| 工具链版本 | `0.0.49` |
+| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径 |
+| 门禁 | G0–G13 全部通过 |
+| 当前阶段 | 0.0.48 已发布；0.0.49 M0a–M4 与 G13 开发完成 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。后续 0.0.48–0.0.56 的目标、里程碑与验收门槛见
@@ -24,8 +24,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 
 0.0.49 的[后端执行效率设计](docs/TC后端执行效率设计-0.0.49.md)与
 [开发测试计划](docs/TC开发计划-0.0.49.md)已冻结，范围覆盖字段访问、小结构体复制、栈帧/调用、
-AArch64 F32/F64、ARM32 F32 与 RISC-V32 F/D 快速路径；ARM32 F64 保持软件实现。M0a 前置证据
-已通过，M0b 尚未开始，G13 未开始，当前不代表产品 lowering 实现或门禁通过。
+AArch64 F32/F64、ARM32 F32 与 RISC-V32 F/D 快速路径；ARM32 F64 保持软件实现。M0a/M0b 前置基线、M1 字段/复制、M2 帧/调用、M3 浮点快速路径与 M4 报告/集成已完成，G13 已通过。
 
 ## 快速开始
 
@@ -205,13 +204,13 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 
 ### 验证状态
 
-- CTest 注册总数 126，其中 fast 62；收尾包含 2 项自动门禁与 51 项静态检查。
-- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 125 项。
+- CTest 注册总数 138，其中 fast 68；收尾包含 2 项自动门禁与 51 项静态检查。
+- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 137 项。
 - 0.0.46 baseline harness 873/873，覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G12 PASS**；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1`、双 arena、真实分配器对齐与 S11 运行时门禁。
-  当前普通 CTest 126/126 通过；0.0.48 发布时 ASan/UBSan 120/120 通过；当前 10 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 的 Gate、双平台构建与 Publish 全部成功。
-- 0.0.49 后端执行效率设计与开发测试计划已冻结；M0a 前置证据通过，M0b 尚未开始，G13 未开始。
+  当前注册 138 项 CTest，后端效率聚焦门禁通过；0.0.48 发布时 ASan/UBSan 120/120 通过；当前 10 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 的 Gate、双平台构建与 Publish 全部成功。
+- **G13 PASS**：0.0.49 后端执行效率 M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成；完整 CTest 138/138、对抗 13/13、ASan/UBSan 137/137 与 closeout 51/51 通过。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
@@ -219,7 +218,8 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
   [M1 记录](docs/gates/TC-M1链接布局记录-0.0.48.md)、[M2 记录](docs/gates/TC-M2运行时模块记录-0.0.48.md)、
   [M3 记录](docs/gates/TC-M3运行时缓冲记录-0.0.48.md)、
   [M4 记录](docs/gates/TC-M4集成对抗记录-0.0.48.md)、
-  [G12 记录](docs/gates/TC-G12门禁报告-0.0.48.md) 与 [tests/README.md](tests/README.md)。
+  [G12 记录](docs/gates/TC-G12门禁报告-0.0.48.md)、
+  [G13 记录](docs/gates/TC-G13门禁报告-0.0.49.md) 与 [tests/README.md](tests/README.md)。
 
 ## 开发路线
 

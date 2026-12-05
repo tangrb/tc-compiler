@@ -13,7 +13,7 @@
 
 | 范围 | 结果 | 入口 |
 | --- | --- | --- |
-| fixture/追溯 | 26 case、34 子用例、15 契约；9 个负向用例 | `toolchain.backend_efficiency_manifest` |
+| fixture/追溯 | 26 case、35 子用例、15 契约；9 个负向用例 | `toolchain.backend_efficiency_manifest` |
 | 报告/能力矩阵 | 23 reason code、7 行矩阵；11 个负向用例 | `toolchain.backend_efficiency_report` |
 | RISC-V32 FP 状态 | `mstatus.FS` Initial/Dirty、`fcsr` 0x25/0x7f 保存恢复通过 | `toolchain.backend_efficiency_fp` |
 | 四 profile 校准 | 9 workload 均达联合目标；最坏 startup：AArch64 baremetal 0.8140%、AArch64 Linux user 1.0000%、ARM32 0.7857%、RISC-V32 1.0000% | `toolchain.backend_efficiency_perf`、`calibration.json` |
@@ -41,6 +41,6 @@ python3 tests/tools/backend_efficiency_report.py --check
 
 ## 当前限制
 
-- M0b 尚未开始；`backend.*` 产品 lowering 套件与正式 B0 尚未登记。
-- G13 未开始；本记录不宣称性能提升、体积门槛或四 profile 产品实现通过。
-- ARM32 F64 仍为软件 helper；RISC-V32 F/D 仅完成 M0a 状态探针，尚未实现硬件快速路径。
+- 后续 M0b–M4 与 G13 的当前结论见 [G13 记录](TC-G13门禁报告-0.0.49.md)。
+- 本记录只证明 M0a 前置证据，不宣称后续性能提升或产品实现通过。
+- ARM32 F64 仍为软件 helper；RISC-V32 F/D 的最终实现状态见 G13 记录。

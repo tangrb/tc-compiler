@@ -1,6 +1,6 @@
 # 贡献指南
 
-感谢关注 TC-Compiler。当前已发布分支是 **`tc-0.0.48`**，0.0.49 设计已冻结、M0a 前置证据待完成：0.0.46 clean-sheet 基线已实现，
+感谢关注 TC-Compiler。当前已发布分支是 **`tc-0.0.48`**，0.0.49 M0a–M4 开发完成、G13 PASS：0.0.46 clean-sheet 基线已实现，
 0.0.47 工具链与工程模型已交付，G0–G11 全部通过。0.0.48 的
 [开发测试计划](docs/TC开发计划-0.0.48.md)与
 [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)已冻结，固定 fixture 已登记；
@@ -8,7 +8,7 @@ M0 基线、fixture 验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根�
 M2 的运行时模块与函数 section、M3 的 `D+1` 帧表、双 arena 与有界输入/十进制缓冲已通过，
 M4 与 M5 本地收尾已完成，0.0.48 已发布且 G12 PASS。0.0.49 的
 [后端执行效率设计](docs/TC后端执行效率设计-0.0.49.md)与
-[开发测试计划](docs/TC开发计划-0.0.49.md)已冻结，M0a 前置证据未完成、G13 未开始。
+[开发测试计划](docs/TC开发计划-0.0.49.md)已冻结，M0a–M4 开发完成、G13 PASS。
 后续版本顺序见
 [TC 开发目标规划 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md) 与
@@ -43,7 +43,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 当前已发布分支：`tc-0.0.48`；当前开发分支：`tc-0.0.49`，M0a 前置证据待完成。
+- 当前已发布分支：`tc-0.0.48`；当前开发分支：`tc-0.0.49`，M0a–M4 开发完成、G13 PASS，尚未正式发布。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -99,8 +99,8 @@ python3 tests/closeout.py --build-dir .tmp/build
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 126 项（fast 62），收尾包含 2 项自动门禁与 51 项静态检查，G0–G12 全部通过，0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；CI 预设排除
-资源密集的 `conformance.s10_long_branch` 后运行 125 项。发布工作流变更必须保持自动/手动 tag 的
+当前注册 138 项（fast 68），收尾包含 2 项自动门禁与 51 项静态检查，G0–G12 全部通过，0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；CI 预设排除
+资源密集的 `conformance.s10_long_branch` 后运行 137 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要

@@ -16,7 +16,9 @@
 #include <string.h>
 
 #include "backend/common/debug_emit.h"
+#include "backend/common/frame_analysis.h"
 #include "backend/common/rt_abi.h"
+#include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
 #include "runtime/trap.h"
 
@@ -564,36 +566,6 @@ void tc_a64_operand_address(TcA64Emitter *emitter, const TcOperand *operand,
     tc_a64_error(emitter, "operand kind %d has no address", (int)operand->kind);
 }
 
-/* Unaligned-safe scalar access.  Language memory may place a scalar at any
- * offset (struct layout is compact), so field accesses assemble/store bytes
- * instead of relying on the target's alignment behaviour. */
-static void load_bytes_at(TcA64Emitter *emitter, unsigned address_reg,
-                          unsigned bytes, unsigned dst_reg) {
-    unsigned i;
-    tc_a64_write(emitter, "  mov x%u, #0\n", dst_reg);
-    for (i = 0; i < bytes; i++) {
-        tc_a64_write(emitter, "  ldrb w15, [x%u, #%u]\n", address_reg, i);
-        if (i == 0) {
-            tc_a64_write(emitter, "  mov x%u, x15\n", dst_reg);
-        } else {
-            tc_a64_write(emitter, "  orr x%u, x%u, x15, lsl #%u\n", dst_reg,
-                         dst_reg, 8u * i);
-        }
-    }
-}
-
-static void store_bytes_at(TcA64Emitter *emitter, unsigned address_reg,
-                           unsigned bytes, unsigned src_reg) {
-    unsigned i;
-    tc_a64_write(emitter, "  mov x15, x%u\n", src_reg);
-    for (i = 0; i < bytes; i++) {
-        tc_a64_write(emitter, "  strb w15, [x%u, #%u]\n", address_reg, i);
-        if (i + 1u < bytes) {
-            tc_a64_write(emitter, "  lsr x15, x15, #8\n");
-        }
-    }
-}
-
 void tc_a64_load_operand(TcA64Emitter *emitter, const TcOperand *operand,
                          unsigned reg, int sign_extend) {
     const TcType *type = NULL;
@@ -625,11 +597,9 @@ void tc_a64_load_operand(TcA64Emitter *emitter, const TcOperand *operand,
     }
     tc_a64_operand_address(emitter, operand, 14u);
     bytes = (unsigned)(tc_a64_type_width(type) / 8u);
-    if (operand->kind == TC_OP_FIELD) {
-        load_bytes_at(emitter, 14u, bytes, reg);
-    } else {
-        tc_a64_load_bits(emitter, 14u, 0, bytes, reg);
-    }
+    /* AArch64 permits unaligned scalar accesses, so compact fields use their
+     * exact canonical width instead of a byte loop. */
+    tc_a64_load_bits(emitter, 14u, 0, bytes, reg);
     if (type->tag == TC_TY_BOOL) {
         tc_a64_normalize_bool(emitter, reg);
     } else if (sign_extend) {
@@ -671,11 +641,7 @@ void tc_a64_store_operand(TcA64Emitter *emitter, const TcOperand *operand,
         tc_a64_mask_register(emitter, reg, type);
     }
     tc_a64_operand_address(emitter, operand, 14u);
-    if (operand->kind == TC_OP_FIELD) {
-        store_bytes_at(emitter, 14u, bytes, reg);
-    } else {
-        tc_a64_store_bits(emitter, 14u, 0, bytes, reg);
-    }
+    tc_a64_store_bits(emitter, 14u, 0, bytes, reg);
     if (operand_is_tracked_object(emitter, operand) &&
         emitter->profile->checked_build) {
         tc_a64_define_range(emitter, 14u, bytes);
@@ -713,6 +679,37 @@ void tc_a64_load_const_to_scratch(TcA64Emitter *emitter,
 void tc_a64_copy_bytes(TcA64Emitter *emitter, uint64_t size) {
     unsigned id = tc_a64_label(emitter);
     if (size == 0) {
+        return;
+    }
+    if (size <= 16u) {
+        uint64_t offset = 0;
+        while (size - offset >= 8u) {
+            tc_a64_write(emitter, "  ldr x9, [x17, #%llu]\n"
+                         "  str x9, [x16, #%llu]\n",
+                         (unsigned long long)offset,
+                         (unsigned long long)offset);
+            offset += 8u;
+        }
+        if (size - offset >= 4u) {
+            tc_a64_write(emitter, "  ldr w9, [x17, #%llu]\n"
+                         "  str w9, [x16, #%llu]\n",
+                         (unsigned long long)offset,
+                         (unsigned long long)offset);
+            offset += 4u;
+        }
+        if (size - offset >= 2u) {
+            tc_a64_write(emitter, "  ldrh w9, [x17, #%llu]\n"
+                         "  strh w9, [x16, #%llu]\n",
+                         (unsigned long long)offset,
+                         (unsigned long long)offset);
+            offset += 2u;
+        }
+        if (offset < size) {
+            tc_a64_write(emitter, "  ldrb w9, [x17, #%llu]\n"
+                         "  strb w9, [x16, #%llu]\n",
+                         (unsigned long long)offset,
+                         (unsigned long long)offset);
+        }
         return;
     }
     tc_a64_move_immediate(emitter, 9u, size);
@@ -896,6 +893,26 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
         emitter->read_scratch_offset = (cursor + 7u) & ~UINT64_C(7);
         cursor = emitter->read_scratch_offset + 8u;
     }
+    emitter->unit_has_float = 0;
+    for (b = 0; b < unit->nblocks; b++) {
+        for (i = 0; i < unit->blocks[b].n; i++) {
+            const TcInstr *instr = &unit->blocks[b].instrs[i];
+            if ((instr->type != NULL &&
+                 (instr->type->tag == TC_TY_F32 || instr->type->tag == TC_TY_F64)) ||
+                ((instr->op == TC_CAST || instr->op == TC_TRUNC ||
+                  instr->op == TC_BITCAST) && instr->nargs != 0 &&
+                 tc_a64_value_type(emitter, &instr->args[0].value) != NULL &&
+                 (tc_a64_value_type(emitter, &instr->args[0].value)->tag == TC_TY_F32 ||
+                  tc_a64_value_type(emitter, &instr->args[0].value)->tag == TC_TY_F64))) {
+                emitter->unit_has_float = 1;
+            }
+        }
+    }
+    emitter->float_state_offset = 0;
+    if (emitter->unit_has_float) {
+        emitter->float_state_offset = (cursor + 7u) & ~UINT64_C(7);
+        cursor = emitter->float_state_offset + 16u;
+    }
     emitter->shadow_offset = 0;
     emitter->shadow_size = 0;
     if (emitter->profile->checked_build) {
@@ -985,6 +1002,20 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
                 count = 1;
             }
             emitter->frame_desc_count += count;
+        }
+    }
+    {
+        TcBeFrameFacts facts;
+        tc_be_frame_analysis_unit(emitter->profile, emitter->ir, unit, &facts);
+        emitter->registry_required = facts.registry_required;
+        emitter->inline_registry = facts.registry_required;
+        emitter->has_static_access = facts.static_base_required;
+        emitter->machine_leaf = !facts.registry_required &&
+            tc_be_unit_machine_leaf(emitter->profile, emitter->ir, unit);
+        emitter->frame_pointer = 1;
+        emitter->saved_mask = UINT64_C(1) << 19;
+        if (facts.static_base_required) {
+            emitter->saved_mask |= UINT64_C(1) << 20;
         }
     }
     emitter->max_outgoing = 0;
@@ -1219,13 +1250,101 @@ static void emit_parameter_setup(TcA64Emitter *emitter, const TcFunc *func) {
 
 static void emit_epilogue(TcA64Emitter *emitter, size_t unit_index) {
     tc_a64_write(emitter, ".Lreturn_%zu:\n", unit_index);
+    if (emitter->inline_registry) {
+        tc_a64_write(emitter,
+                     "  adrp x6, %s\n"
+                     "  add x6, x6, :lo12:%s\n"
+                     "  ldr x6, [x6]\n"
+                     "  cbz x6, .Lframe_leave_done_%zu\n"
+                     "  sub x6, x6, #1\n"
+                     "  adrp x7, %s\n"
+                     "  add x7, x7, :lo12:%s\n"
+                     "  str x6, [x7]\n"
+                     ".Lframe_leave_done_%zu:\n",
+                     TC_RT_SYM_FRAME_TABLE, TC_RT_SYM_FRAME_TABLE, unit_index,
+                     TC_RT_SYM_FRAME_TABLE, TC_RT_SYM_FRAME_TABLE, unit_index);
+    } else if (emitter->registry_required) {
+        tc_a64_emit_call0(emitter, TC_RT_SYM_FRAME_LEAVE);
+    }
+    if (emitter->unit_has_float) {
+        tc_a64_write(emitter,
+                     "  ldr x9, [x19, #%llu]\n"
+                     "  msr fpcr, x9\n"
+                     "  ldr x9, [x19, #%llu]\n"
+                     "  msr fpsr, x9\n",
+                     (unsigned long long)emitter->float_state_offset,
+                     (unsigned long long)(emitter->float_state_offset + 8u));
+    }
     tc_a64_write(emitter, "  mov sp, x19\n"
-                          "  bl %s\n"
-                          "  sub sp, x29, #16\n"
-                          "  ldp x19, x20, [sp], #16\n"
-                          "  ldp x29, x30, [sp], #16\n"
-                          "  ret\n",
-                 TC_RT_SYM_FRAME_LEAVE);
+                          "  sub sp, x29, #16\n");
+    if (emitter->has_static_access) {
+        tc_a64_write(emitter, "  ldp x19, x20, [sp], #16\n");
+    } else {
+        tc_a64_write(emitter, "  ldr x19, [sp], #16\n");
+    }
+    if (emitter->machine_leaf) {
+        tc_a64_write(emitter, "  ldr x29, [sp], #16\n  ret\n");
+    } else {
+        tc_a64_write(emitter, "  ldp x29, x30, [sp], #16\n  ret\n");
+    }
+}
+
+static void emit_frame_enter(TcA64Emitter *emitter, size_t unit_index) {
+    if (!emitter->registry_required) {
+        return;
+    }
+    tc_a64_write(emitter, "  adrp x0, .Lunit_objs_%zu\n"
+                          "  add x0, x0, :lo12:.Lunit_objs_%zu\n",
+                 unit_index, unit_index);
+    tc_a64_move_immediate(emitter, 1u, emitter->frame_desc_count);
+    tc_a64_write(emitter, "  mov x2, x19\n");
+    tc_a64_move_immediate(emitter, 3u, emitter->frame_size);
+    if (emitter->profile->checked_build) {
+        tc_a64_add_constant(emitter, 4u, 19u, emitter->shadow_offset);
+        tc_a64_move_immediate(emitter, 5u, emitter->shadow_size);
+    } else {
+        tc_a64_move_immediate(emitter, 4u, 0u);
+        tc_a64_move_immediate(emitter, 5u, 0u);
+    }
+    if (!emitter->inline_registry) {
+        tc_a64_emit_call0(emitter, TC_RT_SYM_FRAME_ENTER);
+        return;
+    }
+    tc_a64_write(emitter,
+                 "  adrp x6, %s\n"
+                 "  add x6, x6, :lo12:%s\n"
+                 "  ldr x7, [x6]\n"
+                 "  mov x10, x7\n"
+                 "  cmp x10, #%llu\n"
+                 "  b.hs .Lframe_enter_fallback_%zu\n"
+                 "  add x7, x7, #1\n"
+                 "  str x7, [x6]\n"
+                 "  add x9, x6, #%u\n"
+                 "  add x9, x9, x10, lsl #6\n"
+                 "  stp x0, x1, [x9, #0]\n"
+                 "  stp x2, x3, [x9, #16]\n"
+                 "  stp x4, x5, [x9, #32]\n",
+                 TC_RT_SYM_FRAME_TABLE, TC_RT_SYM_FRAME_TABLE,
+                 (unsigned long long)(emitter->profile->depth_D + 1u), unit_index,
+                 TC_RT_FRAME_TABLE_FRAMES_OFFSET);
+    if (emitter->profile->checked_build) {
+        tc_a64_write(emitter,
+                     "  cbz x4, .Lframe_shadow_done_%zu\n"
+                     "  mov x6, x4\n"
+                     "  mov x7, x5\n"
+                     ".Lframe_shadow_clear_%zu:\n"
+                     "  strb w0, [x6], #1\n"
+                     "  subs x7, x7, #1\n"
+                     "  b.ne .Lframe_shadow_clear_%zu\n"
+                     ".Lframe_shadow_done_%zu:\n",
+                     unit_index, unit_index, unit_index, unit_index);
+    }
+    tc_a64_write(emitter,
+                 "  b .Lframe_enter_done_%zu\n"
+                 ".Lframe_enter_fallback_%zu:\n"
+                 "  bl %s\n"
+                 ".Lframe_enter_done_%zu:\n",
+                 unit_index, unit_index, TC_RT_SYM_FRAME_ENTER, unit_index);
 }
 
 static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
@@ -1242,6 +1361,28 @@ static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
         return;
     }
     emitter->unit_index = unit_index;
+    if (emitter->opt_collector != NULL) {
+        if (tc_be_opt_collector_begin(
+                emitter->opt_collector, unit_index,
+                emitter->registry_required ? TC_BE_FRAME_INLINE : TC_BE_FRAME_OMITTED,
+                emitter->frame_pointer, emitter->machine_leaf,
+                emitter->saved_mask, emitter->max_outgoing) != 0) {
+            tc_a64_oom(emitter, "out of memory");
+            free_layout(emitter);
+            return;
+        }
+        tc_be_opt_collector_reason(emitter->opt_collector,
+                                   emitter->registry_required ? 7u : 6u);
+        tc_be_opt_collector_reason(emitter->opt_collector, 9u);
+        if (emitter->machine_leaf) {
+            tc_be_opt_collector_reason(emitter->opt_collector, 10u);
+        }
+        tc_be_opt_collector_reason(emitter->opt_collector, 11u);
+        tc_be_opt_collector_reason(emitter->opt_collector, 13u);
+        if (!emitter->has_static_access) {
+            tc_be_opt_collector_reason(emitter->opt_collector, 12u);
+        }
+    }
     if (unit->func_id == TC_UNIT_TOP_LEVEL) {
         symbol = TC_AARCH64_TOP_LEVEL_SYMBOL;
     } else {
@@ -1267,9 +1408,16 @@ static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
                      (unsigned)unit->func_id, (unsigned)unit->func_id,
                          (unsigned)unit->func_id);
     }
-    tc_a64_write(emitter, "  stp x29, x30, [sp, #-16]!\n"
-                          "  mov x29, sp\n"
-                          "  stp x19, x20, [sp, #-16]!\n");
+    if (emitter->machine_leaf) {
+        tc_a64_write(emitter, "  str x29, [sp, #-16]!\n  mov x29, sp\n");
+    } else {
+        tc_a64_write(emitter, "  stp x29, x30, [sp, #-16]!\n  mov x29, sp\n");
+    }
+    if (emitter->has_static_access) {
+        tc_a64_write(emitter, "  stp x19, x20, [sp, #-16]!\n");
+    } else {
+        tc_a64_write(emitter, "  str x19, [sp, #-16]!\n");
+    }
     if (emitter->frame_size != 0) {
         if (emitter->frame_size <= 4095u) {
             tc_a64_write(emitter, "  sub sp, sp, #%llu\n",
@@ -1279,10 +1427,24 @@ static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
             tc_a64_write(emitter, "  sub sp, sp, x16\n");
         }
     }
-    tc_a64_write(emitter, "  mov x19, sp\n"
-                          "  adrp x20, %s\n"
-                          "  add x20, x20, :lo12:%s\n",
-                 TC_RT_SYM_STATIC_START, TC_RT_SYM_STATIC_START);
+    tc_a64_write(emitter, "  mov x19, sp\n");
+    if (emitter->has_static_access) {
+        tc_a64_write(emitter, "  adrp x20, %s\n"
+                              "  add x20, x20, :lo12:%s\n",
+                       TC_RT_SYM_STATIC_START, TC_RT_SYM_STATIC_START);
+    }
+    if (emitter->unit_has_float) {
+        tc_a64_write(emitter,
+                     "  mrs x9, fpcr\n"
+                     "  str x9, [x19, #%llu]\n"
+                     "  mrs x9, fpsr\n"
+                     "  str x9, [x19, #%llu]\n"
+                     "  mov x9, #0\n"
+                     "  msr fpcr, x9\n"
+                     "  msr fpsr, x9\n",
+                     (unsigned long long)emitter->float_state_offset,
+                     (unsigned long long)(emitter->float_state_offset + 8u));
+    }
     if (emitter->sret_offset != 0) {
         tc_a64_store_bits(emitter, 19u, emitter->sret_offset, 8u, 8u);
     }
@@ -1296,20 +1458,7 @@ static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
     if (unit->func_id == TC_UNIT_TOP_LEVEL) {
         tc_a64_emit_call0(emitter, TC_RT_SYM_PROGRAM_INIT);
     }
-    tc_a64_write(emitter, "  adrp x0, .Lunit_objs_%zu\n"
-                          "  add x0, x0, :lo12:.Lunit_objs_%zu\n",
-                 unit_index, unit_index);
-    tc_a64_move_immediate(emitter, 1u, emitter->frame_desc_count);
-    tc_a64_write(emitter, "  mov x2, x19\n");
-    tc_a64_move_immediate(emitter, 3u, emitter->frame_size);
-    if (emitter->profile->checked_build) {
-        tc_a64_add_constant(emitter, 4u, 19u, emitter->shadow_offset);
-        tc_a64_move_immediate(emitter, 5u, emitter->shadow_size);
-    } else {
-        tc_a64_move_immediate(emitter, 4u, 0u);
-        tc_a64_move_immediate(emitter, 5u, 0u);
-    }
-    tc_a64_emit_call0(emitter, TC_RT_SYM_FRAME_ENTER);
+    emit_frame_enter(emitter, unit_index);
     if (emitter->profile->checked_build && func != NULL) {
         size_t p;
         for (p = 0; p < func->sig.nparams; p++) {
@@ -1342,6 +1491,8 @@ static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
                     return;
                 }
             }
+            tc_be_opt_collector_instruction(emitter->opt_collector,
+                                            &unit->blocks[b].instrs[i]);
             tc_a64_emit_instruction(emitter, &unit->blocks[b].instrs[i]);
             if (emitter->failed) {
                 free_layout(emitter);
@@ -1861,7 +2012,8 @@ TcAArch64EmitStatus tc_aarch64_emit_asm(FILE *out, const TcIR *ir,
                                         const TcLineMap *linemap,
                                         char *error_message,
                                         size_t error_capacity,
-                                        TcTargetStats *target_stats) {
+                                        TcTargetStats *target_stats,
+                                         TcBeOptCollector *opt_collector) {
     TcA64Emitter emitter;
     size_t u;
     int saw_top = 0;
@@ -1900,6 +2052,7 @@ TcAArch64EmitStatus tc_aarch64_emit_asm(FILE *out, const TcIR *ir,
     emitter.out = out;
     emitter.error_message = error_message;
     emitter.error_capacity = error_capacity;
+    emitter.opt_collector = opt_collector;
     if (!preflight_ir(&emitter)) {
         emitter.alloc->free(emitter.alloc->ctx, emitter.types);
         emitter.alloc->free(emitter.alloc->ctx, emitter.type_ids);

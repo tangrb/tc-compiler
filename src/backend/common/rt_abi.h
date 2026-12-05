@@ -61,6 +61,7 @@ typedef struct TcRtObjectDesc {
 #define TC_RT_SYM_PROGRAM_INIT "tc_rt_program_init"
 #define TC_RT_SYM_FRAME_ENTER "tc_rt_frame_enter"
 #define TC_RT_SYM_FRAME_LEAVE "tc_rt_frame_leave"
+#define TC_RT_SYM_FRAME_TABLE "__tc_frame_table"
 #define TC_RT_SYM_LOAD "tc_rt_load"
 #define TC_RT_SYM_STORE "tc_rt_store"
 #define TC_RT_SYM_MEMMOVE "tc_rt_memmove"
