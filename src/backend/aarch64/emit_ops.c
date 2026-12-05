@@ -1189,6 +1189,7 @@ static void emit_call(TcA64Emitter *emitter, const TcInstr *instr) {
             tc_a64_operand_address(emitter, &dst, 8u);
         }
     }
+    /* A null function pointer takes priority over call-depth overflow. */
     if (indirect) {
         tc_a64_load_operand(emitter, &instr->args[0].value, 16u, 0);
         {

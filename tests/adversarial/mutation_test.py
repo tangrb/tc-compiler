@@ -121,6 +121,68 @@ MUTANTS = [
                  "--qemu-arm", "qemu-system-arm",
                  "--work-dir", "{build}/mutation-frame-leave"],
     },
+    {
+        "name": "arm32-call-indirect-priority",
+        "file": "src/backend/arm32/emit_ops.c",
+        "old": "    if (indirect) {\n        unsigned id = tc_arm32_label(emitter);",
+        "new": "    emit_depth_enter(emitter, &instr->span);\n"
+               "    if (indirect) {\n        unsigned id = tc_arm32_label(emitter);",
+        "target": "tc-aot",
+        "test": [sys.executable, "tests/adversarial/backend_efficiency_m2_adversary.py",
+                 "--check", "--tc-aot", "{build}/src/driver/tc-aot",
+                 "--qemu-aarch64", "qemu-system-aarch64",
+                 "--qemu-arm", "qemu-system-arm",
+                 "--qemu-riscv", "qemu-system-riscv32",
+                 "--work-dir", "{build}/mutation-arm32-call-indirect"],
+    },
+    {
+        "name": "riscv32-call-indirect-priority",
+        "file": "src/backend/riscv32/emit_ops.c",
+        "old": "    if (indirect) {\n        unsigned id = tc_riscv32_label(emitter);",
+        "new": "    emit_depth_enter(emitter, &instr->span);\n"
+               "    if (indirect) {\n        unsigned id = tc_riscv32_label(emitter);",
+        "target": "tc-aot",
+        "test": [sys.executable, "tests/adversarial/backend_efficiency_m2_adversary.py",
+                 "--check", "--tc-aot", "{build}/src/driver/tc-aot",
+                 "--qemu-aarch64", "qemu-system-aarch64",
+                 "--qemu-arm", "qemu-system-arm",
+                 "--qemu-riscv", "qemu-system-riscv32",
+                 "--work-dir", "{build}/mutation-riscv32-call-indirect"],
+    },
+    {
+        "name": "opt-report-reason-map",
+        "file": "src/backend/common/opt_report.c",
+        "old": "    {14, \"FP_HARDWARE_F32\"},",
+        "new": "    {14, \"FP_HARDWARE_F64\"},",
+        "target": "tc_backend_efficiency_test",
+        "test": ["{build}/tests/tc_backend_efficiency_test", "report"],
+    },
+    {
+        "name": "opt-report-saved-mask",
+        "file": "src/backend/common/opt_report.c",
+        "old": "        for (bit = 19; bit <= 28; bit++) {",
+        "new": "        for (bit = 0; bit <= 28; bit++) {",
+        "target": "tc_backend_efficiency_test",
+        "test": ["{build}/tests/tc_backend_efficiency_test", "report"],
+    },
+    {
+        "name": "stage-trace-digest",
+        "file": "tests/tools/backend_efficiency_stage.py",
+        "old": "                    all(b0.valid_digest(value) for value in trace_digests),",
+        "new": "                    True,",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/backend_efficiency_m2_adversary.py",
+                 "--check", "--evidence-only"],
+    },
+    {
+        "name": "stage-provenance-digest",
+        "file": "tests/tools/backend_efficiency_stage.py",
+        "old": "        require(b0.valid_digest(value.get(field)), f\"invalid provenance {field}\")",
+        "new": "        require(True, f\"invalid provenance {field}\")",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/backend_efficiency_m2_adversary.py",
+                 "--check", "--evidence-only"],
+    },
 ]
 
 
@@ -188,7 +250,8 @@ def main() -> int:
         if configure.returncode != 0:
             print("mutation test: configure failed\n" + failure_tail(configure), file=sys.stderr)
             return 1
-        baseline_targets = ["tc-vm", "tc-aot", "tc_contract_test", "tc_vm_test", "tc_aot_test"]
+        baseline_targets = ["tc-vm", "tc-aot", "tc_contract_test", "tc_vm_test",
+                            "tc_aot_test", "tc_backend_efficiency_test"]
         baseline = run([cmake, "--build", str(build), "--target", *baseline_targets,
                         "-j", str(args.jobs)], repo, 900)
         if baseline.returncode != 0:
@@ -196,7 +259,7 @@ def main() -> int:
             return 1
         target_order = {
             "tc_contract_test": 0, "tc_vm_test": 1, "tc_aot_test": 2,
-            "tc-aot": 3, "tc-vm": 4, None: 5,
+            "tc_backend_efficiency_test": 3, "tc-aot": 4, "tc-vm": 5, None: 6,
         }
         ordered = sorted(MUTANTS, key=lambda item: (
             target_order.get(item["target"], 99), item["name"]))

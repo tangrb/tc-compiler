@@ -1,4 +1,15 @@
 #lib
-public func id(x: int32) int32 then
-_ = return x
+public func down(n: int32) int32 then
+var zero: int32 = copy int32, 0
+var stop: bool = eq int32, n, zero
+_ = br_if stop, done
+var m: int32 = sub int32, n, 1
+var r: int32 = call Self.down, m
+_ = return r
+label done:
+var fp: fnptr<int32, int32> = copy fnptr<int32, int32>, nullptr
+unsafe then
+var result: int32 = call_indirect fp, 1
+_ = return result
+end
 end

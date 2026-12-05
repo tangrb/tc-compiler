@@ -847,7 +847,8 @@
           ],
           "test_ids": [
             "backend.report",
-            "adversarial.backend_efficiency"
+            "adversarial.backend_efficiency",
+            "adversarial.backend_efficiency_m4"
           ],
           "exemptions": [],
           "iterations": null
@@ -1539,7 +1540,8 @@
           ],
           "test_ids": [
             "backend.frame_abi",
-            "backend.execution"
+            "backend.execution",
+            "adversarial.backend_efficiency_m2"
           ],
           "exemptions": [],
           "iterations": null

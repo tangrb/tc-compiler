@@ -42,6 +42,41 @@ def canonical_report(value: dict) -> bytes:
     return (json.dumps(value, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
+def valid_commit(value: object) -> bool:
+    return (isinstance(value, str) and len(value) == 40 and
+            all(character in "0123456789abcdef" for character in value))
+
+
+def validate_provenance(value: object) -> None:
+    require(isinstance(value, dict), "missing stage provenance")
+    for field in ("baseline_report_sha256", "calibration_sha256",
+                  "product_source_sha256", "fixture_sha256", "tc_aot_sha256",
+                  "stage_script_sha256", "measurement_script_sha256"):
+        require(b0.valid_digest(value.get(field)), f"invalid provenance {field}")
+    require(valid_commit(value.get("head_commit")), "invalid provenance head commit")
+    require(value.get("qemu_args") ==
+            "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
+            "invalid provenance QEMU arguments")
+    environment = value.get("environment")
+    require(isinstance(environment, dict) and
+            environment.get("LC_ALL") == "C" and
+            environment.get("LANG") == "C" and
+            environment.get("TZ") == "UTC",
+            "invalid provenance environment")
+    tools = value.get("tools")
+    required_tools = {"clang", "llvm-ar", "ld.lld", "gdb",
+                      "qemu-system-aarch64", "qemu-system-arm",
+                      "qemu-system-riscv32"}
+    require(isinstance(tools, dict) and required_tools <= set(tools),
+            "incomplete provenance tool set")
+    for name in sorted(required_tools):
+        tool = tools[name]
+        require(isinstance(tool, dict) and
+                isinstance(tool.get("path"), str) and tool["path"] and
+                isinstance(tool.get("version"), str) and tool["version"],
+                f"invalid provenance tool {name}")
+
+
 def provenance(tc_aot: Path, tools: dict[str, str], baseline: Path,
                calibration: Path) -> dict:
     tracked = perf.git_output("ls-files", "src", "CMakeLists.txt").splitlines()
@@ -70,7 +105,13 @@ def validate_stage_report(report: dict, stage: str) -> None:
     require(isinstance(report, dict), "stage report must be an object")
     require(report.get("schema") == 1 and report.get("kind") == stage_kind(stage),
             "invalid stage report schema/kind")
-    require(isinstance(report.get("provenance"), dict), "missing stage provenance")
+    validate_provenance(report.get("provenance"))
+    baseline_startup = report.get("baseline_startup_dynamic_insns")
+    require(isinstance(baseline_startup, dict) and
+            set(baseline_startup) == set(perf.PROFILES) and
+            all(type(value) is int and value > 0
+                for value in baseline_startup.values()),
+            "invalid baseline startup counts")
     profiles = report.get("profiles")
     require(isinstance(profiles, dict) and set(profiles) == set(perf.PROFILES),
             "stage profiles do not match the four-profile matrix")
@@ -111,10 +152,25 @@ def validate_stage_report(report: dict, stage: str) -> None:
             require(isinstance(artifacts, dict) and set(artifacts) == set(b0.ARTIFACTS) and
                     all(b0.valid_digest(value) for value in artifacts.values()),
                     f"{profile}/{name}: invalid artifact digest set")
+            trace_digests = entry.get("trace_gz_sha256")
+            require(isinstance(trace_digests, list) and len(trace_digests) == 3 and
+                    all(b0.valid_digest(value) for value in trace_digests),
+                    f"{profile}/{name}: invalid trace digest set")
+            duplicate_records = entry.get("duplicate_trace_records")
+            require(isinstance(duplicate_records, list) and len(duplicate_records) == 3 and
+                    all(type(value) is int and value >= 0
+                        for value in duplicate_records),
+                    f"{profile}/{name}: invalid duplicate trace record counts")
             elf = entry.get("elf")
             baseline_elf = entry.get("baseline_elf")
             require(isinstance(elf, dict) and isinstance(baseline_elf, dict),
                     f"{profile}/{name}: missing ELF metrics")
+            expected_elf_class = 32 if profile in ("arm32-baremetal", "riscv32-baremetal") else 64
+            require(elf.get("elf_class") == expected_elf_class and
+                    baseline_elf.get("elf_class") == expected_elf_class,
+                    f"{profile}/{name}: ELF class differs from profile")
+            require(b0.valid_digest(baseline_elf.get("elf_sha256")),
+                    f"{profile}/{name}: invalid baseline ELF digest")
             for metric in ("text_bytes", "file_bytes"):
                 current_value = elf.get(metric)
                 baseline_value = baseline_elf.get(metric)

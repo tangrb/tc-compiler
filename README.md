@@ -204,13 +204,13 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 
 ### 验证状态
 
-- CTest 注册总数 138，其中 fast 68；收尾包含 2 项自动门禁与 51 项静态检查。
-- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 137 项。
+- CTest 注册总数 140，其中 fast 68；收尾包含 2 项自动门禁与 51 项静态检查。
+- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 139 项。
 - 0.0.46 baseline harness 873/873，覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G12 PASS**；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1`、双 arena、真实分配器对齐与 S11 运行时门禁。
-  当前注册 138 项 CTest，后端效率聚焦门禁通过；0.0.48 发布时 ASan/UBSan 120/120 通过；当前 10 个关键源码变异与 44 个 M1–M4 布局变异全部杀死。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 的 Gate、双平台构建与 Publish 全部成功。
-- **G13 PASS**：0.0.49 后端执行效率 M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成；完整 CTest 138/138、对抗 13/13、ASan/UBSan 137/137 与 closeout 51/51 通过。
+  当前注册 140 项 CTest，后端效率聚焦门禁通过；0.0.48 发布时 ASan/UBSan 120/120 通过；当前 16 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 的 Gate、双平台构建与 Publish 全部成功。
+- **G13 PASS**：0.0.49 后端执行效率 M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成；完整 CTest 140/140、对抗 15/15、ASan/UBSan 139/139 与 closeout 51/51 通过。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、

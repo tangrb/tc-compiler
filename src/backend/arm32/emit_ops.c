@@ -762,7 +762,7 @@ static void emit_call(TcArm32Emitter *emitter, const TcInstr *instr) {
             emit_narrow_sign_extend(emitter, loc->reg, params[i]);
         }
     }
-    emit_depth_enter(emitter, &instr->span);
+    /* A null function pointer takes priority over call-depth overflow. */
     if (indirect) {
         unsigned id = tc_arm32_label(emitter);
         tc_arm32_load_operand32(emitter, &instr->args[0].value,
@@ -771,10 +771,13 @@ static void emit_call(TcArm32Emitter *emitter, const TcInstr *instr) {
                                 "  bne .Lfp_ok_%u\n",
                        TC_ARM32_TMP1, id);
         tc_arm32_trap(emitter, &instr->span, TC_EK_NULL_FUNCTION_POINTER);
-        tc_arm32_write(emitter, ".Lfp_ok_%u:\n"
-                                "  orr r%u, r%u, #1\n"
+        tc_arm32_write(emitter, ".Lfp_ok_%u:\n", id);
+    }
+    emit_depth_enter(emitter, &instr->span);
+    if (indirect) {
+        tc_arm32_write(emitter, "  orr r%u, r%u, #1\n"
                                 "  blx r%u\n",
-                       id, TC_ARM32_TMP1, TC_ARM32_TMP1, TC_ARM32_TMP1);
+                       TC_ARM32_TMP1, TC_ARM32_TMP1, TC_ARM32_TMP1);
     } else {
         tc_arm32_write(emitter, "  bl tc_function_%u\n", (unsigned)func_id);
     }

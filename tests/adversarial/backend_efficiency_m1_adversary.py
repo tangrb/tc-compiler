@@ -45,6 +45,26 @@ def rejects(label: str, callback) -> None:
         check(False, f"{label}: mutation was accepted")
 
 
+def valid_provenance() -> dict:
+    tools = {name: {"path": f"/tools/{name}", "version": "test"}
+             for name in ("clang", "llvm-ar", "ld.lld", "gdb",
+                          "qemu-system-aarch64", "qemu-system-arm",
+                          "qemu-system-riscv32")}
+    return {
+        "baseline_report_sha256": "0" * 64,
+        "calibration_sha256": "0" * 64,
+        "product_source_sha256": "0" * 64,
+        "fixture_sha256": "0" * 64,
+        "tc_aot_sha256": "0" * 64,
+        "stage_script_sha256": "0" * 64,
+        "measurement_script_sha256": "0" * 64,
+        "head_commit": "0" * 40,
+        "qemu_args": "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
+        "environment": {"LC_ALL": "C", "LANG": "C", "TZ": "UTC"},
+        "tools": tools,
+    }
+
+
 def valid_b1() -> dict:
     profiles = {}
     for profile in stage.perf.PROFILES:
@@ -57,15 +77,17 @@ def valid_b1() -> dict:
                 "dynamic_insns": count,
                 "repeats": [count, count, count],
                 "baseline_elf": {"text_bytes": 10_000, "file_bytes": 20_000,
+                                 "elf_class": 32 if profile in ("arm32-baremetal", "riscv32-baremetal") else 64,
                                  "elf_sha256": "0" * 64},
                 "elf": {"text_bytes": 10_000, "file_bytes": 20_000,
+                        "elf_class": 32 if profile in ("arm32-baremetal", "riscv32-baremetal") else 64,
                         "elf_sha256": "0" * 64},
                 "artifacts": {kind: "0" * 64 for kind in stage.b0.ARTIFACTS},
                 "trace_gz_sha256": ["0" * 64] * 3,
                 "duplicate_trace_records": [0, 0, 0],
             }
         profiles[profile] = workloads
-    return {"schema": 1, "kind": "M1-B1", "provenance": {},
+    return {"schema": 1, "kind": "M1-B1", "provenance": valid_provenance(),
             "baseline_startup_dynamic_insns": {p: 1_000 for p in stage.perf.PROFILES},
             "profiles": profiles}
 

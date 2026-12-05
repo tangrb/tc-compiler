@@ -922,20 +922,21 @@ static void emit_call(TcRiscv32Emitter *emitter, const TcInstr *instr) {
             }
         }
     }
-    if (indirect) {
-        tc_riscv32_load_operand32(emitter, &instr->args[0].value,
-                                  TC_RISCV32_TMP1);
-    }
-    emit_depth_enter(emitter, &instr->span);
+    /* A null function pointer takes priority over call-depth overflow. */
     if (indirect) {
         unsigned id = tc_riscv32_label(emitter);
+        tc_riscv32_load_operand32(emitter, &instr->args[0].value,
+                                  TC_RISCV32_TMP1);
         tc_riscv32_write(emitter, "  bne %s, zero, .Lfp_ok_%u\n",
                          tc_riscv32_reg_name(TC_RISCV32_TMP1), id);
         tc_riscv32_trap(emitter, &instr->span,
                         TC_EK_NULL_FUNCTION_POINTER);
-        tc_riscv32_write(emitter, ".Lfp_ok_%u:\n"
-                                  "  jalr ra, 0(%s)\n",
-                         id, tc_riscv32_reg_name(TC_RISCV32_TMP1));
+        tc_riscv32_write(emitter, ".Lfp_ok_%u:\n", id);
+    }
+    emit_depth_enter(emitter, &instr->span);
+    if (indirect) {
+        tc_riscv32_write(emitter, "  jalr ra, 0(%s)\n",
+                         tc_riscv32_reg_name(TC_RISCV32_TMP1));
     } else {
         tc_riscv32_write(emitter, "  call tc_function_%u\n",
                          (unsigned)func_id);

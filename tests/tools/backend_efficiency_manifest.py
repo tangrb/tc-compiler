@@ -62,6 +62,7 @@ TEST_IDS = {
     "backend.opt_facts", "backend.frame_analysis", "backend.asm_shape",
     "backend.execution", "backend.float_fuzz", "backend.frame_abi",
     "backend.perf", "backend.report", "adversarial.backend_efficiency",
+    "adversarial.backend_efficiency_m2", "adversarial.backend_efficiency_m4",
     "conformance.s11_artifact", "determinism.s11", "toolchain.runtime_layout",
     "toolchain.backend_efficiency_m0a",
 }

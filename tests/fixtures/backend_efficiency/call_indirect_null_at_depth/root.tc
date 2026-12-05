@@ -1,7 +1,4 @@
 #program
 import lib
-var fp: fnptr<int32, int32> = copy fnptr<int32, int32>, nullptr
-unsafe then
-var r: int32 = call_indirect fp, 1
+var r: int32 = call lib.down, 31
 _ = writeln int32, r
-end

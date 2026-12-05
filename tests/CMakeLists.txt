@@ -185,6 +185,25 @@ add_test(NAME adversarial.backend_efficiency_m1
 add_test(NAME adversarial.backend_efficiency_m3
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/backend_efficiency_m3_adversary.py)
+add_test(NAME adversarial.backend_efficiency_m2
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/backend_efficiency_m2_adversary.py
+                 --check
+                 --tc-aot $<TARGET_FILE:tc-aot>
+                 --qemu-aarch64 ${TC_QEMU_SYSTEM_AARCH64}
+                 --qemu-arm ${TC_QEMU_SYSTEM_ARM}
+                 --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
+                 --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-m2-adversary)
+set_tests_properties(adversarial.backend_efficiency_m2 PROPERTIES
+                     TIMEOUT 600 RUN_SERIAL TRUE)
+add_test(NAME adversarial.backend_efficiency_m4
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/backend_efficiency_m4_adversary.py
+                 --check
+                 --tc-aot $<TARGET_FILE:tc-aot>
+                 --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-m4-adversary)
+set_tests_properties(adversarial.backend_efficiency_m4 PROPERTIES
+                     TIMEOUT 300 RUN_SERIAL TRUE)
 add_test(NAME adversarial.mutation
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/mutation_test.py
@@ -956,7 +975,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m3)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4)$")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^backend\\.(opt_facts|frame_analysis|report)$")
         list(APPEND tc_labels unit)
@@ -984,6 +1003,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
        tc_test_name STREQUAL "adversarial.runtime_layout" OR
+       tc_test_name MATCHES "^adversarial\\.backend_efficiency_m(2|4)$" OR
        tc_test_name MATCHES "^release\\.(layout|t6_repro|s10_audit)$")
         set(tc_is_aot TRUE)
         list(APPEND tc_labels aot)
@@ -999,6 +1019,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "determinism.s11" OR
        tc_test_name STREQUAL "adversarial.runtime_layout" OR
+       tc_test_name MATCHES "^adversarial\\.backend_efficiency_m(2|4)$" OR
        tc_test_name STREQUAL "harness.selftest_stress" OR
        tc_test_name STREQUAL "toolchain.arena_prototype" OR
        tc_test_name MATCHES "^gdb_(journal|rsp)\\.unit$" OR

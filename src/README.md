@@ -99,8 +99,8 @@ records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 138
-registered CTests (68 fast); closeout runs 2 automation gates and 51 static checks; G0–G12 PASS. Compiler and
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 140
+registered CTests (68 fast); closeout runs 2 automation gates and 51 static checks; G0–G13 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.

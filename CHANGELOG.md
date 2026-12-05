@@ -22,13 +22,13 @@
 ### M1–M4
 
 - M1 接入四 profile 字段直接访问、1–16 字节小结构体 `copy` 内联、静态基址/offset 复用与 checked 回退；`memmove` 保持 helper。
-- M2 接入保守帧分析、`TcRtFrameTable` 内联 registry、容量溢出回退、machine-leaf/saved-mask 报告与 AArch64 strict int32 快速路径。
+- M2 接入保守帧分析、`TcRtFrameTable` 内联 registry、容量溢出回退、machine-leaf/saved-mask 报告、AArch64 strict int32 快速路径与深度 `D` 的 `call_indirect` null 优先级。
 - M3 接入 AArch64 F32/F64、ARM32 F32、RISC-V32 F/D 原生算术/比较与 FP 状态保存恢复；NaN、异常、strict trap、`mod` 和未证明场景回退 helper，ARM32 F64 保持软件实现。
 - M4 接入 `tc-aot --opt-report[=<path>]`，复用输出身份检查与原子发布；Bf 四 profile 动态指令和 ELF 体积门槛全部通过。
 
 ### 测试与发布
 
-- 当前注册 138 项 CTest（68 fast），完整 CTest 138/138、对抗 13/13、ASan/UBSan 137/137 与 closeout 51/51 通过；CI 预设排除资源密集的 long-branch 用例后运行 137 项。
+- 当前注册 140 项 CTest（68 fast），完整 CTest 140/140、对抗 15/15、ASan/UBSan 139/139 与 closeout 51/51 通过；CI 预设排除资源密集的 long-branch 用例后运行 139 项。
 
 ### 状态
 

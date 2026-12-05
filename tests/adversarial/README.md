@@ -16,9 +16,10 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/adversarial/semantics_oracle.py .tmp/build/src/driver/tc-vm
 ```
 
-The first eleven entries are `fast`; `adversarial.mutation` and
-`adversarial.runtime_layout` are `slow` and build private repository copies under
-`.tmp/`.
+Eleven entries are `fast`; `adversarial.backend_efficiency_m2`,
+`adversarial.backend_efficiency_m4`, `adversarial.mutation` and
+`adversarial.runtime_layout` are `slow`. The mutation and layout entries build
+private repository copies under `.tmp/`.
 
 ## Mandatory development flow
 
@@ -50,9 +51,11 @@ review gates.
 | `adversarial.backend_efficiency_m0a` | `backend_efficiency_m0a_adversary.py` | M0a manifest identity/path traversal, Trace/ELF parsing and report-contract failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m0b` | `backend_efficiency_m0b_adversary.py` | M0b fixture assertion vocabulary and B0 report/profile/artifact/count failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m1` | `backend_efficiency_m1_adversary.py` | M1 assembly shape, fixture assertions and B1 repeat/threshold/size failure closure | `toolchain`, `fast` |
+| `adversarial.backend_efficiency_m2` | `backend_efficiency_m2_adversary.py` | B2 provenance/trace failure closure and four-profile depth-`D` null/non-null/direct trap priority | `toolchain`, `aot`, `slow` |
 | `adversarial.backend_efficiency_m3` | `backend_efficiency_m3_adversary.py` | M3 native FP shape, ARM32 F64 software fallback, FP-state restore and B3 repeat/threshold/size failure closure | `toolchain`, `fast` |
+| `adversarial.backend_efficiency_m4` | `backend_efficiency_m4_adversary.py` | Bf evidence, report schema/CLI/publication failure closure, debug artifact invariance and O0/O2 determinism | `toolchain`, `aot`, `slow` |
 | `adversarial.harness_timeout` | `harness_timeout_adversary.py` | Deadline clamping, bounded cleanup, cleanup-result precedence, snapshot failure, PID reuse and cached libproc binding | `toolchain`, `fast` |
-| `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input and M0 tools | `toolchain`, `slow` |
+| `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input, frame/call priority, report contracts and stage evidence | `toolchain`, `slow` |
 | `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 44 negative mutants | `toolchain`, `aot`, `slow` |
 
 ## Coverage snapshot
@@ -68,11 +71,13 @@ The current suite covers:
 - 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
 - 6 M0b fixture-assertion/B0-report fail-closed checks;
 - 8 M1 assembly/fixture/B1-report fail-closed checks;
+- 72 M2 B2-evidence and four-profile depth-`D` null/non-null/direct trap-priority checks;
 - 9 M3 floating-point/B3-report fail-closed checks;
+- 46 M4 Bf-evidence/report-contract/CLI-publication/determinism checks;
 - 118 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 11 harness deadline/cleanup/process-identity fail-closed checks, plus 2 macOS
   libproc cache checks;
-- 10 critical source mutants and 44 M1–M4 layout mutants, all of which must be killed;
+- 16 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for
