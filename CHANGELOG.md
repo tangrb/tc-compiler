@@ -25,10 +25,11 @@
 - M2 接入保守帧分析、`TcRtFrameTable` 内联 registry、容量溢出回退、machine-leaf/saved-mask 报告、AArch64 strict int32 快速路径与深度 `D` 的 `call_indirect` null 优先级。
 - M3 接入 AArch64 F32/F64、ARM32 F32、RISC-V32 F/D 原生算术/比较与 FP 状态保存恢复；NaN、异常、strict trap、`mod` 和未证明场景回退 helper，ARM32 F64 保持软件实现。
 - M4 接入 `tc-aot --opt-report[=<path>]`，复用输出身份检查与原子发布；Bf 四 profile 动态指令和 ELF 体积门槛全部通过。
+- 审查修复 AArch64 内联帧表步长与 ARM32 F32 NaN 比较 helper ABI；三后端标量宽度统一消费 `opt_facts`，报告验证器补齐版本、符号和顶层源名校验。
 
 ### 测试与发布
 
-- 当前注册 140 项 CTest（68 fast），完整 CTest 140/140、对抗 15/15、ASan/UBSan 139/139 与 closeout 51/51 通过；CI 预设排除资源密集的 long-branch 用例后运行 139 项。
+- 当前注册 140 项 CTest（68 fast），完整 CTest 140/140、对抗 15/15、ASan/UBSan 139/139 与 closeout 51/51 通过；19 个关键源码/证据变异与 44 个布局变异全部杀死。CI 预设排除资源密集的 long-branch 用例后运行 139 项。
 
 ### 状态
 

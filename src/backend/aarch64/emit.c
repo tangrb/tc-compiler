@@ -17,6 +17,7 @@
 
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
+#include "backend/common/opt_facts.h"
 #include "backend/common/rt_abi.h"
 #include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
@@ -99,10 +100,12 @@ unsigned tc_a64_label(TcA64Emitter *emitter) {
 /* ------------------------------------------------------------------------- */
 
 unsigned tc_a64_type_width(const TcType *type) {
+    TcBeOptFacts facts;
     if (type == NULL) {
         return 0;
     }
-    return tc_type_bits(type, 64u);
+    tc_be_opt_facts_scalar(type, 64u, &facts);
+    return facts.width * 8u;
 }
 
 uint64_t tc_a64_type_size(const TcIR *ir, const TcType *type, int *ok) {
@@ -1314,19 +1317,19 @@ static void emit_frame_enter(TcA64Emitter *emitter, size_t unit_index) {
                  "  adrp x6, %s\n"
                  "  add x6, x6, :lo12:%s\n"
                  "  ldr x7, [x6]\n"
-                 "  mov x10, x7\n"
-                 "  cmp x10, #%llu\n"
+                 "  cmp x7, #%llu\n"
                  "  b.hs .Lframe_enter_fallback_%zu\n"
+                 "  add x9, x6, #%u\n"
+                 "  mov x11, #%u\n"
+                 "  madd x9, x7, x11, x9\n"
                  "  add x7, x7, #1\n"
                  "  str x7, [x6]\n"
-                 "  add x9, x6, #%u\n"
-                 "  add x9, x9, x10, lsl #6\n"
                  "  stp x0, x1, [x9, #0]\n"
                  "  stp x2, x3, [x9, #16]\n"
                  "  stp x4, x5, [x9, #32]\n",
                  TC_RT_SYM_FRAME_TABLE, TC_RT_SYM_FRAME_TABLE,
                  (unsigned long long)(emitter->profile->depth_D + 1u), unit_index,
-                 TC_RT_FRAME_TABLE_FRAMES_OFFSET);
+                 TC_RT_FRAME_TABLE_FRAMES_OFFSET, TC_RT_FRAME_BYTES);
     if (emitter->profile->checked_build) {
         tc_a64_write(emitter,
                      "  cbz x4, .Lframe_shadow_done_%zu\n"

@@ -71,13 +71,13 @@ The current suite covers:
 - 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
 - 6 M0b fixture-assertion/B0-report fail-closed checks;
 - 8 M1 assembly/fixture/B1-report fail-closed checks;
-- 72 M2 B2-evidence and four-profile depth-`D` null/non-null/direct trap-priority checks;
+- 82 M2 B2-evidence, four-profile depth-`D` trap-priority and nested checked-frame checks;
 - 9 M3 floating-point/B3-report fail-closed checks;
-- 46 M4 Bf-evidence/report-contract/CLI-publication/determinism checks;
+- 49 M4 Bf-evidence/report-contract/CLI-publication/determinism checks;
 - 118 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 11 harness deadline/cleanup/process-identity fail-closed checks, plus 2 macOS
   libproc cache checks;
-- 16 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
+- 19 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for

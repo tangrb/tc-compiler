@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and run the independent RISC-V32 FP-state M0a probe."""
+"""Build and run the independent RISC-V32 FP-state observer selftest."""
 
 from __future__ import annotations
 

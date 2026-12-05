@@ -266,8 +266,7 @@ static void emit_float_compare(TcArm32Emitter *emitter,
         tc_arm32_write(emitter, "%s:\n", fallback);
         tc_arm32_arg_immediate(emitter, 0u, (uint32_t)instr->op);
         tc_arm32_arg_immediate(emitter, 1u, (uint32_t)instr->type->tag);
-        tc_arm32_write(emitter, "  str r3, [sp, #0]\n  str r4, [sp, #4]\n"
-                                "  str r5, [sp, #8]\n");
+        tc_arm32_write(emitter, "  str r4, [sp, #0]\n  str r5, [sp, #4]\n");
         tc_arm32_emit_call0(emitter, "tc_arm32_float32_compare");
         tc_arm32_write(emitter, "  movs r12, #0\n  vmsr fpscr, r12\n"
                                 ".Lfloat_cmp_after_%u:\n", id);

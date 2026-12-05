@@ -25,10 +25,11 @@
 - M2 adds conservative frame analysis, inline `TcRtFrameTable` registry updates, capacity-overflow fallback, machine-leaf/saved-mask reporting, the AArch64 strict-int32 fast path and depth-`D` `call_indirect` null priority.
 - M3 adds native AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D arithmetic/comparison with FP-state preservation; NaN, exceptions, strict traps, `mod` and unproven cases fall back to helpers, while ARM32 F64 remains software-implemented.
 - M4 adds `tc-aot --opt-report[=<path>]` with output-identity checks and atomic publication; all four-profile Bf dynamic-instruction and ELF-size gates pass.
+- Review fixes cover the AArch64 inline frame-table stride and ARM32 F32 NaN-comparison helper ABI; all three backends now consume shared scalar facts, and report validation checks contract version, symbol shape and top-level source identity.
 
 ### Testing and release
 
-- The suite registers 140 CTests (68 fast); full CTest 140/140, adversarial 15/15, ASan/UBSan 139/139 and closeout 51/51 pass. The CI preset runs 139 after excluding the resource-heavy long-branch case.
+- The suite registers 140 CTests (68 fast); full CTest 140/140, adversarial 15/15, ASan/UBSan 139/139 and closeout 51/51 pass. All 19 critical source/evidence mutants and 44 layout mutants are killed. The CI preset runs 139 after excluding the resource-heavy long-branch case.
 
 ### Status
 

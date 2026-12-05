@@ -14,8 +14,8 @@
 | 范围 | 结果 | 入口 |
 | --- | --- | --- |
 | fixture/追溯 | 26 case、35 子用例、15 契约；9 个负向用例 | `toolchain.backend_efficiency_manifest` |
-| 报告/能力矩阵 | 23 reason code、7 行矩阵；11 个负向用例 | `toolchain.backend_efficiency_report` |
-| RISC-V32 FP 状态 | `mstatus.FS` Initial/Dirty、`fcsr` 0x25/0x7f 保存恢复通过 | `toolchain.backend_efficiency_fp` |
+| 报告/能力矩阵 | 23 reason code、7 行矩阵；14 个负向用例 | `toolchain.backend_efficiency_report` |
+| RISC-V32 FP 状态 observer | `mstatus.FS` Initial/Dirty、`fcsr` 0x25/0x7f 观察者自测通过 | `toolchain.backend_efficiency_fp` |
 | 四 profile 校准 | 9 workload 均达联合目标；最坏 startup：AArch64 baremetal 0.8140%、AArch64 Linux user 1.0000%、ARM32 0.7857%、RISC-V32 1.0000% | `toolchain.backend_efficiency_perf`、`calibration.json` |
 | 重复/跨根 | 四 profile 各 3 次计数一致，跨根 ELF/计数一致 | `toolchain.backend_efficiency_perf` |
 | ARM32 基线修复 | 600 次循环调用与 int64 返回通过；平台/ABI/确定性通过 | `conformance.s9_arm32`、`conformance.s9_arm32_interop`、`determinism.s9` |

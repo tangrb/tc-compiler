@@ -12,10 +12,10 @@
 | 范围 | 结果 | 入口 |
 | --- | --- | --- |
 | 浮点执行与 fuzz | 四 profile 正常/特殊位模式、strict trap、NaN/cast、固定种子差分 | `backend.float_fuzz` |
-| 汇编与状态 | 原生指令、helper 回退、FP 状态保存恢复、ARM32 F64 软件路径 | `backend.float_fuzz`、`toolchain.backend_efficiency_fp` |
+| 汇编与状态 | 生成汇编包含 FP 状态保存恢复、原生指令与 helper 回退；独立 observer 自测验证 RISC-V32 状态读写 | `backend.float_fuzz`、`toolchain.backend_efficiency_fp` |
 | B3 | 四 profile 适用 workload 三次重复与跨根产物一致 | `backend.perf`、`.tmp/build/backend-efficiency-b3.json` |
 | 平台回归 | S8 差分/checked、S9 ARM32/interop、S10 RISC-V/checked | 对应 CTest |
-| 对抗 | 全套 13 项通过 | `adversarial.*` |
+| 对抗 | 全套 15 项通过 | `adversarial.*` |
 
 ## B3 动态指令
 

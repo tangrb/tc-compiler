@@ -73,6 +73,7 @@ def validate_report(report: object) -> None:
     for field in ("toolchain_version", "language_version", "profile", "optimization_level"):
         require(isinstance(report[field], str) and report[field], f"{field} must be a nonempty string")
     require(uint64(report["contract_version"]), "contract_version must be uint64")
+    require(report["contract_version"] == 1, "unsupported contract version")
     require(report["profile"] in PROFILES, "unknown profile")
     require(report["optimization_level"] in {"O0", "O2"}, "unknown optimization level")
     require(type(report["checked"]) is bool and type(report["debug"]) is bool,
@@ -85,6 +86,11 @@ def validate_report(report: object) -> None:
         for field in ("symbol", "source_name", "frame_registry", "saved_mask"):
             require(isinstance(function[field], str) and function[field],
                     f"function {field} must be a nonempty string")
+        require(re.fullmatch(r"tc_main|tc_function_[0-9]+", function["symbol"])
+                is not None, "invalid function symbol")
+        if function["symbol"] == "tc_main":
+            require(function["source_name"] == "<program>",
+                    "top-level source name must be <program>")
         require(function["symbol"] not in symbols, "duplicate function symbol")
         symbols.add(function["symbol"])
         require(function["frame_registry"] in {"omitted", "inline", "helper"},
@@ -155,6 +161,13 @@ def expect_invalid(base: dict, label: str) -> None:
         report["extra"] = True
     elif label == "wrong-type":
         report["contract_version"] = True
+    elif label == "contract-version":
+        report["contract_version"] = 2
+    elif label == "invalid-symbol":
+        function["symbol"] = "../../evil"
+    elif label == "top-level-source":
+        next(item for item in report["functions"]
+             if item["symbol"] == "tc_main")["source_name"] = "not-program"
     elif label == "duplicate-symbol":
         report["functions"].append(copy.deepcopy(function))
     elif label == "wrong-order":
@@ -187,7 +200,8 @@ def expect_invalid(base: dict, label: str) -> None:
 def selftest() -> dict:
     base = json.loads(FIXTURE_REPORT.read_text(encoding="utf-8"))
     validate_report(base)
-    labels = ("missing-field", "unknown-field", "wrong-type", "duplicate-symbol",
+    labels = ("missing-field", "unknown-field", "wrong-type", "contract-version",
+              "invalid-symbol", "top-level-source", "duplicate-symbol",
               "wrong-order", "invalid-enum", "saved-mask", "reasons-order",
               "unknown-reason", "negative-count", "arm32-f64")
     for label in labels:

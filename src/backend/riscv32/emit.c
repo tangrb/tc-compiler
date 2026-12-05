@@ -16,9 +16,9 @@
 
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
+#include "backend/common/opt_facts.h"
 #include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
-#include "ir/type_width.h"
 #include "runtime/trap.h"
 
 #define TC_RISCV32_ARG_REGS 8u
@@ -126,10 +126,12 @@ unsigned tc_riscv32_label(TcRiscv32Emitter *emitter) {
 /* ------------------------------------------------------------------------- */
 
 unsigned tc_riscv32_type_width(const TcType *type) {
+    TcBeOptFacts facts;
     if (type == NULL) {
         return 0;
     }
-    return tc_type_bits(type, 32u);
+    tc_be_opt_facts_scalar(type, 32u, &facts);
+    return facts.width * 8u;
 }
 
 uint64_t tc_riscv32_type_size(const TcIR *ir, const TcType *type, int *ok) {

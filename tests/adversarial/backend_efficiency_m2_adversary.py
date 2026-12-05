@@ -206,6 +206,52 @@ def run_probe(tc_aot: Path, qemu: str, profile: str, work: Path,
               f"{profile}/{kind}: expected {expected}, got {match.group(2)}")
 
 
+def run_nested_frame_probe(tc_aot: Path, qemu: str, profile: str,
+                           work: Path) -> None:
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "lib.tc").write_text(
+        "#lib\n"
+        "public func inner() int32 then\n"
+        "var x: int32 = copy int32, 7\n"
+        "var p: ptr<int32> = addr int32, x\n"
+        "unsafe then\n"
+        "var y: int32 = load int32, p\n"
+        "_ = return y\n"
+        "end\n"
+        "end\n"
+        "public func caller() int32 then\n"
+        "var z: int32 = copy int32, 1\n"
+        "var r: int32 = call Self.inner\n"
+        "var q: int32 = add int32, r, z\n"
+        "_ = return q\n"
+        "end\n",
+        encoding="utf-8")
+    source = work / "root.tc"
+    source.write_text(
+        "#program\nimport lib\nvar r: int32 = call lib.caller\n"
+        "_ = writeln int32, r\n",
+        encoding="utf-8")
+    image = m1.build(tc_aot, profile, source, "elf", work, checked=True)
+    check(image.is_file(), f"{profile}/nested-frame: ELF was not produced")
+    if not image.is_file():
+        return
+    command, input_bytes, record = perf.qemu_command(qemu, image, profile, work)
+    result = m1.run(command, work, input_bytes=input_bytes)
+    text = (record.read_text(encoding="utf-8", errors="replace")
+            if record is not None else
+            result.stderr.decode("utf-8", "replace"))
+    match = re.search(r"TC-EXIT (\d+) (\S+)", text)
+    check(result.stdout == b"8\n",
+          f"{profile}/nested-frame: unexpected stdout {result.stdout!r}")
+    check(match is not None,
+          f"{profile}/nested-frame: missing exit record: {text[:300]!r}")
+    if match is not None:
+        check(int(match.group(1)) == 0,
+              f"{profile}/nested-frame: expected exit 0, got {match.group(1)}")
+        check(match.group(2) == "none",
+              f"{profile}/nested-frame: unexpected trap {match.group(2)}")
+
+
 def execution_checks(args: argparse.Namespace) -> None:
     qemu_for = {
         "aarch64-linux-user": args.qemu_aarch64,
@@ -218,6 +264,9 @@ def execution_checks(args: argparse.Namespace) -> None:
         for kind in ("null-indirect", "indirect", "direct"):
             run_probe(args.tc_aot, qemu_for[profile], profile,
                       root / kind, DEPTHS[profile], kind)
+    for profile in ("aarch64-linux-user", "aarch64-baremetal"):
+        run_nested_frame_probe(args.tc_aot, qemu_for[profile], profile,
+                               args.work_dir / profile / "nested-frame")
 
 
 def main() -> int:

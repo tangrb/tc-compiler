@@ -33,7 +33,7 @@ snapshots stay in git history rather than branch documentation.
   preset runs 139 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
 - The 0.0.49 full CTest 140/140, adversarial 15/15, ASan/UBSan 139/139 and closeout 51/51 pass;
-  all 16 critical source/evidence and 44 M1–M4 layout mutants are killed.
+  all 19 critical source/evidence and 44 M1–M4 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are

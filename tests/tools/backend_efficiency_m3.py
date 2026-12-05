@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import struct
 import sys
 from pathlib import Path
 
@@ -144,6 +145,56 @@ def execute_fuzz(tc_aot: Path, profile: str, fuzz, seed: int, work: Path) -> Non
         check(not diff, f"{profile}/seed {seed}/{label}: {diff}")
 
 
+def execute_source(tc_aot: Path, profile: str, source: str, expected: str,
+                   work: Path) -> None:
+    case = engine.case("TC-BE-FP-NAN-MATRIX", "F32 NaN comparison matrix",
+                       files={"root.tc": source}, out=expected)
+    if profile == "aarch64-linux-user":
+        errors = engine.run_case(case)
+        check(not errors, f"{profile}/NaN matrix: {'; '.join(errors)}")
+        return
+    vm, aot, build = arm32_engine.run_case(case, profile, work)
+    check(build.exit == 0,
+          f"{profile}/NaN matrix: AOT build failed: {build.stderr[:300]}")
+    if aot is None:
+        return
+    wanted = engine.Observation(stdout=expected.encode(), trap=None, exit=0)
+    for label, observed in (("VM", vm), ("AOT", aot)):
+        diff = arm32_engine.observation_diff(wanted, observed)
+        check(not diff, f"{profile}/NaN matrix/{label}: {diff}")
+
+
+def nan_compare_matrix() -> tuple[str, str]:
+    patterns = (
+        0x00000000, 0x80000000, 0x3F800000, 0xBF800000,
+        0x7F800000, 0xFF800000, 0x7FC00000, 0x7FA00000,
+        0x00000001, 0x007FFFFF, 0x7F7FFFFF, 0xFF7FFFFF,
+    )
+    operations = (("eq", lambda a, b: a == b),
+                  ("ne", lambda a, b: a != b),
+                  ("lt", lambda a, b: a < b),
+                  ("le", lambda a, b: a <= b),
+                  ("gt", lambda a, b: a > b),
+                  ("ge", lambda a, b: a >= b))
+    lines = ["#program"]
+    values = []
+    for index, bits in enumerate(patterns):
+        lines.append(f"var p{index}: float32 = bitcast float32, 0x{bits:08x}u")
+        values.append(struct.unpack(">f", struct.pack(">I", bits))[0])
+    expected: list[str] = []
+    result_index = 0
+    for left in range(len(patterns)):
+        for right in range(len(patterns)):
+            for opcode, compare in operations:
+                lines.append(f"var r{result_index}: bool = {opcode} float32, "
+                             f"p{left}, p{right}")
+                lines.append(f"_ = writeln bool, r{result_index}")
+                expected.append("true" if compare(values[left], values[right])
+                                else "false")
+                result_index += 1
+    return "\n".join(lines) + "\n", "\n".join(expected) + "\n"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", required=True)
@@ -154,6 +205,7 @@ def main() -> int:
     if args.seeds < 1:
         parser.error("--seeds must be positive")
     fuzz = load_fuzz()
+    matrix_source, matrix_expected = nan_compare_matrix()
     try:
         for profile in perf.PROFILES:
             root = args.work_dir / profile
@@ -172,6 +224,8 @@ def main() -> int:
             for case_id, directory in fixtures:
                 execute_fixture(args.tc_aot, profile, case_id, directory,
                                 root / f"fixture-{directory}")
+            execute_source(args.tc_aot, profile, matrix_source, matrix_expected,
+                           root / "nan-compare-matrix")
             for seed in range(args.seeds):
                 execute_fuzz(args.tc_aot, profile, fuzz, seed,
                              root / f"fuzz-{seed}")
