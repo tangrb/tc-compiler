@@ -1,0 +1,7 @@
+{
+  "cases": [
+    "baseline-hash-mismatch",
+    "trace-line-drop",
+    "elf-text-bytes-mismatch"
+  ]
+}

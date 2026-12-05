@@ -1,0 +1,12 @@
+#program
+var n: float64 = copy float64, nan
+var i: float64 = copy float64, inf
+var z: float64 = copy float64, -0.0
+var ok1: bool = ne float64, n, n
+var ok2: bool = eq float64, i, inf
+var ok3: bool = eq float64, z, 0.0
+var ok12: bool = and bool, ok1, ok2
+var ok: bool = and bool, ok12, ok3
+_ = br_if ok, done
+_ = trap
+label done:

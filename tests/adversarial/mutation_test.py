@@ -110,6 +110,14 @@ MUTANTS = [
         "target": None,
         "test": [sys.executable, "tests/adversarial/runtime_size_adversary.py"],
     },
+    {
+        "name": "arm32-frame-leave",
+        "file": "src/backend/arm32/emit.c",
+        "old": "    tc_arm32_emit_call0(emitter, TC_RT_SYM_FRAME_LEAVE);",
+        "new": "    (void)emitter;",
+        "target": "tc-aot",
+        "test": [sys.executable, "tests/conformance/platform/s9_arm32_cases.py", "--check"],
+    },
 ]
 
 

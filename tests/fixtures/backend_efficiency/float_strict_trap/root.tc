@@ -1,0 +1,5 @@
+#program
+var a: float32 = copy float32, 1.0f
+var z: float32 = copy float32, 0.0f
+var r: float32 = div float32, a, z
+_ = writeln float32, r

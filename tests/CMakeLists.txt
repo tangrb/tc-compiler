@@ -165,6 +165,9 @@ add_test(NAME adversarial.release_workflow
 add_test(NAME adversarial.runtime_size
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/runtime_size_adversary.py)
+add_test(NAME adversarial.backend_efficiency_m0a
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/backend_efficiency_m0a_adversary.py)
 add_test(NAME adversarial.mutation
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/mutation_test.py
@@ -208,6 +211,14 @@ add_test(NAME toolchain.runtime_size_fixtures
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/runtime_size_baseline.py
                  --check-fixtures
                  --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size)
+add_test(NAME toolchain.backend_efficiency_manifest
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_manifest.py
+                 --selftest)
+add_test(NAME toolchain.backend_efficiency_report
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_report.py
+                 --selftest)
 add_test(NAME toolchain.arena_prototype
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/arena_capacity_check.py
@@ -430,6 +441,33 @@ if(TC_ENABLE_AOT_TESTS)
                      --iterations 10 100 --repeat 2
                      --qemu ${TC_QEMU_SYSTEM_AARCH64})
     set_tests_properties(toolchain.performance_baseline PROPERTIES TIMEOUT 180)
+    add_test(NAME toolchain.backend_efficiency_fp
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_fp_probe.py
+                     --check
+                     --clang ${TC_TARGET_CLANG}
+                     --lld ${TC_LLD}
+                     --qemu ${TC_QEMU_SYSTEM_RISCV32}
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-fp
+                     --output ${CMAKE_BINARY_DIR}/backend-efficiency-fp.json)
+    set_tests_properties(toolchain.backend_efficiency_fp PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+    add_test(NAME toolchain.backend_efficiency_perf
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_perf.py
+                     --check
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --clang ${TC_TARGET_CLANG}
+                     --llvm-ar ${TC_LLVM_ARCHIVER}
+                     --lld ${TC_LLD}
+                     --gdb "${TC_GDB}"
+                     --qemu-aarch64 ${TC_QEMU_SYSTEM_AARCH64}
+                     --qemu-arm ${TC_QEMU_SYSTEM_ARM}
+                     --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
+                     --calibration ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/backend_efficiency/perf_workloads/calibration.json
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-perf
+                     --output ${CMAKE_BINARY_DIR}/backend-efficiency-perf.json
+                     --timeout 180)
+    set_tests_properties(toolchain.backend_efficiency_perf PROPERTIES TIMEOUT 1800 RUN_SERIAL TRUE)
     add_test(NAME toolchain.size_baseline
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/performance_baseline.py
@@ -838,7 +876,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|backend_efficiency_m0a)$")
         list(APPEND tc_labels toolchain)
     else()
         list(APPEND tc_labels unit)
@@ -855,6 +893,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^determinism\\.s(7|8|9|10|11)$" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "toolchain.performance_baseline" OR
+       tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|perf)$" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
        tc_test_name STREQUAL "adversarial.runtime_layout" OR
@@ -867,6 +906,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
     if(tc_test_name STREQUAL "adversarial.mutation" OR
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
+       tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|perf)$" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "determinism.s11" OR

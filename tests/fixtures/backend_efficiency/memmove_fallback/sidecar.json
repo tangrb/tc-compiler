@@ -1,0 +1,5 @@
+{
+  "case_id": "TC-BE-0004",
+  "directory": "memmove_fallback",
+  "description": "TC-BE-0004 memmove_fallback M0a fixture draft"
+}

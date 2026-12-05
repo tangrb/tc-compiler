@@ -1,0 +1,9 @@
+#program
+var flag: bool = lt int32, 0, 1
+_ = br_if flag, Ldecl
+var x: int32 = copy int32, 0
+label Ldecl:
+var p: ptr<int32> = addr int32, x
+unsafe then
+_ = load int32, p
+end

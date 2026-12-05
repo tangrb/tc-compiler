@@ -1,0 +1,7 @@
+#program
+import lib
+var r: int32 = call lib.leaf, 41
+var ok: bool = eq int32, r, 42
+_ = br_if ok, done
+_ = trap
+label done:

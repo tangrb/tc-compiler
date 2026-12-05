@@ -1,0 +1,7 @@
+#lib
+public func touch(x: int32) void then
+var p: ptr<int32> = addr int32, x
+unsafe then
+_ = store int32, p, 9
+end
+end

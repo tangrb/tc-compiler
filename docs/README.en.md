@@ -26,6 +26,7 @@ Chinese: [README.md](README.md).
 | [M3 runtime-buffer record](gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` frames, dual arenas, bounded input/decimal buffers and M3 adversarial evidence |
 | [M4 integration record](gates/TC-M4集成对抗记录-0.0.48.md) | Four-profile regression, S11 artifact/determinism, allocator alignment and maximum-token gates |
 | [G12 gate record](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion, release evidence and current limits |
+| [M0a evidence record](gates/TC-M0a前置证据记录-0.0.49.md) | 0.0.49 fixture/report/FP/performance-protocol evidence and current limits |
 | [TC release process](TC发布流程.md) | Candidate commit, signed evidence, master fast-forward, tag, automatic Release, artifact verification and gate closure |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure for review evidence |
 | [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
@@ -69,7 +70,7 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - The 0.0.49 backend efficiency design and development test plan are frozen;
-  M0a evidence is not complete. The sequence is defined in
+  M0a evidence passes. The sequence is defined in
   [TC Development Goal Plan](TC开发目标规划-0.0.48-0.0.56.md). Optional
   SSA/regalloc/inlining passes are not implemented.
 - No C host public library, embedding API or ABI is provided; the private entry

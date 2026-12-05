@@ -19,22 +19,21 @@ snapshots stay in git history rather than branch documentation.
 | G10 | S10 multi-target expansion and long-term regression | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12 record](TC-G12门禁报告-0.0.48.md), [M4 record](TC-M4集成对抗记录-0.0.48.md) |
-| G13 | 0.0.49 backend execution efficiency | **NOT STARTED** | [Development test plan §7](../TC开发计划-0.0.49.md), [Backend design](../TC后端执行效率设计-0.0.49.md) |
+| G13 | 0.0.49 backend execution efficiency | **NOT STARTED (M0a PASS)** | [M0a record](TC-M0a前置证据记录-0.0.49.md), [Development test plan §7](../TC开发计划-0.0.49.md), [Backend design](../TC后端执行效率设计-0.0.49.md) |
 
 ## Current conclusion
 
 - G0–G12 PASS.
-- The 0.0.49 backend efficiency design and development test plan are frozen; M0a evidence is incomplete and G13 has not started.
+- The 0.0.49 backend efficiency design and development test plan are frozen; M0a evidence passes and G13 has not started.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
   M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass. M4 adds S11 artifact/determinism gates, real allocator 16-byte alignment and four-profile maximum-token/mixed-read coverage; local M5 closeout is complete. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) closed G12. See the [TC release process](../TC发布流程.md).
-- The current suite registers 121 CTests (59 fast); closeout runs 2 automation gates and 51 static checks; the CI
-  preset runs 120 tests after excluding the resource-heavy
+- The current suite registers 126 CTests (62 fast); closeout runs 2 automation gates and 51 static checks; the CI
+  preset runs 125 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
-- M0–M4 and local M5 focused tests pass: ordinary CTest 121/121, ASan/UBSan 120/120, all 9 adversarial
-  entries, both automation gates and all 51 static checks; all 9 critical and 44 M1–M4 layout
-  mutants are killed.
+- Current ordinary CTest passes 126/126 and all 10 adversarial entries pass; the 0.0.48 release passed
+  ASan/UBSan 120/120; all 10 critical and 44 M1–M4 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are
@@ -50,6 +49,18 @@ snapshots stay in git history rather than branch documentation.
   Local, SKIP or incomplete evidence cannot close G11/G12.
 - Current capabilities, implementation boundaries and full reproduction commands are in the
   [README](../../README.md), [AGENTS](../../AGENTS.md) and [tests/README](../../tests/README.md).
+
+## 0.0.49 M0a evidence entry points
+
+| Scope | Current evidence |
+| --- | --- |
+| Fixture manifest/traceability, report contract and capability matrix | `toolchain.backend_efficiency_manifest`, `toolchain.backend_efficiency_report` |
+| RISC-V32 FP-state probe | `toolchain.backend_efficiency_fp` |
+| Four-profile dynamic-insn/ELF calibration, repeats and cross-root protocol | `toolchain.backend_efficiency_perf`, `tests/fixtures/backend_efficiency/perf_workloads/calibration.json` |
+| ARM32 frame-registry return balance | `conformance.s9_arm32`, `conformance.s9_arm32_interop`, `determinism.s9`, `adversarial.mutation` |
+| M0a fail-closed checks | `adversarial.backend_efficiency_m0a` |
+
+See the [M0a record](TC-M0a前置证据记录-0.0.49.md) for conclusions, reproduction commands and current limits.
 
 ## Adversarial review evidence
 
@@ -79,7 +90,7 @@ git history rather than branch documentation.
 | Four-profile B0 (historical M0 baseline), ELF/section/BSS/archive closure | `toolchain.size_baseline` |
 | Dual allocators, 16 KiB tokens, mixed reads and restart/replay | `toolchain.arena_prototype` |
 | Semantics/input, diagnostics, pointers, filesystem identity, release workflows and M0 tool adversaries | `adversarial.semantics_oracle`, `adversarial.diagnostics`, `adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`, `adversarial.runtime_size` |
-| Critical source mutants | `adversarial.mutation` (9/9 killed) |
+| Critical source mutants | `adversarial.mutation` (10/10 killed) |
 
 ## 0.0.48 M1 evidence entry points
 

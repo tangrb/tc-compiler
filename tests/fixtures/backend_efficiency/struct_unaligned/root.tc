@@ -1,0 +1,18 @@
+#program
+struct S then
+var a: int8 @padding(0)
+var b: int32
+end
+var s: S = make S, 0, 0
+var p32: ptr<int32> = addr int32, s.b
+var p: ptr<int8> = copy ptr<int8>, nullptr
+var q: ptr<int8> = copy ptr<int8>, nullptr
+var u: ptr<int32> = copy ptr<int32>, nullptr
+unsafe then
+p = bitcast ptr<int8>, p32
+q = ptrsub int8, p, 1
+u = bitcast ptr<int32>, q
+_ = store int32, u, 16909060
+var v: int32 = load int32, u
+_ = writeln int32, v
+end

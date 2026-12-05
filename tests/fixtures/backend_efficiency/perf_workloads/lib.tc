@@ -1,0 +1,15 @@
+#lib
+public func leaf(x: int32) int32 then
+var y: int32 = add int32, x, 1
+_ = return y
+end
+public func inner(x: int32) int32 then
+var y: int32 = call Self.leaf, x
+var z: int32 = add int32, y, 1
+_ = return z
+end
+public func outer(x: int32) int32 then
+var y: int32 = call Self.inner, x
+var z: int32 = add int32, y, 1
+_ = return z
+end

@@ -20,6 +20,7 @@
 !src/backend/arm32/aeabi_glue.S
 !src/backend/riscv32/start.S
 !src/backend/riscv32/semi.S
+!tests/fixtures/backend_efficiency/fp_state_restore/probe.S
 
 # Python
 __pycache__/

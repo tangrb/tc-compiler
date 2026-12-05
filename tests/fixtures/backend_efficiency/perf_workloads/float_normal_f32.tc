@@ -1,0 +1,17 @@
+#program
+var i: int32 = copy int32, 0
+var acc: int64 = copy int64, 0
+label loop:
+var c: bool = lt int32, i, {{ITERATIONS}}
+_ = br_if c, body
+_ = br done
+label body:
+var x: float32 = add float32, 1.0f, 2.0f
+var ok: bool = eq float32, x, 3.0f
+var n: int32 = cast int32, ok
+var wide: int64 = cast int64, n
+acc = add int64, acc, wide
+i = add int32, i, 1
+_ = br loop
+label done:
+_ = writeln int64, acc

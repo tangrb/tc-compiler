@@ -16,7 +16,7 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/adversarial/semantics_oracle.py .tmp/build/src/driver/tc-vm
 ```
 
-The first six entries are `fast`; `adversarial.mutation` and
+The first eight entries are `fast`; `adversarial.mutation` and
 `adversarial.runtime_layout` are `slow` and build private repository copies under
 `.tmp/`.
 
@@ -47,6 +47,7 @@ review gates.
 | `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs and stdio mixing | `toolchain`, `fast` |
 | `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax and negative mutations | `toolchain`, `fast` |
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
+| `adversarial.backend_efficiency_m0a` | `backend_efficiency_m0a_adversary.py` | M0a manifest identity/path traversal, Trace/ELF parsing and report-contract failure closure | `toolchain`, `fast` |
 | `adversarial.harness_timeout` | `harness_timeout_adversary.py` | Deadline clamping, bounded cleanup, cleanup-result precedence, snapshot failure, PID reuse and cached libproc binding | `toolchain`, `fast` |
 | `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input and M0 tools | `toolchain`, `slow` |
 | `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 44 negative mutants | `toolchain`, `aot`, `slow` |
@@ -61,10 +62,11 @@ The current suite covers:
 - 48 filesystem identity/publication checks;
 - 69 release-workflow structure/mutation/shell checks;
 - 49 M0 tool fail-closed checks;
+- 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
 - 118 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 11 harness deadline/cleanup/process-identity fail-closed checks, plus 2 macOS
   libproc cache checks;
-- 9 critical source mutants and 44 M1–M4 layout mutants, all of which must be killed;
+- 10 critical source mutants and 44 M1–M4 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for

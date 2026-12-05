@@ -1,0 +1,6 @@
+#lib
+public func leak() ptr<int32> then
+var x: int32 = copy int32, 7
+var p: ptr<int32> = addr int32, x
+_ = return p
+end

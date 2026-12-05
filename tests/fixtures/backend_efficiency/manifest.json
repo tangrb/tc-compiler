@@ -1,0 +1,1594 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "TC-BE-0001",
+      "directory": "struct_fields",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0001.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-010"
+          ],
+          "test_ids": [
+            "backend.opt_facts",
+            "backend.asm_shape",
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0002",
+      "directory": "struct_unaligned",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0002.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "16909060\n",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-010"
+          ],
+          "test_ids": [
+            "backend.asm_shape",
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0003",
+      "directory": "copy_small",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0003.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-020"
+          ],
+          "test_ids": [
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0004",
+      "directory": "memmove_fallback",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0004.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-020"
+          ],
+          "test_ids": [
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0005",
+      "directory": "frame_omit",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0005.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-030"
+          ],
+          "test_ids": [
+            "backend.frame_analysis",
+            "backend.frame_abi"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0006",
+      "directory": "frame_escape",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0006.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-030"
+          ],
+          "test_ids": [
+            "backend.frame_analysis",
+            "backend.frame_abi"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0007",
+      "directory": "call_leaf",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0007.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "42\n",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-031"
+          ],
+          "test_ids": [
+            "backend.frame_abi"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0008",
+      "directory": "call_nested",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0008.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "11\n",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-031"
+          ],
+          "test_ids": [
+            "backend.frame_abi"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0009",
+      "directory": "call_recursion_d",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0009.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "0\n",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-033"
+          ],
+          "test_ids": [
+            "backend.frame_abi",
+            "toolchain.runtime_layout"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0010",
+      "directory": "callee_saved",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0010.01",
+          "source": "harness.c",
+          "source_kind": "c",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-031"
+          ],
+          "test_ids": [
+            "backend.frame_abi"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0011",
+      "directory": "float_normal_f32",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0011.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-040"
+          ],
+          "test_ids": [
+            "backend.float_fuzz",
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0012",
+      "directory": "float_normal_f64",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0012.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-040"
+          ],
+          "test_ids": [
+            "backend.float_fuzz",
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0013",
+      "directory": "float_special",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0013.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-040"
+          ],
+          "test_ids": [
+            "backend.float_fuzz"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0014",
+      "directory": "float_strict_trap",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0014.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": "TC_RE_DIV_ZERO",
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-040"
+          ],
+          "test_ids": [
+            "backend.float_fuzz",
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0015",
+      "directory": "checked_frame",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0015.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "checked"
+          ],
+          "checked": true,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": "TC_RE_ADDR_UNAVAILABLE",
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-030"
+          ],
+          "test_ids": [
+            "backend.frame_abi",
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0016",
+      "directory": "debug_frame",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0016.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": true,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "42\n",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-031",
+            "BE-C-070"
+          ],
+          "test_ids": [
+            "backend.frame_abi",
+            "conformance.s11_artifact",
+            "determinism.s11"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0017",
+      "directory": "opt_report",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0017.01",
+          "source": "report.json",
+          "source_kind": "evidence",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-001",
+            "BE-C-050",
+            "BE-C-051"
+          ],
+          "test_ids": [
+            "backend.report",
+            "adversarial.backend_efficiency"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0018",
+      "directory": "perf_workloads",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0018.01",
+          "source": "empty.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": {
+            "aarch64-baremetal": "0\n",
+            "aarch64-linux-user": "0\n",
+            "arm32-baremetal": "0\n",
+            "riscv32-baremetal": "0\n"
+          },
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-060"
+          ],
+          "test_ids": [
+            "backend.perf"
+          ],
+          "exemptions": [],
+          "iterations": {
+            "aarch64-baremetal": 1,
+            "aarch64-linux-user": 1,
+            "arm32-baremetal": 1,
+            "riscv32-baremetal": 1
+          }
+        },
+        {
+          "id": "TC-BE-0018.02",
+          "source": "struct_field.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": {
+            "aarch64-baremetal": "8358\n",
+            "aarch64-linux-user": "10626\n",
+            "arm32-baremetal": "1575\n",
+            "riscv32-baremetal": "4782\n"
+          },
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-060"
+          ],
+          "test_ids": [
+            "backend.perf"
+          ],
+          "exemptions": [],
+          "iterations": {
+            "aarch64-baremetal": 2786,
+            "aarch64-linux-user": 3542,
+            "arm32-baremetal": 525,
+            "riscv32-baremetal": 1594
+          }
+        },
+        {
+          "id": "TC-BE-0018.03",
+          "source": "struct_copy.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": {
+            "aarch64-baremetal": "9660\n",
+            "aarch64-linux-user": "12279\n",
+            "arm32-baremetal": "2925\n",
+            "riscv32-baremetal": "8601\n"
+          },
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-060"
+          ],
+          "test_ids": [
+            "backend.perf"
+          ],
+          "exemptions": [],
+          "iterations": {
+            "aarch64-baremetal": 3220,
+            "aarch64-linux-user": 4093,
+            "arm32-baremetal": 975,
+            "riscv32-baremetal": 2867
+          }
+        },
+        {
+          "id": "TC-BE-0018.04",
+          "source": "call_leaf.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": {
+            "aarch64-baremetal": "4865640\n",
+            "aarch64-linux-user": "7862595\n",
+            "arm32-baremetal": "292230\n",
+            "riscv32-baremetal": "2416701\n"
+          },
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-060"
+          ],
+          "test_ids": [
+            "backend.perf"
+          ],
+          "exemptions": [],
+          "iterations": {
+            "aarch64-baremetal": 3119,
+            "aarch64-linux-user": 3965,
+            "arm32-baremetal": 764,
+            "riscv32-baremetal": 2198
+          }
+        },
+        {
+          "id": "TC-BE-0018.05",
+          "source": "call_nested.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": {
+            "aarch64-baremetal": "2053348\n",
+            "aarch64-linux-user": "3316597\n",
+            "arm32-baremetal": "120292\n",
+            "riscv32-baremetal": "961188\n"
+          },
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-060"
+          ],
+          "test_ids": [
+            "backend.perf"
+          ],
+          "exemptions": [],
+          "iterations": {
+            "aarch64-baremetal": 2024,
+            "aarch64-linux-user": 2573,
+            "arm32-baremetal": 488,
+            "riscv32-baremetal": 1384
+          }
+        },
+        {
+          "id": "TC-BE-0018.06",
+          "source": "float_normal_f32.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": {
+            "aarch64-baremetal": "1844\n",
+            "aarch64-linux-user": "2344\n",
+            "arm32-baremetal": "748\n",
+            "riscv32-baremetal": "2219\n"
+          },
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-060"
+          ],
+          "test_ids": [
+            "backend.perf"
+          ],
+          "exemptions": [],
+          "iterations": {
+            "aarch64-baremetal": 1844,
+            "aarch64-linux-user": 2344,
+            "arm32-baremetal": 748,
+            "riscv32-baremetal": 2219
+          }
+        },
+        {
+          "id": "TC-BE-0018.07",
+          "source": "float_normal_f64.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": {
+            "aarch64-baremetal": "1316\n",
+            "aarch64-linux-user": "1673\n",
+            "arm32-baremetal": "611\n",
+            "riscv32-baremetal": "1778\n"
+          },
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-060"
+          ],
+          "test_ids": [
+            "backend.perf"
+          ],
+          "exemptions": [],
+          "iterations": {
+            "aarch64-baremetal": 1316,
+            "aarch64-linux-user": 1673,
+            "arm32-baremetal": 611,
+            "riscv32-baremetal": 1778
+          }
+        },
+        {
+          "id": "TC-BE-0018.08",
+          "source": "float_boundary.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": {
+            "aarch64-baremetal": "1582\n",
+            "aarch64-linux-user": "2011\n",
+            "arm32-baremetal": "625\n",
+            "riscv32-baremetal": "1811\n"
+          },
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-060"
+          ],
+          "test_ids": [
+            "backend.perf"
+          ],
+          "exemptions": [],
+          "iterations": {
+            "aarch64-baremetal": 1582,
+            "aarch64-linux-user": 2011,
+            "arm32-baremetal": 625,
+            "riscv32-baremetal": 1811
+          }
+        },
+        {
+          "id": "TC-BE-0018.09",
+          "source": "checked_frame.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": {
+            "aarch64-baremetal": "15260\n",
+            "aarch64-linux-user": "19397\n",
+            "arm32-baremetal": "5201\n",
+            "riscv32-baremetal": "15365\n"
+          },
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-060"
+          ],
+          "test_ids": [
+            "backend.perf"
+          ],
+          "exemptions": [],
+          "iterations": {
+            "aarch64-baremetal": 2180,
+            "aarch64-linux-user": 2771,
+            "arm32-baremetal": 743,
+            "riscv32-baremetal": 2195
+          }
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0019",
+      "directory": "param_write_protected",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0019.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": "TC_RE_WRITE_PROTECTED",
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-011"
+          ],
+          "test_ids": [
+            "backend.opt_facts",
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0020",
+      "directory": "checked_direct_access",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0020.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "checked"
+          ],
+          "checked": true,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": "TC_RE_ADDR_UNAVAILABLE",
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-021"
+          ],
+          "test_ids": [
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0021",
+      "directory": "unaligned_checked_commit",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0021.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "checked"
+          ],
+          "checked": true,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-021"
+          ],
+          "test_ids": [
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0022",
+      "directory": "frame_shadow_omit",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0022.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "checked"
+          ],
+          "checked": true,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "7\n",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-030"
+          ],
+          "test_ids": [
+            "backend.frame_analysis",
+            "backend.frame_abi"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0023",
+      "directory": "call_indirect_null_at_depth",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0023.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": "TC_RE_NULL_FUNCTION_POINTER",
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-032"
+          ],
+          "test_ids": [
+            "backend.frame_abi",
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0024",
+      "directory": "fp_state_restore",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0024.01",
+          "source": "probe.S",
+          "source_kind": "asm",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-041"
+          ],
+          "test_ids": [
+            "backend.float_fuzz",
+            "toolchain.backend_efficiency_m0a"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0025",
+      "directory": "float_nan_cast",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0025.01",
+          "source": "root.tc",
+          "source_kind": "tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "9221120237041090560\n9223372036854775808\n",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-040"
+          ],
+          "test_ids": [
+            "backend.float_fuzz",
+            "backend.execution"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    },
+    {
+      "id": "TC-BE-0026",
+      "directory": "perf_evidence_negative",
+      "sidecar": "sidecar.json",
+      "subcases": [
+        {
+          "id": "TC-BE-0026.01",
+          "source": "negative_cases.json",
+          "source_kind": "evidence",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "build_modes": [
+            "release"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "assertions": [
+            "manifest",
+            "sidecar",
+            "traceability"
+          ],
+          "expectation_source": "docs/TC\u5f00\u53d1\u8ba1\u5212-0.0.49.md \u00a73.4 and appendix A",
+          "contract_ids": [
+            "BE-C-001",
+            "BE-C-060",
+            "BE-C-070"
+          ],
+          "test_ids": [
+            "backend.perf",
+            "adversarial.backend_efficiency",
+            "conformance.s11_artifact"
+          ],
+          "exemptions": [],
+          "iterations": null
+        }
+      ]
+    }
+  ]
+}

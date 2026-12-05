@@ -1,0 +1,4 @@
+#lib
+public func id(x: int32) int32 then
+_ = return x
+end

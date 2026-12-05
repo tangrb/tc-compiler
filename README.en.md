@@ -225,15 +225,15 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 
 ### Verification status
 
-- 121 registered CTests, including 59 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 120 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 126 registered CTests, including 62 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 125 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- The 0.0.49 backend efficiency design and development test plan are frozen; M0a evidence is incomplete and G13 has not started.
+- The 0.0.49 backend efficiency design and development test plan are frozen; M0a evidence passes, M0b has not started and G13 has not started.
 - **G0–G12 PASS.** 0.0.48 M0–M4 pass, local M5 closeout is complete and the release is published, including four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
-  runtime gates. Ordinary CTest passes 121/121 and ASan/UBSan passes 120/120; all 9 critical and
-  44 M1–M4 layout mutants are killed. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
+  runtime gates. Current ordinary CTest passes 126/126; the 0.0.48 release passed ASan/UBSan 120/120;
+  all 10 critical and 44 M1–M4 layout mutants are killed. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),

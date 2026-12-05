@@ -25,6 +25,7 @@ English: [README.en.md](README.en.md)。
 | [M3 运行时缓冲记录](gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` 帧表、双 arena、有界输入/十进制缓冲与 M3 对抗证据 |
 | [M4 集成对抗记录](gates/TC-M4集成对抗记录-0.0.48.md) | 四 profile 回归、S11 产物/确定性、分配器对齐与最大 token 门禁 |
 | [G12 门禁报告](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论、发布证据与当前限制 |
+| [M0a 前置证据记录](gates/TC-M0a前置证据记录-0.0.49.md) | 0.0.49 fixture/报告/FP/性能协议证据与当前限制 |
 | [TC 发布流程](TC发布流程.md) | 候选提交、签名证据、master 快进、tag、自动 Release、资产验收与门禁关闭 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |

@@ -8,9 +8,19 @@
 - ARM32 F64 保持软件实现；语言、51 opcode、80 诊断码、公开 ABI 与平台映射不变。
 - 明确 M0a/M0b 拆分、固定性能口径、报告契约、fixture 追溯与 G13 门禁。
 
+### M0a
+
+- 新增严格 fixture manifest/追溯、`tc-opt-report-v1` 与 required-native 矩阵草案、RISC-V32 FP 状态探针，以及四 profile dynamic-insn/ELF 测量原型。
+- FD-02 明确迭代数取同时满足 ≥1,000,000 guest 指令与 startup≤1% 的最小值；FD-05 改为 QEMU `-accel tcg,one-insn-per-tb=on -d exec -D`，解析器忽略 TCG TB-chain 连续重复 PC，计数截至目标退出指令、不计 QEMU 关闭尾，保留独立 `Trace` 解析、三次重复与失败关闭要求。
+- 修复 ARM32 函数返回时未平衡帧表的问题，新增 600 次循环调用与 int64 返回回归及对应源码变异。
+
+### 测试与发布
+
+- 当前注册 126 项 CTest（62 fast），普通 CTest 126/126 通过；CI 预设排除资源密集的 long-branch 用例后运行 125 项。
+
 ### 状态
 
-- 0.0.49 尚未发布；M0a 前置证据未完成，G13 未开始，当前不代表实现或门禁通过。
+- 0.0.49 尚未发布；M0a 前置证据通过，M0b 尚未开始，G13 未开始，当前不代表产品 lowering 实现或门禁通过。
 
 ## [0.0.48]
 
@@ -25,7 +35,6 @@
 
 ### 测试与发布
 
-- 当前注册 121 项 CTest（59 fast）；CI 预设排除资源密集的 long-branch 用例后运行 120 项。
 - `tests/closeout.py --base <revision>` 检查已提交分支差异；Release workflow 以最近稳定 release tag 为权威基线。
 - 对抗审查证据使用统一 schema，并由 `toolchain.presets` 与 `release.s10_audit` 校验。
 - 标准构建命令显式使用 Clang；宿主 ASan/UBSan 与 freestanding 目标测试分别验证。

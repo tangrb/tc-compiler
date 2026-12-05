@@ -1,0 +1,7 @@
+#program
+var n: float64 = copy float64, nan
+var bits: uint64 = bitcast uint64, n
+_ = writeln uint64, bits
+var z: float64 = copy float64, -0.0
+var zbits: uint64 = bitcast uint64, z
+_ = writeln uint64, zbits

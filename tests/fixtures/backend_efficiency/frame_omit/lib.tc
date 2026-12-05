@@ -1,0 +1,5 @@
+#lib
+public func leaf(x: int32) int32 then
+var y: int32 = add int32, x, 1
+_ = return y
+end

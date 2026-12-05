@@ -1,0 +1,7 @@
+#program
+import lib
+var p: ptr<int32> = call lib.leak
+var u: usize = copy usize, 0
+unsafe then
+u = bitcast usize, p
+end

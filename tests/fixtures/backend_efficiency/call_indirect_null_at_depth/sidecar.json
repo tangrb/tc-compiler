@@ -1,0 +1,5 @@
+{
+  "case_id": "TC-BE-0023",
+  "directory": "call_indirect_null_at_depth",
+  "description": "TC-BE-0023 call_indirect_null_at_depth M0a fixture draft"
+}

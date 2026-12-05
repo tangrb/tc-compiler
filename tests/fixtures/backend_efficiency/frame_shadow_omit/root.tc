@@ -1,0 +1,7 @@
+#program
+var x: int32 = copy int32, 7
+var p: ptr<int32> = addr int32, x
+unsafe then
+var v: int32 = load int32, p
+_ = writeln int32, v
+end

@@ -1270,6 +1270,12 @@ static uint64_t frame_total(const TcArm32Emitter *emitter) {
 static void emit_epilogue(TcArm32Emitter *emitter, size_t unit_index) {
     uint64_t total = frame_total(emitter);
     tc_arm32_write(emitter, ".Lreturn_%zu:\n", unit_index);
+    /* The frame registry is a runtime stack separate from the machine stack.
+     * Leave it before restoring the frame, preserving the AAPCS32 scalar
+     * return pair across the helper call. */
+    tc_arm32_write(emitter, "  push {r0, r1}\n");
+    tc_arm32_emit_call0(emitter, TC_RT_SYM_FRAME_LEAVE);
+    tc_arm32_write(emitter, "  pop {r0, r1}\n");
     tc_arm32_move_immediate(emitter, TC_ARM32_TMP0, (uint32_t)total);
     tc_arm32_write(emitter, "  add sp, sp, r%u\n", TC_ARM32_TMP0);
     tc_arm32_write(emitter, "  pop {r4-r11, pc}\n");

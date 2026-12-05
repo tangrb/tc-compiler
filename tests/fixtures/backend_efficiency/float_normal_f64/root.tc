@@ -1,0 +1,7 @@
+#program
+var a: float64 = add float64, 1.5, 2.25
+var b: float64 = mul float64, a, 2.0
+var ok: bool = eq float64, b, 7.5
+_ = br_if ok, done
+_ = trap
+label done:

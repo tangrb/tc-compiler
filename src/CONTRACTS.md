@@ -960,6 +960,8 @@ Current implementation status:
 | 0.0.48 M2 runtime modules, type-specific helpers and per-function sections | implemented |
 | 0.0.48 M3 `D+1` frame table, dual arenas and bounded input/decimal buffers | implemented |
 | 0.0.48 M4 S11 artifact/determinism, B1-to-final size gates and adversarial validation | implemented; local M5 complete; released; G12 PASS |
+| ARM32 frame registry return balance | implemented; every emitted function leaves its runtime frame before restoring the machine frame |
+| 0.0.49 M0a manifest/report/FP/performance evidence tooling | implemented as host-side test tooling; no product lowering pass |
 | 0.0.49 backend efficiency design and development test plan | frozen; implementation not started; M0a evidence pending; G13 not started |
 
 Changing a frozen structure requires a contract review, updating this file, the

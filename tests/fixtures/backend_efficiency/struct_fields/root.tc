@@ -1,0 +1,21 @@
+#program
+struct S then
+var a: int8
+var b: int16
+var c: int32
+var d: int64
+var flag: bool
+end
+var s: S = make S, 1, 2, 3, 4, true
+var ok1: bool = eq int8, s.a, 1
+var ok2: bool = eq int16, s.b, 2
+var ok3: bool = eq int32, s.c, 3
+var ok4: bool = eq int64, s.d, 4
+var ok5: bool = eq bool, s.flag, true
+var ok12: bool = and bool, ok1, ok2
+var ok34: bool = and bool, ok3, ok4
+var ok1234: bool = and bool, ok12, ok34
+var ok: bool = and bool, ok1234, ok5
+_ = br_if ok, done
+_ = trap
+label done:

@@ -99,8 +99,8 @@ python3 tests/closeout.py --build-dir .tmp/build
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 121 项（fast 59），收尾包含 2 项自动门禁与 51 项静态检查，G0–G12 全部通过，0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；CI 预设排除
-资源密集的 `conformance.s10_long_branch` 后运行 120 项。发布工作流变更必须保持自动/手动 tag 的
+当前注册 126 项（fast 62），收尾包含 2 项自动门禁与 51 项静态检查，G0–G12 全部通过，0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；CI 预设排除
+资源密集的 `conformance.s10_long_branch` 后运行 125 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要

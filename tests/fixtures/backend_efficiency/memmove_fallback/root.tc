@@ -1,0 +1,27 @@
+#program
+struct S then
+var a: int32
+var b: int32
+var c: int32
+var d: int32
+end
+var s: S = make S, 1, 2, 3, 4
+var p32: ptr<int32> = addr int32, s.a
+var p: ptr<int8> = copy ptr<int8>, nullptr
+var q: ptr<int8> = copy ptr<int8>, nullptr
+var n: usize = copy usize, 8
+unsafe then
+p = bitcast ptr<int8>, p32
+q = ptradd int8, p, 4
+_ = memmove int8, q, p, n
+end
+var ok1: bool = eq int32, s.a, 1
+var ok2: bool = eq int32, s.b, 1
+var ok3: bool = eq int32, s.c, 2
+var ok4: bool = eq int32, s.d, 4
+var ok12: bool = and bool, ok1, ok2
+var ok34: bool = and bool, ok3, ok4
+var ok1234: bool = and bool, ok12, ok34
+_ = br_if ok1234, done
+_ = trap
+label done:

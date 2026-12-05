@@ -1,0 +1,19 @@
+#program
+var i: int32 = copy int32, 0
+var acc: int64 = copy int64, 0
+label loop:
+var c: bool = lt int32, i, {{ITERATIONS}}
+_ = br_if c, body
+_ = br done
+label body:
+var x: int32 = copy int32, 7
+var p: ptr<int32> = addr int32, x
+unsafe then
+var v: int32 = load int32, p
+var wide: int64 = cast int64, v
+acc = add int64, acc, wide
+end
+i = add int32, i, 1
+_ = br loop
+label done:
+_ = writeln int64, acc

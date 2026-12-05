@@ -1,0 +1,25 @@
+#program
+struct S then
+var a: int8
+var b: int16
+var c: int32
+var d: int64
+end
+var s: S = make S, 1, 2, 3, 4
+var i: int32 = copy int32, 0
+var acc: int64 = copy int64, 0
+label loop:
+var c: bool = lt int32, i, {{ITERATIONS}}
+_ = br_if c, body
+_ = br done
+label body:
+s.a = add int8, s.a, 0
+s.b = add int16, s.b, 0
+s.c = add int32, s.c, 0
+s.d = add int64, s.d, 0
+var field: int64 = cast int64, s.c
+acc = add int64, acc, field
+i = add int32, i, 1
+_ = br loop
+label done:
+_ = writeln int64, acc

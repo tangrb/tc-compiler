@@ -1,0 +1,5 @@
+{
+  "case_id": "TC-BE-0025",
+  "directory": "float_nan_cast",
+  "description": "TC-BE-0025 float_nan_cast M0a fixture draft"
+}

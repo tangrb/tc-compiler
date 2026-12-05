@@ -1,0 +1,4 @@
+#lib
+public func leaf(x: int32) int32 then
+_ = return x
+end

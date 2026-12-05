@@ -101,10 +101,10 @@ packed/sparse flat。
 | ID | 冻结决策 | M0a 验证与失败动作 |
 | --- | --- | --- |
 | FD-01 | RISC-V32 F/D 纳入 0.0.49；F32/F64 内部使用 F/D，保持 ILP32 soft-float ABI | 验证 `mstatus.FS`、`fcsr`、`frm`、`fflags` 恢复和平台执行；失败则停止并修订范围，不自动后移 |
-| FD-02 | 阈值按 profile×workload 分别判定，阶段与最终均相对 B0；重复 3 次；startup 占比 ≤1%；体积最小分母 4096 字节 | 验证 `v0.0.48` 临时基线 provenance、计数重复性和启动开销；失败则停止并修订测量方案 |
+| FD-02 | 阈值按 profile×workload 分别判定，阶段与最终均相对 B0；重复 3 次；startup 占比 ≤1%；体积最小分母 4096 字节；迭代数取同时满足 ≥1,000,000 guest 指令与 startup≤1% 的最小值 | 验证 `v0.0.48` 临时基线 provenance、计数重复性和启动开销；失败则停止并修订测量方案 |
 | FD-03 | 浮点 required-native 矩阵以设计 §8.1 为准；float↔int cast 本版保持 helper | 逐 opcode×类型×profile 核对能力表、workload 和报告计数；失败则修订矩阵后再冻结 |
 | FD-04 | `tc-opt-report-v1` 的字段、类型、顺序、reason code 与 invariants 以设计 §9 为准 | 由 `backend.report` 正负向测试校验结构、排序、计数和 CLI 组合；失败不得发布报告接口 |
-| FD-05 | dynamic insns 使用 QEMU `-singlestep -d exec -D <log>`；独立解析 `Trace` 记录；ELF 独立解析 | 验证原始日志、解析器、ELF32/ELF64 和跨根重复；失败则性能/体积门禁失败关闭 |
+| FD-05 | dynamic insns 使用 QEMU `-accel tcg,one-insn-per-tb=on -d exec -D <log>`；独立解析 `Trace` 记录，忽略 TCG TB-chain 重启产生的连续重复 PC，计数截至目标退出指令且不计 QEMU 关闭尾；ELF 独立解析 | 验证原始日志、解析器、ELF32/ELF64 和跨根重复；失败则性能/体积门禁失败关闭 |
 | FD-06 | fixture manifest 字段以本计划 §3.3 为准，具体 manifest 在 M0a 冻结 | 严格解析器与 traceability 测试校验每条 `CONTRACT` 映射具体测试 ID，豁免显式登记；缺失则不得宣称 fixture 完整 |
 
 M0a 出口后修改上述任一项必须重新评审两份文档并重新冻结。不得通过替换基线、降低重复次数、
@@ -267,7 +267,7 @@ M0a/M0b 是路线图 M0 的前置证据与实施基线拆分。阶段是依赖�
 **开发交付**：
 
 - 验证 RISC-V32 F/D 的 `mstatus.FS`、`fcsr`、`frm`、`fflags` 恢复与 ILP32 ABI；
-- 扩展性能工具原型，验证 `-singlestep -d exec -D` 计数、ELF 解析和 `v0.0.48` 临时基线 provenance；
+- 扩展性能工具原型，验证 `-accel tcg,one-insn-per-tb=on -d exec -D` 计数、ELF 解析和 `v0.0.48` 临时基线 provenance；
 - 校准 workload 迭代次数与 startup 占比；
 - 完成 `tc-opt-report-v1` 正负向测试草案和 fixture manifest 草案；
 - 建立契约→测试 ID 矩阵草案。
@@ -389,13 +389,14 @@ ABI 和平台状态按 §2.2、§6.1.2 及设计 §8 达标。
 
 - 硬门禁使用 `dynamic_insns`。它是 QEMU guest 指令数量的代理指标，不等同真实周期、缓存
   行为或墙钟时间；文档不得把它表述为完整“执行效率”证明。
-- 0.0.49 固定使用 QEMU `-singlestep -d exec -D <log>`，由独立解析器统计有效 `Trace` 记录；
+- 0.0.49 固定使用 QEMU `-accel tcg,one-insn-per-tb=on -d exec -D <log>`，由独立解析器统计有效 `Trace` 记录；
   QEMU 版本和每个 profile 的完整参数写入 B0 manifest。不得使用 TCG 插件或第二套计数口径。
-- 计数覆盖固定镜像的完整执行，不减去 startup。空 workload 的计数占每个 workload B0 的
-  比例不得超过 1%。
-- workload 迭代次数在 M0a 使用 `v0.0.48` 临时基线校准：取使完整执行达到至少 1,000,000
-  guest 指令的最小固定迭代数，写入 fixture manifest；M0b 使用该迭代次数重新采集正式 B0，
-  校准后不得降低。
+- 计数覆盖固定镜像的完整程序执行，不减去 startup；解析器忽略 TCG TB-chain 重启产生的连续重复
+  PC，计数截至目标退出指令，不计目标退出后的 QEMU 关闭尾。空 workload 的计数占每个 workload
+  B0 的比例不得超过 1%。
+- workload 迭代次数在 M0a 使用 `v0.0.48` 临时基线校准：取同时使完整执行达到至少 1,000,000
+  guest 指令且空 workload 占比不超过 1% 的最小固定迭代数，写入 fixture manifest；M0b 使用该
+  迭代次数重新采集正式 B0，校准后不得降低。
 - 相同配置重复 3 次，三次计数必须完全一致；原始日志、解析结果和产物摘要一并保存。墙钟
   时间、RSS 和 QEMU 耗时只作观测。
 - 性能 JSON 由独立测试工具生成，编译器优化报告只解释 lowering，不得替代测量工具。

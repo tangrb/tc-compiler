@@ -8,9 +8,19 @@
 - ARM32 F64 remains software-implemented; the language, 51 opcodes, 80 diagnostic codes, public ABI and platform mapping are unchanged.
 - The documents define the M0a/M0b split, fixed performance criteria, report contract, fixture traceability and G13 gate.
 
+### M0a
+
+- Added strict fixture manifest/traceability, the `tc-opt-report-v1` and required-native matrix draft, the RISC-V32 FP-state probe, and the four-profile dynamic-insn/ELF measurement prototype.
+- FD-02 now selects the minimum iteration count satisfying both ≥1,000,000 guest instructions and startup≤1%; FD-05 uses QEMU `-accel tcg,one-insn-per-tb=on -d exec -D` ignores consecutive duplicate PCs from TCG TB-chain restarts, and stops at the target exit instruction, excluding QEMU shutdown tail while preserving independent `Trace` parsing, three repeats and fail-closed behavior.
+- Fixed ARM32 function returns to balance the frame registry, with a 600-call loop/int64-return regression and a matching source mutant.
+
+### Testing and release
+
+- The suite registers 126 CTests (62 fast) and ordinary CTest passes 126/126; the CI preset runs 125 after excluding the resource-heavy long-branch case.
+
 ### Status
 
-- 0.0.49 is unreleased; M0a evidence is incomplete and G13 has not started. This does not claim implementation or gate passage.
+- 0.0.49 is unreleased; M0a evidence passes, M0b has not started and G13 has not started. This does not claim product-lowering implementation or gate passage.
 
 ## [0.0.48]
 
@@ -25,7 +35,6 @@
 
 ### Testing and release
 
-- The suite registers 121 CTests (59 fast); the CI preset runs 120 after excluding the resource-heavy long-branch case.
 - `tests/closeout.py --base <revision>` checks committed branch diffs; Release uses the latest stable release tag as its authoritative base.
 - Adversarial review evidence uses a shared schema validated by `toolchain.presets` and `release.s10_audit`.
 - Standard build commands select Clang explicitly; hosted ASan/UBSan and freestanding target tests are verified separately.

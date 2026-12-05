@@ -1,0 +1,28 @@
+{
+  "schema": "tc-opt-report-v1",
+  "toolchain_version": "0.0.49",
+  "language_version": "0.0.46",
+  "contract_version": 1,
+  "profile": "aarch64-baremetal",
+  "optimization_level": "O2",
+  "checked": false,
+  "debug": false,
+  "functions": [
+    {
+      "symbol": "tc_main",
+      "source_name": "<program>",
+      "frame_registry": "omitted",
+      "frame_pointer": false,
+      "leaf": true,
+      "saved_mask": "0x0",
+      "outgoing_bytes": 0,
+      "native_float_ops": 0,
+      "software_arithmetic_ops": 0,
+      "trap_fallbacks": 0,
+      "helper_fallbacks": 0,
+      "reasons": [
+        "FIELD_MIN_WIDTH"
+      ]
+    }
+  ]
+}
