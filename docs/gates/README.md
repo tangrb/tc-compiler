@@ -26,9 +26,9 @@
 - 0.0.49 后端执行效率设计与开发测试计划已冻结；M0a–M4 开发完成，Bf 与 G13 PASS；0.0.49 尚未正式发布。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
   验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过；M4 增加 S11 产物/确定性、真实分配器 16 字节对齐与四 profile 最大 token/混合读取门禁，M5 本地收尾已完成。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已成功关闭 G12，发布流程见 [TC 发布流程](../TC发布流程.md)。
-- 当前注册 140 项 CTest（fast 68）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 139 项；`vm.gdb.protocol` 为 451 checks。
-- 0.0.49 完整 CTest 140/140、对抗 15/15、ASan/UBSan 139/139 与 closeout 51/51 通过；19 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
+- 当前注册 141 项 CTest（fast 68）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 140 项；`vm.gdb.protocol` 为 451 checks。
+- 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；20 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离，
   并行压力与 deadline/清理/进程身份对抗入口覆盖高负载行为。
@@ -69,7 +69,7 @@
 | 范围 | 当前证据 |
 | --- | --- |
 | 四 profile 浮点执行、特殊位模式与固定种子 fuzz | `backend.float_fuzz` |
-| 原生指令、helper 回退与 FP 状态保存恢复 | `backend.float_fuzz`、`toolchain.backend_efficiency_fp` |
+| 原生指令、helper 回退与 FP 状态保存恢复 | `backend.float_fuzz`、`toolchain.backend_efficiency_fp`、`toolchain.backend_efficiency_fp_state` |
 | 四 profile B3 dynamic insn/ELF 门槛 | `backend.perf`、`.tmp/build/backend-efficiency-b3.json` |
 | M3 失败关闭 | `adversarial.backend_efficiency_m3` |
 

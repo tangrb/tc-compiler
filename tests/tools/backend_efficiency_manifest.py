@@ -64,7 +64,7 @@ TEST_IDS = {
     "backend.perf", "backend.report", "adversarial.backend_efficiency",
     "adversarial.backend_efficiency_m2", "adversarial.backend_efficiency_m4",
     "conformance.s11_artifact", "determinism.s11", "toolchain.runtime_layout",
-    "toolchain.backend_efficiency_m0a",
+    "toolchain.backend_efficiency_m0a", "toolchain.backend_efficiency_fp_state",
 }
 
 CASE_FIELDS = {"id", "directory", "sidecar", "subcases"}

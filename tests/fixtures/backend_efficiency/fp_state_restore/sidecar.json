@@ -1,5 +1,5 @@
 {
   "case_id": "TC-BE-0024",
   "directory": "fp_state_restore",
-  "description": "TC-BE-0024 independent RISC-V32 FP-state observer selftest"
+  "description": "TC-BE-0024 RISC-V32 FP-state observer selftest and generated-code state preservation"
 }

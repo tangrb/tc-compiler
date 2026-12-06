@@ -44,10 +44,11 @@ FIXED_LABELS = {
     "adversarial.mutation": {"toolchain", "slow"},
     "adversarial.backend_efficiency_m2": {"toolchain", "aot", "slow"},
     "adversarial.backend_efficiency_m4": {"toolchain", "aot", "slow"},
+    "toolchain.backend_efficiency_fp_state": {"toolchain", "aot", "slow"},
     "adversarial.harness_timeout": {"toolchain", "fast"},
     "harness.selftest_stress": {"conformance", "slow"},
 }
-TOTAL_CTESTS = 140
+TOTAL_CTESTS = 141
 FAST_CTESTS = 68
 CHECKS = 0
 FAILS = 0

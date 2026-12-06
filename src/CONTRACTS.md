@@ -488,7 +488,9 @@ contract check.
   uses semihosting SYS_WRITE0 on stderr and termination uses the test finisher.
   The runtime provides `__udivdi3`/`__umoddi3`/`__divdi3`/`__moddi3` because
   RV32 has no 64-bit division instruction.  startup sets `mstatus.FS` before
-  any F/D instruction.
+  any F/D instruction.  Generated float units save `mstatus` before writing
+   `fcsr` and restore `fcsr` before restoring `mstatus`, because an `fcsr` write
+   marks `mstatus.FS` dirty.
 - **Device policy**: the target runtime applies all four `TcDevicePolicy`
   values with the VM's mapping (`REJECT`/`READ`/`READWRITE`/`VOLATILE`, the
   last only for `load.volatile`/`store.volatile`).  Device accesses use one

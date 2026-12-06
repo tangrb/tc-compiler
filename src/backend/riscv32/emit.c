@@ -1712,13 +1712,14 @@ static void emit_epilogue(TcRiscv32Emitter *emitter, size_t unit_index) {
         tc_riscv32_load_bits(emitter, TC_RISCV32_LOCALS, ret_save + 4u, 4u, 11u);
     }
     if (emitter->unit_has_float) {
+        /* Restore fcsr before mstatus so the fcsr write cannot dirty FS. */
         tc_riscv32_write(emitter,
                          "  lw t0, %llu(s0)\n"
-                         "  csrw mstatus, t0\n"
+                         "  csrw fcsr, t0\n"
                          "  lw t0, %llu(s0)\n"
-                         "  csrw fcsr, t0\n",
-                         (unsigned long long)(emitter->float_state_offset + 4u),
-                         (unsigned long long)emitter->float_state_offset);
+                         "  csrw mstatus, t0\n",
+                         (unsigned long long)emitter->float_state_offset,
+                         (unsigned long long)(emitter->float_state_offset + 4u));
     }
     if (!emitter->machine_leaf) {
         tc_riscv32_write(emitter, "  lw ra, -8(s0)\n");
@@ -1884,16 +1885,17 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
                                TC_RT_SYM_STATIC_START);
     }
     if (emitter->unit_has_float) {
+        /* Save mstatus before the fcsr write marks FS dirty. */
         tc_riscv32_write(emitter,
-                         "  csrrw t0, fcsr, zero\n"
-                         "  sw t0, %llu(s0)\n"
                          "  csrr t0, mstatus\n"
+                         "  sw t0, %llu(s0)\n"
+                         "  csrrw t0, fcsr, zero\n"
                          "  sw t0, %llu(s0)\n"
                          "  li t1, 0x6000\n"
                          "  or t0, t0, t1\n"
                          "  csrw mstatus, t0\n",
-                         (unsigned long long)emitter->float_state_offset,
-                         (unsigned long long)(emitter->float_state_offset + 4u));
+                         (unsigned long long)(emitter->float_state_offset + 4u),
+                         (unsigned long long)emitter->float_state_offset);
     }
     if (emitter->sret_offset != 0) {
         tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS,

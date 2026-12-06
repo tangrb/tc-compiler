@@ -225,15 +225,15 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 
 ### Verification status
 
-- 140 registered CTests, including 68 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 139 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 141 registered CTests, including 68 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- **G13 PASS:** 0.0.49 backend efficiency M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point and M4 `--opt-report`/integration are complete; full CTest 140/140, adversarial 15/15, ASan/UBSan 139/139 and closeout 51/51 pass.
+- **G13 PASS:** 0.0.49 backend efficiency M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point and M4 `--opt-report`/integration are complete; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass.
 - **G0–G12 PASS.** 0.0.48 M0–M4 pass, local M5 closeout is complete and the release is published, including four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
-  runtime gates. The suite currently registers 140 CTests and the focused backend-efficiency gates pass; the 0.0.48 release passed ASan/UBSan 120/120;
-  all 19 critical source/evidence and 44 M1–M4 layout mutants are killed. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
+  runtime gates. The suite currently registers 141 CTests and the focused backend-efficiency gates pass; the 0.0.48 release passed ASan/UBSan 120/120;
+  all 20 critical source/evidence and 44 M1–M4 layout mutants are killed. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),

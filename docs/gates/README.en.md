@@ -29,11 +29,11 @@ snapshots stay in git history rather than branch documentation.
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
   M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass. M4 adds S11 artifact/determinism gates, real allocator 16-byte alignment and four-profile maximum-token/mixed-read coverage; local M5 closeout is complete. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) closed G12. See the [TC release process](../TC发布流程.md).
-- The current suite registers 140 CTests (68 fast); closeout runs 2 automation gates and 51 static checks; the CI
-  preset runs 139 tests after excluding the resource-heavy
+- The current suite registers 141 CTests (68 fast); closeout runs 2 automation gates and 51 static checks; the CI
+  preset runs 140 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
-- The 0.0.49 full CTest 140/140, adversarial 15/15, ASan/UBSan 139/139 and closeout 51/51 pass;
-  all 19 critical source/evidence and 44 M1–M4 layout mutants are killed.
+- The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass;
+  all 20 critical source/evidence and 44 M1–M4 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are
@@ -55,7 +55,7 @@ snapshots stay in git history rather than branch documentation.
 | Scope | Current evidence |
 | --- | --- |
 | Fixture manifest/traceability, report contract and capability matrix | `toolchain.backend_efficiency_manifest`, `toolchain.backend_efficiency_report` |
-| RISC-V32 FP-state probe | `toolchain.backend_efficiency_fp` |
+| RISC-V32 FP-state observer and three-backend generated-code state preservation | `toolchain.backend_efficiency_fp`, `toolchain.backend_efficiency_fp_state` |
 | Four-profile dynamic-insn/ELF calibration, repeats and cross-root protocol | `toolchain.backend_efficiency_perf`, `tests/fixtures/backend_efficiency/perf_workloads/calibration.json` |
 | ARM32 frame-registry return balance | `conformance.s9_arm32`, `conformance.s9_arm32_interop`, `determinism.s9`, `adversarial.mutation` |
 | M0a fail-closed checks | `adversarial.backend_efficiency_m0a` |

@@ -2,6 +2,9 @@
 # golden self-tests, CLI contract.  All tests are deterministic and offline.
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
+find_program(TC_QEMU_SYSTEM_AARCH64 NAMES qemu-system-aarch64)
+find_program(TC_QEMU_SYSTEM_ARM NAMES qemu-system-arm)
+find_program(TC_QEMU_SYSTEM_RISCV32 NAMES qemu-system-riscv32)
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/tools/tc_reduce.py
                ${PROJECT_BINARY_DIR}/src/driver/tc-reduce COPYONLY)
@@ -382,9 +385,6 @@ set_tests_properties(golden.selftest golden.run PROPERTIES WORKING_DIRECTORY ${C
 # present, or the user explicitly disables the suite with
 # -DTC_ENABLE_AOT_TESTS=OFF.
 
-find_program(TC_QEMU_SYSTEM_AARCH64 NAMES qemu-system-aarch64)
-find_program(TC_QEMU_SYSTEM_ARM NAMES qemu-system-arm)
-find_program(TC_QEMU_SYSTEM_RISCV32 NAMES qemu-system-riscv32)
 find_program(TC_LLD NAMES ld.lld HINTS /opt/homebrew/opt/llvm/bin
              /usr/local/opt/llvm/bin /opt/homebrew/bin)
 find_program(TC_LLVM_DWARFDUMP NAMES llvm-dwarfdump
@@ -487,6 +487,20 @@ if(TC_ENABLE_AOT_TESTS)
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-fp
                      --output ${CMAKE_BINARY_DIR}/backend-efficiency-fp.json)
     set_tests_properties(toolchain.backend_efficiency_fp PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+    add_test(NAME toolchain.backend_efficiency_fp_state
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_fp_state.py
+                     --check
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --clang ${TC_TARGET_CLANG}
+                     --lld ${TC_LLD}
+                     --qemu-aarch64 ${TC_QEMU_SYSTEM_AARCH64}
+                     --qemu-arm ${TC_QEMU_SYSTEM_ARM}
+                     --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-fp-state
+                     --output ${CMAKE_BINARY_DIR}/backend-efficiency-fp-state.json)
+    set_tests_properties(toolchain.backend_efficiency_fp_state PROPERTIES
+                         TIMEOUT 300 RUN_SERIAL TRUE)
     add_test(NAME toolchain.backend_efficiency_perf
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_perf.py
@@ -998,7 +1012,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^determinism\\.s(7|8|9|10|11)$" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "toolchain.performance_baseline" OR
-       tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|perf)$" OR
+       tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|fp_state|perf)$" OR
        tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)$" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
@@ -1013,7 +1027,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
     if(tc_test_name STREQUAL "adversarial.mutation" OR
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
-       tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|perf)$" OR
+       tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|fp_state|perf)$" OR
        tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)$" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR

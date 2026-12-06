@@ -110,29 +110,86 @@ static void test_opt_facts(void) {
 
 static void test_frame_analysis(void) {
     TcPlatformProfile profile;
-    TcBeFrameAnalysisInput input;
+    TcType i32 = {0};
+    TcObject objects[2];
+    const TcType *vreg_types[1];
+    uint32_t vreg_objects[1];
+    TcInstr call;
+    TcBlock block;
+    TcUnit unit;
+    TcIR ir;
     TcBeFrameFacts facts;
+
+    i32.tag = TC_TY_I32;
+    memset(objects, 0, sizeof(objects));
+    objects[0].id = 0u;
+    objects[0].region = TC_REG_FRAME;
+    objects[1].id = 1u;
+    objects[1].region = TC_REG_STATIC;
+    vreg_types[0] = &i32;
+    vreg_objects[0] = 0u;
+    memset(&call, 0, sizeof(call));
+    call.op = TC_CALL;
+    memset(&block, 0, sizeof(block));
+    memset(&unit, 0, sizeof(unit));
+    unit.func_id = TC_UNIT_TOP_LEVEL;
+    unit.blocks = &block;
+    unit.nblocks = 1u;
+    unit.vreg_types = vreg_types;
+    unit.nvregs = 1u;
+    unit.vreg_objects = vreg_objects;
+    unit.nvreg_objects = 1u;
+    memset(&ir, 0, sizeof(ir));
+    ir.objects = objects;
+    ir.nobjects = 2u;
+
     CHECK(tc_profile_init_aarch64_baremetal(&profile) == 1);
     profile.checked_build = 1;
-    memset(&input, 0, sizeof(input));
-    input.has_frame_objects = 1;
-    input.no_escape_proven = 1;
-    tc_be_frame_analysis(&profile, &input, &facts);
-    CHECK(!facts.registry_required);
+    tc_be_frame_analysis_unit(&profile, &ir, &unit, &facts);
+    CHECK(facts.registry_required);
     CHECK(facts.checked_shadow_required);
     CHECK(!facts.frame_pointer_candidate);
     CHECK(!facts.static_base_required);
 
-    input.address_may_escape = 1;
-    input.has_calls = 1;
-    input.has_static_access = 1;
-    tc_be_frame_analysis(&profile, &input, &facts);
+    profile.checked_build = 0;
+    tc_be_frame_analysis_unit(&profile, &ir, &unit, &facts);
+    CHECK(!facts.registry_required);
+    CHECK(!facts.checked_shadow_required);
+    CHECK(!facts.frame_pointer_candidate);
+    CHECK(!facts.static_base_required);
+
+    block.instrs = &call;
+    block.n = 1u;
+    tc_be_frame_analysis_unit(&profile, &ir, &unit, &facts);
+    CHECK(facts.registry_required);
+    CHECK(!facts.checked_shadow_required);
+    CHECK(facts.frame_pointer_candidate);
+    CHECK(!facts.static_base_required);
+
+    block.n = 0u;
+    objects[0].region = TC_REG_STATIC;
+    tc_be_frame_analysis_unit(&profile, &ir, &unit, &facts);
+    CHECK(!facts.registry_required);
+    CHECK(!facts.checked_shadow_required);
+    CHECK(!facts.frame_pointer_candidate);
+    CHECK(facts.static_base_required);
+
+    objects[0].region = TC_REG_FRAME;
+    unit.nvreg_objects = 0u;
+    profile.checked_build = 1;
+    tc_be_frame_analysis_unit(&profile, &ir, &unit, &facts);
+    CHECK(!facts.registry_required);
+    CHECK(!facts.checked_shadow_required);
+
+    tc_be_frame_analysis_unit(NULL, &ir, &unit, &facts);
     CHECK(facts.registry_required);
     CHECK(facts.checked_shadow_required);
     CHECK(facts.frame_pointer_candidate);
-    CHECK(facts.static_base_required);
-
-    tc_be_frame_analysis(&profile, NULL, &facts);
+    tc_be_frame_analysis_unit(&profile, NULL, &unit, &facts);
+    CHECK(facts.registry_required);
+    CHECK(facts.checked_shadow_required);
+    CHECK(facts.frame_pointer_candidate);
+    tc_be_frame_analysis_unit(&profile, &ir, NULL, &facts);
     CHECK(facts.registry_required);
     CHECK(facts.checked_shadow_required);
     CHECK(facts.frame_pointer_candidate);

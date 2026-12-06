@@ -177,6 +177,31 @@ MUTANTS = [
                  "--work-dir", "{build}/mutation-arm32-nan-compare"],
     },
     {
+        "name": "riscv32-fp-state-restore-order",
+        "file": "src/backend/riscv32/emit.c",
+        "old": "\"  lw t0, %llu(s0)\\n\"\n"
+               "                         \"  csrw fcsr, t0\\n\"\n"
+               "                         \"  lw t0, %llu(s0)\\n\"\n"
+               "                         \"  csrw mstatus, t0\\n\"",
+        "new": "\"  lw t0, %llu(s0)\\n\"\n"
+               "                         \"  csrw mstatus, t0\\n\"\n"
+               "                         \"  lw t0, %llu(s0)\\n\"\n"
+               "                         \"  csrw fcsr, t0\\n\"",
+        "target": "tc-aot",
+        "test": ["env", "TC_TOOLCHAIN_JSON={build}/tc-toolchain.json",
+                 "TC_AOT={build}/src/driver/tc-aot", "TC_AOT_LINKER=ld.lld",
+                 "TC_AOT_QEMU_SYSTEM=qemu-system-aarch64",
+                 "TC_AOT_QEMU_SYSTEM_ARM=qemu-system-arm",
+                 "TC_AOT_QEMU_SYSTEM_RISCV32=qemu-system-riscv32",
+                 sys.executable, "tests/tools/backend_efficiency_fp_state.py",
+                 "--check", "--tc-aot", "{build}/src/driver/tc-aot",
+                 "--clang", "clang", "--lld", "ld.lld",
+                 "--qemu-aarch64", "qemu-system-aarch64",
+                 "--qemu-arm", "qemu-system-arm",
+                 "--qemu-riscv", "qemu-system-riscv32",
+                 "--work-dir", "{build}/mutation-riscv32-fp-state"],
+    },
+    {
         "name": "opt-report-contract-version",
         "file": "tests/tools/backend_efficiency_report.py",
         "old": "    require(report[\"contract_version\"] == 1, \"unsupported contract version\")",

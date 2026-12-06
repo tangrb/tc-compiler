@@ -6,23 +6,12 @@
 #include "runtime/profile.h"
 
 typedef struct {
-    int has_frame_objects;
-    int no_escape_proven;
-    int address_may_escape;
-    int has_calls;
-    int has_static_access;
-} TcBeFrameAnalysisInput;
-
-typedef struct {
     int registry_required;
     int checked_shadow_required;
     int frame_pointer_candidate;
     int static_base_required;
 } TcBeFrameFacts;
 
-void tc_be_frame_analysis(const TcPlatformProfile *profile,
-                          const TcBeFrameAnalysisInput *input,
-                          TcBeFrameFacts *out);
 void tc_be_frame_analysis_unit(const TcPlatformProfile *profile, const TcIR *ir,
                                const TcUnit *unit, TcBeFrameFacts *out);
 /* Conservative proof that the finalized unit lowers without any call, including

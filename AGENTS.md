@@ -96,7 +96,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
   4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4 的 S11 产物/确定性、四 profile 最大 token/混合读取与 B1→最终门槛已通过。真实分配器统一 16 字节 header/payload 对齐，由 `runtime.allocator` 直接覆盖；`tests/closeout.py --base` 提供分支提交差异空白门禁。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 `docs/TC发布流程.md`。
 - 0.0.49 文档状态：后端执行效率设计与开发测试计划已冻结；`tests/fixtures/backend_efficiency/`
-  已冻结 manifest、35 个子用例与四 profile calibration。M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成，Bf 与 G13 PASS；完整 CTest 140/140、对抗 15/15、ASan/UBSan 139/139、closeout 51/51 通过。
+  已冻结 manifest、35 个子用例与四 profile calibration。M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成，Bf 与 G13 PASS；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140、closeout 51/51 通过。
 - 测试基建：harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，保留 `ps` 回退；
   case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
   与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
@@ -109,9 +109,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；已注册 CTest 总数 140（fast 68），收尾包含
-  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 139 项。对抗套件 15/15 通过，
-  19 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死，见 `docs/gates/README.md`。
+- 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；已注册 CTest 总数 141（fast 68），收尾包含
+  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 140 项。对抗套件 15/15 通过，
+  20 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

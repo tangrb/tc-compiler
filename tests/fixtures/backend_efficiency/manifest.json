@@ -1588,7 +1588,8 @@
           ],
           "test_ids": [
             "backend.float_fuzz",
-            "toolchain.backend_efficiency_m0a"
+            "toolchain.backend_efficiency_m0a",
+            "toolchain.backend_efficiency_fp_state"
           ],
           "exemptions": [],
           "iterations": null

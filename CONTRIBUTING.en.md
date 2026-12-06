@@ -109,8 +109,8 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 140 registered tests (68 fast), 2 automation gates and 51 static closing checks; G0–G13 PASS, with 0.0.49 M0a–M4 and G13 complete.
-The CI preset runs 139 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+There are 141 registered tests (68 fast), 2 automation gates and 51 static closing checks; G0–G13 PASS, with 0.0.49 M0a–M4 and G13 complete.
+The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
 `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`

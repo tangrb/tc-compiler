@@ -164,25 +164,3 @@ int tc_be_unit_machine_leaf(const TcPlatformProfile *profile, const TcIR *ir,
     }
     return 1;
 }
-
-void tc_be_frame_analysis(const TcPlatformProfile *profile,
-                          const TcBeFrameAnalysisInput *input,
-                          TcBeFrameFacts *out) {
-    int has_objects;
-    if (out == NULL) {
-        return;
-    }
-    memset(out, 0, sizeof(*out));
-    if (profile == NULL || input == NULL) {
-        out->registry_required = 1;
-        out->checked_shadow_required = 1;
-        out->frame_pointer_candidate = 1;
-        return;
-    }
-    has_objects = input->has_frame_objects != 0;
-    out->registry_required = has_objects &&
-        (!input->no_escape_proven || input->address_may_escape);
-    out->checked_shadow_required = profile->checked_build && has_objects;
-    out->frame_pointer_candidate = input->has_calls || input->address_may_escape;
-    out->static_base_required = input->has_static_access;
-}
