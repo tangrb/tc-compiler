@@ -64,6 +64,10 @@ ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 # Adversarial tests (seven fast + two slow: source, harness and M1–M4 layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
+# Focused 0.0.49 backend-efficiency gates
+ctest --test-dir .tmp/build --output-on-failure \
+  -R '^(backend\.(opt_facts|frame_analysis|report|execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)|toolchain\.backend_efficiency_(manifest|report|fp|fp_state|perf))$'
+
 # Bounded parallelism and observational metrics (gate semantics are unchanged)
 ctest --test-dir .tmp/build -R '^harness\.conformance$' --output-on-failure
 TC_TEST_METRICS=1 ctest --test-dir .tmp/build \
@@ -193,6 +197,13 @@ All three native backends cover all 51 opcodes and support checked builds, multi
 accesses, static data, reset entry, BSS clearing, ELF/flat artifacts and far branches. ABI rules and
 scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 
+The 0.0.49 backend-efficiency fast paths are integrated: four-profile direct field access and
+1–16 byte small-struct `copy`, conservative frame analysis with inline frame tables, native
+AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D arithmetic/comparison. ARM32 F64 remains a software
+helper; `mod`, float↔integer casts and unproven cases continue to use helpers.
+`tc-aot --opt-report[=<path>]` emits stable JSON while reusing output-identity checks and atomic
+publication.
+
 ### Debugging, observation and project capabilities
 
 - IR dumps, VM traces, statistics, structured trap context and diagnostic JSONL.
@@ -214,7 +225,7 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
   joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
   negative mutations, M0–M4 tool/module/runtime-buffer failure closure, harness deadline/cleanup/
-  process-identity checks, 44 layout mutants and critical source mutation tests.
+  process-identity checks, 44 layout mutants and 23 critical source/evidence mutants.
 - The real runtime allocator aligns headers and payloads to 16 bytes; `runtime.allocator` covers
   alignment, splitting, reuse, realloc and capacity boundaries, while
   `conformance.s11_runtime_alloc` covers four-profile 16 KiB float tokens and mixed reads.
@@ -229,11 +240,10 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 - The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- **G13 PASS:** 0.0.49 backend efficiency M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point and M4 `--opt-report`/integration are complete; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass.
+- **G13 PASS:** 0.0.49 backend efficiency M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point and M4 `--opt-report`/integration are complete; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, with all 23 critical source/evidence and 44 M1–M4 layout mutants killed.
 - **G0–G12 PASS.** 0.0.48 M0–M4 pass, local M5 closeout is complete and the release is published, including four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
-  runtime gates. The suite currently registers 141 CTests and the focused backend-efficiency gates pass; the 0.0.48 release passed ASan/UBSan 120/120;
-  all 23 critical source/evidence and 44 M1–M4 layout mutants are killed. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
+  runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
@@ -298,10 +308,18 @@ from `PATH`.
 | [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
 | [TC Development Test Plan 0.0.48](docs/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
 | [TC Runtime Modularization Design 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
+| [TC Backend Efficiency Design 0.0.49](docs/TC后端执行效率设计-0.0.49.md) | Field/copy, frame/call, floating-point, report and backend-capability contracts |
+| [TC Development Test Plan 0.0.49](docs/TC开发计划-0.0.49.md) | M0a–M4, performance criteria, test system and G13 gate |
 | [M0 baseline record](docs/gates/TC-M0基线记录-0.0.48.md) | Four-profile B0, fixed fixtures and dual-arena prototype evidence |
 | [M1 link-layout record](docs/gates/TC-M1链接布局记录-0.0.48.md) | Four-profile B1, 4 KiB/GC/root evidence and M1 adversarial coverage |
 | [M2 runtime-module record](docs/gates/TC-M2运行时模块记录-0.0.48.md) | Runtime modules, type-specific helpers, named sections, function/descriptor GC and M2 adversarial evidence |
 | [M3 runtime-buffer record](docs/gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` frames, dual arenas, bounded input/decimal buffers and M3 adversarial evidence |
+| [M0a evidence record](docs/gates/TC-M0a前置证据记录-0.0.49.md) | Fixture/traceability, report contract, FP probe and performance-calibration evidence |
+| [M0b baseline record](docs/gates/TC-M0b实施基线记录-0.0.49.md) | Host capabilities/facts/frame analysis, fixture validation and four-profile B0 |
+| [M1 field/copy record](docs/gates/TC-M1字段复制记录-0.0.49.md) | Four-profile field/copy fast paths, B1 and adversarial evidence |
+| [M2 frame/call record](docs/gates/TC-M2帧调用记录-0.0.49.md) | Inline frame table, call fast paths, B2 and adversarial evidence |
+| [M3 floating-point record](docs/gates/TC-M3浮点记录-0.0.49.md) | Three-backend FP fast paths, FP state, B3 and adversarial evidence |
+| [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
 | [Adversarial testing and review plan](docs/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

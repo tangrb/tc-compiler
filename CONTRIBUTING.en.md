@@ -21,7 +21,8 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- 0.0.49 struct access, stack-frame/call and floating-point fast paths.
+- 0.0.49 release hardening, regression/evidence maintenance and documentation consistency.
+- Planning and implementation for 0.0.50 inline assembly and hidden runtime intrinsics.
 - Release-process and Release-gate maintenance.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
 - Native compiler design: IR, ABI, profiles, roadmap.

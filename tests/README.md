@@ -45,6 +45,19 @@ manifest/追溯、报告契约与能力矩阵、RISC-V32 FP 状态 observer、�
 M0b 建立基线时不改变既有 lowering；M1–M4 已登记 `backend.asm_shape`、`backend.frame_abi`、
 `backend.float_fuzz`、`backend.report_cli` 与阶段 `backend.perf`，覆盖字段/复制、内联帧表、四 profile 浮点 fuzz、`--opt-report` 和 B1/B2/B3/Bf。
 
+0.0.49 聚焦回归可先运行工具/报告与后端入口，再运行完整套件：
+
+```sh
+ctest --test-dir .tmp/build --output-on-failure \
+  -R '^toolchain\.backend_efficiency_(manifest|report|fp|fp_state|perf)$'
+ctest --test-dir .tmp/build --output-on-failure \
+  -R '^backend\.(opt_facts|frame_analysis|report|execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)$'
+```
+
+`toolchain.backend_efficiency_fp_state` 在三后端生成代码中检查 F32/F64 正常值、NaN/Inf
+helper 回退、strict trap、返回位模式、调用者 FP 状态与实际 helper 命中，并覆盖编译、链接和
+QEMU 子进程超时；对应负向变异由 `adversarial.mutation` 执行。
+
 `determinism.s1` 默认保持完整验证；`--phase=repeated|harness|order` 可单独运行
 重复执行、哈希种子或顺序扰动阶段，`--shard-index`/`--shard-count` 对源与用例
 确定性分片并输出进度。分片报告使用独立文件名，不能替代完整门禁；

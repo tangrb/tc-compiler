@@ -102,14 +102,14 @@
 | 四 profile B0（M0 历史基线）、ELF/section/BSS/归档闭包 | `toolchain.size_baseline` |
 | 双 allocator、16 KiB Token、混合读取与 restart/replay | `toolchain.arena_prototype` |
 | 语义/输入、诊断、指针、文件身份、发布工作流与 M0 工具对抗 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.runtime_size` |
-| 关键源码变异 | `adversarial.mutation`（10/10 killed） |
+| 关键源码变异 | `adversarial.mutation`（当前总数见“当前结论”） |
 
 ## 0.0.48 M1 证据入口
 
 | 范围 | 当前证据 |
 | ---- | ---- |
 | 四 profile B1、4 KiB、GC、根集合、ICF、flat 重复 | `toolchain.size_baseline`、`toolchain.runtime_layout` |
-| M1 失败关闭与负向变异 | `adversarial.runtime_layout`（49 checks、20/20 killed） |
+| M1 失败关闭与负向变异 | `adversarial.runtime_layout` |
 | 并行、进程快照、增量 mutation 与性能观测 | `tests/README.md`、`src/CONTRACTS.md` |
 
 ## 0.0.48 M2 证据入口
@@ -118,7 +118,7 @@
 | ---- | ---- |
 | 运行时模块、类型专用 helper 与混合读取 | `runtime.unit`、`toolchain.runtime_layout` |
 | 函数/描述符 GC、模块闭包、helper 隔离与命名 section | `toolchain.runtime_layout`、`conformance.s8_artifact` |
-| M2 模块/helper/section 对抗 | `adversarial.runtime_layout`（75 checks、35/35 killed） |
+| M2 模块/helper/section 对抗 | `adversarial.runtime_layout` |
 | 自动对抗/差异门禁与静态收尾 | `tests/closeout.py --gates-only`、`tests/closeout.py` |
 
 ## 0.0.48 M3 与 harness 证据入口
@@ -126,7 +126,7 @@
 | 范围 | 当前证据 |
 | ---- | ---- |
 | `D+1` 帧表、64/384 KiB 双 arena、16 KiB Token/replay 与十进制几何增长 | `runtime.unit`、`toolchain.runtime_layout`、`toolchain.arena_prototype` |
-| M3 BSS/arena/状态码失败关闭 | `adversarial.runtime_layout`（100 checks、39/39 killed） |
+| M3 BSS/arena/状态码失败关闭 | `adversarial.runtime_layout` |
 | harness deadline、清理预算、PID 复用、快照失败与 libproc 缓存 | `adversarial.harness_timeout` |
 | harness 高负载并发重复 | `harness.selftest_stress` |
 
@@ -137,7 +137,7 @@
 | 四 profile asm/obj/ELF/flat 与重复静态字节 | `conformance.s11_artifact` |
 | 四 profile 重复/跨根/O0/O2/checked 分离 | `determinism.s11` |
 | B1→最终 ELF/BSS 门槛 | `toolchain.size_baseline` |
-| M4 失败关闭、S11 门禁与 allocator 内部错误/OOM 分离 | `adversarial.runtime_layout`（118 checks、44/44 killed、2 项故障注入） |
+| M4 失败关闭、S11 门禁与 allocator 内部错误/OOM 分离 | `adversarial.runtime_layout`（2 项故障注入） |
 | 真实分配器对齐与四 profile 最大 token/混合读取 | `runtime.allocator`、`conformance.s11_runtime_alloc` |
 | 分支提交差异空白与审查证据结构 | `tests/closeout.py --base`、[证据 schema](schemas/adversarial-review-evidence.schema.json) |
 

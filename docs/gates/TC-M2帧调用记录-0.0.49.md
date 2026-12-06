@@ -15,7 +15,7 @@
 | 帧表契约 | `TcRtFrameTable` 单头文件、固定偏移、`.bss.tc_frames` | `toolchain.runtime_layout` |
 | B2 | 四 profile 两次调用 workload 三次重复与跨根产物一致 | `backend.perf`、`.tmp/build/backend-efficiency-b2.json` |
 | 回归 | S8 差分/checked、S9 ARM32、S10 RISC-V/checked | 对应 CTest |
-| 对抗 | 全套 12 项，含 ARM32 内联 leave 变异 | `adversarial.*` |
+| 对抗 | M2 帧/调用失败关闭与 ARM32 内联 leave 等源码变异 | `adversarial.backend_efficiency_m2`、`adversarial.mutation` |
 
 ## B2 动态指令
 

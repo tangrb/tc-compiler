@@ -134,14 +134,22 @@ host-only dual-allocator prototype under `.tmp/`.
 
 The 0.0.49 [backend efficiency design](../docs/TC后端执行效率设计-0.0.49.md) and
 [development test plan](../docs/TC开发计划-0.0.49.md) are frozen. M0a–M4 implementation is
-complete and G13 is PASS.
+complete and G13 is PASS. M1 adds four-profile direct field access and inline 1–16 byte
+small-struct copies; M2 adds conservative frame analysis, inline `TcRtFrameTable` updates and
+call fast paths; M3 adds native AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D arithmetic/comparison
+while ARM32 F64 remains software-implemented; M4 adds `tc-aot --opt-report[=<path>]` with
+output-identity checks and atomic publication. Generated-code FP-state tests cover F32/F64
+normal values, NaN/Inf helper fallback, strict traps, return bits, caller state, observed helper
+hits and subprocess timeouts on all three backends. RISC-V32 keeps saved `mstatus` in a register
+separate from `fcsr` and restores `fcsr` before `mstatus`.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure
 closure, M1–M4 link-layout/module/runtime-buffer failure closure and 44 layout mutants,
 harness deadline/cleanup/process-identity checks, negative release-workflow mutations,
-and source mutation tests for diagnostic ordering, signed overflow,
-the AArch64 composite threshold, output identity and release auditing. The
+and 23 critical source/evidence mutants covering diagnostic ordering, signed overflow,
+the AArch64 composite threshold, output identity, release auditing and three-backend
+FP-state save/restore. The
 release workflow requires SHA-pinned actions, read-only default permissions,
 no `pull_request_target` or fail-open steps, commit-bound evidence queries and
 identity-scoped candidate cleanup. `UBScan` is not a repository workflow;

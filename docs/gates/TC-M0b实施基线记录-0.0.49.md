@@ -17,8 +17,7 @@
 | fixture | 26 case、35 子用例、496 checks、169 结构断言 | `backend.execution` |
 | 四 profile B0 | 9 workload 的 asm/obj/ELF/flat 跨根字节一致，dynamic insns 与 calibration 一致 | `backend.perf`、`.tmp/build/backend-efficiency-b0.json` |
 | M0b 对抗 | fixture 断言词表、B0 profile/artifact/count 失败关闭 | `adversarial.backend_efficiency_m0b` |
-| 完整回归 | 132/132 CTest 通过 | 完整 CTest |
-| 收尾门禁 | 对抗 11/11、51/51 静态检查通过 | `tests/closeout.py --build-dir .tmp/build` |
+| 完整回归/收尾 | 当前完整回归与收尾结果见 G13 记录 | 完整 CTest、`tests/closeout.py` |
 
 ## 复现命令
 

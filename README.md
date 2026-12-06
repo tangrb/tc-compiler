@@ -58,6 +58,10 @@ ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 # 对抗测试（7 个 fast + 2 个 slow：源码、harness 与 M1–M4 布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
+# 0.0.49 后端执行效率聚焦门禁
+ctest --test-dir .tmp/build --output-on-failure \
+  -R '^(backend\.(opt_facts|frame_analysis|report|execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)|toolchain\.backend_efficiency_(manifest|report|fp|fp_state|perf))$'
+
 # 有界并行与观测性性能计数（不改变门禁语义）
 ctest --test-dir .tmp/build -R '^harness\.conformance$' --output-on-failure
 TC_TEST_METRICS=1 ctest --test-dir .tmp/build \
@@ -180,6 +184,11 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 复位入口、BSS 清零、ELF/flat 产物与远距离分支。ABI 规则与范围限制见
 [ABI 规则矩阵](tests/conformance/abi/README.md)。
 
+0.0.49 后端执行效率快速路径已接入：四 profile 字段直接访问与 1–16 字节小结构体 `copy`、
+保守帧分析与内联帧表、AArch64 F32/F64、ARM32 F32 与 RISC-V32 F/D 原生算术/比较；
+ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景继续回退 helper。
+`tc-aot --opt-report[=<path>]` 输出稳定 JSON 报告，复用输出身份检查与原子发布。
+
 ### 调试、观测与工程能力
 
 - IR dump、VM trace、统计、结构化 trap 上下文与诊断 JSONL。
@@ -194,7 +203,7 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、M0–M4 工具/模块/运行时缓冲失败关闭、
-  harness deadline/清理/进程身份检查、44 个布局变异与关键源码变异测试。
+  harness deadline/清理/进程身份检查、44 个布局变异与 23 个关键源码/证据变异测试。
 - 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
   与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
 - `tests/closeout.py --base <revision>` 增加分支提交差异的 `git diff --check` 门禁；对抗审查证据使用
@@ -208,9 +217,8 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 - CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 140 项。
 - 0.0.46 baseline harness 873/873，覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
-- **G0–G12 PASS**；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1`、双 arena、真实分配器对齐与 S11 运行时门禁。
-  当前注册 141 项 CTest，后端效率聚焦门禁通过；0.0.48 发布时 ASan/UBSan 120/120 通过；当前 23 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 的 Gate、双平台构建与 Publish 全部成功。
-- **G13 PASS**：0.0.49 后端执行效率 M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过。
+- **G0–G12 PASS**；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1`、双 arena、真实分配器对齐与 S11 运行时门禁。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 的 Gate、双平台构建与 Publish 全部成功。
+- **G13 PASS**：0.0.49 后端执行效率 M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，23 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
@@ -269,10 +277,18 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 | [TC 开发目标规划 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md) | 后续版本目标、里程碑、依赖、风险与验收门槛 |
 | [TC 开发计划 0.0.48](docs/TC开发计划-0.0.48.md) | 0.0.48 开发测试计划与 G12 门禁 |
 | [TC 运行时模块化设计 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 模块、私有 API、构建/链接与 arena 详细设计 |
+| [TC 后端执行效率设计 0.0.49](docs/TC后端执行效率设计-0.0.49.md) | 字段/复制、帧/调用、浮点、报告与后端能力契约 |
+| [TC 开发计划 0.0.49](docs/TC开发计划-0.0.49.md) | M0a–M4、性能口径、测试体系与 G13 门禁 |
 | [M0 基线记录](docs/gates/TC-M0基线记录-0.0.48.md) | 四 profile B0、固定 fixture 与双 arena 原型证据 |
 | [M1 链接布局记录](docs/gates/TC-M1链接布局记录-0.0.48.md) | 四 profile B1、4 KiB/GC/根集合与 M1 对抗证据 |
 | [M2 运行时模块记录](docs/gates/TC-M2运行时模块记录-0.0.48.md) | 模块拆分、类型专用 helper、命名 section、函数/描述符 GC 与 M2 对抗证据 |
 | [M3 BSS 与输入缓冲记录](docs/gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` 帧表、双 arena、16 KiB Token、状态码与 M3 对抗证据 |
+| [M0a 前置证据记录](docs/gates/TC-M0a前置证据记录-0.0.49.md) | fixture/追溯、报告契约、FP 探针与性能校准证据 |
+| [M0b 实施基线记录](docs/gates/TC-M0b实施基线记录-0.0.49.md) | 宿主能力/事实/帧分析、fixture 验证与四 profile B0 |
+| [M1 字段复制记录](docs/gates/TC-M1字段复制记录-0.0.49.md) | 四 profile 字段/复制快速路径、B1 与对抗证据 |
+| [M2 帧调用记录](docs/gates/TC-M2帧调用记录-0.0.49.md) | 内联帧表、调用快速路径、B2 与对抗证据 |
+| [M3 浮点记录](docs/gates/TC-M3浮点记录-0.0.49.md) | 三后端浮点快速路径、FP 状态、B3 与对抗证据 |
+| [G13 门禁报告](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
 | [对抗性测试与审查方案](docs/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、发布门禁与审查清单 |
 | [测试指南](tests/README.md) | CTest 入口、标签、证据、确定性与性能基线 |
 | [文档地图](docs/README.md) | 文档入口与阅读顺序 |

@@ -7,6 +7,7 @@
 - The backend efficiency design and development test plan are frozen, covering field access, small-struct copies, frames/calls, AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D fast paths.
 - ARM32 F64 remains software-implemented; the language, 51 opcodes, 80 diagnostic codes, public ABI and platform mapping are unchanged.
 - The documents define the M0a/M0b split, fixed performance criteria, report contract, fixture traceability and G13 gate.
+- The root README, contribution guide, source/test indexes and gate navigation now include the current 0.0.49 status, FP validation coverage and mutation counts.
 
 ### M0a
 

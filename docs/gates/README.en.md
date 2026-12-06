@@ -73,6 +73,17 @@ See the [M0a record](TC-M0a前置证据记录-0.0.49.md) for conclusions, reprod
 
 See the [M0b record](TC-M0b实施基线记录-0.0.49.md) for conclusions, reproduction commands and current limits.
 
+## 0.0.49 M3 evidence entry points
+
+| Scope | Current evidence |
+| --- | --- |
+| Four-profile floating-point execution, special bit patterns and fixed-seed fuzz | `backend.float_fuzz` |
+| Native instructions, helper fallback and FP-state save/restore | `backend.float_fuzz`, `toolchain.backend_efficiency_fp`, `toolchain.backend_efficiency_fp_state` (F32/F64 normal/NaN/Inf, strict traps, return bits, caller state, helper hits and timeouts) |
+| Four-profile B3 dynamic-instruction/ELF gates | `backend.perf`, `.tmp/build/backend-efficiency-b3.json` |
+| M3 fail-closed checks | `adversarial.backend_efficiency_m3` |
+
+See the [M3 record](TC-M3浮点记录-0.0.49.md) for conclusions, reproduction commands and current limits.
+
 ## Adversarial review evidence
 
 Adversarial review JSON uses the [shared schema](schemas/adversarial-review-evidence.schema.json)
@@ -101,14 +112,14 @@ git history rather than branch documentation.
 | Four-profile B0 (historical M0 baseline), ELF/section/BSS/archive closure | `toolchain.size_baseline` |
 | Dual allocators, 16 KiB tokens, mixed reads and restart/replay | `toolchain.arena_prototype` |
 | Semantics/input, diagnostics, pointers, filesystem identity, release workflows and M0 tool adversaries | `adversarial.semantics_oracle`, `adversarial.diagnostics`, `adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`, `adversarial.runtime_size` |
-| Critical source mutants | `adversarial.mutation` (10/10 killed) |
+| Critical source mutants | `adversarial.mutation` (current total is listed under “Current conclusion”) |
 
 ## 0.0.48 M1 evidence entry points
 
 | Scope | Current evidence |
 | ---- | --------------- |
 | Four-profile B1, 4 KiB, GC, roots, ICF and flat repetition | `toolchain.size_baseline`, `toolchain.runtime_layout` |
-| M1 failure closure and negative mutants | `adversarial.runtime_layout` (49 checks, 20/20 killed) |
+| M1 failure closure and negative mutants | `adversarial.runtime_layout` |
 | Parallelism, process snapshots, incremental mutation and metrics | `tests/README.md`, `src/CONTRACTS.md` |
 
 ## 0.0.48 M2 evidence entry points
@@ -117,7 +128,7 @@ git history rather than branch documentation.
 | ---- | --------------- |
 | Runtime modules, type-specific helpers and mixed reads | `runtime.unit`, `toolchain.runtime_layout` |
 | Function/descriptor GC, module closure, helper isolation and named sections | `toolchain.runtime_layout`, `conformance.s8_artifact` |
-| M2 module/helper/section adversaries | `adversarial.runtime_layout` (75 checks, 35/35 killed) |
+| M2 module/helper/section adversaries | `adversarial.runtime_layout` |
 | Automated adversarial/diff gates and static closeout | `tests/closeout.py --gates-only`, `tests/closeout.py` |
 
 ## 0.0.48 M4 evidence entry points
@@ -126,7 +137,7 @@ git history rather than branch documentation.
 | ---- | ---------------- |
 | Four-profile S11 artifacts, determinism and B1-to-final size gates | `conformance.s11_artifact`, `determinism.s11`, `toolchain.size_baseline` |
 | Real allocator alignment and four-profile maximum-token/mixed reads | `runtime.allocator`, `conformance.s11_runtime_alloc` |
-| Failure closure, internal-error/OOM separation and negative mutants | `adversarial.runtime_layout` (118 checks, 44/44 killed, 2 fault injections) |
+| Failure closure, internal-error/OOM separation and negative mutants | `adversarial.runtime_layout` (2 fault injections) |
 | Committed branch-diff whitespace and review-evidence structure | `tests/closeout.py --base`, [evidence schema](schemas/adversarial-review-evidence.schema.json) |
 
 ## 0.0.48 M3 and harness evidence entry points
@@ -134,7 +145,7 @@ git history rather than branch documentation.
 | Scope | Current evidence |
 | ----- | --------------- |
 | `D+1` frames, 64/384 KiB dual arenas, 16 KiB tokens/replay and geometric decimal growth | `runtime.unit`, `toolchain.runtime_layout`, `toolchain.arena_prototype` |
-| M3 BSS/arena/status failure closure | `adversarial.runtime_layout` (100 checks, 39/39 killed) |
+| M3 BSS/arena/status failure closure | `adversarial.runtime_layout` |
 | Harness deadlines, cleanup budget, PID reuse, snapshot failure and libproc cache | `adversarial.harness_timeout` |
 | Harness concurrent repeats under load | `harness.selftest_stress` |
 

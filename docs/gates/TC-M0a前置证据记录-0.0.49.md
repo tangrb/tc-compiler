@@ -20,9 +20,8 @@
 | 重复/跨根 | 四 profile 各 3 次计数一致，跨根 ELF/计数一致 | `toolchain.backend_efficiency_perf` |
 | ARM32 基线修复 | 600 次循环调用与 int64 返回通过；平台/ABI/确定性通过 | `conformance.s9_arm32`、`conformance.s9_arm32_interop`、`determinism.s9` |
 | M0a 对抗 | manifest 路径/身份、Trace、ELF、报告失败关闭通过 | `adversarial.backend_efficiency_m0a` |
-| 源码变异 | 10/10 killed，含 ARM32 frame-leave | `adversarial.mutation` |
-| 完整回归 | 126/126 CTest 通过 | 完整 CTest |
-| 收尾门禁 | 对抗 10/10、51/51 静态检查通过 | `tests/closeout.py --build-dir .tmp/build` |
+| 源码变异 | ARM32 frame-leave 等负向变异被杀死；当前总数见 G13 记录 | `adversarial.mutation` |
+| 完整回归/收尾 | 当前完整回归与收尾结果见 G13 记录 | 完整 CTest、`tests/closeout.py` |
 
 ## 复现命令
 

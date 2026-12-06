@@ -20,7 +20,8 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 当前可贡献内容
 
-- 0.0.49 结构体访问、栈帧/调用与浮点快速路径。
+- 0.0.49 发布收尾、回归/证据维护与文档一致性。
+- 0.0.50 内联汇编与隐藏 runtime intrinsics 的规划和实现。
 - 发布流程与 Release 门禁维护。
 - 0.0.46 标准勘误、歧义澄清、诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
