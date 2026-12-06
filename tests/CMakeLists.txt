@@ -494,13 +494,15 @@ if(TC_ENABLE_AOT_TESTS)
                      --tc-aot $<TARGET_FILE:tc-aot>
                      --clang ${TC_TARGET_CLANG}
                      --lld ${TC_LLD}
+                     --llvm-nm ${TC_LLVM_NM}
                      --qemu-aarch64 ${TC_QEMU_SYSTEM_AARCH64}
                      --qemu-arm ${TC_QEMU_SYSTEM_ARM}
                      --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
+                     --timeout 120
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-fp-state
                      --output ${CMAKE_BINARY_DIR}/backend-efficiency-fp-state.json)
     set_tests_properties(toolchain.backend_efficiency_fp_state PROPERTIES
-                         TIMEOUT 300 RUN_SERIAL TRUE)
+                         TIMEOUT 600 RUN_SERIAL TRUE)
     add_test(NAME toolchain.backend_efficiency_perf
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_perf.py

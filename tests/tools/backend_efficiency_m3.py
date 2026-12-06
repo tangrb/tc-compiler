@@ -91,7 +91,7 @@ def check_asm(profile: str, f32: str, f64: str) -> None:
         for text in (f32, f64):
             check("csrrw t0, fcsr, zero" in text and "csrw fcsr, t0" in text,
                   f"{profile}: fcsr is not cleared/restored")
-            check("csrr t0, mstatus" in text and "csrw mstatus, t0" in text,
+            check("csrr t1, mstatus" in text and "csrw mstatus, t1" in text,
                   f"{profile}: mstatus.FS is not saved/restored")
             check("fmadd" not in text and "fmsub" not in text,
                   f"{profile}: fused floating-point instruction emitted")

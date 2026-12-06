@@ -26,11 +26,11 @@
 - M3 adds native AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D arithmetic/comparison with FP-state preservation; NaN, exceptions, strict traps, `mod` and unproven cases fall back to helpers, while ARM32 F64 remains software-implemented.
 - M4 adds `tc-aot --opt-report[=<path>]` with output-identity checks and atomic publication; all four-profile Bf dynamic-instruction and ELF-size gates pass.
 - Review fixes cover the AArch64 inline frame-table stride and ARM32 F32 NaN-comparison helper ABI; all three backends now consume shared scalar facts, and report validation checks contract version, symbol shape and top-level source identity.
-- Fixed CTest tool-discovery order and the frame-analysis unit entry point; added generated-code FP-state call tests for all three backends and corrected RISC-V32 `fcsr`/`mstatus.FS` save/restore ordering.
+- Fixed CTest tool-discovery order and the frame-analysis unit entry point; generated-code FP-state tests now cover F32/F64 normal, NaN/Inf helper fallback, strict traps, return bits, caller state and observed helper hits on all three backends, with subprocess timeouts threaded throughout; fixed RISC-V32 `mstatus` save clobbering by the `fcsr` read and `fcsr`/`mstatus.FS` restore ordering.
 
 ### Testing and release
 
-- The suite registers 141 CTests (68 fast); full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 20 critical source/evidence mutants and 44 layout mutants are killed. The CI preset runs 140 after excluding the resource-heavy long-branch case.
+- The suite registers 141 CTests (68 fast); full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 23 critical source/evidence mutants and 44 layout mutants are killed. The CI preset runs 140 after excluding the resource-heavy long-branch case.
 
 ### Status
 

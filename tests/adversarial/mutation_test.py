@@ -25,6 +25,22 @@ import toolchain  # noqa: E402
 
 toolchain.install()
 
+
+def fp_state_test(name: str) -> list[str]:
+    return ["env", "TC_TOOLCHAIN_JSON={build}/tc-toolchain.json",
+            "TC_AOT={build}/src/driver/tc-aot", "TC_AOT_LINKER=ld.lld",
+            "TC_AOT_QEMU_SYSTEM=qemu-system-aarch64",
+            "TC_AOT_QEMU_SYSTEM_ARM=qemu-system-arm",
+            "TC_AOT_QEMU_SYSTEM_RISCV32=qemu-system-riscv32",
+            sys.executable, "tests/tools/backend_efficiency_fp_state.py",
+            "--check", "--tc-aot", "{build}/src/driver/tc-aot",
+            "--clang", "clang", "--lld", "ld.lld", "--llvm-nm", "llvm-nm",
+            "--qemu-aarch64", "qemu-system-aarch64",
+            "--qemu-arm", "qemu-system-arm",
+            "--qemu-riscv", "qemu-system-riscv32",
+            "--work-dir", f"{{build}}/{name}", "--output", f"{{build}}/{name}.json"]
+
+
 MUTANTS = [
     {
         "name": "diagnostic-stage-order",
@@ -177,6 +193,47 @@ MUTANTS = [
                  "--work-dir", "{build}/mutation-arm32-nan-compare"],
     },
     {
+        "name": "aarch64-fp-state-restore",
+        "file": "src/backend/aarch64/emit.c",
+        "old": "\"  ldr x9, [x19, #%llu]\\n\"\n"
+               "                     \"  msr fpsr, x9\\n\"",
+        "new": "\"  ldr x9, [x19, #%llu]\\n\"\n"
+               "                     \"  msr fpsr, xzr\\n\"",
+        "target": "tc-aot",
+        "test": fp_state_test("mutation-aarch64-fp-state"),
+    },
+    {
+        "name": "arm32-fp-state-restore",
+        "file": "src/backend/arm32/emit.c",
+        "old": "\"  ldr r12, [r9, #%llu]\\n\"\n"
+               "                                  \"  vmsr fpscr, r12\\n\"",
+        "new": "\"  ldr r12, [r9, #%llu]\\n\"\n"
+               "                                  \"  movs r12, #0\\n\"\n"
+               "                                  \"  vmsr fpscr, r12\\n\"",
+        "target": "tc-aot",
+        "test": fp_state_test("mutation-arm32-fp-state"),
+    },
+    {
+        "name": "riscv32-fp-state-save-clobber",
+        "file": "src/backend/riscv32/emit.c",
+        "old": "\"  csrr t1, mstatus\\n\"\n"
+               "                         \"  sw t1, %llu(s0)\\n\"\n"
+               "                         \"  csrrw t0, fcsr, zero\\n\"\n"
+               "                         \"  sw t0, %llu(s0)\\n\"\n"
+               "                         \"  li t0, 0x6000\\n\"\n"
+               "                         \"  or t1, t1, t0\\n\"\n"
+               "                         \"  csrw mstatus, t1\\n\"",
+        "new": "\"  csrr t1, fcsr\\n\"\n"
+               "                         \"  sw t1, %llu(s0)\\n\"\n"
+               "                         \"  csrrw t0, fcsr, zero\\n\"\n"
+               "                         \"  sw t0, %llu(s0)\\n\"\n"
+               "                         \"  li t0, 0x6000\\n\"\n"
+               "                         \"  or t1, t1, t0\\n\"\n"
+               "                         \"  csrw mstatus, t1\\n\"",
+        "target": "tc-aot",
+        "test": fp_state_test("mutation-riscv32-fp-save"),
+    },
+    {
         "name": "riscv32-fp-state-restore-order",
         "file": "src/backend/riscv32/emit.c",
         "old": "\"  lw t0, %llu(s0)\\n\"\n"
@@ -188,18 +245,7 @@ MUTANTS = [
                "                         \"  lw t0, %llu(s0)\\n\"\n"
                "                         \"  csrw fcsr, t0\\n\"",
         "target": "tc-aot",
-        "test": ["env", "TC_TOOLCHAIN_JSON={build}/tc-toolchain.json",
-                 "TC_AOT={build}/src/driver/tc-aot", "TC_AOT_LINKER=ld.lld",
-                 "TC_AOT_QEMU_SYSTEM=qemu-system-aarch64",
-                 "TC_AOT_QEMU_SYSTEM_ARM=qemu-system-arm",
-                 "TC_AOT_QEMU_SYSTEM_RISCV32=qemu-system-riscv32",
-                 sys.executable, "tests/tools/backend_efficiency_fp_state.py",
-                 "--check", "--tc-aot", "{build}/src/driver/tc-aot",
-                 "--clang", "clang", "--lld", "ld.lld",
-                 "--qemu-aarch64", "qemu-system-aarch64",
-                 "--qemu-arm", "qemu-system-arm",
-                 "--qemu-riscv", "qemu-system-riscv32",
-                 "--work-dir", "{build}/mutation-riscv32-fp-state"],
+        "test": fp_state_test("mutation-riscv32-fp-state"),
     },
     {
         "name": "opt-report-contract-version",

@@ -33,7 +33,7 @@ snapshots stay in git history rather than branch documentation.
   preset runs 140 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass;
-  all 20 critical source/evidence and 44 M1–M4 layout mutants are killed.
+  all 23 critical source/evidence and 44 M1–M4 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are
@@ -55,7 +55,7 @@ snapshots stay in git history rather than branch documentation.
 | Scope | Current evidence |
 | --- | --- |
 | Fixture manifest/traceability, report contract and capability matrix | `toolchain.backend_efficiency_manifest`, `toolchain.backend_efficiency_report` |
-| RISC-V32 FP-state observer and three-backend generated-code state preservation | `toolchain.backend_efficiency_fp`, `toolchain.backend_efficiency_fp_state` |
+| RISC-V32 FP-state observer and three-backend generated-code state preservation | `toolchain.backend_efficiency_fp`, `toolchain.backend_efficiency_fp_state` (F32/F64 normal/NaN/Inf, strict traps, return bits, caller state, helper hits and timeouts) |
 | Four-profile dynamic-insn/ELF calibration, repeats and cross-root protocol | `toolchain.backend_efficiency_perf`, `tests/fixtures/backend_efficiency/perf_workloads/calibration.json` |
 | ARM32 frame-registry return balance | `conformance.s9_arm32`, `conformance.s9_arm32_interop`, `determinism.s9`, `adversarial.mutation` |
 | M0a fail-closed checks | `adversarial.backend_efficiency_m0a` |

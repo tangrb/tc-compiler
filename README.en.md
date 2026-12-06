@@ -233,7 +233,7 @@ scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 - **G0–G12 PASS.** 0.0.48 M0–M4 pass, local M5 closeout is complete and the release is published, including four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. The suite currently registers 141 CTests and the focused backend-efficiency gates pass; the 0.0.48 release passed ASan/UBSan 120/120;
-  all 20 critical source/evidence and 44 M1–M4 layout mutants are killed. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
+  all 23 critical source/evidence and 44 M1–M4 layout mutants are killed. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
   completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),

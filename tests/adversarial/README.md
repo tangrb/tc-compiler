@@ -55,7 +55,7 @@ review gates.
 | `adversarial.backend_efficiency_m3` | `backend_efficiency_m3_adversary.py` | M3 native FP shape, ARM32 F64 software fallback, FP-state restore and B3 repeat/threshold/size failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m4` | `backend_efficiency_m4_adversary.py` | Bf evidence, report schema/CLI/publication failure closure, debug artifact invariance and O0/O2 determinism | `toolchain`, `aot`, `slow` |
 | `adversarial.harness_timeout` | `harness_timeout_adversary.py` | Deadline clamping, bounded cleanup, cleanup-result precedence, snapshot failure, PID reuse and cached libproc binding | `toolchain`, `fast` |
-| `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input, frame/call priority, report contracts and stage evidence | `toolchain`, `slow` |
+| `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input, frame/call priority, three-backend FP-state save/restore, report contracts and stage evidence | `toolchain`, `slow` |
 | `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 44 negative mutants | `toolchain`, `aot`, `slow` |
 
 ## Coverage snapshot
@@ -77,7 +77,7 @@ The current suite covers:
 - 118 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 11 harness deadline/cleanup/process-identity fail-closed checks, plus 2 macOS
   libproc cache checks;
-- 20 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
+- 23 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for

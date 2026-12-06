@@ -176,7 +176,8 @@ def _parse_exit_record(text: str) -> tuple[int, str | None]:
     return status, trap
 
 
-def run_arm32_elf(elf: Path, stdin: bytes, work: Path) -> Observation:
+def run_arm32_elf(elf: Path, stdin: bytes, work: Path,
+                  timeout: int = 120, trace: Path | None = None) -> Observation:
     diag = work / "diag.txt"
     if diag.exists():
         diag.unlink()
@@ -195,9 +196,13 @@ def run_arm32_elf(elf: Path, stdin: bytes, work: Path) -> Observation:
         "-device", f"loader,file={image},addr=0x20000000,force-raw=on",
         "-kernel", str(elf),
     ]
+    if trace is not None:
+        if trace.exists():
+            trace.unlink()
+        argv.extend(["-d", "exec", "-D", str(trace)])
     try:
         proc = subprocess.run(argv, input=stdin, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, timeout=120)
+                              stderr=subprocess.PIPE, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise CaseError(
             f"qemu-system-arm timed out for {elf}; "
@@ -220,7 +225,8 @@ def run_arm32_elf(elf: Path, stdin: bytes, work: Path) -> Observation:
 
 
 def run_aarch64_baremetal_elf(elf: Path, stdin: bytes,
-                              work: Path) -> Observation:
+                              work: Path, timeout: int = 120,
+                              trace: Path | None = None) -> Observation:
     diag = work / "uart1.txt"
     if diag.exists():
         diag.unlink()
@@ -236,8 +242,17 @@ def run_aarch64_baremetal_elf(elf: Path, stdin: bytes,
         "-serial", f"file:{diag}",
         "-kernel", str(elf),
     ]
-    proc = subprocess.run(argv, input=frame, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, timeout=120)
+    if trace is not None:
+        if trace.exists():
+            trace.unlink()
+        argv.extend(["-d", "exec", "-D", str(trace)])
+    try:
+        proc = subprocess.run(argv, input=frame, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise CaseError(
+            f"qemu-system-aarch64 timed out for {elf}; "
+            f"stdout={exc.stdout!r}") from exc
     text = diag.read_text(encoding="utf-8", errors="replace") \
         if diag.exists() else ""
     try:
@@ -255,7 +270,8 @@ def run_aarch64_baremetal_elf(elf: Path, stdin: bytes,
     )
 
 
-def run_riscv32_elf(elf: Path, stdin: bytes, work: Path) -> Observation:
+def run_riscv32_elf(elf: Path, stdin: bytes, work: Path,
+                    timeout: int = 120, trace: Path | None = None) -> Observation:
     frame = b"TCINTCIN" + struct.pack("<Q", len(stdin)) + stdin
     argv = [
         qemu_riscv32_path(),
@@ -269,9 +285,13 @@ def run_riscv32_elf(elf: Path, stdin: bytes, work: Path) -> Observation:
         "-semihosting",
         "-kernel", str(elf),
     ]
+    if trace is not None:
+        if trace.exists():
+            trace.unlink()
+        argv.extend(["-d", "exec", "-D", str(trace)])
     try:
         proc = subprocess.run(argv, input=frame, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, timeout=120)
+                              stderr=subprocess.PIPE, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise CaseError(
             f"qemu-system-riscv32 timed out for {elf}; "

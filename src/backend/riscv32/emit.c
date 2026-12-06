@@ -1887,13 +1887,13 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
     if (emitter->unit_has_float) {
         /* Save mstatus before the fcsr write marks FS dirty. */
         tc_riscv32_write(emitter,
-                         "  csrr t0, mstatus\n"
-                         "  sw t0, %llu(s0)\n"
+                         "  csrr t1, mstatus\n"
+                         "  sw t1, %llu(s0)\n"
                          "  csrrw t0, fcsr, zero\n"
                          "  sw t0, %llu(s0)\n"
-                         "  li t1, 0x6000\n"
-                         "  or t0, t0, t1\n"
-                         "  csrw mstatus, t0\n",
+                         "  li t0, 0x6000\n"
+                         "  or t1, t1, t0\n"
+                         "  csrw mstatus, t1\n",
                          (unsigned long long)(emitter->float_state_offset + 4u),
                          (unsigned long long)emitter->float_state_offset);
     }
