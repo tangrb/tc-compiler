@@ -15,27 +15,26 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 STATIC = ROOT / "tests" / "conformance" / "static"
 PROFILES = ("arm32-baremetal", "aarch64-baremetal")
+sys.path.insert(0, str(ROOT / "tests"))
+import toolchain  # noqa: E402
 
 
 def tool(name: str, env: str) -> str:
     value = os.environ.get(env)
     if value:
         return value
-    local = ROOT / ".tmp" / "build" / "src" / "driver" / name
-    if local.is_file() and os.access(local, os.X_OK):
-        return str(local)
-    found = shutil.which(name)
-    if not found:
-        raise SystemExit(f"required tool '{name}' not found (set {env})")
-    return found
+    try:
+        return toolchain.which(name)
+    except toolchain.ToolchainError as error:
+        raise SystemExit(f"required tool '{name}' not found (set {env}): {error}") from error
 
 
 def run(tool_path: str, profile: str, args: list[str]):

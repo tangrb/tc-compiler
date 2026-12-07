@@ -80,9 +80,6 @@ def _tool(name: str, env: str) -> str:
     value = os.environ.get(env)
     if value:
         return value
-    local = ROOT / ".tmp" / "build" / "src" / "driver" / name
-    if local.is_file() and os.access(local, os.X_OK):
-        return str(local)
     try:
         return toolchain.which(name)
     except toolchain.ToolchainError as exc:

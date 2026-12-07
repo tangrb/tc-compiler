@@ -184,11 +184,21 @@ def validate_stage_report(report: dict, stage: str) -> None:
                     f"{profile}/{name}: measured ELF digest mismatch")
 
 
-def collect(args: argparse.Namespace) -> dict:
+def validate_measurement_inputs(args: argparse.Namespace) -> tuple[dict, dict]:
     baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
     b0.validate_b0_report(baseline)
+    perf.check_calibration(args.calibration, args)
     calibration = json.loads(args.calibration.read_text(encoding="utf-8"))
     require(calibration.get("kind") == "M0a-calibration", "invalid calibration report")
+    require(baseline.get("calibration_sha256") == perf.sha256_file(args.calibration),
+            "B0 calibration digest mismatch")
+    require(baseline.get("calibration_provenance") == calibration.get("provenance"),
+            "B0 calibration provenance mismatch")
+    return baseline, calibration
+
+
+def collect(args: argparse.Namespace) -> dict:
+    baseline, calibration = validate_measurement_inputs(args)
     tools = {"clang": args.clang, "llvm-ar": args.llvm_ar, "ld.lld": args.lld,
              "gdb": args.gdb, "qemu-system-aarch64": args.qemu_aarch64,
              "qemu-system-arm": args.qemu_arm,

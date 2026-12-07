@@ -79,9 +79,10 @@
 
 对抗审查证据 JSON 使用
 [统一 schema](schemas/adversarial-review-evidence.schema.json)，记录候选 commit、工具链版本、
-本地/远端结果、额外测试命令、产物 SHA-256 与发现。`tests/tools/review_evidence_check.py` 提供正负向校验，并由
-`toolchain.presets` 与 `release.s10_audit` 消费。该证据是审查摘要，不替代 CTest transcript、
-发布审计或签名 G11 证据。
+本地/远端结果、额外测试命令、产物 SHA-256 与发现。`tests/tools/review_evidence_collect.py`
+从构建树工具链清单、CTest JUnit 报告和产物文件采集证据；`tests/tools/review_evidence_check.py`
+提供正负向校验，并由 `toolchain.presets` 与 `release.s10_audit` 消费。该证据是审查摘要，
+不替代 CTest transcript、发布审计或签名 G11 证据。
 
 ## 门禁记录模板
 

@@ -1929,6 +1929,42 @@ def property_decider_passes_and_fails():
 
 
 @scenario
+def property_shard_schema_validation():
+    base = {
+        "id": "TC-FZ-HARNESS-SHARD",
+        "profiles": ["w64"],
+        "spec": "selftest only",
+        "property": {"name": "lex_random", "trials": 25, "seed": 1,
+                     "shard_index": 7, "shard_count": 8},
+        "expect": {"counterexamples": "empty"},
+    }
+    case_schema.validate_case(base)
+    invalid = [
+        ("shard_count", {"shard_index": 0},
+         "shard_index and shard_count must appear together"),
+        ("shard_index", {"shard_count": 8},
+         "shard_index and shard_count must appear together"),
+        (None, {"shard_index": 0, "shard_count": 0}, "positive integer"),
+        (None, {"shard_index": -1, "shard_count": 8}, "nonnegative integer"),
+        (None, {"shard_index": 8, "shard_count": 8}, "less than shard_count"),
+        (None, {"shard_index": True, "shard_count": 8}, "nonnegative integer"),
+        (None, {"shard_index": 0, "shard_count": True}, "positive integer"),
+    ]
+    for remove, patch, needle in invalid:
+        data = copy.deepcopy(base)
+        if remove is not None:
+            data["property"].pop(remove)
+        data["property"].update(patch)
+        try:
+            case_schema.validate_case(data)
+        except case_schema.SchemaError as exc:
+            if needle not in str(exc):
+                raise AssertionError(f"expected {needle!r} in error, got {exc}")
+            continue
+        raise AssertionError(f"schema accepted invalid shard metadata: {patch}")
+
+
+@scenario
 def missing_include_and_link_paths_are_rejected():
     with tempfile.TemporaryDirectory(prefix="tc-paths-") as tmp:
         include_root = os.path.join(tmp, "include-root")

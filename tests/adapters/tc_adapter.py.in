@@ -227,6 +227,36 @@ def _parse_diagnostics(text, case, mode):
     return diagnostics
 
 
+def _lex_random_input(rng):
+    length = rng.randrange(0, 240)
+    if rng.random() < 0.5:
+        return bytes(rng.randrange(0, 256) for _ in range(length))
+    alphabet = (
+        "#program#lib\nimport mstruct thenendvar const func "
+        "int32 ptr<>():=,.@///_\\-+;%0x1f2.5eu"
+    )
+    return bytes(ord(rng.choice(alphabet)) for _ in range(length))
+
+
+def lex_random_shard(seed, trials, shard_index=0, shard_count=1):
+    if isinstance(trials, bool) or not isinstance(trials, int) or trials <= 0:
+        raise ValueError("trials must be a positive integer")
+    if isinstance(shard_count, bool) or not isinstance(shard_count, int) or shard_count <= 0:
+        raise ValueError("shard_count must be a positive integer")
+    if (isinstance(shard_index, bool) or not isinstance(shard_index, int) or
+            shard_index < 0 or shard_index >= shard_count):
+        raise ValueError("shard_index must be in [0, shard_count)")
+    rng = random.Random(seed)
+    start = shard_index * trials
+    for _ in range(start):
+        _lex_random_input(rng)
+    return [_lex_random_input(rng) for _ in range(trials)]
+
+
+def lex_random_inputs(seed, trials):
+    return lex_random_shard(seed, trials)
+
+
 class Adapter:
     def _static_check(self, case, mode):
         harness = case["_harness"]
@@ -383,53 +413,43 @@ class Adapter:
             raise NotImplementedError(f"unknown property {name!r}")
         trials = int(spec.get("trials", 100))
         seed = int(spec.get("seed", 1))
-        rng = random.Random(seed)
+        shard_count = int(spec.get("shard_count", 1))
+        shard_index = int(spec.get("shard_index", 0))
+        inputs = lex_random_shard(seed, trials, shard_index, shard_count)
+        start = shard_index * trials
         workdir = case["_harness"]["workdir"]
         path = os.path.join(workdir, "fuzz.tc")
         counterexamples = []
-        for trial in range(trials):
-            length = rng.randrange(0, 240)
-            if rng.random() < 0.5:
-                data = bytes(rng.randrange(0, 256) for _ in range(length))
-            else:
-                alphabet = (
-                    "#program#lib\nimport mstruct thenendvar const func "
-                    "int32 ptr<>():=,.@///_\\-+;%0x1f2.5eu"
-                )
-                data = bytes(
-                    ord(rng.choice(alphabet)) for _ in range(length)
-                )
+
+        def record(trial, data, reason=None, **details):
+            item = {"trial": trial, "seed": seed, "hex": data.hex(),
+                    "shard_index": shard_index, "shard_count": shard_count}
+            if reason is not None:
+                item["reason"] = reason
+            item.update(details)
+            counterexamples.append(item)
+
+        for local_trial, data in enumerate(inputs):
+            trial = start + local_trial
             with open(path, "wb") as handle:
                 handle.write(data)
             try:
                 proc = _run([TC_VM, "--syntax-only", path], 5.0)
             except subprocess.TimeoutExpired:
-                counterexamples.append(
-                    {"trial": trial, "seed": seed, "hex": data.hex(),
-                     "reason": "timeout"}
-                )
+                record(trial, data, "timeout")
                 continue
             if proc.returncode not in (0, 1):
-                counterexamples.append(
-                    {"trial": trial, "seed": seed, "hex": data.hex(),
-                     "exit": proc.returncode,
-                     "stderr": proc.stderr.decode("utf-8", "replace")}
-                )
+                record(trial, data, exit=proc.returncode,
+                       stderr=proc.stderr.decode("utf-8", "replace"))
                 continue
             if proc.stdout:
-                counterexamples.append(
-                    {"trial": trial, "seed": seed, "hex": data.hex(),
-                     "reason": "stdout in LEX/SYN mode",
-                     "stdout": proc.stdout.hex()}
-                )
+                record(trial, data, "stdout in LEX/SYN mode",
+                       stdout=proc.stdout.hex())
                 continue
             text = proc.stderr.decode("utf-8", "replace")
             if proc.returncode == 0:
                 if text:
-                    counterexamples.append(
-                        {"trial": trial, "seed": seed, "hex": data.hex(),
-                         "reason": "stderr without diagnostic", "stderr": text}
-                    )
+                    record(trial, data, "stderr without diagnostic", stderr=text)
                 continue
             try:
                 fake = {
@@ -438,23 +458,14 @@ class Adapter:
                 }
                 lines = _strict_diagnostics(text, fake, "syntax")
             except RuntimeError as exc:
-                counterexamples.append(
-                    {"trial": trial, "seed": seed, "hex": data.hex(),
-                     "reason": str(exc), "stderr": text}
-                )
+                record(trial, data, str(exc), stderr=text)
                 continue
             if len(lines) != 1:
-                counterexamples.append(
-                    {"trial": trial, "seed": seed, "hex": data.hex(),
-                     "reason": "not exactly one diagnostic", "stderr": text}
-                )
+                record(trial, data, "not exactly one diagnostic", stderr=text)
                 continue
             if (lines[0]["match"].group("stage") not in {"LEX", "SYN"} or
                 lines[0]["match"].group("code") not in LEX_SYN_CODES):
-                counterexamples.append(
-                    {"trial": trial, "seed": seed, "hex": data.hex(),
-                     "reason": "non-LEX/SYN stage or code", "stderr": text}
-                )
+                record(trial, data, "non-LEX/SYN stage or code", stderr=text)
         try:
             os.unlink(path)
         except OSError:

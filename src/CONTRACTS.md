@@ -152,12 +152,19 @@ contract check.
   tool execution, output reservation and publication policy.
 - CMake writes a build-tree `tc-toolchain.json` from the selected clang, LLVM
   tools, linker, QEMU and debugger paths. `tests/toolchain.py` is the shared
-  resolver for CTest and direct scripts; it prepends those directories to PATH
-  without embedding build-machine paths in release artifacts. `tests/run.py --exec`
+  resolver for CTest and direct scripts, including product binaries beneath
+  `TC_BUILD_DIR/src/driver`; it prepends tool directories to PATH without
+  embedding build-machine paths in release artifacts. `tests/run.py --exec`
   runs arbitrary commands in that environment, and `tests/closeout.py` runs
   `git diff --check HEAD`, the full adversarial CTest selection and the 51 static
   closing checks through it. `tc-aot` itself continues to resolve tools from
   PATH so relocated release bundles remain relocatable.
+- Backend-efficiency stage reports validate the frozen calibration and current
+  toolchain identity before measurement. B0 must be bound to the exact
+  calibration digest and provenance; cross-toolchain ELF comparisons fail closed.
+- Property cases may declare paired `shard_index`/`shard_count` values. The
+  `lex_random` adapter preserves the unsharded random sequence across shards and
+  reports global trial numbers in counterexamples.
 - `tests/harness/runner.py` uses Linux procfs or cached macOS libproc bindings for
   process-tree snapshots and retains a `ps` fallback. `--jobs` uses forked case
   workers while preserving per-case timeouts, isolated work directories,

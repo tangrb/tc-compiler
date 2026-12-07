@@ -12,6 +12,10 @@ import subprocess
 import sys
 import tempfile
 
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests"))
+from harness import privilege  # noqa: E402
+
 PROGRAM = "#program\n_ = writeln int32, 1\n"
 LIBRARY = "#lib\npublic const K: int32 = 1\n"
 BAD_PROGRAM = "#program\nvar x: int32 = \n"
@@ -34,9 +38,12 @@ def check(condition: bool, message: str) -> None:
         FAILS += 1
 
 
-def run(tool: str, args: list[str], cwd: Path) -> subprocess.CompletedProcess:
+def run(tool: str, args: list[str], cwd: Path,
+        unprivileged: bool = False) -> subprocess.CompletedProcess:
     env = os.environ.copy()
     env.update({"LC_ALL": "C", "LANG": "C", "TZ": "UTC"})
+    if unprivileged:
+        return privilege.run([tool, *args], cwd=cwd, env=env, timeout=30)
     return subprocess.run([tool, *args], cwd=cwd, env=env,
                           capture_output=True, timeout=30)
 
@@ -190,7 +197,8 @@ def check_include_errors(tool: str, base: Path) -> None:
     (denied / "child").mkdir(parents=True)
     denied.chmod(0)
     try:
-        result = run(tool, [str(source)], base)
+        base.chmod(0o755)
+        result = run(tool, [str(source)], base, unprivileged=True)
         check(result.returncode == 70, "inaccessible include root exits 70")
     finally:
         denied.chmod(0o700)

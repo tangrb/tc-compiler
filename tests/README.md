@@ -45,6 +45,11 @@ manifest/追溯、报告契约与能力矩阵、RISC-V32 FP 状态 observer、�
 M0b 建立基线时不改变既有 lowering；M1–M4 已登记 `backend.asm_shape`、`backend.frame_abi`、
 `backend.float_fuzz`、`backend.report_cli` 与阶段 `backend.perf`，覆盖字段/复制、内联帧表、四 profile 浮点 fuzz、`--opt-report` 和 B1/B2/B3/Bf。
 
+0.0.49 文档站点由 `tools/backend_efficiency_docs_site.py` 从冻结 Markdown 生成，
+`docs.cleanup` 校验源 SHA-256。审查证据由 `tools/review_evidence_collect.py` 按统一 schema
+采集，支持 CTest JUnit、构建树工具链清单和产物哈希。权限负向测试在 root 下通过
+`harness/privilege.py` 切换到 `nobody` 执行，不以 SKIP 跳过。
+
 0.0.49 聚焦回归可先运行工具/报告与后端入口，再运行完整套件：
 
 ```sh

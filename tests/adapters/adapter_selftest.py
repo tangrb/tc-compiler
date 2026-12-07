@@ -73,6 +73,23 @@ def main() -> int:
     adapter = module.ADAPTER
     original_vm = module.TC_VM
 
+    expected_inputs = module.lex_random_inputs(1, 200)
+    sharded_inputs = []
+    for shard_index in range(8):
+        sharded_inputs.extend(
+            module.lex_random_shard(1, 25, shard_index, 8)
+        )
+    check(sharded_inputs == expected_inputs,
+          "8x25 lex_random shards must equal the original 200 inputs")
+    for arguments in ((1, 25, 8, 8), (1, 25, -1, 8),
+                      (1, 0, 0, 1), (1, 25, 0, 0)):
+        try:
+            module.lex_random_shard(*arguments)
+        except ValueError:
+            pass
+        else:
+            check(False, f"invalid lex_random shard accepted: {arguments}")
+
     with tempfile.TemporaryDirectory(prefix="tc-adapter-selftest-") as tmp:
         work = Path(tmp)
         source_path = work / "main.tc"
@@ -136,6 +153,20 @@ def main() -> int:
         result = adapter.property(dict(property_case))
         check(isinstance(result, list) and len(result) > 0,
               "property diagnostic + junk must fail")
+
+        sharded_case = dict(property_case)
+        sharded_case["property"] = {
+            "name": "lex_random", "trials": 2, "seed": 1,
+            "shard_index": 3, "shard_count": 8,
+        }
+        result = adapter.property(sharded_case)
+        check(isinstance(result, list) and
+              [item.get("trial") for item in result] == [6, 7],
+              "sharded counterexamples use global trial numbers")
+        check(isinstance(result, list) and
+              all(item.get("shard_index") == 3 and
+                  item.get("shard_count") == 8 for item in result),
+              "sharded counterexamples retain shard identity")
 
         module.TC_VM = str(zero_junk)
         result = adapter.property(dict(property_case))

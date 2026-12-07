@@ -212,6 +212,26 @@ def main() -> int:
               fake_probe.stdout.decode("utf-8", "replace").strip() == str(fake),
               "toolchain manifest wins over PATH for synthetic tools")
 
+        custom_build = work / "custom-build"
+        vm = custom_build / "src" / "driver" / "tc-vm"
+        vm.parent.mkdir(parents=True)
+        vm.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        vm.chmod(0o755)
+        product_env = dict(polluted)
+        product_env["TC_BUILD_DIR"] = str(custom_build)
+        product_env["TC_TOOLCHAIN_JSON"] = str(fake_manifest)
+        product_env["PATH"] = "/usr/bin:/bin"
+        product_env.pop("TC_VM", None)
+        product_probe = subprocess.run(
+            [sys.executable, "-c",
+             "import sys; sys.path.insert(0, sys.argv[1]); "
+             "import toolchain; print(toolchain.which('tc-vm'))", str(ROOT / "tests")],
+            cwd=ROOT, env=product_env, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False)
+        check(product_probe.returncode == 0 and
+              product_probe.stdout.decode("utf-8", "replace").strip() == str(vm),
+              "product tools resolve from TC_BUILD_DIR")
+
         empty = work / "empty"
         empty.mkdir()
         missing_manifest = subprocess.run(
@@ -255,6 +275,18 @@ def main() -> int:
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     check(no_build_docs.returncode == 0,
           "docs.cleanup fallback counts pass without a build directory")
+    privilege_check = subprocess.run(
+        [sys.executable, str(ROOT / "tests/harness/privilege.py")],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(privilege_check.returncode == 0,
+          "permission-negative child privilege selftest passes")
+
+    evidence_collector = subprocess.run(
+        [sys.executable, str(ROOT / "tests/tools/review_evidence_collect.py"), "--selftest"],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(evidence_collector.returncode == 0,
+          "review evidence collector selftest passes")
+
     evidence_checker = ROOT / "tests/tools/review_evidence_check.py"
     for arguments in (["--selftest"], ["--check", str(
             ROOT / "tests/fixtures/adversarial_review/schema-example.json")]):

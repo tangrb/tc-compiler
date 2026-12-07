@@ -17,6 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 import toolchain  # noqa: E402
+from harness import privilege  # noqa: E402
 
 toolchain.install()
 
@@ -47,11 +48,14 @@ def invoke(
     timeout: int = 120,
     env_overrides: dict[str, str] | None = None,
     tmpdir: Path | None = None,
+    unprivileged: bool = False,
 ) -> subprocess.CompletedProcess:
     env = dict(os.environ)
     env.update(LC_ALL="C", LANG="C", TZ="UTC", TMPDIR=str(tmpdir or cwd))
     if env_overrides is not None:
         env.update(env_overrides)
+    if unprivileged:
+        return privilege.run(command, cwd=cwd, env=env, timeout=timeout)
     return subprocess.run(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, timeout=timeout, check=False)
 
@@ -472,10 +476,15 @@ def verify_publication_security(dist: Path, work: Path, lld: Path,
         encoding="utf-8")
     cleanup_clang.chmod(0o755)
     cleanup_output = project / "cleanup-failure.o"
+    identity = privilege.unprivileged_identity()
+    if identity is not None:
+        work.chmod(0o755)
+        privilege.chown_tree(project, identity)
+        privilege.chown_tree(cleanup_tmp, identity)
     try:
         result = invoke([str(dist / "tc-aot"), f"--cc={cleanup_clang}",
                          "--emit=obj", f"--output={cleanup_output}", str(source)],
-                        project, tmpdir=cleanup_tmp)
+                        project, tmpdir=cleanup_tmp, unprivileged=True)
     finally:
         cleanup_tmp.chmod(0o700)
     if result.returncode != 70 or cleanup_output.exists():

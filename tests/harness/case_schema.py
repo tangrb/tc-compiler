@@ -379,7 +379,8 @@ def _validate_property(data):
         prop = data["property"]
         if not isinstance(prop, dict):
             raise SchemaError("must be a mapping", "property")
-        _reject_unknown(prop, {"name", "trials", "seed"}, "property")
+        _reject_unknown(prop, {"name", "trials", "seed", "shard_index", "shard_count"},
+                        "property")
         if "name" in prop:
             _string(prop["name"], "property.name")
         if "trials" in prop:
@@ -391,6 +392,22 @@ def _validate_property(data):
             or not isinstance(prop["seed"], (int, str))
         ):
             raise SchemaError("must be an integer or string", "property.seed")
+        has_index = "shard_index" in prop
+        has_count = "shard_count" in prop
+        if has_index != has_count:
+            raise SchemaError("shard_index and shard_count must appear together",
+                              "property")
+        if has_count:
+            count = prop["shard_count"]
+            index = prop["shard_index"]
+            if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+                raise SchemaError("must be a positive integer", "property.shard_count")
+            if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+                raise SchemaError("must be a nonnegative integer",
+                                  "property.shard_index")
+            if index >= count:
+                raise SchemaError("must be less than shard_count",
+                                  "property.shard_index")
     expect = data["expect"]
     allowed = {"counterexamples"}
     _reject_unknown(expect, allowed, "expect")

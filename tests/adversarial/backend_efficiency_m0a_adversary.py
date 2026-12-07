@@ -8,6 +8,7 @@ import json
 import shutil
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests/fixtures/backend_efficiency"
@@ -24,6 +25,7 @@ def load(name: str, path: Path):
 manifest = load("be_manifest", ROOT / "tests/tools/backend_efficiency_manifest.py")
 perf = load("be_perf", ROOT / "tests/tools/backend_efficiency_perf.py")
 report = load("be_report", ROOT / "tests/tools/backend_efficiency_report.py")
+stage = load("be_stage", ROOT / "tests/tools/backend_efficiency_stage.py")
 
 CHECKS = 0
 FAILS: list[str] = []
@@ -89,6 +91,51 @@ def main() -> int:
         bad_mask = json.loads(json.dumps(base))
         bad_mask["functions"][0]["saved_mask"] = "0x1"
         rejects("report saved mask", lambda: report.validate_report(bad_mask))
+
+        baseline_path = FIXTURES / "perf_workloads" / "b0.json"
+        calibration_path = FIXTURES / "perf_workloads" / "calibration.json"
+        args = SimpleNamespace(
+            baseline=baseline_path, calibration=calibration_path,
+            clang="drifted-clang", llvm_ar="drifted-llvm-ar", lld="drifted-lld",
+            gdb="drifted-gdb", qemu_aarch64="drifted-qemu-aarch64",
+            qemu_arm="drifted-qemu-arm", qemu_riscv="drifted-qemu-riscv")
+        original_check = stage.perf.check_calibration
+        calibration_checked = []
+
+        def reject_calibration(path, current):
+            calibration_checked.append((path, current))
+            raise stage.perf.PerfError("calibration tool drifted: clang")
+
+        stage.perf.check_calibration = reject_calibration
+        try:
+            try:
+                stage.validate_measurement_inputs(args)
+            except RuntimeError as error:
+                check(str(error) == "calibration tool drifted: clang",
+                      "stage calibration drift error")
+            else:
+                check(False, "stage accepted calibration toolchain drift")
+        finally:
+            stage.perf.check_calibration = original_check
+        check(calibration_checked == [(calibration_path, args)],
+              "stage validates calibration before measurement")
+
+        mismatched = root / "mismatched-b0.json"
+        payload = json.loads(baseline_path.read_text(encoding="utf-8"))
+        payload["calibration_sha256"] = "0" * 64
+        mismatched.write_text(json.dumps(payload), encoding="utf-8")
+        args.baseline = mismatched
+        stage.perf.check_calibration = lambda path, current: None
+        try:
+            try:
+                stage.validate_measurement_inputs(args)
+            except RuntimeError as error:
+                check(str(error) == "B0 calibration digest mismatch",
+                      "stage calibration digest mismatch error")
+            else:
+                check(False, "stage accepted mismatched B0 calibration")
+        finally:
+            stage.perf.check_calibration = original_check
 
     if FAILS:
         for failure in FAILS:

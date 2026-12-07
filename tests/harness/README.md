@@ -37,8 +37,9 @@ compiler itself; the caller supplies an adapter.
 | `case_schema.py` | Strict metadata validation, kind inference, hex parsing |
 | `deciders.py` | compile / run / diff / unit / platform / tool / property |
 | `runner.py` | Discovery, fork worker, case/cleanup deadlines, cached native process snapshots, environment and CLI |
-| `selftest.py` | 58 deterministic and real-process scenarios for all 7 deciders, schema, timeout/crash, bounded cleanup, process identity, IMPORT-stage, empty-suite and missing-path failure closure |
+| `selftest.py` | 59 deterministic and real-process scenarios for all 7 deciders, schema, timeout/crash, bounded cleanup, process identity, IMPORT-stage, empty-suite and missing-path failure closure |
 | `selftest_stress.py` | Concurrent repeated self-tests for process-start and cleanup behavior under load |
+| `privilege.py` | Root-aware nonprivileged child execution for permission-negative tests; includes a UID selftest |
 
 ## CLI
 
@@ -286,12 +287,15 @@ id: TC-FZ-LEX-0008
 profiles: [w64]
 spec: "generator must not crash or hang"
 kind: property
-property: {name: lex_random, trials: 1000, seed: 1}
+property: {name: lex_random, trials: 25, seed: 1, shard_index: 7, shard_count: 8}
 expect: {}
 ```
 
 The adapter returns a list of counterexamples, or `{counterexamples: [...]}`.
 The case passes only for an empty list.  A malformed return value fails.
+`shard_index` and `shard_count` are optional but must appear together; the index
+must be in `[0, shard_count)`.  Sharded properties preserve the unsharded random
+sequence and report counterexamples with global trial numbers.
 
 ## Adapter API
 

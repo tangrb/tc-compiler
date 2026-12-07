@@ -34,6 +34,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+import toolchain  # noqa: E402
 
 CASE_ID = "TC-REL-S10-0001"
 
@@ -82,13 +84,16 @@ def tool(name: str, env: str) -> str:
     value = os.environ.get(env)
     if value:
         return value
-    local = ROOT / ".tmp" / "build" / "src" / "driver" / name
-    if local.is_file() and os.access(local, os.X_OK):
-        return str(local)
-    found = shutil.which(name)
-    if not found:
-        raise SystemExit(f"required tool '{name}' not found (set {env})")
-    return found
+    try:
+        return toolchain.which(name)
+    except toolchain.ToolchainError:
+        if name in {"tc", "tc-vm", "tc-aot", "tc-reduce"} and \
+                (os.environ.get("TC_BUILD_DIR") or os.environ.get("TC_TOOLCHAIN_JSON")):
+            raise SystemExit(f"configured product tool '{name}' not found (set {env})")
+        found = shutil.which(name)
+        if not found:
+            raise SystemExit(f"required tool '{name}' not found (set {env})")
+        return found
 
 
 def llvm_tool(name: str) -> str | None:
@@ -798,32 +803,25 @@ def selftest() -> int:
         print("release audit selftest: nm failure was not rejected")
         return 1
 
-    original_is_file = Path.is_file
-    original_access = os.access
-    original_which = shutil.which
+    original_which = toolchain.which
     original_aot = os.environ.get("TC_AOT")
     current = ROOT / ".tmp" / "build" / "src" / "driver" / "tc-aot"
-    stale = ROOT / "build" / "src" / "driver" / "tc-aot"
     try:
         os.environ.pop("TC_AOT", None)
-        Path.is_file = lambda path: path in (current, stale)
-        os.access = lambda path, mode: True
-        shutil.which = lambda name: f"/receiver/bin/{name}"
+        toolchain.which = lambda name: str(current)
         if tool("tc-aot", "TC_AOT") != str(current):
-            print("release audit selftest: .tmp/build was not preferred")
+            print("release audit selftest: configured build tree was not preferred")
             return 1
-        Path.is_file = lambda path: path == stale
+        toolchain.which = lambda name: "/receiver/bin/tc-aot"
         if tool("tc-aot", "TC_AOT") != "/receiver/bin/tc-aot":
-            print("release audit selftest: stale build tree was selected")
+            print("release audit selftest: resolved build tree was not selected")
             return 1
         os.environ["TC_AOT"] = "/explicit/tc-aot"
         if tool("tc-aot", "TC_AOT") != "/explicit/tc-aot":
             print("release audit selftest: TC_AOT did not take priority")
             return 1
     finally:
-        Path.is_file = original_is_file
-        os.access = original_access
-        shutil.which = original_which
+        toolchain.which = original_which
         if original_aot is None:
             os.environ.pop("TC_AOT", None)
         else:

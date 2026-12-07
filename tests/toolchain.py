@@ -22,6 +22,10 @@ TOOL_ENV = {
     "qemu-system-arm": "TC_AOT_QEMU_SYSTEM_ARM",
     "qemu-system-riscv32": "TC_AOT_QEMU_SYSTEM_RISCV32",
     "gdb": "TC_GDB",
+    "tc": "TC_PROJECT",
+    "tc-vm": "TC_VM",
+    "tc-aot": "TC_AOT",
+    "tc-reduce": "TC_REDUCE",
 }
 
 
@@ -126,6 +130,26 @@ def which(name: str, build_dir: str | os.PathLike[str] | None = None) -> str:
         override = os.environ.get(variable)
         if override:
             found = _executable(override)
+            if found:
+                return found
+    if name in {"tc", "tc-vm", "tc-aot", "tc-reduce"}:
+        build_dirs = []
+        configured_build = os.environ.get("TC_BUILD_DIR")
+        configured_manifest = os.environ.get("TC_TOOLCHAIN_JSON")
+        if build_dir is not None:
+            build_dirs.append(_resolve_path(build_dir))
+        if configured_build:
+            build_dirs.append(_resolve_path(configured_build))
+        if configured_manifest:
+            build_dirs.append(_resolve_path(configured_manifest).parent)
+        if not build_dirs:
+            build_dirs.append(ROOT / ".tmp" / "build")
+        seen = set()
+        for directory in build_dirs:
+            if directory in seen:
+                continue
+            seen.add(directory)
+            found = _executable(str(directory / "src" / "driver" / name))
             if found:
                 return found
     manifest = load_manifest(build_dir)

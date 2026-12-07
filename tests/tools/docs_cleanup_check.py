@@ -282,6 +282,17 @@ def main() -> int:
                 f"{gate.relative_to(REPO)}: {lines} lines exceeds "
                 f"{MAX_GATE_LINES}; keep gate records current and concise"
             )
+    try:
+        site_sources = subprocess.run(
+            [sys.executable, str(REPO / "tests/tools/backend_efficiency_docs_site.py"),
+             "--check"], cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            check=False, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        failures.append(f"documentation site source check unavailable: {error}")
+    else:
+        if site_sources.returncode != 0:
+            failures.append("documentation site source check failed: " +
+                            site_sources.stderr.decode("utf-8", "replace").strip())
     for changelog in ("CHANGELOG.md", "CHANGELOG.en.md"):
         path = REPO / changelog
         if not path.is_file():

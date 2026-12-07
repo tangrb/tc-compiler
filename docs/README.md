@@ -33,6 +33,7 @@ English: [README.en.md](README.en.md)。
 | [G13 门禁报告](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
 | [TC 发布流程](TC发布流程.md) | 候选提交、签名证据、master 快进、tag、自动 Release、资产验收与门禁关闭 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
+| [0.0.49 文档站点源绑定](site/backend-efficiency-sources.json) | 在线设计文档与仓库权威 Markdown 的 SHA-256 绑定 |
 | [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |
 | [ABI 规则矩阵](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 参考版本、双向 C/TC 互操作、规则覆盖与明确范围限制 |
 | [实现模块边界](../src/README.md) | 源码目录、模块所有权与目标无关/目标相关边界 |
@@ -80,6 +81,18 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
 
 能力清单和测试计数只在 `README.md`、`src/README.md`、`src/CONTRACTS.md` 与
 `tests/README.md` 维护；子目录 README 应链接这些事实源，避免复制后过期。
+
+## 0.0.49 在线文档站点
+
+在线站点由当前冻结 Markdown 生成，不使用独立维护的规范副本。生成器校验
+[源文件 SHA-256](site/backend-efficiency-sources.json)，并在页面标注分支、提交和生成时间：
+
+```sh
+python3 tests/tools/backend_efficiency_docs_site.py --check
+python3 tests/tools/backend_efficiency_docs_site.py --output .tmp/backend-efficiency-site
+```
+
+`docs.cleanup` 会执行源哈希检查；权威文档变化后必须同步源绑定清单。
 
 ## 仓库级文档
 

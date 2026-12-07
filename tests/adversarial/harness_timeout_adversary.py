@@ -10,7 +10,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
-from harness import runner  # noqa: E402
+from harness import case_schema, runner  # noqa: E402
 
 
 class EmptyPoll:
@@ -35,6 +35,34 @@ def expect_failure(label, function):
 
 def main() -> int:
     checks = 0
+    property_base = {
+        "id": "TC-FZ-ADVERSARIAL-SHARD",
+        "profiles": ["w64"],
+        "spec": "adversarial shard schema",
+        "property": {"name": "lex_random", "trials": 25, "seed": 1,
+                     "shard_index": 0, "shard_count": 8},
+        "expect": {"counterexamples": "empty"},
+    }
+    checks += 1
+    case_schema.validate_case(property_base)
+    for remove, patch in (
+        ("shard_count", {"shard_index": 1}),
+        ("shard_index", {"shard_count": 8}),
+        (None, {"shard_index": -1, "shard_count": 8}),
+        (None, {"shard_index": 8, "shard_count": 8}),
+        (None, {"shard_index": 0, "shard_count": 0}),
+        (None, {"shard_index": False, "shard_count": 8}),
+        (None, {"shard_index": 0, "shard_count": True}),
+    ):
+        data = dict(property_base)
+        data["property"] = dict(property_base["property"])
+        if remove is not None:
+            data["property"].pop(remove)
+        data["property"].update(patch)
+        checks += 1
+        expect_failure(f"invalid property shard {patch}",
+                       lambda data=data: case_schema.validate_case(data))
+
     poller = EmptyPoll()
     checks += 1
     expect_failure(

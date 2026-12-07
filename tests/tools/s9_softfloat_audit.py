@@ -20,6 +20,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests"))
+import toolchain  # noqa: E402
+
 PATTERN = re.compile(
     r"\b(fadd|fsub|fmul|fdiv|fmac|fmsc|fnmul|fneg|fabs|fsqrt|fcmp|"
     r"fcvt|scvtf|ucvtf|fcvtzs|fcvtzu|vadd|vsub|vmul|vdiv|vmla|vmls|"
@@ -53,7 +56,7 @@ def main() -> int:
     if objdump is None:
         print("softfloat.audit: llvm-objdump not found; set TC_LLVM_OBJDUMP")
         return 1
-    runtime = ROOT / ".tmp/build/src/arm32-runtime"
+    runtime = Path(toolchain.manifest_path()).parent / "src" / "arm32-runtime"
     if not runtime.is_dir():
         print(f"softfloat.audit: missing {runtime}")
         return 1

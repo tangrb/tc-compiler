@@ -1033,13 +1033,19 @@ end
     },
 ]
 
+LEX_FUZZ_SHARD_COUNT = 8
+LEX_FUZZ_TRIALS_PER_SHARD = 25
+LEX_FUZZ_SEED = 1
 PROPERTY_CASES = [
     {
-        "id": "TC-FZ-LEX-0001",
+        "id": f"TC-FZ-LEX-{index + 1:04d}",
         "spec": "§2/§12.1 fail-fast：随机字节不得崩溃/挂起，拒绝时恰好一个 LEX/SYN 诊断；§2/§12.1 模糊/属性",
-        "trials": 200,
-        "seed": 1,
-    },
+        "trials": LEX_FUZZ_TRIALS_PER_SHARD,
+        "seed": LEX_FUZZ_SEED,
+        "shard_index": index,
+        "shard_count": LEX_FUZZ_SHARD_COUNT,
+    }
+    for index in range(LEX_FUZZ_SHARD_COUNT)
 ]
 
 
@@ -1067,7 +1073,8 @@ def _property_yaml(case):
         f"spec: {_yaml_scalar(case['spec'])}\n"
         "kind: property\n"
         "timeout_s: 30.0\n"
-        f"property: {{name: lex_random, trials: {case['trials']}, seed: {case['seed']}}}\n"
+        f"property: {{name: lex_random, trials: {case['trials']}, seed: {case['seed']}, "
+        f"shard_index: {case['shard_index']}, shard_count: {case['shard_count']}}}\n"
         "expect: {}\n"
     )
 
@@ -1099,12 +1106,18 @@ def check_positive_cases():
             if not path.exists() or path.read_bytes() != text.encode("utf-8"):
                 print(f"STALE {path}")
                 failures += 1
+    expected_property_paths = set()
     for case in PROPERTY_CASES:
         path = HERE.parent / "fuzz" / f"{case['id'].lower()}.yaml"
+        expected_property_paths.add(path)
         text = _property_yaml(case)
         if not path.exists() or path.read_bytes() != text.encode("utf-8"):
             print(f"STALE {path}")
             failures += 1
+    actual_property_paths = set((HERE.parent / "fuzz").glob("tc-fz-lex-*.yaml"))
+    for path in sorted(actual_property_paths - expected_property_paths):
+        print(f"UNEXPECTED {path}")
+        failures += 1
     if failures:
         print(f"positive case table: {failures} stale/missing file(s)")
         return 1
