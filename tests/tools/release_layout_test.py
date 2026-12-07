@@ -655,6 +655,10 @@ def main() -> int:
     failures: list[str] = []
     temp_parent = Path(os.environ.get("TMPDIR", ROOT / ".tmp"))
     temp_parent.mkdir(parents=True, exist_ok=True)
+    if privilege.unprivileged_identity() is not None:
+        temp_parent.chmod(temp_parent.stat().st_mode | 0o555)
+        if (temp_parent.stat().st_mode & 0o555) != 0o555:
+            failures.append("temporary parent is not traversable by nobody")
     try:
         with tempfile.TemporaryDirectory(prefix="tc-release-layout-",
                                          dir=temp_parent) as temporary:
@@ -674,6 +678,13 @@ def main() -> int:
                 relocated.parent.mkdir()
                 shutil.move(str(dist), relocated)
                 dist = relocated
+                if privilege.unprivileged_identity() is not None:
+                    # The cleanup-failure case drops privileges and must traverse
+                    # both the detached root and the relocated dist parents.
+                    Path(detached).chmod(0o755)
+                    relocated.parent.chmod(0o755)
+                    if (Path(detached).stat().st_mode & 0o555) != 0o555:
+                        failures.append("detached release root is not traversable by nobody")
                 detached_root = dist.resolve()
                 if detached_root.is_relative_to(driver_dir) or (
                         build_dir is not None and

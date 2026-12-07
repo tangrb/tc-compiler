@@ -32,8 +32,8 @@
 ### 工程与测试基建
 
 - 性能阶段报告强制校验冻结 calibration、当前工具链与 B0 的摘要/provenance 绑定，跨工具链比较失败关闭。
-- 0.0.49 在线文档由冻结 Markdown 生成，`docs.cleanup` 校验源 SHA-256；审查证据支持按统一 schema 采集。
-- 测试工具从 `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`，不以 SKIP 跳过。
+- 0.0.49 在线文档由冻结 Markdown 生成，`docs.cleanup` 校验源 SHA-256；审查证据按统一 schema 采集，强制绑定当前身份并拒绝 SKIP、空 JUnit 与非法计数。
+- 测试工具从 `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`，release-layout 的 detached 根目录保持可遍历，不以 SKIP 跳过。
 - LEX fuzz 改为 8×25 确定性分片，保持原 200 trials 随机序列并报告全局 trial；harness 当前为 880/880。
 
 ### 测试与发布

@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -34,21 +35,85 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def canonical_repository(value: str) -> str:
+    value = value.strip().rstrip("/")
+    if value.startswith("git@github.com:"):
+        value = "https://github.com/" + value[len("git@github.com:"):]
+    elif value.startswith("ssh://git@"):
+        value = "https://" + value[len("ssh://git@"):]
+    elif value.startswith("git://"):
+        value = "https://" + value[len("git://"):]
+    if value.endswith(".git"):
+        value = value[:-4]
+    return value
+
+
+def current_identity() -> dict[str, str]:
+    return {
+        "repository": canonical_repository(run(["git", "remote", "get-url", "origin"])),
+        "branch": run(["git", "rev-parse", "--abbrev-ref", "HEAD"]),
+        "commit": run(["git", "rev-parse", "HEAD"]),
+    }
+
+
+def resolve_identity(args: argparse.Namespace) -> dict[str, str]:
+    expected = current_identity()
+    resolved = {}
+    for field in ("repository", "branch", "commit"):
+        value = getattr(args, field)
+        if value is None:
+            value = expected[field]
+        if field == "repository":
+            value = canonical_repository(value)
+        if value != expected[field]:
+            raise RuntimeError(f"{field} does not match the current worktree")
+        resolved[field] = value
+    return resolved
+
+
 def result(value: str, total: int = 0, failed: int = 0) -> dict:
     if value not in RESULTS:
         raise ValueError(f"invalid result {value!r}")
+    if total < 0 or failed < 0 or failed > total:
+        raise ValueError("invalid result counts")
     return {"result": value, "total": total, "failed": failed}
 
 
 def junit_result(path: Path | None) -> dict:
     if path is None:
         return result("not_run")
-    root = ET.parse(path).getroot()
+    data = path.read_bytes()
+    root = ET.fromstring(data)
     suites = [root] if root.tag == "testsuite" else list(root.findall("testsuite"))
-    total = sum(int(item.get("tests", "0")) for item in suites)
-    failed = sum(int(item.get("failures", "0")) + int(item.get("errors", "0"))
-                 for item in suites)
-    return result("failure" if failed else "success", total, failed)
+
+    def count(name: str) -> int:
+        total = 0
+        for item in suites:
+            value = item.get(name, "0")
+            if re.fullmatch(r"[0-9]+", value) is None:
+                raise ValueError(f"invalid JUnit {name} count: {value!r}")
+            total += int(value)
+        return total
+
+    total = count("tests")
+    failed = count("failures") + count("errors")
+    skipped = count("skipped")
+    problems = []
+    if total <= 0:
+        problems.append("empty JUnit suite")
+    if failed > total:
+        problems.append("failed count exceeds total")
+    if skipped > total:
+        problems.append("skipped count exceeds total")
+    if failed + skipped > total:
+        problems.append("failed plus skipped exceeds total")
+    status = "failure" if failed or skipped or problems else "success"
+    value = {"result": status, "total": total, "failed": failed}
+    value["skipped"] = skipped
+    value["sha256"] = hashlib.sha256(data).hexdigest()
+    if problems:
+        value["reason"] = "; ".join(problems)
+    return value
 
 
 def tool_version(path: str) -> str:
@@ -59,9 +124,12 @@ def tool_version(path: str) -> str:
 
 
 def collect(args: argparse.Namespace) -> dict:
+    identity = resolve_identity(args)
     dirty = bool(run(["git", "status", "--porcelain"]))
     if dirty and not args.allow_dirty:
         raise RuntimeError("candidate worktree is dirty; commit it or use --allow-dirty")
+    if dirty and args.technical_readiness:
+        raise RuntimeError("technical readiness requires a clean worktree")
     build_dir = args.build_dir.resolve()
     manifest_path = build_dir / "tc-toolchain.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -83,9 +151,9 @@ def collect(args: argparse.Namespace) -> dict:
     evidence = {
         "schema": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "repository": args.repository,
-        "branch": args.branch,
-        "commit": args.commit,
+        "repository": identity["repository"],
+        "branch": identity["branch"],
+        "commit": identity["commit"],
         "toolchain": {
             "clang": tool_version(tools["clang"]),
             "lld": tool_version(tools["ld.lld"]),
@@ -108,12 +176,21 @@ def collect(args: argparse.Namespace) -> dict:
         },
         "worktree_dirty": dirty,
         "worktree_diff_sha256": hashlib.sha256(diff.encode()).hexdigest(),
+        "build_manifest_sha256": digest(manifest_path),
     }
+    if args.technical_readiness:
+        unsuccessful = [name for name, value in evidence["local_validation"].items()
+                        if value["result"] != "success"]
+        if unsuccessful:
+            raise RuntimeError("technical readiness requires successful validation: " +
+                               ", ".join(unsuccessful))
     review_evidence_check.validate(evidence, json.loads(SCHEMA.read_text(encoding="utf-8")))
     return evidence
 
 
 def selftest() -> int:
+    (ROOT / ".tmp").mkdir(parents=True, exist_ok=True)
+    identity = current_identity()
     with tempfile.TemporaryDirectory(prefix="review-evidence-", dir=ROOT / ".tmp") as raw:
         root = Path(raw)
         build = root / "build"
@@ -130,14 +207,53 @@ def selftest() -> int:
         output = root / "evidence.json"
         args = argparse.Namespace(
             build_dir=build, output=output, allow_dirty=True,
-            repository="selftest", branch="selftest", commit=run(["git", "rev-parse", "HEAD"]),
-            ctest_junit=junit, artifact=[], findings=None, build="success",
-            closeout="success", closeout_total=51, asan_ubsan="not_run",
-            asan_total=0, asan_failed=0, technical_readiness=False, reason="selftest")
+            repository=identity["repository"], branch=identity["branch"],
+            commit=identity["commit"], ctest_junit=junit, artifact=[], findings=None,
+            build="success", closeout="success", closeout_total=51,
+            asan_ubsan="not_run", asan_total=0, asan_failed=0,
+            technical_readiness=False, reason="selftest")
         evidence = collect(args)
         output.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n",
                           encoding="utf-8")
         review_evidence_check.check(SCHEMA, output)
+        if evidence["local_validation"]["ctest"]["result"] != "success":
+            raise AssertionError("valid JUnit report was not accepted")
+
+        for field, value in (
+                ("repository", "https://example.invalid/repo"),
+                ("branch", "not-the-real-branch"),
+                ("commit", "0" * 40)):
+            forged = argparse.Namespace(**vars(args))
+            setattr(forged, field, value)
+            try:
+                collect(forged)
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError(f"forged {field} was accepted")
+
+        invalid_reports = {
+            "all-skip": '<testsuites><testsuite tests="2" failures="0" errors="0" '
+                        'skipped="2"/></testsuites>',
+            "empty": '<testsuites><testsuite tests="0" failures="0" errors="0" '
+                     'skipped="0"/></testsuites>',
+            "bad-count": '<testsuites><testsuite tests="1" failures="2" errors="0" '
+                         'skipped="0"/></testsuites>',
+        }
+        for name, text in invalid_reports.items():
+            path = root / f"{name}.xml"
+            path.write_text(text, encoding="utf-8")
+            if junit_result(path)["result"] != "failure":
+                raise AssertionError(f"invalid JUnit report was accepted: {name}")
+        readiness = argparse.Namespace(**vars(args))
+        readiness.ctest_junit = root / "all-skip.xml"
+        readiness.technical_readiness = True
+        try:
+            collect(readiness)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("technical readiness accepted unsuccessful validation")
     print("review evidence collector: OK")
     return 0
 
@@ -146,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--repository", default="https://github.com/tangrb/tc-compiler")
+    parser.add_argument("--repository")
     parser.add_argument("--branch")
     parser.add_argument("--commit")
     parser.add_argument("--allow-dirty", action="store_true")
@@ -168,10 +284,6 @@ def main(argv: list[str] | None = None) -> int:
             return selftest()
         if args.build_dir is None or args.output is None:
             parser.error("--build-dir and --output are required")
-        if args.branch is None:
-            args.branch = run(["git", "branch", "--show-current"])
-        if args.commit is None:
-            args.commit = run(["git", "rev-parse", "HEAD"])
         evidence = collect(args)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n",

@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = (
@@ -21,6 +22,15 @@ WORKFLOWS = (
 def load_audit():
     path = ROOT / "tests/tools/s10_release_audit.py"
     spec = importlib.util.spec_from_file_location("s10_release_audit", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_collector():
+    path = ROOT / "tests/tools/review_evidence_collect.py"
+    spec = importlib.util.spec_from_file_location("review_evidence_collect", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -121,7 +131,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
     audit = load_audit()
-    release = (ROOT / WORKFLOWS[0]).read_text(encoding="utf-8")
+    collector = load_collector()
     failures: list[str] = []
     checks = 0
 
@@ -131,6 +141,45 @@ def main() -> int:
         if not condition:
             failures.append(message)
 
+    identity = collector.current_identity()
+    for field, value in (
+            ("repository", "https://example.invalid/repo"),
+            ("branch", "not-the-real-branch"),
+            ("commit", "0" * 40)):
+        args = argparse.Namespace(
+            repository=identity["repository"], branch=identity["branch"],
+            commit=identity["commit"])
+        setattr(args, field, value)
+        try:
+            collector.resolve_identity(args)
+        except RuntimeError:
+            check(True, f"forged review-evidence {field} rejected")
+        else:
+            check(False, f"forged review-evidence {field} accepted")
+
+    (ROOT / ".tmp").mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="review-evidence-adv-",
+                                     dir=ROOT / ".tmp") as temporary:
+        reports = {
+            "valid": ('<testsuites><testsuite tests="2" failures="0" errors="0" '
+                      'skipped="0"/></testsuites>', "success"),
+            "all-skip": ('<testsuites><testsuite tests="2" failures="0" errors="0" '
+                         'skipped="2"/></testsuites>', "failure"),
+            "empty": ('<testsuites><testsuite tests="0" failures="0" errors="0" '
+                      'skipped="0"/></testsuites>', "failure"),
+            "bad-count": ('<testsuites><testsuite tests="1" failures="2" errors="0" '
+                          'skipped="0"/></testsuites>', "failure"),
+        }
+        for name, (text, expected) in reports.items():
+            path = Path(temporary) / f"{name}.xml"
+            path.write_text(text, encoding="utf-8")
+            observed = collector.junit_result(path)
+            check(observed["result"] == expected,
+                  f"review-evidence JUnit {name} was not {expected}")
+            check(len(observed.get("sha256", "")) == 64,
+                  f"review-evidence JUnit {name} has no digest")
+
+    release = (ROOT / WORKFLOWS[0]).read_text(encoding="utf-8")
     baseline: list[str] = []
     audit.check_release_workflow(baseline, release)
     check(not baseline, f"release workflow baseline rejected: {baseline}")

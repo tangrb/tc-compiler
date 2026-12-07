@@ -93,7 +93,8 @@ See the [M3 record](TC-M3浮点记录-0.0.49.md) for conclusions, reproduction c
 Adversarial review JSON uses the [shared schema](schemas/adversarial-review-evidence.schema.json)
 and records the candidate commit, toolchain versions, local/remote results, extra-test commands,
 artifact SHA-256 values and findings. `tests/tools/review_evidence_collect.py` collects evidence from
-the build-tree toolchain manifest, CTest JUnit reports and artifact files;
+the build-tree toolchain manifest, CTest JUnit reports and artifact files, binds identity to the
+current origin/branch/HEAD, and rejects SKIP, empty JUnit reports and invalid counts;
 `tests/tools/review_evidence_check.py` provides positive/negative validation consumed by
 `toolchain.presets` and `release.s10_audit`. It is a review summary, not a replacement for
 CTest transcripts, release audits or signed G11 evidence.

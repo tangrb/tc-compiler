@@ -47,8 +47,9 @@ M0b 建立基线时不改变既有 lowering；M1–M4 已登记 `backend.asm_sha
 
 0.0.49 文档站点由 `tools/backend_efficiency_docs_site.py` 从冻结 Markdown 生成，
 `docs.cleanup` 校验源 SHA-256。审查证据由 `tools/review_evidence_collect.py` 按统一 schema
-采集，支持 CTest JUnit、构建树工具链清单和产物哈希。权限负向测试在 root 下通过
-`harness/privilege.py` 切换到 `nobody` 执行，不以 SKIP 跳过。
+采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，
+JUnit 出现 SKIP、空套件或非法计数时失败关闭。权限负向测试在 root 下通过
+`harness/privilege.py` 切换到 `nobody` 执行，release-layout 的临时祖先与 detached 根目录保持可遍历，不以 SKIP 跳过。
 性能阶段报告在测量前校验冻结 calibration、当前工具链与 B0 的摘要/provenance 绑定；
 `tests/toolchain.py` 从 `TC_BUILD_DIR/src/driver` 发现 `tc`/`tc-vm`/`tc-aot`/`tc-reduce`。
 LEX fuzz 使用 `TC-FZ-LEX-0001`～`0008` 共 8 个确定性分片，每片 25 trials、统一 seed；
