@@ -25,7 +25,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 0.0.49 的[后端执行效率设计](docs/TC后端执行效率设计-0.0.49.md)与
 [开发测试计划](docs/TC开发计划-0.0.49.md)已冻结，范围覆盖字段访问、小结构体复制、栈帧/调用、
 AArch64 F32/F64、ARM32 F32 与 RISC-V32 F/D 快速路径；ARM32 F64 保持软件实现。M0a/M0b 前置基线、M1 字段/复制、M2 帧/调用、M3 浮点快速路径与 M4 报告/集成已完成，G13 已通过。
-当前工程约定还包括性能基线的工具链与 calibration 绑定、在线文档源哈希校验、审查证据采集、构建树产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
+当前工程约定还包括性能基线的工具链与 calibration 绑定、在线文档源哈希校验、审查证据 schema/JUnit 完整性校验、构建树产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
 
 ## 快速开始
 
@@ -209,7 +209,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
   与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
 - `tests/closeout.py --base <revision>` 增加分支提交差异的 `git diff --check` 门禁；对抗审查证据使用
   [统一 schema](docs/gates/schemas/adversarial-review-evidence.schema.json)，可由 `tests/tools/review_evidence_collect.py`
-  从 CTest JUnit、构建树工具链清单与产物哈希采集。
+  从 CTest JUnit、构建树工具链清单与产物哈希采集。校验器强制 RFC3339 时间、commit/SHA 精确长度、
+  JUnit 汇总与 testcase/结果节点一致，并拒绝 SKIP、disabled、空/嵌套/仅计数和隐藏失败报告。
 - 0.0.49 在线文档由冻结 Markdown 生成，`docs.cleanup` 校验源 SHA-256；测试工具从 `TC_BUILD_DIR`
   发现产品二进制，root 权限负向测试切换到 `nobody`；LEX fuzz 使用 8×25 确定性分片并报告全局 trial。
 - 自动/手动 tag 发布统一校验 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、

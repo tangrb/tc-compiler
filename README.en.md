@@ -31,8 +31,9 @@ small-struct copies, frames/calls, AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D f
 ARM32 F64 remains software-implemented. M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point
 and M4 report/integration work is complete; G13 is PASS.
 Current engineering conventions also include toolchain/calibration binding for performance baselines,
-source-hash checks for the online documentation, review-evidence collection, build-tree product-tool
-discovery, root-aware permission tests, and deterministic LEX-fuzz sharding with unchanged total coverage.
+source-hash checks for the online documentation, review-evidence schema/JUnit integrity validation,
+build-tree product-tool discovery, root-aware permission tests, and deterministic LEX-fuzz sharding
+with unchanged total coverage.
 
 ## Quick start
 
@@ -235,6 +236,8 @@ publication.
 - `tests/closeout.py --base <revision>` adds a committed branch-diff whitespace gate; adversarial
   review evidence uses the [shared schema](docs/gates/schemas/adversarial-review-evidence.schema.json)
   and can be collected from CTest JUnit, the build-tree toolchain manifest and artifact hashes.
+  Validation enforces RFC3339 timestamps, exact commit/SHA lengths and JUnit summary/testcase/result-node
+  consistency, rejecting SKIP, disabled, empty, nested, count-only and hidden-failure reports.
 - The 0.0.49 online documentation is generated from frozen Markdown with source-hash checks;
   product tools resolve from `TC_BUILD_DIR`, permission-negative tests drop to `nobody`, and
   LEX fuzz uses 8×25 deterministic shards with global trial reporting.

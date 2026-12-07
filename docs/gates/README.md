@@ -33,8 +33,9 @@
   以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离，
   并行压力与 deadline/清理/进程身份对抗入口覆盖高负载行为。
 - 性能阶段报告校验冻结 calibration、当前工具链与 B0 绑定；在线文档由冻结 Markdown 生成并
-  校验源哈希；审查证据按统一 schema 采集；产品工具从 `TC_BUILD_DIR` 发现；root 权限负向测试
-  切换到 `nobody`；LEX fuzz 使用 8×25 确定性分片并保持原 200 trials 序列。
+  校验源哈希；审查证据按统一 schema 采集并校验 JUnit 完整性；产品工具从 `TC_BUILD_DIR` 发现；
+  root 权限负向测试切换到 `nobody`，缺少账户或 fixture 不可遍历均失败关闭；LEX fuzz 使用 8×25
+  确定性分片并保持原 200 trials 序列。
 - CMake 构建树工具链清单统一 CTest 与直接脚本环境；`tests/run.py --exec` 为手工执行入口，
   `tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 另有独立门禁步骤。
 - 发布门禁校验自动/手动 tag 的 commit/tag 与签名证据，并强制 action SHA 固定、
@@ -84,8 +85,9 @@
 [统一 schema](schemas/adversarial-review-evidence.schema.json)，记录候选 commit、工具链版本、
 本地/远端结果、额外测试命令、产物 SHA-256 与发现。`tests/tools/review_evidence_collect.py`
 从构建树工具链清单、CTest JUnit 报告和产物文件采集证据，强制绑定当前 origin/branch/HEAD，
-并拒绝 SKIP、空 JUnit 与非法计数；`tests/tools/review_evidence_check.py` 提供正负向校验，并由
-`toolchain.presets` 与 `release.s10_audit` 消费。该证据是审查摘要，不替代 CTest transcript、
+并拒绝 SKIP、disabled、空/嵌套/仅计数 JUnit、隐藏失败节点、非法时间与非法计数；
+`tests/tools/review_evidence_check.py` 提供正负向校验，并由 `toolchain.presets` 与
+`release.s10_audit` 消费。该证据是审查摘要，不替代 CTest transcript、
 发布审计或签名 G11 证据。
 
 ## 门禁记录模板

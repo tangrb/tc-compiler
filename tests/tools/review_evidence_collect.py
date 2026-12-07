@@ -79,26 +79,66 @@ def result(value: str, total: int = 0, failed: int = 0) -> dict:
     return {"result": value, "total": total, "failed": failed}
 
 
+def counted_result(value: str, total: int, failed: int, label: str) -> dict:
+    if value == "success" and total <= 0:
+        raise ValueError(f"{label} success requires a positive test count")
+    if value == "not_run" and (total != 0 or failed != 0):
+        raise ValueError(f"{label} not_run requires zero counts")
+    return result(value, total, failed)
+
+
 def junit_result(path: Path | None) -> dict:
     if path is None:
         return result("not_run")
     data = path.read_bytes()
     root = ET.fromstring(data)
+    if root.tag not in ("testsuite", "testsuites"):
+        raise ValueError(f"unsupported JUnit root {root.tag!r}")
     suites = [root] if root.tag == "testsuite" else list(root.findall("testsuite"))
+    problems = []
 
-    def count(name: str) -> int:
+    def count(name: str, default: str | None = None) -> int:
         total = 0
         for item in suites:
-            value = item.get(name, "0")
+            if name not in item.attrib:
+                if default is None:
+                    problems.append(f"missing JUnit {name} count")
+                    continue
+                value = default
+            else:
+                value = item.get(name)
             if re.fullmatch(r"[0-9]+", value) is None:
                 raise ValueError(f"invalid JUnit {name} count: {value!r}")
             total += int(value)
         return total
 
     total = count("tests")
-    failed = count("failures") + count("errors")
-    skipped = count("skipped")
-    problems = []
+    failure_count = count("failures")
+    error_count = count("errors", "0")
+    skipped_count = count("skipped")
+    disabled_count = count("disabled", "0")
+    failed = failure_count + error_count
+    skipped = skipped_count + disabled_count
+    if not suites:
+        problems.append("empty JUnit suite")
+    testcases = []
+    for item in suites:
+        if item.findall("testsuite"):
+            problems.append("nested JUnit suites are not supported")
+        testcases.extend(item.findall("testcase"))
+    if len(testcases) != total:
+        problems.append("testcase count does not match tests count")
+    if any(not case.get("name") for case in testcases):
+        problems.append("testcase is missing its name")
+    actual_failures = sum(bool(case.findall("failure")) for case in testcases)
+    actual_errors = sum(bool(case.findall("error")) for case in testcases)
+    actual_skipped = sum(bool(case.findall("skipped")) for case in testcases)
+    if actual_failures != failure_count:
+        problems.append("failure nodes do not match failures count")
+    if actual_errors != error_count:
+        problems.append("error nodes do not match errors count")
+    if actual_skipped != skipped_count:
+        problems.append("skipped nodes do not match skipped count")
     if total <= 0:
         problems.append("empty JUnit suite")
     if failed > total:
@@ -162,8 +202,10 @@ def collect(args: argparse.Namespace) -> dict:
         "local_validation": {
             "build": result(args.build),
             "ctest": junit_result(args.ctest_junit),
-            "closeout": result(args.closeout, args.closeout_total),
-            "asan_ubsan": result(args.asan_ubsan, args.asan_total, args.asan_failed),
+            "closeout": counted_result(args.closeout, args.closeout_total,
+                                       args.closeout_failed, "closeout"),
+            "asan_ubsan": counted_result(args.asan_ubsan, args.asan_total,
+                                         args.asan_failed, "ASan/UBSan"),
         },
         "remote_validation": [],
         "extra_tests": [],
@@ -202,15 +244,16 @@ def selftest() -> int:
             "schema": 1, "tools": {"clang": str(fake), "ld.lld": str(fake)}}),
             encoding="utf-8")
         junit = root / "ctest.xml"
-        junit.write_text('<testsuites><testsuite tests="2" failures="0" errors="0"/>'
-                         '</testsuites>', encoding="utf-8")
+        junit.write_text('<testsuite tests="2" failures="0" skipped="0">'
+                         '<testcase name="a"/><testcase name="b"/></testsuite>',
+                         encoding="utf-8")
         output = root / "evidence.json"
         args = argparse.Namespace(
             build_dir=build, output=output, allow_dirty=True,
             repository=identity["repository"], branch=identity["branch"],
             commit=identity["commit"], ctest_junit=junit, artifact=[], findings=None,
             build="success", closeout="success", closeout_total=51,
-            asan_ubsan="not_run", asan_total=0, asan_failed=0,
+            closeout_failed=0, asan_ubsan="not_run", asan_total=0, asan_failed=0,
             technical_readiness=False, reason="selftest")
         evidence = collect(args)
         output.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n",
@@ -239,6 +282,24 @@ def selftest() -> int:
                      'skipped="0"/></testsuites>',
             "bad-count": '<testsuites><testsuite tests="1" failures="2" errors="0" '
                          'skipped="0"/></testsuites>',
+            "missing-count": '<testsuites><testsuite tests="2" failures="0" '
+                             'errors="0"/></testsuites>',
+            "disabled": '<testsuites><testsuite tests="2" failures="0" errors="0" '
+                        'skipped="0" disabled="2"/></testsuites>',
+            "nested": '<testsuites><testsuite tests="2" failures="0" errors="0" '
+                      'skipped="0"><testsuite tests="1" failures="1" errors="0" '
+                      'skipped="0"/></testsuite></testsuites>',
+            "count-only": '<testsuites><testsuite tests="2" failures="0" errors="0" '
+                          'skipped="0"/></testsuites>',
+            "hidden-failure": '<testsuites><testsuite tests="2" failures="0" '
+                              'errors="0" skipped="0"><testcase name="a">'
+                              '<failure/></testcase><testcase name="b"/></testsuite>'
+                              '</testsuites>',
+            "testcase-count": '<testsuites><testsuite tests="2" failures="0" '
+                              'errors="0" skipped="0"><testcase name="a"/></testsuite>'
+                              '</testsuites>',
+            "missing-name": '<testsuites><testsuite tests="1" failures="0" errors="0" '
+                            'skipped="0"><testcase/></testsuite></testsuites>',
         }
         for name, text in invalid_reports.items():
             path = root / f"{name}.xml"
@@ -254,6 +315,20 @@ def selftest() -> int:
             pass
         else:
             raise AssertionError("technical readiness accepted unsuccessful validation")
+
+        for name, patches in (
+                ("closeout", {"closeout": "success", "closeout_total": 0}),
+                ("asan", {"asan_ubsan": "success", "asan_total": 0}),
+                ("not-run", {"closeout": "not_run", "closeout_total": 1})):
+            invalid = argparse.Namespace(**vars(args))
+            for field, value in patches.items():
+                setattr(invalid, field, value)
+            try:
+                collect(invalid)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"invalid {name} counts were accepted")
     print("review evidence collector: OK")
     return 0
 
@@ -272,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--build", choices=RESULTS, default="not_run")
     parser.add_argument("--closeout", choices=RESULTS, default="not_run")
     parser.add_argument("--closeout-total", type=int, default=0)
+    parser.add_argument("--closeout-failed", type=int, default=0)
     parser.add_argument("--asan-ubsan", choices=RESULTS, default="not_run")
     parser.add_argument("--asan-total", type=int, default=0)
     parser.add_argument("--asan-failed", type=int, default=0)

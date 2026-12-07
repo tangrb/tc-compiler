@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import importlib.util
 from pathlib import Path
 import re
@@ -161,14 +162,34 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="review-evidence-adv-",
                                      dir=ROOT / ".tmp") as temporary:
         reports = {
-            "valid": ('<testsuites><testsuite tests="2" failures="0" errors="0" '
-                      'skipped="0"/></testsuites>', "success"),
+            "valid": ('<testsuite tests="2" failures="0" skipped="0">'
+                      '<testcase name="a"/><testcase name="b"/></testsuite>',
+                      "success"),
             "all-skip": ('<testsuites><testsuite tests="2" failures="0" errors="0" '
                          'skipped="2"/></testsuites>', "failure"),
             "empty": ('<testsuites><testsuite tests="0" failures="0" errors="0" '
                       'skipped="0"/></testsuites>', "failure"),
             "bad-count": ('<testsuites><testsuite tests="1" failures="2" errors="0" '
                           'skipped="0"/></testsuites>', "failure"),
+            "missing-count": ('<testsuites><testsuite tests="2" failures="0" '
+                              'errors="0"/></testsuites>', "failure"),
+            "disabled": ('<testsuites><testsuite tests="2" failures="0" errors="0" '
+                         'skipped="0" disabled="2"/></testsuites>', "failure"),
+            "nested": ('<testsuites><testsuite tests="2" failures="0" errors="0" '
+                       'skipped="0"><testsuite tests="1" failures="1" errors="0" '
+                       'skipped="0"/></testsuite></testsuites>', "failure"),
+            "count-only": ('<testsuites><testsuite tests="2" failures="0" '
+                           'errors="0" skipped="0"/></testsuites>', "failure"),
+            "hidden-failure": ('<testsuites><testsuite tests="2" failures="0" '
+                               'errors="0" skipped="0"><testcase name="a">'
+                               '<failure/></testcase><testcase name="b"/>'
+                               '</testsuite></testsuites>', "failure"),
+            "testcase-count": ('<testsuites><testsuite tests="2" failures="0" '
+                               'errors="0" skipped="0"><testcase name="a"/>'
+                               '</testsuite></testsuites>', "failure"),
+            "missing-name": ('<testsuites><testsuite tests="1" failures="0" '
+                             'errors="0" skipped="0"><testcase/></testsuite>'
+                             '</testsuites>', "failure"),
         }
         for name, (text, expected) in reports.items():
             path = Path(temporary) / f"{name}.xml"
@@ -178,6 +199,46 @@ def main() -> int:
                   f"review-evidence JUnit {name} was not {expected}")
             check(len(observed.get("sha256", "")) == 64,
                   f"review-evidence JUnit {name} has no digest")
+
+    checker = collector.review_evidence_check
+    schema = checker.load_json(checker.SCHEMA)
+    example = checker.load_json(checker.EXAMPLE)
+    invalid_evidence = []
+    for name, field, value in (
+            ("commit-newline", ("commit",), "a" * 40 + "\n"),
+            ("date-only", ("generated_at",), "2026-12-07"),
+            ("date-time-without-zone", ("generated_at",), "2026-12-07T12:00:00"),
+            ("boolean-count", ("local_validation", "ctest", "total"), True),
+            ("negative-count", ("local_validation", "ctest", "failed"), -1)):
+        invalid_evidence.append((name, field, value))
+    for name, field, value in (
+            ("remote-commit-newline", ("remote_validation", 0, "commit"),
+             "b" * 40 + "\n"),
+            ("artifact-digest-newline", ("artifacts", 0, "sha256"),
+             "b" * 64 + "\n"),
+            ("extra-test-digest-newline", ("extra_tests", 0, "source_sha256"),
+             "b" * 64 + "\n")):
+        invalid_evidence.append((name, field, value))
+    for name, field, value in invalid_evidence:
+        evidence = copy.deepcopy(example)
+        if field[0] == "artifacts":
+            evidence["artifacts"] = [{"path": "artifact.bin", "sha256": "b" * 64}]
+        elif field[0] == "extra_tests":
+            evidence["extra_tests"] = [{
+                "name": "extra", "command": "true",
+                "result": {"result": "success", "total": 1, "failed": 0},
+                "source_sha256": "b" * 64,
+            }]
+        target = evidence
+        for part in field[:-1]:
+            target = target[part]
+        target[field[-1]] = value
+        try:
+            checker.validate(evidence, schema)
+        except checker.EvidenceError:
+            check(True, f"malformed review evidence rejected: {name}")
+        else:
+            check(False, f"malformed review evidence accepted: {name}")
 
     release = (ROOT / WORKFLOWS[0]).read_text(encoding="utf-8")
     baseline: list[str] = []

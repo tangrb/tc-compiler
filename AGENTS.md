@@ -98,9 +98,10 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.49 文档状态：后端执行效率设计与开发测试计划已冻结；`tests/fixtures/backend_efficiency/`
   已冻结 manifest、35 个子用例与四 profile calibration。M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成，Bf 与 G13 PASS；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140、closeout 51/51 通过。三后端 FP 状态测试覆盖 F32/F64 正常/NaN/Inf、strict trap、返回值、调用者状态、helper 实际命中与超时；23 个关键源码/证据变异与 44 个布局变异全部杀死。
 - 0.0.49 工程约定：性能阶段报告强制校验冻结 calibration、当前工具链与 B0 绑定；在线文档由冻结
-  Markdown 生成并由 `docs.cleanup` 校验源哈希；审查证据由统一 schema 采集；测试工具从
-  `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`；property 支持确定性分片，
-  `lex_random` 保持原随机序列并报告全局 trial。
+  Markdown 生成并由 `docs.cleanup` 校验源哈希；审查证据由统一 schema 采集，校验 RFC3339 时间、
+  commit/SHA 精确长度与 JUnit 汇总/testcase/结果节点一致性，拒绝 SKIP、disabled、空/嵌套/仅计数
+  和隐藏失败报告；测试工具从 `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`，
+  缺少账户或不可遍历 fixture 均失败关闭；property 支持确定性分片，`lex_random` 保持原随机序列并报告全局 trial。
 - 测试基建：harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，保留 `ps` 回退；
   case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
   与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
@@ -268,7 +269,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_driver.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |
 | VM 调试 ELF / GDBstub | `src/vm/debug_elf.h`、`debug_elf.c`、`gdb.h`、`gdb.c`、`gdb_rsp.h`、`gdb_rsp.c`、`gdb_journal.h`、`gdb_journal.c`；P4b 入口 `toolchain.debug_elf`，T3 入口 `gdb_journal.unit`/`gdb_rsp.unit`/`vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e` |
 | G11 证据 / 发布审计 | `tests/tools/g11_evidence.py`、`s10_release_audit.py`；入口 `toolchain.g11_evidence`、`release.audit_selftest`、`release.s10_audit`；发布工作流约束见 `src/CONTRACTS.md` |
-| 对抗审查证据 schema | `docs/gates/schemas/adversarial-review-evidence.schema.json`、`tests/tools/review_evidence_check.py`；由 `toolchain.presets` 与 `release.s10_audit` 校验 |
+| 对抗审查证据 schema | `docs/gates/schemas/adversarial-review-evidence.schema.json`、`tests/tools/review_evidence_collect.py`、`tests/tools/review_evidence_check.py`；校验身份、时间、commit/SHA 与 JUnit 完整性，由 `toolchain.presets` 与 `release.s10_audit` 消费 |
 | VM/AOT 观测 | `src/driver/observe.h`、`observe.c`、`src/vm/observe.h`、`observe.c`、`src/backend/common/emit_stats.h`、`emit_stats.c`；T1 入口 `t1.observe` |
 | 诊断 JSON / 测试基建 / 可复现发布 | T4 入口 `t4.diag`/`toolchain.diag_json`；T5 入口 `toolchain.presets`/`toolchain.reduce`；T6 入口 `release.t6_repro` |
 | 实现模块边界 | `src/README.md` |

@@ -19,6 +19,12 @@ class EvidenceError(ValueError):
     pass
 
 
+DATE_TIME_PATTERN = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})$"
+)
+
+
 def _matches_type(value, expected: str) -> bool:
     if expected == "object":
         return isinstance(value, dict)
@@ -63,12 +69,21 @@ def validate(value, schema: dict, root: dict | None = None, path: str = "$") -> 
     if "pattern" in schema and isinstance(value, str) and \
             re.search(schema["pattern"], value) is None:
         raise EvidenceError(f"{path}: string does not match {schema['pattern']!r}")
+    if "minLength" in schema and isinstance(value, str) and \
+            len(value) < schema["minLength"]:
+        raise EvidenceError(f"{path}: string is shorter than {schema['minLength']}")
+    if "maxLength" in schema and isinstance(value, str) and \
+            len(value) > schema["maxLength"]:
+        raise EvidenceError(f"{path}: string is longer than {schema['maxLength']}")
     if "minimum" in schema and isinstance(value, (int, float)) and \
-            value < schema["minimum"]:
+            not isinstance(value, bool) and value < schema["minimum"]:
         raise EvidenceError(f"{path}: value is below minimum {schema['minimum']}")
     if schema.get("format") == "date-time" and isinstance(value, str):
+        if DATE_TIME_PATTERN.fullmatch(value) is None:
+            raise EvidenceError(f"{path}: invalid date-time")
+        normalized = value[:-1] + "+00:00" if value[-1] in "Zz" else value
         try:
-            datetime.fromisoformat(value.replace("Z", "+00:00"))
+            datetime.fromisoformat(normalized)
         except ValueError as exc:
             raise EvidenceError(f"{path}: invalid date-time") from exc
     if isinstance(value, dict):

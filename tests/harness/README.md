@@ -41,6 +41,16 @@ compiler itself; the caller supplies an adapter.
 | `selftest_stress.py` | Concurrent repeated self-tests for process-start and cleanup behavior under load |
 | `privilege.py` | Root-aware nonprivileged child execution for permission-negative tests; includes a UID selftest |
 
+## Root execution
+
+When the effective UID is 0, permission-negative children launched through
+`privilege.run` run as the `nobody` account. A missing `nobody` account is an error,
+not a skip. Fixtures make temporary ancestors, detached roots, relocated parents and
+owned trees traversable by the demoted child. Non-root execution is unchanged,
+and `toolchain.presets` runs the privilege UID selftest. This mechanism covers
+permission-negative cases; it does not claim that every repository script is
+otherwise root-safe.
+
 ## CLI
 
 ```text

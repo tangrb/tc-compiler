@@ -46,7 +46,7 @@ review gates.
 | `adversarial.diagnostics` | `diagnostic_adversary.py` | First-diagnostic priority and exact positions | `conformance`, `fast` |
 | `adversarial.pointer_state` | `pointer_state_adversary.py` | Null/live/one-past/dangling permission matrix | `conformance`, `fast` |
 | `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs and stdio mixing | `toolchain`, `fast` |
-| `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax and negative mutations | `toolchain`, `fast` |
+| `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax, review-evidence schema/JUnit integrity and negative mutations | `toolchain`, `fast` |
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m0a` | `backend_efficiency_m0a_adversary.py` | M0a manifest identity/path traversal, Trace/ELF parsing and report-contract failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m0b` | `backend_efficiency_m0b_adversary.py` | M0b fixture assertion vocabulary and B0 report/profile/artifact/count failure closure | `toolchain`, `fast` |
@@ -66,7 +66,7 @@ The current suite covers:
 - 14 diagnostic priority/position cases;
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
-- 69 release-workflow structure/mutation/shell checks;
+- 113 release-workflow structure/mutation/shell and review-evidence schema/JUnit integrity checks;
 - 49 M0 tool fail-closed checks;
 - 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
 - 6 M0b fixture-assertion/B0-report fail-closed checks;

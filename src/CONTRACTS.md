@@ -166,10 +166,18 @@ contract check.
   `lex_random` adapter preserves the unsharded random sequence across shards and
   reports global trial numbers in counterexamples.
 - Adversarial review evidence binds repository, branch and commit to the current
-  origin/worktree. JUnit reports with SKIP, empty suites or invalid counts fail
-  closed; technical readiness requires every validation entry to succeed.
-- Root permission-negative release-layout tests make temporary ancestors, detached
-  roots and relocated parents traversable before dropping privileges to `nobody`.
+  origin/worktree. The validator enforces RFC3339 date-time strings and exact
+  commit/SHA lengths. JUnit validation checks required counts, testcase count and
+  names, and failure/error/skipped nodes against the summary attributes; SKIP,
+  disabled, empty, nested, count-only and hidden-failure reports fail closed.
+  Closeout and ASan/UBSan success entries require positive test counts, and
+  technical readiness requires every validation entry to succeed.
+- Root permission-negative children launched through `tests/harness/privilege.py`
+  demote to the `nobody` account when the effective UID is 0; a missing account is
+  an error, not a skip. Fixtures make temporary ancestors, detached roots,
+  relocated parents and owned trees traversable by the demoted child. Non-root
+  execution is unchanged, and
+  `toolchain.presets` runs the privilege selftest.
 - `tests/harness/runner.py` uses Linux procfs or cached macOS libproc bindings for
   process-tree snapshots and retains a `ps` fallback. `--jobs` uses forked case
   workers while preserving per-case timeouts, isolated work directories,

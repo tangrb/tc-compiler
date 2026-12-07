@@ -71,8 +71,9 @@ python3 tests/run.py --build-dir .tmp/build
 测试入口、标签、证据与性能口径统一见 [tests/README.md](tests/README.md)。耗时脚本支持
 `--jobs` 有界并行；mutation 使用定向增量构建；`TC_TEST_METRICS=1` 可开启观测性耗时与
 子进程计数，时间与 RSS 仍不作为门禁阈值。当前测试基建还包含性能基线工具链绑定、
-文档站点源哈希校验、审查证据采集、构建树产品工具发现、root 权限负向测试与 LEX fuzz
-确定性分片。常用命令：
+文档站点源哈希校验、审查证据 schema/JUnit 完整性校验、构建树产品工具发现、root 权限负向测试
+与 LEX fuzz 确定性分片。root 执行时，权限负向子进程会切换到 `nobody`，缺少账户或 fixture
+不可遍历均失败关闭，不以 SKIP 跳过。常用命令：
 
 ```sh
 # 快速回归

@@ -80,8 +80,10 @@ Test entry points, labels, evidence and measurement contracts are maintained in
 parallelism; mutation checks use targeted incremental builds; `TC_TEST_METRICS=1`
 enables observational timing/subprocess counters. Time and RSS remain non-threshold
 observations. Current infrastructure also includes performance-baseline toolchain binding,
-documentation-site source hashes, review-evidence collection, build-tree product-tool discovery,
-root-aware permission tests and deterministic LEX-fuzz sharding. Common commands:
+documentation-site source hashes, review-evidence schema/JUnit integrity validation, build-tree
+product-tool discovery, root-aware permission tests and deterministic LEX-fuzz sharding. Under root,
+permission-negative children drop to `nobody`; a missing account or non-traversable fixture fails
+closed instead of skipping. Common commands:
 
 ```sh
 # Fast regressions

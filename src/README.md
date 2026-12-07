@@ -144,15 +144,18 @@ hits and subprocess timeouts on all three backends. RISC-V32 keeps saved `mstatu
 separate from `fcsr` and restores `fcsr` before `mstatus`.
 Backend-efficiency stage reports validate the frozen calibration, current toolchain and B0
 binding before measurement. The online documentation site is generated from frozen Markdown with
-source-hash checks, review evidence is collected against the shared schema, product tools resolve
-from `TC_BUILD_DIR`, permission-negative tests drop root privileges, and `lex_random` uses 8×25
+source-hash checks. Review evidence uses the shared schema with RFC3339 timestamp, exact commit/SHA
+length and JUnit summary/testcase/result-node validation; SKIP, disabled, empty, nested, count-only
+and hidden-failure reports fail closed. Product tools resolve from `TC_BUILD_DIR`; permission-negative
+tests drop root privileges to `nobody` and require traversable fixtures, and `lex_random` uses 8×25
 deterministic shards while preserving the original 200-trial sequence.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure
 closure, M1–M4 link-layout/module/runtime-buffer failure closure and 44 layout mutants,
-harness deadline/cleanup/process-identity checks, negative release-workflow mutations,
-and 23 critical source/evidence mutants covering diagnostic ordering, signed overflow,
+harness deadline/cleanup/process-identity checks, negative release-workflow and
+review-evidence schema/JUnit-integrity mutations, and 23 critical source/evidence mutants
+covering diagnostic ordering, signed overflow,
 the AArch64 composite threshold, output identity, release auditing and three-backend
 FP-state save/restore. The
 release workflow requires SHA-pinned actions, read-only default permissions,

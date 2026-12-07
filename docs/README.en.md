@@ -40,7 +40,7 @@ Chinese: [README.md](README.md).
 | [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |
 | [Frozen contracts and implementation conventions](../src/CONTRACTS.md) | Diagnostics, IR, runtime, paths, output, debugging and development-measurement conventions |
 | [Testing guide](../tests/README.md) | CTest entry points, labels, evidence, determinism shards and performance baselines |
-| [Adversarial testing and review plan](对抗性测试与审查方案.md) | Independent oracles, mutation tests, filesystem identity, release gates, review roles and current limits |
+| [Adversarial testing and review plan](对抗性测试与审查方案.md) | Independent oracles, mutation tests, filesystem identity, review-evidence integrity, root permission-negative tests, release gates and current limits |
 
 ## Current status
 
