@@ -32,7 +32,7 @@ English: [README.en.md](README.en.md)。
 | [M3 浮点记录](gates/TC-M3浮点记录-0.0.49.md) | 0.0.49 三后端浮点快速路径、FP 状态、B3 与对抗证据 |
 | [G13 门禁报告](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
 | [TC 发布流程](TC发布流程.md) | 候选提交、签名证据、master 快进、tag、自动 Release、资产验收与门禁关闭 |
-| [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
+| [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构；采集器为 `tests/tools/review_evidence_collect.py` |
 | [0.0.49 文档站点源绑定](site/backend-efficiency-sources.json) | 在线设计文档与仓库权威 Markdown 的 SHA-256 绑定 |
 | [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |
 | [ABI 规则矩阵](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 参考版本、双向 C/TC 互操作、规则覆盖与明确范围限制 |
@@ -60,7 +60,8 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
 - 每次实现默认评估并补齐对抗覆盖、运行全套对抗测试并执行 `review-tc-code` 自审；CI/ASan/Release 与 PR 模板暴露同一门禁。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 增量构建与
   `TC_TEST_METRICS=1` 观测性计数；harness case/清理 deadline 分离，并提供并发压力与
-  deadline/清理/进程身份对抗入口，见 [tests/README.md](../tests/README.md)。
+  deadline/清理/进程身份对抗入口。产品工具从 `TC_BUILD_DIR` 发现，root 权限负向测试切换到
+  `nobody`，LEX fuzz 使用保持总覆盖的确定性分片，见 [tests/README.md](../tests/README.md)。
 - 宿主实现使用严格 C11 与 POSIX 2008；实现约定见
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary)。
 - 0.0.49 后端执行效率设计与开发测试计划已冻结，M0a–M4 开发完成，G13 PASS；范围见

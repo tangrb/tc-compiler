@@ -33,7 +33,8 @@ Chinese: [README.md](README.md).
 | [M3 floating-point record](gates/TC-M3浮点记录-0.0.49.md) | 0.0.49 three-backend FP fast paths, FP state, B3 and adversarial evidence |
 | [G13 gate record](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
 | [TC release process](TC发布流程.md) | Candidate commit, signed evidence, master fast-forward, tag, automatic Release, artifact verification and gate closure |
-| [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure for review evidence |
+| [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure; collector is `tests/tools/review_evidence_collect.py` |
+| [0.0.49 documentation-site source binding](site/backend-efficiency-sources.json) | SHA-256 binding between the online design documents and authoritative repository Markdown |
 | [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
 | [ABI rule matrix](../tests/conformance/abi/README.md) | AAPCS64/AAPCS32/RISC-V ILP32 reference editions, bidirectional C/TC interop, rule coverage and explicit scope limits |
 | [Implementation layout](../src/README.md) | Source directories, module ownership and target-neutral/target-specific boundaries |
@@ -70,8 +71,9 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, incremental mutation builds and observational `TC_TEST_METRICS=1` counters.
   Harness case/cleanup deadlines are independent, with concurrent stress and
-  deadline/cleanup/process-identity adversarial entries; see
-  [tests/README.md](../tests/README.md) for entry points and constraints.
+  deadline/cleanup/process-identity adversarial entries. Product tools resolve from
+  `TC_BUILD_DIR`, permission-negative tests drop to `nobody`, and LEX fuzz uses deterministic
+  shards without reducing total coverage; see [tests/README.md](../tests/README.md) for details.
 - Host code uses strict C11 and POSIX 2008; implementation conventions are in
   [`src/CONTRACTS.md`](../src/CONTRACTS.md#implementation-language-and-host-boundary).
 - The 0.0.49 backend efficiency design and development test plan are frozen;
@@ -96,6 +98,20 @@ Subdirectory READMEs use a consistent reading order:
 Capability lists and test counts are maintained only in the root README,
 `src/README.md`, `src/CONTRACTS.md` and `tests/README.md`; subdirectory READMEs
 link to those sources instead of duplicating facts that can become stale.
+
+## 0.0.49 online documentation site
+
+The online site is generated from the current frozen Markdown rather than a separately maintained
+specification copy. The generator validates [source SHA-256 values](site/backend-efficiency-sources.json)
+and labels each page with branch, commit and generation time:
+
+```sh
+python3 tests/tools/backend_efficiency_docs_site.py --check
+python3 tests/tools/backend_efficiency_docs_site.py --output .tmp/backend-efficiency-site
+```
+
+`docs.cleanup` runs the source-hash check; update the binding manifest whenever an authoritative
+document changes.
 
 ## Repository documents
 

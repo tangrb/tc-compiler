@@ -29,6 +29,13 @@
 - Review fixes cover the AArch64 inline frame-table stride and ARM32 F32 NaN-comparison helper ABI; all three backends now consume shared scalar facts, and report validation checks contract version, symbol shape and top-level source identity.
 - Fixed CTest tool-discovery order and the frame-analysis unit entry point; generated-code FP-state tests now cover F32/F64 normal, NaN/Inf helper fallback, strict traps, return bits, caller state and observed helper hits on all three backends, with subprocess timeouts threaded throughout; fixed RISC-V32 `mstatus` save clobbering by the `fcsr` read and `fcsr`/`mstatus.FS` restore ordering.
 
+### Engineering and test infrastructure
+
+- Performance stage reports validate the frozen calibration, current toolchain and B0 digest/provenance binding before measurement; cross-toolchain comparisons fail closed.
+- The 0.0.49 online documentation is generated from frozen Markdown with source-hash checks, and review evidence is collected against the shared schema.
+- Product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop root privileges to `nobody` instead of skipping.
+- LEX fuzz uses 8×25 deterministic shards, preserves the original 200-trial sequence and reports global trial numbers; the harness now has 880/880 cases.
+
 ### Testing and release
 
 - The suite registers 141 CTests (68 fast); full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 23 critical source/evidence mutants and 44 layout mutants are killed. The CI preset runs 140 after excluding the resource-heavy long-branch case.

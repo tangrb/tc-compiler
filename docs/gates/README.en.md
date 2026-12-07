@@ -38,6 +38,10 @@ snapshots stay in git history rather than branch documentation.
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are
   independent, with concurrent stress and deadline/cleanup/process-identity adversarial entries.
+- Performance reports validate frozen calibration, current toolchain and B0 binding; online
+  documentation is generated from frozen Markdown with source-hash checks; review evidence uses
+  the shared schema; product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop to
+  `nobody`; LEX fuzz uses 8×25 deterministic shards with the original 200-trial sequence.
 - The build-tree toolchain manifest unifies CTest and direct-script environments.
   `tests/run.py --exec` is the ad-hoc entry point; `tests/closeout.py` runs the diff/adversarial
   gates and 51 static checks automatically, with explicit CI/ASan/Release gate steps.
@@ -88,9 +92,11 @@ See the [M3 record](TC-M3浮点记录-0.0.49.md) for conclusions, reproduction c
 
 Adversarial review JSON uses the [shared schema](schemas/adversarial-review-evidence.schema.json)
 and records the candidate commit, toolchain versions, local/remote results, extra-test commands,
-artifact SHA-256 values and findings. `tests/tools/review_evidence_check.py` provides
-positive/negative validation consumed by `toolchain.presets` and `release.s10_audit`.
-It is a review summary, not a replacement for CTest transcripts, release audits or signed G11 evidence.
+artifact SHA-256 values and findings. `tests/tools/review_evidence_collect.py` collects evidence from
+the build-tree toolchain manifest, CTest JUnit reports and artifact files;
+`tests/tools/review_evidence_check.py` provides positive/negative validation consumed by
+`toolchain.presets` and `release.s10_audit`. It is a review summary, not a replacement for
+CTest transcripts, release audits or signed G11 evidence.
 
 ## Gate record template
 

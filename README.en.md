@@ -30,6 +30,9 @@ The 0.0.49 [backend efficiency design](docs/TC后端执行效率设计-0.0.49.md
 small-struct copies, frames/calls, AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D fast paths;
 ARM32 F64 remains software-implemented. M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point
 and M4 report/integration work is complete; G13 is PASS.
+Current engineering conventions also include toolchain/calibration binding for performance baselines,
+source-hash checks for the online documentation, review-evidence collection, build-tree product-tool
+discovery, root-aware permission tests, and deterministic LEX-fuzz sharding with unchanged total coverage.
 
 ## Quick start
 
@@ -61,7 +64,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (seven fast + two slow: source, harness and M1–M4 layout mutations)
+# Adversarial tests (eleven fast + four slow: source, harness, backend efficiency and layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Focused 0.0.49 backend-efficiency gates
@@ -230,7 +233,11 @@ publication.
   alignment, splitting, reuse, realloc and capacity boundaries, while
   `conformance.s11_runtime_alloc` covers four-profile 16 KiB float tokens and mixed reads.
 - `tests/closeout.py --base <revision>` adds a committed branch-diff whitespace gate; adversarial
-  review evidence uses the [shared schema](docs/gates/schemas/adversarial-review-evidence.schema.json).
+  review evidence uses the [shared schema](docs/gates/schemas/adversarial-review-evidence.schema.json)
+  and can be collected from CTest JUnit, the build-tree toolchain manifest and artifact hashes.
+- The 0.0.49 online documentation is generated from frozen Markdown with source-hash checks;
+  product tools resolve from `TC_BUILD_DIR`, permission-negative tests drop to `nobody`, and
+  LEX fuzz uses 8×25 deterministic shards with global trial reporting.
 - Automatic and manual tag releases share commit/tag and signed-evidence gates, SHA-pinned actions,
   read-only default permissions, and bans on `pull_request_target` and fail-open steps.
 
@@ -238,7 +245,7 @@ publication.
 
 - 141 registered CTests, including 68 fast tests; closeout runs 2 automation gates and 51 static checks.
 - The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`.
-- The 0.0.46 baseline remains harness 873/873 and coverage 636/636.
+- The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property) and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
 - **G13 PASS:** 0.0.49 backend efficiency M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point and M4 `--opt-report`/integration are complete; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, with all 23 critical source/evidence and 44 M1–M4 layout mutants killed.
 - **G0–G12 PASS.** 0.0.48 M0–M4 pass, local M5 closeout is complete and the release is published, including four-profile 4 KiB/GC/roots,

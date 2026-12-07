@@ -79,12 +79,14 @@ Test entry points, labels, evidence and measurement contracts are maintained in
 [tests/README.md](tests/README.md). Long-running scripts support bounded `--jobs`
 parallelism; mutation checks use targeted incremental builds; `TC_TEST_METRICS=1`
 enables observational timing/subprocess counters. Time and RSS remain non-threshold
-observations. Common commands:
+observations. Current infrastructure also includes performance-baseline toolchain binding,
+documentation-site source hashes, review-evidence collection, build-tree product-tool discovery,
+root-aware permission tests and deterministic LEX-fuzz sharding. Common commands:
 
 ```sh
 # Fast regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# Adversarial tests (seven fast + two slow: source, harness and M1–M4 layout mutations)
+# Adversarial tests (eleven fast + four slow: source, harness, backend efficiency and layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Harness concurrent stress regression
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure

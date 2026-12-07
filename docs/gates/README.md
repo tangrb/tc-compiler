@@ -32,6 +32,9 @@
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离，
   并行压力与 deadline/清理/进程身份对抗入口覆盖高负载行为。
+- 性能阶段报告校验冻结 calibration、当前工具链与 B0 绑定；在线文档由冻结 Markdown 生成并
+  校验源哈希；审查证据按统一 schema 采集；产品工具从 `TC_BUILD_DIR` 发现；root 权限负向测试
+  切换到 `nobody`；LEX fuzz 使用 8×25 确定性分片并保持原 200 trials 序列。
 - CMake 构建树工具链清单统一 CTest 与直接脚本环境；`tests/run.py --exec` 为手工执行入口，
   `tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 另有独立门禁步骤。
 - 发布门禁校验自动/手动 tag 的 commit/tag 与签名证据，并强制 action SHA 固定、

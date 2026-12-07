@@ -49,6 +49,10 @@ M0b 建立基线时不改变既有 lowering；M1–M4 已登记 `backend.asm_sha
 `docs.cleanup` 校验源 SHA-256。审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希。权限负向测试在 root 下通过
 `harness/privilege.py` 切换到 `nobody` 执行，不以 SKIP 跳过。
+性能阶段报告在测量前校验冻结 calibration、当前工具链与 B0 的摘要/provenance 绑定；
+`tests/toolchain.py` 从 `TC_BUILD_DIR/src/driver` 发现 `tc`/`tc-vm`/`tc-aot`/`tc-reduce`。
+LEX fuzz 使用 `TC-FZ-LEX-0001`～`0008` 共 8 个确定性分片，每片 25 trials、统一 seed；
+适配器保持原 200 trials 随机序列，counterexample 记录全局 trial 与分片身份。
 
 0.0.49 聚焦回归可先运行工具/报告与后端入口，再运行完整套件：
 
@@ -280,8 +284,8 @@ CTest 注册总数 141（fast 68），CI 预设排除资源密集的
 `conformance.s10_long_branch` 后执行 140 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
 23 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
-0.0.46 harness 873/873
-（608 编译、131 工具、133 运行、1 属性）；单元检查 frontend 688、sem 102、ct 370、
+0.0.46 harness 880/880
+（608 编译、131 工具、133 运行、8 属性）；单元检查 frontend 688、sem 102、ct 370、
 ir 7308、vm 514、aot 82、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、
 305 个 S6/S8 语料、14 个 AAPCS32 互操作用例、33 个 AAPCS64 互操作用例、
 19 个反向 ABI 用例与 1072×2 个静态源一致性检查；S10 另有 29 个固定 RISC-V

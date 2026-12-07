@@ -70,12 +70,14 @@ python3 tests/run.py --build-dir .tmp/build
 
 测试入口、标签、证据与性能口径统一见 [tests/README.md](tests/README.md)。耗时脚本支持
 `--jobs` 有界并行；mutation 使用定向增量构建；`TC_TEST_METRICS=1` 可开启观测性耗时与
-子进程计数，时间与 RSS 仍不作为门禁阈值。常用命令：
+子进程计数，时间与 RSS 仍不作为门禁阈值。当前测试基建还包含性能基线工具链绑定、
+文档站点源哈希校验、审查证据采集、构建树产品工具发现、root 权限负向测试与 LEX fuzz
+确定性分片。常用命令：
 
 ```sh
 # 快速回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# 对抗测试（7 个 fast + 2 个 slow：源码、harness 与 M1–M4 布局变异）
+# 对抗测试（11 个 fast + 4 个 slow：源码、harness、后端效率与布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # harness 高负载压力回归
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure

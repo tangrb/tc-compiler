@@ -142,6 +142,11 @@ output-identity checks and atomic publication. Generated-code FP-state tests cov
 normal values, NaN/Inf helper fallback, strict traps, return bits, caller state, observed helper
 hits and subprocess timeouts on all three backends. RISC-V32 keeps saved `mstatus` in a register
 separate from `fcsr` and restores `fcsr` before `mstatus`.
+Backend-efficiency stage reports validate the frozen calibration, current toolchain and B0
+binding before measurement. The online documentation site is generated from frozen Markdown with
+source-hash checks, review evidence is collected against the shared schema, product tools resolve
+from `TC_BUILD_DIR`, permission-negative tests drop root privileges, and `lex_random` uses 8×25
+deterministic shards while preserving the original 200-trial sequence.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure

@@ -97,6 +97,10 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4 的 S11 产物/确定性、四 profile 最大 token/混合读取与 B1→最终门槛已通过。真实分配器统一 16 字节 header/payload 对齐，由 `runtime.allocator` 直接覆盖；`tests/closeout.py --base` 提供分支提交差异空白门禁。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 `docs/TC发布流程.md`。
 - 0.0.49 文档状态：后端执行效率设计与开发测试计划已冻结；`tests/fixtures/backend_efficiency/`
   已冻结 manifest、35 个子用例与四 profile calibration。M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成，Bf 与 G13 PASS；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140、closeout 51/51 通过。三后端 FP 状态测试覆盖 F32/F64 正常/NaN/Inf、strict trap、返回值、调用者状态、helper 实际命中与超时；23 个关键源码/证据变异与 44 个布局变异全部杀死。
+- 0.0.49 工程约定：性能阶段报告强制校验冻结 calibration、当前工具链与 B0 绑定；在线文档由冻结
+  Markdown 生成并由 `docs.cleanup` 校验源哈希；审查证据由统一 schema 采集；测试工具从
+  `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`；property 支持确定性分片，
+  `lex_random` 保持原随机序列并报告全局 trial。
 - 测试基建：harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，保留 `ps` 回退；
   case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
   与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
@@ -149,7 +153,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    S1 长测试可用 `--phase`、`--jobs` 与分片做本地反馈，但不得替代完整 `determinism.s1`；
    性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
-   其中 `adversarial.mutation` 与 `adversarial.runtime_layout` 为 slow，其余 6 项为 fast。发布工作流变更还必须通过
+   其中 `adversarial.backend_efficiency_m2`、`adversarial.backend_efficiency_m4`、
+   `adversarial.mutation` 与 `adversarial.runtime_layout` 为 slow，其余 11 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
 6. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
    语义、运行时、后端、工具链、文件身份或发布门禁变更不得以 N/A 跳过。完成前必须运行
