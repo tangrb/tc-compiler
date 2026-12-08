@@ -1,4 +1,4 @@
-# The frozen 0.0.46 language contracts and 0.0.48 toolchain build the private
+# The frozen 0.0.46 language contracts and 0.0.49 toolchain build the private
 # tc_core library plus three tool entry points.  No install rule, no exported
 # headers, no host ABI.
 

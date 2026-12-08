@@ -142,8 +142,10 @@ output-identity checks and atomic publication. Generated-code FP-state tests cov
 normal values, NaN/Inf helper fallback, strict traps, return bits, caller state, observed helper
 hits and subprocess timeouts on all three backends. RISC-V32 keeps saved `mstatus` in a register
 separate from `fcsr` and restores `fcsr` before `mstatus`.
-Backend-efficiency stage reports validate the frozen calibration, current toolchain and B0
-binding before measurement. The online documentation site is generated from frozen Markdown with
+Backend-efficiency stage reports validate the frozen calibration, record the current toolchain,
+and bind B0 to the exact calibration digest and provenance. Tool-version, measurement-script, or
+measurement-fixture drift triggers a same-environment B0 rebuild from the frozen source commit;
+mixed-toolchain comparisons fail closed. The online documentation site is generated from frozen Markdown with
 source-hash checks. Review evidence uses the shared schema with RFC3339 timestamp, exact commit/SHA
 length, unique JSON keys, finite numbers, result-count invariants, JUnit summary/testcase/result-node,
 clean-worktree and output-identity validation; SKIP, disabled, empty, nested, count-only and

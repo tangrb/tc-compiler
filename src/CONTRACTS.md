@@ -163,9 +163,12 @@ contract check.
   adversarial CTest selection and the 51 static closing checks through it.
   `tc-aot` itself continues to resolve tools from PATH so relocated release
   bundles remain relocatable.
-- Backend-efficiency stage reports validate the frozen calibration and current
-  toolchain identity before measurement. B0 must be bound to the exact
-  calibration digest and provenance; cross-toolchain ELF comparisons fail closed.
+- Backend-efficiency stage reports validate the frozen calibration and record the
+  current toolchain identity before measurement. B0 must be bound to the exact
+  calibration digest and provenance. When tool versions, the measurement script,
+  or measurement fixtures change, the stage rebuilds the frozen B0 source commit
+  with the current toolchain and compares only same-environment metrics; mixed
+  toolchain comparisons fail closed.
 - Property cases may declare paired `shard_index`/`shard_count` values. The
   `lex_random` adapter preserves the unsharded random sequence across shards and
   reports global trial numbers in counterexamples.

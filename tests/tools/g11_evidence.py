@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CASE_ID = "TC-G11-EVIDENCE-0001"
 SCHEMA_VERSION = 1
 SIGNER_WORKFLOW = ".github/workflows/ci.yml"
-SIGNER_REF = "refs/heads/tc-0.0.48"
+SIGNER_REF = "refs/heads/tc-0.0.49"
 REQUIRED_PROFILES = {
     "aarch64-linux-user",
     "aarch64-baremetal",
