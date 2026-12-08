@@ -24,7 +24,7 @@ snapshots stay in git history rather than branch documentation.
 ## Current conclusion
 
 - G0–G13 PASS.
-- The 0.0.49 backend efficiency design and development test plan are frozen; M0a–M4 implementation is complete, Bf and G13 are PASS, and 0.0.49 is not yet released.
+- The 0.0.49 backend efficiency design and development test plan are frozen; M0a–M4 implementation is complete, Bf and G13 are PASS, and the [v0.0.49 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is published.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
@@ -33,7 +33,7 @@ snapshots stay in git history rather than branch documentation.
   preset runs 140 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass;
-  all 27 critical source/evidence and 44 M1–M4 layout mutants are killed.
+  all 27 critical source/evidence and 44 M1–M4 layout mutants are killed. [Release run 48028779874](https://github.com/tangrb/tc-compiler/actions/runs/48028779874) completed Gate, both platform builds and Publish successfully.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are

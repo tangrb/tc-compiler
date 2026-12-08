@@ -54,7 +54,7 @@ Evidence quick index: RISC-V/`riscv32` platform coverage is in the S10 suites;
 source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
 `vm.gdb.protocol`. Full entry points and reproduction commands live in the tests README.
 
-- Current toolchain 0.0.49 keeps language/contract 0.0.46/1; G0–G13 PASS, 0.0.49 is not yet released, and [v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) is released. See the [TC release process](TC发布流程.md).
+- Current toolchain 0.0.49 keeps language/contract 0.0.46/1; G0–G13 PASS and [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is released. See the [TC release process](TC发布流程.md)。
 - CMake writes a build-tree toolchain manifest shared by CTest and direct scripts through
   `tests/toolchain.py`; use `tests/run.py --exec` for ad-hoc commands. `tests/closeout.py`
   automatically runs the diff/adversarial gates and 51 static checks.

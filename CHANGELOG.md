@@ -43,7 +43,7 @@
 
 ### 状态
 
-- 0.0.49 尚未发布；M0a–M4 开发完成，G13 PASS。正式发布仍须遵循 [TC 发布流程](docs/TC发布流程.md)。
+- [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) 已正式发布；M0a–M4 开发完成，G13 PASS。发布流程见 [TC 发布流程](docs/TC发布流程.md)。
 
 ## [0.0.48]
 

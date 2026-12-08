@@ -39,7 +39,7 @@ PASS 证据。
 `toolchain.backend_efficiency_fp_state` 与 `toolchain.backend_efficiency_perf`，覆盖严格
 manifest/追溯、报告契约与能力矩阵、RISC-V32 FP 状态 observer、三后端生成代码 F32/F64
 正常/NaN/Inf helper 回退、strict trap、返回值、调用者状态、helper 命中与超时测试，
-以及四 profile dynamic-insn/ELF 测量协议。M0b 已登记
+以及四 profile dynamic-insn/ELF 测量协议；0.0.49 已正式发布。M0b 已登记
 `backend.opt_facts`、`backend.frame_analysis`、`backend.report`、`backend.execution` 与
 `backend.perf`，覆盖宿主事实/帧分析/报告契约、fixture 静态与运行期望、四 profile B0 和跨根确定性；
 M0b 建立基线时不改变既有 lowering；M1–M4 已登记 `backend.asm_shape`、`backend.frame_abi`、

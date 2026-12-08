@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.49` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths |
 | Gates | G0–G13 PASS |
-| Current stage | 0.0.48 released; 0.0.49 M0a–M4 and G13 development complete |
+| Current stage | [0.0.49 released](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49), G13 PASS; 0.0.50 has not started |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
@@ -29,7 +29,7 @@ The 0.0.49 [backend efficiency design](docs/TC后端执行效率设计-0.0.49.md
 [development test plan](docs/TC开发计划-0.0.49.md) are frozen. Scope covers field access,
 small-struct copies, frames/calls, AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D fast paths;
 ARM32 F64 remains software-implemented. M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point
-and M4 report/integration work is complete; G13 is PASS.
+and M4 report/integration work is complete; G13 is PASS and [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is released.
 Current engineering conventions also include toolchain/calibration binding for performance baselines,
 source-hash checks for the online documentation, review-evidence JSON/JUnit/worktree/output-identity
 integrity validation, build-tree product-tool discovery, root-aware permission tests, and deterministic

@@ -134,7 +134,7 @@ host-only dual-allocator prototype under `.tmp/`.
 
 The 0.0.49 [backend efficiency design](../docs/TC后端执行效率设计-0.0.49.md) and
 [development test plan](../docs/TC开发计划-0.0.49.md) are frozen. M0a–M4 implementation is
-complete and G13 is PASS. M1 adds four-profile direct field access and inline 1–16 byte
+complete and G13 is PASS; [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is released. M1 adds four-profile direct field access and inline 1–16 byte
 small-struct copies; M2 adds conservative frame analysis, inline `TcRtFrameTable` updates and
 call fast paths; M3 adds native AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D arithmetic/comparison
 while ARM32 F64 remains software-implemented; M4 adds `tc-aot --opt-report[=<path>]` with

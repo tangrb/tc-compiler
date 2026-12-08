@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. The current released branch is **`tc-0.0.48`**; 0.0.49 M0a–M4 implementation is complete and G13 is PASS:
+Thanks for your interest in TC-Compiler. The current released branch is **`tc-0.0.49`**; M0a–M4 implementation is complete and G13 is PASS:
 the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and project model
 are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/TC开发计划-0.0.48.md)
 and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen, and the
@@ -21,8 +21,8 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- 0.0.49 release hardening, regression/evidence maintenance and documentation consistency.
-- Planning and implementation for 0.0.50 inline assembly and hidden runtime intrinsics.
+- Specification freeze, planning and implementation for 0.0.50 inline assembly and hidden runtime intrinsics.
+- Regression, evidence and documentation maintenance for the released 0.0.49.
 - Release-process and Release-gate maintenance.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
 - Native compiler design: IR, ABI, profiles, roadmap.
@@ -46,7 +46,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Released branch: `tc-0.0.48`; current development branch: `tc-0.0.49`, with M0a–M4 and G13 complete but not yet released.
+- Released branch: `tc-0.0.49`, with M0a–M4 and G13 complete; the next version, 0.0.50, has not started.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 

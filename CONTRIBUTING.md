@@ -1,6 +1,6 @@
 # 贡献指南
 
-感谢关注 TC-Compiler。当前已发布分支是 **`tc-0.0.48`**，0.0.49 M0a–M4 开发完成、G13 PASS：0.0.46 clean-sheet 基线已实现，
+感谢关注 TC-Compiler。当前已发布分支是 **`tc-0.0.49`**，M0a–M4 开发完成、G13 PASS：0.0.46 clean-sheet 基线已实现，
 0.0.47 工具链与工程模型已交付，G0–G11 全部通过。0.0.48 的
 [开发测试计划](docs/TC开发计划-0.0.48.md)与
 [运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)已冻结，固定 fixture 已登记；
@@ -20,8 +20,8 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 当前可贡献内容
 
-- 0.0.49 发布收尾、回归/证据维护与文档一致性。
-- 0.0.50 内联汇编与隐藏 runtime intrinsics 的规划和实现。
+- 0.0.50 内联汇编与隐藏 runtime intrinsics 的规范冻结、规划和实现。
+- 已发布 0.0.49 的回归、证据与文档一致性维护。
 - 发布流程与 Release 门禁维护。
 - 0.0.46 标准勘误、歧义澄清、诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
@@ -44,7 +44,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 当前已发布分支：`tc-0.0.48`；当前开发分支：`tc-0.0.49`，M0a–M4 开发完成、G13 PASS，尚未正式发布。
+- 当前已发布分支：`tc-0.0.49`，M0a–M4 开发完成、G13 PASS；下一版本 0.0.50 尚未启动。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 

@@ -50,7 +50,7 @@ English: [README.en.md](README.en.md)。
 证据速查：RISC-V/`riscv32` 平台见 S10 套件；源级调试见 `t2.debug`、`t2.gdb`；
 VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 tests README。
 
-- 当前工具链版本为 0.0.49，语言与契约版本保持 0.0.46/1；G0–G13 全部通过，0.0.49 尚未正式发布；[v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已正式发布。发布流程见 [TC 发布流程](TC发布流程.md)。
+- 当前工具链版本为 0.0.49，语言与契约版本保持 0.0.46/1；G0–G13 全部通过，[v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) 已正式发布。发布流程见 [TC 发布流程](TC发布流程.md)。
 - CMake 配置生成构建树工具链清单，CTest 与直接脚本共用 `tests/toolchain.py`；手工命令使用
   `tests/run.py --exec`；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture

@@ -43,7 +43,7 @@
 
 ### Status
 
-- 0.0.49 is unreleased; M0a–M4 implementation is complete and G13 is PASS. Formal release still follows the [TC release process](docs/TC发布流程.md).
+- [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is released; M0a–M4 implementation is complete and G13 is PASS. See the [TC release process](docs/TC发布流程.md).
 
 ## [0.0.48]
 
