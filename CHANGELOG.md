@@ -32,7 +32,7 @@
 
 ### 工程与测试基建
 
-- 性能阶段报告强制校验冻结 calibration、当前工具链与 B0 的摘要/provenance 绑定，跨工具链比较失败关闭。
+- 性能阶段报告强制校验冻结 calibration 与 B0 的摘要/provenance 绑定；工具链版本变化时使用当前工具链从冻结 B0 源码提交重建同环境基线，拒绝混比。
 - 0.0.49 在线文档由冻结 Markdown 生成，`docs.cleanup` 校验源 SHA-256；审查证据按统一 schema 采集，强制绑定当前身份，并严格拒绝重复 JSON 键、非有限数、矛盾结果计数、未清洁 worktree、SKIP、空/嵌套/仅计数 JUnit、隐藏失败节点、非法时间与带尾随换行的摘要。
 - 测试工具从 `TC_BUILD_DIR` 发现产品二进制；manifest 严格校验、构建树/清单根一致且显式工具覆盖失败关闭，root 权限负向测试切换到 `nobody`，release-layout 的 detached 根目录保持可遍历，不以 SKIP 跳过。
 - LEX fuzz 改为 8×25 确定性分片，保持原 200 trials 随机序列并报告全局 trial；harness 当前为 880/880。

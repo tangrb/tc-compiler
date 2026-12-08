@@ -581,6 +581,8 @@ if(TC_ENABLE_AOT_TESTS)
                      --calibration ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/backend_efficiency/perf_workloads/calibration.json
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-bf
                      --output ${CMAKE_BINARY_DIR}/backend-efficiency-bf.json
+                     --cmake ${CMAKE_COMMAND}
+                     --jobs 4
                      --timeout 180)
     set_tests_properties(backend.perf PROPERTIES TIMEOUT 1800 RUN_SERIAL TRUE)
     add_test(NAME toolchain.size_baseline

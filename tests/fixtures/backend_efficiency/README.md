@@ -8,3 +8,8 @@
 manifest 字段、子用例 ID 和期望来源见 `docs/TC开发计划-0.0.49.md` §3.3、§3.4 和附录 A。
 性能子用例的 `iterations` 与 `stdout` 使用 profile 映射，以保存四 profile 各自的校准结果。
 删除或修改 fixture 时，必须同步 manifest、侧车、traceability、calibration 与附录 A。
+
+`calibration.json` 的 tools 字段保留原始校准环境身份，不要求其他开发机使用相同绝对路径。
+协议检查可在任意满足结构约束的工具链上重复；当工具版本与冻结环境不同时，`backend.perf`
+会在 `.tmp/` 下用当前工具链重新构建冻结 B0 源码提交并采集同环境基线，避免混用不同工具链的
+动态指令或 ELF 指标。

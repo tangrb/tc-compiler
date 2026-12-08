@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
 
       # Ubuntu 24.04's qemu 8.2 hangs before the first PL011 byte on
       # aarch64 virt baremetal ELFs (empty uart1, all CPU/serial variants);

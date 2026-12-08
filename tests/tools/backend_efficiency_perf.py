@@ -74,6 +74,19 @@ def version(tool: str) -> str:
     return (result.stdout + result.stderr).decode("utf-8", "replace").splitlines()[0]
 
 
+def tool_paths(args: argparse.Namespace) -> dict[str, str]:
+    return {"clang": args.clang, "llvm-ar": args.llvm_ar,
+            "ld.lld": args.lld, "gdb": args.gdb,
+            "qemu-system-aarch64": args.qemu_aarch64,
+            "qemu-system-arm": args.qemu_arm,
+            "qemu-system-riscv32": args.qemu_riscv}
+
+
+def tool_records(args: argparse.Namespace) -> dict[str, dict[str, str]]:
+    return {name: {"path": path, "version": version(path)}
+            for name, path in tool_paths(args).items()}
+
+
 def parse_trace(path: Path, stop_pc: int | None = None) -> dict:
     count = 0
     duplicates = 0
@@ -457,26 +470,29 @@ def calibrate(args: argparse.Namespace) -> dict:
     return report
 
 
-def check_calibration(path: Path, args: argparse.Namespace) -> None:
+def check_calibration(path: Path, args: argparse.Namespace, *,
+                      require_toolchain: bool = True) -> None:
     calibration = json.loads(path.read_text(encoding="utf-8"))
     require(calibration.get("schema") == 1 and calibration.get("kind") == "M0a-calibration",
             "invalid calibration report")
     recorded = calibration["provenance"]
-    tools = {"clang": args.clang, "llvm-ar": args.llvm_ar,
-             "ld.lld": args.lld, "gdb": args.gdb,
-             "qemu-system-aarch64": args.qemu_aarch64,
-             "qemu-system-arm": args.qemu_arm,
-             "qemu-system-riscv32": args.qemu_riscv}
     require(recorded.get("qemu_args") ==
             "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
             "calibration QEMU arguments drifted")
     require(recorded.get("environment") ==
             {"LC_ALL": "C", "LANG": "C", "TZ": "UTC"},
             "calibration environment drifted")
-    for name, path in tools.items():
-        current_tool = {"path": path, "version": version(path)}
-        require(recorded.get("tools", {}).get(name) == current_tool,
-                f"calibration tool drifted: {name}")
+    recorded_tools = recorded.get("tools")
+    require(isinstance(recorded_tools, dict), "invalid calibration tool set")
+    for name, current_tool in tool_records(args).items():
+        recorded_tool = recorded_tools.get(name)
+        require(isinstance(recorded_tool, dict) and
+                isinstance(recorded_tool.get("path"), str) and recorded_tool["path"] and
+                isinstance(recorded_tool.get("version"), str) and recorded_tool["version"],
+                f"invalid calibration tool: {name}")
+        if require_toolchain:
+            require(recorded_tool == current_tool,
+                    f"calibration tool drifted: {name}")
     for profile in PROFILES:
         entry = calibration["profiles"][profile]
         empty = entry["empty_dynamic_insns"]
@@ -499,14 +515,20 @@ def check_calibration(path: Path, args: argparse.Namespace) -> None:
 
 
 def check(args: argparse.Namespace) -> dict:
-    check_calibration(args.calibration, args)
+    check_calibration(args.calibration, args, require_toolchain=False)
     calibration = json.loads(args.calibration.read_text(encoding="utf-8"))
     qemu_for = {"aarch64-linux-user": args.qemu_aarch64,
                 "aarch64-baremetal": args.qemu_aarch64,
                 "arm32-baremetal": args.qemu_arm,
                 "riscv32-baremetal": args.qemu_riscv}
     report = {"schema": 1, "kind": "M0a-protocol-check",
-              "provenance": calibration["provenance"], "profiles": {}}
+              "provenance": calibration["provenance"],
+              "measurement_provenance": {
+                  "tools": tool_records(args),
+                  "qemu_args": "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
+                  "environment": {"LC_ALL": "C", "LANG": "C", "TZ": "UTC"},
+              },
+              "profiles": {}}
     work_root = args.work_dir / "protocol-check"
     for profile in PROFILES:
         print(f"check {profile}", file=sys.stderr)

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
 import shutil
@@ -41,7 +42,7 @@ def check(condition: bool, message: str) -> None:
 def rejects(label: str, callback) -> None:
     try:
         callback()
-    except (manifest.ManifestError, perf.PerfError, report.ReportError):
+    except (manifest.ManifestError, perf.PerfError, report.ReportError, RuntimeError):
         check(True, label)
     except Exception as exc:  # noqa: BLE001 - adversary reports unexpected failures
         check(False, f"{label}: unexpected {type(exc).__name__}: {exc}")
@@ -102,7 +103,7 @@ def main() -> int:
         original_check = stage.perf.check_calibration
         calibration_checked = []
 
-        def reject_calibration(path, current):
+        def reject_calibration(path, current, **kwargs):
             calibration_checked.append((path, current))
             raise stage.perf.PerfError("calibration tool drifted: clang")
 
@@ -120,12 +121,106 @@ def main() -> int:
         check(calibration_checked == [(calibration_path, args)],
               "stage validates calibration before measurement")
 
+        calibration = json.loads(calibration_path.read_text(encoding="utf-8"))
+        recorded_tools = calibration["provenance"]["tools"]
+        portable_args = SimpleNamespace(
+            calibration=calibration_path,
+            clang="portable-clang", llvm_ar="portable-llvm-ar", lld="portable-lld",
+            gdb="portable-gdb", qemu_aarch64="portable-qemu-aarch64",
+            qemu_arm="portable-qemu-arm", qemu_riscv="portable-qemu-riscv")
+        portable_versions = {
+            "portable-clang": recorded_tools["clang"]["version"],
+            "portable-llvm-ar": recorded_tools["llvm-ar"]["version"],
+            "portable-lld": recorded_tools["ld.lld"]["version"],
+            "portable-gdb": recorded_tools["gdb"]["version"],
+            "portable-qemu-aarch64": recorded_tools["qemu-system-aarch64"]["version"],
+            "portable-qemu-arm": recorded_tools["qemu-system-arm"]["version"],
+            "portable-qemu-riscv": recorded_tools["qemu-system-riscv32"]["version"],
+        }
+        original_version = perf.version
+        original_stage_version = stage.perf.version
+        perf.version = lambda tool: portable_versions[tool]
+        stage.perf.version = perf.version
+        try:
+            perf.check_calibration(calibration_path, portable_args,
+                                   require_toolchain=False)
+            check(True, "portable calibration accepts equivalent tool versions")
+            rejects("strict calibration rejects relocated tools",
+                    lambda: perf.check_calibration(calibration_path, portable_args))
+            malformed = copy.deepcopy(calibration)
+            malformed["provenance"]["tools"].pop("clang")
+            malformed_path = root / "malformed-calibration.json"
+            malformed_path.write_text(json.dumps(malformed), encoding="utf-8")
+            rejects("portable calibration rejects missing tool records",
+                    lambda: perf.check_calibration(malformed_path, portable_args,
+                                                   require_toolchain=False))
+            fixture_paths = [path for path in perf.FIXTURES.rglob("*")
+                             if path.is_file() and path.name not in
+                             {"b0.json", "calibration.json", "manifest.json"}]
+            matching = copy.deepcopy(calibration)
+            matching["provenance"]["measurement_script_sha256"] = perf.sha256_file(
+                ROOT / "tests/tools/backend_efficiency_perf.py")
+            matching["provenance"]["fixture_sha256"] = perf.tree_hash(fixture_paths)
+            check(stage.calibration_environment_matches(matching, portable_args),
+                  "matching tool versions and measurement inputs reuse frozen B0")
+            drifted_script = copy.deepcopy(matching)
+            drifted_script["provenance"]["measurement_script_sha256"] = "0" * 64
+            check(not stage.calibration_environment_matches(drifted_script, portable_args),
+                  "measurement script drift requires environment B0")
+        finally:
+            perf.version = original_version
+            stage.perf.version = original_stage_version
+
+        environment_profiles = {}
+        for profile in perf.PROFILES:
+            expected_class = 32 if profile in ("arm32-baremetal", "riscv32-baremetal") else 64
+            workloads = {}
+            for name in sorted(stage.stage_workloads("Bf", profile)):
+                workloads[name] = {
+                    "dynamic_insns": 10000 if name == "empty.tc" else 1000000,
+                    "duplicate_trace_records": 0,
+                    "elf": {"elf_class": expected_class, "elf_sha256": "a" * 64,
+                            "file_bytes": 8192, "text_bytes": 4096},
+                }
+            environment_profiles[profile] = workloads
+        environment = {
+            "schema": 1, "kind": "M0b-B0-environment", "stage": "Bf",
+            "baseline_tag": calibration["provenance"]["baseline_tag"],
+            "baseline_commit": "f" * 40,
+            "baseline_tag_commit": calibration["provenance"]["baseline_commit"],
+            "calibration_sha256": perf.sha256_file(calibration_path),
+            "calibration_provenance": calibration["provenance"],
+            "fixture_sha256": "b" * 64,
+            "measurement_script_sha256": "c" * 64,
+            "qemu_args": "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
+            "environment": {"LC_ALL": "C", "LANG": "C", "TZ": "UTC"},
+            "tools": recorded_tools, "profiles": environment_profiles,
+        }
+        stage.validate_environment_baseline_report(
+            environment, "Bf", calibration_path, calibration, "f" * 40)
+        check(True, "environment B0 accepts a complete stage baseline")
+        wrong_commit = copy.deepcopy(environment)
+        wrong_commit["baseline_commit"] = "e" * 40
+        rejects("environment B0 rejects baseline commit mismatch",
+                lambda: stage.validate_environment_baseline_report(
+                    wrong_commit, "Bf", calibration_path, calibration, "f" * 40))
+        missing_workload = copy.deepcopy(environment)
+        missing_workload["profiles"]["aarch64-baremetal"].pop("struct_field.tc")
+        rejects("environment B0 rejects missing stage workload",
+                lambda: stage.validate_environment_baseline_report(
+                    missing_workload, "Bf", calibration_path, calibration))
+        excessive_startup = copy.deepcopy(environment)
+        excessive_startup["profiles"]["aarch64-baremetal"]["empty.tc"]["dynamic_insns"] = 2000000
+        rejects("environment B0 rejects excessive startup ratio",
+                lambda: stage.validate_environment_baseline_report(
+                    excessive_startup, "Bf", calibration_path, calibration))
+
         mismatched = root / "mismatched-b0.json"
         payload = json.loads(baseline_path.read_text(encoding="utf-8"))
         payload["calibration_sha256"] = "0" * 64
         mismatched.write_text(json.dumps(payload), encoding="utf-8")
         args.baseline = mismatched
-        stage.perf.check_calibration = lambda path, current: None
+        stage.perf.check_calibration = lambda path, current, **kwargs: None
         try:
             try:
                 stage.validate_measurement_inputs(args)
