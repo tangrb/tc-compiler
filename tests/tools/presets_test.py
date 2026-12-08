@@ -217,9 +217,12 @@ def main() -> int:
         vm.parent.mkdir(parents=True)
         vm.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         vm.chmod(0o755)
+        custom_manifest = custom_build / "tc-toolchain.json"
+        custom_manifest.write_text(fake_manifest.read_text(encoding="utf-8"),
+                                   encoding="utf-8")
         product_env = dict(polluted)
         product_env["TC_BUILD_DIR"] = str(custom_build)
-        product_env["TC_TOOLCHAIN_JSON"] = str(fake_manifest)
+        product_env["TC_TOOLCHAIN_JSON"] = str(custom_manifest)
         product_env["PATH"] = "/usr/bin:/bin"
         product_env.pop("TC_VM", None)
         product_probe = subprocess.run(

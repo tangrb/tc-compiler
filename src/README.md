@@ -145,8 +145,10 @@ separate from `fcsr` and restores `fcsr` before `mstatus`.
 Backend-efficiency stage reports validate the frozen calibration, current toolchain and B0
 binding before measurement. The online documentation site is generated from frozen Markdown with
 source-hash checks. Review evidence uses the shared schema with RFC3339 timestamp, exact commit/SHA
-length and JUnit summary/testcase/result-node validation; SKIP, disabled, empty, nested, count-only
-and hidden-failure reports fail closed. Product tools resolve from `TC_BUILD_DIR`; permission-negative
+length, unique JSON keys, finite numbers, result-count invariants, JUnit summary/testcase/result-node,
+clean-worktree and output-identity validation; SKIP, disabled, empty, nested, count-only and
+hidden-failure reports fail closed. Product tools resolve from `TC_BUILD_DIR` with strict manifest,
+root-consistency and explicit-override checks; permission-negative
 tests drop root privileges to `nobody` and require traversable fixtures, and `lex_random` uses 8×25
 deterministic shards while preserving the original 200-trial sequence.
 
@@ -154,9 +156,10 @@ deterministic shards while preserving the original 200-trial sequence.
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure
 closure, M1–M4 link-layout/module/runtime-buffer failure closure and 44 layout mutants,
 harness deadline/cleanup/process-identity checks, negative release-workflow and
-review-evidence schema/JUnit-integrity mutations, and 23 critical source/evidence mutants
-covering diagnostic ordering, signed overflow,
-the AArch64 composite threshold, output identity, release auditing and three-backend
+review-evidence schema/JUnit-integrity mutations, and 27 critical source/evidence mutants
+covering diagnostic ordering, signed overflow, NULL-trap handling, invalid-width rejection,
+missing frame/object facts, NULL optimization-report profiles, the AArch64 composite
+threshold, output identity, release auditing and three-backend
 FP-state save/restore. The
 release workflow requires SHA-pinned actions, read-only default permissions,
 no `pull_request_target` or fail-open steps, commit-bound evidence queries and

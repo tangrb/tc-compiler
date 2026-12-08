@@ -28,12 +28,13 @@
   验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过；M4 增加 S11 产物/确定性、真实分配器 16 字节对齐与四 profile 最大 token/混合读取门禁，M5 本地收尾已完成。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已成功关闭 G12，发布流程见 [TC 发布流程](../TC发布流程.md)。
 - 当前注册 141 项 CTest（fast 68）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
   `conformance.s10_long_branch` 后运行 140 项；`vm.gdb.protocol` 为 451 checks。
-- 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；23 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
+- 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离，
   并行压力与 deadline/清理/进程身份对抗入口覆盖高负载行为。
 - 性能阶段报告校验冻结 calibration、当前工具链与 B0 绑定；在线文档由冻结 Markdown 生成并
-  校验源哈希；审查证据按统一 schema 采集并校验 JUnit 完整性；产品工具从 `TC_BUILD_DIR` 发现；
+  校验源哈希；审查证据按统一 schema 采集并校验 JSON/JUnit/worktree/输出身份完整性；
+  产品工具从 `TC_BUILD_DIR` 发现；
   root 权限负向测试切换到 `nobody`，缺少账户或 fixture 不可遍历均失败关闭；LEX fuzz 使用 8×25
   确定性分片并保持原 200 trials 序列。
 - CMake 构建树工具链清单统一 CTest 与直接脚本环境；`tests/run.py --exec` 为手工执行入口，

@@ -66,8 +66,9 @@ source-level debugging is in `t2.debug`/`t2.gdb`; VM protocol regressions are in
   four-profile maximum-token/mixed reads and local M5 closeout are complete. Current verification
   status is in [README.en.md](../README.en.md); gate conclusions are in [gate status](gates/README.en.md).
 - Every implementation assesses adversarial coverage, runs the full adversarial suite and
-  completes a `review-tc-code` self-review by default; CI/ASan/Release and the PR template
-  expose the same gates.
+  completes a `review-tc-code` self-review by default, primarily targeting the C/H
+  implementation under `src/**/*.c` and `src/**/*.h`; Python files are supporting test,
+  evidence and toolchain code. CI/ASan/Release and the PR template expose the same gates.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, incremental mutation builds and observational `TC_TEST_METRICS=1` counters.
   Harness case/cleanup deadlines are independent, with concurrent stress and

@@ -15,10 +15,13 @@
     "extra_tests",
     "artifacts",
     "findings",
-    "decision"
+    "decision",
+    "worktree_dirty",
+    "worktree_diff_sha256",
+    "build_manifest_sha256"
   ],
   "properties": {
-    "schema": { "const": 1 },
+    "schema": { "type": "integer", "const": 1 },
     "generated_at": { "type": "string", "format": "date-time" },
     "repository": { "type": "string" },
     "branch": { "type": "string" },
@@ -104,6 +107,17 @@
         "formal_entry_to_next_version": { "type": "boolean" },
         "reason": { "type": "string" }
       }
+    },
+    "worktree_dirty": { "type": "boolean" },
+    "worktree_diff_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 64
+    },
+    "build_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 64
     }
   },
   "$defs": {

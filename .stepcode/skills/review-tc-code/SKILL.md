@@ -12,7 +12,9 @@ description: >-
 
 Review the diff, not the whole repository. Start with `git status --short` and
 `git diff --stat`, then inspect the changed files and their owning contracts in
-[src/CONTRACTS.md](../../../src/CONTRACTS.md).
+[src/CONTRACTS.md](../../../src/CONTRACTS.md). The primary review target is the
+C/H implementation under `src/**/*.c` and `src/**/*.h`; Python files are supporting
+test, evidence and toolchain code unless the change explicitly targets them.
 
 ## Correctness and contracts
 

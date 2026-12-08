@@ -165,8 +165,13 @@ static int integer_binop(unsigned W, const TcType *type, TcOpcode op,
                          TcOpMode mode, uint64_t a, uint64_t b, uint64_t *out,
                          TcErrorKind *trap) {
     unsigned width = sem_type_width(type, W);
-    uint64_t mask = low_mask(width);
-    int is_signed = sem_is_signed_integer(type);
+    uint64_t mask;
+    int is_signed;
+    if (width == 0 || width > 64u) {
+        return 0;
+    }
+    mask = low_mask(width);
+    is_signed = sem_is_signed_integer(type);
     uint64_t ua = a & mask;
     uint64_t ub = b & mask;
     int64_t sa = sign_extend(ua, width);
@@ -239,7 +244,7 @@ static int integer_binop(unsigned W, const TcType *type, TcOpcode op,
             return 0;
         }
         if (op == TC_SHR) {
-            if (count >= width) {
+            if (count >= width || count >= 64u) {
                 *out = 0;
                 return 1;
             }
@@ -255,11 +260,11 @@ static int integer_binop(unsigned W, const TcType *type, TcOpcode op,
             return 1;
         }
         if (mode == TC_WRAP) {
-            *out = count >= width ? 0 : (ua << count) & mask;
+            *out = (count >= width || count >= 64u) ? 0 : (ua << count) & mask;
             return 1;
         }
         /* strict shl: mathematical value a * 2^k must be representable. */
-        if (count >= width) {
+        if (count >= width || count >= 64u) {
             if (ua != 0) {
                 *trap = TC_EK_INTEGER_OVERFLOW;
                 return 0;
@@ -320,8 +325,13 @@ static int integer_unop(unsigned W, const TcType *type, TcOpcode op,
                         TcOpMode mode, uint64_t a, uint64_t *out,
                         TcErrorKind *trap) {
     unsigned width = sem_type_width(type, W);
-    uint64_t mask = low_mask(width);
-    int is_signed = sem_is_signed_integer(type);
+    uint64_t mask;
+    int is_signed;
+    if (width == 0 || width > 64u) {
+        return 0;
+    }
+    mask = low_mask(width);
+    is_signed = sem_is_signed_integer(type);
     uint64_t ua = a & mask;
     int64_t sa = sign_extend(ua, width);
 
@@ -376,6 +386,12 @@ static int integer_unop(unsigned W, const TcType *type, TcOpcode op,
 int tc_sem_int_binop(unsigned W, const TcType *type, TcOpcode op, TcOpMode mode,
                      uint64_t a, uint64_t b, uint64_t *out,
                      TcErrorKind *trap) {
+#if __STDC_HOSTED__
+    TcErrorKind local_trap;
+    if (trap == NULL) {
+        trap = &local_trap;
+    }
+#endif
     if (trap != NULL) {
         *trap = TC_SEM_NO_TRAP;
     }
@@ -407,6 +423,12 @@ int tc_sem_int_binop(unsigned W, const TcType *type, TcOpcode op, TcOpMode mode,
 #ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_int_unop(unsigned W, const TcType *type, TcOpcode op, TcOpMode mode,
                     uint64_t a, uint64_t *out, TcErrorKind *trap) {
+#if __STDC_HOSTED__
+    TcErrorKind local_trap;
+    if (trap == NULL) {
+        trap = &local_trap;
+    }
+#endif
     if (trap != NULL) {
         *trap = TC_SEM_NO_TRAP;
     }
@@ -712,6 +734,8 @@ static uint32_t tc_f32_fmod_bits(uint32_t a, uint32_t b) {
     {
         int exponent = scale_b + tc_bit_length32(residue) - 1;
         if (exponent >= -126) {
+            /* residue is nonzero and smaller than mantissa_b, so its bit
+             * length is in the binary32 significand range [1, 24]. */
             int bits = tc_bit_length32(residue);
             uint32_t mantissa = residue << (24 - bits);
             return sign | ((uint32_t)(exponent + 127) << 23) |
@@ -1575,6 +1599,12 @@ static int float_unop(unsigned W, const TcType *type, TcOpcode op, uint64_t a,
 int tc_sem_float_binop(unsigned W, const TcType *type, TcOpcode op,
                        TcOpMode mode, uint64_t a, uint64_t b, uint64_t *out,
                        TcErrorKind *trap) {
+#if __STDC_HOSTED__
+    TcErrorKind local_trap;
+    if (trap == NULL) {
+        trap = &local_trap;
+    }
+#endif
     if (trap != NULL) {
         *trap = TC_SEM_NO_TRAP;
     }
@@ -1590,6 +1620,12 @@ int tc_sem_float_binop(unsigned W, const TcType *type, TcOpcode op,
 int tc_sem_float32_binop(unsigned W, const TcType *type, TcOpcode op,
                          TcOpMode mode, uint64_t a, uint64_t b, uint64_t *out,
                          TcErrorKind *trap) {
+#if __STDC_HOSTED__
+    TcErrorKind local_trap;
+    if (trap == NULL) {
+        trap = &local_trap;
+    }
+#endif
     if (trap != NULL) {
         *trap = TC_SEM_NO_TRAP;
     }
@@ -1799,6 +1835,12 @@ int tc_sem_compare_int(unsigned W, const TcType *type, TcOpcode op,
 #ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_cast_int(unsigned W, const TcType *src, const TcType *dst,
                     uint64_t bits, uint64_t *out, TcErrorKind *trap) {
+#if __STDC_HOSTED__
+    TcErrorKind local_trap;
+    if (trap == NULL) {
+        trap = &local_trap;
+    }
+#endif
     if (trap != NULL) {
         *trap = TC_SEM_NO_TRAP;
     }
@@ -1862,6 +1904,12 @@ int tc_sem_cast_int(unsigned W, const TcType *src, const TcType *dst,
 #ifdef TC_SEM_FLOAT32_MODULE
 int tc_sem_cast_float32(unsigned W, const TcType *src, const TcType *dst,
                         uint64_t bits, uint64_t *out, TcErrorKind *trap) {
+#if __STDC_HOSTED__
+    TcErrorKind local_trap;
+    if (trap == NULL) {
+        trap = &local_trap;
+    }
+#endif
     if (trap != NULL) {
         *trap = TC_SEM_NO_TRAP;
     }
@@ -1920,6 +1968,12 @@ int tc_sem_cast_float32(unsigned W, const TcType *src, const TcType *dst,
 #ifndef TC_SEM_FLOAT32_MODULE
 int tc_sem_cast(unsigned W, const TcType *src, const TcType *dst, uint64_t bits,
                 uint64_t *out, TcErrorKind *trap) {
+#if __STDC_HOSTED__
+    TcErrorKind local_trap;
+    if (trap == NULL) {
+        trap = &local_trap;
+    }
+#endif
     if (trap != NULL) {
         *trap = TC_SEM_NO_TRAP;
     }

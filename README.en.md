@@ -31,9 +31,9 @@ small-struct copies, frames/calls, AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D f
 ARM32 F64 remains software-implemented. M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point
 and M4 report/integration work is complete; G13 is PASS.
 Current engineering conventions also include toolchain/calibration binding for performance baselines,
-source-hash checks for the online documentation, review-evidence schema/JUnit integrity validation,
-build-tree product-tool discovery, root-aware permission tests, and deterministic LEX-fuzz sharding
-with unchanged total coverage.
+source-hash checks for the online documentation, review-evidence JSON/JUnit/worktree/output-identity
+integrity validation, build-tree product-tool discovery, root-aware permission tests, and deterministic
+LEX-fuzz sharding with unchanged total coverage.
 
 ## Quick start
 
@@ -229,18 +229,20 @@ publication.
   joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
   negative mutations, M0–M4 tool/module/runtime-buffer failure closure, harness deadline/cleanup/
-  process-identity checks, 44 layout mutants and 23 critical source/evidence mutants.
+  process-identity checks, 44 layout mutants and 27 critical source/evidence mutants.
 - The real runtime allocator aligns headers and payloads to 16 bytes; `runtime.allocator` covers
   alignment, splitting, reuse, realloc and capacity boundaries, while
   `conformance.s11_runtime_alloc` covers four-profile 16 KiB float tokens and mixed reads.
 - `tests/closeout.py --base <revision>` adds a committed branch-diff whitespace gate; adversarial
   review evidence uses the [shared schema](docs/gates/schemas/adversarial-review-evidence.schema.json)
   and can be collected from CTest JUnit, the build-tree toolchain manifest and artifact hashes.
-  Validation enforces RFC3339 timestamps, exact commit/SHA lengths and JUnit summary/testcase/result-node
-  consistency, rejecting SKIP, disabled, empty, nested, count-only and hidden-failure reports.
+  Validation enforces RFC3339 timestamps, exact commit/SHA lengths, unique JSON keys, finite numbers,
+  result-count invariants, JUnit summary/testcase/result-node consistency, a clean worktree and output
+  identity, rejecting SKIP, disabled, empty, nested, count-only and hidden-failure reports.
 - The 0.0.49 online documentation is generated from frozen Markdown with source-hash checks;
-  product tools resolve from `TC_BUILD_DIR`, permission-negative tests drop to `nobody`, and
-  LEX fuzz uses 8×25 deterministic shards with global trial reporting.
+  product tools resolve from `TC_BUILD_DIR` with strict manifest, build/manifest root-consistency
+  and explicit-override checks, permission-negative tests drop to `nobody`, and LEX fuzz uses
+  8×25 deterministic shards with global trial reporting.
 - Automatic and manual tag releases share commit/tag and signed-evidence gates, SHA-pinned actions,
   read-only default permissions, and bans on `pull_request_target` and fail-open steps.
 
@@ -250,12 +252,14 @@ publication.
 - The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property) and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
-- **G13 PASS:** 0.0.49 backend efficiency M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point and M4 `--opt-report`/integration are complete; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, with all 23 critical source/evidence and 44 M1–M4 layout mutants killed.
+- **G13 PASS:** 0.0.49 backend efficiency M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point and M4 `--opt-report`/integration are complete; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, with all 27 critical source/evidence and 44 M1–M4 layout mutants killed.
 - **G0–G12 PASS.** 0.0.48 M0–M4 pass, local M5 closeout is complete and the release is published, including four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
 - The default development flow assesses adversarial coverage, runs the full adversarial suite and
-  completes a `review-tc-code` self-review; `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
+  completes a `review-tc-code` self-review with `src/**/*.c` and `src/**/*.h` implementation code
+  as the primary target; Python files are supporting test, evidence and toolchain code.
+  `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
   the [M0 record](docs/gates/TC-M0基线记录-0.0.48.md), the
   [M1 record](docs/gates/TC-M1链接布局记录-0.0.48.md), the

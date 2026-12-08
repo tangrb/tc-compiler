@@ -18,7 +18,8 @@ void tc_be_frame_analysis_unit(const TcPlatformProfile *profile, const TcIR *ir,
         return;
     }
     memset(out, 0, sizeof(*out));
-    if (profile == NULL || ir == NULL || unit == NULL) {
+    if (profile == NULL || ir == NULL || unit == NULL ||
+        (ir->objects == NULL && ir->nobjects != 0)) {
         out->registry_required = 1;
         out->checked_shadow_required = 1;
         out->frame_pointer_candidate = 1;
@@ -27,8 +28,16 @@ void tc_be_frame_analysis_unit(const TcPlatformProfile *profile, const TcIR *ir,
     for (v = 0; v < unit->nvregs; v++) {
         uint32_t object_id;
         const TcObject *object;
-        if (unit->vreg_objects == NULL || v >= unit->nvreg_objects ||
-            unit->vreg_objects[v] == UINT32_MAX) {
+        if (unit->vreg_objects == NULL) {
+            if (unit->nvreg_objects != 0) {
+                out->registry_required = 1;
+                out->checked_shadow_required = profile->checked_build;
+                out->frame_pointer_candidate = 1;
+                return;
+            }
+            continue;
+        }
+        if (v >= unit->nvreg_objects || unit->vreg_objects[v] == UINT32_MAX) {
             continue;
         }
         object_id = unit->vreg_objects[v];

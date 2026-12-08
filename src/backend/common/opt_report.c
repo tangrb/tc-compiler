@@ -52,6 +52,7 @@ int tc_be_opt_collector_init(TcBeOptCollector *collector, const TcIR *ir,
                              int debug) {
     size_t capacity;
     if (collector == NULL || ir == NULL || profile == NULL ||
+        profile->target == NULL || profile->target->name == NULL ||
         optimization_level == NULL) {
         return 1;
     }

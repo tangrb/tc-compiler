@@ -28,17 +28,18 @@
 - M4 接入 `tc-aot --opt-report[=<path>]`，复用输出身份检查与原子发布；Bf 四 profile 动态指令和 ELF 体积门槛全部通过。
 - 审查修复 AArch64 内联帧表步长与 ARM32 F32 NaN 比较 helper ABI；三后端标量宽度统一消费 `opt_facts`，报告验证器补齐版本、符号和顶层源名校验。
 - 修复 CTest 工具发现顺序与帧分析单测入口；三后端生成代码 FP 状态测试覆盖 F32/F64 正常、NaN/Inf helper 回退、strict trap、返回值、调用者状态与实际 helper 命中，并贯穿子进程超时；修复 RISC-V32 `mstatus` 保存被 `fcsr` 读取覆盖及 `fcsr`/`mstatus.FS` 恢复顺序。
+- 强化 C/H 实现失败关闭：语义核支持宿主 NULL trap 并拒绝非法宽度，帧分析与优化报告拒绝缺失对象/profile 事实，VM 调用返回检查、测试 runner errno 保持、AArch64 semihosting clobber、ARM32 复制寄存器别名与 RISC-V32 零长度复制均有回归覆盖。
 
 ### 工程与测试基建
 
 - 性能阶段报告强制校验冻结 calibration、当前工具链与 B0 的摘要/provenance 绑定，跨工具链比较失败关闭。
-- 0.0.49 在线文档由冻结 Markdown 生成，`docs.cleanup` 校验源 SHA-256；审查证据按统一 schema 采集，强制绑定当前身份，并拒绝 SKIP、空/嵌套/仅计数 JUnit、隐藏失败节点、非法时间与带尾随换行的摘要。
-- 测试工具从 `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`，release-layout 的 detached 根目录保持可遍历，不以 SKIP 跳过。
+- 0.0.49 在线文档由冻结 Markdown 生成，`docs.cleanup` 校验源 SHA-256；审查证据按统一 schema 采集，强制绑定当前身份，并严格拒绝重复 JSON 键、非有限数、矛盾结果计数、未清洁 worktree、SKIP、空/嵌套/仅计数 JUnit、隐藏失败节点、非法时间与带尾随换行的摘要。
+- 测试工具从 `TC_BUILD_DIR` 发现产品二进制；manifest 严格校验、构建树/清单根一致且显式工具覆盖失败关闭，root 权限负向测试切换到 `nobody`，release-layout 的 detached 根目录保持可遍历，不以 SKIP 跳过。
 - LEX fuzz 改为 8×25 确定性分片，保持原 200 trials 随机序列并报告全局 trial；harness 当前为 880/880。
 
 ### 测试与发布
 
-- 当前注册 141 项 CTest（68 fast），完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；23 个关键源码/证据变异与 44 个布局变异全部杀死。CI 预设排除资源密集的 long-branch 用例后运行 140 项。
+- 当前注册 141 项 CTest（68 fast），完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键源码/证据变异与 44 个布局变异全部杀死。CI 预设排除资源密集的 long-branch 用例后运行 140 项。
 
 ### 状态
 

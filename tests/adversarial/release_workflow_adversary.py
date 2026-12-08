@@ -6,11 +6,14 @@ from __future__ import annotations
 import argparse
 import copy
 import importlib.util
+import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = (
@@ -32,6 +35,15 @@ def load_audit():
 def load_collector():
     path = ROOT / "tests/tools/review_evidence_collect.py"
     spec = importlib.util.spec_from_file_location("review_evidence_collect", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_toolchain():
+    path = ROOT / "tests/toolchain.py"
+    spec = importlib.util.spec_from_file_location("tc_test_toolchain", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -190,6 +202,12 @@ def main() -> int:
             "missing-name": ('<testsuites><testsuite tests="1" failures="0" '
                              'errors="0" skipped="0"><testcase/></testsuite>'
                              '</testsuites>', "failure"),
+            "duplicate-name": ('<testsuite tests="2" failures="0" errors="0" '
+                               'skipped="0"><testcase name="a"/>'
+                               '<testcase name="a"/></testsuite>', "failure"),
+            "multiple-outcomes": ('<testsuite tests="1" failures="1" errors="0" '
+                                  'skipped="0"><testcase name="a"><failure/>'
+                                  '<failure/></testcase></testsuite>', "failure"),
         }
         for name, (text, expected) in reports.items():
             path = Path(temporary) / f"{name}.xml"
@@ -240,6 +258,162 @@ def main() -> int:
         else:
             check(False, f"malformed review evidence accepted: {name}")
 
+    binding_directory = tempfile.TemporaryDirectory(
+        prefix="review-evidence-binding-", dir=ROOT / ".tmp")
+    temporary = Path(binding_directory.name)
+    bound = copy.deepcopy(example)
+    bound.update({
+        "worktree_dirty": False,
+        "worktree_diff_sha256": "a" * 64,
+        "build_manifest_sha256": "b" * 64,
+    })
+    valid_bound = Path(temporary) / "valid-bound.json"
+    valid_bound.write_text(json.dumps(bound), encoding="utf-8")
+    try:
+        checker.check(checker.SCHEMA, valid_bound)
+    except checker.EvidenceError as error:
+        check(False, f"valid bound review evidence rejected: {error}")
+    else:
+        check(True, "valid bound review evidence accepted")
+
+    invalid_bound = {
+        "boolean-schema": lambda value: value.__setitem__("schema", True),
+        "success-with-failures": lambda value: value["local_validation"]["closeout"].update(
+            result="success", total=51, failed=1),
+        "success-without-tests": lambda value: value["local_validation"]["ctest"].update(
+            result="success", total=0, failed=0),
+        "failed-exceeds-total": lambda value: value["local_validation"]["closeout"].update(
+            result="failure", total=1, failed=2),
+        "not-run-with-counts": lambda value: value["local_validation"]["asan_ubsan"].update(
+            result="not_run", total=1, failed=0),
+        "readiness-dirty": lambda value: value.__setitem__("worktree_dirty", True),
+        "readiness-remote-in-progress": lambda value: value["remote_validation"][0].update(
+            result="in_progress"),
+        "readiness-extra-failure": lambda value: value.__setitem__("extra_tests", [{
+            "name": "extra", "command": "true",
+            "result": {"result": "failure", "total": 1, "failed": 1},
+        }]),
+        "readiness-local-failure": lambda value: value["local_validation"]["closeout"].update(
+            result="failure", total=51, failed=1),
+        "missing-worktree-binding": lambda value: value.pop("worktree_dirty"),
+        "invalid-worktree-digest": lambda value: value.__setitem__(
+            "worktree_diff_sha256", "a" * 63),
+    }
+    for name, mutate in invalid_bound.items():
+        evidence = copy.deepcopy(bound)
+        mutate(evidence)
+        path = Path(temporary) / f"{name}.json"
+        path.write_text(json.dumps(evidence), encoding="utf-8")
+        try:
+            checker.check(checker.SCHEMA, path)
+        except checker.EvidenceError:
+            check(True, f"invalid bound review evidence rejected: {name}")
+        else:
+            check(False, f"invalid bound review evidence accepted: {name}")
+
+    for name, text in (
+            ("duplicate-json-key", '{"schema": 1, "schema": 1}'),
+            ("nonfinite-json", '{"value": NaN}')):
+        path = Path(temporary) / f"{name}.json"
+        path.write_text(text, encoding="utf-8")
+        try:
+            checker.load_json(path)
+        except checker.EvidenceError:
+            check(True, f"invalid JSON rejected: {name}")
+        else:
+            check(False, f"invalid JSON accepted: {name}")
+    for name, invalid_schema in (
+            ("unsupported-keyword", {"type": "object", "additionalProperties": False}),
+            ("unsupported-format", {"type": "string", "format": "regex"}),
+            ("boolean-schema", True),
+            ("invalid-items", {"type": "array", "items": []}),
+            ("invalid-pattern", {"type": "string", "pattern": "["})):
+        try:
+            checker.validate({}, invalid_schema)
+        except checker.EvidenceError:
+            check(True, f"unsupported schema rejected: {name}")
+        else:
+            check(False, f"unsupported schema accepted: {name}")
+
+    toolchain = load_toolchain()
+    fake_tool = Path(temporary) / "fake-clang"
+    fake_tool.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_tool.chmod(0o755)
+    manifest_path = Path(temporary) / "tc-toolchain.json"
+    for name, schema_value in (("boolean-schema", True), ("float-schema", 1.0)):
+        manifest_path.write_text(json.dumps({
+            "schema": schema_value, "tools": {"clang": str(fake_tool)},
+        }), encoding="utf-8")
+        try:
+            toolchain.load_manifest(temporary)
+        except toolchain.ToolchainError:
+            check(True, f"invalid toolchain manifest rejected: {name}")
+        else:
+            check(False, f"invalid toolchain manifest accepted: {name}")
+    manifest_path.write_text(
+        '{"schema": 1, "schema": 1, "tools": {}}', encoding="utf-8")
+    try:
+        toolchain.load_manifest(temporary)
+    except toolchain.ToolchainError:
+        check(True, "duplicate-key toolchain manifest rejected")
+    else:
+        check(False, "duplicate-key toolchain manifest accepted")
+
+    directories = toolchain._path_prefix({"clang": "clang"}, {})
+    check("." not in directories,
+          "bare toolchain command injected the current directory into PATH")
+    manifest_path.write_text(json.dumps({
+        "schema": 1, "tools": {"clang": str(fake_tool)},
+    }), encoding="utf-8")
+    with mock.patch.dict(os.environ, {
+            "TC_TOOLCHAIN_JSON": str(manifest_path),
+            "TC_TARGET_CLANG": str(Path(temporary) / "missing-clang")}):
+        try:
+            toolchain.which("clang")
+        except toolchain.ToolchainError:
+            check(True, "invalid explicit tool override rejected")
+        else:
+            check(False, "invalid explicit tool override fell back to another tool")
+
+    custom_build = Path(temporary) / "custom-build"
+    custom_build.mkdir()
+    matching_build = Path(temporary) / "matching-build"
+    configured_product = matching_build / "src" / "driver" / "tc-aot"
+    configured_product.parent.mkdir(parents=True)
+    configured_product.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    configured_product.chmod(0o755)
+    path_bin = Path(temporary) / "path-bin"
+    path_bin.mkdir()
+    path_product = path_bin / "tc-aot"
+    path_product.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    path_product.chmod(0o755)
+    manifest_path.write_text(json.dumps({"schema": 1, "tools": {}}),
+                             encoding="utf-8")
+    with mock.patch.dict(os.environ, {
+            "TC_BUILD_DIR": str(custom_build),
+            "TC_TOOLCHAIN_JSON": str(manifest_path),
+            "TC_AOT": "",
+            "PATH": str(path_bin)}):
+        try:
+            toolchain.which("tc-aot")
+        except toolchain.ToolchainError:
+            check(True, "missing configured product did not fall back to PATH")
+        else:
+            check(False, "missing configured product fell back to PATH")
+
+    with mock.patch.dict(os.environ, {
+            "TC_BUILD_DIR": str(matching_build),
+            "TC_TOOLCHAIN_JSON": str(manifest_path),
+            "TC_AOT": "",
+            "PATH": ""}):
+        try:
+            toolchain.which("tc-aot")
+        except toolchain.ToolchainError:
+            check(True, "mismatched build and manifest roots rejected")
+        else:
+            check(False, "mismatched build and manifest roots were mixed")
+
+    binding_directory.cleanup()
     release = (ROOT / WORKFLOWS[0]).read_text(encoding="utf-8")
     baseline: list[str] = []
     audit.check_release_workflow(baseline, release)

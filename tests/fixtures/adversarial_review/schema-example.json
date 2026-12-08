@@ -39,5 +39,8 @@
     "technical_readiness": true,
     "formal_entry_to_next_version": false,
     "reason": "Schema example only; signed release evidence is still required."
-  }
+  },
+  "worktree_dirty": false,
+  "worktree_diff_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "build_manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 }

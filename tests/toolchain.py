@@ -50,16 +50,32 @@ def manifest_path(build_dir: str | os.PathLike[str] | None = None) -> Path:
     return ROOT / ".tmp" / "build" / MANIFEST_NAME
 
 
+def _unique_object(pairs):
+    value = {}
+    for key, child in pairs:
+        if key in value:
+            raise ToolchainError(f"duplicate toolchain manifest key {key!r}")
+        value[key] = child
+    return value
+
+
+def _reject_constant(value: str):
+    raise ToolchainError(f"invalid toolchain manifest constant {value!r}")
+
+
 def load_manifest(build_dir: str | os.PathLike[str] | None = None) -> dict:
     path = manifest_path(build_dir)
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"),
+                          object_pairs_hook=_unique_object,
+                          parse_constant=_reject_constant)
     except FileNotFoundError as exc:
         raise ToolchainError(
             f"toolchain manifest not found: {path}; configure the build first") from exc
     except (OSError, ValueError) as exc:
         raise ToolchainError(f"cannot read toolchain manifest {path}: {exc}") from exc
-    if not isinstance(data, dict) or data.get("schema") != 1:
+    if not isinstance(data, dict) or type(data.get("schema")) is not int or \
+            data["schema"] != 1:
         raise ToolchainError(f"unsupported toolchain manifest schema: {path}")
     tools = data.get("tools")
     if not isinstance(tools, dict):
@@ -82,7 +98,10 @@ def _path_prefix(tools: Mapping[str, str], environ: Mapping[str, str]) -> list[s
             values.append(value)
     values.extend(tools.values())
     for value in values:
-        directory = str(Path(value).parent)
+        path = Path(value)
+        if path.parent == Path("."):
+            continue
+        directory = str(path.parent)
         if directory not in seen:
             seen.add(directory)
             directories.append(directory)
@@ -132,16 +151,25 @@ def which(name: str, build_dir: str | os.PathLike[str] | None = None) -> str:
             found = _executable(override)
             if found:
                 return found
+            raise ToolchainError(
+                f"environment tool {name!r} is not executable: {override}")
     if name in {"tc", "tc-vm", "tc-aot", "tc-reduce"}:
         build_dirs = []
         configured_build = os.environ.get("TC_BUILD_DIR")
         configured_manifest = os.environ.get("TC_TOOLCHAIN_JSON")
+        build_root = _resolve_path(configured_build).resolve() if configured_build else None
+        manifest_root = _resolve_path(configured_manifest).parent.resolve() \
+            if configured_manifest else None
+        if build_root is not None and manifest_root is not None and \
+                build_root != manifest_root:
+            raise ToolchainError(
+                "TC_BUILD_DIR and TC_TOOLCHAIN_JSON refer to different build trees")
         if build_dir is not None:
             build_dirs.append(_resolve_path(build_dir))
         if configured_build:
-            build_dirs.append(_resolve_path(configured_build))
+            build_dirs.append(build_root)
         if configured_manifest:
-            build_dirs.append(_resolve_path(configured_manifest).parent)
+            build_dirs.append(manifest_root)
         if not build_dirs:
             build_dirs.append(ROOT / ".tmp" / "build")
         seen = set()
@@ -152,6 +180,9 @@ def which(name: str, build_dir: str | os.PathLike[str] | None = None) -> str:
             found = _executable(str(directory / "src" / "driver" / name))
             if found:
                 return found
+        raise ToolchainError(
+            f"configured product tool {name!r} not found beneath: " +
+            ", ".join(str(directory) for directory in build_dirs))
     manifest = load_manifest(build_dir)
     configured = manifest["tools"].get(name)
     if configured:

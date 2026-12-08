@@ -57,7 +57,7 @@ VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 test
   验证与 arena 原型测量已通过；M1 的 4 KiB/GC/根集合与 B1、M2 的运行时模块/函数 section 与 helper 隔离、
   M3 的 `D+1` 帧表、双 arena 与有界输入/十进制缓冲、M4 的 S11 门禁与真实分配器 16 字节对齐、
   四 profile 最大 token/混合读取与 M5 本地收尾均已完成；当前验证状态见 [README](../README.md)，门禁结论见 [门禁状态](gates/README.md)。
-- 每次实现默认评估并补齐对抗覆盖、运行全套对抗测试并执行 `review-tc-code` 自审；CI/ASan/Release 与 PR 模板暴露同一门禁。
+- 每次实现默认评估并补齐对抗覆盖、运行全套对抗测试并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。CI/ASan/Release 与 PR 模板暴露同一门禁。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 增量构建与
   `TC_TEST_METRICS=1` 观测性计数；harness case/清理 deadline 分离，并提供并发压力与
   deadline/清理/进程身份对抗入口。产品工具从 `TC_BUILD_DIR` 发现，root 权限负向测试切换到

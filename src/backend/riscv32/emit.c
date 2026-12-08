@@ -856,6 +856,9 @@ void tc_riscv32_copy_bytes(TcRiscv32Emitter *emitter, unsigned src_reg,
     unsigned word_id;
     unsigned byte_id;
     uint64_t offset;
+    if (size == 0) {
+        return;
+    }
     if (size <= 16u) {
         if (src_reg == 10u) {
             tc_riscv32_write(emitter, "  mv t3, a0\n");

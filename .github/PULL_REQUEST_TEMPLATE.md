@@ -6,11 +6,11 @@
 ## Test plan / 测试清单
 
 - [ ] Full verification: `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`
-- [ ] `review-tc-code` self-review completed; findings fixed or documented
+- [ ] `review-tc-code` self-review completed with `src/**/*.c` and `src/**/*.h` as the primary target; findings fixed or documented
 - [ ] Full adversarial suite passes: `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`
 - [ ] New conformance cases registered under `tests/conformance/**` with traceability ids
 - [ ] Adversarial coverage added or updated under `tests/adversarial/**` for semantic, runtime, backend, toolchain, identity, ABI or release-gate changes; if no new case is needed, explain why existing coverage fully exercises the change
-- [ ] Review-evidence schema/JUnit integrity and root permission-negative behavior verified where affected; no SKIP is counted as a pass
+- [ ] Review-evidence JSON/JUnit/worktree/output-identity integrity and root permission-negative behavior verified where affected; no SKIP is counted as a pass
 - [ ] Release workflow changes pass `adversarial.release_workflow` and `release.s10_audit`; actions stay SHA-pinned and permissions minimal (or N/A)
 - [ ] Diagnostics unchanged, or updated together with the standard's §12.3 (or N/A)
 - [ ] `usize`/`isize` and 32/64-bit profile differences considered where relevant (or N/A)

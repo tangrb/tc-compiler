@@ -768,9 +768,10 @@ void tc_arm32_copy_bytes(TcArm32Emitter *emitter, unsigned src_reg,
     if (size <= 16u) {
         uint64_t offset = 0;
         if (src_reg == 0u) {
-            tc_arm32_write(emitter, "  mov r3, r0\n");
+            unsigned scratch = dst_reg == 3u ? 4u : 3u;
+            tc_arm32_write(emitter, "  mov r%u, r0\n", scratch);
             tc_arm32_write(emitter, "  mov r0, r%u\n", dst_reg);
-            tc_arm32_write(emitter, "  mov r1, r3\n");
+            tc_arm32_write(emitter, "  mov r1, r%u\n", scratch);
         } else {
             tc_arm32_write(emitter, "  mov r0, r%u\n", dst_reg);
             tc_arm32_write(emitter, "  mov r1, r%u\n", src_reg);

@@ -193,6 +193,19 @@ static void test_frame_analysis(void) {
     CHECK(facts.registry_required);
     CHECK(facts.checked_shadow_required);
     CHECK(facts.frame_pointer_candidate);
+
+    unit.nvreg_objects = 1u;
+    unit.vreg_objects = NULL;
+    profile.checked_build = 0;
+    tc_be_frame_analysis_unit(&profile, &ir, &unit, &facts);
+    CHECK(facts.registry_required);
+    CHECK(facts.frame_pointer_candidate);
+
+    unit.vreg_objects = vreg_objects;
+    ir.objects = NULL;
+    tc_be_frame_analysis_unit(&profile, &ir, &unit, &facts);
+    CHECK(facts.registry_required);
+    CHECK(facts.frame_pointer_candidate);
 }
 
 static void test_report(void) {
@@ -200,6 +213,9 @@ static void test_report(void) {
     TcBeOptFunction function;
     TcBeOptFunction duplicate[2];
     TcBeOptReport report;
+    TcBeOptCollector collector;
+    TcPlatformProfile profile;
+    TcIR ir;
     const char *error = NULL;
     uint32_t id = 0;
     FILE *stream;
@@ -213,6 +229,10 @@ static void test_report(void) {
     CHECK(tc_be_opt_reason_symbol(17) != NULL);
     CHECK(strcmp(tc_be_opt_reason_symbol(17), "FP_MOD_HELPER") == 0);
     CHECK(tc_be_opt_reason_symbol(999) == NULL);
+
+    memset(&ir, 0, sizeof(ir));
+    memset(&profile, 0, sizeof(profile));
+    CHECK(tc_be_opt_collector_init(&collector, &ir, &profile, "O2", 0, 0) != 0);
 
     memset(&function, 0, sizeof(function));
     function.symbol = "tc_main";

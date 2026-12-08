@@ -28,17 +28,18 @@
 - M4 adds `tc-aot --opt-report[=<path>]` with output-identity checks and atomic publication; all four-profile Bf dynamic-instruction and ELF-size gates pass.
 - Review fixes cover the AArch64 inline frame-table stride and ARM32 F32 NaN-comparison helper ABI; all three backends now consume shared scalar facts, and report validation checks contract version, symbol shape and top-level source identity.
 - Fixed CTest tool-discovery order and the frame-analysis unit entry point; generated-code FP-state tests now cover F32/F64 normal, NaN/Inf helper fallback, strict traps, return bits, caller state and observed helper hits on all three backends, with subprocess timeouts threaded throughout; fixed RISC-V32 `mstatus` save clobbering by the `fcsr` read and `fcsr`/`mstatus.FS` restore ordering.
+- Hardened C/H failure paths: the semantic core accepts a hosted NULL trap and rejects invalid widths, frame analysis and optimization reports reject missing object/profile facts, and VM return checks, test-runner errno preservation, AArch64 semihosting clobbers, ARM32 copy-register aliasing and RISC-V32 zero-size copies have regression coverage.
 
 ### Engineering and test infrastructure
 
 - Performance stage reports validate the frozen calibration, current toolchain and B0 digest/provenance binding before measurement; cross-toolchain comparisons fail closed.
-- The 0.0.49 online documentation is generated from frozen Markdown with source-hash checks; review evidence uses the shared schema, binds current identity and rejects SKIP, empty/nested/count-only JUnit reports, hidden failure nodes, invalid timestamps and digests with trailing newlines.
-- Product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop root privileges to `nobody`, keep release-layout detached roots traversable and never skip.
+- The 0.0.49 online documentation is generated from frozen Markdown with source-hash checks; review evidence uses the shared schema, binds current identity and rejects duplicate JSON keys, non-finite values, inconsistent result counts, dirty worktrees, SKIP, empty/nested/count-only JUnit reports, hidden failure nodes, invalid timestamps and digests with trailing newlines.
+- Product tools resolve from `TC_BUILD_DIR`; toolchain manifests are strictly validated, build/manifest roots must agree, and invalid explicit overrides fail closed. Permission-negative tests drop root privileges to `nobody`, keep release-layout detached roots traversable and never skip.
 - LEX fuzz uses 8×25 deterministic shards, preserves the original 200-trial sequence and reports global trial numbers; the harness now has 880/880 cases.
 
 ### Testing and release
 
-- The suite registers 141 CTests (68 fast); full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 23 critical source/evidence mutants and 44 layout mutants are killed. The CI preset runs 140 after excluding the resource-heavy long-branch case.
+- The suite registers 141 CTests (68 fast); full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27 critical source/evidence mutants and 44 layout mutants are killed. The CI preset runs 140 after excluding the resource-heavy long-branch case.
 
 ### Status
 

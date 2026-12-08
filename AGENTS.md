@@ -96,7 +96,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
   4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4 的 S11 产物/确定性、四 profile 最大 token/混合读取与 B1→最终门槛已通过。真实分配器统一 16 字节 header/payload 对齐，由 `runtime.allocator` 直接覆盖；`tests/closeout.py --base` 提供分支提交差异空白门禁。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 `docs/TC发布流程.md`。
 - 0.0.49 文档状态：后端执行效率设计与开发测试计划已冻结；`tests/fixtures/backend_efficiency/`
-  已冻结 manifest、35 个子用例与四 profile calibration。M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成，Bf 与 G13 PASS；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140、closeout 51/51 通过。三后端 FP 状态测试覆盖 F32/F64 正常/NaN/Inf、strict trap、返回值、调用者状态、helper 实际命中与超时；23 个关键源码/证据变异与 44 个布局变异全部杀死。
+  已冻结 manifest、35 个子用例与四 profile calibration。M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成，Bf 与 G13 PASS；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140、closeout 51/51 通过。三后端 FP 状态测试覆盖 F32/F64 正常/NaN/Inf、strict trap、返回值、调用者状态、helper 实际命中与超时；27 个关键源码/证据变异与 44 个布局变异全部杀死。
 - 0.0.49 工程约定：性能阶段报告强制校验冻结 calibration、当前工具链与 B0 绑定；在线文档由冻结
   Markdown 生成并由 `docs.cleanup` 校验源哈希；审查证据由统一 schema 采集，校验 RFC3339 时间、
   commit/SHA 精确长度与 JUnit 汇总/testcase/结果节点一致性，拒绝 SKIP、disabled、空/嵌套/仅计数
@@ -108,7 +108,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   size/layout、S9/S10 与 ABI fuzz 支持有界 `--jobs`；mutation 使用定向增量构建并验证目标更新；
   `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code`
-  自审；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 与 PR 模板同步强制。
+  自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
+  `tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 与 PR 模板同步强制。
 - 版本：工具链为 0.0.49，语言与契约仍为 0.0.46/1；
   工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
@@ -116,7 +117,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；已注册 CTest 总数 141（fast 68），收尾包含
   2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 140 项。对抗套件 15/15 通过，
-  23 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死，见 `docs/gates/README.md`。
+  27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死，见 `docs/gates/README.md`。
 - 诊断码：80 个（65 `TC_CE_*` + 15 `TC_RE_*`），不得增删。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -269,7 +270,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_driver.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |
 | VM 调试 ELF / GDBstub | `src/vm/debug_elf.h`、`debug_elf.c`、`gdb.h`、`gdb.c`、`gdb_rsp.h`、`gdb_rsp.c`、`gdb_journal.h`、`gdb_journal.c`；P4b 入口 `toolchain.debug_elf`，T3 入口 `gdb_journal.unit`/`gdb_rsp.unit`/`vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e` |
 | G11 证据 / 发布审计 | `tests/tools/g11_evidence.py`、`s10_release_audit.py`；入口 `toolchain.g11_evidence`、`release.audit_selftest`、`release.s10_audit`；发布工作流约束见 `src/CONTRACTS.md` |
-| 对抗审查证据 schema | `docs/gates/schemas/adversarial-review-evidence.schema.json`、`tests/tools/review_evidence_collect.py`、`tests/tools/review_evidence_check.py`；校验身份、时间、commit/SHA 与 JUnit 完整性，由 `toolchain.presets` 与 `release.s10_audit` 消费 |
+| 对抗审查证据 schema | `docs/gates/schemas/adversarial-review-evidence.schema.json`、`tests/tools/review_evidence_collect.py`、`tests/tools/review_evidence_check.py`；校验身份、时间、commit/SHA、JSON/JUnit/worktree 与输出身份完整性，由 `toolchain.presets` 与 `release.s10_audit` 消费 |
 | VM/AOT 观测 | `src/driver/observe.h`、`observe.c`、`src/vm/observe.h`、`observe.c`、`src/backend/common/emit_stats.h`、`emit_stats.c`；T1 入口 `t1.observe` |
 | 诊断 JSON / 测试基建 / 可复现发布 | T4 入口 `t4.diag`/`toolchain.diag_json`；T5 入口 `toolchain.presets`/`toolchain.reduce`；T6 入口 `release.t6_repro` |
 | 实现模块边界 | `src/README.md` |

@@ -22,8 +22,9 @@
 static long semihosting_call(unsigned long op, unsigned long arg) {
     register unsigned long x0 __asm__("x0") = op;
     register unsigned long x1 __asm__("x1") = arg;
-    register unsigned long sctlr __asm__("x4");
-    __asm__ volatile("hlt #0xf000" : "+r"(x0), "+r"(x1) : : "memory", "x2", "x3");
+    unsigned long sctlr;
+    __asm__ volatile("hlt #0xf000" : "+r"(x0), "+r"(x1)
+                     : : "memory", "x2", "x3", "x4");
     /* QEMU semihosting returns through EL0 and may restore SCTLR_EL1.A.
      * Generated TC code relies on the profile's unaligned-access policy. */
     __asm__ volatile("mrs %0, sctlr_el1" : "=r"(sctlr));

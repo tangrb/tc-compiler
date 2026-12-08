@@ -25,7 +25,9 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 0.0.49 的[后端执行效率设计](docs/TC后端执行效率设计-0.0.49.md)与
 [开发测试计划](docs/TC开发计划-0.0.49.md)已冻结，范围覆盖字段访问、小结构体复制、栈帧/调用、
 AArch64 F32/F64、ARM32 F32 与 RISC-V32 F/D 快速路径；ARM32 F64 保持软件实现。M0a/M0b 前置基线、M1 字段/复制、M2 帧/调用、M3 浮点快速路径与 M4 报告/集成已完成，G13 已通过。
-当前工程约定还包括性能基线的工具链与 calibration 绑定、在线文档源哈希校验、审查证据 schema/JUnit 完整性校验、构建树产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
+当前工程约定还包括性能基线的工具链与 calibration 绑定、在线文档源哈希校验、审查证据
+JSON/JUnit/worktree/输出身份完整性校验、构建树产品工具发现、root 权限负向测试，以及保持总覆盖
+不变的 LEX fuzz 确定性分片。
 
 ## 快速开始
 
@@ -204,15 +206,17 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、M0–M4 工具/模块/运行时缓冲失败关闭、
-  harness deadline/清理/进程身份检查、44 个布局变异与 23 个关键源码/证据变异测试。
+  harness deadline/清理/进程身份检查、44 个布局变异与 27 个关键源码/证据变异测试。
 - 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
   与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
 - `tests/closeout.py --base <revision>` 增加分支提交差异的 `git diff --check` 门禁；对抗审查证据使用
   [统一 schema](docs/gates/schemas/adversarial-review-evidence.schema.json)，可由 `tests/tools/review_evidence_collect.py`
   从 CTest JUnit、构建树工具链清单与产物哈希采集。校验器强制 RFC3339 时间、commit/SHA 精确长度、
-  JUnit 汇总与 testcase/结果节点一致，并拒绝 SKIP、disabled、空/嵌套/仅计数和隐藏失败报告。
+  JSON 唯一键/有限数、结果计数不变量、JUnit 汇总与 testcase/结果节点一致、clean worktree 与输出身份，
+  并拒绝 SKIP、disabled、空/嵌套/仅计数和隐藏失败报告。
 - 0.0.49 在线文档由冻结 Markdown 生成，`docs.cleanup` 校验源 SHA-256；测试工具从 `TC_BUILD_DIR`
-  发现产品二进制，root 权限负向测试切换到 `nobody`；LEX fuzz 使用 8×25 确定性分片并报告全局 trial。
+  发现产品二进制，严格校验 manifest、构建树/清单根一致性与显式工具覆盖；root 权限负向测试
+  切换到 `nobody`；LEX fuzz 使用 8×25 确定性分片并报告全局 trial。
 - 自动/手动 tag 发布统一校验 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、
   禁止 `pull_request_target` 与失败开放步骤。
 
@@ -223,8 +227,9 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G12 PASS**；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1`、双 arena、真实分配器对齐与 S11 运行时门禁。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 的 Gate、双平台构建与 Publish 全部成功。
-- **G13 PASS**：0.0.49 后端执行效率 M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，23 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
+- **G13 PASS**：0.0.49 后端执行效率 M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
+  审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
   [M0 记录](docs/gates/TC-M0基线记录-0.0.48.md)、

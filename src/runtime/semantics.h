@@ -8,7 +8,9 @@
  * exception priority.
  *
  * Functions return 1 when a result was produced and 0 when the operation
- * trapped (`*trap` is then a valid runtime code).  A 0 return with a zero
+ * trapped.  Hosted callers may pass `trap == NULL` when they only need
+ * success/failure; freestanding runtime callers pass a non-NULL trap sink.
+ * Otherwise `*trap` is then a valid runtime code.  A 0 return with a zero
  * `*trap` is an internal contract violation and must not be reported as a
  * language diagnostic.
  */

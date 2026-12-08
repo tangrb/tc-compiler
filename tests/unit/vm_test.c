@@ -351,6 +351,12 @@ static void test_integer_semantics(TcTypeTable *types) {
     CHECK_EQ_INT(trap, TC_EK_INTEGER_OVERFLOW);
     CHECK(!tc_sem_int_unop(64, i8, TC_ABS, TC_STRICT, 0x80, &out, &trap));
     CHECK_EQ_INT(trap, TC_EK_INTEGER_OVERFLOW);
+    CHECK(!tc_sem_int_binop(64, i8, TC_ADD, TC_STRICT, 127, 1, &out, NULL));
+    CHECK(!tc_sem_int_unop(64, i8, TC_NEG, TC_STRICT, 0x80, &out, NULL));
+    CHECK(!tc_sem_int_binop(0, i8, TC_ADD, TC_STRICT, 1, 2, &out, NULL));
+    CHECK(!tc_sem_int_unop(0, i8, TC_NEG, TC_STRICT, 1, &out, NULL));
+    CHECK(tc_sem_int_binop(64, i8, TC_ADD, TC_WRAP, 127, 1, &out, NULL));
+    CHECK_EQ_INT(out, 0x80);
     CHECK(!tc_sem_int_binop(64, i64, TC_ADD, TC_STRICT, INT64_MAX, 1, &out,
                             &trap));
     CHECK_EQ_INT(trap, TC_EK_INTEGER_OVERFLOW);
@@ -475,6 +481,8 @@ static void test_float_semantics(TcTypeTable *types) {
     CHECK(!tc_sem_float_binop(64, f64, TC_ADD, TC_STRICT, big, big, &out,
                               &trap));
     CHECK_EQ_INT(trap, TC_EK_FLOAT_OVERFLOW);
+    CHECK(!tc_sem_float_binop(64, f64, TC_DIV, TC_STRICT, one, zero, &out, NULL));
+    CHECK(!tc_sem_cast(64, f64, tc_type_scalar(types, TC_TY_I32), nan, &out, NULL));
 
     /* .ieee returns inf/NaN and never traps. */
     CHECK(tc_sem_float_binop(64, f64, TC_ADD, TC_IEEE, big, big, &out, &trap));

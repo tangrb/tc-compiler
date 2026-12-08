@@ -30,7 +30,10 @@ Every implementation follows this sequence without a separate reminder:
    release-gate changes cannot be marked N/A.
 2. Run the complete adversarial suite:
    `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`.
-3. Perform the `review-tc-code` diff review, fix findings and rerun affected gates.
+3. Perform the `review-tc-code` diff review with `src/**/*.c` and `src/**/*.h`
+   implementation code as the primary target; Python files are supporting test,
+   evidence and toolchain code unless explicitly changed. Fix findings and rerun
+   affected gates.
 4. Run `python3 tests/closeout.py --build-dir .tmp/build`; it automatically runs
    `git diff --check HEAD`, the full adversarial suite and the 51 static checks.
    Use `--gates-only` for only the two automation gates.
@@ -46,7 +49,7 @@ review gates.
 | `adversarial.diagnostics` | `diagnostic_adversary.py` | First-diagnostic priority and exact positions | `conformance`, `fast` |
 | `adversarial.pointer_state` | `pointer_state_adversary.py` | Null/live/one-past/dangling permission matrix | `conformance`, `fast` |
 | `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs and stdio mixing | `toolchain`, `fast` |
-| `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax, review-evidence schema/JUnit integrity and negative mutations | `toolchain`, `fast` |
+| `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m0a` | `backend_efficiency_m0a_adversary.py` | M0a manifest identity/path traversal, Trace/ELF parsing and report-contract failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m0b` | `backend_efficiency_m0b_adversary.py` | M0b fixture assertion vocabulary and B0 report/profile/artifact/count failure closure | `toolchain`, `fast` |
@@ -66,7 +69,7 @@ The current suite covers:
 - 14 diagnostic priority/position cases;
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
-- 113 release-workflow structure/mutation/shell and review-evidence schema/JUnit integrity checks;
+- 143 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 M0 tool fail-closed checks;
 - 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
 - 6 M0b fixture-assertion/B0-report fail-closed checks;
@@ -77,7 +80,7 @@ The current suite covers:
 - 118 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 11 harness deadline/cleanup/process-identity fail-closed checks, plus 2 macOS
   libproc cache checks;
-- 23 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
+- 27 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for

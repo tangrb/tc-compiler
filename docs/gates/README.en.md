@@ -33,14 +33,15 @@ snapshots stay in git history rather than branch documentation.
   preset runs 140 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass;
-  all 23 critical source/evidence and 44 M1–M4 layout mutants are killed.
+  all 27 critical source/evidence and 44 M1–M4 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are
   independent, with concurrent stress and deadline/cleanup/process-identity adversarial entries.
 - Performance reports validate frozen calibration, current toolchain and B0 binding; online
   documentation is generated from frozen Markdown with source-hash checks; review evidence uses
-  the shared schema with JUnit integrity checks; product tools resolve from `TC_BUILD_DIR`;
+  the shared schema with JSON, JUnit, worktree and output-identity integrity checks;
+  product tools resolve from `TC_BUILD_DIR`;
   permission-negative tests drop to `nobody`, with missing accounts or non-traversable fixtures
   failing closed; LEX fuzz uses 8×25 deterministic shards with the original 200-trial sequence.
 - The build-tree toolchain manifest unifies CTest and direct-script environments.

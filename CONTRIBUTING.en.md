@@ -80,7 +80,7 @@ Test entry points, labels, evidence and measurement contracts are maintained in
 parallelism; mutation checks use targeted incremental builds; `TC_TEST_METRICS=1`
 enables observational timing/subprocess counters. Time and RSS remain non-threshold
 observations. Current infrastructure also includes performance-baseline toolchain binding,
-documentation-site source hashes, review-evidence schema/JUnit integrity validation, build-tree
+documentation-site source hashes, review-evidence JSON/JUnit/worktree/output-identity integrity validation, build-tree
 product-tool discovery, root-aware permission tests and deterministic LEX-fuzz sharding. Under root,
 permission-negative children drop to `nobody`; a missing account or non-traversable fixture fails
 closed instead of skipping. Common commands:
@@ -106,7 +106,9 @@ python3 tests/closeout.py --build-dir .tmp/build
 ```
 
 Every implementation assesses and updates `tests/adversarial/` coverage, runs the full
-adversarial suite and completes a `review-tc-code` self-review. At stage completion,
+adversarial suite and completes a `review-tc-code` self-review. Review primarily targets
+the C/H implementation under `src/**/*.c` and `src/**/*.h`; Python files are supporting
+test, evidence and toolchain code unless explicitly changed. At stage completion,
 `tests/closeout.py` automatically runs the diff/adversarial gates and 51 static checks
 without another reminder. CI/ASan/Release and the PR template expose the same gates.
 

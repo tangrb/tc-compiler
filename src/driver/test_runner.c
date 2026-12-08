@@ -1518,16 +1518,22 @@ static int validate_one(TcTestRunner *runner, const char *name,
         (void)close(dir_fd);
         return 0;
     }
-    if (lseek(main_fd, 0u, SEEK_SET) < 0 ||
-        !hash_fd(main_fd, TC_TEST_MAX_MAIN, &test->main_hash,
-                 &test->main_size) ||
-        test->main_size != (uint64_t)size) {
-        free(bytes);
-        (void)close(main_fd);
-        (void)close(dir_fd);
-        return runner_fail(runner, errno == EFBIG ? TC_IMPL_INTERNAL
-                                                  : TC_IMPL_IO,
-                           "cannot fingerprint main.tc");
+    {
+        int error_number = 0;
+        if (lseek(main_fd, 0u, SEEK_SET) < 0) {
+            error_number = errno;
+        } else if (!hash_fd(main_fd, TC_TEST_MAX_MAIN, &test->main_hash,
+                            &test->main_size)) {
+            error_number = errno;
+        }
+        if (error_number != 0 || test->main_size != (uint64_t)size) {
+            free(bytes);
+            (void)close(main_fd);
+            (void)close(dir_fd);
+            return runner_fail(runner, error_number == EFBIG ? TC_IMPL_INTERNAL
+                                                             : TC_IMPL_IO,
+                               "cannot fingerprint main.tc");
+        }
     }
     test->main_hash = hash_bytes(UINT64_C(1469598103934665603), bytes, size);
     test->main_generation = file_generation(&main_stat);
@@ -1790,10 +1796,11 @@ static int discover_project(TcTestRunner *runner) {
         found = fstatat(current, "tc.project", &entry,
                        AT_SYMLINK_NOFOLLOW) == 0;
         if (!found && !missing_errno(errno)) {
+            int error_number = errno;
             free(root);
             (void)close(current);
-            return runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
-                                                       : TC_IMPL_IO,
+            return runner_fail(runner, error_number == ENOMEM ? TC_IMPL_OOM
+                                                              : TC_IMPL_IO,
                                "cannot search for tc.project");
         }
         if (found) {
@@ -1801,10 +1808,11 @@ static int discover_project(TcTestRunner *runner) {
                                      O_RDONLY | O_NONBLOCK | O_CLOEXEC);
             int ok;
             if (manifest_fd < 0) {
+                int error_number = errno;
                 free(root);
                 (void)close(current);
-                return runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
-                                                           : TC_IMPL_IO,
+                return runner_fail(runner, error_number == ENOMEM ? TC_IMPL_OOM
+                                                                  : TC_IMPL_IO,
                                    "cannot open tc.project");
             }
             ok = tc_project_manifest_load_fd(manifest_fd, root,
@@ -1836,9 +1844,10 @@ static int discover_project(TcTestRunner *runner) {
             int parent = tc_fd_openat(current, "..",
                                 O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
             if (parent < 0) {
+                int error_number = errno;
                 (void)close(current);
-                return runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
-                                                           : TC_IMPL_IO,
+                return runner_fail(runner, error_number == ENOMEM ? TC_IMPL_OOM
+                                                                  : TC_IMPL_IO,
                                    "cannot search parent directory");
             }
             if (fstat(parent, &entry) != 0) {

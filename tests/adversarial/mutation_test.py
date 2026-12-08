@@ -59,6 +59,54 @@ MUTANTS = [
         "test": ["{build}/tests/tc_vm_test"],
     },
     {
+        "name": "optional-trap-null-deref",
+        "file": "src/runtime/semantics.c",
+        "old": "#if __STDC_HOSTED__\n"
+               "    TcErrorKind local_trap;\n"
+               "    if (trap == NULL) {\n"
+               "        trap = &local_trap;\n"
+               "    }\n"
+               "#endif\n"
+               "    if (trap != NULL) {\n"
+               "        *trap = TC_SEM_NO_TRAP;\n"
+               "    }",
+        "new": "#if __STDC_HOSTED__\n"
+               "    (void)trap;\n"
+               "#endif\n"
+               "    if (trap != NULL) {\n"
+               "        *trap = TC_SEM_NO_TRAP;\n"
+               "    }",
+        "target": "tc_vm_test",
+        "test": ["{build}/tests/tc_vm_test"],
+    },
+    {
+        "name": "frame-analysis-null-object-map",
+        "file": "src/backend/common/frame_analysis.c",
+        "old": "        if (unit->vreg_objects == NULL) {\n"
+               "            if (unit->nvreg_objects != 0) {\n"
+               "                out->registry_required = 1;\n"
+               "                out->checked_shadow_required = profile->checked_build;\n"
+               "                out->frame_pointer_candidate = 1;\n"
+               "                return;\n"
+               "            }\n"
+               "            continue;\n"
+               "        }",
+        "new": "        if (unit->vreg_objects == NULL) {\n"
+               "            continue;\n"
+               "        }",
+        "target": "tc_backend_efficiency_test",
+        "test": ["{build}/tests/tc_backend_efficiency_test", "frame_analysis"],
+    },
+    {
+        "name": "frame-analysis-null-objects",
+        "file": "src/backend/common/frame_analysis.c",
+        "old": "    if (profile == NULL || ir == NULL || unit == NULL ||\n"
+               "        (ir->objects == NULL && ir->nobjects != 0)) {",
+        "new": "    if (profile == NULL || ir == NULL || unit == NULL) {",
+        "target": "tc_backend_efficiency_test",
+        "test": ["{build}/tests/tc_backend_efficiency_test", "frame_analysis"],
+    },
+    {
         "name": "aarch64-composite-threshold",
         "file": "src/backend/aarch64/emit_abi.c",
         "old": "if (size <= 16u) {",
@@ -268,6 +316,17 @@ MUTANTS = [
         "file": "src/backend/common/opt_report.c",
         "old": "        for (bit = 19; bit <= 28; bit++) {",
         "new": "        for (bit = 0; bit <= 28; bit++) {",
+        "target": "tc_backend_efficiency_test",
+        "test": ["{build}/tests/tc_backend_efficiency_test", "report"],
+    },
+    {
+        "name": "opt-report-null-profile",
+        "file": "src/backend/common/opt_report.c",
+        "old": "    if (collector == NULL || ir == NULL || profile == NULL ||\n"
+               "        profile->target == NULL || profile->target->name == NULL ||\n"
+               "        optimization_level == NULL) {",
+        "new": "    if (collector == NULL || ir == NULL || profile == NULL ||\n"
+               "        optimization_level == NULL) {",
         "target": "tc_backend_efficiency_test",
         "test": ["{build}/tests/tc_backend_efficiency_test", "report"],
     },

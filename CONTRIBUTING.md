@@ -71,7 +71,7 @@ python3 tests/run.py --build-dir .tmp/build
 测试入口、标签、证据与性能口径统一见 [tests/README.md](tests/README.md)。耗时脚本支持
 `--jobs` 有界并行；mutation 使用定向增量构建；`TC_TEST_METRICS=1` 可开启观测性耗时与
 子进程计数，时间与 RSS 仍不作为门禁阈值。当前测试基建还包含性能基线工具链绑定、
-文档站点源哈希校验、审查证据 schema/JUnit 完整性校验、构建树产品工具发现、root 权限负向测试
+文档站点源哈希校验、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树产品工具发现、root 权限负向测试
 与 LEX fuzz 确定性分片。root 执行时，权限负向子进程会切换到 `nobody`，缺少账户或 fixture
 不可遍历均失败关闭，不以 SKIP 跳过。常用命令：
 
@@ -96,7 +96,8 @@ python3 tests/closeout.py --build-dir .tmp/build
 ```
 
 每次实现默认评估并补齐 `tests/adversarial/` 覆盖，运行全套对抗测试并完成
-`review-tc-code` 自审；阶段结束后自动执行 `tests/closeout.py` 的差异/对抗门禁与 51 项
+`review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为
+测试、证据与工具链支撑。阶段结束后自动执行 `tests/closeout.py` 的差异/对抗门禁与 51 项
 静态检查，无需额外提示。CI/ASan/Release 与 PR 模板暴露同一门禁。
 
 子目录 README 按“用途与范围 → 快速开始 → 结构与入口 → 契约与规则 → 验证与证据 → 参考”

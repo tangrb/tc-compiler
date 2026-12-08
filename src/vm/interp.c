@@ -253,7 +253,7 @@ static TcVmFlow do_call(TcVm *vm, uint32_t caller_frame, const TcFunc *callee,
     vm->depth--;
     tc_vm_pop_frame(vm);
     if (callee->sig.ret != NULL && callee->sig.ret->tag != TC_TY_VOID &&
-        !*has_ret) {
+        !call_has_ret) {
         tc_vm_impl(vm, TC_IMPL_INTERNAL);
         return TC_VM_FLOW_FAIL;
     }

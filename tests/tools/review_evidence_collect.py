@@ -18,21 +18,37 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "tests/tools"))
 import review_evidence_check  # noqa: E402
+import toolchain  # noqa: E402
 
 SCHEMA = ROOT / "docs/gates/schemas/adversarial-review-evidence.schema.json"
 RESULTS = ("success", "failure", "not_run")
 
 
-def run(command: list[str]) -> str:
-    result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, check=False, timeout=30)
+def run(command: list[str], *, strip: bool = True) -> str:
+    try:
+        result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, check=False, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"command failed: {command[0]}: {exc}") from exc
     if result.returncode != 0:
         raise RuntimeError(result.stderr.decode("utf-8", "replace").strip())
-    return result.stdout.decode("utf-8", "replace").strip()
+    value = result.stdout.decode("utf-8", "replace")
+    return value.strip() if strip else value
 
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def reject_output_alias(output: Path, inputs: list[Path]) -> None:
+    resolved = output.resolve()
+    for path in inputs:
+        try:
+            aliases = output.samefile(path)
+        except OSError:
+            aliases = resolved == path.resolve()
+        if aliases:
+            raise RuntimeError(f"evidence output aliases input {path}")
 
 
 def canonical_repository(value: str) -> str:
@@ -74,8 +90,15 @@ def resolve_identity(args: argparse.Namespace) -> dict[str, str]:
 def result(value: str, total: int = 0, failed: int = 0) -> dict:
     if value not in RESULTS:
         raise ValueError(f"invalid result {value!r}")
+    if isinstance(total, bool) or isinstance(failed, bool) or \
+            not isinstance(total, int) or not isinstance(failed, int):
+        raise ValueError("result counts must be integers")
     if total < 0 or failed < 0 or failed > total:
         raise ValueError("invalid result counts")
+    if value == "success" and failed != 0:
+        raise ValueError("success cannot contain failures")
+    if value == "not_run" and (total != 0 or failed != 0):
+        raise ValueError("not_run requires zero counts")
     return {"result": value, "total": total, "failed": failed}
 
 
@@ -128,8 +151,15 @@ def junit_result(path: Path | None) -> dict:
         testcases.extend(item.findall("testcase"))
     if len(testcases) != total:
         problems.append("testcase count does not match tests count")
-    if any(not case.get("name") for case in testcases):
+    names = [case.get("name") for case in testcases]
+    if any(not name for name in names):
         problems.append("testcase is missing its name")
+    if len(names) != len(set(names)):
+        problems.append("testcase names are not unique")
+    for case in testcases:
+        outcomes = case.findall("failure") + case.findall("error") + case.findall("skipped")
+        if len(outcomes) > 1:
+            problems.append("testcase has multiple outcome nodes")
     actual_failures = sum(bool(case.findall("failure")) for case in testcases)
     actual_errors = sum(bool(case.findall("error")) for case in testcases)
     actual_skipped = sum(bool(case.findall("skipped")) for case in testcases)
@@ -170,10 +200,16 @@ def collect(args: argparse.Namespace) -> dict:
         raise RuntimeError("candidate worktree is dirty; commit it or use --allow-dirty")
     if dirty and args.technical_readiness:
         raise RuntimeError("technical readiness requires a clean worktree")
+    if run(["git", "ls-files", "--others", "--exclude-standard", "-z"], strip=False):
+        raise RuntimeError("untracked files are not covered by the worktree diff; "
+                           "stage or remove them before collecting evidence")
     build_dir = args.build_dir.resolve()
-    manifest_path = build_dir / "tc-toolchain.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = toolchain.load_manifest(build_dir)
+    manifest_path = Path(manifest["path"])
     tools = manifest["tools"]
+    missing = [name for name in ("clang", "ld.lld") if name not in tools]
+    if missing:
+        raise RuntimeError("toolchain manifest lacks required tools: " + ", ".join(missing))
     qemu = "; ".join(f"{name}={tool_version(path)}" for name, path in sorted(tools.items())
                      if name.startswith("qemu-system-"))
     artifacts = []
@@ -184,10 +220,17 @@ def collect(args: argparse.Namespace) -> dict:
         artifacts.append({"path": str(path.resolve()), "sha256": digest(path)})
     findings = []
     if args.findings:
-        findings = json.loads(args.findings.read_text(encoding="utf-8"))
+        findings = review_evidence_check.load_json(args.findings)
         if not isinstance(findings, list):
             raise ValueError("findings must be a JSON array")
-    diff = run(["git", "diff", "--binary", "HEAD"])
+    inputs = [manifest_path, SCHEMA]
+    if args.ctest_junit is not None:
+        inputs.append(Path(args.ctest_junit))
+    if args.findings is not None:
+        inputs.append(Path(args.findings))
+    inputs.extend(Path(item["path"]) for item in artifacts)
+    reject_output_alias(Path(args.output), inputs)
+    diff = run(["git", "diff", "--binary", "HEAD"], strip=False)
     evidence = {
         "schema": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -226,7 +269,8 @@ def collect(args: argparse.Namespace) -> dict:
         if unsuccessful:
             raise RuntimeError("technical readiness requires successful validation: " +
                                ", ".join(unsuccessful))
-    review_evidence_check.validate(evidence, json.loads(SCHEMA.read_text(encoding="utf-8")))
+    review_evidence_check.validate_evidence(
+        evidence, review_evidence_check.load_json(SCHEMA))
     return evidence
 
 
@@ -261,6 +305,18 @@ def selftest() -> int:
         review_evidence_check.check(SCHEMA, output)
         if evidence["local_validation"]["ctest"]["result"] != "success":
             raise AssertionError("valid JUnit report was not accepted")
+
+        manifest_before = (build / "tc-toolchain.json").read_bytes()
+        alias = argparse.Namespace(**vars(args))
+        alias.output = build / "tc-toolchain.json"
+        try:
+            collect(alias)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("evidence output aliased an input manifest")
+        if (build / "tc-toolchain.json").read_bytes() != manifest_before:
+            raise AssertionError("evidence output modified an input manifest")
 
         for field, value in (
                 ("repository", "https://example.invalid/repo"),
@@ -300,6 +356,12 @@ def selftest() -> int:
                               '</testsuites>',
             "missing-name": '<testsuites><testsuite tests="1" failures="0" errors="0" '
                             'skipped="0"><testcase/></testsuite></testsuites>',
+            "duplicate-name": '<testsuite tests="2" failures="0" errors="0" '
+                              'skipped="0"><testcase name="a"/>'
+                              '<testcase name="a"/></testsuite>',
+            "multiple-outcomes": '<testsuite tests="1" failures="1" errors="0" '
+                                 'skipped="0"><testcase name="a"><failure/>'
+                                 '<failure/></testcase></testsuite>',
         }
         for name, text in invalid_reports.items():
             path = root / f"{name}.xml"
@@ -318,7 +380,11 @@ def selftest() -> int:
 
         for name, patches in (
                 ("closeout", {"closeout": "success", "closeout_total": 0}),
+                ("closeout-failures", {"closeout": "success", "closeout_total": 51,
+                                       "closeout_failed": 1}),
                 ("asan", {"asan_ubsan": "success", "asan_total": 0}),
+                ("asan-failures", {"asan_ubsan": "success", "asan_total": 140,
+                                   "asan_failed": 1}),
                 ("not-run", {"closeout": "not_run", "closeout_total": 1})):
             invalid = argparse.Namespace(**vars(args))
             for field, value in patches.items():

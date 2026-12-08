@@ -154,11 +154,15 @@ contract check.
   tools, linker, QEMU and debugger paths. `tests/toolchain.py` is the shared
   resolver for CTest and direct scripts, including product binaries beneath
   `TC_BUILD_DIR/src/driver`; it prepends tool directories to PATH without
-  embedding build-machine paths in release artifacts. `tests/run.py --exec`
-  runs arbitrary commands in that environment, and `tests/closeout.py` runs
-  `git diff --check HEAD`, the full adversarial CTest selection and the 51 static
-  closing checks through it. `tc-aot` itself continues to resolve tools from
-  PATH so relocated release bundles remain relocatable.
+  embedding build-machine paths in release artifacts. Manifest parsing rejects
+  duplicate keys, non-finite values and non-integer schema versions; bare tool
+  names never add the current directory to PATH. Invalid explicit overrides and
+  missing configured product binaries fail closed instead of falling back to a
+  different executable. `tests/run.py --exec` runs arbitrary commands in that
+  environment, and `tests/closeout.py` runs `git diff --check HEAD`, the full
+  adversarial CTest selection and the 51 static closing checks through it.
+  `tc-aot` itself continues to resolve tools from PATH so relocated release
+  bundles remain relocatable.
 - Backend-efficiency stage reports validate the frozen calibration and current
   toolchain identity before measurement. B0 must be bound to the exact
   calibration digest and provenance; cross-toolchain ELF comparisons fail closed.
@@ -166,12 +170,17 @@ contract check.
   `lex_random` adapter preserves the unsharded random sequence across shards and
   reports global trial numbers in counterexamples.
 - Adversarial review evidence binds repository, branch and commit to the current
-  origin/worktree. The validator enforces RFC3339 date-time strings and exact
-  commit/SHA lengths. JUnit validation checks required counts, testcase count and
-  names, and failure/error/skipped nodes against the summary attributes; SKIP,
-  disabled, empty, nested, count-only and hidden-failure reports fail closed.
-  Closeout and ASan/UBSan success entries require positive test counts, and
-  technical readiness requires every validation entry to succeed.
+  origin/worktree. JSON parsing rejects duplicate keys and non-finite values;
+  the validator enforces RFC3339 date-time strings, exact commit/SHA lengths and
+  result-count invariants. JUnit validation checks required counts, unique
+  testcase names, one outcome per testcase and failure/error/skipped nodes against
+  the summary attributes; SKIP, disabled, empty, nested, count-only and
+  hidden-failure reports fail closed. Closeout and ASan/UBSan success entries
+  require positive test counts, success cannot carry failures, and technical
+  readiness requires a clean worktree with every local, remote and extra
+  validation entry successful. Evidence collection rejects untracked files rather
+  than hashing an incomplete worktree diff, and rejects output paths that alias
+  the manifest, JUnit input, findings input or artifact inputs.
 - Root permission-negative children launched through `tests/harness/privilege.py`
   demote to the `nobody` account when the effective UID is 0; a missing account is
   an error, not a skip. Fixtures make temporary ancestors, detached roots,
