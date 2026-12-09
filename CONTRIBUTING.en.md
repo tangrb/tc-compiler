@@ -1,15 +1,11 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. The current released branch is **`tc-0.0.49`**; M0a–M4 implementation is complete and G13 is PASS:
-the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and project model
-are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/plans/TC开发计划-0.0.48.md)
-and [runtime modularization design](docs/designs/TC运行时模块化设计-0.0.48.md) are frozen, and the
-fixed fixtures are registered. M0 baseline, fixture validation and arena prototype measurements
-pass. M1 4 KiB alignment, section GC, explicit roots and B1, M2 runtime modules and
-function sections, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers
-also pass; M4 and local M5 closeout are complete, 0.0.48 is released and G12 is PASS. The 0.0.49
-[backend efficiency design](docs/designs/TC后端执行效率设计-0.0.49.md) and
-[development test plan](docs/plans/TC开发计划-0.0.49.md) are frozen; M0a–M4 implementation is complete and G13 is PASS.
+Thanks for your interest in TC-Compiler. The current released branch is **`tc-0.0.49`** and G0–G13
+are PASS: the 0.0.46 clean-sheet baseline, 0.0.47 toolchain/project model, 0.0.48 runtime modularization
+and 0.0.49 backend efficiency work are delivered. The 0.0.50
+[language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
+[inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
+and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen; G14 is pending implementation.
 Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
@@ -21,7 +17,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- Specification freeze, planning and implementation for 0.0.50 inline assembly and hidden runtime intrinsics.
+- G14 implementation, testing and evidence for 0.0.50 inline assembly and hidden runtime intrinsics.
 - Regression, evidence and documentation maintenance for the released 0.0.49.
 - Release-process and Release-gate maintenance.
 - 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
@@ -37,7 +33,7 @@ Not accepted:
 
 ## Documentation first
 
-Language/semantic/diagnostic changes must first update the [TC Language and Compiler Specification 0.0.46](docs/standards/TC语言及编译器标准-0.0.46.md); architecture changes update the [TC Native Compiler Design 0.0.46](docs/designs/TC原生编译器设计说明书-0.0.46.md).
+Language/semantic/diagnostic changes must first update the corresponding standard. Work on 0.0.50 follows the [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md); the delivered baseline remains the [0.0.46 standard](docs/standards/TC语言及编译器标准-0.0.46.md). Architecture changes update the corresponding design document.
 The delivered 0.0.47 scope follows the two 0.0.47 designs. The 0.0.48
 [development test plan](docs/plans/TC开发计划-0.0.48.md) and
 [runtime modularization design](docs/designs/TC运行时模块化设计-0.0.48.md) are frozen; later versions
@@ -46,7 +42,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Released branch: `tc-0.0.49`, with M0a–M4 and G13 complete; the next version, 0.0.50, has not started.
+- Released branch: `tc-0.0.49`, with G13 complete; the 0.0.50 standard, design and test plan are frozen and G14 is pending implementation.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
@@ -116,7 +112,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 141 registered tests (68 fast), 2 automation gates and 51 static closing checks; G0–G13 PASS, with 0.0.49 M0a–M4 and G13 complete.
+There are 141 registered tests (68 fast), 2 automation gates and 51 static closing checks; G0–G13 PASS and 0.0.49 is released.
 The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on

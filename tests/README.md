@@ -28,22 +28,26 @@ PASS 证据。
 
 0.0.48 的固定语料已登记在 `fixtures/runtime_size/`，对应
 [开发测试计划](../docs/plans/TC开发计划-0.0.48.md)与
-[运行时模块化设计](../docs/designs/TC运行时模块化设计-0.0.48.md)。M0–M3 已注册
-`toolchain.runtime_size_fixtures`、`toolchain.size_baseline`、`toolchain.runtime_layout` 与
-`toolchain.arena_prototype`，覆盖 fixture/侧车追溯、四 profile B0/B1、独立 ELF/归档解析、
-4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC；M3 增加 `D+1` 帧表、64/384 KiB 双 arena、16 KiB Token/replay、混合读取与 allocator 状态码断言。M4 增加 `conformance.s11_artifact`、`conformance.s11_runtime_alloc`、`determinism.s11` 与 B1→最终 ELF/BSS 比较；真实分配器由 `runtime.allocator` 覆盖对齐、拆分、复用、realloc 与容量边界。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 [TC 发布流程](../docs/process/TC发布流程.md)。
+[运行时模块化设计](../docs/designs/TC运行时模块化设计-0.0.48.md)。当前入口包括
+`toolchain.runtime_size_fixtures`、`toolchain.size_baseline`、`toolchain.runtime_layout`、
+`toolchain.arena_prototype`、`runtime.unit`、`runtime.allocator`、`conformance.s11_artifact`、
+`conformance.s11_runtime_alloc` 与 `determinism.s11`，覆盖 fixture/侧车追溯、四 profile ELF/归档
+解析、4 KiB/GC/根集合、模块闭包/helper 隔离、`D+1` 帧表、双 arena、Token/replay、真实分配器
+与 S11 产物/确定性。0.0.48 已正式发布且 G12 PASS；发布流程见
+[TC 发布流程](../docs/process/TC发布流程.md)。
 
 0.0.49 后端执行效率设计与开发测试计划已冻结，fixture 根目录为
-`fixtures/backend_efficiency/`。M0a 已登记 `toolchain.backend_efficiency_manifest`、
-`toolchain.backend_efficiency_report`、`toolchain.backend_efficiency_fp`、
-`toolchain.backend_efficiency_fp_state` 与 `toolchain.backend_efficiency_perf`，覆盖严格
-manifest/追溯、报告契约与能力矩阵、RISC-V32 FP 状态 observer、三后端生成代码 F32/F64
-正常/NaN/Inf helper 回退、strict trap、返回值、调用者状态、helper 命中与超时测试，
-以及四 profile dynamic-insn/ELF 测量协议；0.0.49 已正式发布。M0b 已登记
-`backend.opt_facts`、`backend.frame_analysis`、`backend.report`、`backend.execution` 与
-`backend.perf`，覆盖宿主事实/帧分析/报告契约、fixture 静态与运行期望、四 profile B0 和跨根确定性；
-M0b 建立基线时不改变既有 lowering；M1–M4 已登记 `backend.asm_shape`、`backend.frame_abi`、
-`backend.float_fuzz`、`backend.report_cli` 与阶段 `backend.perf`，覆盖字段/复制、内联帧表、四 profile 浮点 fuzz、`--opt-report` 和 B1/B2/B3/Bf。
+`fixtures/backend_efficiency/`。当前入口包括 `toolchain.backend_efficiency_*`、
+`backend.opt_facts`、`backend.frame_analysis`、`backend.report`、`backend.execution`、
+`backend.asm_shape`、`backend.frame_abi`、`backend.float_fuzz`、`backend.report_cli` 与
+`backend.perf`，覆盖字段/复制、帧/调用、四 profile 浮点 fuzz、`--opt-report`、FP 状态和
+动态指令/ELF 测量；0.0.49 已正式发布且 G13 PASS。
+
+0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，G14 待实施。计划在
+`fixtures/inline_asm/` 登记 47 个固定 fixture，并规划 `frontend.inline_asm`、
+`ir.asm_intrinsics`、`backend.asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、
+`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm`。这些入口在 G14
+实施前不属于当前套件，不得作为 PASS 证据。
 
 审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，
@@ -51,7 +55,7 @@ JSON 重复键/非有限数、JUnit 重复 testcase/多结果节点、SKIP、dis
 矛盾结果计数、dirty readiness 与输出/输入别名均失败关闭。权限负向测试在 root 下通过
 `harness/privilege.py` 切换到 `nobody` 执行；缺少账户、fixture 不可遍历或降权失败均失败关闭，非 root 执行保持不变，
 `toolchain.presets` 运行 UID selftest，不以 SKIP 跳过。
-性能阶段报告在测量前校验冻结 calibration、当前工具链与 B0 的摘要/provenance 绑定；
+性能阶段报告在测量前校验冻结 calibration、当前工具链与基线的摘要/provenance 绑定；
 `tests/toolchain.py` 从 `TC_BUILD_DIR/src/driver` 发现 `tc`/`tc-vm`/`tc-aot`/`tc-reduce`。
 LEX fuzz 使用 `TC-FZ-LEX-0001`～`0008` 共 8 个确定性分片，每片 25 trials、统一 seed；
 适配器保持原 200 trials 随机序列，counterexample 记录全局 trial 与分片身份。
@@ -82,11 +86,11 @@ QEMU 子进程超时；对应负向变异由 `adversarial.mutation` 执行。
 | Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、root-module `--syntax-only`/`--static-only` adapter；`harness.selftest_stress` 并行重复自测，`adversarial.harness_timeout` 覆盖 deadline/清理/进程身份失败关闭 |
 | Traceability | `traceability/` | — | 80 码表、结构性覆盖矩阵、生成器检查、矩阵 case id 存在性交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导的期望值及规范来源；`validate.py` 校验诊断与运行时 golden，`run.py` 执行 w32/w64 运行时 golden |
-| Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料；`fixtures/backend_efficiency/` 登记 0.0.49 的 26 case/35 子用例、侧车、结构断言与四 profile calibration，manifest 字段由开发测试计划 §3.3 定义 |
-| Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测；`toolchain.performance_baseline`（编译/产物/VM/QEMU 规模报告，时间与 RSS 不作阈值）；0.0.49 M0a `toolchain.backend_efficiency_manifest`/`toolchain.backend_efficiency_report`/`toolchain.backend_efficiency_fp`/`toolchain.backend_efficiency_fp_state`/`toolchain.backend_efficiency_perf`（严格 manifest/追溯、报告契约与能力矩阵、RISC-V32 FP 状态 observer、三后端生成代码 F32/F64 正常/NaN/Inf helper 回退、strict trap、返回值、调用者状态、helper 命中与超时、四 profile dynamic-insn/ELF 协议）；M0b `backend.opt_facts`/`backend.frame_analysis`/`backend.report`/`backend.execution`/`backend.perf`（宿主能力/事实/帧分析/报告契约、fixture 静态与运行期望、四 profile B0 与跨根确定性）；M0–M5 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.runtime_layout`/`toolchain.arena_prototype`/`runtime.unit`/`runtime.allocator`/`conformance.s11_artifact`/`conformance.s11_runtime_alloc`/`determinism.s11`（固定语料、四 profile B0/B1/最终、ELF/归档结构、4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC、双 arena 原型、真实分配器对齐、S11 产物/确定性/最大 token 与 B1→最终门槛） |
+| Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料；`fixtures/backend_efficiency/` 登记 0.0.49 的 26 case/35 子用例、侧车、结构断言与四 profile calibration；`fixtures/inline_asm/` 为 0.0.50 规划的 47 个固定 fixture，G14 实施前不属于当前套件 |
+| Tools | `tools/` | L6 | CLI/观测/诊断/调试/发布审计入口；`toolchain.presets` 与 `toolchain.reduce`；`toolchain.performance_baseline`；0.0.48 规模/布局/arena/S11 入口；0.0.49 `toolchain.backend_efficiency_*` 与 `backend.*` 报告、帧分析、执行、ABI、浮点和性能入口 |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；S11 四 profile asm/ELF/flat 重复、跨根逐字节一致与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、规范/设计/计划/门禁记录不依赖外部 Release/CI/Issue 作为语义或验证权威、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
-| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流与审查证据 JSON/JUnit/worktree/输出身份完整性负向变异、harness deadline/清理/进程身份、M0 工具失败关闭、M0a/M0b/M1/M2/M3/M4 后端效率证据与报告失败关闭、四 profile 深度 `D` trap 优先级、M1–M4 链接布局、S11 门禁、运行时缓冲失败关闭、目标内部错误/OOM 分离及 44 个布局变异、27 个关键源码/证据变异；见 [adversarial/README.md](adversarial/README.md) |
+| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流与审查证据 JSON/JUnit/worktree/输出身份完整性负向变异、harness deadline/清理/进程身份、工具失败关闭、后端效率证据与报告失败关闭、四 profile 深度 `D` trap 优先级、链接布局、S11 门禁、运行时缓冲失败关闭、目标内部错误/OOM 分离及 44 个布局变异、27 个关键源码/证据变异；见 [adversarial/README.md](adversarial/README.md) |
 
 对抗套件共 15 个 CTest：11 个 fast，`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation` 与
@@ -234,10 +238,10 @@ CTest 入口 `toolchain.performance_baseline` 运行小规模 AArch64 裸机报�
 `--qemu` 省略时只验证编译与 VM 执行。其它 profile 可显式选择
 `arm32-baremetal`、`riscv32-baremetal` 或 `aarch64-linux-user`。
 
-### 0.0.48 M0–M3 基线、布局与运行时缓冲
+### 0.0.48 规模、布局与运行时缓冲
 
 `toolchain.runtime_size_fixtures`（fast）校验 15 个 case id、目录、严格侧车与计划附录。
-`toolchain.size_baseline`（aot/slow）在四 profile 上运行固定语料，生成 B1 的 asm/obj/elf/flat、
+`toolchain.size_baseline`（aot/slow）在四 profile 上运行固定语料，生成 asm/obj/elf/flat、
 重复 ELF、VM 期望、独立 ELF section/program header/BSS 和归档依赖闭包报告。
 `toolchain.runtime_layout`（aot/slow）通过测试专用 ld 包装器检查 4 KiB `PT_LOAD`、
 `--gc-sections`、`--icf=none`、RISC-V `--no-relax`、归档成员回收与入口/`tc_main`/向量表/
@@ -253,13 +257,13 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/performance_baseline.py \
   --tc-vm .tmp/build/src/driver/tc-vm --tc-aot .tmp/build/src/driver/tc-aot \
   --fixtures tests/fixtures/runtime_size \
-  --output .tmp/runtime-size-b1.json --work-dir .tmp \
-  --repeat 2 --kind B1 --llvm-nm llvm-nm
+  --output .tmp/runtime-size-final.json --work-dir .tmp \
+  --repeat 2 --kind final --llvm-nm llvm-nm
 ```
 
-基线报告 schema 为 1，M0 使用 `kind: B0`，M1 起使用 `kind: B1`；ELF 解析不依赖
-`tc-aot` 自报大小，归档闭包来自对象未定义符号的传递成员图，实际 link map 由
-`toolchain.runtime_layout` 独立检查。`--qemu` 仅用于单 profile 原生执行，省略时仍完成
+规模报告 schema 为 1，`--kind` 选择基线或最终报告；ELF 解析不依赖 `tc-aot` 自报大小，归档闭包
+来自对象未定义符号的传递成员图，实际 link map 由 `toolchain.runtime_layout` 独立检查。
+`--qemu` 仅用于单 profile 原生执行，省略时仍完成
 四 profile 编译与 VM 验证。arena 原型只要求几何增长满足 64 KiB/384 KiB；时间和 RSS
 不作为阈值。当前证据与限制见
 [M0 记录](../docs/gates/TC-M0基线记录-0.0.48.md)与

@@ -97,8 +97,9 @@ def copy_fixture_tree(root: Path, name: str) -> tuple[Path, Path]:
     repo = root / name
     fixtures = repo / "tests/fixtures/runtime_size"
     shutil.copytree(FIXTURES, fixtures)
-    (repo / "docs").mkdir(parents=True)
-    shutil.copy2(PLAN, repo / "docs" / PLAN.name)
+    plans = repo / "docs" / "plans"
+    plans.mkdir(parents=True)
+    shutil.copy2(PLAN, plans / PLAN.name)
     return repo, fixtures
 
 
@@ -321,7 +322,7 @@ leaf.o:
                        lambda: baseline.check_fixtures(fixtures))
 
         repo, fixtures = copy_fixture_tree(root, "missing-traceability")
-        plan_path = repo / "docs" / PLAN.name
+        plan_path = repo / "docs" / "plans" / PLAN.name
         plan_path.write_text(plan_path.read_text(encoding="utf-8").replace(
             "TC-SIZE-S11-0001", "TC-SIZE-S11-9999"), encoding="utf-8")
         checks += 1

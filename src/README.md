@@ -116,42 +116,29 @@ then verify that the mutant artifact changed. `TC_TEST_METRICS=1` enables option
 observational timing/subprocess counters for size/layout tools; time and RSS remain
 non-threshold measurements.
 
-The 0.0.48 runtime modularization design is frozen. M0 baseline collection,
-fixed-fixture validation and arena prototype measurements pass. M1 enables
-4 KiB ELF alignment, section GC and explicit link roots, with B1 captured.
-M2 runtime modules, type-specific helpers, named sections and function/descriptor
-GC also pass. M3 adds profile-specific `D+1` frames, 64/384 KiB dual arenas,
-16 KiB tokens, bounded replay and geometric decimal-buffer growth. The fixed runtime
-allocator now aligns headers and payloads to 16 bytes, with direct `runtime.allocator`
-unit coverage and four-profile maximum-token/mixed-read coverage in
-`conformance.s11_runtime_alloc`. M4 integration, S11 artifact/determinism gates,
-final size comparison and local M5 closeout are complete; 0.0.48 is released and G12 is PASS; see the
-[development test plan](../docs/plans/TC开发计划-0.0.48.md) and
+The 0.0.48 runtime modularization design is frozen and delivered: four-profile 4 KiB alignment,
+section GC, explicit roots, runtime modules, type-specific helpers, `D+1` frames, dual arenas,
+16 KiB tokens, real-allocator alignment and S11 artifact/determinism gates. G12 is PASS and 0.0.48
+is released; see the [development test plan](../docs/plans/TC开发计划-0.0.48.md) and
 [runtime modularization design](../docs/designs/TC运行时模块化设计-0.0.48.md).
-`tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and
-archive-closure inspection, while `tests/tools/arena_capacity_check.py` builds the
-host-only dual-allocator prototype under `.tmp/`.
+`tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and archive-closure
+inspection, while `tests/tools/arena_capacity_check.py` builds the host-only dual-allocator prototype
+under `.tmp/`.
 
 The 0.0.49 [backend efficiency design](../docs/designs/TC后端执行效率设计-0.0.49.md) and
-[development test plan](../docs/plans/TC开发计划-0.0.49.md) are frozen. M0a–M4 implementation is
-complete and G13 is PASS; v0.0.49 is released. M1 adds four-profile direct field access and inline 1–16 byte
-small-struct copies; M2 adds conservative frame analysis, inline `TcRtFrameTable` updates and
-call fast paths; M3 adds native AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D arithmetic/comparison
-while ARM32 F64 remains software-implemented; M4 adds `tc-aot --opt-report[=<path>]` with
-output-identity checks and atomic publication. Generated-code FP-state tests cover F32/F64
-normal values, NaN/Inf helper fallback, strict traps, return bits, caller state, observed helper
-hits and subprocess timeouts on all three backends. RISC-V32 keeps saved `mstatus` in a register
-separate from `fcsr` and restores `fcsr` before `mstatus`.
-Backend-efficiency stage reports validate the frozen calibration, record the current toolchain,
-and bind B0 to the exact calibration digest and provenance. Tool-version, measurement-script, or
-measurement-fixture drift triggers a same-environment B0 rebuild from the frozen source commit;
-mixed-toolchain comparisons fail closed. Review evidence uses the shared schema with RFC3339 timestamp, exact commit/SHA
-length, unique JSON keys, finite numbers, result-count invariants, JUnit summary/testcase/result-node,
-clean-worktree and output-identity validation; SKIP, disabled, empty, nested, count-only and
-hidden-failure reports fail closed. Product tools resolve from `TC_BUILD_DIR` with strict manifest,
-root-consistency and explicit-override checks; permission-negative
-tests drop root privileges to `nobody` and require traversable fixtures, and `lex_random` uses 8×25
-deterministic shards while preserving the original 200-trial sequence.
+[development test plan](../docs/plans/TC开发计划-0.0.49.md) are frozen and delivered: four-profile
+field/small-struct access, conservative frame analysis, call fast paths, native AArch64 F32/F64,
+ARM32 F32 and RISC-V32 F/D arithmetic/comparison, and `tc-aot --opt-report[=<path>]`. ARM32 F64
+remains software-implemented. Generated-code FP-state tests cover normal values, NaN/Inf fallback,
+strict traps, return bits, caller state, helper hits and timeouts. G13 is PASS and 0.0.49 is released.
+Backend-efficiency reports validate the frozen calibration, current toolchain and baseline binding;
+review evidence uses the shared schema with JSON/JUnit/worktree/output-identity integrity checks;
+product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop to `nobody`; LEX fuzz uses
+8×25 deterministic shards while preserving the original 200-trial sequence.
+
+The 0.0.50 [inline assembly and runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
+and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. G14 implementation is
+pending; the current source and test suite remain the delivered 0.0.49 baseline.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure

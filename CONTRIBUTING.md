@@ -1,15 +1,10 @@
 # 贡献指南
 
-感谢关注 TC-Compiler。当前已发布分支是 **`tc-0.0.49`**，M0a–M4 开发完成、G13 PASS：0.0.46 clean-sheet 基线已实现，
-0.0.47 工具链与工程模型已交付，G0–G11 全部通过。0.0.48 的
-[开发测试计划](docs/plans/TC开发计划-0.0.48.md)与
-[运行时模块化设计](docs/designs/TC运行时模块化设计-0.0.48.md)已冻结，固定 fixture 已登记；
-M0 基线、fixture 验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1 已通过，
-M2 的运行时模块与函数 section、M3 的 `D+1` 帧表、双 arena 与有界输入/十进制缓冲已通过，
-M4 与 M5 本地收尾已完成，0.0.48 已发布且 G12 PASS。0.0.49 的
-[后端执行效率设计](docs/designs/TC后端执行效率设计-0.0.49.md)与
-[开发测试计划](docs/plans/TC开发计划-0.0.49.md)已冻结，M0a–M4 开发完成、G13 PASS。
-后续版本顺序见
+感谢关注 TC-Compiler。当前已发布分支是 **`tc-0.0.49`**，G0–G13 全部通过：0.0.46 clean-sheet
+基线、0.0.47 工具链与工程模型、0.0.48 运行时模块化和 0.0.49 后端执行效率均已交付。0.0.50 的
+[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
+[内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
+[开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，G14 待实施。后续版本顺序见
 [TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
@@ -20,7 +15,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 当前可贡献内容
 
-- 0.0.50 内联汇编与隐藏 runtime intrinsics 的规范冻结、规划和实现。
+- 0.0.50 内联汇编与隐藏 runtime intrinsics 的 G14 实现、测试与证据。
 - 已发布 0.0.49 的回归、证据与文档一致性维护。
 - 发布流程与 Release 门禁维护。
 - 0.0.46 标准勘误、歧义澄清、诊断/平台档案修订。
@@ -36,7 +31,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 文档优先
 
-语言/语义/诊断变更必须先更新 [TC 语言及编译器标准 0.0.46](docs/standards/TC语言及编译器标准-0.0.46.md)；架构变更同步 [TC 原生编译器设计说明书 0.0.46](docs/designs/TC原生编译器设计说明书-0.0.46.md)。
+语言/语义/诊断变更必须先更新对应版本的标准；0.0.50 工作以 [TC 语言及编译器标准 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) 为准，已交付基线见 [0.0.46 标准](docs/standards/TC语言及编译器标准-0.0.46.md)。架构变更同步对应设计文档。
 0.0.47 已交付范围以两份 0.0.47 设计为准；0.0.48 的
 [开发测试计划](docs/plans/TC开发计划-0.0.48.md)与[运行时模块化设计](docs/designs/TC运行时模块化设计-0.0.48.md)
 已冻结，后续版本按 [TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)
@@ -44,7 +39,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 当前已发布分支：`tc-0.0.49`，M0a–M4 开发完成、G13 PASS；下一版本 0.0.50 尚未启动。
+- 当前已发布分支：`tc-0.0.49`，G13 PASS；0.0.50 规范、设计与测试计划已冻结，G14 待实施。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -104,8 +99,8 @@ python3 tests/closeout.py --build-dir .tmp/build
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 141 项（fast 68），收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 全部通过，0.0.49 M0a–M4 与 G13 PASS；CI 预设排除
-资源密集的 `conformance.s10_long_branch` 后运行 140 项。发布工作流变更必须保持自动/手动 tag 的
+当前注册 141 项（fast 68），收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 全部通过，0.0.49 已正式发布；
+CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 140 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要

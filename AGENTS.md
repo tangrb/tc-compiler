@@ -11,13 +11,12 @@
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 后续 0.0.48–0.0.56 开发顺序见 `docs/plans/TC开发目标规划-0.0.48-0.0.56.md`；
 RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
-0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
-验证与 arena 原型测量已通过。M1 已实现四 profile 4 KiB 对齐、`--gc-sections`、精确根集合
-并保存 B1；M2 已拆分运行时模块、类型专用 helper 与逐函数 section，M3 已落地 `D+1` 帧表、双 arena、16 KiB Token 与十进制几何增长；M4 与 M5 本地收尾已完成，0.0.48 已正式发布且 G12 PASS。正式发布流程见 `docs/process/TC发布流程.md`。
-0.0.49 后端执行效率设计与开发测试计划已冻结，覆盖字段访问、小结构体复制、栈帧/调用、
-AArch64 F32/F64、ARM32 F32 与 RISC-V32 F/D 快速路径；ARM32 F64 保持软件实现。M0a–M4
-开发已完成，G13 PASS；v0.0.49 已正式发布，发布流程见 `docs/process/TC发布流程.md`。
-0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结；G14 待实施。
+0.0.48 已交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与 S11
+产物/确定性门禁，G12 PASS 并已正式发布。0.0.49 已交付字段/小结构体复制、帧/调用与浮点
+快速路径，ARM32 F64 保持软件实现，G13 PASS 并已正式发布。正式发布流程见
+`docs/process/TC发布流程.md`。
+0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，规定 AOT-only
+raw asm、52 个源码 opcode、53 个内部 IR opcode、86 个诊断码与私有 intrinsics 边界；G14 待实施。
 
 ## StepCode 项目资源
 
@@ -94,11 +93,12 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
   §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
-- 0.0.48 文档状态：开发测试计划与运行时模块化设计已冻结；`tests/fixtures/runtime_size/`
-  已登记 15 个固定 fixture；M0 的 B0、fixture 验证与 arena 原型测量已通过，M1 的
-  4 KiB/GC/根集合与 B1 已通过；M2 的模块拆分、类型专用 helper、函数/描述符 section 与 `runtime.unit` 已通过。`D+1`、64/384 KiB 双 arena、有界 Token/replay 与十进制几何增长已通过 M3；M4 的 S11 产物/确定性、四 profile 最大 token/混合读取与 B1→最终门槛已通过。真实分配器统一 16 字节 header/payload 对齐，由 `runtime.allocator` 直接覆盖；`tests/closeout.py --base` 提供分支提交差异空白门禁。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 `docs/process/TC发布流程.md`。
-- 0.0.49 文档状态：后端执行效率设计与开发测试计划已冻结；`tests/fixtures/backend_efficiency/`
-  已冻结 manifest、35 个子用例与四 profile calibration。M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成，Bf 与 G13 PASS；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140、closeout 51/51 通过，v0.0.49 已正式发布。三后端 FP 状态测试覆盖 F32/F64 正常/NaN/Inf、strict trap、返回值、调用者状态、helper 实际命中与超时；27 个关键源码/证据变异与 44 个布局变异全部杀死。
+- 0.0.48 已交付运行时模块化、4 KiB/GC/根集合、`D+1` 帧表、双 arena、真实分配器对齐与 S11
+  产物/确定性门禁；`tests/closeout.py --base` 提供分支提交差异空白门禁。
+- 0.0.49 已交付字段/复制、帧/调用、三后端浮点快速路径与 `--opt-report`；完整 CTest 141/141、
+  对抗 15/15、ASan/UBSan 140/140、closeout 51/51 通过。三后端 FP 状态测试覆盖正常/NaN/Inf、
+  strict trap、返回值、调用者状态、helper 命中与超时；27 个关键源码/证据变异与 44 个布局变异
+  全部杀死。
 - 0.0.49 工程约定：性能阶段报告强制校验冻结 calibration、当前工具链与 B0 绑定；审查证据由统一 schema 采集，校验 RFC3339 时间、
   commit/SHA 精确长度与 JUnit 汇总/testcase/结果节点一致性，拒绝 SKIP、disabled、空/嵌套/仅计数
   和隐藏失败报告；测试工具从 `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`，
@@ -262,12 +262,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.49 fixture / 追溯 | `tests/fixtures/backend_efficiency/`；manifest 字段见开发测试计划 §3.3 |
 | 0.0.50 内联汇编 / intrinsics 详细设计 | `docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md` |
 | 0.0.50 开发测试计划 / G14 门禁 | `docs/plans/TC开发计划-0.0.50.md` |
-| 0.0.48 M0 基线 / fixture / arena 原型 | `docs/gates/TC-M0基线记录-0.0.48.md`；入口 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.arena_prototype` |
-| 0.0.48 M1 链接布局 / B1 / 对抗 | `docs/gates/TC-M1链接布局记录-0.0.48.md`；入口 `toolchain.runtime_layout`/`adversarial.runtime_layout` |
-| 0.0.48 M2 运行时模块 / section / helper | `docs/gates/TC-M2运行时模块记录-0.0.48.md`；入口 `runtime.unit`/`toolchain.runtime_layout` |
-| 0.0.48 M3 BSS / arena / 输入缓冲 | `docs/gates/TC-M3运行时缓冲记录-0.0.48.md`；入口 `runtime.unit`/`toolchain.runtime_layout`/`adversarial.runtime_layout` |
-| 0.0.48 M4 集成 / S11 / 分配器对齐 | `docs/gates/TC-M4集成对抗记录-0.0.48.md`；入口 `conformance.s11_artifact`/`conformance.s11_runtime_alloc`/`determinism.s11`/`runtime.allocator` |
-| 0.0.48 G12 / 审查证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
+| 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/TC-M4集成对抗记录-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
 | 正式发布 / master 快进 / tag / Release | `docs/process/TC发布流程.md` |
 | 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |

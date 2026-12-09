@@ -15,19 +15,17 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 当前阶段 | [0.0.49 已正式发布](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49)，G13 PASS；0.0.50 标准与设计已冻结，G14 待实施 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
-工具链。后续 0.0.48–0.0.56 的目标、里程碑与验收门槛见
-[TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)；0.0.48 的执行
-拆分为 [开发测试计划](docs/plans/TC开发计划-0.0.48.md) 与
-[运行时模块化设计](docs/designs/TC运行时模块化设计-0.0.48.md)。两份文档已冻结，固定 fixture
-已登记；M0 基线、fixture 验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1
-已通过；M2 的运行时模块、逐函数 section 与类型专用 helper、M3 的 `D+1` 帧表、双 arena 与输入/十进制缓冲、M4 四 profile 集成对抗与 M5 本地收尾均已完成。0.0.48 已交付四 profile 4 KiB 对齐、运行时依赖闭包、S11 产物/确定性门禁与 B1→最终体积比较，并已通过 [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 关闭 G12。正式发布流程见 [TC 发布流程](docs/process/TC发布流程.md)。
+工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
+S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用和浮点快速路径，ARM32 F64 保持
+软件实现。两版均已正式发布并分别关闭 G12、G13。后续版本顺序见
+[TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)。
 
-0.0.49 的[后端执行效率设计](docs/designs/TC后端执行效率设计-0.0.49.md)与
-[开发测试计划](docs/plans/TC开发计划-0.0.49.md)已冻结，范围覆盖字段访问、小结构体复制、栈帧/调用、
-AArch64 F32/F64、ARM32 F32 与 RISC-V32 F/D 快速路径；ARM32 F64 保持软件实现。M0a/M0b 前置基线、M1 字段/复制、M2 帧/调用、M3 浮点快速路径与 M4 报告/集成已完成，G13 已通过，[v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) 已正式发布。
-当前工程约定还包括性能基线的工具链与 calibration 绑定、审查证据
-JSON/JUnit/worktree/输出身份完整性校验、构建树产品工具发现、root 权限负向测试，以及保持总覆盖
-不变的 LEX fuzz 确定性分片。
+0.0.50 的[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
+[内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
+[开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，规定 AOT-only raw asm、52 个源码 opcode、
+53 个内部 IR opcode、86 个诊断码与私有 intrinsics 边界；G14 待实施。当前工程约定还包括性能
+基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
+产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
 
 ## 快速开始
 
@@ -226,8 +224,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 140 项。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
-- **G0–G12 PASS**；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布，新增四 profile 4 KiB/GC/根集合、模块闭包、函数/描述符回收、`D+1`、双 arena、真实分配器对齐与 S11 运行时门禁。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 的 Gate、双平台构建与 Publish 全部成功。
-- **G13 PASS**：0.0.49 后端执行效率 M0a/M0b、M1 字段/复制、M2 帧/调用、M3 浮点与 M4 `--opt-report`/集成完成；完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
+- **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
+- **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
@@ -259,7 +257,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 ## 契约与限制
 
 - **32/64 位均为目标**；`usize`/`isize` 为平台字长类型，`ptr<T>`/`fnptr` 宽度为 `usize`。
-- **80 码闭集**：65 个 `TC_CE_*` + 15 个 `TC_RE_*`；不得增删。
+- **诊断码闭集**：当前已交付 0.0.49 基线为 80 个（65 个 `TC_CE_*` + 15 个 `TC_RE_*`）；0.0.50 冻结为 86 个（71 个 `TC_CE_*` + 15 个 `TC_RE_*`），G14 实现前不得混用。
 - 当前保持零 pass；可选 SSA/regalloc/内联优化未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口为 `tc`/`tc-vm`/`tc-aot`。
 - 实现级错误统一映射：`OK`→0、`USAGE`→2、`IO/UNAVAILABLE/OOM`→70、`INTERNAL`→71。
@@ -279,7 +277,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 | 文档 | 内容 |
 | ---- | ---- |
-| [TC 语言及编译器标准 0.0.46](docs/standards/TC语言及编译器标准-0.0.46.md) | 语言语义、诊断、编译器实现要求与平台档案的唯一权威 |
+| [TC 语言及编译器标准 0.0.46](docs/standards/TC语言及编译器标准-0.0.46.md) | 已交付 0.0.49 基线的语言语义、诊断、编译器实现要求与平台档案 |
+| [TC 语言及编译器标准 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 语言增量与 G14 实现的规范权威 |
 | [TC 原生编译器设计说明书 0.0.46](docs/designs/TC原生编译器设计说明书-0.0.46.md) | 扁平 TAC IR、运行时、平台档案、后端与分期路线 |
 | [TC 开发测试计划 0.0.46](docs/plans/TC开发测试计划-0.0.46.md) | 阶段、门禁、覆盖与可追溯性 |
 | [TC 开发调试工具链 0.0.47](docs/designs/TC开发调试工具链-0.0.47.md) | 工具链范围、接口契约与当前能力 |
@@ -289,19 +288,11 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | [TC 运行时模块化设计 0.0.48](docs/designs/TC运行时模块化设计-0.0.48.md) | 0.0.48 模块、私有 API、构建/链接与 arena 详细设计 |
 | [TC 后端执行效率设计 0.0.49](docs/designs/TC后端执行效率设计-0.0.49.md) | 字段/复制、帧/调用、浮点、报告与后端能力契约 |
 | [TC 开发计划 0.0.49](docs/plans/TC开发计划-0.0.49.md) | M0a–M4、性能口径、测试体系与 G13 门禁 |
-| [TC 语言及编译器标准 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 语言增量：内联汇编、52 源码 opcode、86 诊断与私有 intrinsics |
 | [TC 内联汇编与运行时 Intrinsics 设计 0.0.50](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | raw asm、IR、后端、行表与私有 intrinsics 详细设计 |
 | [TC 开发计划 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4、四 profile 能力、测试体系与 G14 门禁 |
-| [M0 基线记录](docs/gates/TC-M0基线记录-0.0.48.md) | 四 profile B0、固定 fixture 与双 arena 原型证据 |
-| [M1 链接布局记录](docs/gates/TC-M1链接布局记录-0.0.48.md) | 四 profile B1、4 KiB/GC/根集合与 M1 对抗证据 |
-| [M2 运行时模块记录](docs/gates/TC-M2运行时模块记录-0.0.48.md) | 模块拆分、类型专用 helper、命名 section、函数/描述符 GC 与 M2 对抗证据 |
-| [M3 BSS 与输入缓冲记录](docs/gates/TC-M3运行时缓冲记录-0.0.48.md) | `D+1` 帧表、双 arena、16 KiB Token、状态码与 M3 对抗证据 |
-| [M0a 前置证据记录](docs/gates/TC-M0a前置证据记录-0.0.49.md) | fixture/追溯、报告契约、FP 探针与性能校准证据 |
-| [M0b 实施基线记录](docs/gates/TC-M0b实施基线记录-0.0.49.md) | 宿主能力/事实/帧分析、fixture 验证与四 profile B0 |
-| [M1 字段复制记录](docs/gates/TC-M1字段复制记录-0.0.49.md) | 四 profile 字段/复制快速路径、B1 与对抗证据 |
-| [M2 帧调用记录](docs/gates/TC-M2帧调用记录-0.0.49.md) | 内联帧表、调用快速路径、B2 与对抗证据 |
-| [M3 浮点记录](docs/gates/TC-M3浮点记录-0.0.49.md) | 三后端浮点快速路径、FP 状态、B3 与对抗证据 |
-| [G13 门禁报告](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
+| [G12 门禁报告](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论与当前限制 |
+| [G13 门禁报告](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 门禁结论与当前限制 |
+| [门禁状态](docs/gates/README.md) | G0–G13 当前结论、G14 待实施状态与证据入口 |
 | [对抗性测试与审查方案](docs/process/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、发布门禁与审查清单 |
 | [测试指南](tests/README.md) | CTest 入口、标签、证据、确定性与性能基线 |
 | [文档地图](docs/README.md) | 文档入口与阅读顺序 |
