@@ -4,8 +4,8 @@
 index for frozen language contracts and current private implementation conventions.
 Language legality, diagnostics
 and observable behavior remain governed only by
-[the 0.0.46 standard](../docs/TC语言及编译器标准-0.0.46.md); architecture is
-governed by [the design](../docs/TC原生编译器设计说明书-0.0.46.md).
+[the 0.0.46 standard](../docs/standards/TC语言及编译器标准-0.0.46.md); architecture is
+governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46.md).
 
 Shared infrastructure lives outside the four language layers so no phase owns it:
 `base/` (assert/version), `contract/` (freeze check and zero-pass policy) and
@@ -113,7 +113,7 @@ contract check.
   floating-point comparisons use `TcWide`. `_Noreturn` and `_Alignas` replace
   the corresponding compiler attributes.
 - TC source syntax, semantics and diagnostics are defined by
-  `docs/TC语言及编译器标准-0.0.46.md`; the language and contract versions remain
+  `docs/standards/TC语言及编译器标准-0.0.46.md`; the language and contract versions remain
   0.0.46/1.
 
 ### Development feedback and measurement
@@ -389,7 +389,7 @@ contract check.
 - Every Release step that calls `toolchain.install()` must bind
   `TC_BUILD_DIR` and `TC_TOOLCHAIN_JSON` to the configured build tree. The
   signed-evidence signer ref must match the release branch. The authoritative
-  procedure is `docs/TC发布流程.md`.
+  procedure is `docs/process/TC发布流程.md`.
 - VM observation output is deterministic and stays on stderr or an explicit
   path, never program stdout. Shared-stderr order is diagnostics, IR dump,
   line map, trace/footer, trap, then stats. VM region peaks measure logical
@@ -963,7 +963,7 @@ implementation error; allocation failure follows the common OOM path.
   `TC_RE_ADDR_UNAVAILABLE`.  The allocator seam stays private.  The 0.0.51 plan is
   manual typed `alloc`/`free`; it does not introduce GC, reference counting,
   finalizers or automatic reclamation.  See the
-  [0.0.48–0.0.56 development goal plan](../docs/TC开发目标规划-0.0.48-0.0.56.md).
+  [0.0.48–0.0.56 development goal plan](../docs/plans/TC开发目标规划-0.0.48-0.0.56.md).
 - Strict `and`/`or` evaluation is auditable only through emitted assembly: the
   VM evaluates both operand loads unconditionally, and TC operands are pure
   (§1 forbids nested expressions), so differential execution cannot observe a

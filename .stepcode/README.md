@@ -1,8 +1,9 @@
 # StepCode 项目资源
 
 本目录存放 TC-Compiler 的 StepCode 项目技能与提示词。项目规则以根目录
-[AGENTS.md](../AGENTS.md) 为准；语言语义、诊断与平台档案以
-[TC 语言及编译器标准 0.0.46](../docs/TC语言及编译器标准-0.0.46.md) 为唯一权威。
+[AGENTS.md](../AGENTS.md) 为准；0.0.50 实现的语言语义、诊断与平台档案以
+[TC 语言及编译器标准 0.0.50](../docs/standards/TC语言及编译器标准-0.0.50.md) 为唯一权威，
+已交付 0.0.49 基线见 [TC 语言及编译器标准 0.0.46](../docs/standards/TC语言及编译器标准-0.0.46.md)。
 
 ## 技能
 
@@ -37,14 +38,18 @@
 ## 权威文档
 
 - 项目工作规则与收尾清单：[AGENTS.md](../AGENTS.md)
-- 语言语义、诊断与平台档案：[TC 语言及编译器标准 0.0.46](../docs/TC语言及编译器标准-0.0.46.md)
-- 目标架构与模块边界：[TC 原生编译器设计说明书 0.0.46](../docs/TC原生编译器设计说明书-0.0.46.md)
+- 0.0.50 语言语义、诊断与平台档案：[TC 语言及编译器标准 0.0.50](../docs/standards/TC语言及编译器标准-0.0.50.md)
+- 已交付 0.0.49 语言基线：[TC 语言及编译器标准 0.0.46](../docs/standards/TC语言及编译器标准-0.0.46.md)
+- 目标架构与模块边界：[TC 原生编译器设计说明书 0.0.46](../docs/designs/TC原生编译器设计说明书-0.0.46.md)
 - 当前实现约定：[src/CONTRACTS.md](../src/CONTRACTS.md)
-- 工具链与工程模型：[TC 开发调试工具链 0.0.47](../docs/TC开发调试工具链-0.0.47.md)、
-  [TC 工程模型 0.0.47](../docs/TC工程模型-0.0.47.md)
+- 工具链与工程模型：[TC 开发调试工具链 0.0.47](../docs/designs/TC开发调试工具链-0.0.47.md)、
+  [TC 工程模型 0.0.47](../docs/designs/TC工程模型-0.0.47.md)
 - 0.0.48 开发测试计划与运行时模块化设计：
-  [TC 开发计划 0.0.48](../docs/TC开发计划-0.0.48.md)、
-  [TC 运行时模块化设计 0.0.48](../docs/TC运行时模块化设计-0.0.48.md)
+  [TC 开发计划 0.0.48](../docs/plans/TC开发计划-0.0.48.md)、
+  [TC 运行时模块化设计 0.0.48](../docs/designs/TC运行时模块化设计-0.0.48.md)
+- 0.0.50 内联汇编与运行时 intrinsics：
+  [详细设计](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)、
+  [开发测试计划](../docs/plans/TC开发计划-0.0.50.md)
 - 测试入口与门禁：[tests/README.md](../tests/README.md)、
   [docs/gates/README.md](../docs/gates/README.md)
-- 正式发布流程：[TC 发布流程](../docs/TC发布流程.md)
+- 正式发布流程：[TC 发布流程](../docs/process/TC发布流程.md)

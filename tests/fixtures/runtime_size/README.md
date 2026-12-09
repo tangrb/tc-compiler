@@ -52,8 +52,8 @@ neither is the final M5 size or dependency gate.
 
 ## References
 
-- [0.0.48 development test plan](../../../docs/TC开发计划-0.0.48.md)
-- [Runtime modularization design](../../../docs/TC运行时模块化设计-0.0.48.md)
+- [0.0.48 development test plan](../../../docs/plans/TC开发计划-0.0.48.md)
+- [Runtime modularization design](../../../docs/designs/TC运行时模块化设计-0.0.48.md)
 - [M0 baseline record](../../../docs/gates/TC-M0基线记录-0.0.48.md)
 - [M1 link-layout record](../../../docs/gates/TC-M1链接布局记录-0.0.48.md)
 - [Testing guide](../../README.md)

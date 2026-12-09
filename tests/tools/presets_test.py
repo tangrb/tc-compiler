@@ -278,6 +278,11 @@ def main() -> int:
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     check(no_build_docs.returncode == 0,
           "docs.cleanup fallback counts pass without a build directory")
+    docs_selftest = subprocess.run(
+        [sys.executable, str(ROOT / "tests/tools/docs_cleanup_check.py"), "--selftest"],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(docs_selftest.returncode == 0,
+          "docs.cleanup external-evidence independence selftest passes")
     privilege_check = subprocess.run(
         [sys.executable, str(ROOT / "tests/harness/privilege.py")],
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)

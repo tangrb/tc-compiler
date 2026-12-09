@@ -79,6 +79,6 @@ live in [docs/gates/README.md](../../docs/gates/README.md).
 
 ## References
 
-- [0.0.46 test plan](../../docs/TC开发测试计划-0.0.46.md)
-- [0.0.46 language standard](../../docs/TC语言及编译器标准-0.0.46.md)
+- [0.0.46 test plan](../../docs/plans/TC开发测试计划-0.0.46.md)
+- [0.0.46 language standard](../../docs/standards/TC语言及编译器标准-0.0.46.md)
 - [Testing guide](../README.md)

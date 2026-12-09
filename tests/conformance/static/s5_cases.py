@@ -7,9 +7,9 @@ codes, CT ordering/attribution/caching-visible diagnostics, the SEM
 W=32/W=64 differences that reach CT results or CT/SEM width checks.  A second
 table holds the positive allowlist acceptance sources under `accept_s5/`.
 
-Expectations are derived from docs/TC语言及编译器标准-0.0.46.md,
-docs/TC原生编译器设计说明书-0.0.46.md and
-docs/TC开发测试计划-0.0.46.md, never from compiler output.  `@HERE@` marks
+Expectations are derived from docs/standards/TC语言及编译器标准-0.0.46.md,
+docs/designs/TC原生编译器设计说明书-0.0.46.md and
+docs/plans/TC开发测试计划-0.0.46.md, never from compiler output.  `@HERE@` marks
 the primary diagnostic position and `@REL@` a related position; the generator
 removes the markers and computes 1-based line and Unicode-scalar columns.
 

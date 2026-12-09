@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "tests/tools"))
 BASELINE_PATH = ROOT / "tests/tools/runtime_size_baseline.py"
 ARENA_PATH = ROOT / "tests/tools/arena_capacity_check.py"
 FIXTURES = ROOT / "tests/fixtures/runtime_size"
-PLAN = ROOT / "docs/TC开发计划-0.0.48.md"
+PLAN = ROOT / "docs/plans/TC开发计划-0.0.48.md"
 
 
 def load_module(name: str, path: Path):

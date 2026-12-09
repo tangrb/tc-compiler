@@ -1,6 +1,6 @@
 # Security Policy
 
-The repository contains the TC language compiler, reference VM, AOT toolchain, project model, debugger toolchain, and test infrastructure. The language, diagnostic, and ABI contracts are defined by `docs/TC语言及编译器标准-0.0.46.md`. Security issues include specification/design ambiguities, compiler/runtime/debugger implementation vulnerabilities, path and file-handling issues, and repository/toolchain configuration problems.
+The repository contains the TC language compiler, reference VM, AOT toolchain, project model, debugger toolchain, and test infrastructure. The language, diagnostic, and ABI contracts are defined by `docs/standards/TC语言及编译器标准-0.0.46.md`. Security issues include specification/design ambiguities, compiler/runtime/debugger implementation vulnerabilities, path and file-handling issues, and repository/toolchain configuration problems.
 
 ## Reporting
 

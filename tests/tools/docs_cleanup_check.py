@@ -16,6 +16,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -61,6 +62,23 @@ FORBIDDEN = [
     (r"审计发现", "audit-finding log"),
     (r"修复后", "fix-history narrative"),
     (r"过程性文档", "process-document wording"),
+]
+
+# Normative documents and gate records must be verifiable from the repository.
+# Release/CI/Issue URLs remain allowed in README/CHANGELOG and in the release
+# process, where they are publication provenance rather than semantic evidence.
+EVIDENCE_DOC_DIRS = [
+    REPO / "docs" / "standards",
+    REPO / "docs" / "designs",
+    REPO / "docs" / "plans",
+    REPO / "docs" / "gates",
+]
+EXTERNAL_EVIDENCE_PATTERNS = [
+    (r"https://github\.com/tangrb/tc-compiler/(?:releases|actions|commit|issues)/",
+     "external repository evidence link"),
+    (r"\bRelease run\b", "external CI evidence wording"),
+    (r"最终候选提交均为|tag、master 与最终候选提交", "external release commit pin"),
+    (r"签名证据 CI|发布流水线校验", "external CI evidence wording"),
 ]
 
 MAX_GATE_LINES = 120
@@ -251,9 +269,56 @@ def check_stepcode_resources(failures: list[str], repo: Path = REPO) -> None:
                 failures.append(f"{relative}: broken link: {target}")
 
 
+def check_external_evidence(failures: list[str], repo: Path = REPO,
+                           directories: list[Path] | None = None) -> None:
+    dirs = EVIDENCE_DOC_DIRS if directories is None else directories
+    for directory in dirs:
+        if not directory.is_dir():
+            failures.append(f"missing evidence document directory: {directory.relative_to(repo)}")
+            continue
+        for path in sorted(directory.rglob("*.md")):
+            relative = path.relative_to(repo).as_posix()
+            text = path.read_text(encoding="utf-8")
+            for pattern, label in EXTERNAL_EVIDENCE_PATTERNS:
+                for match in re.finditer(pattern, text):
+                    line = text.count("\n", 0, match.start()) + 1
+                    failures.append(f"{relative}:{line}: {label}: {match.group(0)!r}")
+
+
+def selftest() -> int:
+    with tempfile.TemporaryDirectory() as temporary:
+        repo = Path(temporary).resolve()
+        directories = [repo / "docs" / name for name in ("standards", "designs", "plans", "gates")]
+        for directory in directories:
+            directory.mkdir(parents=True)
+        (repo / "docs" / "process").mkdir()
+        (directories[0] / "standard.md").write_text(
+            "IEEE 754: https://www.ieee.org/\n", encoding="utf-8")
+        (repo / "docs" / "process" / "release.md").write_text(
+            "https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49\n",
+            encoding="utf-8")
+        failures: list[str] = []
+        check_external_evidence(failures, repo, directories)
+        if failures:
+            print("FAIL: documentation independence selftest false positive", file=sys.stderr)
+            return 1
+        (directories[0] / "standard.md").write_text(
+            "https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49\n",
+            encoding="utf-8")
+        check_external_evidence(failures, repo, directories)
+        if not any("external repository evidence link" in item for item in failures):
+            print("FAIL: documentation independence selftest missed external evidence",
+                  file=sys.stderr)
+            return 1
+    print("documentation independence selftest: OK")
+    return 0
+
+
 def main() -> int:
+    if len(sys.argv) == 2 and sys.argv[1] == "--selftest":
+        return selftest()
     if len(sys.argv) > 2:
-        print(f"usage: {sys.argv[0]} [BUILD_DIR]", file=sys.stderr)
+        print(f"usage: {sys.argv[0]} [BUILD_DIR | --selftest]", file=sys.stderr)
         return 2
     build_dir = Path(sys.argv[1]).resolve() if len(sys.argv) == 2 else \
         REPO / ".tmp" / "build"
@@ -275,6 +340,7 @@ def main() -> int:
                 failures.append(f"{rel}:{line}: {label}: {match.group(0)!r}")
         check_current_counts(text, rel, ctest_count, fast_ctests, failures)
     check_stepcode_resources(failures)
+    check_external_evidence(failures)
     for gate in sorted((REPO / "docs" / "gates").glob("TC-G*门禁报告-*.md")):
         lines = len(gate.read_text(encoding="utf-8").splitlines())
         if lines > MAX_GATE_LINES:
@@ -282,17 +348,6 @@ def main() -> int:
                 f"{gate.relative_to(REPO)}: {lines} lines exceeds "
                 f"{MAX_GATE_LINES}; keep gate records current and concise"
             )
-    try:
-        site_sources = subprocess.run(
-            [sys.executable, str(REPO / "tests/tools/backend_efficiency_docs_site.py"),
-             "--check"], cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            check=False, timeout=30)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        failures.append(f"documentation site source check unavailable: {error}")
-    else:
-        if site_sources.returncode != 0:
-            failures.append("documentation site source check failed: " +
-                            site_sources.stderr.decode("utf-8", "replace").strip())
     for changelog in ("CHANGELOG.md", "CHANGELOG.en.md"):
         path = REPO / changelog
         if not path.is_file():

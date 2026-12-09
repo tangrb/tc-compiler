@@ -451,7 +451,7 @@ def collect(args: argparse.Namespace, cases: list[dict]) -> dict:
 def check_fixtures(fixtures: Path) -> int:
     cases = load_cases(fixtures)
     repo = fixtures.resolve().parents[2]
-    plan = (repo / "docs" / "TC开发计划-0.0.48.md").read_text(encoding="utf-8")
+    plan = (repo / "docs" / "plans" / "TC开发计划-0.0.48.md").read_text(encoding="utf-8")
     actual = {path.name for path in fixtures.iterdir()
               if path.is_dir() and not path.name.startswith(".")}
     expected = {case["directory"] for case in cases}

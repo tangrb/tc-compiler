@@ -44,9 +44,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 DEFAULT_CODES = HERE / "codes.json"
 DEFAULT_OUT = HERE
-DEFAULT_STANDARD = REPO_ROOT / "docs" / "TC语言及编译器标准-0.0.46.md"
-DEFAULT_DESIGN = REPO_ROOT / "docs" / "TC原生编译器设计说明书-0.0.46.md"
-DEFAULT_TEST_PLAN = REPO_ROOT / "docs" / "TC开发测试计划-0.0.46.md"
+DEFAULT_STANDARD = REPO_ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.46.md"
+DEFAULT_DESIGN = REPO_ROOT / "docs" / "designs" / "TC原生编译器设计说明书-0.0.46.md"
+DEFAULT_TEST_PLAN = REPO_ROOT / "docs" / "plans" / "TC开发测试计划-0.0.46.md"
 
 JSON_NAME = "coverage.generated.json"
 MARKDOWN_NAME = "coverage-report.md"

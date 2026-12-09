@@ -13,25 +13,25 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.49` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths |
 | Gates | G0–G13 PASS |
-| Current stage | [0.0.49 released](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49), G13 PASS; 0.0.50 has not started |
+| Current stage | [0.0.49 released](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49), G13 PASS; 0.0.50 standard and design are frozen, G14 pending implementation |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Goals, milestones and
 acceptance gates for 0.0.48–0.0.56 are defined in the
-[TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). The
-0.0.48 work is split into a [development test plan](docs/TC开发计划-0.0.48.md) and a
-[runtime modularization design](docs/TC运行时模块化设计-0.0.48.md). Both documents are
+[TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md). The
+0.0.48 work is split into a [development test plan](docs/plans/TC开发计划-0.0.48.md) and a
+[runtime modularization design](docs/designs/TC运行时模块化设计-0.0.48.md). Both documents are
 frozen and the fixed fixtures are registered. M0 baseline, fixture validation and arena
 prototype measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass.
-M2 runtime modules, per-function sections and type-specific helpers, M3 `D+1` frames, dual arenas and bounded input/decimal buffers, M4 four-profile integration/adversarial validation and local M5 closeout are complete. Version 0.0.48 delivers four-profile 4 KiB alignment, runtime dependency closure, S11 artifact/determinism gates and B1-to-final size comparison. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) closed G12. The formal procedure is documented in the [TC release process](docs/TC发布流程.md).
+M2 runtime modules, per-function sections and type-specific helpers, M3 `D+1` frames, dual arenas and bounded input/decimal buffers, M4 four-profile integration/adversarial validation and local M5 closeout are complete. Version 0.0.48 delivers four-profile 4 KiB alignment, runtime dependency closure, S11 artifact/determinism gates and B1-to-final size comparison. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) closed G12. The formal procedure is documented in the [TC release process](docs/process/TC发布流程.md).
 
-The 0.0.49 [backend efficiency design](docs/TC后端执行效率设计-0.0.49.md) and
-[development test plan](docs/TC开发计划-0.0.49.md) are frozen. Scope covers field access,
+The 0.0.49 [backend efficiency design](docs/designs/TC后端执行效率设计-0.0.49.md) and
+[development test plan](docs/plans/TC开发计划-0.0.49.md) are frozen. Scope covers field access,
 small-struct copies, frames/calls, AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D fast paths;
 ARM32 F64 remains software-implemented. M0a/M0b, M1 field/copy, M2 frame/call, M3 floating-point
 and M4 report/integration work is complete; G13 is PASS and [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is released.
 Current engineering conventions also include toolchain/calibration binding for performance baselines,
-source-hash checks for the online documentation, review-evidence JSON/JUnit/worktree/output-identity
+review-evidence JSON/JUnit/worktree/output-identity
 integrity validation, build-tree product-tool discovery, root-aware permission tests, and deterministic
 LEX-fuzz sharding with unchanged total coverage.
 
@@ -239,8 +239,7 @@ publication.
   Validation enforces RFC3339 timestamps, exact commit/SHA lengths, unique JSON keys, finite numbers,
   result-count invariants, JUnit summary/testcase/result-node consistency, a clean worktree and output
   identity, rejecting SKIP, disabled, empty, nested, count-only and hidden-failure reports.
-- The 0.0.49 online documentation is generated from frozen Markdown with source-hash checks;
-  product tools resolve from `TC_BUILD_DIR` with strict manifest, build/manifest root-consistency
+- product tools resolve from `TC_BUILD_DIR` with strict manifest, build/manifest root-consistency
   and explicit-override checks, permission-negative tests drop to `nobody`, and LEX fuzz uses
   8×25 deterministic shards with global trial reporting.
 - Automatic and manual tag releases share commit/tag and signed-evidence gates, SHA-pinned actions,
@@ -284,7 +283,7 @@ publication.
 | 0.0.56 | regalloc, SSA and inlining pipeline |
 
 Dependencies, milestones, risks and exit conditions are defined in the
-[TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md).
+[TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md).
 
 ## Contracts and limits
 
@@ -314,16 +313,18 @@ from `PATH`.
 
 | Document | Purpose |
 | -------- | ------- |
-| [TC Language and Compiler Specification 0.0.46](docs/TC语言及编译器标准-0.0.46.md) | Sole authority for language semantics, diagnostics, compiler requirements and platform profiles |
-| [TC Native Compiler Design 0.0.46](docs/TC原生编译器设计说明书-0.0.46.md) | Flat TAC IR, runtime, platform profiles, backend and phasing |
-| [TC Development Test Plan 0.0.46](docs/TC开发测试计划-0.0.46.md) | Stages, gates, coverage and traceability |
-| [TC Development and Debugging Toolchain 0.0.47](docs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
-| [TC Project Model 0.0.47](docs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, init/test, root anchor and path rules |
-| [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
-| [TC Development Test Plan 0.0.48](docs/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
-| [TC Runtime Modularization Design 0.0.48](docs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
-| [TC Backend Efficiency Design 0.0.49](docs/TC后端执行效率设计-0.0.49.md) | Field/copy, frame/call, floating-point, report and backend-capability contracts |
-| [TC Development Test Plan 0.0.49](docs/TC开发计划-0.0.49.md) | M0a–M4, performance criteria, test system and G13 gate |
+| [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) | Authority for 0.0.50 implementation; the delivered 0.0.49 baseline remains 0.0.46 |
+| [TC Native Compiler Design 0.0.46](docs/designs/TC原生编译器设计说明书-0.0.46.md) | Flat TAC IR, runtime, platform profiles, backend and phasing |
+| [TC Development Test Plan 0.0.46](docs/plans/TC开发测试计划-0.0.46.md) | Stages, gates, coverage and traceability |
+| [TC Development and Debugging Toolchain 0.0.47](docs/designs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
+| [TC Project Model 0.0.47](docs/designs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, init/test, root anchor and path rules |
+| [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
+| [TC Development Test Plan 0.0.48](docs/plans/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
+| [TC Runtime Modularization Design 0.0.48](docs/designs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
+| [TC Backend Efficiency Design 0.0.49](docs/designs/TC后端执行效率设计-0.0.49.md) | Field/copy, frame/call, floating-point, report and backend-capability contracts |
+| [TC Development Test Plan 0.0.49](docs/plans/TC开发计划-0.0.49.md) | M0a–M4, performance criteria, test system and G13 gate |
+| [TC Inline Assembly and Runtime Intrinsics Design 0.0.50](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | Raw asm, IR, backends, line maps and private intrinsics |
+| [TC Development Test Plan 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
 | [M0 baseline record](docs/gates/TC-M0基线记录-0.0.48.md) | Four-profile B0, fixed fixtures and dual-arena prototype evidence |
 | [M1 link-layout record](docs/gates/TC-M1链接布局记录-0.0.48.md) | Four-profile B1, 4 KiB/GC/root evidence and M1 adversarial coverage |
 | [M2 runtime-module record](docs/gates/TC-M2运行时模块记录-0.0.48.md) | Runtime modules, type-specific helpers, named sections, function/descriptor GC and M2 adversarial evidence |
@@ -334,14 +335,14 @@ from `PATH`.
 | [M2 frame/call record](docs/gates/TC-M2帧调用记录-0.0.49.md) | Inline frame table, call fast paths, B2 and adversarial evidence |
 | [M3 floating-point record](docs/gates/TC-M3浮点记录-0.0.49.md) | Three-backend FP fast paths, FP state, B3 and adversarial evidence |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
-| [Adversarial testing and review plan](docs/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
+| [Adversarial testing and review plan](docs/process/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |
 
 ## Repository layout
 
 ```text
-docs/                 standard, design, test plan, development plan, gate status
+docs/                 standards/, designs/, plans/, process/, gates/
 src/
   base/               assertions, version, canonical/display path context
   contract/           contract checks and zero-pass policy

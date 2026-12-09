@@ -6,7 +6,7 @@
 > stage tables; missing coverage remains explicit (test plan §3.6/§7.5).
 
 - Language version: `0.0.46`
-- Spec: docs/TC语言及编译器标准-0.0.46.md §12.3; §12.5.1; docs/TC开发测试计划-0.0.46.md 附录 A
+- Spec: docs/standards/TC语言及编译器标准-0.0.46.md §12.3; §12.5.1; docs/plans/TC开发测试计划-0.0.46.md 附录 A
 - Rows: **636** total, **0** uncovered, **636** covered, **0** N/A
 
 ## Summary by category

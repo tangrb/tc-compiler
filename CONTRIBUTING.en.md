@@ -2,18 +2,18 @@
 
 Thanks for your interest in TC-Compiler. The current released branch is **`tc-0.0.49`**; M0a–M4 implementation is complete and G13 is PASS:
 the 0.0.46 clean-sheet baseline is implemented, and the 0.0.47 toolchain and project model
-are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/TC开发计划-0.0.48.md)
-and [runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen, and the
+are delivered with G0–G11 PASS. The 0.0.48 [development test plan](docs/plans/TC开发计划-0.0.48.md)
+and [runtime modularization design](docs/designs/TC运行时模块化设计-0.0.48.md) are frozen, and the
 fixed fixtures are registered. M0 baseline, fixture validation and arena prototype measurements
 pass. M1 4 KiB alignment, section GC, explicit roots and B1, M2 runtime modules and
 function sections, and M3 `D+1` frames, dual arenas and bounded input/decimal buffers
 also pass; M4 and local M5 closeout are complete, 0.0.48 is released and G12 is PASS. The 0.0.49
-[backend efficiency design](docs/TC后端执行效率设计-0.0.49.md) and
-[development test plan](docs/TC开发计划-0.0.49.md) are frozen; M0a–M4 implementation is complete and G13 is PASS.
+[backend efficiency design](docs/designs/TC后端执行效率设计-0.0.49.md) and
+[development test plan](docs/plans/TC开发计划-0.0.49.md) are frozen; M0a–M4 implementation is complete and G13 is PASS.
 Later version order is defined in the
-[TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md). Delivered
-scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md)
-and [TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md).
+[TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md). Delivered
+scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
+and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -37,11 +37,11 @@ Not accepted:
 
 ## Documentation first
 
-Language/semantic/diagnostic changes must first update the [TC Language and Compiler Specification 0.0.46](docs/TC语言及编译器标准-0.0.46.md); architecture changes update the [TC Native Compiler Design 0.0.46](docs/TC原生编译器设计说明书-0.0.46.md).
+Language/semantic/diagnostic changes must first update the [TC Language and Compiler Specification 0.0.46](docs/standards/TC语言及编译器标准-0.0.46.md); architecture changes update the [TC Native Compiler Design 0.0.46](docs/designs/TC原生编译器设计说明书-0.0.46.md).
 The delivered 0.0.47 scope follows the two 0.0.47 designs. The 0.0.48
-[development test plan](docs/TC开发计划-0.0.48.md) and
-[runtime modularization design](docs/TC运行时模块化设计-0.0.48.md) are frozen; later versions
-follow the [TC Development Goal Plan 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md).
+[development test plan](docs/plans/TC开发计划-0.0.48.md) and
+[runtime modularization design](docs/designs/TC运行时模块化设计-0.0.48.md) are frozen; later versions
+follow the [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md).
 Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
@@ -80,7 +80,7 @@ Test entry points, labels, evidence and measurement contracts are maintained in
 parallelism; mutation checks use targeted incremental builds; `TC_TEST_METRICS=1`
 enables observational timing/subprocess counters. Time and RSS remain non-threshold
 observations. Current infrastructure also includes performance-baseline toolchain binding,
-documentation-site source hashes, review-evidence JSON/JUnit/worktree/output-identity integrity validation, build-tree
+review-evidence JSON/JUnit/worktree/output-identity integrity validation, build-tree
 product-tool discovery, root-aware permission tests and deterministic LEX-fuzz sharding. Under root,
 permission-negative children drop to `nobody`; a missing account or non-traversable fixture fails
 closed instead of skipping. Common commands:
@@ -129,7 +129,7 @@ AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,
 
 ## Releases
 
-Formal releases must follow the [TC release process](docs/TC发布流程.md). Core requirements:
+Formal releases must follow the [TC release process](docs/process/TC发布流程.md). Core requirements:
 
 - Branch CI, ASan, signed G11 evidence, tag and Release bind the same final candidate commit.
 - Automatic Release uses the workflow on `master` through `workflow_run`, so `master` must be fast-forwarded to the final candidate before tagging.

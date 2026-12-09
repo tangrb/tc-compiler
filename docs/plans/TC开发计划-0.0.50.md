@@ -1,0 +1,703 @@
+# TC 0.0.50 开发测试计划
+
+本文按三层组织：§1–§5 规定开发范围、质量目标、测试体系与阶段计划；§6–§10 规定专项测试、
+G14 门禁、追溯、环境与交付；附录 A 只列 fixture 目录与期望。raw asm、IR、后端、行表与
+私有 intrinsics 的详细设计见 [TC 内联汇编与运行时 Intrinsics 设计 0.0.50](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)。
+本文不改变公开 C ABI、平台区映射或既有源程序的语义。
+
+## 0. 文档定位
+
+- 基线分支：`tc-0.0.50`。
+- 文档状态：已冻结；M0a–M4 的范围、能力矩阵、诊断、测试入口与 G14 门槛自本文冻结起生效。
+- 交付基线：0.0.49 工具链与后端执行效率，G0–G13 已通过。
+- 工具链版本目标：`0.0.50`；语言版本目标：`0.0.50`；契约版本目标：`2`。
+- 验收门禁：G14。
+- 本文是开发测试计划，不是详细设计；实现契约以内联汇编与 intrinsics 设计文档为准，语言
+  语义以 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) 为唯一权威。
+
+### 0.1 规范分层
+
+本文遵循设计文档 §0.1 的 `CONTRACT`/`GUIDANCE`/`EVIDENCE` 分层：
+
+- 出口准则、G14、版本/opcode/诊断、能力矩阵、IR/ABI/退出码是 `CONTRACT`；
+- 测试入口、workload、fixture、原始日志和报告是 `EVIDENCE`；
+- 模块名、寄存器分配算法、发射序列和工具方案是 `GUIDANCE`，不单独构成失败；
+- 0.0.50 不保留 `OPEN` 验收项；M0a 只验证已冻结决策，不改变范围、阈值或报告契约。
+
+## 1. 范围、依据与原则
+
+### 1.1 范围
+
+| 范围 | 内容 |
+| --- | --- |
+| 规范与版本 | 语言 0.0.50、契约 2、52 源码 opcode、53 IR opcode、86 诊断 |
+| 前端 | raw asm 多行块、上下文关键字、目标/安全/CT/VM 检查、operand/clobber/label/effect |
+| IR | `TC_ASM`、`TC_INTRINSIC`、opaque payload、打印、冻结与多行 linemap |
+| 后端 | AArch64/ARM32/RISC-V32 operand 分配、clobber 保存恢复、栈对齐、标签、汇编器校验 |
+| 调试 | 每 raw line 的 `.loc`、DWARF、linemap、GDB 断点/单步 |
+| intrinsics | 私有 registry、I/O 与平台语义迁移、VM/AOT 共用、heap ID 保留 |
+| 验证 | 四 profile 执行、差分、checked、ABI、确定性、依赖闭包、对抗与发布审计 |
+| 交付 | 0.0.50 版本、G14 记录、文档/测试计数/CHANGELOG 同步 |
+
+不覆盖：公开 FFI/C ABI、动态内存标准库、GC、协程/线程、RTOS、向量/浮点 asm operand、
+内存约束、完整 GNU/LLVM asm 兼容集、VM asm 解释器、优化器、C 互操作。
+
+### 1.2 依据
+
+| 依据 | 用途 |
+| --- | --- |
+| [TC 开发目标规划 0.0.48–0.0.56](TC开发目标规划-0.0.48-0.0.56.md) §3.3 | 0.0.50 目标、M0–M4 与退出条件 |
+| [TC 内联汇编与运行时 Intrinsics 设计 0.0.50](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | 语法、诊断、IR、后端、行表、intrinsics 与错误模型 |
+| [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 语言语义、52 源码 opcode、86 诊断、trap、ABI 与平台要求 |
+| [TC 原生编译器设计说明书-0.0.46](../designs/TC原生编译器设计说明书-0.0.46.md) | IR、运行时、后端与验证架构 |
+| [TC 运行时模块化设计-0.0.48](../designs/TC运行时模块化设计-0.0.48.md) | 模块、helper、section、GC、帧表与 arena 基线 |
+| [TC 后端执行效率设计-0.0.49](../designs/TC后端执行效率设计-0.0.49.md) | 后端能力、帧/调用、浮点与报告基线 |
+| [TC 开发调试工具链-0.0.47](../designs/TC开发调试工具链-0.0.47.md) | CLI、输出安全、调试、确定性与退出码基线 |
+
+禁止以历史实现、旧测试或当前编译器输出反推验收期望；除差分对拍外，期望必须来自标准、
+设计契约或独立 Oracle。汇编器输出是验证对象，不是 asm 合法性的唯一 oracle。
+
+### 1.3 阶段化原则
+
+1. **计划与设计分离**：本计划规定做什么、怎样算完成；详细设计规定怎样实现。
+2. **先冻结、后解析**：M0a 验证并确认标准增量、能力、诊断、寄存器、行表与 intrinsics
+   决策；M0a 不修改产品行为。
+3. **逐阶段保存证据**：M0b 保存 B0，M1–M3 保存阶段报告，M4 保存 Bf；未通过不得进入
+   下一阶段。
+4. **四 profile 同门禁**：AArch64 Linux user、AArch64 baremetal、ARM32、RISC-V32 均须通过
+   其适用条目；VM 的 asm 拒绝是必测能力，不以 SKIP 混入。
+5. **语义优先**：任何既有语义、ABI、checked、调试、确定性或依赖闭包回归都优先于新能力。
+6. **失败关闭**：SKIP、未实现、工具缺失、汇编器失败、IR 契约错误或部分产物均不得计入 PASS。
+7. **零 pass 不变**：asm 是 opaque IR 边界，intrinsics 是私有分发，不引入 IR pass 或改变
+   O0/O2 的已定义行为。
+
+### 1.4 术语
+
+| 术语 | 含义 |
+| --- | --- |
+| raw asm | `then … end` 内的目标汇编原文，TC 不做指令级解析 |
+| managed label | `@@IDENT` 形式的块内托管标签，由后端唯一化 |
+| operand pool | 当前目标允许分配给 asm operand 的确定寄存器集合 |
+| clobber | raw asm 声明会破坏的寄存器或条件标志 |
+| memory effect | `.memory` 后缀声明的未知内存读写屏障 |
+| intrinsic | 编译器与运行时之间的私有 IR 操作，无源码级公开语法 |
+| B0 | 任何 0.0.50 产品行为改动前的四 profile 基线 |
+| Bf | M4 最终报告，用于 G14 回归与依赖判定 |
+| raw line | raw asm 主体中的单个 LF 终止源码行 |
+
+### 1.5 冻结决策与 M0a 验证
+
+下列决策自本文冻结起作为 `CONTRACT`；M0a 只验证可执行性。验证失败必须停止并修订设计、
+重新冻结，不得自动降级、跳过 profile 或放宽阈值。
+
+| ID | 冻结决策 | M0a 验证与失败动作 |
+| --- | --- | --- |
+| FD-01 | 四个 AOT profile 全部支持 asm；VM 以 `TC_CE_ASM_VM` 拒绝 | 用 clang/llvm-ar/lld/QEMU 探针验证三 ISA；失败则停止并修订范围 |
+| FD-02 | 语言 0.0.50、契约 2、52 源码 opcode、53 IR opcode、86 诊断 | 生成版本/opcode/诊断表并与已冻结标准 0.0.50 对照；失败不得进入 M0b |
+| FD-03 | 使用 `then … end`、`.volatile`/`.memory`、`reg`/`imm`、`out`/`inout`/`in`/`clobber`；每类 clause 最多一个；支持单一 LHS/`var` 隐式输出 | 正负向语法样本、DI 与寄存器容量探针；失败必须缩减并重新冻结 |
+| FD-04 | 新增 6 个 asm 诊断；安全/CT 复用既有码；汇编器错误退出 70 | 首诊、位置、阶段与退出码样本；失败不得发布诊断接口 |
+| FD-05 | operand/clobber 矩阵与 callee-saved 保存恢复按设计 §8.2 | 三 ISA 汇编探针与 C/TC ABI 预置值；失败停止并修订矩阵 |
+| FD-06 | 一条 `TC_ASM` 对应多个 raw line span、`.loc` 与 DWARF 行 | gdb/llvm-dwarfdump 探针；失败不得进入 M3 |
+| FD-07 | intrinsics 为私有 IR-only；I/O/platform 活跃，heap ID 保留且禁止发射 | registry、符号可见性与 VM/AOT 分发探针；失败不得暴露私有接口 |
+| FD-08 | raw asm 外部符号引用按普通重定位保留，禁止全局符号定义 | GC/链接根与未解析符号探针；失败必须修订链接契约 |
+
+M0a 出口后修改上述任一项必须重新评审语言标准、设计与计划并重新冻结。不得通过替换基线、降低覆盖、
+增加例外或把必做项改为 SKIP 维持通过。
+
+## 2. 质量目标与验收维度
+
+### 2.1 正确性与能力目标
+
+| 编号 | 目标 | 验收方式 |
+| --- | --- | --- |
+| Q1 | 既有源程序、51 个原源码 opcode、公开 ABI 与平台映射零回归 | 完整 CTest、S7–S11、发布审计 |
+| Q2 | safe、`@safe`、CT 与 VM 路径按冻结规则拒绝 asm | 前端诊断矩阵、conformance |
+| Q3 | 四个 AOT profile 的 selector、operand 与 clobber 能力匹配 | profile 矩阵、汇编与执行 |
+| Q4 | `%N`、`@@IDENT`、`.volatile`/`.memory` 与 operand 提交正确 | 形态、执行、差分与对抗 |
+| Q5 | clobber、live value、栈对齐、保留寄存器与 C/TC ABI 正确 | ABI 预置值、栈预算、平台执行 |
+| Q6 | `TC_ASM`/`TC_INTRINSIC` 可打印、可冻结、无目标相关 IR 漂移 | IR 单测、dump、确定性 |
+| Q7 | 每个 raw line 有独立 linemap、`.loc`、DWARF 与 GDB 定位 | 调试套件与独立 DWARF 解析 |
+| Q8 | asm/ELF/flat/报告重复与跨根构建确定 | `determinism.s12` |
+| Q9 | I/O/platform intrinsics 的 VM/AOT 语义一致 | `runtime.intrinsics`、四 profile 差分 |
+| Q10 | intrinsics 无公共源码语法、符号或 C ABI；heap ID 不可发射 | 符号审计、负向单测 |
+| Q11 | 非 asm 程序依赖闭包、section、GC 根与 BSS 不回归 | `toolchain.runtime_layout`、S11 |
+| Q12 | 汇编器、链接器、IR、资源与输出错误失败关闭 | 负向测试、产物身份审计 |
+
+### 2.2 确定性目标
+
+| 编号 | 目标 | 验收方式 |
+| --- | --- | --- |
+| D1 | 相同输入产生相同 asm、ELF、flat 与 IR dump | 重复构建逐字节比较 |
+| D2 | operand 分配、clobber 保存与标签后缀稳定 | 汇编形态与规范化比较 |
+| D3 | 跨根构建归一化后一致 | 既有确定性基础设施 |
+| D4 | release/checked、debug/非 debug 分开报告 | 报告契约与测试标签 |
+| D5 | 每个 raw line 的行号、列号与文本偏移稳定 | linemap/DWARF 独立解析 |
+| D6 | 外部工具缺失、汇编器失败、符号缺失失败关闭 | 负向测试 |
+| D7 | 随机 fuzz 使用固定种子并保留最小化源 | seed、case id、产物摘要 |
+
+### 2.3 不得作为通过依据的项
+
+- 只解析 asm 语法，不验证目标汇编、链接与执行；
+- 只运行 AArch64 推断 ARM32/RISC-V32；
+- 用 VM 执行 asm，或把 VM 拒绝当成 SKIP；
+- 只检查汇编包含某条指令，不检查 operand、clobber、控制流和 ABI；
+- 用当前编译器输出回填诊断、寄存器或行表期望；
+- 用跳过 profile、放宽约束或修改期望让测试通过；
+- 把私有 intrinsic 符号泄露当成交互能力；
+- 用墙钟时间、RSS 或单次 benchmark 作为硬门禁。
+
+## 3. 测试体系
+
+### 3.1 测试层级
+
+| 层级 | 对象 | 判定 |
+| --- | --- | --- |
+| L0 | 版本、opcode、诊断、registry、寄存器/能力表 | 静态断言、表驱动校验 |
+| L1 | raw asm 解析、SEM、IR 冻结、打印、linemap | 宿主单元与正负向样本 |
+| L2 | 三后端汇编形态、operand/clobber/label、栈对齐 | 独立汇编解析与字符串/结构断言 |
+| L3 | 固定 TC fixture 的语义 | stdout、trap、退出状态、TC-EXIT 记录 |
+| L4 | 四 profile VM↔AOT 与 intrinsics | 同档案可观察行为一致；asm 仅 AOT |
+| L5 | checked、ABI、平台、调试、DWARF、GDB | 既有套件与新增专项 |
+| L6 | 确定性、鲁棒性、对抗、发布 | 重复/变异/审计失败关闭 |
+
+### 3.2 套件布局
+
+| 入口 | 覆盖 | 标签 |
+| --- | --- | --- |
+| `frontend.inline_asm` | 语法、上下文关键字、目标/安全/CT/VM、operand/clobber/label/effect 诊断 | `unit`, `fast` |
+| `ir.asm_intrinsics` | payload、打印、冻结、registry、多行 linemap | `unit`, `fast` |
+| `backend.asm_shape` | 三后端寄存器、clobber、保存恢复、标签、栈对齐、汇编器拒绝 | `conformance`, `aot`, `slow` |
+| `backend.asm_execution` | 四 profile 执行、operand 提交、ABI、checked、外部符号根 | `conformance`, `aot`, `slow` |
+| `runtime.intrinsics` | 私有边界、I/O/平台语义、VM/AOT 分发、heap 保留 ID | `unit`, `conformance`, `fast` |
+| `conformance.s12_inline_asm` | 固定 fixture、四 profile、差分、trap、退出与产物 | `conformance`, `aot`, `slow` |
+| `determinism.s12` | asm/ELF/flat/IR/linemap 重复与跨根确定性 | `determinism`, `conformance`, `aot`, `slow` |
+| `adversarial.inline_asm` | 安全/目标/IR/后端/intrinsics/输出负向变异 | `toolchain`, `aot`, `slow` |
+
+新增入口必须注册到 `tests/CMakeLists.txt` 并更新固定标签、测试计数、CI/ASan/Release 配置。
+`fast` 与 `slow` 互斥；不新增 preset 白名单之外的标签。M0b 可注册允许在旧实现上失败的骨架，
+M4 前必须全部转为必做项。
+
+### 3.3 fixture 与 case id
+
+- fixture 根目录：`tests/fixtures/inline_asm/`。
+- 目录组 case id 从 `TC-ASM-0001` 起编号，与附录 A 一一对应；一个目录可包含多个子用例。
+- 子用例 id 使用 `TC-ASM-0001.01` 等形式，由 manifest 显式枚举，不得靠目录遍历推断覆盖。
+- 每个子用例记录 profile、selector、构建模式、checked、debug、优化级别、stdin、stdout、
+  退出码、trap、诊断码、结构断言、期望来源、契约 ID 和具体测试 ID。
+- 诊断 fixture 记录首个诊断的码、阶段、文件、行、列与关联位置；不要求所有实现打印相同文本。
+- 随机 fuzz 记录固定 seed、生成的 raw body/operand 组合、最小化源码、profile 与产物摘要。
+- manifest 字段由本节定义；M0a 冻结具体 `manifest.json`，M0b 实现严格解析器，M4 审计全部
+  子用例。删除或修改 fixture 必须同步 manifest、侧车、traceability 和附录 A。
+
+### 3.4 期望值来源
+
+| 期望类别 | 权威来源 |
+| --- | --- |
+| 语法、上下文关键字、raw body 边界 | 设计 §5、语言标准 0.0.50 |
+| 目标、安全、CT、VM 与诊断 | 设计 §6、标准首诊/位置规则 |
+| operand、clobber、标签、效果与提交 | 设计 §5.4–§5.6、§8 |
+| IR、打印、冻结与行表 | 设计 §7 |
+| I/O、trap、平台出口 | 语言标准、VM、既有 runtime 与独立 Oracle |
+| ABI、callee-saved、栈对齐 | AAPCS64/AAPCS32/RISC-V ABI 与 C/TC 互操作 |
+| 依赖闭包、section、GC、BSS | 0.0.48/0.0.49 冻结契约与独立 ELF/link map |
+| 确定性 | 同环境重复构建、原始 asm/ELF/flat/行表 |
+
+被测编译器、后端报告或汇编器输出不得成为自身唯一 oracle；结构断言必须由独立解析器或
+固定期望交叉验证。
+
+### 3.5 结构覆盖清单
+
+- 每个 AOT profile 至少一个 basic asm、operand、clobber、label、debug 与失败关闭 fixture；
+- 每个新诊断至少一个正向触发样本和一个相邻非触发样本；
+- 每条 `CONTRACT` 分配稳定契约 ID，并映射至少一个测试 ID 或显式豁免；
+- 每个负向变异至少被一个结构性质测杀死；
+- 8/16/32/64 位 AArch64 operand、≤32 位 ARM32/RISC-V32 operand、立即数与 `inout` 显式登记；
+- caller-saved/callee-saved clobber、容量不足、保留寄存器与 live value 显式登记；
+- 空 raw body、多行、CRLF/CR、独立 `end`、托管标签内部分支与外部符号引用显式登记；
+- raw asm 全局符号定义禁止、`@pure`/`@readonly`/`@nounwind`/`@willreturn` 承诺边界与
+  checked opaque 语义显式登记；
+- 单一 LHS/`var` 隐式输出、`out`/`inout`、clause 重复/乱序、缺少 `end` 与普通 Token 区域
+  拒绝字符串/花括号显式登记；
+- intrinsics 的 read/write、all-or-nothing、platform exit/trap、heap 保留 ID 与符号可见性
+  显式登记；
+- 未覆盖项必须列出，不得静默填充。
+
+## 4. 阶段划分总览
+
+| 阶段 | 名称 | 主要开发交付 | 主要测试交付 | 门禁 |
+| --- | --- | --- | --- | --- |
+| M0a | 前置证据与冻结验证 | 标准增量、能力/诊断/寄存器/行表/intrinsics 决策确认 | 工具链探针、fixture/manifest 草案、契约矩阵 | 冻结确认 |
+| M0b | 实施基线与接口骨架 | 前端/IR/后端接口、registry、B0 | 单元骨架、fixture 验证、CTest 骨架 | M0b 退出 |
+| M1 | 前端 | raw asm LEX/SYN/SEM 与诊断 | 语法、首诊、位置、安全/CT/VM 矩阵 | M1 退出 |
+| M2 | IR 与行表 | `TC_ASM`/`TC_INTRINSIC`、打印、冻结、linemap | IR 单测、dump、多行 span、确定性 | M2 退出 |
+| M3 | 后端 | 三后端 operand/clobber/label/栈对齐/汇编器校验 | 汇编形态、执行、ABI、调试、失败关闭 | M3 退出 |
+| M4 | intrinsics、集成与对抗 | I/O/platform 迁移、四 profile 回归、G14 | 完整 CTest、确定性、对抗、发布审计 | G14 |
+
+M0a/M0b 是路线图 M0 的前置证据与实施基线拆分。阶段是依赖顺序，不是日历顺序；前一阶段
+未通过不得进入下一阶段。
+
+## 5. 各阶段开发与测试
+
+### M0a：前置证据与冻结验证
+
+**进入条件**：三份文档已冻结，§1.5 的冻结决策已生效。
+
+**开发交付**：
+
+- 核对已冻结的 [语言标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) 与设计 §3、§5–§7 一致，并核对
+  52/53 opcode 与 86 诊断；
+- 用三 ISA 的 clang 集成汇编器验证 operand、立即数、clobber、标签与错误退出路径；
+- 验证 AArch64/ARM32/RISC-V32 的栈对齐、callee-saved 保存恢复与 C/TC ABI 探针；
+- 验证一条 asm 多 raw line 的 `.loc`、DWARF 与 gdb 断点；
+- 验证 intrinsics registry、私有符号可见性、VM/AOT 分发与 heap 保留 ID 失败关闭；
+- 冻结 fixture manifest 草案、契约→测试矩阵和诊断位置样本。
+
+**测试活动**：
+
+- 运行三 ISA 最小 asm 探针与未解析符号/非法指令负向探针；
+- 核对首诊、阶段、行列位置与退出码；
+- 核对非 asm 程序 B0 的 asm/ELF/flat、依赖闭包与 BSS；
+- 核对 manifest 字段、case id、契约 ID 和测试 ID 一致性。
+
+**出口准则**：§1.5 全部决策通过验证；标准 0.0.50 与设计/计划一致，manifest 草案和测量/
+观察协议冻结。M0a 不得修改产品源码、目标运行时或既有 lowering 行为。
+
+### M0b：实施基线与接口骨架
+
+**进入条件**：M0a 通过，三份文档已冻结。
+
+**开发交付**：
+
+- 建立 `TcParseAsm`、`TcInstrAux`、`TcAsmOperand`、`TcIntrinsicId` 和 linemap 扩展接口；
+- 落地诊断表、opcode 表、registry 与 fixture manifest；
+- 采集四 profile B0，记录既有 asm/ELF/flat、section、依赖与 BSS；
+- 注册允许在旧实现上失败的 CTest 骨架；
+- 不改变既有 parser、SEM、IR 或 lowering 的产品行为。
+
+**测试活动**：
+
+- 验证全部 fixture 的静态与运行期望；
+- 验证 B0 重复构建逐字节一致；
+- 验证版本、opcode、诊断和 registry 表驱动单测；
+- 验证新接口在旧实现上按预期失败，而非误报 PASS。
+
+**出口准则**：B0 可复现；fixture 完整；接口、诊断、registry 和测试骨架落地。M0b 不引入
+新的产品接受集或生成指令。
+
+### M1：前端
+
+**进入条件**：M0b 通过。
+
+**开发交付**：实现 raw asm 头部/body 扫描、上下文关键字、目标/安全/CT/VM 检查、operand/
+clobber/label/effect SEM 和 6 个新诊断；保留每个 raw line 的 span。
+
+**测试活动**：
+
+- 执行 §6.1 的语法、clause 重复/顺序、CRLF/CR、raw body 边界与上下文关键字兼容样本；
+- 执行 §6.2 的首诊、位置、安全、CT、VM、目标、operand、clobber、label 与 effect 矩阵；
+- 验证不可达 asm 仍做静态检查，raw label 不进入 TC 标签命名空间；
+- 普通构建与 ASan/UBSan 的 `frontend.inline_asm`。
+
+**出口准则**：所有前端正负向样本通过；首个诊断码、阶段、文件、行列与关联位置稳定；既有
+源程序接受集不变。
+
+### M2：IR 与行表
+
+**进入条件**：M1 通过。
+
+**开发交付**：实现 `TC_ASM`/`TC_INTRINSIC`、aux payload、IR 冻结/校验、文本打印、registry
+校验和多 raw line linemap；不改变后端生成代码。
+
+**测试活动**：
+
+- 执行 §6.3 的 payload、operand 顺序、clobber、label、line span 与 registry 单测；
+- 验证 `--dump-ir`、`--dump-linemap`、IR 统计和观察输出的确定性；
+- 验证未知 intrinsic、空 aux、越界 span、重复标签和签名漂移退出 71；
+- 验证非 asm IR 打印与冻结布局兼容既有 golden。
+
+**出口准则**：IR 契约全部通过；asm/intrinsic 可打印、可定位、可冻结；既有 IR 与观察输出
+零回归。
+
+### M3：后端
+
+**进入条件**：M2 通过。
+
+**开发交付**：实现三后端 operand 分配、clobber 保存恢复、live value 溢出、栈对齐、托管
+标签、外部符号重定位、`.loc`/DWARF 和汇编器失败关闭。
+
+**测试活动**：
+
+- 执行 §6.4 的四 profile 汇编、链接与执行矩阵；
+- 检查 operand 宽度、立即数、`inout` 提交、caller/callee-saved clobber、容量不足与保留寄存器；
+- 检查栈对齐、C/TC ABI、callee-saved 预置值、checked、递归与调用深度；
+- 执行 §6.6 的 raw line GDB/DWARF/linemap 与 `--debug` 非 debug 字节不变；
+- 验证非法指令、未解析符号、汇编器/链接器失败不发布部分产物。
+
+**出口准则**：四 profile asm 全部通过；ABI、checked、调试、确定性与失败关闭无回归；VM
+继续明确拒绝 asm。
+
+### M4：intrinsics、集成与对抗
+
+**进入条件**：M3 通过。
+
+**开发交付**：将核心 I/O 与平台出口迁移到私有 intrinsics，完成 registry、VM/AOT 分发、
+heap 保留 ID 拒绝、四 profile 回归、文档、计数、CHANGELOG 和 G14 记录。
+
+**测试活动**：
+
+- 执行 §6.5 的 I/O 读取/写入、all-or-nothing、short-read/EOF/error、platform exit/trap 与
+  VM/AOT 一致性；
+- 审计私有符号、无公共源码语法、无公共 C ABI，heap ID 内部发射退出 71；
+- 完整 CTest，无 FAIL、无 SKIP；
+- 四 profile release/checked、VM↔AOT、平台、ABI、调试、确定性、S11 依赖与 BSS；
+- 执行 §6.7 全部负向变异并确认全部被杀死；
+- 发布审计、`docs.cleanup` 与签名 G11 证据验证。
+
+**出口准则**：第 7 节 G14 条件全部满足；所有变异被杀死；四 profile 与既有程序无语义回归；
+未通过前不得启动 0.0.51。
+
+## 6. 专项测试设计
+
+### 6.1 前端语法、诊断与兼容性
+
+- 验证 `asm` 在指令或 `var` 初始化器位置且跟目标选择器时成为助记符；既有名为 `asm`、
+  `reg`、`imm`、`out`、`inout`、`in`、`clobber` 的标识符保持兼容。
+- 验证头部以 `then` 结束、独立 `end`、空 body、CRLF/CR 规范化、NUL/非 ASCII、缺少 `end`
+  报告 `TC_CE_MISSING_END`，以及 `end` 后多余 Token。
+- 验证普通 Token 区域不接受 `"`、`{`、`}`，raw body 内这些字符按目标汇编器保留。
+- 验证 clause 重复/顺序、LHS 与 `out`/`inout` 冲突、重复输出、`inout` 未初始化、operand
+  类型/宽度/`reg`/`imm`、立即数、寄存器容量、clobber 保留/冲突、`%N` 与 `@@IDENT`。
+- 验证 `.volatile`/`.memory` 重复、乱序和效果冲突。
+- 验证 safe/`@safe`/CT/VM/目标不匹配的首诊、阶段、行列和关联位置；同一位置专用码优先于
+  通用码，操作数内部诊断优先于构造级诊断。
+- 验证不可达 asm 仍做静态检查，raw label 不参与 TC `DUPLICATE_LABEL`/`LABEL_NOT_FOUND`。
+
+### 6.2 IR、打印与多行 linemap
+
+- 验证 `TcInstrAux` 只对 `TC_ASM`/`TC_INTRINSIC` 非空，target/flags/text/operand/clobber/
+  label/line span 完整且只读。
+- 验证 operand 顺序、隐式/显式输出、`inout` 单一分配、clobber 冲突、raw body 与 line span
+  数量、文本偏移和 LF 规范化。
+- 验证 `TC_INTRINSIC` 的 ID、结果、参数和数量与 registry 精确一致；未知 ID/签名漂移退出 71。
+- 验证 `--dump-ir` 的稳定后缀/operand 类别/clobber 打印、raw line 编号、intrinsic 名称和
+  重复构建逐字节一致。
+- 验证 linemap 能从“指令 + raw line”定位到正确行列；空行保留行号但不产生机器码行。
+- 验证既有非 asm IR 打印、golden、统计和调试地址不回归。
+
+### 6.3 后端形态、执行与失败关闭
+
+- 验证三后端 operand 分配池、容量、最低寄存器选择、clobber 扣除和立即数渲染。
+- 验证 AArch64 8/16/32/64 位 operand、ARM32/RISC-V32 ≤32 位 operand；64 位值在 32 位
+  目标上静态拒绝，不隐式分配寄存器对。
+- 验证隐式/纯输出与 `inout` 的读入/写回、`var` 初始化器的 DI 提交、asm 不返回时不写回、
+  live value 溢出和 caller-saved clobber 不破坏编译器临时状态。
+- 验证 callee-saved clobber 的保存/恢复、与函数 prologue 的复用、栈预算和 C/TC ABI 预置值。
+- 验证 SP 对齐、保留寄存器、调用深度、帧表 count 和 checked shadow 不受 asm 保存序列影响。
+- 验证 checked build 不为 raw asm 内部访问插入 TC 对象、边界或未初始化检查。
+- 验证 raw asm 内调用自行保存/恢复 `lr`/`ra`、满足目标 ABI，且不进入 TC 调用图或 `D` 检查。
+- 验证 `%N`、`%%`、`@@IDENT`、块内分支、跨块标签隔离和外部符号重定位根。
+- 验证 raw asm 不得定义全局符号、`tc_*` 或 `.Ltc_*` 符号；外部引用按普通重定位保留。
+- 验证 `@pure`/`@readonly`/`@nounwind`/`@willreturn` 不会从 raw asm 自动获得；优化器保持
+  保守，实际承诺违反按 UB 处理。
+- 验证非法指令、越界立即数、未解析符号、汇编器/链接器失败返回 70，且不发布部分
+  asm/obj/elf/flat；宿主内部 IR 错误返回 71。
+
+### 6.4 四 profile 矩阵
+
+| 验证项 | AArch64 Linux user | AArch64 baremetal | ARM32 baremetal | RISC-V32 baremetal |
+| --- | --- | --- | --- | --- |
+| selector | `aarch64` | `aarch64` | `arm32` | `riscv32` |
+| basic asm 汇编/链接/执行 | 必做 | 必做 | 必做 | 必做 |
+| operand/clobber/label/effect | 必做 | 必做 | 必做 | 必做 |
+| callee-saved 与 C/TC ABI | AAPCS64 | AAPCS64 | AAPCS32/ILP32 | RISC-V ILP32 |
+| checked、差分、确定性 | 必做 | 必做 | 必做 | 必做 |
+| raw line GDB/DWARF/linemap | 必做 | 必做 | 必做 | 必做 |
+| 汇编器/链接器失败关闭 | 必做 | 必做 | 必做 | 必做 |
+| VM asm | `TC_CE_ASM_VM` | `TC_CE_ASM_VM` | `TC_CE_ASM_VM` | `TC_CE_ASM_VM` |
+
+freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEMU、平台测试、结构审计和
+对抗测试覆盖，并在 G14 记录中说明 sanitizer 边界。
+
+### 6.5 intrinsics 语义与私有边界
+
+- 验证 registry 的 ID、名称、签名、效果、trap 集合、VM handler、AOT lowering 和可用版本；
+  新增 ID 只追加，不重排。
+- 验证 `read` 的 short-read、EOF、非法 Token、范围错误、失败不提交目标与负零/NaN 规则。
+- 验证 `write`/`writeln` 的精确格式、整条 all-or-nothing、broken pipe/closed stdout 和
+  此前已提交字节保留。
+- 验证 platform exit/trap 的记录、退出状态、trap span 与不返回语义。
+- 验证 VM 与 AOT 对同一档案调用同一语义实现，不产生第二套格式化/输入/提交逻辑。
+- 审计目标符号与安装产物：不存在公共 `tc_rt_i_*` 头文件、导出符号或源码可引用名称。
+- 验证内部发射 `TC_INTR_RT_HEAP_ALLOC`/`TC_INTR_RT_HEAP_FREE` 返回 71，不链接占位实现。
+- 验证非 I/O 程序不因 registry 拉入 format/input/arena，非浮点程序不拉入 softfloat64。
+
+### 6.6 调试、确定性与输出安全
+
+- 对 asm 块首行、中间行、标签行和块后 TC 指令设置 GDB 断点；单步进入/离开 raw asm，
+  核对源码行、函数名和列位置。
+- 用 `llvm-dwarfdump` 独立解析行表，核对每个非空 raw line 至少一条正确行记录。
+- 验证 `--dump-linemap`、`--dump-ir`、`--stats` 与 asm 观察输出组合时无身份冲突。
+- 验证 `--debug` 不改变非 debug asm/ELF 代码字节、operand 分配、标签后缀和 section 布局。
+- 重复构建 asm/ELF/flat/IR/linemap 逐字节一致；跨根构建归一化后一致。
+- release/checked、debug/非 debug 分开报告；raw body、寄存器分配和标签顺序不依赖哈希表
+  遍历、线程数或绝对路径。
+- 汇编器、链接器、报告或输出文件失败时不得发布部分产物；正式产物与观察输出遵守既有
+  联合身份预检与原子提交规则。
+
+### 6.7 对抗验证
+
+每个变异必须在 `.tmp/` 私有副本中进行，并由对应结构性质测杀死。禁止用删除测试、放宽
+阈值或跳过 profile 的方式让变异通过。
+
+| 变异 | 必须被杀死的测试 |
+| --- | --- |
+| safe/`@safe` 接受 asm | `frontend.inline_asm`、`TC-ASM-0013/0014` |
+| CT 接受 asm | `TC-ASM-0015`、const 回归 |
+| VM 解释或忽略 asm | `TC-ASM-0016`、VM 协议 |
+| 错误 target selector 被接受 | `TC-ASM-0017`、profile 矩阵 |
+| 32 位目标隐式分配 64 位寄存器对 | `backend.asm_shape`、operand 单测 |
+| clobber 未保存/恢复或与 operand 重叠 | `TC-ASM-0007/0008`、ABI 预置值 |
+| live value 被 caller-saved clobber 破坏 | `backend.asm_execution` |
+| SP 对齐或保留寄存器被破坏 | 栈预算、平台执行 |
+| `%N` 越界或替换错误 | `TC-ASM-0018`、汇编形态 |
+| 托管标签跨函数/跨块冲突 | `TC-ASM-0011/0020`、确定性 |
+| raw line 行表压成一行或偏移错误 | `TC-ASM-0012`、DWARF/GDB |
+| `--debug` 改变非 debug 代码字节 | `determinism.s12` |
+| 汇编器失败仍发布部分产物 | `TC-ASM-0025`、输出身份审计 |
+| 外部符号引用未保留 | `TC-ASM-0027`、GC/link map |
+| raw asm 定义全局/保留符号 | `TC-ASM-0030`、符号审计 |
+| `@pure`/`@readonly`/`@nounwind`/`@willreturn` 被错误推断 | `TC-ASM-0031`、优化保守性 |
+| checked build 向 raw asm 插入 TC 检查 | `TC-ASM-0032`、汇编形态 |
+| unknown intrinsic 被接受 | `ir.asm_intrinsics`、`runtime.intrinsics` |
+| I/O intrinsic 破坏 all-or-nothing/Token 规则 | `TC-ASM-0022`、S7/S8 差分 |
+| platform trap/exit 语义分叉 | `TC-ASM-0023`、平台套件 |
+| heap intrinsic 被暴露或执行 | `TC-ASM-0024`、符号审计 |
+| intrinsics 拉入禁止依赖或新增 BSS | `toolchain.runtime_layout`、S11 |
+| 寄存器分配/标签顺序不确定 | `determinism.s12`、跨根构建 |
+
+## 7. G14 门禁与出口准则
+
+### 7.1 通用门禁
+
+| 门禁 | 内容 | 判定 |
+| --- | --- | --- |
+| G14-A 契约 | 语言 0.0.50、契约 2、52/53 opcode、86 诊断、公开 ABI/平台映射 | 标准增量、表驱动单测、发布审计 |
+| G14-B 前端 | raw asm 语法、目标、安全、CT、VM、operand/clobber/label/effect 与首诊 | `frontend.inline_asm`、conformance |
+| G14-C IR | `TC_ASM`/`TC_INTRINSIC`、payload、打印、冻结、多行 linemap | `ir.asm_intrinsics`、观察输出 |
+| G14-D 后端 | 四 profile operand/clobber/label/栈对齐/汇编器校验与执行 | `backend.asm_shape`、`backend.asm_execution` |
+| G14-E intrinsics | 私有 registry、I/O/platform VM/AOT 一致、heap 保留拒绝、无公共 ABI | `runtime.intrinsics`、符号审计、差分 |
+| G14-F 回归 | 既有程序、checked、ABI、调试、确定性、S11 依赖/BSS 零回归 | 完整 CTest、`determinism.s12` |
+| G14-G 工程 | 无 SKIP、无未实现冒充、消毒器与对抗通过 | CTest/变异/单元报告 |
+| G14-H 文档 | 版本、计数、CHANGELOG、门禁与 docs.cleanup | 发布审计/文档检查 |
+
+### 7.2 退出准则
+
+- M0a–M4 全部完成，G14-A–G14-H 全部通过；
+- 语言标准 0.0.50 已冻结，52 个源码 opcode、53 个 IR opcode 和 86 个诊断与设计一致；
+- 四个 AOT profile 的 asm 汇编、链接、执行、checked、ABI、调试和确定性通过；VM 明确拒绝；
+- safe、`@safe`、CT、目标不匹配、非法 operand/clobber/label/effect 均按冻结诊断拒绝；
+- `TC_ASM`/`TC_INTRINSIC` 可打印、可冻结、可定位，raw line 行表/DWARF/GDB 正确；
+- I/O/platform intrinsics 的 VM/AOT 语义一致，heap ID 保留且不可发射，无公共 C ABI；
+- 既有源程序、依赖闭包、section、GC 根、BSS 和平台映射零回归；
+- 汇编器/链接器/IR/资源/输出错误失败关闭，无部分产物；
+- §6.7 负向变异全部被杀死；
+- G14 一页记录写入 `docs/gates/TC-G14门禁报告-0.0.50.md`。
+
+### 7.3 缺陷等级
+
+| 等级 | 定义 | 处理 |
+| --- | --- | --- |
+| SEV-1 | 语义/ABI/诊断/接受集/trap/差分/输出偏差 | 阻塞 G14，必须修复 |
+| SEV-2 | 结构覆盖缺失、profile/平台/错误路径未测 | 阻塞 G14，补齐 |
+| SEV-3 | 确定性、资源失败、测试误判、部分产物或私有边界泄露 | 阻塞 G14，修复或回退 |
+| SEV-4 | 文档、计数、链接或可维护性 | 门禁前修复 |
+
+### 7.4 证据清单
+
+- 语言标准增量、版本/opcode/诊断表、冻结决策验证记录；
+- fixture manifest、目录组/子用例 id、侧车期望、契约 ID 与 traceability；
+- 前端正负向诊断、首诊、阶段、行列与关联位置报告；
+- IR payload、打印、冻结、registry 与多行 linemap 单测；
+- 三后端汇编形态、operand/clobber/label、栈对齐、ABI 与执行报告；
+- 四 profile asm/ELF/flat、VM 拒绝、checked、差分与失败关闭结果；
+- raw line DWARF、GDB、linemap、确定性与跨根报告；
+- intrinsics I/O/platform 语义、私有符号审计、heap 保留 ID 拒绝与依赖闭包；
+- 普通构建与 ASan/UBSan 宿主单元结果；
+- 对抗变异、发布审计、`docs.cleanup` 与签名 G11 证据。
+
+## 8. 可追溯性
+
+### 8.1 路线图 → 工作包 → 测试
+
+| 路线图要求 | 阶段/工作包 | 主要证据 |
+| --- | --- | --- |
+| M0 规范冻结 | M0a | 标准增量、FD-01–FD-08、manifest 草案 |
+| M0 实施基线 | M0b | 接口/registry、B0、CTest 骨架 |
+| M1 前端 | M1 | `frontend.inline_asm`、诊断矩阵 |
+| M2 IR | M2 | `ir.asm_intrinsics`、dump/linemap |
+| M3 后端 | M3 | `backend.asm_shape`、`backend.asm_execution` |
+| M4 intrinsics | M4 | `runtime.intrinsics`、VM/AOT 差分 |
+| 退出条件与发布 | M4 | `conformance.s12_inline_asm`、`determinism.s12`、G14 |
+
+### 8.2 设计契约 → 测试
+
+| 契约 ID | 设计契约 | 测试入口 |
+| --- | --- | --- |
+| ASM-C-001 | 版本、52/53 opcode、86 诊断与公开 ABI | 表驱动单测、发布审计、S7–S11 |
+| ASM-C-010 | raw asm 语法、上下文关键字、body 边界 | `frontend.inline_asm`、`TC-ASM-0001`–`0003` |
+| ASM-C-011 | 目标/profile/VM 能力 | `frontend.inline_asm`、`TC-ASM-0016/0017` |
+| ASM-C-012 | safe/`@safe`/CT 拒绝 | `TC-ASM-0013`–`0015` |
+| ASM-C-013 | LHS/输出、operand 类别、clobber 与提交 | `backend.asm_shape`、`backend.asm_execution` |
+| ASM-C-014 | placeholder、托管标签与效果 | `TC-ASM-0009`–`0011`、`TC-ASM-0018`–`0021` |
+| ASM-C-020 | IR payload、打印与冻结 | `ir.asm_intrinsics` |
+| ASM-C-021 | 多 raw line linemap | `ir.asm_intrinsics`、`TC-ASM-0012` |
+| ASM-C-030 | operand 寄存器分配与容量 | `backend.asm_shape` |
+| ASM-C-031 | clobber 保存恢复与 live value | `TC-ASM-0007/0008`、ABI 预置值 |
+| ASM-C-032 | 栈对齐、保留寄存器与调用状态 | `backend.asm_execution`、栈预算 |
+| ASM-C-033 | 标签、确定性、汇编器/链接器失败 | `TC-ASM-0011/0020/0025/0026` |
+| ASM-C-040 | intrinsics registry 与私有边界 | `runtime.intrinsics`、符号审计 |
+| ASM-C-041 | I/O/platform VM/AOT 语义 | `TC-ASM-0022/0023`、S7–S10 |
+| ASM-C-042 | heap intrinsic 保留拒绝 | `TC-ASM-0024`、内部错误单测 |
+| ASM-C-050 | section、GC、依赖闭包与 BSS | `toolchain.runtime_layout`、S11 |
+| ASM-C-060 | DWARF、GDB、linemap 与确定性 | `t2.debug`、`determinism.s12` |
+| ASM-C-070 | 对抗、输出安全与发布 | `adversarial.inline_asm`、release audit |
+
+每条契约的测试映射必须细化到 `TC-ASM-xxxx.yy` 子用例 ID 和 CTest 入口；豁免只能在 M0a
+冻结的 manifest 中显式登记理由，不得静默缺失。
+
+### 8.3 fixture 追溯
+
+`tests/fixtures/inline_asm/manifest.json` 按 §3.3 的字段契约严格解析，将目录组 case id 和
+子用例 id 映射到源码、侧车、profile/构建模式、契约 ID 和测试 ID。M0a 冻结具体 manifest，
+M0b 登记覆盖入口，M4 审计全部子用例在适用 profile 上的执行与结构断言。删除或修改 fixture
+必须同步 manifest、侧车期望、traceability 与本计划附录 A。
+
+## 9. 配置与环境矩阵
+
+| 维度 | 取值 | 用途 |
+| --- | --- | --- |
+| profile | 四 AOT profile | asm 全量门禁 |
+| W | 32/64 | VM 静态/运行时回归；产物分档案 |
+| 构建 | release/checked | 分开报告，不互比大小 |
+| 优化 | O0/O2 | 同一后端 lowering 的语义与确定性回归 |
+| 消毒器 | host ASan/UBSan | 前端、IR、registry 与宿主工具 |
+| 执行 | VM/QEMU | 同档案差分与裸机平台；VM 拒绝 asm |
+| 工具 | clang、llvm-ar、ld.lld、llvm-nm/readelf、llvm-dwarfdump、QEMU、gdb | 构建、结构解析、汇编、平台与调试 |
+| 文件系统 | 记录类型/block size | 磁盘占用只做同文件系统比较 |
+
+环境固定：`LC_ALL=C`、`LANG=C`、`TZ=UTC`、固定 stdin、固定工作目录、禁网络。报告记录
+profile、selector、构建模式、checked、debug、优化级别、工具链版本、QEMU/gdb 版本、case id、
+seed、raw body/产物 SHA-256 和原始诊断。墙钟时间、RSS 与 QEMU 耗时只作观测。
+
+### 9.1 验收命令
+
+```sh
+cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
+cmake --build .tmp/build
+
+ctest --test-dir .tmp/build --output-on-failure \
+  -R '^(frontend\.inline_asm|ir\.asm_intrinsics|runtime\.intrinsics)$'
+
+ctest --test-dir .tmp/build --output-on-failure \
+  -R '^(backend\.asm_shape|backend\.asm_execution|conformance\.s12_inline_asm|determinism\.s12)$'
+
+ctest --test-dir .tmp/build --output-on-failure \
+  -R '^(conformance\.s(7|8|9|10|11)_|determinism\.s(7|8|9|10|11|12)|release\.(t6_repro|s10_audit|layout))'
+
+ctest --test-dir .tmp/build --show-only=json-v1
+
+cmake -S . -B .tmp/build-asan -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g" \
+  -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+cmake --build .tmp/build-asan
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+  UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+  ctest --test-dir .tmp/build-asan --output-on-failure \
+  -R '^(frontend\.inline_asm|ir\.asm_intrinsics|runtime\.intrinsics)$'
+
+ctest --test-dir .tmp/build --output-on-failure
+ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+python3 tests/closeout.py --build-dir .tmp/build
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/tools/s10_release_audit.py --check
+```
+
+发布验证还必须执行：
+
+```sh
+python3 tests/run.py --build-dir .tmp/build --exec -- \
+  python3 tests/tools/s10_release_audit.py --check \
+  --require-g11-evidence="$SIGNED_G11_EVIDENCE" \
+  --g11-repo="$GITHUB_REPOSITORY"
+```
+
+此外必须执行 `AGENTS.md`“收尾工作”第 6 步列出的全部静态用例表、fuzz、golden、traceability
+与文档检查；聚焦命令不能替代完整清单。
+
+## 10. 交付物、评审与变更控制
+
+### 10.1 交付物
+
+| 交付物 | 内容 |
+| --- | --- |
+| 开发测试计划 | 本文 |
+| 内联汇编与 intrinsics 设计 | 语法、诊断、IR、后端、行表、registry 与风险 |
+| 语言标准 0.0.50 | 已冻结的源码契约；M0a 核对与设计/计划一致 |
+| fixture 语料 | `tests/fixtures/inline_asm/` 与 manifest |
+| 基线与阶段报告 | B0、M1–M3 阶段报告、Bf、产物与诊断摘要 |
+| 测试套件 | 新增 CTest 与既有回归 |
+| G14 记录 | 一页结论、范围、证据、复现命令、限制 |
+| 版本文档 | README/AGENTS/src/tests/docs map/CHANGELOG/发布审计 |
+
+### 10.2 评审
+
+- 计划评审：范围、质量目标、阶段、测试体系、G14 门槛；
+- 设计评审：语法、诊断、IR、寄存器/clobber、行表与 intrinsics 边界；
+- fixture 评审：期望来源、侧车、case id、traceability；
+- 门禁评审：四 profile 结果、VM 拒绝、调试、确定性、对抗、发布审计。
+
+### 10.3 变更控制
+
+- 计划变更：影响范围、阶段或验收门槛时，先修订计划并重新冻结；
+- 设计变更：影响语法、诊断、IR、寄存器、行表或 intrinsics 时，先修订设计并同步计划测试映射；
+- fixture 变更：同步 manifest、侧车、traceability 与附录 A；
+- 禁止通过放宽约束、增加例外、跳过 profile 或修改期望来让门禁通过；
+- 0.0.50 不改变既有公开 ABI、平台映射或非 asm 程序语义；语言增量必须先在标准 0.0.50
+  冻结，不得隐藏在实现补丁中。
+
+## 附录 A：fixture 目录与期望
+
+| case id | 目录 | 期望 |
+| --- | --- | --- |
+| `TC-ASM-0001` | `aarch64_basic/` | AArch64 两 profile 基本整数 asm；正常退出 |
+| `TC-ASM-0002` | `arm32_basic/` | ARM32 基本整数 asm；AAPCS32/栈对齐正确 |
+| `TC-ASM-0003` | `riscv32_basic/` | RISC-V32 基本整数 asm；ILP32/栈对齐正确 |
+| `TC-ASM-0004` | `operands_outputs_inputs/` | 多输出/输入、宽度、立即数与 `%N` 正确 |
+| `TC-ASM-0005` | `tied_operand/` | `inout` 读改写、单一分配与写回正确 |
+| `TC-ASM-0006` | `immediate/` | AArch64/ARM32 `#` 与 RISC-V32 立即数渲染正确 |
+| `TC-ASM-0007` | `clobber_caller_saved/` | caller-saved clobber 不破坏 live value |
+| `TC-ASM-0008` | `clobber_callee_saved/` | callee-saved clobber 保存/恢复与 ABI 正确 |
+| `TC-ASM-0009` | `volatile_order/` | `.volatile` asm 相对 volatile 访问/I/O 保持源序 |
+| `TC-ASM-0010` | `memory_effect/` | `.memory` 屏障禁止不安全重排；缺失声明按 UB 契约 |
+| `TC-ASM-0011` | `managed_labels/` | `@@IDENT` 块内分支、唯一化与跨块隔离 |
+| `TC-ASM-0012` | `multi_line_debug/` | 每 raw line 的 linemap/DWARF/GDB 正确定位 |
+| `TC-ASM-0013` | `unsafe_rejection/` | 非 unsafe 上下文报告 `TC_CE_UNSAFE_OPERATION` |
+| `TC-ASM-0014` | `safe_violation/` | `@safe` 函数报告 `TC_CE_SAFE_VIOLATION` |
+| `TC-ASM-0015` | `ct_rejection/` | const/static 初始化器报告 `TC_CE_CONST_FORM` |
+| `TC-ASM-0016` | `vm_rejection/` | W32/W64 VM 报告 `TC_CE_ASM_VM` |
+| `TC-ASM-0017` | `target_mismatch/` | selector 与 profile 不匹配报告 `TC_CE_ASM_TARGET` |
+| `TC-ASM-0018` | `invalid_operand/` | LHS/输出冲突、clause 重复/乱序、operand 类别/类型/宽度/容量/`%N` 报告 `TC_CE_ASM_OPERAND` |
+| `TC-ASM-0019` | `invalid_clobber/` | 未知/重复/保留/冲突 clobber 报告 `TC_CE_ASM_CLOBBER` |
+| `TC-ASM-0020` | `invalid_label/` | 重复/未定义托管标签报告 `TC_CE_ASM_LABEL` |
+| `TC-ASM-0021` | `invalid_effect/` | `.volatile`/`.memory` 重复或乱序报告 `TC_CE_ASM_EFFECT` |
+| `TC-ASM-0022` | `intrinsic_io_parity/` | I/O intrinsics 的 VM/AOT、short-read/EOF/error、提交一致 |
+| `TC-ASM-0023` | `intrinsic_platform_parity/` | platform exit/trap 记录、状态、span 与不返回一致 |
+| `TC-ASM-0024` | `heap_intrinsic_reserved/` | 内部发射 heap intrinsic 退出 71；无公开符号 |
+| `TC-ASM-0025` | `assembler_failure_no_output/` | 非法指令/未解析符号退出 70；无部分产物 |
+| `TC-ASM-0026` | `determinism_cross_root/` | asm/ELF/flat/IR/linemap 重复与跨根一致 |
+| `TC-ASM-0027` | `external_symbol_root/` | raw asm 外部符号引用由重定位/GC 正确保留 |
+| `TC-ASM-0028` | `var_asm_init/` | 单一 asm 输出初始化 `var`，正常返回后 DI 提交 |
+| `TC-ASM-0029` | `missing_end/` | asm 缺少 `end` 报告 `TC_CE_MISSING_END` |
+| `TC-ASM-0030` | `global_symbol_definition/` | raw asm 定义全局/`tc_*`/`.Ltc_*` 符号失败关闭 |
+| `TC-ASM-0031` | `fast_promise_asm/` | asm 不自动获得 `@pure`/`@readonly`/`@nounwind`/`@willreturn` 承诺 |
+| `TC-ASM-0032` | `checked_asm_opaque/` | checked build 不为 raw asm 内部访问插入 TC 检查 |

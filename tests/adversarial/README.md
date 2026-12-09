@@ -108,6 +108,6 @@ stale artifact is a test failure, never a killed mutant.
 ## References
 
 - [Testing guide](../README.md)
-- [0.0.46 language standard](../../docs/TC语言及编译器标准-0.0.46.md)
+- [0.0.46 language standard](../../docs/standards/TC语言及编译器标准-0.0.46.md)
 - [ABI rule matrix](../conformance/abi/README.md)
-- [Release audit](../../tests/tools/s10_release_audit.py)
+- [Release audit](../tools/s10_release_audit.py)

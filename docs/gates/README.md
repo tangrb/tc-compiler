@@ -1,7 +1,8 @@
 # 门禁状态（0.0.46–0.0.49）
 
 本目录只保留各阶段的当前门禁结论与可复现证据入口。逐轮审计、修复过程、历史 commit 与环境快照
-不进入分支文档；需要追溯时使用 git 历史。
+不进入分支文档；需要追溯时使用 git 历史。GitHub Release、CI、Issue 与在线页面只用于发布溯源，
+不能作为门禁或语义正确性的权威证据。
 
 | 门禁 | 阶段 | 结论 | 记录 |
 | ---- | ---- | ---- | ---- |
@@ -18,22 +19,21 @@
 | G10 | S10 多目标扩展与长期回归 | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 工具链与工程模型 | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 裸机瘦身与运行时模块化 | **PASS** | [G12 记录](TC-G12门禁报告-0.0.48.md)、[M4 记录](TC-M4集成对抗记录-0.0.48.md) |
-| G13 | 0.0.49 后端执行效率 | **PASS** | [G13 记录](TC-G13门禁报告-0.0.49.md)、[M0a 记录](TC-M0a前置证据记录-0.0.49.md)、[M0b 记录](TC-M0b实施基线记录-0.0.49.md)、[M1 记录](TC-M1字段复制记录-0.0.49.md)、[M2 记录](TC-M2帧调用记录-0.0.49.md)、[M3 记录](TC-M3浮点记录-0.0.49.md)、[开发测试计划 §7](../TC开发计划-0.0.49.md)、[后端设计](../TC后端执行效率设计-0.0.49.md) |
+| G13 | 0.0.49 后端执行效率 | **PASS** | [G13 记录](TC-G13门禁报告-0.0.49.md)、[M0a 记录](TC-M0a前置证据记录-0.0.49.md)、[M0b 记录](TC-M0b实施基线记录-0.0.49.md)、[M1 记录](TC-M1字段复制记录-0.0.49.md)、[M2 记录](TC-M2帧调用记录-0.0.49.md)、[M3 记录](TC-M3浮点记录-0.0.49.md)、[开发测试计划 §7](../plans/TC开发计划-0.0.49.md)、[后端设计](../designs/TC后端执行效率设计-0.0.49.md) |
 
 ## 当前结论
 
 - G0–G13 全部通过。
-- 0.0.49 后端执行效率设计与开发测试计划已冻结；M0a–M4 开发完成，Bf 与 G13 PASS；[v0.0.49 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) 已正式发布。
+- 0.0.49 后端执行效率设计与开发测试计划已冻结；M0a–M4 开发完成，Bf 与 G13 PASS；v0.0.49 已正式发布。
 - 0.0.48 开发测试计划与运行时模块化设计已冻结，固定 fixture 已登记；M0 基线、fixture
-  验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过；M4 增加 S11 产物/确定性、真实分配器 16 字节对齐与四 profile 最大 token/混合读取门禁，M5 本地收尾已完成。[v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已成功关闭 G12，发布流程见 [TC 发布流程](../TC发布流程.md)。
+  验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1、M2 的模块/函数 section 与 helper 隔离、M3 的 `D+1`/双 arena/输入缓冲已通过；M4 增加 S11 产物/确定性、真实分配器 16 字节对齐与四 profile 最大 token/混合读取门禁，M5 本地收尾已完成。v0.0.48 已成功关闭 G12，发布流程见 [TC 发布流程](../process/TC发布流程.md)。
 - 当前注册 141 项 CTest（fast 68）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
   `conformance.s10_long_branch` 后运行 140 项；`vm.gdb.protocol` 为 451 checks。
-- 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。[Release run 48028779874](https://github.com/tangrb/tc-compiler/actions/runs/48028779874) 的 Gate、双平台构建与 Publish 全部成功。
+- 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离，
   并行压力与 deadline/清理/进程身份对抗入口覆盖高负载行为。
-- 性能阶段报告校验冻结 calibration、当前工具链与 B0 绑定；在线文档由冻结 Markdown 生成并
-  校验源哈希；审查证据按统一 schema 采集并校验 JSON/JUnit/worktree/输出身份完整性；
+- 性能阶段报告校验冻结 calibration、当前工具链与 B0 绑定；审查证据按统一 schema 采集并校验 JSON/JUnit/worktree/输出身份完整性；
   产品工具从 `TC_BUILD_DIR` 发现；
   root 权限负向测试切换到 `nobody`，缺少账户或 fixture 不可遍历均失败关闭；LEX fuzz 使用 8×25
   确定性分片并保持原 200 trials 序列。
@@ -162,6 +162,6 @@
 | 开发反馈与度量 | `determinism.s1_runner`、`toolchain.performance_baseline`（时间与 RSS 仅作观测） |
 | 对抗验证与发布门禁 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.runtime_size`、`adversarial.mutation`、`release.audit_selftest`、`release.s10_audit` |
 
-规范依据始终是 [标准](../TC语言及编译器标准-0.0.46.md)、
-[设计](../TC原生编译器设计说明书-0.0.46.md) 与
-[开发测试计划](../TC开发测试计划-0.0.46.md)；门禁记录不增加或放宽任何规范要求。
+规范依据始终是 [标准](../standards/TC语言及编译器标准-0.0.46.md)、
+[设计](../designs/TC原生编译器设计说明书-0.0.46.md) 与
+[开发测试计划](../plans/TC开发测试计划-0.0.46.md)；门禁记录不增加或放宽任何规范要求。

@@ -6,11 +6,12 @@
 不改变当前语言契约；任一版本涉及语法、opcode、诊断、ABI 或可观察语义变化时，必须先冻结
 对应版本的标准与设计，再进入实现。
 
-当前已交付基线为 0.0.49 工具链，语言与契约保持 0.0.46/1，G0–G13 全部通过；[v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) 已正式发布。
+当前已交付基线为 0.0.49 工具链，语言与契约保持 0.0.46/1，G0–G13 全部通过；v0.0.49 已正式发布。
 0.0.48 开发测试计划与运行时模块化设计已冻结，M0 基线、fixture 验证与 arena 原型测量
-已通过；M1 的 4 KiB/GC/根集合与 B1 已通过，测试基建优化已落地，M2 的运行时模块与函数 section、M3 的 `D+1` 帧表/双 arena/输入缓冲已通过，M4 的 S11 门禁、真实分配器对齐与四 profile 最大 token 回归、M5 本地收尾已完成；普通 CTest 121/121、ASan/UBSan 120/120 通过，[v0.0.48](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 已正式发布。后续发布按 [TC 发布流程](TC发布流程.md) 执行。
-语言语义仍以 [TC 语言及编译器标准 0.0.46](TC语言及编译器标准-0.0.46.md) 为唯一权威，
-目标架构以 [TC 原生编译器设计说明书 0.0.46](TC原生编译器设计说明书-0.0.46.md) 为准，
+已通过；M1 的 4 KiB/GC/根集合与 B1 已通过，测试基建优化已落地，M2 的运行时模块与函数 section、M3 的 `D+1` 帧表/双 arena/输入缓冲已通过，M4 的 S11 门禁、真实分配器对齐与四 profile 最大 token 回归、M5 本地收尾已完成；普通 CTest 121/121、ASan/UBSan 120/120 通过，v0.0.48 已正式发布。后续发布按 [TC 发布流程](../process/TC发布流程.md) 执行。
+当前已交付基线的语言语义仍以 [TC 语言及编译器标准 0.0.46](../standards/TC语言及编译器标准-0.0.46.md)
+为唯一权威；0.0.50 的语言增量已冻结在 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md)。
+目标架构以 [TC 原生编译器设计说明书 0.0.46](../designs/TC原生编译器设计说明书-0.0.46.md) 为准，
 验证要求以 [TC 开发测试计划 0.0.46](TC开发测试计划-0.0.46.md) 为准。
 
 本规划替代 0.0.47 文档中“RTOS、中断与并发移交 0.0.48”的排期描述；0.0.47 已交付范围与
@@ -72,13 +73,13 @@
 解决“最小程序也拉入整个运行时”的问题，为后续标准库和 RTOS 控制 ELF/flat 文件体积与 BSS 内存占用。
 本版本不改变语言、opcode、诊断码、ABI 与程序语义。开发阶段、测试体系与 G12 验收见
 [TC 0.0.48 开发测试计划](TC开发计划-0.0.48.md)；模块、私有 API、构建/链接与 arena 等
-实现契约见 [TC 运行时模块化设计 0.0.48](TC运行时模块化设计-0.0.48.md)。
+实现契约见 [TC 运行时模块化设计 0.0.48](../designs/TC运行时模块化设计-0.0.48.md)。
 
 #### 里程碑
 
 **M0：基线与冻结验证**
 
-- 扩展 [performance_baseline.py](../tests/tools/performance_baseline.py)，覆盖最小 trap、纯整数、
+- 扩展 [performance_baseline.py](../../tests/tools/performance_baseline.py)，覆盖最小 trap、纯整数、
   I/O、浮点、struct 访问与 call-heavy 程序，采集四 profile B0；
 - 登记固定 fixture、case id、侧车与 traceability；
 - 在 `.tmp/` 中验证 384 KiB 浮点转换 arena 原型，任一 profile 超限即停止并修订设计。
@@ -92,7 +93,7 @@
 
 **M2：运行时模块与 section 粒度**
 
-- 拆分 [runtime 模块](../src/backend/common/runtime_core.c)、[semantics.c](../src/runtime/semantics.c)、
+- 拆分 [runtime 模块](../../src/backend/common/runtime_core.c)、[semantics.c](../../src/runtime/semantics.c)、
   format/input/num/arena，形成 core、memory、io、scalar、float32 与 softfloat64 等独立对象；
 - 实现类型专用私有 helper，隔离整数、float32 与 softfloat64 依赖；
 - 运行时 C 与手工汇编启用逐函数/数据 section，TC 函数、描述符和 trap/input/frame 数据按引用保留；
@@ -127,7 +128,7 @@
 #### 目标
 
 在不引入完整 regalloc 的前提下，降低访存和调用固定开销。本版本不改变语言与 ABI。
-详细实现契约见 [TC 后端执行效率设计 0.0.49](TC后端执行效率设计-0.0.49.md)，阶段、测试体系
+详细实现契约见 [TC 后端执行效率设计 0.0.49](../designs/TC后端执行效率设计-0.0.49.md)，阶段、测试体系
 与 G13 验收见 [TC 开发计划 0.0.49](TC开发计划-0.0.49.md)。
 
 #### 里程碑
@@ -184,12 +185,15 @@
 #### 目标
 
 提供 AOT 系统编程逃逸口，同时为标准库建立隐藏运行时接口。本版本需要新的语言/契约版本。
+[语言标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) 已冻结；详细实现契约见
+[TC 内联汇编与运行时 Intrinsics 设计 0.0.50](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)，
+阶段、测试体系与 G14 验收见 [TC 开发计划 0.0.50](TC开发计划-0.0.50.md)。
 
 #### 里程碑
 
-**M0：规范冻结**
+**M0：规范冻结与验证**
 
-明确：
+[语言标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) 已冻结；M0 验证并明确：
 
 - 仅 AOT；
 - 仅 `unsafe`；

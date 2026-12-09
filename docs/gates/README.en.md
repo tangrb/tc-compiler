@@ -2,7 +2,9 @@
 
 This directory keeps only the current gate conclusion and reproducible evidence
 entry points. Round-by-round audits, fix logs, historical commits and environment
-snapshots stay in git history rather than branch documentation.
+snapshots stay in git history rather than branch documentation. GitHub Releases,
+CI runs, issues and online pages are publication provenance only, not gate or
+semantic authorities.
 
 | Gate | Stage | Result | Record |
 | ---- | ----- | ------ | ------ |
@@ -19,27 +21,26 @@ snapshots stay in git history rather than branch documentation.
 | G10 | S10 multi-target expansion and long-term regression | **PASS** | [G10](TC-G10门禁报告-0.0.46.md) |
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12 record](TC-G12门禁报告-0.0.48.md), [M4 record](TC-M4集成对抗记录-0.0.48.md) |
-| G13 | 0.0.49 backend execution efficiency | **PASS** | [G13 record](TC-G13门禁报告-0.0.49.md), [M0a record](TC-M0a前置证据记录-0.0.49.md), [M0b record](TC-M0b实施基线记录-0.0.49.md), [M1 record](TC-M1字段复制记录-0.0.49.md), [M2 record](TC-M2帧调用记录-0.0.49.md), [M3 record](TC-M3浮点记录-0.0.49.md), [Development test plan §7](../TC开发计划-0.0.49.md), [Backend design](../TC后端执行效率设计-0.0.49.md) |
+| G13 | 0.0.49 backend execution efficiency | **PASS** | [G13 record](TC-G13门禁报告-0.0.49.md), [M0a record](TC-M0a前置证据记录-0.0.49.md), [M0b record](TC-M0b实施基线记录-0.0.49.md), [M1 record](TC-M1字段复制记录-0.0.49.md), [M2 record](TC-M2帧调用记录-0.0.49.md), [M3 record](TC-M3浮点记录-0.0.49.md), [Development test plan §7](../plans/TC开发计划-0.0.49.md), [Backend design](../designs/TC后端执行效率设计-0.0.49.md) |
 
 ## Current conclusion
 
 - G0–G13 PASS.
-- The 0.0.49 backend efficiency design and development test plan are frozen; M0a–M4 implementation is complete, Bf and G13 are PASS, and the [v0.0.49 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is published.
+- The 0.0.49 backend efficiency design and development test plan are frozen; M0a–M4 implementation is complete, Bf and G13 are PASS, and the v0.0.49 is published.
 - The 0.0.48 development test plan and runtime modularization design are frozen, and the
   fixed fixtures are registered. M0 baseline, fixture validation and arena prototype
   measurements pass. M1 4 KiB alignment, section GC, explicit roots and B1 also pass;
-  M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass. M4 adds S11 artifact/determinism gates, real allocator 16-byte alignment and four-profile maximum-token/mixed-read coverage; local M5 closeout is complete. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) closed G12. See the [TC release process](../TC发布流程.md).
+  M2 module/section granularity and helper isolation also pass; M3 `D+1` frames, dual arenas and bounded input/decimal buffers also pass. M4 adds S11 artifact/determinism gates, real allocator 16-byte alignment and four-profile maximum-token/mixed-read coverage; local M5 closeout is complete. The v0.0.48 closed G12. See the [TC release process](../process/TC发布流程.md).
 - The current suite registers 141 CTests (68 fast); closeout runs 2 automation gates and 51 static checks; the CI
   preset runs 140 tests after excluding the resource-heavy
   `conformance.s10_long_branch`; `vm.gdb.protocol` has 451 checks.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass;
-  all 27 critical source/evidence and 44 M1–M4 layout mutants are killed. [Release run 48028779874](https://github.com/tangrb/tc-compiler/actions/runs/48028779874) completed Gate, both platform builds and Publish successfully.
+  all 27 critical source/evidence and 44 M1–M4 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process
   snapshots, targeted incremental mutation builds and observational
   `TC_TEST_METRICS=1` timing/subprocess counters. Harness case/cleanup deadlines are
   independent, with concurrent stress and deadline/cleanup/process-identity adversarial entries.
-- Performance reports validate frozen calibration, current toolchain and B0 binding; online
-  documentation is generated from frozen Markdown with source-hash checks; review evidence uses
+- Performance reports validate frozen calibration, current toolchain and B0 binding; review evidence uses
   the shared schema with JSON, JUnit, worktree and output-identity integrity checks;
   product tools resolve from `TC_BUILD_DIR`;
   permission-negative tests drop to `nobody`, with missing accounts or non-traversable fixtures
@@ -172,6 +173,6 @@ git history rather than branch documentation.
 | Development feedback and measurement | `determinism.s1_runner`, `toolchain.performance_baseline` (time and RSS are observations only) |
 | Adversarial verification and release gates | `adversarial.semantics_oracle`, `adversarial.diagnostics`, `adversarial.pointer_state`, `adversarial.filesystem`, `adversarial.release_workflow`, `adversarial.runtime_size`, `adversarial.mutation`, `release.audit_selftest`, `release.s10_audit` |
 
-The normative sources remain the [standard](../TC语言及编译器标准-0.0.46.md),
-[design](../TC原生编译器设计说明书-0.0.46.md) and
-[test plan](../TC开发测试计划-0.0.46.md); gate records never add or relax a requirement.
+The normative sources remain the [standard](../standards/TC语言及编译器标准-0.0.46.md),
+[design](../designs/TC原生编译器设计说明书-0.0.46.md) and
+[test plan](../plans/TC开发测试计划-0.0.46.md); gate records never add or relax a requirement.

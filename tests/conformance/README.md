@@ -239,7 +239,7 @@ Positive tool cases use `TC-TOOL-SYN-NNNN`; the property case uses
 
 ## References
 
-- [0.0.46 test plan](../../docs/TC开发测试计划-0.0.46.md)
-- [0.0.46 language standard](../../docs/TC语言及编译器标准-0.0.46.md)
+- [0.0.46 test plan](../../docs/plans/TC开发测试计划-0.0.46.md)
+- [0.0.46 language standard](../../docs/standards/TC语言及编译器标准-0.0.46.md)
 - [Harness guide](../harness/README.md)
 - [Testing guide](../README.md)

@@ -1,17 +1,17 @@
 {
   "schema": "tc-traceability-coverage/1",
   "language_version": "0.0.46",
-  "spec": "docs/TC语言及编译器标准-0.0.46.md §12.3; §12.5.1; docs/TC开发测试计划-0.0.46.md 附录 A",
+  "spec": "docs/standards/TC语言及编译器标准-0.0.46.md §12.3; §12.5.1; docs/plans/TC开发测试计划-0.0.46.md 附录 A",
   "generated_from": {
     "codes_json": "tests/traceability/codes.json",
-    "standard": "docs/TC语言及编译器标准-0.0.46.md",
-    "design": "docs/TC原生编译器设计说明书-0.0.46.md",
-    "test_plan": "docs/TC开发测试计划-0.0.46.md",
+    "standard": "docs/standards/TC语言及编译器标准-0.0.46.md",
+    "design": "docs/designs/TC原生编译器设计说明书-0.0.46.md",
+    "test_plan": "docs/plans/TC开发测试计划-0.0.46.md",
     "sha256": {
-      "codes_json": "b0aaa907c2e2b6e225afdcf8ff9e2519cfc4775e1523e016b72007b9c8460e77",
+      "codes_json": "88884a0b10dee6a4931dd9f2768271a2815f22f1d6a4936f21e1cc291609dd2a",
       "standard": "bed708557ee9e9f578288e424a85c8c64bdd643bad165d19288766af75ca1676",
-      "design": "aab8bc2d2e0b68f029dc985d18b61b070144e9a8bfea0c64129cc1a133d244c9",
-      "test_plan": "ed09eb4c4b1d9158f366482b782efd4732b16e3e7dfc7bf1e463dd58d7822ff6"
+      "design": "91495a7e41d12ea572e6e3acfb4056bd5fd88931254e72890dfda3953f33c9a0",
+      "test_plan": "b54511936115b960c3b3e85449ab6b29eea0b7d6d295f5d579c9e2ea7c8eaa47"
     }
   },
   "policy": {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate tests/traceability/codes.json against the 0.0.46 standard.
 
-The authoritative source is docs/TC语言及编译器标准-0.0.46.md:
+The authoritative source is docs/standards/TC语言及编译器标准-0.0.46.md:
   * section 12.3 (the complete 65 CE + 15 RE table),
   * the section 12.3 preamble "字长相关条件" paragraph (the 12 W-sensitive
     codes), and
@@ -25,7 +25,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CODES = Path(__file__).resolve().parent / "codes.json"
-DEFAULT_STANDARD = REPO_ROOT / "docs" / "TC语言及编译器标准-0.0.46.md"
+DEFAULT_STANDARD = REPO_ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.46.md"
 
 STATIC_STAGES = {"LEX", "SYN", "LEX/SYN", "SEM", "CT"}
 CODE_RE = re.compile(r"^TC_(CE|RE)_[A-Z0-9_]+$")

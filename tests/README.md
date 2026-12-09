@@ -1,7 +1,7 @@
 # Tests
 
 测试层级、覆盖清单与门禁要求见
-[TC 开发测试计划 0.0.46](../docs/TC开发测试计划-0.0.46.md)；当前门禁状态见
+[TC 开发测试计划 0.0.46](../docs/plans/TC开发测试计划-0.0.46.md)；当前门禁状态见
 [门禁状态](../docs/gates/README.md)。
 
 0.0.47 当前套件覆盖三入口 CLI 契约、OOM 与输出/报告失败、工程模型、路径身份、
@@ -22,16 +22,16 @@ stdin、四种档案的调试 ELF、GDB 协议与语义；发布回归覆盖产�
 所有临时脚本、fixture 与编译产物置于项目 `.tmp/`，版本控制测试源仍位于 `tests/`。
 T3 的 journal/RSP/协议/语义测试为 `unit`/`toolchain`/`slow`，`vm.gdb.e2e` 为
 `unit`/`toolchain`/`aot` 且不属于 fast。上述入口依据
-[工程模型 §9.1](../docs/TC工程模型-0.0.47.md)与
-[工具链 §7.1](../docs/TC开发调试工具链-0.0.47.md)验收；未注册项不得作为当前套件或
+[工程模型 §9.1](../docs/designs/TC工程模型-0.0.47.md)与
+[工具链 §7.1](../docs/designs/TC开发调试工具链-0.0.47.md)验收；未注册项不得作为当前套件或
 PASS 证据。
 
 0.0.48 的固定语料已登记在 `fixtures/runtime_size/`，对应
-[开发测试计划](../docs/TC开发计划-0.0.48.md)与
-[运行时模块化设计](../docs/TC运行时模块化设计-0.0.48.md)。M0–M3 已注册
+[开发测试计划](../docs/plans/TC开发计划-0.0.48.md)与
+[运行时模块化设计](../docs/designs/TC运行时模块化设计-0.0.48.md)。M0–M3 已注册
 `toolchain.runtime_size_fixtures`、`toolchain.size_baseline`、`toolchain.runtime_layout` 与
 `toolchain.arena_prototype`，覆盖 fixture/侧车追溯、四 profile B0/B1、独立 ELF/归档解析、
-4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC；M3 增加 `D+1` 帧表、64/384 KiB 双 arena、16 KiB Token/replay、混合读取与 allocator 状态码断言。M4 增加 `conformance.s11_artifact`、`conformance.s11_runtime_alloc`、`determinism.s11` 与 B1→最终 ELF/BSS 比较；真实分配器由 `runtime.allocator` 覆盖对齐、拆分、复用、realloc 与容量边界。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 [TC 发布流程](../docs/TC发布流程.md)。
+4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC；M3 增加 `D+1` 帧表、64/384 KiB 双 arena、16 KiB Token/replay、混合读取与 allocator 状态码断言。M4 增加 `conformance.s11_artifact`、`conformance.s11_runtime_alloc`、`determinism.s11` 与 B1→最终 ELF/BSS 比较；真实分配器由 `runtime.allocator` 覆盖对齐、拆分、复用、realloc 与容量边界。M5 本地收尾完成，0.0.48 已正式发布且 G12 PASS；发布流程见 [TC 发布流程](../docs/process/TC发布流程.md)。
 
 0.0.49 后端执行效率设计与开发测试计划已冻结，fixture 根目录为
 `fixtures/backend_efficiency/`。M0a 已登记 `toolchain.backend_efficiency_manifest`、
@@ -45,8 +45,7 @@ manifest/追溯、报告契约与能力矩阵、RISC-V32 FP 状态 observer、�
 M0b 建立基线时不改变既有 lowering；M1–M4 已登记 `backend.asm_shape`、`backend.frame_abi`、
 `backend.float_fuzz`、`backend.report_cli` 与阶段 `backend.perf`，覆盖字段/复制、内联帧表、四 profile 浮点 fuzz、`--opt-report` 和 B1/B2/B3/Bf。
 
-0.0.49 文档站点由 `tools/backend_efficiency_docs_site.py` 从冻结 Markdown 生成，
-`docs.cleanup` 校验源 SHA-256。审查证据由 `tools/review_evidence_collect.py` 按统一 schema
+审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，
 JSON 重复键/非有限数、JUnit 重复 testcase/多结果节点、SKIP、disabled、空/嵌套/仅计数套件、隐藏失败节点、
 矛盾结果计数、dirty readiness 与输出/输入别名均失败关闭。权限负向测试在 root 下通过
@@ -86,7 +85,7 @@ QEMU 子进程超时；对应负向变异由 `adversarial.mutation` 执行。
 | Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料；`fixtures/backend_efficiency/` 登记 0.0.49 的 26 case/35 子用例、侧车、结构断言与四 profile calibration，manifest 字段由开发测试计划 §3.3 定义 |
 | Tools | `tools/` | L6 | `tc`/`tc-vm`/`tc-aot` CLI 契约（三入口版本、工程 CLI 语法、`--test` 发现/筛选与失败关闭、用法/档案、部分检查、诊断、实现错误、AOT 产物/显式拒绝、关闭 stdout/stderr、无副作用）；T1 `t1.observe`（IR/trace/stats、trap 上下文、输出身份/预留保护与确定性）；T2 `t2.debug`/`t2.gdb`（共享行表、公开 debug/DWARF v4、输出安全、真实 qemu/gdb 断点与单步）；T3 `vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e`（协议、语义与真实 gdb；均非 fast）；P4b `toolchain.debug_elf`（四种档案 ELF/DWARF 与真实 gdb）；G11 `toolchain.g11_evidence`（证据结构、矩阵、摘要与 provenance）；T4 `t4.diag`/`toolchain.diag_json`；T5 `toolchain.presets`（严格 C11/POSIX 静态守卫）/`toolchain.reduce`；T6 与 S10 发布审计（跨根/重复产物、80 码闭集、私有 core、三个 CLI、freestanding 符号、文档/版本一致性）及审计变异自测；`toolchain.performance_baseline`（编译/产物/VM/QEMU 规模报告，时间与 RSS 不作阈值）；0.0.49 M0a `toolchain.backend_efficiency_manifest`/`toolchain.backend_efficiency_report`/`toolchain.backend_efficiency_fp`/`toolchain.backend_efficiency_fp_state`/`toolchain.backend_efficiency_perf`（严格 manifest/追溯、报告契约与能力矩阵、RISC-V32 FP 状态 observer、三后端生成代码 F32/F64 正常/NaN/Inf helper 回退、strict trap、返回值、调用者状态、helper 命中与超时、四 profile dynamic-insn/ELF 协议）；M0b `backend.opt_facts`/`backend.frame_analysis`/`backend.report`/`backend.execution`/`backend.perf`（宿主能力/事实/帧分析/报告契约、fixture 静态与运行期望、四 profile B0 与跨根确定性）；M0–M5 `toolchain.runtime_size_fixtures`/`toolchain.size_baseline`/`toolchain.runtime_layout`/`toolchain.arena_prototype`/`runtime.unit`/`runtime.allocator`/`conformance.s11_artifact`/`conformance.s11_runtime_alloc`/`determinism.s11`（固定语料、四 profile B0/B1/最终、ELF/归档结构、4 KiB/GC/根集合、模块闭包/helper 隔离/函数与描述符 GC、双 arena 原型、真实分配器对齐、S11 产物/确定性/最大 token 与 B1→最终门槛） |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；S11 四 profile asm/ELF/flat 重复、跨根逐字节一致与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
-| Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
+| Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、规范/设计/计划/门禁记录不依赖外部 Release/CI/Issue 作为语义或验证权威、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
 | Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流与审查证据 JSON/JUnit/worktree/输出身份完整性负向变异、harness deadline/清理/进程身份、M0 工具失败关闭、M0a/M0b/M1/M2/M3/M4 后端效率证据与报告失败关闭、四 profile 深度 `D` trap 优先级、M1–M4 链接布局、S11 门禁、运行时缓冲失败关闭、目标内部错误/OOM 分离及 44 个布局变异、27 个关键源码/证据变异；见 [adversarial/README.md](adversarial/README.md) |
 
 对抗套件共 15 个 CTest：11 个 fast，`adversarial.backend_efficiency_m2`、

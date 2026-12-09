@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DESIGN = ROOT / "docs/TC后端执行效率设计-0.0.49.md"
+DESIGN = ROOT / "docs/designs/TC后端执行效率设计-0.0.49.md"
 FIXTURE_REPORT = ROOT / "tests/fixtures/backend_efficiency/opt_report/report.json"
 PROFILES = {"aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal"}
 TOP_FIELDS = [

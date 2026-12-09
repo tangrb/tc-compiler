@@ -2,17 +2,17 @@
 
 感谢关注 TC-Compiler。当前已发布分支是 **`tc-0.0.49`**，M0a–M4 开发完成、G13 PASS：0.0.46 clean-sheet 基线已实现，
 0.0.47 工具链与工程模型已交付，G0–G11 全部通过。0.0.48 的
-[开发测试计划](docs/TC开发计划-0.0.48.md)与
-[运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)已冻结，固定 fixture 已登记；
+[开发测试计划](docs/plans/TC开发计划-0.0.48.md)与
+[运行时模块化设计](docs/designs/TC运行时模块化设计-0.0.48.md)已冻结，固定 fixture 已登记；
 M0 基线、fixture 验证与 arena 原型测量已通过，M1 的 4 KiB/GC/根集合与 B1 已通过，
 M2 的运行时模块与函数 section、M3 的 `D+1` 帧表、双 arena 与有界输入/十进制缓冲已通过，
 M4 与 M5 本地收尾已完成，0.0.48 已发布且 G12 PASS。0.0.49 的
-[后端执行效率设计](docs/TC后端执行效率设计-0.0.49.md)与
-[开发测试计划](docs/TC开发计划-0.0.49.md)已冻结，M0a–M4 开发完成、G13 PASS。
+[后端执行效率设计](docs/designs/TC后端执行效率设计-0.0.49.md)与
+[开发测试计划](docs/plans/TC开发计划-0.0.49.md)已冻结，M0a–M4 开发完成、G13 PASS。
 后续版本顺序见
-[TC 开发目标规划 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
-[TC开发调试工具链-0.0.47.md](docs/TC开发调试工具链-0.0.47.md) 与
-[TC工程模型-0.0.47.md](docs/TC工程模型-0.0.47.md)。
+[TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
+[TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
+[TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -36,10 +36,10 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 文档优先
 
-语言/语义/诊断变更必须先更新 [TC 语言及编译器标准 0.0.46](docs/TC语言及编译器标准-0.0.46.md)；架构变更同步 [TC 原生编译器设计说明书 0.0.46](docs/TC原生编译器设计说明书-0.0.46.md)。
+语言/语义/诊断变更必须先更新 [TC 语言及编译器标准 0.0.46](docs/standards/TC语言及编译器标准-0.0.46.md)；架构变更同步 [TC 原生编译器设计说明书 0.0.46](docs/designs/TC原生编译器设计说明书-0.0.46.md)。
 0.0.47 已交付范围以两份 0.0.47 设计为准；0.0.48 的
-[开发测试计划](docs/TC开发计划-0.0.48.md)与[运行时模块化设计](docs/TC运行时模块化设计-0.0.48.md)
-已冻结，后续版本按 [TC 开发目标规划 0.0.48–0.0.56](docs/TC开发目标规划-0.0.48-0.0.56.md)
+[开发测试计划](docs/plans/TC开发计划-0.0.48.md)与[运行时模块化设计](docs/designs/TC运行时模块化设计-0.0.48.md)
+已冻结，后续版本按 [TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)
 的顺序推进。设计验收条款不是当前实现证据。
 
 ## 分支与提交
@@ -71,7 +71,7 @@ python3 tests/run.py --build-dir .tmp/build
 测试入口、标签、证据与性能口径统一见 [tests/README.md](tests/README.md)。耗时脚本支持
 `--jobs` 有界并行；mutation 使用定向增量构建；`TC_TEST_METRICS=1` 可开启观测性耗时与
 子进程计数，时间与 RSS 仍不作为门禁阈值。当前测试基建还包含性能基线工具链绑定、
-文档站点源哈希校验、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树产品工具发现、root 权限负向测试
+审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树产品工具发现、root 权限负向测试
 与 LEX fuzz 确定性分片。root 执行时，权限负向子进程会切换到 `nobody`，缺少账户或 fixture
 不可遍历均失败关闭，不以 SKIP 跳过。常用命令：
 
@@ -115,7 +115,7 @@ AOT 差分/工具链测试需要
 
 ## 发布
 
-正式发布必须遵循 [TC 发布流程](docs/TC发布流程.md)。核心约束：
+正式发布必须遵循 [TC 发布流程](docs/process/TC发布流程.md)。核心约束：
 
 - 分支 CI、ASan、签名 G11 证据、tag 与 Release 绑定同一个最终候选提交；
 - 自动 Release 的 `workflow_run` 使用 `master` 上的工作流，因此必须先将 `master` 快进到最终候选提交；

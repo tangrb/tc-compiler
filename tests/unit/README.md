@@ -184,5 +184,5 @@ lowering shape.  It currently runs 82 checks and needs no qemu/linker.
 
 - [Testing guide](../README.md)
 - [Traceability and case-id rules](../traceability/README.md)
-- [0.0.46 language standard](../../docs/TC语言及编译器标准-0.0.46.md)
-- [Native compiler design](../../docs/TC原生编译器设计说明书-0.0.46.md)
+- [0.0.46 language standard](../../docs/standards/TC语言及编译器标准-0.0.46.md)
+- [Native compiler design](../../docs/designs/TC原生编译器设计说明书-0.0.46.md)

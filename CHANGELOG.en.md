@@ -33,7 +33,7 @@
 ### Engineering and test infrastructure
 
 - Performance stage reports validate the frozen calibration and B0 digest/provenance binding before measurement; when tool versions change, they rebuild a same-environment baseline from the frozen B0 source commit with the current toolchain and reject mixed comparisons.
-- The 0.0.49 online documentation is generated from frozen Markdown with source-hash checks; review evidence uses the shared schema, binds current identity and rejects duplicate JSON keys, non-finite values, inconsistent result counts, dirty worktrees, SKIP, empty/nested/count-only JUnit reports, hidden failure nodes, invalid timestamps and digests with trailing newlines.
+- review evidence uses the shared schema, binds current identity and rejects duplicate JSON keys, non-finite values, inconsistent result counts, dirty worktrees, SKIP, empty/nested/count-only JUnit reports, hidden failure nodes, invalid timestamps and digests with trailing newlines.
 - Product tools resolve from `TC_BUILD_DIR`; toolchain manifests are strictly validated, build/manifest roots must agree, and invalid explicit overrides fail closed. Permission-negative tests drop root privileges to `nobody`, keep release-layout detached roots traversable and never skip.
 - LEX fuzz uses 8×25 deterministic shards, preserves the original 200-trial sequence and reports global trial numbers; the harness now has 880/880 cases.
 
@@ -43,7 +43,7 @@
 
 ### Status
 
-- [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is released; M0a–M4 implementation is complete and G13 is PASS. See the [TC release process](docs/TC发布流程.md).
+- [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is released; M0a–M4 implementation is complete and G13 is PASS. See the [TC release process](docs/process/TC发布流程.md).
 
 ## [0.0.48]
 
@@ -61,15 +61,15 @@
 - `tests/closeout.py --base <revision>` checks committed branch diffs; Release uses the latest stable release tag as its authoritative base.
 - Adversarial review evidence uses a shared schema validated by `toolchain.presets` and `release.s10_audit`.
 - Standard build commands select Clang explicitly; hosted ASan/UBSan and freestanding target tests are verified separately.
-- The formal procedure is documented in the [TC release process](docs/TC发布流程.md), including signed evidence, master fast-forward, tagging, automatic Release and artifact verification.
+- The formal procedure is documented in the [TC release process](docs/process/TC发布流程.md), including signed evidence, master fast-forward, tagging, automatic Release and artifact verification.
 
 ## [0.0.47]
 
 ### Language and contract baseline
 
 - The toolchain version is 0.0.47; the language and contract version remains 0.0.46/1.
-- The [0.0.46 language and compiler standard](docs/TC语言及编译器标准-0.0.46.md) and
-  [native compiler design](docs/TC原生编译器设计说明书-0.0.46.md) remain the semantic
+- The [0.0.46 language and compiler standard](docs/standards/TC语言及编译器标准-0.0.46.md) and
+  [native compiler design](docs/designs/TC原生编译器设计说明书-0.0.46.md) remain the semantic
   and backend baseline. The implementation remains zero-pass and provides no public C
   host library or embedding API/ABI.
 
@@ -93,11 +93,11 @@
 
 - The three private entry points are `tc`, `tc-vm` and `tc-aot`; they link only the
   private static `tc_core` library.
-- The complete [project model](docs/TC工程模型-0.0.47.md) is delivered, including
+- The complete [project model](docs/designs/TC工程模型-0.0.47.md) is delivered, including
   `tc --init-project`, `tc.project` v1 and `tc --test`. The compiler consumes project
   manifests, include/profile data, canonical roots and project-root-relative display
   paths.
-- The [development and debugging toolchain](docs/TC开发调试工具链-0.0.47.md) implements
+- The [development and debugging toolchain](docs/designs/TC开发调试工具链-0.0.47.md) implements
   IR/line-map output, observation and statistics, diagnostic JSONL, the VM GDB stub,
   the VM debug ELF, AOT source-level debugging, reproducible artifacts, a unified test
   runner and deterministic reduction.

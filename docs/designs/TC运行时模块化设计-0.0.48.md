@@ -2,12 +2,12 @@
 
 本文按三层组织：§1–§8 规定 0.0.48 的实现契约与内部边界；§9 只列验证映射；§10–§11
 记录实现约束、风险与后续移交。开发阶段、测试体系和 G12 验收流程见
-[TC 开发计划 0.0.48](TC开发计划-0.0.48.md)。本文不改变语言标准、公开 ABI 或平台区映射。
+[TC 开发计划 0.0.48](../plans/TC开发计划-0.0.48.md)。本文不改变语言标准、公开 ABI 或平台区映射。
 
 ## 0. 依据与范围
 
-- 文档状态：已冻结；M0 基线工具与 arena 原型、M1 的 4 KiB/GC/根集合与 B1、M2 的运行时模块/类型专用 helper/逐函数 section、M3 的 `D+1`/双 arena/输入与十进制缓冲已通过；M4–M5 本地收尾完成，真实分配器统一 16 字节 header/payload 对齐并增加直接与四 profile 回归；G12 已随 [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) 关闭，当前状态见 [G12 记录](gates/TC-G12门禁报告-0.0.48.md)。测试基建并行与增量构建不属于运行时模块契约。
-- 语言语义以 [TC 语言及编译器标准 0.0.46](TC语言及编译器标准-0.0.46.md) 为唯一权威；
+- 文档状态：已冻结；M0 基线工具与 arena 原型、M1 的 4 KiB/GC/根集合与 B1、M2 的运行时模块/类型专用 helper/逐函数 section、M3 的 `D+1`/双 arena/输入与十进制缓冲已通过；M4–M5 本地收尾完成，真实分配器统一 16 字节 header/payload 对齐并增加直接与四 profile 回归；G12 已随 v0.0.48 关闭，当前状态见 [G12 记录](../gates/TC-G12门禁报告-0.0.48.md)。测试基建并行与增量构建不属于运行时模块契约。
+- 语言语义以 [TC 语言及编译器标准 0.0.46](../standards/TC语言及编译器标准-0.0.46.md) 为唯一权威；
   51 个 opcode、80 个诊断码、零 pass 基线、公开 ABI 与平台档案保持冻结。
 - 本文规定 0.0.48 的裸机瘦身与运行时模块化实现：模块边界、profile 对象共享、section
   粒度、链接期回收、BSS/arena 配置和私有 runtime helper/API。
@@ -362,7 +362,7 @@ record 继续由 core/trap 按引用保留，不并入任何 read arena。
 | 语义、ABI、checked、确定性、调试 | S7/S8/S9/S10 既有套件与 `determinism.s11` |
 
 fixture 源码与侧车位于 `tests/fixtures/runtime_size/`，case id 与期望由
-[TC 开发计划 0.0.48](TC开发计划-0.0.48.md) 附录 A 维护；设计文档不重复 fixture 源码。
+[TC 开发计划 0.0.48](../plans/TC开发计划-0.0.48.md) 附录 A 维护；设计文档不重复 fixture 源码。
 
 ## 10. 实现约束与风险
 

@@ -33,7 +33,7 @@
 ### 工程与测试基建
 
 - 性能阶段报告强制校验冻结 calibration 与 B0 的摘要/provenance 绑定；工具链版本变化时使用当前工具链从冻结 B0 源码提交重建同环境基线，拒绝混比。
-- 0.0.49 在线文档由冻结 Markdown 生成，`docs.cleanup` 校验源 SHA-256；审查证据按统一 schema 采集，强制绑定当前身份，并严格拒绝重复 JSON 键、非有限数、矛盾结果计数、未清洁 worktree、SKIP、空/嵌套/仅计数 JUnit、隐藏失败节点、非法时间与带尾随换行的摘要。
+- 审查证据按统一 schema 采集，强制绑定当前身份，并严格拒绝重复 JSON 键、非有限数、矛盾结果计数、未清洁 worktree、SKIP、空/嵌套/仅计数 JUnit、隐藏失败节点、非法时间与带尾随换行的摘要。
 - 测试工具从 `TC_BUILD_DIR` 发现产品二进制；manifest 严格校验、构建树/清单根一致且显式工具覆盖失败关闭，root 权限负向测试切换到 `nobody`，release-layout 的 detached 根目录保持可遍历，不以 SKIP 跳过。
 - LEX fuzz 改为 8×25 确定性分片，保持原 200 trials 随机序列并报告全局 trial；harness 当前为 880/880。
 
@@ -43,7 +43,7 @@
 
 ### 状态
 
-- [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) 已正式发布；M0a–M4 开发完成，G13 PASS。发布流程见 [TC 发布流程](docs/TC发布流程.md)。
+- [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) 已正式发布；M0a–M4 开发完成，G13 PASS。发布流程见 [TC 发布流程](docs/process/TC发布流程.md)。
 
 ## [0.0.48]
 
@@ -61,15 +61,15 @@
 - `tests/closeout.py --base <revision>` 检查已提交分支差异；Release workflow 以最近稳定 release tag 为权威基线。
 - 对抗审查证据使用统一 schema，并由 `toolchain.presets` 与 `release.s10_audit` 校验。
 - 标准构建命令显式使用 Clang；宿主 ASan/UBSan 与 freestanding 目标测试分别验证。
-- 正式发布流程固化在 [TC 发布流程](docs/TC发布流程.md)，包括签名证据、master 快进、tag、自动 Release 与资产验收。
+- 正式发布流程固化在 [TC 发布流程](docs/process/TC发布流程.md)，包括签名证据、master 快进、tag、自动 Release 与资产验收。
 
 ## [0.0.47]
 
 ### 语言与契约基线
 
 - 工具链版本为 0.0.47，语言与契约版本仍为 0.0.46/1。
-- [0.0.46 语言及编译器标准](docs/TC语言及编译器标准-0.0.46.md)与
-  [原生编译器设计](docs/TC原生编译器设计说明书-0.0.46.md)继续作为语义和后端基线；
+- [0.0.46 语言及编译器标准](docs/standards/TC语言及编译器标准-0.0.46.md)与
+  [原生编译器设计](docs/designs/TC原生编译器设计说明书-0.0.46.md)继续作为语义和后端基线；
   实现保持零 pass，不提供 C 宿主公共库、嵌入 API/ABI。
 
 ### 宿主实现基线
@@ -88,10 +88,10 @@
 ### 工具链与工程能力
 
 - 三个私有入口为 `tc`、`tc-vm` 与 `tc-aot`，仅链接私有静态 `tc_core`。
-- 交付完整[工程模型](docs/TC工程模型-0.0.47.md)：`tc --init-project`、`tc.project` v1
+- 交付完整[工程模型](docs/designs/TC工程模型-0.0.47.md)：`tc --init-project`、`tc.project` v1
   与 `tc --test` 已实现；编译器消费工程 manifest、include/profile、canonical 根与
   工程根相对显示路径。
-- [开发调试工具链](docs/TC开发调试工具链-0.0.47.md)已实现 IR/行表输出、观测与统计、
+- [开发调试工具链](docs/designs/TC开发调试工具链-0.0.47.md)已实现 IR/行表输出、观测与统计、
   诊断 JSONL、VM GDBstub、VM 调试 ELF、AOT 源级调试、可复现产物、统一测试运行器与
   确定性缩减。
 - S1 确定性测试新增阶段选择、确定性分片与进度输出；完整门禁仍运行未分片套件。

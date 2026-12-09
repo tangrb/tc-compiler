@@ -125,7 +125,7 @@ def check_codes(failures: list[str]) -> None:
 
     standard_codes = {
         entry["code"]
-        for entry in parse_standard_codes(read("docs/TC语言及编译器标准-0.0.46.md"))
+        for entry in parse_standard_codes(read("docs/standards/TC语言及编译器标准-0.0.46.md"))
     }
     codes = read("src/diagnostic/codes.inc")
     ce = re.findall(r"\bTC_CE_[A-Z0-9_]+\b", codes)

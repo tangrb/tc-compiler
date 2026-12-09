@@ -12,22 +12,22 @@ description: >-
 # Add a TC-Compiler Feature
 
 Read [AGENTS.md](../../../AGENTS.md) first. Language semantics and diagnostics are
-owned by [TC 语言及编译器标准 0.0.46](../../../docs/TC语言及编译器标准-0.0.46.md);
-architecture is owned by [TC 原生编译器设计说明书 0.0.46](../../../docs/TC原生编译器设计说明书-0.0.46.md).
+owned by [TC 语言及编译器标准 0.0.50](../../../docs/standards/TC语言及编译器标准-0.0.50.md);
+architecture is owned by [TC 原生编译器设计说明书 0.0.46](../../../docs/designs/TC原生编译器设计说明书-0.0.46.md).
 Toolchain and project behavior additionally follow
-[TC 开发调试工具链 0.0.47](../../../docs/TC开发调试工具链-0.0.47.md) and
-[TC 工程模型 0.0.47](../../../docs/TC工程模型-0.0.47.md).
+[TC 开发调试工具链 0.0.47](../../../docs/designs/TC开发调试工具链-0.0.47.md) and
+[TC 工程模型 0.0.47](../../../docs/designs/TC工程模型-0.0.47.md).
 
 ## 1. Classify the change
 
 | Change | Owning area | Required checks |
 | --- | --- | --- |
-| Lexing, syntax, parse IR | `src/frontend/input.c`, `num.c`, `lex.c`, `parse.c` | Standard §2/§14; frontend and static conformance tests |
-| Modules, names, types, layout, conversions | `src/frontend/module.c`, `sem.c`, `src/ir/type.*`, `structs.h` | Standard §3–§5/§13; SEM/IR tests; W32 and W64 |
-| CFG, definite initialization, returns, calls, safety, annotations | `src/frontend/sem.c` | Standard §5/§8/§9/§12; SEM and diagnostic-order tests |
+| Lexing, syntax, parse IR | `src/frontend/input.c`, `num.c`, `lex.c`, `parse.c` | Standard §2/§15; frontend and static conformance tests |
+| Modules, names, types, layout, conversions | `src/frontend/module.c`, `sem.c`, `src/ir/type.*`, `structs.h` | Standard §3–§5/§14; SEM/IR tests; W32 and W64 |
+| CFG, definite initialization, returns, calls, safety, annotations | `src/frontend/sem.c` | Standard §5/§9/§10/§13; SEM and diagnostic-order tests |
 | Compile-time evaluation | `src/frontend/ct.c`, `src/runtime/semantics.c` | Standard §3.10/§4.10/§6; CT tests and static cases |
 | Final IR or printing | `src/frontend/irgen.c`, `src/ir/` | Frozen contracts in `src/CONTRACTS.md`; IR tests |
-| Runtime arithmetic, formatting, input, traps | `src/runtime/`, `src/vm/` | Standard §6/§11/§12; VM tests and golden/runtime cases |
+| Runtime arithmetic, formatting, input, traps | `src/runtime/`, `src/vm/` | Standard §6/§12/§13; VM tests and golden/runtime cases |
 | AArch64, ARM32, or RISC-V lowering | `src/backend/<target>/` | Design §9–§11; ABI, differential, platform, and determinism tests |
 | CLI, observation, diagnostics JSON, AOT artifacts | `src/driver/` | Toolchain design; CLI, observation, artifact, and output-safety tests |
 | Project model, initialization, project test runner | `src/project/`, `src/driver/test_runner.c` | Project model design; project and filesystem-identity tests |

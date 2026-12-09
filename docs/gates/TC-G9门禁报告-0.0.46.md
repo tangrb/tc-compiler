@@ -11,8 +11,8 @@ stdout/分帧 stdin、UART1 退出记录、PSCI SYSTEM_OFF、无 semihosting）�
 `arm32-baremetal` 使用 Cortex-M7 MPS2 AN500、AAPCS32/ILP32 softfp、独立 ARM32 后端，
 实现全部 51 个 opcode、EABI 64 位除法/内存辅助、未对齐访问、四设备策略与 checked build。
 `tc-aot` 支持目标分派、`--device=`、裸机链接脚本/区布局和 ELF/flat 产物。实现依据为
-[标准](../TC语言及编译器标准-0.0.46.md) §6/§8/§10/§11/§13，
-[设计](../TC原生编译器设计说明书-0.0.46.md) §7/§8/§10/§11/§14，以及测试计划 S9。
+[标准](../standards/TC语言及编译器标准-0.0.46.md) §6/§8/§10/§11/§13，
+[设计](../designs/TC原生编译器设计说明书-0.0.46.md) §7/§8/§10/§11/§14，以及测试计划 S9。
 
 ## 证据入口
 

@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.16)
 # tools tc / tc-vm / tc-aot.  Nothing is installed and no public API/ABI is
 # exported.
 #
-# Target architecture: docs/TC原生编译器设计说明书-0.0.46.md §14.
+# Target architecture: docs/designs/TC原生编译器设计说明书-0.0.46.md §14.
 project(TC-Compiler VERSION 0.0.49 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)

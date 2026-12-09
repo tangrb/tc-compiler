@@ -1,7 +1,7 @@
 # TC 发布流程
 
 本文规定 TC 工具链从候选分支到 GitHub Release 的标准发布流程。语言语义、诊断、ABI 与平台契约仍以
-[TC 语言及编译器标准 0.0.46](TC语言及编译器标准-0.0.46.md) 为准；发布流程不改变这些契约。
+[TC 语言及编译器标准 0.0.46](../standards/TC语言及编译器标准-0.0.46.md) 为准；发布流程不改变这些契约。
 
 ## 1. 发布原则
 
@@ -13,6 +13,8 @@
 5. **已发布 tag 不可移动**：Release 已发布后，修复必须使用新版本或 patch 版本，不得重写 tag。
 6. **未发布 tag 移动需确认**：tag 已推送但 Release 尚不存在时，修复会产生新候选提交；移动 tag 前必须确认
    没有已发布 Release 或下游依赖。
+7. **发布记录不是语义证据**：GitHub Release、CI、Issue 与在线页面只用于发布溯源；语言、设计、
+   测试和门禁结论以仓库内部文档与可复现验证为准。
 
 ## 2. 发布前检查
 
@@ -134,7 +136,7 @@ gh run list --workflow Release --limit 5
 
 发布成功后：
 
-- 将对应 G 门禁记录更新为 PASS，并链接成功 Release run；
+- 将对应 G 门禁记录更新为 PASS，记录内部测试入口与复现命令；Release run 只作发布溯源；
 - 同步 README、AGENTS、CONTRIBUTING、CHANGELOG、文档地图与测试 README；
 - 提交发布后的文档同步；不要移动已发布 tag；
 - 确认 `git status` 干净，`build/`、`.tmp/` 与生成物未入库。

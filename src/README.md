@@ -1,7 +1,7 @@
 # Compiler and toolchain implementation layout
 
 This directory is the **target module layout** from
-[TC Native Compiler Design 0.0.46](../docs/TC原生编译器设计说明书-0.0.46.md) §14.
+[TC Native Compiler Design 0.0.46](../docs/designs/TC原生编译器设计说明书-0.0.46.md) §14.
 Implemented: the private `tc_core` library, the `tc`/`tc-vm`/`tc-aot` entry points,
 the frozen headers, the `frontend/` reader/lexer/parser/module-loader/analyzer
 (LEX/SYN, IMPORT, names, types, conversions, layout, static instruction checks,
@@ -126,15 +126,15 @@ allocator now aligns headers and payloads to 16 bytes, with direct `runtime.allo
 unit coverage and four-profile maximum-token/mixed-read coverage in
 `conformance.s11_runtime_alloc`. M4 integration, S11 artifact/determinism gates,
 final size comparison and local M5 closeout are complete; 0.0.48 is released and G12 is PASS; see the
-[development test plan](../docs/TC开发计划-0.0.48.md) and
-[runtime modularization design](../docs/TC运行时模块化设计-0.0.48.md).
+[development test plan](../docs/plans/TC开发计划-0.0.48.md) and
+[runtime modularization design](../docs/designs/TC运行时模块化设计-0.0.48.md).
 `tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and
 archive-closure inspection, while `tests/tools/arena_capacity_check.py` builds the
 host-only dual-allocator prototype under `.tmp/`.
 
-The 0.0.49 [backend efficiency design](../docs/TC后端执行效率设计-0.0.49.md) and
-[development test plan](../docs/TC开发计划-0.0.49.md) are frozen. M0a–M4 implementation is
-complete and G13 is PASS; [v0.0.49](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49) is released. M1 adds four-profile direct field access and inline 1–16 byte
+The 0.0.49 [backend efficiency design](../docs/designs/TC后端执行效率设计-0.0.49.md) and
+[development test plan](../docs/plans/TC开发计划-0.0.49.md) are frozen. M0a–M4 implementation is
+complete and G13 is PASS; v0.0.49 is released. M1 adds four-profile direct field access and inline 1–16 byte
 small-struct copies; M2 adds conservative frame analysis, inline `TcRtFrameTable` updates and
 call fast paths; M3 adds native AArch64 F32/F64, ARM32 F32 and RISC-V32 F/D arithmetic/comparison
 while ARM32 F64 remains software-implemented; M4 adds `tc-aot --opt-report[=<path>]` with
@@ -145,8 +145,7 @@ separate from `fcsr` and restores `fcsr` before `mstatus`.
 Backend-efficiency stage reports validate the frozen calibration, record the current toolchain,
 and bind B0 to the exact calibration digest and provenance. Tool-version, measurement-script, or
 measurement-fixture drift triggers a same-environment B0 rebuild from the frozen source commit;
-mixed-toolchain comparisons fail closed. The online documentation site is generated from frozen Markdown with
-source-hash checks. Review evidence uses the shared schema with RFC3339 timestamp, exact commit/SHA
+mixed-toolchain comparisons fail closed. Review evidence uses the shared schema with RFC3339 timestamp, exact commit/SHA
 length, unique JSON keys, finite numbers, result-count invariants, JUnit summary/testcase/result-node,
 clean-worktree and output-identity validation; SKIP, disabled, empty, nested, count-only and
 hidden-failure reports fail closed. Product tools resolve from `TC_BUILD_DIR` with strict manifest,

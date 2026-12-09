@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate the 0.0.46 machine-readable diagnostic-code table.
 
-Single normative source: docs/TC语言及编译器标准-0.0.46.md §12.3.
+Single normative source: docs/standards/TC语言及编译器标准-0.0.46.md §12.3.
 Position rules: same document §12.5.1.
-First-test stage: docs/TC开发测试计划-0.0.46.md 附录 A.
+First-test stage: docs/plans/TC开发测试计划-0.0.46.md 附录 A.
 
 The generated JSON is committed.  `check_codes.py` re-derives the normative
 facts from the standard and verifies the committed JSON (and, optionally, the
@@ -25,8 +25,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-STANDARD = ROOT / "docs" / "TC语言及编译器标准-0.0.46.md"
-PLAN = ROOT / "docs" / "TC开发测试计划-0.0.46.md"
+STANDARD = ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.46.md"
+PLAN = ROOT / "docs" / "plans" / "TC开发测试计划-0.0.46.md"
 OUT = Path(__file__).resolve().parent / "codes.json"
 
 CODE_RE = re.compile(r"`(TC_(?:CE|RE)_[A-Z0-9_]+)`")
@@ -257,7 +257,7 @@ def build() -> dict:
         "clause_rank",
     ]
     return {
-        "spec": "docs/TC语言及编译器标准-0.0.46.md §12.3; §12.5.1; docs/TC开发测试计划-0.0.46.md 附录 A",
+        "spec": "docs/standards/TC语言及编译器标准-0.0.46.md §12.3; §12.5.1; docs/plans/TC开发测试计划-0.0.46.md 附录 A",
         "language_version": "0.0.46",
         "codes": [{k: c[k] for k in ordered} for c in codes],
     }
