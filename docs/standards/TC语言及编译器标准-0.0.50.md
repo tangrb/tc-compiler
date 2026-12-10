@@ -2201,7 +2201,7 @@ selector 与 profile 的对应关系固定为：`aarch64` 匹配 `aarch64-linux-
 4. 类型与转换：类别矩阵先于位宽检查；指针不参与 `cast`；`bitcast` 禁止项报告 `TC_CE_TYPE_MISMATCH`；`trunc` 只窄化；位宽按档案 W 计算。
 5. 安全：safe 代码在 unsafe 块外不含 unsafe 指令/调用；`@safe` 函数不含任何 `unsafe` 块（含空块）；`@safe` 违规报告 `TC_CE_SAFE_VIOLATION`；承诺违反不在静态阶段报错。
 6. 浮点：常量与运行时使用同一精度/舍入/异常优先级；不使用宿主扩展精度、FMA、FTZ/DAZ；异常顺序固定。
-7. I/O：输入 Token 完整匹配；输出字节确定；失败提交规则符合 §12.6；不受 locale 影响。
+7. I/O：输入 Token 完整匹配；输出字节确定；失败提交规则符合 §12.1–§12.3；不受 locale 影响。
 8. 平台：VM/AOT 对同一档案生成相同静态偏移；32/64 分档案差分，不比较跨档案静态结果；差分测试按地址字节差对拍，不比对绝对地址；checked build 的 trap 用例与静态诊断分开统计。
 9. 内联汇编：safe/CT/VM/目标不匹配、directive、非托管标签、保留符号和输出重叠按 §7
    拒绝；适用 AOT profile 的 operand、`imm`、clobber、标签、ABI、栈对齐、浮点状态自恢复、外部符号
