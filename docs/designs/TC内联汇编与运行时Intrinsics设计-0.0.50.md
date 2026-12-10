@@ -56,8 +56,10 @@ section、调试信息、文件访问、宏/条件汇编和目标状态控制权
 raw body 禁止 directive、数据定义、`.L*` 标签定义、数值局部标签、`;` 语句分隔符与
 `/* ... */` 块注释，禁止其它标识符标签定义、非标签符号定义/赋值和编译器保留符号引用。非保留
 `.L*` 引用按普通外部符号处理，必须满足 `asm_external_symbols`。directive 检查覆盖物理行首以及
-合法托管标签或数值标签定义之后的语句前缀；数值标签本身仍在 SEM 拒绝。该边界是 `CONTRACT`，
-不是实现建议；违反时按 §6.3 失败关闭。
+合法托管标签或数值标签定义之后的语句前缀；数值标签本身仍在 SEM 拒绝。placeholder、托管标签和
+保留前缀的 Token 边界按 §5.2/§5.5 封闭；FP/SIMD 数据寄存器在 asm 入口/出口属于保留状态，
+0.0.50 不提供其 clobber 类，临时使用必须由 raw asm 自行保存并恢复。该边界是 `CONTRACT`，不是
+实现建议；违反时按 §6.3 失败关闭。
 
 ## 1. 目标与约束
 
@@ -212,8 +214,9 @@ raw body 只允许目标指令、目标汇编器行注释和 `@@IDENT:` 托管�
 - `%N`、`%%`、`@@IDENT`、保留符号、数值标签引用以及 `;`/块注释 Token 扫描对 raw body 全文
   盲目执行；注释或字符串中的相同 Token 也参与检查。数值标签引用 Token 定义为
   `[0-9]+[fFbB]`，且前后字符均不得为 ASCII 字母、数字、下划线、`#`、`$` 或 `.`；命中时
-  报告 `TC_CE_ASM_LABEL`，位置为首个数字。directive 检查按 §5.1 的语句前缀规则执行，不解析
-  目标注释、字符串或指令操作数。字面量 `%` 必须写成 `%%`；0.0.50 不支持字面量 `@@`。
+  报告 `TC_CE_ASM_LABEL`，位置为首个数字。placeholder、托管标签和保留前缀的边界按 §5.5；
+  directive 检查按 §5.1 的语句前缀规则执行，不解析目标注释、字符串或指令操作数。字面量 `%`
+  必须写成 `%%`；0.0.50 不支持字面量 `@@`。
 
 ### 5.3 目标选择器与能力矩阵
 
@@ -249,6 +252,9 @@ RISC-V32 产物。AArch64 两 profile 共享同一 asm 前端与后端规则，�
 - `imm` 字面量沿用 `cast` 的源类型规则：无后缀整数按 `int64`，必须在 int64 范围；`u`/`U`
   按 `uint64`；负数字面量按 `int64`。整数 const 保留其声明类型和值。非整数 const 报告
   `TC_CE_ASM_OPERAND`；字面量超源类型范围仍优先报告 `TC_CE_LITERAL_RANGE`。
+- `imm_value` 保存 64 位二进制补码位模式：无符号值和非负有符号值零扩展至 64 位，负有符号值
+  符号扩展至 64 位；`imm_type` 保留源类型与符号性。后端按源类型的数学值渲染十进制立即数，
+  不得把 `imm_value` 直接当无符号数值渲染。
 - 立即数按目标语法渲染：AArch64/ARM32 使用 `#` 前缀，RISC-V32 不使用；十进制、无冗余
   前导零、负数使用 `-`。具体可表示范围由目标汇编器验证。
 - operand 编号为：隐式 LHS 输出（若存在）→ `out`/`inout`（若存在）→ `in`。`inout` 只占用
@@ -267,14 +273,18 @@ RISC-V32 产物。AArch64 两 profile 共享同一 asm 前端与后端规则，�
 
 raw body 只支持两种编译器替换：
 
-1. `%N`：引用按 §5.4 顺序编号的 operand，`N` 为十进制、无前导零。`%%` 表示字面量 `%`；
-   其它 `%` 形式（包括 `%wN`、`%xN`、越界或非数字）报告 `TC_CE_ASM_OPERAND`。
-2. `@@IDENT`：引用同一 asm 块内的托管标签。定义必须写成行首可选空白后的 `@@IDENT:`，
-   同一块内唯一；引用必须在本块内解析。重复定义或未定义引用报告 `TC_CE_ASM_LABEL`。
+1. `%N`：引用按 §5.4 顺序编号的 operand，`N` 为 `0` 或 `[1-9][0-9]*`，且 `N` 后不得紧跟
+   ASCII 字母、数字或下划线。`%%` 消耗两个字符并表示字面量 `%`；越界、前导零、`%N` 后紧跟
+   标识符字符，以及其它 `%` 形式报告 `TC_CE_ASM_OPERAND`，位置为该 `%`。`%%%0` 解析为 `%%`
+   后接 `%0`。
+2. `@@IDENT`：引用同一 asm 块内的托管标签。语句前缀允许零个或多个 `@@IDENT:` 定义，定义中
+   `IDENT` 与 `:` 之间不得有空白；引用必须在本块内解析。重复定义、未定义引用、语句前缀
+   `@@IDENT [ \t]* :` 的非精确形式，以及任何 malformed `@@` 均报告 `TC_CE_ASM_LABEL`。
 
-本节的 `IDENT` 采用标准 §15.2 的 ASCII 标识符形状，`[ \t]` 只表示空格/Tab。合法托管标签
-可与同一行的一条目标指令共存，但不得后接 directive。非托管标签定义、数值标签和符号赋值按
-以下封闭规则处理：
+本节的 `IDENT` 采用标准 §15.2 的 ASCII 标识符形状，`[ \t]` 只表示空格/Tab。`@@IDENT` 的
+`IDENT` 后不得紧跟 ASCII 字母、数字、下划线、`.`、`$`、`#` 或 `@`。malformed `@@` 定位到
+首个 `@`，其余托管标签诊断定位到标识符首字符。合法托管标签可与其后的一条目标指令共存，但
+不得后接 directive。非托管标签定义、数值标签和符号赋值按以下封闭规则处理：
 
 - 跳过合法托管标签后，语句前缀匹配 `IDENT [ \t]* :` 时报告 `TC_CE_ASM_LABEL`，位置为
   标识符首字符；该规则覆盖 `foo:`、`foo :` 和 `foo\t:`。
@@ -288,8 +298,11 @@ raw body 只支持两种编译器替换：
 
 后端把 `@@IDENT` 替换为按单元、指令、标签稳定顺序生成的唯一汇编符号。raw asm 保留命名
 空间闭集为 `tc_`、`__tc_`、`.Ltc_`；`tc_rt_*`、`tc_rt_i_*`、`tc_function_*` 是 `tc_` 的
-子集示例，不构成额外开放集合。命中保留命名空间时报告 `TC_CE_ASM_SYMBOL`，位置为 raw line
-中的符号 Token。跨 asm 块跳转不属于语言契约。
+子集示例，不构成额外开放集合。保留前缀从符号候选边界开始匹配，前一字符不得为 ASCII 字母、
+数字、下划线、`.` 或 `$`；命中时报告 `TC_CE_ASM_SYMBOL`，位置为保留前缀首字符。该扫描对
+raw body 全文盲目执行，注释、字符串和 `@@IDENT` 中的 `IDENT` 也参与检查。同一位置同时命中
+多种 asm 专用码时，优先级固定为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` → `TC_CE_ASM_OPERAND`。
+跨 asm 块跳转不属于语言契约。
 
 ### 5.6 `.volatile`、`.memory` 与控制流
 
@@ -301,7 +314,9 @@ raw body 只支持两种编译器替换：
 - clobber、operand 与 `.memory` 是独立效果；`.volatile` 不隐含 `.memory`，`.memory` 不隐含
   `.volatile`。
 - raw asm 必须正常落入下一条 TC 指令。块内可有 `@@IDENT` 托管标签和内部分支，但不得跳转到
-  块外、修改 SP/FP/静态基址/浮点控制与状态寄存器，或破坏目标 ABI 栈对齐后继续执行；违反属于
+  块外、净修改 SP/FP/静态基址/浮点控制与状态寄存器，或破坏目标 ABI 栈对齐后继续执行。临时
+  使用浮点控制/状态寄存器必须由 raw asm 自行保存并在返回前恢复；FP/SIMD 数据寄存器在入口/
+  出口必须保持原值，临时使用（包括内部分支调用造成的破坏）也必须自行保存并恢复。违反属于
   unsafe UB。
 - raw asm 内可以出现目标调用，但必须由 raw asm 自行保存/恢复 `lr`/`ra` 并满足目标 ABI；
   此类调用不进入 TC 调用图、不检查抽象调用深度 `D`，也不得用于绕过 TC trap。违反属于
@@ -393,7 +408,8 @@ SEM 必须缓冲同一模块内所有 asm 候选诊断，并按标准 §13.2 的
 
 1. VM 能力与目标选择器；VM 模式先报告 `TC_CE_ASM_VM`，AOT 模式再检查 selector 并报告
    `TC_CE_ASM_TARGET`。
-2. 安全上下文；复用 `TC_CE_UNSAFE_OPERATION` 和 `TC_CE_SAFE_VIOLATION`，不新增安全码。
+2. 安全上下文；函数体或 `#program` 顶层中的 asm 复用 `TC_CE_UNSAFE_OPERATION` 和
+   `TC_CE_SAFE_VIOLATION`，不新增安全码。模块级 `const`/`static var` 初始化器跳过本项。
 3. CT 形态；复用 `TC_CE_CONST_FORM`，位置为初始化器中的 `asm` 助记符。
 4. operand 内部名称、可见性、字段、DI、字面量和类型；继续使用既有诊断码。
 5. clobber 未知、重复或保留寄存器；产生 `TC_CE_ASM_CLOBBER`。容量检查使用本项验证后的
@@ -402,7 +418,8 @@ SEM 必须缓冲同一模块内所有 asm 候选诊断，并按标准 §13.2 的
    寄存器容量；产生 `TC_CE_ASM_OPERAND`。可赋值 LHS 与 `out`/`inout` 冲突、或 `var` 初始化器
    含显式输出均属本项。clobber 与 operand 分配重叠属于后端内部错误 71。
 7. `%N` placeholder、托管标签、非托管标签、数值标签定义/引用、保留符号引用和语句前缀符号
-   赋值；分别产生 `TC_CE_ASM_OPERAND`、`TC_CE_ASM_LABEL` 或 `TC_CE_ASM_SYMBOL`。其它符号
+   赋值；分别产生 `TC_CE_ASM_OPERAND`、`TC_CE_ASM_LABEL` 或 `TC_CE_ASM_SYMBOL`。同一位置
+   优先级固定为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` → `TC_CE_ASM_OPERAND`。其它符号
    定义由 §8.5 对象审计兜底。
 8. `.volatile`/`.memory` 重复或乱序；产生 `TC_CE_ASM_EFFECT`。
 
@@ -413,8 +430,9 @@ asm 在正常返回后标记目标已初始化。asm 不改变既有 CFG、调�
 普通非终止指令，raw body 的内部标签不进入 TC 标签命名空间。
 
 在 raw body 词法/结构检查通过后，组合情形的首诊固定为：VM + safe/`@safe` asm 报告
-`TC_CE_ASM_VM`；AOT + unknown target + safe/CT asm 先报告 `TC_CE_ASM_TARGET`；target 合法但
-处于 safe/CT 上下文时再报告安全或 `TC_CE_CONST_FORM`。
+`TC_CE_ASM_VM`；AOT + unknown target + safe/CT asm 先报告 `TC_CE_ASM_TARGET`；target 合法且
+处于函数体或 `#program` 顶层的 safe/CT 上下文时先报告安全诊断，再报告 `TC_CE_CONST_FORM`；
+模块级 `const`/`static var` 初始化器直接报告 `TC_CE_CONST_FORM`。
 
 ### 6.3 新增诊断码
 
@@ -423,10 +441,10 @@ asm 在正常返回后标记目标已初始化。asm 不改变既有 CFG、调�
 | 码 | 打印名 | 阶段 | 触发 | 主位置 |
 | --- | --- | --- | --- | --- |
 | `TC_CE_ASM_TARGET` | `AsmTarget` | SEM | selector 未知或与当前 AOT profile 不匹配 | `asm` 助记符 |
-| `TC_CE_ASM_OPERAND` | `AsmOperand` | SEM | LHS/输出形态、空 clause、clause 重复/顺序、operand 类别/类型/宽度、重复或前缀重叠输出、寄存器容量或 `%N` 非法 | LHS/输出目标、clause 关键字、operand、`reg`/`imm`、raw 行中首个非法 `%` 或第二个重叠输出目标 |
+| `TC_CE_ASM_OPERAND` | `AsmOperand` | SEM | LHS/输出形态、空 clause、clause 重复/顺序、operand 类别/类型/宽度、重复或前缀重叠输出、寄存器容量或 `%N` 非法 | LHS/输出目标、clause 关键字、operand、`reg`/`imm`、raw 行中首个非法 `%`、第二个重叠输出目标；容量定位 `asm` 助记符 |
 | `TC_CE_ASM_CLOBBER` | `AsmClobber` | SEM | clobber 未知、重复或保留寄存器 | clobber 标识符 |
-| `TC_CE_ASM_LABEL` | `AsmLabel` | SEM | 托管标签重复定义或引用未定义标签、数值局部标签定义/引用，或非托管标识符标签定义 | 第二个定义、首个未定义引用、数值标签定义/引用的首个数字，或非法标签标识符 |
-| `TC_CE_ASM_SYMBOL` | `AsmSymbol` | SEM | raw asm 引用编译器保留命名空间，或语句前缀符号赋值 | raw 行中的保留符号 Token，或符号赋值 LHS |
+| `TC_CE_ASM_LABEL` | `AsmLabel` | SEM | 托管标签重复定义或引用未定义标签、malformed `@@`、数值局部标签定义/引用，或非托管标识符标签定义 | 第二个定义、首个未定义引用、malformed `@@` 的首个 `@`、数值标签定义/引用的首个数字，或非法标签标识符 |
+| `TC_CE_ASM_SYMBOL` | `AsmSymbol` | SEM | raw asm 引用编译器保留命名空间，或语句前缀符号赋值 | raw 行中保留前缀的首字符，或符号赋值 LHS |
 | `TC_CE_ASM_VM` | `AsmVm` | SEM | VM 模式遇到内联汇编 | `asm` 助记符 |
 | `TC_CE_ASM_EFFECT` | `AsmEffect` | SEM | `.volatile`/`.memory` 重复或乱序 | 冲突后缀 Token |
 
@@ -439,9 +457,10 @@ asm 在正常返回后标记目标已初始化。asm 不改变既有 CFG、调�
 - asm 语句整体 span 从 `asm` 助记符到独立 `end` 行末；operand/clobber 诊断使用各自 Token。
   VM/目标、安全与 CT 形态诊断统一定位到 `asm` 助记符。
 - raw line span 保留原始 1 基行列；列按解码后的 ASCII 标量计，行终止符不计入下一行。
-- placeholder 诊断定位到 raw line 中首个非法 `%`；托管标签诊断定位到 `@@` 后的标识符首字符；
-  非托管标签诊断定位到标识符首字符，数值标签定义/引用定位到首个数字；保留符号引用定位到
-  符号 Token，语句前缀符号赋值定位到赋值 LHS。
+- placeholder 诊断定位到 raw line 中首个非法 `%`；托管标签诊断定位到 `@@` 后的标识符首字符，
+  malformed `@@` 定位到首个 `@`；非托管标签诊断定位到标识符首字符，数值标签定义/引用定位到
+  首个数字；保留符号引用定位到保留前缀首字符，语句前缀符号赋值定位到赋值 LHS。寄存器容量
+  诊断定位到 `asm` 助记符。
 - directive、`;`/块注释与 `end` 后多余 Token 的 `TC_CE_SYNTAX` 定位到首个非法 `.`、`;`、`/`
   或 Token；输出重叠定位到第二个重叠目标的路径 Token。
 - 行表必须能区分同一 `TC_ASM` 指令的不同 raw line；不得把所有行压成一条 span。
@@ -501,7 +520,7 @@ typedef struct TcAsmOperand {
     TcOperand src;             /* input/inout source; unused for pure output */
     const TcType *type;        /* reg operand value type; NULL for imm */
     const TcType *imm_type;    /* source type; non-NULL only for imm */
-    uint64_t imm_value;        /* canonical mathematical integer value */
+    uint64_t imm_value;        /* canonical 64-bit two's-complement bit pattern */
     uint32_t object_id;        /* output/inout object; TC_ASM_NO_OBJECT otherwise */
     TcSpan span;
 } TcAsmOperand;
@@ -572,8 +591,10 @@ typedef struct TcInstr {
 均由 IR arena 分配，IR 最终化后只读，随 IR 单元整体释放，不单独 free。`text` 在空 body 时也
 必须非空；`count > 0` 时对应数组指针必须非空。`output_objects` 与输出/读改写 operand 同序，
 长度等于输出/读改写 operand 数。`reg` operand 的 `type` 非空、`imm_type` 为空；`imm` operand 的
-`type` 为空、`imm_type` 非空，`src` 保存原始常量 operand，`imm_value` 保存规范化整数值。
-`object_id` 仅对输出/读改写非 `TC_ASM_NO_OBJECT`。后端分配的物理寄存器不得写回 IR。
+`type` 为空、`imm_type` 非空，`src` 保存原始常量 operand，`imm_value` 保存 64 位二进制补码位
+模式：无符号值和非负有符号值零扩展，负有符号值符号扩展；后端必须结合 `imm_type` 按源类型的
+数学值渲染立即数。`object_id` 仅对输出/读改写非 `TC_ASM_NO_OBJECT`。后端分配的物理寄存器不得
+写回 IR。
 
 `TC_ASM` 始终没有 `dst` 结果：`TcInstr.type` 为 `void`，`TcInstr.dst` 为 `TC_OP_DISCARD`，
 `tc_instr_has_result()` 为假，`tc_instr_is_terminator()` 为假。隐式 LHS 是编号 0 的纯输出
@@ -597,10 +618,11 @@ IR 最终化必须验证：
 - `aux->kind` 与 opcode 匹配，`TC_ASM` 的 target 与 profile 匹配，flags 只含冻结位，raw body
   与 line span 数量一致；`TC_ASM` 的 `type` 必须为 `void`、`dst` 必须为 `TC_OP_DISCARD`，
   `tc_instr_has_result()` 与 `tc_instr_is_terminator()` 均为假；
-- raw body 不含 directive、非托管标识符标签、数值局部标签定义/引用、`;`、块注释、语句前缀
-  符号赋值或编译器保留符号引用；
+- raw body 不含 directive、非托管标识符标签、数值局部标签定义/引用、`;`、块注释、malformed
+  `@@`、非法 `%N`/`%%` 边界、语句前缀符号赋值或编译器保留符号引用；
 - operand 编号连续，隐式/显式输出先于输入，`inout` 只占用一个 operand；`reg` 的 `type` 非空且
-  `imm_type` 为空，`imm` 的 `type` 为空、`imm_type` 非空，源类型和规范化值完整；
+  `imm_type` 为空，`imm` 的 `type` 为空、`imm_type` 非空，源类型完整，`imm_value` 与
+  `imm_type` 满足 §5.4 的 64 位二进制补码规范化规则；
 - `output_objects` 与输出/读改写 operand 的 `object_id` 逐项一致；输出对象 ID 无重复；沿
   `TcObject.parent` 祖先链检查无前缀重叠；`out`/`inout` 目标的 DI 状态已在 SEM 验证；
 - clobber 名称、重复、保留寄存器和容量已在 SEM 验证；IR 冻结不要求 clobber 与分配池交集
@@ -648,9 +670,10 @@ AOT 调试发射器使用该索引，不得重新扫描 raw body。VM 在 SEM �
    编译器 live value 的溢出，不要求按 C ABI 保存。
 5. 保证 SP 满足目标对齐，替换 `%N` 与 `@@IDENT`，原样发射 raw body；不得由后端补入
    directive 或非托管标签。
-6. 正常返回后按 operand 编号从左到右写回纯输出/读改写输出；恢复 clobber 与编译器临时状态。
-   raw asm 负责自行恢复临时使用的浮点控制/状态寄存器，后端不为其增加自动保存/恢复。raw asm
-   不返回时不写回。
+6. 正常返回后先恢复 frame/static base 和计算输出地址所需的编译器状态，再按 operand 编号从
+   左到右写回纯输出/读改写输出，最后恢复剩余 clobber。若实现选择先写回后恢复 clobber，必须
+   证明所有输出地址均不依赖任何被 clobber 的寄存器。raw asm 负责自行恢复临时使用的浮点控制/
+   状态寄存器与 FP/SIMD 数据寄存器，后端不为其增加自动保存/恢复。raw asm 不返回时不写回。
 7. 按 §8.6 发射行表；汇编器失败时丢弃 staging 产物并返回 70。
 
 物理寄存器分配是后端私有事实，不得修改 IR、优化报告或源码诊断。替代分配算法必须保持
@@ -673,6 +696,9 @@ AOT 调试发射器使用该索引，不得重新扫描 raw body。VM 在 SEM �
 - clobber 名称使用表中规范形式；AArch64 只接受 `xN` 和 `cc`，ARM32 只接受 `rN` 和
   `cc`，RISC-V32 只接受 ABI 名，不接受 `xN` 或 `cc`。
 - `cc` 表示 AArch64 `NZCV` 或 ARM32 `APSR` 条件标志；RISC-V32 没有等价通用标志 clobber。
+- FP/SIMD 数据寄存器（AArch64 `v`/`q`、ARM32 `s`/`d`、RISC-V32 `f`）在 asm 入口/出口属于
+  保留状态，不属于 operand 分配池或 clobber 集合；临时使用必须由 raw asm 自行保存并恢复。
+  违反为 unsafe UB，后端不为其增加自动保存/恢复。
 - raw body 直接书写保留寄存器不属于前端可解析错误，但编译器假设这些寄存器保持不变；
   违反属于 unsafe UB。后端不得为 raw body 中未声明的保留寄存器破坏提供补救。
 - AArch64 `x19`/`x20`、ARM32 `r10` 作为 frame/static base 时可由后端保存恢复；ARM32 `r9` 与
@@ -685,7 +711,9 @@ AOT 调试发射器使用该索引，不得重新扫描 raw body。VM 在 SEM �
 - caller-saved clobber 可能破坏后端临时寄存器；所有跨 asm 存活的 TC 值必须位于栈、非
   clobber 寄存器或已在 asm 前溢出。不得假设 raw asm 只修改声明列表。
 - 所有输入按 operand 编号从左到右读入；所有输出在 asm 正常返回后按 operand 编号从左到右
-  提交。raw asm 不返回时按平台异常路径终止，不执行 TC 写回。
+  提交。写回前必须恢复 frame/static base 和计算输出地址所需的编译器状态；先写回后恢复
+  clobber 仅在输出地址不依赖任何被 clobber 寄存器时允许。raw asm 不返回时按平台异常路径
+  终止，不执行 TC 写回。
 - raw asm 不得净修改 AArch64 `FPCR/FPSR`、ARM32 `FPSCR` 或 RISC-V32 `fcsr`；需要临时使用时
   必须自行保存并在返回前恢复。0.0.50 不提供系统寄存器 clobber 类。
 - 保存/恢复序列本身不得改变 trap span、调用深度、帧表 count、checked shadow 或浮点状态。
@@ -693,22 +721,27 @@ AOT 调试发射器使用该索引，不得重新扫描 raw body。VM 在 SEM �
 ### 8.4 栈对齐与固定状态
 
 规范性 ABI、asm 块入口 SP 对齐、frame/static base 和禁止 clobber 的寄存器统一见 §8.2，本节
-不重复维护矩阵。后端在 asm 前静态保证对齐，不为每次 asm 动态探测 SP。raw asm 必须保持 SP、
-固定寄存器和浮点控制/状态寄存器不变；需要切换栈或修改系统状态的代码不属于 0.0.50，应使用
-后续平台 intrinsic 或独立的系统编程接口。
+不重复维护矩阵。后端在 asm 前静态保证对齐，不为每次 asm 动态探测 SP。raw asm 在入口/出口必须
+保持 SP、固定寄存器和浮点控制/状态寄存器的值不变；临时使用浮点控制/状态寄存器时必须自行
+保存并恢复。FP/SIMD 数据寄存器在入口/出口必须保持原值，临时使用也必须自行保存并恢复。需要
+切换栈或修改系统状态的代码不属于 0.0.50，应使用后续平台 intrinsic 或独立的系统编程接口。
 
 ### 8.5 placeholder、标签与指令校验
 
 - `%N` 替换为规范寄存器名或目标立即数；替换只做词法边界匹配，不解析指令语义。
 - `@@IDENT` 替换为 `.Ltc_asm_<unit>_<instr>_<label>`；unit/instr/label 均使用稳定十进制
   ID，不使用源码路径、地址或哈希顺序。
-- 前端已拒绝所有 directive、非托管标识符标签、数值局部标签定义/引用、语句前缀符号赋值和
-  编译器保留符号引用；后端不得补入同类构造。
+- 前端已拒绝所有 directive、非托管标识符标签、数值局部标签定义/引用、malformed `@@`、非法
+  placeholder 边界、语句前缀符号赋值和编译器保留符号引用；后端不得补入同类构造。
 - raw body 原样交给集成汇编器。汇编器拒绝未知指令、非法 operand、越界立即数或非法标签时，
   驱动返回 `TC_IMPL_UNAVAILABLE`（70），保留稳定工具链诊断，不发布部分产物。
 - raw asm 的外部符号引用必须属于平台档案的 `asm_external_symbols` 有序集合。四个正式 profile
-  在 0.0.50 中默认该集合为空；测试Descriptor 可显式加入非保留符号，例如 `tc_asm_test_root`，
-  但不得进入正式 profile。未解析符号由链接器失败关闭。
+  在 0.0.50 中默认该集合为空。测试Descriptor 是 fixture manifest 子用例记录中的可选
+  `asm_external_symbols` 数组，每项为 `{ "name": string, "weak": bool }`；`name` 匹配
+  `[A-Za-z_.$][A-Za-z0-9_.$]*` 且不得命中保留前缀，`weak` 默认 `false` 且只允许用于未定义
+  weak 引用。例如非保留符号 `asm_test_root` 可用于测试。数组顺序即平台档案顺序；测试 harness
+  通过私有测试接口注入该描述符，它不是公开 CLI、源码语法或 C ABI，正式 profile 不得被源码或
+  公开入口修改。未解析符号由链接器失败关闭。
 - 汇编后、链接前执行按来源区分的对象符号审计。令 `U_asm` 为 raw asm 引入的未定义符号，
   `U_compiler` 为编译器生成代码引入的未定义符号，`D_compiler` 为编译器输出定义集，
   `D_runtime` 为实际链接的运行时归档/链接脚本定义集，`A` 为 `asm_external_symbols`，则必须满足：
@@ -726,10 +759,11 @@ AOT 调试发射器使用该索引，不得重新扫描 raw body。VM 在 SEM �
 
 ### 8.6 行表、DWARF 与确定性
 
-- 非 debug 构建只发射 raw body 和目标必需符号；`--debug` 为每个非空 raw line 发射 `.loc`，
-  并为 asm 块起止发射 DWARF 行记录。raw body 禁止 `.loc`/`.file`/`.cfi_*`，编译器独占 asm
-  行表与来源信息。
-- 空 raw line 保留源码行号但不发射机器码行；托管标签行使用标签所在源码行。
+- 非 debug 构建只发射 raw body 和目标必需符号；`--debug` 为产生目标地址的 raw line（指令行、
+  托管标签行）发射 `.loc` 与 DWARF 行记录，并为 asm 块起止发射行记录。raw body 禁止
+  `.loc`/`.file`/`.cfi_*`，编译器独占 asm 行表与来源信息。
+- 每个 raw line 均保留源码 span；空行和纯注释行不要求独立机器码行记录，托管标签行使用标签所在
+  源码行。
 - 行号偏移、raw line 序号和文本偏移必须由 §7.4 的统一索引提供，后端不得自行重算。
 - `--debug` 不得改变非 debug 代码字节、寄存器分配、标签后缀或 section 布局。
 - asm/ELF/flat 重复构建逐字节一致；跨根构建只允许既有路径归一化，不允许 raw body 或标签
@@ -817,9 +851,9 @@ status 映射为明确 trap 或单结果，不得引入多结果 IR。0.0.50 内
 - `TC_ASM` 不新增目标 section；raw body 使用调用函数当前 section。托管标签使用本地
   `.Ltc_asm_*` 符号，不进入全局符号表。raw body 禁止 section 切换、数据定义和 BSS directive。
 - raw body 只能引用平台档案 `asm_external_symbols` 中的外部符号；四个正式 profile 在 0.0.50
-  中默认该集合为空，测试Descriptor 可显式扩展。引用形成普通重定位并参与链接根集合。raw body
-  不得定义任何非托管符号，也不得引用编译器保留命名空间；未解析符号由链接器失败关闭，对象符号
-  审计按 §8.5 在链接前执行。
+  中默认该集合为空，测试Descriptor 按 §8.5 的 manifest 字段显式扩展。引用形成普通重定位并参与
+  链接根集合。raw body 不得定义任何非托管符号，也不得引用编译器保留命名空间；未解析符号由
+  链接器失败关闭，对象符号审计按 §8.5 在链接前执行。
 - intrinsics 复用 0.0.48 的 io、scalar、core、platform 模块与 0.0.49 的 helper 路径；非 I/O
   程序不得因 registry 存在而拉入 format/input/arena，非浮点程序不得拉入 softfloat64。
 - 保持 4 KiB 最大页、`--gc-sections`、`--icf=none`、精确 `KEEP` 根、RISC-V `--no-relax` 与
@@ -833,11 +867,11 @@ status 映射为明确 trap 或单结果，不得引入多结果 IR。0.0.50 内
 | 设计契约 | 测试入口/证据 |
 | --- | --- |
 | raw asm 语法、上下文关键字、目标与安全/CT/VM 拒绝 | `frontend.inline_asm`、`conformance.s12_inline_asm` |
-| directive/非托管标签/数值标签/符号策略拒绝、空 clause、`end` 恢复与首诊组合 | `frontend.inline_asm`、`adversarial.inline_asm` |
-| operand、clobber、placeholder、托管标签、输出重叠、纯输出清零、`imm` 与效果 | `frontend.inline_asm`、`backend.asm_shape`、`backend.asm_execution` |
+| directive/非托管标签/数值标签/malformed `@@`/placeholder 边界/符号策略拒绝、空 clause、`end` 恢复与首诊组合 | `frontend.inline_asm`、`adversarial.inline_asm` |
+| operand、clobber、placeholder、托管标签、输出重叠、纯输出清零、`imm` 补码规范化与效果 | `frontend.inline_asm`、`backend.asm_shape`、`backend.asm_execution` |
 | `TC_ASM`/`TC_INTRINSIC` aux C 布局、arena 所有权、无结果/单结果/void/terminator、打印、冻结与行表 | `ir.asm_intrinsics`、`t1.observe` |
-| 四 profile 汇编、链接、执行、ABI、浮点状态自恢复、外部符号允许集合与失败关闭 | `backend.asm_execution`、`conformance.s12_inline_asm` |
-| 每 raw line 的 GDB、DWARF、linemap 与确定性 | `t2.debug`、`determinism.s12` |
+| 四 profile 汇编、链接、执行、ABI、FP/SIMD 保留状态、写回前状态恢复、外部符号允许集合与失败关闭 | `backend.asm_execution`、`conformance.s12_inline_asm` |
+| 每 raw line 的 span、可执行行 GDB/DWARF、linemap 与确定性 | `t2.debug`、`determinism.s12` |
 | intrinsics registry、I/O/平台语义与 VM/AOT 一致 | `runtime.intrinsics`、S7/S8/S9/S10 既有套件 |
 | 私有边界、heap 保留 ID 与无公共 ABI | `runtime.intrinsics`、`adversarial.inline_asm` |
 | 依赖闭包、section、GC 根与 BSS 零回归 | `toolchain.runtime_layout`、`conformance.s11_artifact` |
@@ -848,7 +882,9 @@ fixture 目录与 case id 由 [TC 开发计划 0.0.50](../plans/TC开发计划-0
 ## 12. 实现约束与风险
 
 - raw body 是 opaque 指令文本，编译器不能证明其任意指令效果；directive、非托管标签、文件
-  包含和保留符号已被语法边界排除，剩余效果通过 clobber、memory effect 和保留状态契约限制。
+  包含和保留符号已被语法边界排除，placeholder、托管标签和保留前缀按 §5.5 的封闭 Token 规则
+  扫描。剩余效果通过 clobber、memory effect 和保留状态契约限制；FP/SIMD 数据寄存器在入口/
+  出口保持原值，临时使用必须自行保存并恢复。
 - `@pure`/`@readonly`/`@nounwind`/`@willreturn` 不会因 raw body 未见副作用而自动成立；优化器
   必须保持保守，实际承诺违反按 UB 处理。
 - checked build 不为 raw asm 内部访问插入 TC 对象、边界或未初始化检查；raw asm 自行负责
@@ -856,14 +892,19 @@ fixture 目录与 case id 由 [TC 开发计划 0.0.50](../plans/TC开发计划-0
 - 32 位 operand 只支持 ≤32 位值；若后续需要 64 位寄存器对，必须单独冻结分配、对齐和
   ABI，不得在实现阶段隐式扩展。
 - clobber 保存/恢复与函数既有 prologue 必须协调；不能重复保存导致栈预算回归，也不能省略
-  必要保存破坏 callee-saved。浮点控制/状态寄存器必须保持进入 asm 前的值。
+  必要保存破坏 callee-saved。浮点控制/状态寄存器在入口/出口必须保持原值；FP/SIMD 数据寄存器
+  在入口/出口必须保持原值，临时使用必须自行保存并恢复。
 - 输出目标必须按存储对象路径拒绝重复和前缀重叠；不能仅比较 Token 文本，否则整体结构体与
-  字段输出会产生未定义提交顺序。
-- `imm` 必须在 IR 中保留规范化整数值和源类型，不能到后端重新解释字面量，否则 W32/W64 与
-  三目标的范围和渲染可能分叉。
-- 0.0.50 只使用 `@@IDENT` 托管标签；数值局部标签定义/引用按 §5.2/§5.5 的封闭词法规则
-  拒绝，避免目标汇编器的跨块数值标签作用域破坏块边界。外部符号引用必须限制在平台允许集合，
-  保留命名空间通过前端扫描和对象符号审计双重失败关闭。
+  字段输出会产生未定义提交顺序。写回前必须恢复 frame/static base 和输出地址所需的编译器
+  状态，不能因 clobber 恢复顺序产生错误地址。
+- `imm` 必须在 IR 中保留 64 位二进制补码规范化值和源类型，不能到后端重新解释字面量，否则
+  W32/W64 与三目标的负数、无符号上界和渲染可能分叉。
+- 0.0.50 只使用 `@@IDENT` 托管标签，允许同一语句前缀出现多个托管标签；malformed `@@`、
+  数值局部标签定义/引用按 §5.2/§5.5 的封闭词法规则拒绝，避免目标汇编器的跨块数值标签作用域
+  破坏块边界。外部符号引用必须限制在平台允许集合，保留命名空间通过前端扫描和对象符号审计
+  双重失败关闭。
+- 测试Descriptor 只通过 fixture manifest 的 `asm_external_symbols` 字段和私有测试接口生效；
+  正式 profile 必须保持默认空集，不能因测试描述符泄漏而扩大允许符号或公开 helper ABI。
 - raw asm 调用必须遵循平台档案冻结的 AAPCS64/AAPCS32（ARM ABI 2024Q3）/RISC-V ELF psABI v1.0
   ILP32 契约；不得把“目标 ABI”留作未定义的实现细节。
 - 行表从“一指令一 span”扩展为“一指令多 raw line”时，必须同步 AOT `.loc`、DWARF、linemap dump
