@@ -136,9 +136,12 @@ review evidence uses the shared schema with JSON/JUnit/worktree/output-identity 
 product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop to `nobody`; LEX fuzz uses
 8×25 deterministic shards while preserving the original 200-trial sequence.
 
-The 0.0.50 [inline assembly and runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. G14 implementation is
-pending; the current source and test suite remain the delivered 0.0.49 baseline.
+The 0.0.50 [language standard](../docs/standards/TC语言及编译器标准-0.0.50.md),
+[inline assembly and runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
+and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. The standard is
+normative; the intrinsics registry uses only TC core types and helper calling conventions are
+implementation details. G14 implementation is pending; the current source and test suite remain
+the delivered 0.0.49 baseline.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure

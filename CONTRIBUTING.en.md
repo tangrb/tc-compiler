@@ -20,7 +20,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 - G14 implementation, testing and evidence for 0.0.50 inline assembly and hidden runtime intrinsics.
 - Regression, evidence and documentation maintenance for the released 0.0.49.
 - Release-process and Release-gate maintenance.
-- 0.0.46 standard errata, ambiguity clarifications, diagnostic/platform-profile revisions.
+- Consistency maintenance for the 0.0.50 standard, design and test plan, plus errata, ambiguity clarifications and diagnostic/platform-profile revisions for the delivered 0.0.46 standard.
 - Native compiler design: IR, ABI, profiles, roadmap.
 - `src/` frozen contracts, module boundaries and front-end interfaces.
 - 32/64-bit semantics: `usize`/`isize`, `sizeof`, `bitcast`/`trunc`, layout, and target-dependent rules.
@@ -33,7 +33,7 @@ Not accepted:
 
 ## Documentation first
 
-Language/semantic/diagnostic changes must first update the corresponding standard. Work on 0.0.50 follows the [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md); the delivered baseline remains the [0.0.46 standard](docs/standards/TC语言及编译器标准-0.0.46.md). Architecture changes update the corresponding design document.
+Language/semantic/diagnostic changes must first update the corresponding standard. Work on 0.0.50 follows the [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) as the sole normative authority; the delivered baseline remains the [0.0.46 standard](docs/standards/TC语言及编译器标准-0.0.46.md). Design documents, `src/CONTRACTS.md` and test plans must not add, relax or replace the standard. The intrinsics registry uses only TC core types; private helper signatures and calling conventions are implementation details, not ABI contracts. Architecture changes update the corresponding design document.
 The delivered 0.0.47 scope follows the two 0.0.47 designs. The 0.0.48
 [development test plan](docs/plans/TC开发计划-0.0.48.md) and
 [runtime modularization design](docs/designs/TC运行时模块化设计-0.0.48.md) are frozen; later versions

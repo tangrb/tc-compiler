@@ -61,8 +61,8 @@ Rules:
 - Reuse `runtime/semantics.c` for arithmetic and conversions; do not create a
   second implementation for CT, VM, or one backend.
 - Preserve the frozen `TcBlock` layout and frozen operand/instruction shapes.
-- Keep the 80-code diagnostic set closed. Implementation failures use the
-  private implementation-error mapping, not language diagnostics.
+- Keep the diagnostic set closed at the count defined by the target standard.
+  Implementation failures use the private implementation-error mapping, not language diagnostics.
 - Preserve strict C11/POSIX 2008 boundaries and the private `tc_core`-only build.
 - Do not reintroduce a C host public library, embedding API, or AOT embed mode.
 - Treat 32-bit and 64-bit profiles explicitly for `usize`/`isize`, `sizeof`,

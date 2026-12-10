@@ -6,6 +6,8 @@
 
 - Froze AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 86 diagnostic codes and the private runtime-intrinsics boundary.
 - Defined the raw-asm directive, label, symbol, section, debugging and file-access boundary, together with output-overlap, `imm`, ABI, register, floating-point-state and intrinsic result/terminator contracts.
+- Converged the intrinsics registry on TC core types (`ptr<uint8>`/`usize`/`void`); helper calling conventions remain implementation details. Hardened directive rejection after labels, statement separators and block comments, and made object-symbol audits distinguish raw-asm from compiler origins.
+- Removed internal duplication and redundant emphasis from the standard, and established the standard as the sole normative authority over design, implementation contracts and test plans.
 - Registered 47 fixed fixtures and the G14 gate in the development test plan; G14 is pending implementation.
 
 ## [0.0.49]

@@ -46,8 +46,9 @@ PASS 证据。
 0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，G14 待实施。计划在
 `fixtures/inline_asm/` 登记 47 个固定 fixture，并规划 `frontend.inline_asm`、
 `ir.asm_intrinsics`、`backend.asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、
-`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm`。这些入口在 G14
-实施前不属于当前套件，不得作为 PASS 证据。
+`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm`。计划重点覆盖标签、
+语句分隔符和块注释后的 directive，仅使用 TC 类型的 intrinsics registry、动态结果/terminator
+与按来源的符号审计。这些入口在 G14 实施前不属于当前套件，不得作为 PASS 证据。
 
 审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，

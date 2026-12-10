@@ -22,7 +22,7 @@ test, evidence and toolchain code unless the change explicitly targets them.
   derive semantics from old implementations or current output.
 - [ ] Frozen IR layouts, opcode shapes, type identity rules, pointer-state rules,
   and diagnostic ordering remain intact.
-- [ ] The 80-code diagnostic set is unchanged unless the standard explicitly
+- [ ] The diagnostic set is unchanged unless the target standard explicitly
   changes; implementation errors are not added as language diagnostics.
 - [ ] Arithmetic, conversion, formatting, and input behavior reuse the shared
   runtime semantic core rather than a second implementation.

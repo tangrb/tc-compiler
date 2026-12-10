@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.49` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径 |
 | 门禁 | G0–G13 全部通过 |
-| 当前阶段 | [0.0.49 已正式发布](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49)，G13 PASS；0.0.50 标准与设计已冻结，G14 待实施 |
+| 当前阶段 | [0.0.49 已正式发布](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49)，G13 PASS；0.0.50 标准、设计与测试计划已冻结，G14 待实施 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -26,6 +26,10 @@ S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用
 53 个内部 IR opcode、86 个诊断码与私有 intrinsics 边界；G14 待实施。当前工程约定还包括性能
 基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
 产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
+
+0.0.50 标准是唯一规范权威；intrinsics registry 只使用 TC 核心类型，helper 调用方式不属于 ABI
+契约。raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按 raw asm/编译器
+来源区分。
 
 ## 快速开始
 

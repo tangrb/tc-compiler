@@ -29,6 +29,9 @@ semantic authorities.
   G14 is pending implementation.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 86 diagnostic codes and
   the private intrinsics boundary. The plan registers 47 fixed fixtures; they are not current CTests yet.
+- The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
+  rejection covers labels, statement separators and block comments; object-symbol audits distinguish
+  raw-asm and compiler origins.
 - The current suite registers 141 CTests (68 fast); closeout runs 2 automation gates and 51 static checks.
   The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`;
   `vm.gdb.protocol` has 451 checks.

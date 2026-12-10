@@ -16,7 +16,9 @@ RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 快速路径，ARM32 F64 保持软件实现，G13 PASS 并已正式发布。正式发布流程见
 `docs/process/TC发布流程.md`。
 0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，规定 AOT-only
-raw asm、52 个源码 opcode、53 个内部 IR opcode、86 个诊断码与私有 intrinsics 边界；G14 待实施。
+raw asm、52 个源码 opcode、53 个内部 IR opcode、86 个诊断码与私有 intrinsics 边界。标准是唯一
+规范权威；intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI；raw asm directive
+边界覆盖标签、语句分隔符和块注释，对象符号审计按来源区分。G14 待实施。
 
 ## StepCode 项目资源
 

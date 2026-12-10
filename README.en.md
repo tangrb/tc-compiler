@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.49` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths |
 | Gates | G0–G13 PASS |
-| Current stage | [0.0.49 released](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49), G13 PASS; 0.0.50 standard and design are frozen, G14 pending implementation |
+| Current stage | [0.0.49 released](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49), G13 PASS; 0.0.50 standard, design and test plan are frozen, G14 pending implementation |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -31,6 +31,11 @@ G14 is pending implementation. Current engineering conventions also include tool
 binding for performance baselines, review-evidence JSON/JUnit/worktree/output-identity integrity
 validation, build-tree product-tool discovery, root-aware permission tests and deterministic LEX-fuzz
 sharding with unchanged total coverage.
+
+The 0.0.50 standard is the sole normative authority. The intrinsics registry uses only TC core
+types, and helper calling conventions are not ABI contracts. Raw-asm directive rejection covers
+labels, statement separators and block comments; object-symbol audits distinguish raw-asm and
+compiler origins.
 
 ## Quick start
 
