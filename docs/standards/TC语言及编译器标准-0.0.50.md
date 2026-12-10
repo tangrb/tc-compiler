@@ -281,7 +281,7 @@ raw asm 的目标指令效果除 §7 的编译器契约外由目标平台定义�
 8. 在指令或 `var` 初始化器位置识别到 `asm` 后跟 `.` 目标选择器时，头部按普通 Token 扫描；
    首行 `then` 后切换到 raw line 扫描，直到去掉行首和行尾空格/Tab 并移除可选 TC 行注释后整行
    恰为 `end` 的行。`end` 后出现其它 Token 报告 `TC_CE_SYNTAX`。raw body 不进入普通 Token 流；
-   行首去掉空格/Tab 后以 `.` 开头的行报告 `TC_CE_SYNTAX`。
+   directive 按 §7.2 扫描物理行首和合法标签后的语句前缀，`;`/块注释 Token 一律报告 `TC_CE_SYNTAX`。
 
 #### 2.7.2 逻辑行与缩进
 
@@ -1260,10 +1260,13 @@ OUT[其他指令] = IN[n]
   恰为 `end` 的行结束 block；其它 Token → `TC_CE_SYNTAX`，缺 `end` → `TC_CE_MISSING_END`。
 - body 仅允许可打印 ASCII 与 Tab，LF/CRLF/CR 规范化为 LF；不执行 TC 注释、续行、关键字或大小写
   规则。NUL、非 ASCII 和非法字符 → `TC_CE_SYNTAX`。
-- raw body 只允许目标指令、目标汇编器行注释、`@@IDENT:` 托管标签和十进制数值局部标签。行首去掉
-  空格/Tab 后以 `.` 开头的行一律 → `TC_CE_SYNTAX`，包括 directive、数据定义和 `.L*` 标签。
-- `%N`、`%%`、`@@IDENT`、directive 和保留符号扫描对 raw body 全文盲目执行，不解析目标注释、字符串
-  或指令边界。普通 Token 区域仍禁止 `"`、`{`、`}`。
+- raw body 只允许目标指令、目标汇编器行注释、`@@IDENT:` 托管标签和十进制数值局部标签。对每个
+  物理行，先跳过空格/Tab，再重复跳过 `@@IDENT:` 或十进制数字加 `:` 的标签定义及随后空格/Tab；
+  若下一个字符为 `.`，报告 `TC_CE_SYNTAX`，位置为该 `.`。该规则覆盖 `1: .incbin`、
+  `@@L: .section` 和多个合法标签后的 directive。`;`、`/*`、`*/` 在 raw body 中一律报告
+  `TC_CE_SYNTAX`；0.0.50 不接受目标语句分隔符和块注释。
+- `%N`、`%%`、`@@IDENT`、保留符号以及 `;`/块注释 Token 扫描对 raw body 全文盲目执行，不解析目标
+  注释、字符串或指令边界；directive 检查按上款语句前缀规则执行。普通 Token 区域仍禁止 `"`、`{`、`}`。
 
 ### 7.3 operand、clobber 与效果
 
@@ -1286,8 +1289,9 @@ OUT[其他指令] = IN[n]
 - `%N` 引用 operand，`N` 为十进制且无前导零；`%%` 表示字面量 `%`。其它形式或越界 →
   `TC_CE_ASM_OPERAND`；不支持字面量 `@@`。
 - `@@IDENT:` 定义块内托管标签，`@@IDENT` 引用；重复或未定义 → `TC_CE_ASM_LABEL`。数值局部标签
-  使用 `1:`/`1f`/`1b` 等形式；其它非 `.` 标识符标签 → `TC_CE_ASM_LABEL`，`.L*` 行按 §7.2 →
-  `TC_CE_SYNTAX`。托管标签不进入 TC 标签命名空间。
+  使用 `1:`/`1f`/`1b` 等形式；其它非 `.` 标识符标签 → `TC_CE_ASM_LABEL`，语句前缀中的
+  `.L*` 标签按 §7.2 → `TC_CE_SYNTAX`。合法标签可与同一行的一条目标指令共存，但不得后接
+  directive。托管标签不进入 TC 标签命名空间。
 - raw asm 不得引用 `tc_*`、`tc_rt_*`、`tc_rt_i_*`、`__tc_*`、`.Ltc_*`、`tc_function_*` 等保留命名空间；
   命中 → `TC_CE_ASM_OPERAND`。块内分支不改变 TC CFG，不得跳转到块外。
 
@@ -1300,8 +1304,15 @@ OUT[其他指令] = IN[n]
 - raw asm 不产生新的 `TC_RE_*`；checked build 不在 raw body 内插入 TC 检查。
 - raw body 只能引用平台档案 `asm_external_symbols` 中的外部符号，不得定义全局或保留符号。四个
   正式 profile 在 0.0.50 中默认该集合为空；测试Descriptor 可显式加入非保留符号，但不得进入正式
-  profile。未解析符号由链接器失败关闭。汇编后、链接前执行对象符号审计：对象未定义符号集合必须
-  包含于“编译器生成符号集合 ∪ `asm_external_symbols`”；其余符号、保留命名空间定义或引用按
+  profile。未解析符号由链接器失败关闭。
+- 汇编后、链接前执行按来源区分的对象符号审计。令 `U_asm` 为 raw asm 引入的未定义符号，
+  `U_compiler` 为编译器生成代码引入的未定义符号，`D_compiler` 为编译器输出定义集，
+  `D_runtime` 为实际链接的运行时归档/链接脚本定义集，`A` 为 `asm_external_symbols`，则必须满足
+  `U_asm ⊆ A`、`U_compiler ⊆ D_compiler ∪ D_runtime`、`DefinedReserved(Object) = ∅`、
+  `ReferencedReserved(Object) = ∅`。`U_asm` 必须来自 raw asm 重定位来源或等效词法扫描，
+  不得从对象级未定义符号集合反推。raw asm 不得借用编译器运行时符号绕过 `A`。raw asm 的
+  weak/common 定义一律拒绝；未定义 weak 引用只有在 `A` 显式允许且测试Descriptor 明确标注时
+  才保留。本地重定位符号不进入全局未定义符号集合。其余符号或任一保留命名空间定义/引用按
   `UNAVAILABLE`（70）失败关闭。
 - 编译器独占 asm 行表和来源信息；raw body 不得发射 `.loc`/`.file`/`.cfi_*`。`--debug` 不得改变非
   debug 代码字节、operand 分配、标签后缀或 section 布局；重复构建必须逐字节确定。
@@ -1826,14 +1837,19 @@ I/O 诊断位置见 §13.5.1。
 
 - 编译器与运行时可以使用私有 intrinsics 分发 I/O、平台出口与 trap；它们不是源码指令，没有
   源码级名称、公共符号或公共 C ABI。raw asm 不得引用 `tc_rt_i_*` 或其它编译器保留符号命名空间。
+  私有运行时 helper 的函数签名、符号名和寄存器传参方式属于实现细节，不构成语言或 IR 契约。
 - 私有 intrinsics 必须复用 §12.1–§12.6 的核心语义：read 失败不提交目标，write/writeln
   all-or-nothing，Token、格式、trap span 与平台出口不得分叉。
-- 0.0.50 只冻结私有 intrinsics 的接口边界；动态内存 intrinsics 的 typed 语义由后续标准库
+- 0.0.50 只冻结私有 intrinsics 的 IR 接口边界；动态内存 intrinsics 的 typed 语义由后续标准库
   版本定义，不因私有 ID 存在而成为已实现语言能力。
 - intrinsics 不得增加 `TC_CE_*` 或 `TC_RE_*`；内部 ID、签名或分发错误属于实现级内部错误。
-- 私有 IR intrinsics 最多产生一个 `dst` 结果：read 返回位值并在失败时 trap `TC_RE_IO`，write
-  无结果并在失败时 trap `TC_RE_IO`；platform exit/trap 为 `noreturn`，属于 terminator。私有 C
-  helper 的 status 返回值只用于 lowering 内部判定，不成为 IR 结果。
+- 私有 IR intrinsics 的签名只能使用 §3 的 TC 核心类型。文件字节串使用 `ptr<uint8>`，大小、
+  对齐和原始地址使用 `usize`，位模式使用固定宽度整数。C ABI 类型名不属于 TC 类型系统，不得
+  出现在 IR 语义签名中。`noreturn` 是 terminator 属性，不是结果类型；无结果 intrinsic 的结果
+  类型为 `void`。
+- 私有 IR intrinsics 最多产生一个 `dst` 结果：read 返回 `uint64` 位值并在失败时 trap
+  `TC_RE_IO`，write 无结果并在失败时 trap `TC_RE_IO`；platform exit/trap 的结果类型为 `void`，
+  按 registry 标记为 terminator。lowering 内部状态只用于错误映射，不成为 IR 结果。
 
 ---
 
@@ -1885,7 +1901,7 @@ I/O 诊断位置见 §13.5.1。
 
 | 码 | 打印名 | 阶段 | 触发 |
 |---|---|---|---|
-| `TC_CE_SYNTAX` | `SyntaxError` | LEX/SYN | 非法 UTF-8/BOM/U+0000/普通 Token 区域非 ASCII/未列出字符；Token 序列不符合语法；未知 opcode/后缀；未定义的 `(base, suffix)` 组合；普通 Token 区域注释外的 `/`、`//` 或 `;`；普通 Token 区域的 `"`、`{`、`}`；asm body 非 ASCII/NUL、以 `.` 开头的 raw 行或 `end` 后多余 Token；`DISCARD` 出现在只接受 `IDENT` 的位置 |
+| `TC_CE_SYNTAX` | `SyntaxError` | LEX/SYN | 非法 UTF-8/BOM/U+0000/普通 Token 区域非 ASCII/未列出字符；Token 序列不符合语法；未知 opcode/后缀；未定义的 `(base, suffix)` 组合；普通 Token 区域注释外的 `/`、`//` 或 `;`；普通 Token 区域的 `"`、`{`、`}`；asm body 非 ASCII/NUL、语句前缀 directive、`;`/块注释或 `end` 后多余 Token；`DISCARD` 出现在只接受 `IDENT` 的位置 |
 | `TC_CE_MISSING_END` | `MissingEnd` | SYN | `func`/`struct`/`unsafe`/`asm` 缺 `end` |
 | `TC_CE_MODULE_LAYER` | `ModuleLayerError` | SYN | 模块层序交错 |
 | `TC_CE_MISSING_VISIBILITY` | `MissingVisibility` | SYN | `#lib` 成员缺 `public`/`private` |
@@ -2022,7 +2038,7 @@ I/O 诊断位置见 §13.5.1。
 
 | 类别 / 错误码 | 主位置 |
 | --- | --- |
-| `TC_CE_SYNTAX` | 非法字节/非法标量定位到首个非法字节或标量；非法记号定位到记号首 Token；未知 opcode/后缀定位到助记符首 Token；普通 Token 区域注释外的 `/`、`//` 或 `;` 定位到首个 `/` 或 `;`；普通 Token 区域的 `"`、`{`、`}` 定位到该字符；asm body 非 ASCII/NUL、以 `.` 开头的 raw 行或 `end` 后多余 Token 定位到首个非法字节、`.` 或 Token；`DISCARD` 出现在只接受 `IDENT` 的位置定位到 `_` |
+| `TC_CE_SYNTAX` | 非法字节/非法标量定位到首个非法字节或标量；非法记号定位到记号首 Token；未知 opcode/后缀定位到助记符首 Token；普通 Token 区域注释外的 `/`、`//` 或 `;` 定位到首个 `/` 或 `;`；普通 Token 区域的 `"`、`{`、`}` 定位到该字符；asm body 非 ASCII/NUL、语句前缀 directive、`;`/块注释或 `end` 后多余 Token 定位到首个非法字节、`.`、`;`、`/` 或 Token；`DISCARD` 出现在只接受 `IDENT` 的位置定位到 `_` |
 | `TC_CE_LITERAL_LEX_RANGE` | 完整字面量的第一个 Token；负号属于字面量时定位到 `-` |
 | `TC_CE_MISSING_END` | 未配对的 `func`/`struct`/`unsafe`/`asm` 开启关键字；多个候选时取源位置最早者 |
 | `TC_CE_MODULE_LAYER` | 破坏层序的最早构造首 Token |

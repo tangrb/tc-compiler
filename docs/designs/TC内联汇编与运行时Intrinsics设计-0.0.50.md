@@ -10,7 +10,7 @@
 - 文档状态：已冻结；0.0.50 的范围、版本、诊断、能力矩阵和退出条件自本文冻结起生效。
 - 交付基线：0.0.49 工具链与后端执行效率，G0–G13 已通过。
 - 语言语义的权威来源为 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md)；
-  本文与标准同步修订，完成评审后重新冻结，M0a 核对标准与本文一致性。
+  本文与标准同步冻结，M0a 核对标准与本文一致性。
 - 本文规定内联汇编的源码语法、前端检查、IR、后端发射、行表/DWARF、私有 intrinsics 与
   失败关闭契约；不规定 0.0.51 的动态内存标准库 API。
 - 内联汇编适用于 `aarch64-linux-user`、`aarch64-baremetal`、`arm32-baremetal` 与
@@ -40,7 +40,7 @@
 | 帧表、双 arena、输入缓冲 | 0.0.48 运行时模块化 | 容量、对齐和依赖方向不变 |
 | 后端能力、帧/调用、浮点快速路径 | 0.0.49 后端效率 | 内联汇编只增加 opaque 边界，不修改既有 lowering |
 | 确定性与零 pass | 0.0.47–0.0.49 | 寄存器分配、标签和 asm 输出必须确定；不引入 IR pass |
-| 公开 ABI | AAPCS64/AAPCS32/RISC-V ILP32 | 不变；私有 intrinsics 使用独立私有 ABI |
+| 公开 ABI | AAPCS64/AAPCS32/RISC-V ILP32 | 不变；私有 intrinsics 只冻结 IR registry，helper 调用方式为实现细节 |
 
 任何与本表冲突的 0.0.50 设计都必须先修订对应基线文档并重新冻结，不得隐性覆盖。
 
@@ -54,8 +54,9 @@ section、调试信息、文件访问、宏/条件汇编和目标状态控制权
 - `@@IDENT:` 托管标签及其引用；
 - 十进制数值局部标签及其 `f`/`b` 引用。
 
-raw body 禁止所有以 `.` 开头的行（包括 directive 和 `.L*` 标签），禁止其它标识符标签定义，
-禁止引用编译器保留符号命名空间。该边界是 `CONTRACT`，不是实现建议；违反时按 §6.3 失败关闭。
+raw body 禁止 directive、数据定义和 `.L*` 标签，禁止 `;` 语句分隔符与 `/* ... */` 块注释，
+禁止其它标识符标签定义和编译器保留符号引用。directive 检查覆盖物理行首以及合法标签定义之后
+的语句前缀。该边界是 `CONTRACT`，不是实现建议；违反时按 §6.3 失败关闭。
 
 ## 1. 目标与约束
 
@@ -113,7 +114,7 @@ raw body 禁止所有以 `.` 开头的行（包括 directive 和 `.L*` 标签）
 | 语言诊断码 | 86 | 71 个 `TC_CE_*` + 15 个 `TC_RE_*`；新增 6 个 asm 专用码；本次完善不新增码 |
 | 运行时 trap | 15 | 不新增 `TC_RE_*` |
 | 公开 C/TC ABI | 不变 | AAPCS64、AAPCS32/ILP32 softfp、RISC-V ILP32 soft-float |
-| 私有 intrinsics ABI | 按 §9 冻结 | 只链接私有 `tc_core`/目标运行时，不安装不导出 |
+| 私有 intrinsics registry | 按 §9 冻结 | 只链接私有 `tc_core`/目标运行时，不安装不导出 |
 | 宿主 CLI 退出码 | 不变 | OK→0、USAGE→2、IO/UNAVAILABLE/OOM→70、INTERNAL→71 |
 | 目标正常/trap 退出策略 | 不变 | 正常 0、语言 trap 1，以各平台既有观测方式为准 |
 
@@ -191,9 +192,12 @@ TC 只保留字节并规范化 LF、CRLF、CR 为 LF。raw body 必须为 ASCII�
 行首和行尾空格/Tab 并移除可选 TC 行注释后整行恰为 `end`；出现其它 Token 时报告
 `TC_CE_SYNTAX`。
 
-raw body 只允许目标指令、行注释、`@@IDENT:` 托管标签和十进制数值局部标签。行首去掉空格/Tab
-后以 `.` 开头的 directive 一律报告 `TC_CE_SYNTAX`；其它标识符标签定义报告
-`TC_CE_ASM_LABEL`。该检查是盲目词法扫描，不解析目标注释、字符串或指令边界。
+raw body 只允许目标指令、目标汇编器行注释、`@@IDENT:` 托管标签和十进制数值局部标签。对每个
+物理行，先跳过空格/Tab，再重复跳过 `@@IDENT:` 或十进制数字加 `:` 的标签定义及随后空格/Tab；
+若下一个字符为 `.`，报告 `TC_CE_SYNTAX`，位置为该 `.`。该规则覆盖 `1: .incbin`、
+`@@L: .section` 和多个合法标签后的 directive。`;`、`/*`、`*/` 在 raw body 中一律报告
+`TC_CE_SYNTAX`；0.0.50 不接受目标语句分隔符和块注释。其它标识符标签定义报告
+`TC_CE_ASM_LABEL`。上述扫描仍不解析目标注释、字符串或指令操作数。
 
 ### 5.2 上下文关键字与词法
 
@@ -203,8 +207,9 @@ raw body 只允许目标指令、行注释、`@@IDENT:` 托管标签和十进制
 - `.volatile`/`.memory` 是 asm 专用后缀，不是独立表达式关键字。
 - 0.0.50 不为 asm 引入 `STRING`、字符串字面量、引号 constraint 或 `{`/`}` 定界符。
 - raw body 中的 `%` 与 `@@` 由 §5.5 的替换规则解释，不由 TC 词法层预先拆分。
-- `%N`、`%%`、`@@IDENT`、directive 检查和保留符号扫描均对 raw body 全文盲目执行；注释或
-  字符串中的相同 Token 也参与检查。字面量 `%` 必须写成 `%%`；0.0.50 不支持字面量 `@@`。
+- `%N`、`%%`、`@@IDENT`、保留符号以及 `;`/块注释 Token 扫描对 raw body 全文盲目执行；注释或
+  字符串中的相同 Token 也参与检查。directive 检查按 §5.1 的语句前缀规则执行，不解析目标注释、
+  字符串或指令操作数。字面量 `%` 必须写成 `%%`；0.0.50 不支持字面量 `@@`。
 
 ### 5.3 目标选择器与能力矩阵
 
@@ -262,9 +267,9 @@ raw body 只支持两种编译器替换：
    同一块内唯一；引用必须在本块内解析。重复定义或未定义引用报告 `TC_CE_ASM_LABEL`。
 
 十进制数值局部标签使用 `1:`、`2:` 等定义，并使用 `1f`、`1b` 等引用；其作用域由目标汇编器
-按最近定义解析。其它不以 `.` 开头的标识符标签定义，包括 `Lfoo:` 和 `foo:`，报告
-`TC_CE_ASM_LABEL`，位置为标签标识符首字符；`.Lfoo:` 等以 `.` 开头的行按 directive 规则报告
-`TC_CE_SYNTAX`。
+按最近定义解析。合法标签可与同一行的一条目标指令共存，但不得后接 directive。其它不以 `.`
+开头的标识符标签定义，包括 `Lfoo:` 和 `foo:`，报告 `TC_CE_ASM_LABEL`，位置为标签标识符
+首字符；语句前缀中的 `.Lfoo:` 等按 directive 规则报告 `TC_CE_SYNTAX`。
 
 后端把 `@@IDENT` 替换为按单元、指令、标签稳定顺序生成的唯一汇编符号。raw asm 不得引用
 `tc_*`、`tc_rt_*`、`tc_rt_i_*`、`__tc_*`、`.Ltc_*` 或 `tc_function_*` 等编译器保留命名空间；
@@ -356,8 +361,9 @@ end
   执行封闭集、顺序、数量、唯一性和输出重叠检查，避免 `TC_CE_ASM_TARGET`/
   `TC_CE_ASM_OPERAND` 退化为通用 `TC_CE_SYNTAX`。
 - raw body 不进入普通 Token 流，不参与 TC 注释、续行或关键字识别；LF/CRLF/CR 统一为 LF。
-- raw body 行首去掉空格/Tab 后以 `.` 开头的 directive 报告 `TC_CE_SYNTAX`，位置为该行首个
-  `.`；其它标识符标签定义留待 SEM 报告 `TC_CE_ASM_LABEL`。
+- raw body 的 directive 按 §5.1 扫描物理行首和合法标签后的语句前缀，命中时报告 `TC_CE_SYNTAX`，
+  位置为语句前缀中首个非法 `.`；`;`、`/*`、`*/` 同样报告 `TC_CE_SYNTAX`。其它标识符标签
+  定义留待 SEM 报告 `TC_CE_ASM_LABEL`。
 - `then` 后必须有换行；`end` 行去掉行首和行尾空格/Tab 后必须恰为 `end`，其后允许 TC 行注释。
   `end` 后出现其它 Token 报告 `TC_CE_SYNTAX`；缺少 `end` 报告 `TC_CE_MISSING_END`。主位置按
   标准 §13.5.1 的“首个非法 Token/字节”规则确定。
@@ -415,8 +421,8 @@ CFG、调用图或不可达代码规则：`TC_ASM` 是普通非终止指令，ra
 - raw line span 保留原始 1 基行列；列按解码后的 ASCII 标量计，行终止符不计入下一行。
 - placeholder 诊断定位到 raw line 中首个非法 `%`；托管标签诊断定位到 `@@` 后的标识符首字符；
   非托管标签诊断定位到标签标识符首字符；保留符号引用定位到符号 Token。
-- directive 与 `end` 后多余 Token 的 `TC_CE_SYNTAX` 定位到首个非法 `.` 或 Token；输出重叠定位
-  到第二个重叠目标的路径 Token。
+- directive、`;`/块注释与 `end` 后多余 Token 的 `TC_CE_SYNTAX` 定位到首个非法 `.`、`;`、`/`
+  或 Token；输出重叠定位到第二个重叠目标的路径 Token。
 - 行表必须能区分同一 `TC_ASM` 指令的不同 raw line；不得把所有行压成一条 span。
 
 ## 7. IR 契约
@@ -547,10 +553,14 @@ typedef struct TcInstr {
 长度等于输出/读改写 operand 数。`imm_type` 仅对 `imm` 非空，`object_id` 仅对输出/读改写非
 `TC_ASM_NO_OBJECT`。后端分配的物理寄存器不得写回 IR。
 
-`TC_INTRINSIC` 使用 `type`/`dst`/`args` 承载签名，在 `aux->u.intrinsic.id` 保存 ID。registry
-的语义签名最多只有一个 `dst` 结果：read 返回 bits，失败直接 trap `TC_RE_IO`；write 无结果，
-失败直接 trap `TC_RE_IO`；platform exit/trap 为 `noreturn`，`dst` 必须为 `_`。私有 C helper
-的 status 返回值仅用于 lowering 内部判定，不成为 IR 结果。
+`TC_INTRINSIC` 使用 `type`/`dst`/`args` 承载签名，在 `aux->u.intrinsic.id` 保存 ID。`type`
+是 registry 的 IR 结果类型：read 为 `uint64`，write 为 `void`，platform exit/trap 为 `void`，
+heap alloc 为 `usize`，heap free 为 `void`。`noreturn` 是 registry 的 terminator 属性，不是
+`TcType`。有结果 intrinsic 的 `dst` 可为 VREG/FIELD/DISCARD；`void` intrinsic 的 `dst` 必须为
+`TC_OP_DISCARD`。`tc_opcode_has_result()` 只适用于静态 opcode；`TC_INTRINSIC` 必须使用按
+registry 查询的 `tc_instr_has_result(instr)`，SEM、CFG、IR 冻结和后端不得绕过该判定。
+terminator 判定统一使用 `tc_instr_is_terminator(instr)`。lowering 内部的 helper status 只用于
+错误映射，不成为 IR 结果。
 
 ### 7.2 冻结与校验
 
@@ -558,7 +568,7 @@ IR 最终化必须验证：
 
 - `aux->kind` 与 opcode 匹配，`TC_ASM` 的 target 与 profile 匹配，flags 只含冻结位，raw body
   与 line span 数量一致；
-- raw body 不含 directive、非托管标识符标签或编译器保留符号引用；
+- raw body 不含 directive、非托管标识符标签、`;`、块注释或编译器保留符号引用；
 - operand 编号连续，隐式/显式输出先于输入，`inout` 只占用一个 operand，`imm` 的源类型和
   规范化值完整；
 - 输出对象 ID 无重复；沿 `TcObject.parent` 祖先链检查无前缀重叠；`out`/`inout` 目标的 DI
@@ -567,8 +577,13 @@ IR 最终化必须验证：
   为空。后端完成分配后必须验证 `clobber ∩ allocated_operand_registers = ∅`，否则属于内部
   错误 71；
 - 所有 `%N` 与 `@@IDENT` 已在 SEM 解析，后端不得重新做名称解析；
-- `TC_INTRINSIC` 的 ID、结果类型、参数类型和数量与 registry 精确一致；platform exit/trap
-  的 `dst` 为 `_` 且按 registry 标记为 terminator；
+- `TC_INTRINSIC` 的 ID 在 0.0.50 可用集合内；`type` 与 registry 结果类型精确一致，`args` 的
+  数量、顺序和类型与参数签名精确一致，`dst` 形状与 `tc_instr_has_result()` 一致；
+  platform exit/trap 的 `type` 为 `void`、`dst` 为 `TC_OP_DISCARD`，且
+  `tc_instr_is_terminator()` 为真；
+- registry 的类型描述符必须解析为当前类型表中已 intern 的 `TcType`；`ptr<uint8>` 使用
+  `tc_type_ptr()`/`tc_type_ptr_find()` 解析，`usize` 使用 `TC_TY_USIZE` 单例，不得引入
+  `char`、`uintptr` 或其它非 TC 类型；
 - 未知 opcode、空 aux、错误 aux kind、悬垂指针、重复标签或越界 span 都是内部错误，退出 71。
 
 IR 可打印、可定位、可冻结；raw body 是 opaque 字节串，不参与 CT、DI、类型推导或优化 pass。
@@ -661,9 +676,15 @@ AOT 调试发射器使用该索引，不得重新扫描 raw body。VM 在 SEM �
 - raw asm 的外部符号引用必须属于平台档案的 `asm_external_symbols` 有序集合。四个正式 profile
   在 0.0.50 中默认该集合为空；测试Descriptor 可显式加入非保留符号，例如 `tc_asm_test_root`，
   但不得进入正式 profile。未解析符号由链接器失败关闭。
-- 汇编后、链接前执行对象符号审计：对象未定义符号集合必须包含于“编译器生成符号集合 ∪
-  `asm_external_symbols`”。其余符号、保留命名空间定义或保留命名空间引用一律按
-  `TC_IMPL_UNAVAILABLE`（70）失败关闭，不发布部分产物。
+- 汇编后、链接前执行按来源区分的对象符号审计。令 `U_asm` 为 raw asm 引入的未定义符号，
+  `U_compiler` 为编译器生成代码引入的未定义符号，`D_compiler` 为编译器输出定义集，
+  `D_runtime` 为实际链接的运行时归档/链接脚本定义集，`A` 为 `asm_external_symbols`，则必须满足：
+  `U_asm ⊆ A`、`U_compiler ⊆ D_compiler ∪ D_runtime`、`DefinedReserved(Object) = ∅`、
+  `ReferencedReserved(Object) = ∅`。`U_asm` 必须来自 raw asm 重定位来源或等效词法扫描，
+  不得从对象级未定义符号集合反推。raw asm 不得借用编译器运行时符号绕过 `A`。
+- raw asm 的 weak/common 定义一律拒绝；未定义 weak 引用只有在 `A` 显式允许且测试Descriptor
+  明确标注时才保留。本地重定位符号不进入全局未定义符号集合。其它符号或任一保留命名空间
+  定义/引用按 `TC_IMPL_UNAVAILABLE`（70）失败关闭，不发布部分产物。
 - 汇编器错误不是 `TC_CE_*` 或 `TC_RE_*`；不得伪造语言诊断码。前端已覆盖的结构/目标/operand/
   clobber/label/effect 错误仍在 SEM 失败关闭。
 
@@ -689,52 +710,41 @@ intrinsics 是编译器与运行时之间的私有 IR 接口，不是 TC 源码�
 
 intrinsics 只允许由前端 IRgen、运行时内部 lowering 或编译器私有模块发射。M4 将既有核心
 I/O 和平台出口迁移到该接口；源语言仍保留 `read`/`write`/`writeln`、`trap` 和正常终止语义。
+私有运行时 helper 的函数签名、符号名和寄存器传参方式属于实现细节，不构成契约 2 的公共或
+私有 ABI；VM handler 与 AOT lowering 只须保持 registry 的 IR 语义和可观察行为一致。
 
 ### 9.2 0.0.50 registry
 
 | 值 | ID | IR 语义签名 | terminator | 效果 | 0.0.50 状态 |
 | ---: | --- | --- | --- | --- | --- |
-| 0 | `TC_INTR_RT_IO_READ_INT` | `(tag: uint32) -> bits: uint64` | 否 | 输入；失败 trap `TC_RE_IO` | 活跃 |
-| 1 | `TC_INTR_RT_IO_READ_F32` | `(tag: uint32) -> bits: uint64` | 否 | 输入；失败 trap `TC_RE_IO` | 活跃 |
-| 2 | `TC_INTR_RT_IO_READ_F64` | `(tag: uint32) -> bits: uint64` | 否 | 输入；失败 trap `TC_RE_IO` | 活跃 |
+| 0 | `TC_INTR_RT_IO_READ_INT` | `(tag: uint32) -> uint64` | 否 | 输入；失败 trap `TC_RE_IO` | 活跃 |
+| 1 | `TC_INTR_RT_IO_READ_F32` | `(tag: uint32) -> uint64` | 否 | 输入；失败 trap `TC_RE_IO` | 活跃 |
+| 2 | `TC_INTR_RT_IO_READ_F64` | `(tag: uint32) -> uint64` | 否 | 输入；失败 trap `TC_RE_IO` | 活跃 |
 | 3 | `TC_INTR_RT_IO_WRITE_INT` | `(tag: uint32, newline: uint32, bits: uint64) -> void` | 否 | 输出；all-or-nothing；失败 trap `TC_RE_IO` | 活跃 |
 | 4 | `TC_INTR_RT_IO_WRITE_F32` | `(tag: uint32, newline: uint32, bits: uint64) -> void` | 否 | 输出；all-or-nothing；失败 trap `TC_RE_IO` | 活跃 |
 | 5 | `TC_INTR_RT_IO_WRITE_F64` | `(tag: uint32, newline: uint32, bits: uint64) -> void` | 否 | 输出；all-or-nothing；失败 trap `TC_RE_IO` | 活跃 |
-| 6 | `TC_INTR_RT_PLATFORM_EXIT` | `(code: uint32) -> noreturn` | 是 | 平台正常出口 | 活跃 |
-| 7 | `TC_INTR_RT_PLATFORM_TRAP` | `(code: uint32, line: uint32, column: uint32, file: ptr<char>) -> noreturn` | 是 | 平台 trap | 活跃 |
-| 8 | `TC_INTR_RT_HEAP_ALLOC` | `(size: uintptr, align: uintptr) -> address: uintptr` | 否 | 堆分配；失败语义由 0.0.51 冻结 | 保留；0.0.50 禁止发射 |
-| 9 | `TC_INTR_RT_HEAP_FREE` | `(address: uintptr) -> void` | 否 | 堆释放；失败语义由 0.0.51 冻结 | 保留；0.0.50 禁止发射 |
+| 6 | `TC_INTR_RT_PLATFORM_EXIT` | `(code: uint32) -> void` | 是 | 平台正常出口 | 活跃 |
+| 7 | `TC_INTR_RT_PLATFORM_TRAP` | `(code: uint32, line: uint32, column: uint32, file: ptr<uint8>) -> void` | 是 | 平台 trap | 活跃 |
+| 8 | `TC_INTR_RT_HEAP_ALLOC` | `(size: usize, align: usize) -> usize` | 否 | 堆分配；失败语义由 0.0.51 冻结 | 保留；0.0.50 禁止发射 |
+| 9 | `TC_INTR_RT_HEAP_FREE` | `(address: usize) -> void` | 否 | 堆释放；失败语义由 0.0.51 冻结 | 保留；0.0.50 禁止发射 |
 
-registry 字段包括 ID、稳定名称、结果/参数类型、效果摘要、trap 集合、`noreturn`、VM handler、
-AOT lowering 与可用版本。表格顺序即枚举数值顺序，属于契约版本 2；新增 ID 必须递增，不得
-复用或重排。`tc_opcode_is_terminator(TC_INTRINSIC)` 只表示 opcode 本身不是固定 terminator；
-CFG 和 IR 冻结必须使用 `tc_instr_is_terminator(instr)`，对 platform exit/trap 返回真。
+registry 字段包括 ID、稳定名称、结果/参数类型描述符、效果摘要、trap 集合、`noreturn`、VM
+handler、AOT lowering 与可用版本。类型描述符只引用 TC 核心类型；`ptr<uint8>` 由
+`TC_TY_PTR` 与 `TC_TY_U8` 描述，地址/大小/对齐使用 `TC_TY_USIZE`。`noreturn` 是 terminator
+属性，不是结果类型。表格顺序即枚举数值顺序，属于契约版本 2；新增 ID 必须递增，不得复用或
+重排。`tc_opcode_is_terminator(TC_INTRINSIC)` 只表示 opcode 本身不是固定 terminator；CFG 和
+IR 冻结必须使用 `tc_instr_is_terminator(instr)`，对 platform exit/trap 返回真。
 
-### 9.3 私有 ABI 与 VM/AOT 分发
+### 9.3 VM/AOT 分发与实现边界
 
-活跃 intrinsics 使用私有 `tc_rt_i_*` 入口；C 签名沿用 0.0.48 私有 helper 的标量/位模式
-约定，不引入公开类型或安装头文件。下列签名属于私有生成代码/运行时契约：
+活跃 intrinsics 复用既有私有运行时模块和目标调用约定。具体 helper 函数签名、符号名、status
+返回值和寄存器传参方式属于实现细节，不构成契约 2 的公共或私有 ABI；不得安装、导出，或被
+源码与 raw asm 引用。
 
-```c
-int tc_rt_i_read_int(uint32_t tag, uint64_t *out_bits);
-int tc_rt_i_read_float32(uint32_t tag, uint64_t *out_bits);
-int tc_rt_i_read_float64(uint32_t tag, uint64_t *out_bits);
-int tc_rt_i_write_int(uint32_t tag, uint32_t newline, uint64_t bits);
-int tc_rt_i_write_float32(uint32_t tag, uint32_t newline, uint64_t bits);
-int tc_rt_i_write_float64(uint32_t tag, uint32_t newline, uint64_t bits);
-_Noreturn void tc_rt_i_platform_exit(uint32_t code);
-_Noreturn void tc_rt_i_platform_trap(uint32_t code, uint32_t line,
-                                    uint32_t column, const char *file);
-
-/* Reserved for 0.0.51; no definition or call site is allowed in 0.0.50. */
-int tc_rt_i_heap_alloc(uintptr_t size, uintptr_t align, uintptr_t *out_address);
-int tc_rt_i_heap_free(uintptr_t address);
-```
-
-私有 C helper 的 read/write 返回 0 表示成功，非零表示既有 I/O 失败；read 失败不得修改
-`out_bits`。lowering 必须把非零状态转换为 `TC_RE_IO` trap，且不提交 `TC_INTRINSIC` 的 `dst`。
-`out_bits` 沿用 `runtime/input.h` 的 type-width bit pattern 约定，bool 规范化为 0/1；VM 与 AOT
-不得使用不同的零扩展或符号扩展规则。
+read/write 必须保持既有 I/O 语义：read 失败不提交 `TC_INTRINSIC` 的 `dst`，write 失败保持
+all-or-nothing。位模式沿用 `runtime/input.h` 的 type-width 约定，bool 规范化为 0/1；VM 与
+AOT 不得使用不同的零扩展或符号扩展规则。lowering 可以把 helper 的非零状态映射为
+`TC_RE_IO`，但该状态不成为 IR 结果。
 
 `tag` 使用 `TcTypeTag`：整数 read/write 只接受 `bool`、`int8/uint8`、`int16/uint16`、
 `int32/uint32`、`int64/uint64`、`isize/usize`；F32 intrinsic 只接受 `TC_TY_F32`，F64 intrinsic
@@ -742,12 +752,13 @@ int tc_rt_i_heap_free(uintptr_t address);
 错误 71。
 
 `TC_INTR_RT_PLATFORM_EXIT` 的 `code` 是平台正常退出状态；0.0.50 核心只发射 0，trap 必须使用
-`TC_INTR_RT_PLATFORM_TRAP`。platform trap 的 `code` 只接受 15 个 `TC_RE_*` 值。`file` 指向
-IR arena 拥有的显示路径字符串；AOT lowering 必须把该字符串放入生命周期覆盖整个程序的目标
-静态存储，VM 则在当前 IR 生命期内使用。AArch64/ARM32/RISC-V32 分别按既有 C ABI 发射调用。
+`TC_INTR_RT_PLATFORM_TRAP`。platform trap 的 `code` 只接受 15 个 `TC_RE_*` 值。`file` 是
+`ptr<uint8>`，指向 IR arena 拥有的 NUL 结尾显示路径字节串；AOT lowering 必须把该字节串
+放入生命周期覆盖整个程序的目标静态存储，VM 则在当前 IR 生命期内使用。helper 接收的是
+同一地址位，不引入 `char` 或字符串类型。
 
 VM 对 `TC_INTRINSIC` 按 registry 分派到 `runtime/semantics.c`、`runtime/input.c`、
-`runtime/format.c` 与平台 seam；AOT lowering 必须调用同一组语义实现。不得在 VM 或某一后端
+`runtime/format.c` 与平台 seam；AOT lowering 必须复用同一组语义实现。不得在 VM 或某一后端
 复制第二套格式化、Token 解析、提交或 trap 逻辑。
 
 intrinsics 的效果摘要进入优化与调度约束：I/O 保持源序，read 失败不提交目标，write 失败保持
@@ -756,10 +767,11 @@ all-or-nothing，platform trap/exit 不返回。0.0.50 仍是零 pass，但效�
 
 ### 9.4 堆 intrinsic 的保留边界
 
-`TC_INTR_RT_HEAP_ALLOC`/`TC_INTR_RT_HEAP_FREE` 只冻结私有 ID 与原始 C ABI，不定义 typed
-对象、生命期、OOM、double-free、悬垂指针或标准库 API。IR 语义签名已固定为单结果/void；0.0.51
-必须把 C status 映射为明确 trap 或单结果，不得引入多结果 IR。0.0.50 内部若发射这两个 ID，
-必须内部错误 71；不得链接占位实现或暴露给源码。0.0.51 在动态内存语义冻结后绑定 registry。
+`TC_INTR_RT_HEAP_ALLOC`/`TC_INTR_RT_HEAP_FREE` 只冻结私有 ID、IR 签名与保留边界，不定义
+typed 对象、生命期、OOM、double-free、悬垂指针、标准库 API 或 helper ABI。IR 签名使用
+`usize` 表达大小、对齐和原始地址，alloc 为单结果，free 为 `void`。0.0.51 必须把实现层
+status 映射为明确 trap 或单结果，不得引入多结果 IR。0.0.50 内部若发射这两个 ID，必须内部
+错误 71；不得链接占位实现或暴露给源码。0.0.51 在动态内存语义冻结后绑定 registry。
 
 ## 10. 构建、section、链接与 BSS
 
@@ -786,7 +798,7 @@ all-or-nothing，platform trap/exit 不返回。0.0.50 仍是零 pass，但效�
 | raw asm 语法、上下文关键字、目标与安全/CT/VM 拒绝 | `frontend.inline_asm`、`conformance.s12_inline_asm` |
 | directive/非托管标签/保留符号拒绝、空 clause、`end` 恢复与首诊组合 | `frontend.inline_asm`、`adversarial.inline_asm` |
 | operand、clobber、placeholder、托管标签、输出重叠、`imm` 与效果 | `frontend.inline_asm`、`backend.asm_shape` |
-| `TC_ASM`/`TC_INTRINSIC` aux C 布局、arena 所有权、单结果/noreturn、打印、冻结与行表 | `ir.asm_intrinsics`、`t1.observe` |
+| `TC_ASM`/`TC_INTRINSIC` aux C 布局、arena 所有权、单结果/void/terminator、打印、冻结与行表 | `ir.asm_intrinsics`、`t1.observe` |
 | 四 profile 汇编、链接、执行、ABI、浮点状态自恢复、外部符号允许集合与失败关闭 | `backend.asm_execution`、`conformance.s12_inline_asm` |
 | 每 raw line 的 GDB、DWARF、linemap 与确定性 | `t2.debug`、`determinism.s12` |
 | intrinsics registry、I/O/平台语义与 VM/AOT 一致 | `runtime.intrinsics`、S7/S8/S9/S10 既有套件 |

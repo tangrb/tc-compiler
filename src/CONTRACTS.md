@@ -961,8 +961,8 @@ implementation error; allocation failure follows the common OOM path.
 
 ### Deferred decisions
 
-- `-0` for an unsigned expected type: treated as an explicit negative literal
-  (`LITERAL_TYPE`); the mathematical-zero reading remains an open clarification.
+- Integer `-0` in an unsigned expected type is an explicit negative literal and reports
+  `TC_CE_LITERAL_TYPE`; see the language standard §2.4.
 - Heap objects created by the runtime library are not exposed to core programs;
   heap-region addresses that are not language objects report
   `TC_RE_ADDR_UNAVAILABLE`.  The allocator seam stays private.  The 0.0.51 plan is
