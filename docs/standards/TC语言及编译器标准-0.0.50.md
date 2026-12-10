@@ -1240,12 +1240,15 @@ OUT[其他指令] = IN[n]
 - body 仅允许可打印 ASCII 与 Tab，LF/CRLF/CR 规范化为 LF；不执行 TC 注释、续行、关键字或大小写
   规则。NUL、非 ASCII 和非法字符 → `TC_CE_SYNTAX`。
 - raw body 只允许目标指令、目标汇编器行注释和 `@@IDENT:` 托管标签。0.0.50 不接受十进制数值局部
-  标签或其它非托管标签。对每个物理行，先跳过空格/Tab，再重复跳过 `@@IDENT:` 标签定义及随后空格/Tab；
-  若下一个字符为 `.`，报告 `TC_CE_SYNTAX`，位置为该 `.`。该规则覆盖 `@@L: .section` 和多个合法标签后
-  的 directive。`;`、`/*`、`*/` 在 raw body 中一律报告 `TC_CE_SYNTAX`；0.0.50 不接受目标语句
-  分隔符和块注释。
-- `%N`、`%%`、`@@IDENT`、保留符号以及 `;`/块注释 Token 扫描对 raw body 全文盲目执行，不解析目标
-  注释、字符串或指令边界；directive 检查按上款语句前缀规则执行。普通 Token 区域仍禁止 `"`、`{`、`}`。
+  标签或其它非托管标签。对每个物理行，先跳过空格/Tab，再重复跳过 `@@IDENT:` 或 `[0-9]+:` 标签定义
+  及随后空格/Tab，以检查后续语句前缀；若下一个字符为 `.`，报告 `TC_CE_SYNTAX`，位置为该 `.`。
+  该规则覆盖 `1: .incbin`、`@@L: .section` 和多个标签后的 directive。数值标签定义本身仍在 SEM
+  按 §7.4 拒绝，上述跳过不代表接受数值标签。`;`、`/*`、`*/` 在 raw body 中一律报告
+  `TC_CE_SYNTAX`；0.0.50 不接受目标语句分隔符和块注释。
+- `%N`、`%%`、`@@IDENT`、保留符号、数值标签引用以及 `;`/块注释 Token 扫描对 raw body 全文盲目
+  执行，不解析目标注释、字符串或指令边界。数值标签引用 Token 定义为 `[0-9]+[fFbB]`，且其前后
+  字符均不得为 ASCII 字母、数字、下划线、`#`、`$` 或 `.`；命中时报告 `TC_CE_ASM_LABEL`，位置为
+  首个数字。directive 检查按上款语句前缀规则执行。普通 Token 区域仍禁止 `"`、`{`、`}`。
 
 ### 7.3 operand、clobber 与效果
 
@@ -1272,13 +1275,19 @@ OUT[其他指令] = IN[n]
 
 - `%N` 引用 operand，`N` 为十进制且无前导零；`%%` 表示字面量 `%`。其它形式或越界 →
   `TC_CE_ASM_OPERAND`；不支持字面量 `@@`。
-- `@@IDENT:` 定义块内托管标签，`@@IDENT` 引用；重复或未定义 → `TC_CE_ASM_LABEL`。0.0.50 不接受
-  数值局部标签及其引用；其它非 `.` 标识符标签定义 → `TC_CE_ASM_LABEL`，语句前缀中的 `.L*`
-  标签定义按 §7.2 → `TC_CE_SYNTAX`。合法托管标签可与同一行的一条目标指令共存，但不得后接
-  directive。托管标签不进入 TC 标签命名空间。
+- 本节的 `IDENT` 采用 §15.2 的 ASCII 标识符形状，`[ \t]` 只表示空格/Tab。`@@IDENT:` 定义块内
+  托管标签，`@@IDENT` 引用；重复或未定义 → `TC_CE_ASM_LABEL`。合法托管标签可与同一行的一条
+  目标指令共存，但不得后接 directive。托管标签不进入 TC 标签命名空间。
+- 非托管标签定义：跳过合法托管标签后，语句前缀匹配 `IDENT [ \t]* :` 时报告
+  `TC_CE_ASM_LABEL`，位置为标识符首字符。数值标签定义：语句前缀匹配 `[0-9]+:` 时报告
+  `TC_CE_ASM_LABEL`，位置为首个数字；数值标签引用按 §7.2 的盲扫描规则拒绝。语句前缀中的
+  `.L*` 标签定义按 §7.2 → `TC_CE_SYNTAX`。
+- 符号赋值：跳过合法托管标签后，语句前缀匹配 `IDENT [ \t]* =` 时报告 `TC_CE_ASM_SYMBOL`，
+  位置为标识符首字符。其它无法由上述词法规则识别的符号定义不承诺 SEM 诊断；若汇编后对象
+  审计发现 `RawAsmDefs` 非空，按 §7.5 失败关闭。
 - `.Lfoo` 等非保留 `.L*` 引用不是标签定义，按普通外部符号处理，必须满足 §7.5 的
-  `asm_external_symbols`。raw asm 不得引用 `tc_*`、`tc_rt_*`、`tc_rt_i_*`、`__tc_*`、`.Ltc_*`、
-  `tc_function_*` 等保留命名空间，也不得通过标签之外的符号赋值或定义引入符号；命中 →
+  `asm_external_symbols`。raw asm 保留命名空间闭集为 `tc_`、`__tc_`、`.Ltc_`；`tc_rt_*`、
+  `tc_rt_i_*`、`tc_function_*` 是 `tc_` 的子集示例，不构成额外开放集合。命中保留命名空间 →
   `TC_CE_ASM_SYMBOL`。块内分支不改变 TC CFG，不得跳转到块外。
 
 ### 7.5 状态、符号与调试
@@ -1312,8 +1321,8 @@ OUT[其他指令] = IN[n]
 | `TC_CE_ASM_TARGET` | selector 未知或与 profile 不匹配 |
 | `TC_CE_ASM_OPERAND` | LHS/输出、空 clause、operand、输出重叠、容量或 `%N` 非法 |
 | `TC_CE_ASM_CLOBBER` | clobber 未知、重复或保留 |
-| `TC_CE_ASM_LABEL` | 托管标签重复/未定义、数值标签或非托管标签定义 |
-| `TC_CE_ASM_SYMBOL` | 保留命名空间引用或非标签符号定义/赋值 |
+| `TC_CE_ASM_LABEL` | 托管标签重复/未定义、数值标签定义/引用或非托管标签定义 |
+| `TC_CE_ASM_SYMBOL` | 保留命名空间引用或语句前缀符号赋值 |
 | `TC_CE_ASM_VM` | VM 遇到 asm |
 | `TC_CE_ASM_EFFECT` | `.volatile`/`.memory` 重复或乱序 |
 
@@ -1961,8 +1970,8 @@ end
 | `TC_CE_ASM_TARGET` | `AsmTarget` | SEM | asm selector 未知或与当前 AOT profile 不匹配 |
 | `TC_CE_ASM_OPERAND` | `AsmOperand` | SEM | LHS/输出形态、空 clause、clause 重复/顺序、operand 类别/类型/宽度、重复或前缀重叠输出、寄存器容量或 `%N` 非法 |
 | `TC_CE_ASM_CLOBBER` | `AsmClobber` | SEM | clobber 未知、重复或保留寄存器 |
-| `TC_CE_ASM_LABEL` | `AsmLabel` | SEM | 托管标签重复定义或引用未定义标签、数值局部标签，或非托管标识符标签定义 |
-| `TC_CE_ASM_SYMBOL` | `AsmSymbol` | SEM | raw asm 引用编译器保留命名空间，或通过非标签形式定义/赋值符号 |
+| `TC_CE_ASM_LABEL` | `AsmLabel` | SEM | 托管标签重复定义或引用未定义标签、数值局部标签定义/引用，或非托管标识符标签定义 |
+| `TC_CE_ASM_SYMBOL` | `AsmSymbol` | SEM | raw asm 引用编译器保留命名空间，或语句前缀符号赋值 |
 | `TC_CE_ASM_VM` | `AsmVm` | SEM | VM 模式遇到内联汇编 |
 | `TC_CE_ASM_EFFECT` | `AsmEffect` | SEM | `.volatile`/`.memory` 重复或乱序 |
 
@@ -2066,8 +2075,8 @@ end
 | `TC_CE_ASM_TARGET` | `asm` 助记符 |
 | `TC_CE_ASM_OPERAND` | LHS/输出目标、clause 关键字、operand、`reg`/`imm` 类别、raw line 中首个非法 `%` 或第二个重叠输出目标 |
 | `TC_CE_ASM_CLOBBER` | clobber 标识符 |
-| `TC_CE_ASM_LABEL` | 第二个托管标签定义、首个未定义引用、数值标签或非法非托管标签标识符 |
-| `TC_CE_ASM_SYMBOL` | raw line 中的保留符号 Token，或非标签符号定义/赋值的符号名 |
+| `TC_CE_ASM_LABEL` | 第二个托管标签定义、首个未定义引用、数值标签定义/引用的首个数字，或非法非托管标签标识符 |
+| `TC_CE_ASM_SYMBOL` | raw line 中的保留符号 Token，或语句前缀符号赋值 LHS |
 | `TC_CE_ASM_VM` | `asm` 助记符 |
 | `TC_CE_ASM_EFFECT` | 重复或乱序的 `.volatile`/`.memory` 后缀 Token |
 | `TC_RE_INTEGER_OVERFLOW` / `TC_RE_DIV_ZERO` / `TC_RE_NEGATIVE_SHIFT` / `TC_RE_FLOAT_OVERFLOW` / `TC_RE_FLOAT_UNDERFLOW` / `TC_RE_FLOAT_INVALID` / `TC_RE_CAST_OVERFLOW` / `TC_RE_NULL_POINTER` / `TC_RE_PTRDIFF_OVERFLOW` / `TC_RE_WRITE_PROTECTED` / `TC_RE_ADDR_UNAVAILABLE` / `TC_RE_STACK_OVERFLOW` / `TC_RE_NULL_FUNCTION_POINTER` | 当前触发指令首 Token；`STACK_OVERFLOW` 用于 `call`/`call_indirect`，`NULL_FUNCTION_POINTER` 用于 `call_indirect`，`WRITE_PROTECTED` 用于写指令，`ADDR_UNAVAILABLE` 用于访问指令 |
