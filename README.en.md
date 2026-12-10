@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.49` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths |
 | Gates | G0–G13 PASS |
-| Current stage | [0.0.49 released](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49), G13 PASS; 0.0.50 standard, design and test plan are frozen, G14 pending implementation |
+| Current stage | [0.0.49 released](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49), G13 PASS; 0.0.50 standard, design and test plan are freeze candidates, G14 pending re-freeze and implementation |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -25,14 +25,14 @@ Later version order is defined in the
 
 The 0.0.50 [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen. They define AOT-only raw asm,
-52 source opcodes, 53 internal IR opcodes, 86 diagnostic codes and the private intrinsics boundary;
-G14 is pending implementation. Current engineering conventions also include toolchain/calibration
+and [development test plan](docs/plans/TC开发计划-0.0.50.md) are freeze candidates. They define AOT-only raw asm,
+52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and the private intrinsics boundary;
+G14 is pending re-freeze and implementation. Current engineering conventions also include toolchain/calibration
 binding for performance baselines, review-evidence JSON/JUnit/worktree/output-identity integrity
 validation, build-tree product-tool discovery, root-aware permission tests and deterministic LEX-fuzz
 sharding with unchanged total coverage.
 
-The 0.0.50 standard is the sole normative authority. The intrinsics registry uses only TC core
+Once re-frozen, the 0.0.50 standard is the sole normative authority. The intrinsics registry uses only TC core
 types, and helper calling conventions are not ABI contracts. Raw-asm directive rejection covers
 labels, statement separators and block comments; object-symbol audits distinguish raw-asm and
 compiler origins.
@@ -291,7 +291,7 @@ Dependencies, milestones, risks and exit conditions are defined in the
 
 - **Both 32-bit and 64-bit are targets**; `usize`/`isize` are platform-word types and
   `ptr<T>`/`fnptr` are `usize` wide.
-- **Closed diagnostic sets**: the delivered 0.0.49 baseline has 80 codes (65 `TC_CE_*` + 15 `TC_RE_*`); the frozen 0.0.50 standard has 86 (71 `TC_CE_*` + 15 `TC_RE_*`). G14 implementation must not mix them.
+- **Closed diagnostic sets**: the delivered 0.0.49 baseline has 80 codes (65 `TC_CE_*` + 15 `TC_RE_*`); the 0.0.50 freeze candidate has 87 (72 `TC_CE_*` + 15 `TC_RE_*`). G14 implementation must not mix them.
 - The current baseline remains zero-pass; optional SSA/regalloc/inlining passes are not implemented.
 - No C host public library, embedding API or ABI is provided; private entry points are
   `tc`/`tc-vm`/`tc-aot`.

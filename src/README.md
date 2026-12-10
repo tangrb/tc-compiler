@@ -138,8 +138,8 @@ product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop to `no
 
 The 0.0.50 [language standard](../docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly and runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. The standard is
-normative; the intrinsics registry uses only TC core types and helper calling conventions are
+and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are freeze candidates. Once re-frozen,
+the standard is normative; the intrinsics registry uses only TC core types and helper calling conventions are
 implementation details. G14 implementation is pending; the current source and test suite remain
 the delivered 0.0.49 baseline.
 

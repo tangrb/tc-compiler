@@ -30,7 +30,7 @@ Chinese: [README.md](README.md)。
 | Document | Purpose |
 | --- | --- |
 | [TC Language and Compiler Specification 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | Delivered 0.0.49 baseline: syntax, semantics, diagnostics, compiler requirements and platform profiles (80 codes) |
-| [TC Language and Compiler Specification 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 language increment: AOT inline assembly, 52 source opcodes, 86 diagnostics and private intrinsics boundary |
+| [TC Language and Compiler Specification 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 freeze candidate: AOT inline assembly, 52 source opcodes, 87 diagnostics and private intrinsics boundary |
 
 ### Detailed designs
 
@@ -84,7 +84,7 @@ capability lists or test counts.
   v0.0.49 is released.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),
   [inline assembly/runtime intrinsics design](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-  and [development test plan](plans/TC开发计划-0.0.50.md) are frozen; G14 is pending implementation.
+  and [development test plan](plans/TC开发计划-0.0.50.md) are freeze candidates; G14 is pending re-freeze and implementation.
 - No C host public library, embedding API or ABI is provided; the private entry points are
   `tc`/`tc-vm`/`tc-aot`.
 - Both 32/64 are targets; `usize`/`isize` are platform-word types.

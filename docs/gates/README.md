@@ -19,13 +19,13 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | G11 | 0.0.47 工具链与工程模型 | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 裸机瘦身与运行时模块化 | **PASS** | [G12](TC-G12门禁报告-0.0.48.md) |
 | G13 | 0.0.49 后端执行效率 | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
-| G14 | 0.0.50 内联汇编与私有 intrinsics | **待实施** | [开发测试计划](../plans/TC开发计划-0.0.50.md)、[详细设计](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
+| G14 | 0.0.50 内联汇编与私有 intrinsics | **待重新冻结** | [开发测试计划](../plans/TC开发计划-0.0.50.md)、[详细设计](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 
 ## 当前结论
 
-- G0–G13 全部通过；0.0.49 已正式发布。0.0.50 标准、设计与开发测试计划已冻结，G14 待实施。
-- 0.0.50 规定 AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、86 个诊断码与私有
-  intrinsics 边界；计划登记 47 个固定 fixture，尚未注册为当前 CTest。
+- G0–G13 全部通过；0.0.49 已正式发布。0.0.50 标准、设计与开发测试计划为冻结候选，G14 待重新冻结后实施。
+- 0.0.50 规定 AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有
+  intrinsics 边界；计划登记 50 个固定 fixture，尚未注册为当前 CTest。
 - 0.0.50 registry 只使用 TC 核心类型，helper 调用方式非 ABI；directive 边界覆盖标签、语句
   分隔符和块注释，对象符号审计按 raw asm/编译器来源区分。
 - 当前注册 141 项 CTest（fast 68）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的

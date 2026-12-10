@@ -43,8 +43,8 @@ PASS 证据。
 `backend.perf`，覆盖字段/复制、帧/调用、四 profile 浮点 fuzz、`--opt-report`、FP 状态和
 动态指令/ELF 测量；0.0.49 已正式发布且 G13 PASS。
 
-0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，G14 待实施。计划在
-`fixtures/inline_asm/` 登记 47 个固定 fixture，并规划 `frontend.inline_asm`、
+0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划为冻结候选，G14 待重新冻结后实施。计划在
+`fixtures/inline_asm/` 登记 50 个固定 fixture，并规划 `frontend.inline_asm`、
 `ir.asm_intrinsics`、`backend.asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、
 `conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm`。计划重点覆盖标签、
 语句分隔符和块注释后的 directive，仅使用 TC 类型的 intrinsics registry、动态结果/terminator
@@ -87,7 +87,7 @@ QEMU 子进程超时；对应负向变异由 `adversarial.mutation` 执行。
 | Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、root-module `--syntax-only`/`--static-only` adapter；`harness.selftest_stress` 并行重复自测，`adversarial.harness_timeout` 覆盖 deadline/清理/进程身份失败关闭 |
 | Traceability | `traceability/` | — | 80 码表、结构性覆盖矩阵、生成器检查、矩阵 case id 存在性交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导的期望值及规范来源；`validate.py` 校验诊断与运行时 golden，`run.py` 执行 w32/w64 运行时 golden |
-| Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料；`fixtures/backend_efficiency/` 登记 0.0.49 的 26 case/35 子用例、侧车、结构断言与四 profile calibration；`fixtures/inline_asm/` 为 0.0.50 规划的 47 个固定 fixture，G14 实施前不属于当前套件 |
+| Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料；`fixtures/backend_efficiency/` 登记 0.0.49 的 26 case/35 子用例、侧车、结构断言与四 profile calibration；`fixtures/inline_asm/` 为 0.0.50 规划的 50 个固定 fixture，G14 实施前不属于当前套件 |
 | Tools | `tools/` | L6 | CLI/观测/诊断/调试/发布审计入口；`toolchain.presets` 与 `toolchain.reduce`；`toolchain.performance_baseline`；0.0.48 规模/布局/arena/S11 入口；0.0.49 `toolchain.backend_efficiency_*` 与 `backend.*` 报告、帧分析、执行、ABI、浮点和性能入口 |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；S11 四 profile asm/ELF/flat 重复、跨根逐字节一致与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、规范/设计/计划/门禁记录不依赖外部 Release/CI/Issue 作为语义或验证权威、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |

@@ -9,8 +9,8 @@ governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46
 
 The 0.0.50 [language standard](../docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen for G14. The 0.0.50
-standard is normative and cannot be overridden by this file. Private intrinsic helper signatures
+and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are freeze candidates for G14. Once
+re-frozen, the 0.0.50 standard is normative and cannot be overridden by this file. Private intrinsic helper signatures
 and calling conventions are implementation details, not contract-2 ABI. This file continues to
 describe the delivered 0.0.49 implementation (language/contract 0.0.46/1) until that migration lands.
 
@@ -885,7 +885,7 @@ implementation error; allocation failure follows the common OOM path.
   [2024Q3 release](https://github.com/ARM-software/abi-aa/releases/tag/2024Q3);
   the 2021Q1 Rule C.4 clarification for over-aligned HFAs is part of that
   reference.  The RISC-V 32 mapping follows the base integer calling
-  convention of the RISC-V ELF psABI (ILP32, soft-float argument passing).
+  convention of the RISC-V ELF psABI v1.0 (ILP32, soft-float argument passing).
   The TC type system has a compact layout and no over-aligned types,
   bit-fields, vector types or variadic functions, so C ABI forms that require
   those source constructs are outside the TC ABI mapping; `@align` is a

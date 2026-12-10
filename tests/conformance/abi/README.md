@@ -23,7 +23,7 @@ see [tests/README.md](../../README.md).
 
 - AArch64 follows AAPCS64 (LP64).
 - ARM32 follows the base AAPCS32 PCS.
-- RISC-V 32 follows the base integer calling convention of the RISC-V ELF psABI
+- RISC-V 32 follows the base integer calling convention of the RISC-V ELF psABI v1.0
   (ILP32, soft-float argument passing).
 - The ARM reference is the [2024Q3 release](https://github.com/ARM-software/abi-aa/releases/tag/2024Q3),
   including the 2021Q1 Rule C.4 clarification for over-aligned HFAs.
@@ -92,4 +92,4 @@ These are ABI scope limits, not missing tests:
 - [Conformance guide](../README.md)
 - [Testing guide](../../README.md)
 - [ARM ABI 2024Q3](https://github.com/ARM-software/abi-aa/releases/tag/2024Q3)
-- [RISC-V ELF psABI](https://github.com/riscv-non-isa/riscv-elf-psabi-doc)
+- [RISC-V ELF psABI v1.0](https://github.com/riscv-non-isa/riscv-elf-psabi-doc/releases/tag/v1.0)

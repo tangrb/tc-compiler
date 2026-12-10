@@ -27,7 +27,7 @@ English: [README.en.md](README.en.md)。
 | 文档 | 用途 |
 | --- | --- |
 | [TC 语言及编译器标准 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | 已交付 0.0.49 基线：语法、语义、诊断、编译器实现要求与平台档案（80 码） |
-| [TC 语言及编译器标准 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 语言增量：AOT 内联汇编、52 源码 opcode、86 诊断与私有 intrinsics 边界 |
+| [TC 语言及编译器标准 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 冻结候选：AOT 内联汇编、52 源码 opcode、87 诊断与私有 intrinsics 边界 |
 
 ### 详细设计
 
@@ -75,7 +75,7 @@ English: [README.en.md](README.en.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
 - 当前工具链版本为 0.0.49，语言与契约版本保持 0.0.46/1；G0–G13 全部通过，v0.0.49 已正式发布。
-- 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 待实施。
+- 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)为冻结候选，G14 待重新冻结后实施。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 

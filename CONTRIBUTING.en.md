@@ -5,7 +5,7 @@ are PASS: the 0.0.46 clean-sheet baseline, 0.0.47 toolchain/project model, 0.0.4
 and 0.0.49 backend efficiency work are delivered. The 0.0.50
 [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen; G14 is pending implementation.
+and [development test plan](docs/plans/TC开发计划-0.0.50.md) are freeze candidates; G14 is pending re-freeze and implementation.
 Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
@@ -33,7 +33,7 @@ Not accepted:
 
 ## Documentation first
 
-Language/semantic/diagnostic changes must first update the corresponding standard. Work on 0.0.50 follows the [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) as the sole normative authority; the delivered baseline remains the [0.0.46 standard](docs/standards/TC语言及编译器标准-0.0.46.md). Design documents, `src/CONTRACTS.md` and test plans must not add, relax or replace the standard. The intrinsics registry uses only TC core types; private helper signatures and calling conventions are implementation details, not ABI contracts. Architecture changes update the corresponding design document.
+Language/semantic/diagnostic changes must first update the corresponding standard. Once re-frozen, work on 0.0.50 follows the [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) as the sole normative authority; the delivered baseline remains the [0.0.46 standard](docs/standards/TC语言及编译器标准-0.0.46.md). Design documents, `src/CONTRACTS.md` and test plans must not add, relax or replace the standard. The intrinsics registry uses only TC core types; private helper signatures and calling conventions are implementation details, not ABI contracts. Architecture changes update the corresponding design document.
 The delivered 0.0.47 scope follows the two 0.0.47 designs. The 0.0.48
 [development test plan](docs/plans/TC开发计划-0.0.48.md) and
 [runtime modularization design](docs/designs/TC运行时模块化设计-0.0.48.md) are frozen; later versions
@@ -42,7 +42,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Released branch: `tc-0.0.49`, with G13 complete; the 0.0.50 standard, design and test plan are frozen and G14 is pending implementation.
+- Released branch: `tc-0.0.49`, with G13 complete; the 0.0.50 standard, design and test plan are freeze candidates and G14 is pending re-freeze and implementation.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 

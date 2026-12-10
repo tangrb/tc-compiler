@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.49` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径 |
 | 门禁 | G0–G13 全部通过 |
-| 当前阶段 | [0.0.49 已正式发布](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49)，G13 PASS；0.0.50 标准、设计与测试计划已冻结，G14 待实施 |
+| 当前阶段 | [0.0.49 已正式发布](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49)，G13 PASS；0.0.50 标准、设计与测试计划为冻结候选，G14 待重新冻结后实施 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -22,12 +22,12 @@ S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用
 
 0.0.50 的[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
-[开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，规定 AOT-only raw asm、52 个源码 opcode、
-53 个内部 IR opcode、86 个诊断码与私有 intrinsics 边界；G14 待实施。当前工程约定还包括性能
+[开发测试计划](docs/plans/TC开发计划-0.0.50.md)为冻结候选，规定 AOT-only raw asm、52 个源码 opcode、
+53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；G14 待重新冻结后实施。当前工程约定还包括性能
 基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
 产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
 
-0.0.50 标准是唯一规范权威；intrinsics registry 只使用 TC 核心类型，helper 调用方式不属于 ABI
+重新冻结后，0.0.50 标准是唯一规范权威；intrinsics registry 只使用 TC 核心类型，helper 调用方式不属于 ABI
 契约。raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按 raw asm/编译器
 来源区分。
 
@@ -261,7 +261,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 ## 契约与限制
 
 - **32/64 位均为目标**；`usize`/`isize` 为平台字长类型，`ptr<T>`/`fnptr` 宽度为 `usize`。
-- **诊断码闭集**：当前已交付 0.0.49 基线为 80 个（65 个 `TC_CE_*` + 15 个 `TC_RE_*`）；0.0.50 冻结为 86 个（71 个 `TC_CE_*` + 15 个 `TC_RE_*`），G14 实现前不得混用。
+- **诊断码闭集**：当前已交付 0.0.49 基线为 80 个（65 个 `TC_CE_*` + 15 个 `TC_RE_*`）；0.0.50 冻结候选为 87 个（72 个 `TC_CE_*` + 15 个 `TC_RE_*`），G14 实现前不得混用。
 - 当前保持零 pass；可选 SSA/regalloc/内联优化未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口为 `tc`/`tc-vm`/`tc-aot`。
 - 实现级错误统一映射：`OK`→0、`USAGE`→2、`IO/UNAVAILABLE/OOM`→70、`INTERNAL`→71。

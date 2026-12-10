@@ -21,14 +21,14 @@ semantic authorities.
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12](TC-G12门禁报告-0.0.48.md) |
 | G13 | 0.0.49 backend execution efficiency | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
-| G14 | 0.0.50 inline assembly and private intrinsics | **PENDING** | [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
+| G14 | 0.0.50 inline assembly and private intrinsics | **PENDING RE-FREEZE** | [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 
 ## Current conclusion
 
-- G0–G13 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are frozen;
-  G14 is pending implementation.
-- 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 86 diagnostic codes and
-  the private intrinsics boundary. The plan registers 47 fixed fixtures; they are not current CTests yet.
+- G0–G13 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are freeze
+  candidates; G14 is pending re-freeze and implementation.
+- 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
+  the private intrinsics boundary. The plan registers 50 fixed fixtures; they are not current CTests yet.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
   rejection covers labels, statement separators and block comments; object-symbol audits distinguish
   raw-asm and compiler origins.
