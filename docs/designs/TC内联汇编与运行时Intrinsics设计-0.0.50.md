@@ -282,9 +282,12 @@ raw body 只支持两种编译器替换：
   §8.5 失败关闭。
 
 后端把 `@@IDENT` 替换为按单元、指令、标签稳定顺序生成的唯一汇编符号。编译器生成的本地标签
-统一使用 `.Ltc_` 保留命名空间；raw asm 保留命名空间闭集为 `tc_`、`__tc_`、`.Ltc_`。点号符号候选、
-保留前缀和盲扫描边界以标准 §7.4 为准，包括 `.5` 与孤立 `.` 的拒绝规则，浮点字面量使用 `0.5`；
-后端不得重新解释该集合。
+统一使用 `.Ltc_` 保留命名空间；raw asm 保留命名空间闭集为 `tc_`、`__tc_`、`.Ltc_`。保留前缀的
+符号候选起点、`@@IDENT` 处理和盲扫描边界以标准 §7.4 为准；前端扫描、manifest 校验和后端审计
+必须使用同一规则，不得重新解释该集合。点号符号候选仍按标准 §7.4 拒绝，包括 `.5` 与孤立 `.`，
+浮点字面量使用 `0.5`。除 `@@IDENT:` 或数值标签定义外，其它标签定义之后的语句前缀不执行
+directive 续扫；因此 `$foo: .incbin "x"` 等样本由点号符号候选在 SEM 报告 `TC_CE_ASM_SYMBOL`，
+`foo: .incbin "x"` 按源序先报告 `TC_CE_ASM_LABEL`。
 同一位置同时命中多种 asm 专用码时，优先级固定为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` →
 `TC_CE_ASM_OPERAND`。跨 asm 块跳转不属于语言契约。
 
@@ -681,7 +684,8 @@ AOT 调试发射器使用该索引，不得重新扫描 raw body。VM 在 SEM �
   时报告 `TC_CE_ASM_OPERAND`，不得留到后端随机选择；没有 `reg` operand 时，即使全池被 clobber
   也不构成容量错误。
 - clobber 名称、返回值寄存器、返回地址寄存器、`cc` 与 frame/static base 的差异均按标准 §14.2.4；
-  后端不得增加额外名称或放宽保留寄存器集合。
+  后端不得增加额外名称或放宽保留寄存器集合。`cc` 作为非 GPR clobber 处理，不参与 operand
+  分配，不占用 `reg_id`；声明后的条件标志效果和未声明时的保留义务以标准 §14.2.4 为准。
 - FP/SIMD 数据寄存器和 raw body 直接书写保留寄存器的 UB 边界按标准 §7.5/§14.2.4；后端不得为
   未声明的保留寄存器破坏提供补救。
 
@@ -727,9 +731,10 @@ FP/SIMD 数据寄存器在入口/出口必须保持原值，临时使用也必�
 - raw asm 的外部符号引用必须属于平台档案的 `asm_external_symbols` 有序名称集合。四个正式
   profile 在 0.0.50 中默认该集合为空。测试Descriptor 是 fixture manifest 子用例记录中的可选
   `asm_external_symbols` 名称数组；`name` 匹配 `[A-Za-z_][A-Za-z0-9_.$]*`，因此不得以 `.`
-  或 `$` 开头，也不得命中保留前缀。section symbol 与 mapping symbol 名称不得进入 `A`。0.0.50
-  不提供 `weak` 标记或未定义 weak 引用路径。例如非保留符号 `asm_test_root` 可用于测试。数组
-  顺序即平台档案顺序；名称不得重复，重复项属于非法 descriptor。测试 harness 通过私有测试接口
+  或 `$` 开头。每个名称作为完整符号，从首字符开始应用标准 §7.4 的保留前缀规则：`my_tc_x`、
+  `foo.tc_bar` 不命中，`tc_foo`、`__tc_foo` 必须拒绝。section symbol 与 mapping symbol 名称不得
+  进入 `A`。0.0.50 不提供 `weak` 标记或未定义 weak 引用路径。例如非保留符号 `asm_test_root`
+  可用于测试。数组顺序即平台档案顺序；名称不得重复，重复项属于非法 descriptor。测试 harness 通过私有测试接口
   注入该描述符，它不是公开 CLI、源码语法或 C ABI，正式 profile 不得被源码或公开入口修改。未解析
   符号由链接器失败关闭。
 - 汇编后、链接前执行按来源区分的对象符号审计。令 `U_asm` 为 raw asm 引入的未定义符号，

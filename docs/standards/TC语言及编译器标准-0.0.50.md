@@ -1250,6 +1250,11 @@ OUT[其他指令] = IN[n]
   保留符号的 Token 边界按 §7.4；数值标签引用 Token 定义为 `[0-9]+[fFbB]`，且其前后字符均不得为 ASCII
   字母、数字、下划线、`#`、`$` 或 `.`；命中时报告 `TC_CE_ASM_LABEL`，位置见 §13.5.1。directive
   检查按上款语句前缀规则执行。普通 Token 区域仍禁止 `"`、`{`、`}`。
+- 除 `@@IDENT:` 或数值标签定义外，其它标签定义之后的语句前缀不执行 directive 续扫。`$foo: .incbin "x"`、
+  `"foo": .incbin "x"`、`foo@: .incbin "x"`、`foo$: .incbin "x"` 中的 `.incbin` 按点号符号候选在
+  SEM 报告 `TC_CE_ASM_SYMBOL`；`foo: .incbin "x"` 同时产生非托管标签与点号符号候选，按源序先报告
+  位于 `foo` 的 `TC_CE_ASM_LABEL`。若同行还存在 `;`、块注释或非 ASCII 等 LEX/SYN 错误，则按 §13.2
+  阶段优先报告 LEX/SYN 诊断。
 
 ### 7.3 operand、clobber 与效果
 
@@ -1269,7 +1274,8 @@ OUT[其他指令] = IN[n]
   验证。
 - operand 编号为隐式输出 → `out`/`inout` → `in`；`inout` 只占一个 operand。合法 clobber 集合为
   分配池与额外集合的并集，先扣除 clobber 再按编号取最低寄存器；矩阵见 §14.2.4。AArch64 clobber
-  只接受规范名称 `xN` 与 `cc`，32 位 operand 的 `wN` 视图不是独立 clobber 名。容量必须满足
+  只接受规范名称 `xN` 与 `cc`，32 位 operand 的 `wN` 视图不是独立 clobber 名。`cc` 的目标集合、声明后
+  的效果以及未声明时的保留义务见 §14.2.4。容量必须满足
   `required_reg_operands <= |operand_pool - clobbers|`；没有 `reg` operand 时，即使分配池全部被
   clobber 也不构成容量错误。
 - `.volatile`/`.memory` 顺序固定，各最多一次；重复或乱序 → `TC_CE_ASM_EFFECT`。`.volatile` 保持
@@ -1302,7 +1308,10 @@ OUT[其他指令] = IN[n]
   `.` 或 `$`。因此 `.5` 与孤立 `.` 均属于被拒绝的候选；raw asm 中的浮点字面量必须写为带前导零的
   形式（例如 `0.5`），不得写为 `.5`。编译器生成的本地标签统一使用 `.Ltc_` 保留命名空间；raw asm
   保留命名空间闭集为 `tc_`、`__tc_`、`.Ltc_`，`tc_rt_*`、`tc_rt_i_*`、`tc_function_*` 是 `tc_`
-  的子集示例，不构成额外开放集合。点号符号候选与保留前缀扫描对 raw body 全文盲目执行，注释、
+  的子集示例，不构成额外开放集合。保留前缀只在符号候选起点匹配；符号候选起点为 raw body 起点，或
+  前一字符不属于 ASCII 字母、数字、`_`、`.`、`$` 的位置。`@@IDENT` 中的 `IDENT` 单独视为一个符号
+  候选。因此 `tc_foo`、`__tc_foo`、`@@tc_foo`、`foo@tc_bar`、`#tc_foo` 命中；`my_tc_x`、
+  `foo.tc_bar`、`foo$tc_bar` 不命中。点号符号候选与保留前缀扫描对 raw body 全文盲目执行，注释、
   字符串、relocation 操作数和 `@@IDENT` 中的 `IDENT` 也参与检查。块内分支不改变 TC CFG，不得跳到块外。
 - 同一位置同时命中多种 asm 专用码时，优先级固定为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` →
   `TC_CE_ASM_OPERAND`；主位置不同仍按 §13.2 的源序/列序选择首诊。
@@ -1326,7 +1335,8 @@ OUT[其他指令] = IN[n]
 - raw body 只能引用平台档案 `asm_external_symbols` 中的外部符号，不得定义非托管符号、点号符号
   候选或保留符号。四个正式 profile 在 0.0.50 中默认该集合为空。测试Descriptor 是 fixture
   manifest 子用例记录中的可选 `asm_external_symbols` 名称数组；`name` 匹配
-  `[A-Za-z_][A-Za-z0-9_.$]*`，因此不得以 `.` 或 `$` 开头，也不得命中 §7.4 的保留前缀。section
+  `[A-Za-z_][A-Za-z0-9_.$]*`，因此不得以 `.` 或 `$` 开头。每个名称作为完整符号，从首字符开始应用
+  §7.4 的保留前缀规则：`my_tc_x`、`foo.tc_bar` 不命中，`tc_foo`、`__tc_foo` 必须拒绝。section
   symbol 与 mapping symbol 名称不得进入 `A`。0.0.50 不提供 `weak` 标记或未定义 weak 引用路径。
   数组顺序即平台档案中的有序集合顺序；名称不得重复，重复项属于非法 descriptor。测试 harness
   通过私有测试接口注入该描述符；它不是公开 CLI、源码语法或 C ABI，正式 profile 不得被源码或公开
@@ -2240,14 +2250,18 @@ selector 与 profile 的对应关系固定为：`aarch64` 匹配 `aarch64-linux-
 
 合法 clobber 集合为 operand 分配池与额外允许集合的并集；分配时先扣除 clobber，再按 operand 编号
 取最低可用寄存器。AArch64 clobber 只接受 `xN` 与 `cc`，ARM32 只接受 `rN` 与 `cc`，RISC-V32
-只接受表中 ABI 名。容量必须满足 `required_reg_operands <= |operand_pool - clobbers|`；没有 `reg`
-operand 时，全池被 clobber 不构成容量错误。后端分配后必须验证
-`clobber ∩ allocated_operand_registers = ∅`，否则属于内部错误 71。raw asm 不得净修改 SP、
-frame/static base、返回地址寄存器或浮点控制/状态寄存器，也不得净修改 FP/SIMD 数据寄存器；临时使用
-必须由 raw asm 自行保存并恢复。返回地址寄存器为 AArch64 `x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32
-`ra`；返回值寄存器 `x0`/`x1`、`r0`/`r1`、`a0`/`a1` 按本表额外允许 clobber 集合处理。输出写回前必须
-恢复计算输出地址所需的编译器状态；允许先写回后恢复 clobber 仅限已证明输出地址不依赖任何被
-clobber 寄存器的情形。
+只接受表中 ABI 名。`cc` 是 TC 对目标条件标志 clobber 的封闭名称：AArch64 对应 `NZCV`，ARM32
+对应 `APSR` 中的 `N/Z/C/V` 条件标志；RISC-V32 不接受 `cc`。声明 `cc` 表示 raw asm 可在块出口
+改变这些标志，编译器不得假设其跨 asm 保持不变；后端必须将该集合作为 clobber 处理，并保留或重建
+其内部跨 asm 所需的标志状态。未声明 `cc` 时，raw asm 不得净修改这些标志，违反属于 unsafe UB。
+`cc` 不占用 GPR operand 池，不产生 operand 或结果。容量必须满足
+`required_reg_operands <= |operand_pool - clobbers|`；没有 `reg` operand 时，全池被 clobber 不构成
+容量错误。后端分配后必须验证 `clobber ∩ allocated_operand_registers = ∅`，否则属于内部错误 71。
+raw asm 不得净修改 SP、frame/static base、返回地址寄存器或浮点控制/状态寄存器，也不得净修改
+FP/SIMD 数据寄存器；临时使用必须由 raw asm 自行保存并恢复。返回地址寄存器为 AArch64
+`x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32 `ra`；返回值寄存器 `x0`/`x1`、`r0`/`r1`、`a0`/`a1`
+按本表额外允许 clobber 集合处理。输出写回前必须恢复计算输出地址所需的编译器状态；允许先写回后
+恢复 clobber 仅限已证明输出地址不依赖任何被 clobber 寄存器的情形。
 
 ### 14.3 布局与地址
 
