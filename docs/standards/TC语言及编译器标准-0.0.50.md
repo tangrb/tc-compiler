@@ -1187,12 +1187,7 @@ OUT[其他指令] = IN[n]
 - `call`/`funcaddr` 的函数操作数必须是 `Self.f`/`m.f`；裸 `f` 或其它形状 → `TC_CE_OPERAND_COUNT`。形态正确但目标未解析 → `TC_CE_UNDEFINED_FUNCTION`。`TC_CE_FUNCTION_SCOPE_ACCESS` 只用于值位置，不用于函数操作数位置。
 - 无结果指令（`br`/`br_if`/`switch`/`return`/`trap`/`store`/`memmove`/`write`/`writeln`）的
   LHS 必须是 `_`；否则 `TC_CE_OPERAND_COUNT`。asm 可以有单一隐式输出，不受本款限制。
-- asm 的构造内检查顺序固定为：VM/目标能力 → 安全上下文 → CT 形态 → operand 内部名称/
-  可见性/字段/DI/字面量/类型 → clobber → LHS/输出形态、空 clause、输出重叠与容量 →
-  placeholder/标签/符号 → 效果。VM/目标、安全与 CT 形态诊断以 `asm` 助记符为主位置，按上述
-  顺序选择同位置首诊；其它诊断保留各自 Token 位置。容量检查使用已验证的 clobber 集合。不同
-  asm 构造仍按 §13.2 的模块序、源序和同位置专用码规则选首诊；前项失败时不再生成依赖它的后续
-  候选。
+- asm 的构造内检查顺序与同位置首诊规则见 §13.2 第 11 项；容量检查使用已验证的 clobber 集合。
 - 语法上不符合 EBNF 的形态属于 SYN，不得用 `TC_CE_OPERAND_COUNT` 代替；`TC_CE_OPERAND_COUNT` 只用于“opcode 已识别、但操作数数量/形状不符合该 opcode 表”的情形。
 - 所有类型参数与操作数类型必须严格一致；不做隐式转换。字面量以期望类型检查；`nullptr` 以期望的 `ptr<T>`/`fnptr<…>` 定型。
 
@@ -1339,25 +1334,21 @@ OUT[其他指令] = IN[n]
 - 汇编后、链接前执行按来源区分的对象符号审计。令 `U_asm` 为 raw asm 引入的未定义符号，
   `U_compiler` 为编译器生成代码引入的未定义符号，`D_compiler` 为编译器输出定义集，
   `D_runtime` 为链接前可确定的运行时归档符号表与链接脚本定义集合，`A` 为 `asm_external_symbols`，
-  则必须满足：
-  `U_asm ⊆ A`、`RawAsmDefs = ∅`、`RawSectionRefs = ∅`、
-  `U_compiler ⊆ D_compiler ∪ D_runtime`、`RawReservedRefs = ∅`。该链接前检查使用链接前可见的
-  定义集合；最终符号解析、归档成员选择和未解析符号仍由链接器失败关闭。`RawAsmDefs` 只统计 raw asm
-  来源定义的符号，不包括后端生成的 `.Ltc_asm_*` 托管标签；`RawSectionRefs` 统计 raw asm 来源对
-  `STT_SECTION`、section 名称或点号符号候选的引用，包括无 relocation 的解析形态；
-  `RawReservedRefs` 只统计 raw asm 来源的保留命名空间引用，不包括编译器生成代码对运行时 helper
-  的引用。`U_asm` 必须来自 raw asm 重定位来源或等效词法扫描，不得从对象级未定义符号集合反推。
-  合法目标伪指令生成的 literal pool、汇编器本地标签和 relaxation relocation 属于汇编器产物，不视为
-  raw 显式数据定义或 `RawAsmDefs`，但必须纳入来源映射、section/layout 和确定性验证。mapping
-  symbol 的排除仅适用于汇编器生成的 LOCAL mapping symbol；raw asm 引入的同名 GLOBAL UND
-  `$d` 等符号必须进入 `U_asm`。同名实体按绑定、类型、section、relocation 符号索引和来源映射分类，
-  无法区分时按 `INTERNAL`（71）失败关闭。私有测试可通过非源码路径构造非法内部 `A` 状态验证失败
-  关闭；该状态不得进入合法 descriptor。raw asm 不得借用编译器运行时符号绕过 `A`。源码中的
-  `.weak`/`.comm` 属于 directive，按 §7.2 报告 `TC_CE_SYNTAX`；私有测试通过非源码路径注入的
-  raw weak/common 定义由对象审计按 `UNAVAILABLE`（70）拒绝；来源映射失败按 `INTERNAL`（71）
-  失败关闭。0.0.50 不保留未定义 weak 引用。本地重定位符号不进入全局未定义符号集合。对象符号审计
-  只覆盖符号定义、引用和保留命名空间策略，不承担 directive 检测；`RawAsmDefs = ∅` 不得被解释为
-  raw body 未使用 directive，directive 必须由前端封闭词法规则拒绝。
+  则必须满足：`U_asm ⊆ A`、`RawAsmDefs = ∅`、`RawSectionRefs = ∅`、
+  `U_compiler ⊆ D_compiler ∪ D_runtime`、`RawReservedRefs = ∅`。该检查使用链接前可见的定义集合；
+  最终符号解析、归档成员选择和未解析符号仍由链接器失败关闭。`RawAsmDefs` 只统计 raw asm 来源
+  定义，不包括后端生成的 `.Ltc_asm_*` 托管标签；`RawSectionRefs` 统计 raw asm 对 `STT_SECTION`、
+  section 名称或点号符号候选的引用，包括无 relocation 的解析形态；`RawReservedRefs` 只统计 raw asm
+  的保留命名空间引用。`U_asm` 必须来自 raw asm 重定位来源或等效词法扫描，不得从对象级未定义符号
+  集合反推；本地重定位符号不进入 `U_asm`。
+- mapping symbol 的排除仅适用于汇编器生成的 LOCAL mapping symbol；raw asm 引入的同名 GLOBAL
+  UND `$d` 等必须进入 `U_asm`。实体无法按绑定、类型、section、relocation 符号索引和来源映射区分时
+  按 `INTERNAL`（71）失败关闭。私有测试可构造非法内部 `A` 状态验证失败关闭，但该状态不得进入合法
+  descriptor。raw asm 不得借用编译器运行时符号绕过 `A`。
+- 源码中的 `.weak`/`.comm` 按 §7.2 报告 `TC_CE_SYNTAX`；非源码注入的 raw weak/common 定义按
+  `UNAVAILABLE`（70）拒绝，来源映射失败按 `INTERNAL`（71）失败关闭。0.0.50 不保留未定义 weak
+  引用。对象符号审计不承担 directive 检测。具体实体分类、literal pool/relaxation 处理和来源映射
+  机制见设计 §8.5；该机制不得放宽上述不变式。
 - 编译器独占 asm 行表和来源信息；raw body 不得发射 `.loc`/`.file`/`.cfi_*`。每个 raw line 均保留
   独立源码 span；`--debug` 为产生目标地址的 raw line（指令行、托管标签行）发射 `.loc` 与 DWARF
   行记录。空行和纯注释行保留 span，但不要求独立机器码行记录。`--debug` 不得改变非 debug 代码
@@ -1365,19 +1356,10 @@ OUT[其他指令] = IN[n]
 
 ### 7.6 诊断与实现
 
-| 码 | 触发摘要 |
-| --- | --- |
-| `TC_CE_ASM_TARGET` | selector 未知或与 profile 不匹配 |
-| `TC_CE_ASM_OPERAND` | LHS/输出、空 clause、operand、输出重叠、容量或 `%N` 非法 |
-| `TC_CE_ASM_CLOBBER` | clobber 未知、重复或保留 |
-| `TC_CE_ASM_LABEL` | 托管标签重复/未定义、malformed `@@`、数值标签定义/引用或非托管标签定义 |
-| `TC_CE_ASM_SYMBOL` | 点号符号候选（包括 `.L*` 与 section symbol）、保留命名空间引用或语句前缀符号赋值 |
-| `TC_CE_ASM_VM` | VM 遇到 asm |
-| `TC_CE_ASM_EFFECT` | `.volatile`/`.memory` 重复或乱序 |
-
-完整诊断集与位置见 §13.3/§13.5.1。前端保留 raw body、operand、clobber、标签和逐行 span，并完成
-本节静态检查；后端确定分配寄存器、保存/恢复 clobber、保证栈对齐、唯一化标签并发射逐行调试信息。
-汇编器错误按 `UNAVAILABLE`（70）失败关闭，内部 IR 错误按 `INTERNAL`（71）处理，均不得发布部分产物。
+完整 asm 诊断集与位置见 §13.3/§13.5.1。前端保留 raw body、operand、clobber、标签和逐行 span，并
+完成本节静态检查；后端确定分配寄存器、保存/恢复 clobber、保证栈对齐、唯一化标签并发射逐行调试
+信息。汇编器错误按 `UNAVAILABLE`（70）失败关闭，内部 IR 错误按 `INTERNAL`（71）处理，均不得发布
+部分产物。
 
 ## 8. 控制流核心
 
@@ -1677,15 +1659,7 @@ end
 
 ### 10.7 安全总结
 
-| 代码 | 可含 unsafe 指令？ | 可调用 `@unsafe`/`@fast`？ | 可产生 UB？ |
-|---|---|---|---|
-| 安全/未标注（无 `unsafe` 块） | 否 | 否 | 否 |
-| 安全/未标注 + `unsafe` 块 | 块内是 | 块内是 | 块内可 |
-| `@safe` | 否 | 否 | 否 |
-| `@unsafe` | 是 | 是 | 是 |
-| `@fast` | 是 | 是 | 是（承诺违反） |
-
-`@safe` 行同样禁止任何 `unsafe` 块，包括空块。
+安全上下文、unsafe 指令/调用与 UB 许可由 §10.1–§10.6 定义；`@safe` 禁止任何 `unsafe` 块，包括空块。
 
 ### 10.8 编译器实现要求
 
@@ -2298,13 +2272,6 @@ clobber 寄存器的情形。
 9. 内联汇编：safe/CT/VM/目标不匹配、directive、非托管标签、点号符号候选、保留符号和输出重叠按 §7
    拒绝；适用 AOT profile 的 operand、`imm`、clobber、标签、ABI、栈对齐、浮点状态自恢复、外部符号
    允许集合、链接前对象符号审计、汇编器失败关闭、raw line 行表与确定性通过；非 asm 程序零回归。
-
-### 14.5 一致性声明
-
-- 本文规定的静态接受集、首个诊断、错误码与运行时可观察行为均为必须遵守的规范性要求。
-- 实现不得增加本文未定义的诊断码、警告或静态拒绝；不得以减少诊断为理由放宽本文。
-- 实现可以限制程序规模或资源，但必须文档化，并使用 `TC_ERR_OUT_OF_MEMORY` 或明确的实现级错误报告，不得伪装成语言诊断。
-- 语言规则与实现要求冲突时，以语言规则为准；本文未规定且语言规则未禁止的实现细节，由实现自由选择，但不得改变可观察行为。
 
 ---
 

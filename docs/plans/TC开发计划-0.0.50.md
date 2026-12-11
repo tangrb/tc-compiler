@@ -97,7 +97,7 @@ G14 门禁、追溯、环境与交付；附录 A 只列 fixture 目录与期望�
 | FD-02 | 语言 0.0.50、契约 2、52 源码 opcode、53 IR opcode、87 诊断 | FD 生成版本/opcode/诊断表并与标准 0.0.50 对照，M0a 复跑；失败不得冻结或进入 M0b |
 | FD-03 | 使用 `then … end`、`.volatile`/`.memory`、`reg`/`imm`、`out`/`inout`/`in`/`clobber`；支持单一 LHS/`var` 隐式输出；只允许 `@@IDENT` 托管标签并允许同一语句前缀多个定义；raw body 按标准 §7.2/§7.4 封闭 placeholder、托管标签、保留前缀和数值引用 Token 边界；禁止 directive、非托管/数值标签（包括数值标签冒号前空格/Tab 变体）、全部点号符号候选引用（含 `.5` 与孤立 `.`）、malformed `@@`、`;` 语句分隔符、块注释和输出重叠；纯输出寄存器入口清零；`imm_value` 使用 64 位二进制补码规范化；空 clause 报 `TC_CE_ASM_OPERAND` | FD 用独立脚本与三 ISA 汇编器探针验证词法边界，覆盖 `.5`/`0.5`、孤立 `.`、注释/字符串、标签、placeholder 和符号赋值；M1 验证前端诊断、DI、operand、输出重叠与容量；失败冻结前修订或 M1 停止 |
 | FD-04 | 维持 7 个 asm 专用码；directive 复用 `TC_CE_SYNTAX`，输出重叠与容量复用 `TC_CE_ASM_OPERAND`，非托管/数值/malformed `@@` 标签复用 `TC_CE_ASM_LABEL`，点号符号候选、保留符号与语句前缀符号赋值使用 `TC_CE_ASM_SYMBOL`；同一位置优先级为 `ASM_LABEL` → `ASM_SYMBOL` → `ASM_OPERAND`；容量定位 `asm` 助记符；模块级 const/static 初始化器跳过安全检查直接报 `TC_CE_CONST_FORM`；其它符号定义由对象审计返回 70 | FD 核对诊断表与位置样本；M1 验证首诊、阶段、行列与退出码，包括 `tc_foo:` 同位置双码、`.Lfoo` 引用、容量位置、malformed `@@` 和模块级 CT 组合；失败不得发布诊断接口 |
-| FD-05 | operand/clobber 矩阵、AAPCS64/AAPCS32（ARM ABI 2024Q3）/RISC-V ELF psABI v1.0、栈对齐、frame/static base 与浮点状态按设计 §8.2–§8.4；返回地址寄存器 `lr`/`ra` 与返回值寄存器 clobber 矩阵区分；内部目标调用期间 output/inout operand 由 raw asm 自行保存/恢复；FP/SIMD 数据寄存器在入口/出口保持原值，临时使用必须自行恢复；浮点控制/状态寄存器同样允许临时使用但必须自行恢复；输出写回前恢复基址与地址计算状态 | FD/M0a 用独立汇编与 C 探针验证 ABI、寄存器矩阵和栈对齐可行；M3 验证产品保存恢复、live value、浮点状态与写回顺序；失败停止并修订矩阵 |
+| FD-05 | operand/clobber 矩阵、AAPCS64/AAPCS32（ARM ABI 2024Q3）/RISC-V ELF psABI v1.0、栈对齐、frame/static base 与浮点状态按标准 §14.2.4 与设计 §8.2–§8.4；返回地址寄存器 `lr`/`ra` 与返回值寄存器 clobber 矩阵区分；内部目标调用期间 output/inout operand 由 raw asm 自行保存/恢复；FP/SIMD 数据寄存器在入口/出口保持原值，临时使用必须自行恢复；浮点控制/状态寄存器同样允许临时使用但必须自行恢复；输出写回前恢复基址与地址计算状态 | FD/M0a 用独立汇编与 C 探针验证 ABI、寄存器矩阵和栈对齐可行；M3 验证产品保存恢复、live value、浮点状态与写回顺序；失败停止并修订矩阵 |
 | FD-06 | 一条 `TC_ASM` 对应多个 raw line span；`.loc` 与 DWARF 行覆盖产生目标地址的指令行/标签行，空行与纯注释行只保留 span | FD 核对多行 span 与行表协议；M2 验证 linemap，M3 用 gdb/llvm-dwarfdump 验证可执行行、标签行、空行和纯注释行；失败停止并修订设计 |
 | FD-07 | intrinsics 为私有 IR-only；registry 只使用 TC 核心类型，`file` 为 `ptr<uint8>`，地址/大小/对齐为 `usize`，`noreturn` 只是 terminator 属性；helper 调用方式不是契约 ABI；I/O 失败、OOM 与内部错误分类映射；位模式零扩展；I/O/platform 活跃，heap ID 保留且禁止发射 | FD 核对 registry ID、类型、效果与参数域；M2 验证 IR 形状和类型解析，M4 验证状态映射、符号可见性与 VM/AOT 分发；失败不得暴露私有接口或冻结 helper ABI |
 | FD-08 | raw asm 仅允许引用 `asm_external_symbols` 名称数组；四个正式 profile 默认空集，测试Descriptor 通过私有测试接口扩展；名称匹配 `[A-Za-z_][A-Za-z0-9_.$]*`，不得以 `.` 或 `$` 开头，section symbol 与 mapping symbol 名称不得进入 `A`，0.0.50 不提供 weak 标记；禁止任何非托管符号定义、点号符号候选引用和保留命名空间引用；对象审计按 raw/编译器/汇编器来源区分实体，强制 `RawSectionRefs = ∅` 并覆盖 `STT_SECTION`、LOCAL mapping symbol 与同名 GLOBAL UND，且不承担 directive 检测 | FD 验证 descriptor schema（含重复名称、`$d` 拒绝）与独立对象探针；M1 验证源码 `.weak`/`.comm` 诊断，M3 验证产品对象审计、GC/链接根和来源分类；失败必须修订链接契约 |
@@ -498,9 +498,10 @@ CHANGELOG 和 G14 记录。
   检查。返回值寄存器 `x0`/`x1`、`r0`/`r1`、`a0`/`a1` 按 clobber 矩阵处理，返回地址寄存器不得
   声明为 clobber。
 - 验证 `%N`、`%%`、`@@IDENT`、块内分支、跨块标签隔离和外部符号重定位根。
-- 验证 raw asm 不得定义任何非托管符号，或引用点号符号候选、section symbol、mapping symbol 与
-  保留命名空间；四个正式 profile 的 `asm_external_symbols` 默认空集，测试Descriptor 通过 manifest
-  名称数组和私有测试接口加入非保留符号，名称匹配 `[A-Za-z_][A-Za-z0-9_.$]*` 且不得重复，0.0.50
+- 规范不变式见标准 §7.5，实体分类与来源映射机制见设计 §8.5。验证 raw asm 不得定义任何非托管
+  符号，或引用点号符号候选、section symbol、mapping symbol 与保留命名空间；四个正式 profile 的
+  `asm_external_symbols` 默认空集，测试Descriptor 通过 manifest 名称数组和私有测试接口加入非保留
+  符号，名称匹配 `[A-Za-z_][A-Za-z0-9_.$]*` 且不得重复，0.0.50
   不提供 weak 标记。链接前对象符号审计满足 `U_asm ⊆ A`、`RawAsmDefs = ∅`、`RawSectionRefs = ∅`、
   `U_compiler ⊆ D_compiler ∪ D_runtime`、`RawReservedRefs = ∅`；`U_asm` 由 raw asm 来源标记确定，
   不得从对象级未定义符号集合反推。审计必须区分 raw 显式定义、后端托管标签、编译器本地标签、
