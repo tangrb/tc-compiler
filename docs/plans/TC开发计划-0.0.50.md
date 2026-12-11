@@ -166,12 +166,16 @@ M0a 出口后修改上述任一项必须重新评审语言标准、设计与计�
 | --- | --- | --- |
 | `frontend.inline_asm` | 语法、上下文关键字、目标/安全/CT/VM、operand/clobber/label/effect 诊断 | `unit`, `fast` |
 | `ir.asm_intrinsics` | payload、打印、冻结、registry、多行 linemap | `unit`, `fast` |
-| `backend.asm_shape` | 三后端寄存器、clobber、保存恢复、标签、栈对齐、汇编器拒绝 | `conformance`, `aot`, `slow` |
+| `backend.inline_asm_shape` | 三后端寄存器、clobber、保存恢复、标签、栈对齐、汇编器拒绝 | `conformance`, `aot`, `slow` |
 | `backend.asm_execution` | 四 profile 执行、operand 提交、ABI、checked、外部符号根 | `conformance`, `aot`, `slow` |
 | `runtime.intrinsics` | 私有边界、I/O/平台语义、VM/AOT 分发、heap 保留 ID | `unit`, `conformance`, `fast` |
 | `conformance.s12_inline_asm` | 固定 fixture、四 profile、差分、trap、退出与产物 | `conformance`, `aot`, `slow` |
 | `determinism.s12` | asm/ELF/flat/IR/linemap 重复与跨根确定性 | `determinism`, `conformance`, `aot`, `slow` |
 | `adversarial.inline_asm` | 安全/目标/IR/后端/intrinsics/输出负向变异 | `toolchain`, `aot`, `slow` |
+
+`backend.asm_shape` 已由 0.0.49 后端效率套件使用；0.0.50 inline asm 后端形态测试固定使用
+`backend.inline_asm_shape`，不得复用或覆盖既有入口。文档与追溯检查必须校验本表入口名唯一，
+且不得与 `tests/CMakeLists.txt` 已注册的 CTest 入口重名。
 
 新增入口必须注册到 `tests/CMakeLists.txt` 并更新固定标签、测试计数、CI/ASan/Release 配置。
 `fast` 与 `slow` 互斥；不新增 preset 白名单之外的标签。M0b 可注册允许在旧实现上失败的骨架，
@@ -273,8 +277,9 @@ M0a/M0b 是路线图 M0 的前置证据与实施基线拆分。阶段是依赖�
   与返回地址寄存器 `lr`/`ra` 禁止 clobber、浮点控制/状态自恢复、FP/SIMD 数据寄存器保持和基址
   clobber 后写回前状态恢复探针，并确认 ARM ABI 2024Q3 与 RISC-V ELF psABI v1.0 基线；
 - 验证输出目标前缀重叠、空 clause、`end` 恢复、空 body 纯输出清零、合法池内 clobber、`imm_value`
-  负数符号扩展/无符号零扩展、保留符号扫描和按来源区分的对象符号审计；确认 `.incbin` 等不产生
-  符号的 directive 仍由前端词法规则拒绝，对象符号审计不承担 directive 检测；
+  负数符号扩展/无符号零扩展、保留符号扫描和按来源区分的对象符号审计；冻结 raw body 发射范围
+  或等价来源映射机制，确认 `.incbin` 等不产生符号的 directive 仍由前端词法规则拒绝，对象符号
+  审计不承担 directive 检测；
 - 验证 `TcInstrAux`/`TcAsmOperand` C 布局、arena 所有权、`TC_ASM` 无结果、intrinsics 单结果/void、
   动态结果判定与 terminator；registry 只使用 TC 核心类型，不冻结 helper ABI；
 - 验证正式 profile 外部符号默认空集、manifest `asm_external_symbols` 描述符校验、私有测试
@@ -289,11 +294,12 @@ M0a/M0b 是路线图 M0 的前置证据与实施基线拆分。阶段是依赖�
 
 - 运行三 ISA 最小 asm 探针与未解析符号/非法指令负向探针；
 - 核对首诊、阶段、行列位置与退出码；
-- 核对非 asm 程序 B0 的 asm/ELF/flat、依赖闭包与 BSS；
+- 核对 B0 采集协议、非 asm 程序探针产物及 asm/ELF/flat、依赖闭包与 BSS 的比对方法；
+  正式 B0 由 M0b 采集并复现；
 - 核对 manifest 字段、case id、契约 ID 和测试 ID 一致性。
 
 **出口准则**：§1.5 全部决策通过验证；标准 0.0.50 与设计/计划一致，manifest 草案和测量/
-观察协议冻结。M0a 不得修改产品源码、目标运行时或既有 lowering 行为。
+观察协议冻结；正式 B0 由 M0b 采集。M0a 不得修改产品源码、目标运行时或既有 lowering 行为。
 
 ### M0b：实施基线与接口骨架
 
@@ -304,7 +310,7 @@ M0a/M0b 是路线图 M0 的前置证据与实施基线拆分。阶段是依赖�
 - 建立 `TcParseAsm`、`TcInstrAux`、`TcAsmOperand`、`TcIntrinsicId` 和 linemap 扩展接口；
 - 落地诊断表、opcode 表、registry 与 fixture manifest；
 - 采集四 profile B0，记录既有 asm/ELF/flat、section、依赖与 BSS；
-- 注册允许在旧实现上失败的 CTest 骨架；
+- 使用 §3.2 的唯一入口名注册允许在旧实现上失败的 CTest 骨架，不得与既有 CTest 重名；
 - 不改变既有 parser、SEM、IR 或 lowering 的产品行为。
 
 **测试活动**：
@@ -541,9 +547,9 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 | CT 接受 asm | `TC-ASM-0015`、const 回归 |
 | VM 解释或忽略 asm | `TC-ASM-0016`、VM 协议 |
 | 错误 target selector 被接受 | `TC-ASM-0017`、profile 矩阵 |
-| 32 位目标隐式分配 64 位寄存器对 | `backend.asm_shape`、operand 单测 |
+| 32 位目标隐式分配 64 位寄存器对 | `backend.inline_asm_shape`、operand 单测 |
 | clobber 未保存/恢复或与 operand 重叠 | `TC-ASM-0007/0008`、ABI 预置值 |
-| FP/SIMD 数据寄存器被错误加入 operand/clobber 池或编译器保存序列破坏其入口/出口值 | `backend.asm_shape`、`TC-ASM-0039`、ABI 预置值 |
+| FP/SIMD 数据寄存器被错误加入 operand/clobber 池或编译器保存序列破坏其入口/出口值 | `backend.inline_asm_shape`、`TC-ASM-0039`、ABI 预置值 |
 | 基址 clobber 后未恢复即写回输出 | `TC-ASM-0008`、`backend.asm_execution` |
 | 合法池内 clobber 被 IR 冻结错误拒绝 | `TC-ASM-0043`、`ir.asm_intrinsics` |
 | 容量检查先于 clobber 验证导致首诊错误 | `TC-ASM-0047`、首诊矩阵 |
@@ -601,7 +607,7 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 | G14-A 契约 | 语言 0.0.50、契约 2、52/53 opcode、87 诊断、公开 ABI/平台映射 | 标准增量、表驱动单测、发布审计 |
 | G14-B 前端 | raw asm 语法、目标、安全、CT、VM、operand/clobber/label/symbol/effect 与首诊 | `frontend.inline_asm`、conformance |
 | G14-C IR | `TC_ASM`/`TC_INTRINSIC` aux C 布局/arena 所有权、无结果/单结果/void/terminator、payload、打印、冻结、多行 linemap | `ir.asm_intrinsics`、观察输出 |
-| G14-D 后端 | 四 profile operand/clobber/label/ABI/栈对齐/浮点状态自恢复/外部符号允许集合/汇编器校验与执行 | `backend.asm_shape`、`backend.asm_execution` |
+| G14-D 后端 | 四 profile operand/clobber/label/ABI/栈对齐/浮点状态自恢复/外部符号允许集合/汇编器校验与执行 | `backend.inline_asm_shape`、`backend.asm_execution` |
 | G14-E intrinsics | 私有 registry 的 TC 类型/数值/参数域、I/O/platform VM/AOT 一致、heap 保留拒绝、helper 调用方式非 ABI | `runtime.intrinsics`、符号审计、差分 |
 | G14-F 回归 | 既有程序、checked、ABI、调试、确定性、S11 依赖/BSS 零回归 | 完整 CTest、`determinism.s12` |
 | G14-G 工程 | 无 SKIP、无未实现冒充、消毒器与对抗通过 | CTest/变异/单元报告 |
@@ -657,7 +663,7 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 | M0 实施基线 | M0b | 接口/registry、B0、CTest 骨架 |
 | M1 前端 | M1 | `frontend.inline_asm`、诊断矩阵 |
 | M2 IR | M2 | `ir.asm_intrinsics`、dump/linemap |
-| M3 后端 | M3 | `backend.asm_shape`、`backend.asm_execution` |
+| M3 后端 | M3 | `backend.inline_asm_shape`、`backend.asm_execution` |
 | M4 intrinsics | M4 | `runtime.intrinsics`、VM/AOT 差分 |
 | 退出条件与发布 | M4 | `conformance.s12_inline_asm`、`determinism.s12`、G14 |
 
@@ -669,12 +675,12 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 | ASM-C-010 | raw asm 语法、上下文关键字、body/语句前缀 directive/`;`/块注释、数值标签冒号前空白变体、placeholder/托管标签/保留前缀 Token 边界 | `frontend.inline_asm`、`TC-ASM-0001`–`0003`、`0033`、`0037`、`0040` |
 | ASM-C-011 | 目标/profile/VM 能力 | `frontend.inline_asm`、`TC-ASM-0016/0017` |
 | ASM-C-012 | safe/`@safe`/CT 拒绝、模块级 CT 优先级与同位置 asm 首诊组合 | `TC-ASM-0013`–`0015`、`0042` |
-| ASM-C-013 | LHS/输出、operand 类别、clobber、纯输出清零、写回前状态恢复、提交与 DI | `backend.asm_shape`、`backend.asm_execution`、`TC-ASM-0034`、`0041`、`0047`、`0048` |
+| ASM-C-013 | LHS/输出、operand 类别、clobber、纯输出清零、写回前状态恢复、提交与 DI | `backend.inline_asm_shape`、`backend.asm_execution`、`TC-ASM-0034`、`0041`、`0047`、`0048` |
 | ASM-C-014 | placeholder、托管标签、数值标签拒绝（含冒号前空格/Tab 变体）与效果 | `TC-ASM-0009`–`0011`、`TC-ASM-0018`–`0021`、`0040` |
-| ASM-C-015 | `imm` 源类型、64 位二进制补码规范化值与目标渲染 | `ir.asm_intrinsics`、`backend.asm_shape`、`TC-ASM-0035` |
+| ASM-C-015 | `imm` 源类型、64 位二进制补码规范化值与目标渲染 | `ir.asm_intrinsics`、`backend.inline_asm_shape`、`TC-ASM-0035` |
 | ASM-C-020 | IR aux C 布局、arena 所有权、`TC_ASM` 无结果、payload、打印与冻结 | `ir.asm_intrinsics`、`TC-ASM-0043`、`0044`、`0049` |
 | ASM-C-021 | 多 raw line linemap | `ir.asm_intrinsics`、`TC-ASM-0012` |
-| ASM-C-030 | operand 寄存器分配与容量 | `backend.asm_shape` |
+| ASM-C-030 | operand 寄存器分配与容量 | `backend.inline_asm_shape` |
 | ASM-C-031 | clobber 保存恢复、live value、返回值寄存器合法 clobber、返回地址寄存器保留、浮点控制/状态自恢复与 FP/SIMD 数据寄存器保留 | `TC-ASM-0007/0008`、`0039`、ABI 预置值 |
 | ASM-C-032 | ABI、栈对齐、frame/static base、返回地址寄存器 `lr`/`ra`、保留寄存器、写回前状态恢复与调用状态 | `backend.asm_execution`、栈预算 |
 | ASM-C-033 | 标签、确定性、汇编器/链接器失败 | `TC-ASM-0011/0020/0025/0026` |

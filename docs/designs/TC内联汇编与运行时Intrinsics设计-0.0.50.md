@@ -755,6 +755,14 @@ FP/SIMD 数据寄存器在入口/出口必须保持原值，临时使用也必�
   `.Ltc_asm_*` 托管标签；`RawReservedRefs` 只统计 raw asm 来源的保留命名空间引用，不包括编译器
   生成代码对运行时 helper 的引用。`U_asm` 必须来自 raw asm 重定位来源或等效词法扫描，不得从
   对象级未定义符号集合反推。raw asm 不得借用编译器运行时符号绕过 `A`。
+- 为执行来源审计，后端必须保留 raw body 在目标 section 中的发射范围或等价来源映射，使对象
+  符号定义和重定位能够归属到 raw asm 或编译器生成代码；不得仅依赖对象级未定义符号集合反推
+  来源。每个重定位必须具有可判定的 raw asm/编译器来源，符号定义按其对象偏移与 raw body
+  发射范围的关系归属。无法归属、映射不完整或编译器符号不变式被破坏时，按
+  `TC_IMPL_INTERNAL`（71）失败关闭。
+- `RawAsmDefs` 只统计定义偏移落入 raw body 发射范围的 raw asm 来源符号，包括全局、weak、
+  common 和其它非托管定义；后端生成的 `.Ltc_asm_*` 托管标签通过精确来源映射排除。本地重定位
+  符号不进入全局未定义符号集合，但仍须能够证明其定义来源不是被禁止的 raw asm 非托管符号。
 - raw asm 的 weak/common 定义一律拒绝；未定义 weak 引用只有在 `A` 显式允许且测试Descriptor
   明确标注时才保留。本地重定位符号不进入全局未定义符号集合。raw asm 符号策略违规按
   `TC_IMPL_UNAVAILABLE`（70）失败关闭；无法区分来源或编译器符号不变式被破坏按
@@ -875,7 +883,7 @@ status 映射为明确 trap 或单结果，不得引入多结果 IR。0.0.50 内
 | --- | --- |
 | raw asm 语法、上下文关键字、目标与安全/CT/VM 拒绝 | `frontend.inline_asm`、`conformance.s12_inline_asm` |
 | directive/非托管标签/数值标签/malformed `@@`/placeholder 边界/符号策略拒绝、空 clause、`end` 恢复与首诊组合 | `frontend.inline_asm`、`adversarial.inline_asm` |
-| operand、clobber、placeholder、托管标签、输出重叠、纯输出清零、`imm` 补码规范化与效果 | `frontend.inline_asm`、`backend.asm_shape`、`backend.asm_execution` |
+| operand、clobber、placeholder、托管标签、输出重叠、纯输出清零、`imm` 补码规范化与效果 | `frontend.inline_asm`、`backend.inline_asm_shape`、`backend.asm_execution` |
 | `TC_ASM`/`TC_INTRINSIC` aux C 布局、arena 所有权、无结果/单结果/void/terminator、打印、冻结与行表 | `ir.asm_intrinsics`、`t1.observe` |
 | 四 profile 汇编、链接、执行、ABI、FP/SIMD 保留状态、写回前状态恢复、外部符号允许集合与失败关闭 | `backend.asm_execution`、`conformance.s12_inline_asm` |
 | 每 raw line 的 span、可执行行 GDB/DWARF、linemap 与确定性 | `t2.debug`、`determinism.s12` |
