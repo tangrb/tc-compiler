@@ -464,13 +464,16 @@ CHANGELOG 和 G14 记录。
 - 验证 `TcInstrAux`/`TcAsmOperand`/`TcAsmClobber`/`TcAsmLabel`/`TcAsmLineSpan` 的 C 布局、
   IR arena 所有权、确定性零初始化、纯输出 `src` 的 `TC_OP_DISCARD` 与 union 零值、未使用字段
   规范值、padding 不参与字节比较、冻结只读、空数组/空 body 和 `TC_ASM`/`TC_INTRINSIC` 的 aux kind。
+  验证 `cc` 不对应 GPR、不参与 operand 分配且 `reg_id` 必须为 `UINT32_MAX`；非 `cc` clobber
+  的 `reg_id` 必须与名称解析结果一致且不得为该哨兵。
 - 验证 `TC_ASM` 始终 `type=void`、`dst=TC_OP_DISCARD`、无结果且非 terminator；隐式 LHS 与显式
   输出均通过 aux 表达，`reg`/`imm` 的 `type`/`imm_type` 规则正确；`imm_value` 对负数符号扩展、
   非负有符号值和无符号值零扩展，并与 `imm_type` 共同保留源数学值。
 - 验证 operand 顺序、隐式/显式输出、`inout` 单一分配、输出对象 ID 重复与 `TcObject.parent`
   前缀重叠、clobber 扣除、raw body 与 line span 数量、文本偏移和 LF 规范化。
-- 验证合法池内 clobber（如 `clobber(x9)`）不会在 IR 冻结阶段被拒绝；后端分配后验证
-  `clobber ∩ allocated_operand_registers = ∅`。
+- 验证合法池内 clobber（如 `clobber(x9)`）和 `clobber(cc)` 不会在 IR 冻结阶段被拒绝；
+  `cc.reg_id` 冻结为 `UINT32_MAX`，非 `cc` clobber 使用该哨兵或 `cc` 使用其它值时失败关闭。
+  后端分配后验证 `clobber ∩ allocated_operand_registers = ∅`。
 - 验证 `TC_INTRINSIC` 的单结果/void 形状、platform exit/trap terminator 属性、动态
   `tc_instr_has_result()`、ID/参数/结果与 registry 精确一致；registry 类型描述符解析为 TC
   核心类型，`file` 为 `ptr<uint8>`、地址/大小/对齐为 `usize`；未知 ID/类型描述符/签名漂移
@@ -587,6 +590,7 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 | FP/SIMD 数据寄存器被错误加入 operand/clobber 池或编译器保存序列破坏其入口/出口值 | `backend.inline_asm_shape`、`TC-ASM-0039`、ABI 预置值 |
 | 基址 clobber 后未恢复即写回输出 | `TC-ASM-0008`、`backend.asm_execution` |
 | 合法池内 clobber 被 IR 冻结错误拒绝 | `TC-ASM-0043`、`ir.asm_intrinsics` |
+| `cc.reg_id` 未使用 `UINT32_MAX`，或非 `cc` clobber 错误使用该哨兵 | `TC-ASM-0043`、`ir.asm_intrinsics` |
 | 容量检查先于 clobber 验证导致首诊错误 | `TC-ASM-0047`、首诊矩阵 |
 | live value 被 caller-saved clobber 破坏 | `backend.asm_execution` |
 | SP 对齐或保留寄存器被破坏 | 栈预算、平台执行 |
@@ -720,7 +724,7 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 | ASM-C-013 | LHS/输出、operand 类别、clobber（含 `cc` 条件标志集合与未声明保留义务）、纯输出清零、内部调用 operand 保存/恢复、写回前状态恢复、提交与 DI | `backend.inline_asm_shape`、`backend.asm_execution`、`TC-ASM-0007/0008`、`0019`、`0034`、`0041`、`0047`、`0048` |
 | ASM-C-014 | placeholder、托管标签、数值标签拒绝（含冒号前空格/Tab 变体）与效果 | `TC-ASM-0009`–`0011`、`TC-ASM-0018`–`0021`、`0040` |
 | ASM-C-015 | `imm` 源类型、64 位二进制补码规范化值与目标渲染 | `ir.asm_intrinsics`、`backend.inline_asm_shape`、`TC-ASM-0035` |
-| ASM-C-020 | IR aux C 布局、arena 所有权、确定性零初始化、纯输出 `src` 规范值、未使用字段规范值、padding 比较边界、`TC_ASM` 无结果、payload、打印与冻结 | `ir.asm_intrinsics`、`TC-ASM-0043`、`0044`、`0049` |
+| ASM-C-020 | IR aux C 布局、arena 所有权、确定性零初始化、纯输出 `src` 规范值、未使用字段规范值、`cc.reg_id` 的 `UINT32_MAX` 哨兵、padding 比较边界、`TC_ASM` 无结果、payload、打印与冻结 | `ir.asm_intrinsics`、`TC-ASM-0043`、`0044`、`0049` |
 | ASM-C-021 | 多 raw line linemap | `ir.asm_intrinsics`、`TC-ASM-0012` |
 | ASM-C-030 | operand 寄存器分配与容量 | `backend.inline_asm_shape` |
 | ASM-C-031 | clobber 保存恢复、live value、返回值寄存器合法 clobber、`cc` 条件标志 clobber、返回地址寄存器保留、浮点控制/状态自恢复与 FP/SIMD 数据寄存器保留 | `TC-ASM-0007/0008`、`0019`、`0039`、ABI 预置值 |
@@ -891,7 +895,7 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 | `TC-ASM-0040` | `unmanaged_label/` | `foo:`/`foo :`/`foo\t:`、`@@foo :`、`1:`、`1 :`、`1\t:`、`1f`/`1b`、malformed `@@` 报告 `TC_CE_ASM_LABEL`；多个 `@@IDENT:` 定义合法；注释/字符串中的数值引用同样拒绝，`0x1b` 不误报；`.Lfoo:` 定义报告 `TC_CE_SYNTAX`，全部点号符号候选引用（含 `.Lfoo`、`.Ltc_*`、`.text`、`.rodata`、`.5`、孤立 `.`、注释/字符串/relocation 操作数）报告 `TC_CE_ASM_SYMBOL`，`0.5` 不误报；`$foo: .incbin`、`"foo": .incbin`、`foo@: .incbin`、`foo$: .incbin` 在 SEM 报告 `TC_CE_ASM_SYMBOL`，`foo: .incbin` 按源序先报告 `TC_CE_ASM_LABEL` |
 | `TC-ASM-0041` | `pure_output_di/` | `out`/`inout` 要求已初始化；`out` 不改变 DI |
 | `TC-ASM-0042` | `diagnostic_precedence/` | VM+safe、unknown target+CT、`@safe`+VM、模块级 const/static asm 首诊组合正确；`tc_foo:` 同位置优先级与容量定位正确；`$foo: .incbin` 与 `foo: .incbin` 的阶段、首诊和位置符合标准 §7.2 |
-| `TC-ASM-0043` | `clobber_pool_valid/` | 合法池内 clobber（如 `clobber(x9)`）通过 IR 冻结，后端扣除后分配且无重叠 |
+| `TC-ASM-0043` | `clobber_pool_valid/` | 合法池内 clobber（如 `clobber(x9)`）和 `clobber(cc)` 通过 IR 冻结；`cc.reg_id` 为 `UINT32_MAX`，非 `cc` clobber 不得使用该哨兵；后端扣除后分配且无重叠 |
 | `TC-ASM-0044` | `intrinsic_ir_shape/` | read 单 `uint64` 结果、write/exit/trap `void`、exit/trap terminator；动态结果判定正确，失败不提交 dst |
 | `TC-ASM-0045` | `intrinsic_registry_domain/` | 数值 ID、TC 核心类型描述符、`ptr<uint8>`/`usize`、tag/bits/newline/exit code/trap code/file 生命期、I/O/OOM/内部错误分类与零扩展位模式；IR 签名无 `char`/`uintptr`，不冻结 helper ABI |
 | `TC-ASM-0046` | `external_symbol_allowlist/` | 正式 profile 默认空集拒绝外部符号；manifest `asm_external_symbols` 名称数组经私有测试接口注入并由重定位/GC 保留，名称匹配 `[A-Za-z_][A-Za-z0-9_.$]*`，不得以 `.` 或 `$` 开头且不得重复，完整名称从首字符应用标准 §7.4 的保留前缀规则（`my_tc_x`/`foo.tc_bar` 允许，`tc_foo`/`__tc_foo` 拒绝），0.0.50 无 weak 标记；非法 `$d` descriptor 由 schema 拒绝，私有对象变异验证 raw 同名 GLOBAL UND 仍失败关闭且不放宽 schema；raw asm 不得借用编译器运行时符号；审计强制 `RawSectionRefs = ∅`，区分 raw/编译器/汇编器实体，覆盖 `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND、relaxation 与 literal pool；源码 `.weak`/`.comm` 报 `TC_CE_SYNTAX`，对象级 weak/common 返回 70，来源追踪失败返回 71，正式 profile 不被描述符扩大 |

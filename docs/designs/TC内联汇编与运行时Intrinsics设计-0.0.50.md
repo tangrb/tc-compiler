@@ -511,7 +511,7 @@ typedef struct TcAsmOperand {
 
 typedef struct TcAsmClobber {
     const char *name;
-    uint32_t reg_id;           /* xN/rN/architectural register number; cc=UINT32_MAX */
+    uint32_t reg_id;           /* GPR number; UINT32_MAX for cc (non-GPR sentinel) */
     TcSpan span;
 } TcAsmClobber;
 
@@ -583,8 +583,10 @@ typedef struct TcInstr {
 所有新增 aux、operand、clobber、label 和 line-span 对象必须使用 `tc_arena_alloc0` 做确定性
 零初始化；union 的非活动成员清零。未使用字段使用规范值：指针为 `NULL`，纯输出 operand 的
 `src` 为 `TC_OP_DISCARD` 且 union 值为 0，`object_id` 为 `TC_ASM_NO_OBJECT`，
-`def_line`/`first_ref_line` 为 `UINT32_MAX`，未使用的 `imm_value` 为 0，`cc` 的 `reg_id` 为
-`UINT32_MAX`。IR dump、冻结和确定性比较只比较语义字段，不得对 C struct padding 做字节级比较。
+`def_line`/`first_ref_line` 为 `UINT32_MAX`，未使用的 `imm_value` 为 0。`cc` 不对应任何 GPR，
+不参与 operand 分配；其 `reg_id` 必须为 `UINT32_MAX`。非 `cc` clobber 的 `reg_id` 必须是对应
+目标寄存器的规范编号，且不得为 `UINT32_MAX`。IR dump、冻结和确定性比较只比较语义字段，不得对
+C struct padding 做字节级比较。
 
 `TC_ASM` 始终没有 `dst` 结果：`TcInstr.type` 为 `void`，`TcInstr.dst` 为 `TC_OP_DISCARD`，
 `tc_instr_has_result()` 为假，`tc_instr_is_terminator()` 为假。隐式 LHS 是编号 0 的纯输出
@@ -617,9 +619,10 @@ IR 最终化必须验证：
   64 位二进制补码规范化规则；
 - `output_objects` 与输出/读改写 operand 的 `object_id` 逐项一致；输出对象 ID 无重复；沿
   `TcObject.parent` 祖先链检查无前缀重叠；`out`/`inout` 目标的 DI 状态已在 SEM 验证；
-- clobber 名称、重复、保留寄存器和容量已在 SEM 验证；IR 冻结不要求 clobber 与分配池交集
-  为空。后端完成分配后必须验证 `clobber ∩ allocated_operand_registers = ∅`，否则属于内部
-  错误 71；
+- clobber 名称、重复、保留寄存器和容量已在 SEM 验证；`clobber.name == "cc"` 时，`reg_id`
+  必须为 `UINT32_MAX`，其它 clobber 的 `reg_id` 必须与名称解析结果一致且不得为
+  `UINT32_MAX`。IR 冻结不要求 clobber 与分配池交集为空。后端完成分配后必须验证
+  `clobber ∩ allocated_operand_registers = ∅`，否则属于内部错误 71；
 - 所有 `%N` 与 `@@IDENT` 已在 SEM 解析，后端不得重新做名称解析；
 - `TC_INTRINSIC` 的 ID 在 0.0.50 可用集合内；`type` 与 registry 结果类型精确一致，`args` 的
   数量、顺序和类型与参数签名精确一致，`dst` 形状与 `tc_instr_has_result()` 一致；
@@ -684,8 +687,9 @@ AOT 调试发射器使用该索引，不得重新扫描 raw body。VM 在 SEM �
   时报告 `TC_CE_ASM_OPERAND`，不得留到后端随机选择；没有 `reg` operand 时，即使全池被 clobber
   也不构成容量错误。
 - clobber 名称、返回值寄存器、返回地址寄存器、`cc` 与 frame/static base 的差异均按标准 §14.2.4；
-  后端不得增加额外名称或放宽保留寄存器集合。`cc` 作为非 GPR clobber 处理，不参与 operand
-  分配，不占用 `reg_id`；声明后的条件标志效果和未声明时的保留义务以标准 §14.2.4 为准。
+  后端不得增加额外名称或放宽保留寄存器集合。`cc` 不对应任何 GPR `reg_id`，不参与 operand
+  分配；其 `reg_id` 使用规范哨兵值 `UINT32_MAX`。声明后的条件标志效果和未声明时的保留义务以
+  标准 §14.2.4 为准。
 - FP/SIMD 数据寄存器和 raw body 直接书写保留寄存器的 UB 边界按标准 §7.5/§14.2.4；后端不得为
   未声明的保留寄存器破坏提供补救。
 
