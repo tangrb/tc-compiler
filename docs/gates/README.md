@@ -27,7 +27,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - 0.0.50 规定 AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有
   intrinsics 边界；计划登记 50 个固定 fixture，尚未注册为当前 CTest。
 - 0.0.50 registry 只使用 TC 核心类型，helper 调用方式非 ABI；directive 边界覆盖标签、语句
-  分隔符和块注释，对象符号审计按 raw asm/编译器来源区分。
+  分隔符和块注释，全部 `.L*` 引用被拒绝，对象符号审计按 raw/编译器/汇编器来源区分实体。
 - 当前注册 141 项 CTest（fast 68）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
   `conformance.s10_long_branch` 后运行 140 项；`vm.gdb.protocol` 为 451 checks。
 - 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键
@@ -48,7 +48,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | 0.0.47 | `cli.contract`、`project.*`、`linemap.unit`、`p4a.debug`、`t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.*`、`toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、`toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce`、`release.t6_repro` |
 | 0.0.48 | `toolchain.runtime_size_fixtures`、`toolchain.size_baseline`、`toolchain.runtime_layout`、`toolchain.arena_prototype`、`runtime.unit`、`runtime.allocator`、`conformance.s11_artifact`、`conformance.s11_runtime_alloc`、`determinism.s11` |
 | 0.0.49 | `toolchain.backend_efficiency_*`、`backend.opt_facts`、`backend.frame_analysis`、`backend.report`、`backend.execution`、`backend.asm_shape`、`backend.frame_abi`、`backend.float_fuzz`、`backend.report_cli`、`backend.perf` |
-| 0.0.50（计划） | `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、`determinism.s12`、`adversarial.inline_asm` |
+| 0.0.50（计划） | `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、`determinism.s12`、`adversarial.inline_asm` |
 
 0.0.50 入口在 G14 实施前不得作为当前套件或 PASS 证据。各阶段结论、复现命令与当前限制见
 [0.0.48 记录](TC-G12门禁报告-0.0.48.md)、[0.0.49 记录](TC-G13门禁报告-0.0.49.md)与

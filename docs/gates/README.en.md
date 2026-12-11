@@ -30,8 +30,8 @@ semantic authorities.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
   the private intrinsics boundary. The plan registers 50 fixed fixtures; they are not current CTests yet.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
-  rejection covers labels, statement separators and block comments; object-symbol audits distinguish
-  raw-asm and compiler origins.
+  rejection covers labels, statement separators and block comments; all `.L*` references are rejected,
+  and object-symbol audits distinguish raw-asm, compiler and assembler origins.
 - The current suite registers 141 CTests (68 fast); closeout runs 2 automation gates and 51 static checks.
   The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`;
   `vm.gdb.protocol` has 451 checks.
@@ -56,7 +56,7 @@ semantic authorities.
 | 0.0.47 | `cli.contract`, `project.*`, `linemap.unit`, `p4a.debug`, `t1.observe`, `t2.debug`, `t2.gdb`, `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.*`, `toolchain.debug_elf`, `toolchain.g11_evidence`, `t4.diag`, `toolchain.diag_json`, `toolchain.presets`, `toolchain.reduce`, `release.t6_repro` |
 | 0.0.48 | `toolchain.runtime_size_fixtures`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `toolchain.arena_prototype`, `runtime.unit`, `runtime.allocator`, `conformance.s11_artifact`, `conformance.s11_runtime_alloc`, `determinism.s11` |
 | 0.0.49 | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
-| 0.0.50 (planned) | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
+| 0.0.50 (planned) | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 
 The 0.0.50 entry points must not be treated as current suites or PASS evidence before G14 implementation.
 Conclusions, reproduction commands and current limits are in the
