@@ -1219,7 +1219,8 @@ OUT[其他指令] = IN[n]
 | `asm` | `lhs = asm.<target>[.volatile][.memory] [clauses] then raw end` | 目标相关 operand | LHS 或 `out`/`inout` | opaque；后缀与 clause 按本节 | 不产生新的 TC trap | unsafe；AOT-only |
 
 `asm` 是编译器托管的 AOT-only、unsafe 目标指令块，不是完整汇编程序；不得进入 `const_expr`。
-0.0.50 源码 opcode 共 52 个，私有运行时 intrinsics 不是源码 opcode。
+0.0.50 源码 opcode 共 52 个，内部 IR opcode 共 53 个（52 个源码 opcode 加私有 `intrinsic`）；
+私有运行时 intrinsics 不是源码 opcode。
 
 ### 7.1 形式与能力
 
@@ -1300,14 +1301,14 @@ OUT[其他指令] = IN[n]
   位置见 §13.5.1。其它无法由上述词法规则识别的符号定义不承诺 SEM 诊断；若汇编后对象
   审计发现 `RawAsmDefs` 非空，按 §7.5 失败关闭。
 - raw body 禁止所有点号符号候选引用，包括 `.L*`、`.text`、`.rodata`、`.data`、`.bss`、
-  `.ARM.attributes`、`.riscv.attributes` 和编译器实际 section 名；命中时报告 `TC_CE_ASM_SYMBOL`，
-  位置见 §13.5.1。点号符号候选匹配 `\.[A-Za-z0-9_.$]+`，即由 `.` 后跟一个或多个 ASCII 字母、
-  数字、下划线、`.` 或 `$` 组成；其前一字符不得为 ASCII 字母、数字、下划线、`.` 或 `$`。编译器
-  生成的本地标签统一使用 `.Ltc_`
-  保留命名空间；raw asm 保留命名空间闭集为 `tc_`、`__tc_`、`.Ltc_`，`tc_rt_*`、`tc_rt_i_*`、
-  `tc_function_*` 是 `tc_` 的子集示例，不构成额外开放集合。点号符号候选与保留前缀扫描对 raw
-  body 全文盲目执行，注释、字符串、relocation 操作数和 `@@IDENT` 中的 `IDENT` 也参与检查。块内
-  分支不改变 TC CFG，不得跳转到块外。
+  `.ARM.attributes`、`.riscv.attributes`、编译器实际 section 名和孤立当前位置符号 `.`；命中时报告
+  `TC_CE_ASM_SYMBOL`，位置见 §13.5.1。点号符号候选匹配 `\.[A-Za-z0-9_.$]*`，即由 `.` 后跟零个
+  或多个 ASCII 字母、数字、下划线、`.` 或 `$` 组成；其前一字符不得为 ASCII 字母、数字、下划线、
+  `.` 或 `$`。因此 `.5` 与孤立 `.` 均属于被拒绝的候选；raw asm 中的浮点字面量必须写为带前导零的
+  形式（例如 `0.5`），不得写为 `.5`。编译器生成的本地标签统一使用 `.Ltc_` 保留命名空间；raw asm
+  保留命名空间闭集为 `tc_`、`__tc_`、`.Ltc_`，`tc_rt_*`、`tc_rt_i_*`、`tc_function_*` 是 `tc_`
+  的子集示例，不构成额外开放集合。点号符号候选与保留前缀扫描对 raw body 全文盲目执行，注释、
+  字符串、relocation 操作数和 `@@IDENT` 中的 `IDENT` 也参与检查。块内分支不改变 TC CFG，不得跳到块外。
 - 同一位置同时命中多种 asm 专用码时，优先级固定为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` →
   `TC_CE_ASM_OPERAND`；主位置不同仍按 §13.2 的源序/列序选择首诊。
 
@@ -1332,13 +1333,16 @@ OUT[其他指令] = IN[n]
   manifest 子用例记录中的可选 `asm_external_symbols` 名称数组；`name` 匹配
   `[A-Za-z_][A-Za-z0-9_.$]*`，因此不得以 `.` 或 `$` 开头，也不得命中 §7.4 的保留前缀。section
   symbol 与 mapping symbol 名称不得进入 `A`。0.0.50 不提供 `weak` 标记或未定义 weak 引用路径。
-  数组顺序即平台档案中的有序集合顺序。测试 harness 通过私有测试接口注入该描述符；它不是公开
-  CLI、源码语法或 C ABI，正式 profile 不得被源码或公开入口修改。未解析符号由链接器失败关闭。
+  数组顺序即平台档案中的有序集合顺序；名称不得重复，重复项属于非法 descriptor。测试 harness
+  通过私有测试接口注入该描述符；它不是公开 CLI、源码语法或 C ABI，正式 profile 不得被源码或公开
+  入口修改。未解析符号由链接器失败关闭。
 - 汇编后、链接前执行按来源区分的对象符号审计。令 `U_asm` 为 raw asm 引入的未定义符号，
   `U_compiler` 为编译器生成代码引入的未定义符号，`D_compiler` 为编译器输出定义集，
-  `D_runtime` 为实际链接的运行时归档/链接脚本定义集，`A` 为 `asm_external_symbols`，则必须满足：
+  `D_runtime` 为链接前可确定的运行时归档符号表与链接脚本定义集合，`A` 为 `asm_external_symbols`，
+  则必须满足：
   `U_asm ⊆ A`、`RawAsmDefs = ∅`、`RawSectionRefs = ∅`、
-  `U_compiler ⊆ D_compiler ∪ D_runtime`、`RawReservedRefs = ∅`。`RawAsmDefs` 只统计 raw asm
+  `U_compiler ⊆ D_compiler ∪ D_runtime`、`RawReservedRefs = ∅`。该链接前检查使用链接前可见的
+  定义集合；最终符号解析、归档成员选择和未解析符号仍由链接器失败关闭。`RawAsmDefs` 只统计 raw asm
   来源定义的符号，不包括后端生成的 `.Ltc_asm_*` 托管标签；`RawSectionRefs` 统计 raw asm 来源对
   `STT_SECTION`、section 名称或点号符号候选的引用，包括无 relocation 的解析形态；
   `RawReservedRefs` 只统计 raw asm 来源的保留命名空间引用，不包括编译器生成代码对运行时 helper
@@ -1347,7 +1351,8 @@ OUT[其他指令] = IN[n]
   raw 显式数据定义或 `RawAsmDefs`，但必须纳入来源映射、section/layout 和确定性验证。mapping
   symbol 的排除仅适用于汇编器生成的 LOCAL mapping symbol；raw asm 引入的同名 GLOBAL UND
   `$d` 等符号必须进入 `U_asm`。同名实体按绑定、类型、section、relocation 符号索引和来源映射分类，
-  无法区分时按 `INTERNAL`（71）失败关闭。raw asm 不得借用编译器运行时符号绕过 `A`。源码中的
+  无法区分时按 `INTERNAL`（71）失败关闭。私有测试可通过非源码路径构造非法内部 `A` 状态验证失败
+  关闭；该状态不得进入合法 descriptor。raw asm 不得借用编译器运行时符号绕过 `A`。源码中的
   `.weak`/`.comm` 属于 directive，按 §7.2 报告 `TC_CE_SYNTAX`；私有测试通过非源码路径注入的
   raw weak/common 定义由对象审计按 `UNAVAILABLE`（70）拒绝；来源映射失败按 `INTERNAL`（71）
   失败关闭。0.0.50 不保留未定义 weak 引用。本地重定位符号不进入全局未定义符号集合。对象符号审计

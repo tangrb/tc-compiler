@@ -8,7 +8,8 @@
 - Defined the raw-asm directive, label, symbol, section, debugging and file-access boundary, froze the closed lexical rules for unmanaged labels, numeric-label definitions/references and symbol assignments, and specified pure-output zeroing, the resultless `TC_ASM` IR model, `imm`, ABI, register, floating-point-state and intrinsic result/terminator contracts.
 - Converged the intrinsics registry on TC core types (`ptr<uint8>`/`usize`/`void`); helper calling conventions remain implementation details. Added `TC_CE_ASM_SYMBOL`, hardened directive rejection after labels, statement separators and block comments, and made object-symbol audits distinguish raw-asm from compiler origins.
 - Removed internal duplication and redundant emphasis from the standard, and established the standard as the sole normative authority over design, implementation contracts and test plans.
-- Registered 50 fixed fixtures and the G14 gate in the development test plan; G14 is pending re-freeze and implementation.
+- Required raw-asm floating literals to use the `0.5` form; both `.5` and a lone `.` are rejected as dot-symbol candidates, and external-symbol descriptor names must be unique.
+- Split the pre-freeze FD static gate from the post-freeze M0a toolchain review, and registered 50 fixed fixtures and the G14 gate; G14 is pending re-freeze and implementation.
 
 ## [0.0.49]
 

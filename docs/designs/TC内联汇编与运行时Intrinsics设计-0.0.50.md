@@ -10,7 +10,7 @@
 - 文档状态：冻结候选；0.0.50 的范围、版本、诊断、能力矩阵和退出条件在一致性验证后重新冻结。
 - 交付基线：0.0.49 工具链与后端执行效率，G0–G13 已通过。
 - 语言语义的权威来源为 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md)；
-  本文与标准同步修订，M0a 核对标准与本文一致性。
+  本文与标准同步修订，FD 与 M0a 核对标准与本文一致性。
 - 本文规定内联汇编的源码语法、前端检查、IR、后端发射、行表/DWARF、私有 intrinsics 与
   失败关闭契约；不规定 0.0.51 的动态内存标准库 API。
 - 内联汇编适用于 `aarch64-linux-user`、`aarch64-baremetal`、`arm32-baremetal` 与
@@ -132,16 +132,18 @@ raw body 禁止 directive、数据定义、点号符号候选定义与引用、�
 
 | 里程碑 | 交付物 | 依赖 | 验收 |
 | --- | --- | --- | --- |
-| M0a | 标准一致性、能力/诊断/寄存器矩阵、工具链探针、fixture/manifest 草案 | 标准、设计与计划冻结 | 八项冻结决策全部验证；不允许产品 lowering 变化 |
+| FD | 文档/套件名/验收命令/87 码追溯、fixture/manifest 草案、三 ISA 独立探针 | 三份文档候选评审 | 冻结前静态门禁全部通过 |
+| M0a | FD 复跑、正式工具链可行性、B0 与观察协议 | FD 通过，三份文档冻结 | 外部探针通过；不验证尚未实现的产品行为 |
 | M0b | 前端/IR/后端接口骨架、intrinsics registry、B0、CTest 骨架 | M0a | 既有程序与产物零回归；新断言可在旧实现上失败 |
 | M1 | raw asm LEX/SYN/SEM、安全/目标/CT/VM 诊断 | M0b | 前端正负向矩阵与首诊顺序通过 |
 | M2 | `TC_ASM`/`TC_INTRINSIC`、打印、冻结、行表 | M1 | IR 形状、确定性、dump 与行表通过 |
 | M3 | 三后端 operand/clobber/label/栈对齐/汇编器验证 | M2 | 四 profile asm 汇编、链接、执行与调试通过 |
 | M4 | intrinsics 迁移、VM/AOT 集成、对抗与 G14 | M3 | 完整 CTest、无 SKIP、对抗全部杀死、发布门禁通过 |
 
-M0a 不得修改产品源码、目标运行时或既有 lowering；M0b 可新增不参与 lowering 的接口和测试
-骨架，但不得改变既有产品行为。M1–M4 每阶段先保存阶段报告；出现语义、ABI、checked、调试、
-确定性或既有产物回归时停止并回退该阶段改动。
+FD 与 M0a 不得修改产品源码、目标运行时或既有 lowering；M0b 可新增不参与 lowering 的接口和
+测试骨架，但不得改变既有产品行为。前端、IR、后端、调试与 intrinsics 产品行为分别由 M1–M4
+实现和验证。M1–M4 每阶段先保存阶段报告；出现语义、ABI、checked、调试、确定性或既有产物回归
+时停止并回退该阶段改动。
 
 ## 5. 源码语法与词法契约
 
@@ -300,11 +302,12 @@ raw body 只支持两种编译器替换：
 后端把 `@@IDENT` 替换为按单元、指令、标签稳定顺序生成的唯一汇编符号。编译器生成的本地标签
 统一使用 `.Ltc_` 保留命名空间；raw asm 保留命名空间闭集为 `tc_`、`__tc_`、`.Ltc_`，`tc_rt_*`、
 `tc_rt_i_*`、`tc_function_*` 是 `tc_` 的子集示例，不构成额外开放集合。点号符号候选匹配
-`\.[A-Za-z0-9_.$]+`，即由 `.` 后跟一个或多个 ASCII 字母、数字、下划线、`.` 或 `$` 组成；其
-前一字符不得为 ASCII 字母、数字、下划线、`.` 或 `$`。保留前缀从符号候选边界开始匹配。点号符号候选与保留前缀扫描对 raw body 全文盲目执行，
-注释、字符串、relocation 操作数和 `@@IDENT` 中的 `IDENT` 也参与检查。同一位置同时命中多种 asm
-专用码时，优先级固定为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` → `TC_CE_ASM_OPERAND`。跨 asm
-块跳转不属于语言契约。
+`\.[A-Za-z0-9_.$]*`，即由 `.` 后跟零个或多个 ASCII 字母、数字、下划线、`.` 或 `$` 组成；其
+前一字符不得为 ASCII 字母、数字、下划线、`.` 或 `$`。因此 `.5` 与孤立 `.` 均属于被拒绝的候选；
+raw asm 中的浮点字面量必须写为带前导零的形式（例如 `0.5`），不得写为 `.5`。保留前缀从符号
+候选边界开始匹配。点号符号候选与保留前缀扫描对 raw body 全文盲目执行，注释、字符串、relocation
+操作数和 `@@IDENT` 中的 `IDENT` 也参与检查。同一位置同时命中多种 asm 专用码时，优先级固定为
+`TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` → `TC_CE_ASM_OPERAND`。跨 asm 块跳转不属于语言契约。
 
 ### 5.6 `.volatile`、`.memory` 与控制流
 
@@ -755,13 +758,16 @@ FP/SIMD 数据寄存器在入口/出口必须保持原值，临时使用也必�
   `asm_external_symbols` 名称数组；`name` 匹配 `[A-Za-z_][A-Za-z0-9_.$]*`，因此不得以 `.`
   或 `$` 开头，也不得命中保留前缀。section symbol 与 mapping symbol 名称不得进入 `A`。0.0.50
   不提供 `weak` 标记或未定义 weak 引用路径。例如非保留符号 `asm_test_root` 可用于测试。数组
-  顺序即平台档案顺序；测试 harness 通过私有测试接口注入该描述符，它不是公开 CLI、源码语法或
-  C ABI，正式 profile 不得被源码或公开入口修改。未解析符号由链接器失败关闭。
+  顺序即平台档案顺序；名称不得重复，重复项属于非法 descriptor。测试 harness 通过私有测试接口
+  注入该描述符，它不是公开 CLI、源码语法或 C ABI，正式 profile 不得被源码或公开入口修改。未解析
+  符号由链接器失败关闭。
 - 汇编后、链接前执行按来源区分的对象符号审计。令 `U_asm` 为 raw asm 引入的未定义符号，
   `U_compiler` 为编译器生成代码引入的未定义符号，`D_compiler` 为编译器输出定义集，
-  `D_runtime` 为实际链接的运行时归档/链接脚本定义集，`A` 为 `asm_external_symbols`，则必须满足：
+  `D_runtime` 为链接前可确定的运行时归档符号表与链接脚本定义集合，`A` 为 `asm_external_symbols`，
+  则必须满足：
   `U_asm ⊆ A`、`RawAsmDefs = ∅`、`RawSectionRefs = ∅`、
-  `U_compiler ⊆ D_compiler ∪ D_runtime`、`RawReservedRefs = ∅`。`RawAsmDefs` 只统计 raw asm
+  `U_compiler ⊆ D_compiler ∪ D_runtime`、`RawReservedRefs = ∅`。该链接前检查使用链接前可见的
+  定义集合；最终符号解析、归档成员选择和未解析符号仍由链接器失败关闭。`RawAsmDefs` 只统计 raw asm
   来源定义的符号，不包括后端生成的 `.Ltc_asm_*` 托管标签；`RawSectionRefs` 统计 raw asm 来源
   对 `STT_SECTION`、section 名称或点号符号候选的引用，包括无 relocation 的解析形态；
   `RawReservedRefs` 只统计 raw asm 来源的保留命名空间引用，不包括编译器生成代码对运行时 helper
@@ -781,6 +787,8 @@ FP/SIMD 数据寄存器在入口/出口必须保持原值，临时使用也必�
   | relaxation relocation | `R_RISCV_RELAX` 等 | 参与来源归属；不构成符号引用；无法归属返回 71 |
   | literal pool 数据 | `ldr =imm` 生成的数据 | 合法伪指令产物；不视为 raw 显式数据定义，但纳入 layout、确定性和来源映射 |
 
+- 私有测试可通过非源码路径构造非法内部 `A` 状态（例如含 `$d`）验证失败关闭；该状态不得进入
+  合法 descriptor，也不得放宽名称 schema。
 - 为执行来源审计，后端必须保留 raw body 在目标 section 中的发射范围或等价来源映射，使对象
   符号定义和重定位能够归属到 raw asm、编译器或汇编器产物；不得仅依赖对象级未定义符号集合
   反推来源。每个重定位必须具有可判定的来源，符号定义按其对象偏移与 raw body 发射范围的
