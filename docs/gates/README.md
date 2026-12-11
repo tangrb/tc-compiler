@@ -27,7 +27,8 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - 0.0.50 规定 AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有
   intrinsics 边界；计划登记 50 个固定 fixture，尚未注册为当前 CTest。
 - 0.0.50 registry 只使用 TC 核心类型，helper 调用方式非 ABI；directive 边界覆盖标签、语句
-  分隔符和块注释，全部 `.L*` 引用被拒绝，对象符号审计按 raw/编译器/汇编器来源区分实体。
+  分隔符和块注释，全部点号符号候选（包括 section symbol）被拒绝，对象符号审计覆盖
+  `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND 分类。
 - 当前注册 141 项 CTest（fast 68）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
   `conformance.s10_long_branch` 后运行 140 项；`vm.gdb.protocol` 为 451 checks。
 - 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键
