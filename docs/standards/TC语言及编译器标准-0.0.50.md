@@ -80,7 +80,7 @@ TC 是**带类型的三地址码（TAC）/ 伪汇编**，面向教学、AI 生�
 - 每次 `call` 创建新帧；`return` 销毁当前帧并把结果写入调用点的 LHS。
 - 抽象机维护调用深度 `depth`；环境定义上限 `D`（≥1）。每次 `call`/`call_indirect` 先检查：`depth == D` → `TC_RE_STACK_OVERFLOW`；否则 `depth++`。`return` 递减。
 - `D` 是环境定义；同一实现的所有优化级别使用同一 `D`；实现必须保证 `D` 个抽象帧可执行（物理栈不足属实现错误）。尾调用优化不得改变抽象深度计数或该 trap。
-- raw asm 内出现的目标调用不属于 TC `call`/`call_indirect`，不进入 TC 调用图，也不检查 `D`；调用者必须由 raw asm 自行保存/恢复返回寄存器并满足目标 ABI，否则为 UB（§10.4）。
+- raw asm 内出现的目标调用不属于 TC `call`/`call_indirect`，不进入 TC 调用图，也不检查 `D`；调用者必须由 raw asm 自行保存/恢复返回地址寄存器并满足目标 ABI，否则为 UB（§10.4）。返回地址寄存器为 AArch64 `x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32 `ra`；返回值寄存器按 §14.2.4 的 clobber 矩阵处理。
 - 发生 trap 时，当前指令不提交目标对象；程序立即终止；不执行清理代码。
 
 ### 1.3 可观察行为
@@ -1242,11 +1242,12 @@ OUT[其他指令] = IN[n]
 - body 仅允许可打印 ASCII 与 Tab，LF/CRLF/CR 规范化为 LF；不执行 TC 注释、续行、关键字或大小写
   规则。NUL、非 ASCII 和非法字符 → `TC_CE_SYNTAX`。
 - raw body 只允许目标指令、目标汇编器行注释和 `@@IDENT:` 托管标签。0.0.50 不接受十进制数值局部
-  标签或其它非托管标签。对每个物理行，先跳过空格/Tab，再重复跳过 `@@IDENT:` 或 `[0-9]+:` 标签
-  定义及随后空格/Tab，以检查后续语句前缀；若下一个字符为 `.`，报告 `TC_CE_SYNTAX`，位置为该
-  `.`。该规则覆盖 `1: .incbin`、`@@L: .section` 和多个托管标签后的 directive。数值标签定义本身
-  仍在 SEM 按 §7.4 拒绝，上述跳过不代表接受数值标签。`;`、`/*`、`*/` 在 raw body 中一律报告
-  `TC_CE_SYNTAX`；0.0.50 不接受目标语句分隔符和块注释。
+  标签或其它非托管标签。对每个物理行，先跳过空格/Tab，再重复跳过 `@@IDENT:` 或 `[0-9]+[ \t]*:`
+  标签定义及随后空格/Tab，以检查后续语句前缀；若下一个字符为 `.`，报告 `TC_CE_SYNTAX`，位置为该
+  `.`。该规则覆盖 `1: .incbin`、`1 : .incbin`、`1\t: .section`、`@@L: .section` 和多个标签后的
+  directive。数值标签冒号前允许空格/Tab 仅用于继续扫描，不代表接受数值标签；数值标签定义本身仍在
+  SEM 按 §7.4 拒绝。`;`、`/*`、`*/` 在 raw body 中一律报告 `TC_CE_SYNTAX`；0.0.50 不接受目标
+  语句分隔符和块注释。
 - `%N`、`%%`、`@@IDENT`、保留符号、数值标签引用以及 `;`/块注释 Token 扫描对 raw body 全文盲目
   执行，不解析目标注释、字符串或指令边界。placeholder、托管标签和保留符号的 Token 边界按
   §7.4；数值标签引用 Token 定义为 `[0-9]+[fFbB]`，且其前后字符均不得为 ASCII 字母、数字、下划线、
@@ -1291,7 +1292,7 @@ OUT[其他指令] = IN[n]
   `TC_CE_ASM_LABEL`；malformed `@@` 定位到首个 `@`，其余定位到标识符首字符。托管标签可与其后
   的一条目标指令共存，但不得后接 directive；托管标签不进入 TC 标签命名空间。
 - 非托管标签定义：跳过合法托管标签后，语句前缀匹配 `IDENT [ \t]* :` 时报告
-  `TC_CE_ASM_LABEL`，位置为标识符首字符。数值标签定义：语句前缀匹配 `[0-9]+:` 时报告
+  `TC_CE_ASM_LABEL`，位置为标识符首字符。数值标签定义：语句前缀匹配 `[0-9]+[ \t]*:` 时报告
   `TC_CE_ASM_LABEL`，位置为首个数字；数值标签引用按 §7.2 的盲扫描规则拒绝。语句前缀中的
   `.L*` 标签定义按 §7.2 → `TC_CE_SYNTAX`。
 - 符号赋值：跳过合法托管标签后，语句前缀匹配 `IDENT [ \t]* =` 时报告 `TC_CE_ASM_SYMBOL`，
@@ -1308,13 +1309,14 @@ OUT[其他指令] = IN[n]
 
 ### 7.5 状态、符号与调试
 
-- raw asm 必须正常落入下一条 TC 指令，不得净修改 SP、frame/static base、返回寄存器、浮点控制/状态
-  寄存器（AArch64 `FPCR/FPSR`、ARM32 `FPSCR`、RISC-V32 `fcsr`）或破坏 §14.2.4 的栈对齐。临时使用
-  浮点控制/状态寄存器时，raw asm 必须自行保存并在返回前恢复；后端不为其增加自动保存/恢复。FP/SIMD
-  数据寄存器（AArch64 `v`/`q`、ARM32 `s`/`d`、RISC-V32 `f`）在 asm 入口/出口必须保持原值；临时
-  使用（包括 raw asm 内目标调用造成的破坏）必须由 raw asm 自行保存并恢复。它们不属于 0.0.50 的
-  clobber 集合，后端不为其增加自动保存/恢复。raw asm 内调用必须自行保存/恢复返回寄存器并满足目标
-  ABI，不进入 TC 调用图，也不检查 `D`；违反为 UB。
+- raw asm 必须正常落入下一条 TC 指令，不得净修改 SP、frame/static base、返回地址寄存器、浮点控制/状态
+  寄存器（AArch64 `FPCR/FPSR`、ARM32 `FPSCR`、RISC-V32 `fcsr`）或破坏 §14.2.4 的栈对齐。返回地址
+  寄存器为 AArch64 `x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32 `ra`；返回值寄存器 `x0`/`x1`、`r0`/`r1`、
+  `a0`/`a1` 按 §14.2.4 的 clobber 矩阵处理。临时使用浮点控制/状态寄存器时，raw asm 必须自行保存并在
+  返回前恢复；后端不为其增加自动保存/恢复。FP/SIMD 数据寄存器（AArch64 `v`/`q`、ARM32 `s`/`d`、
+  RISC-V32 `f`）在 asm 入口/出口必须保持原值；临时使用（包括 raw asm 内目标调用造成的破坏）必须由
+  raw asm 自行保存并恢复。它们不属于 0.0.50 的 clobber 集合，后端不为其增加自动保存/恢复。raw asm
+  内调用必须自行保存/恢复返回地址寄存器并满足目标 ABI，不进入 TC 调用图，也不检查 `D`；违反为 UB。
 - 输出写回前必须已恢复 frame/static base 和计算输出地址所需的编译器状态；若实现选择先写回再
   恢复 clobber，必须证明所有输出地址均不依赖任何被 clobber 的寄存器。
 - raw asm 不产生新的 `TC_RE_*`；checked build 不在 raw body 内插入 TC 检查。
@@ -1335,7 +1337,9 @@ OUT[其他指令] = IN[n]
   raw asm 不得借用编译器运行时符号绕过 `A`。raw asm 的 weak/common 定义一律拒绝；未定义 weak
   引用只有在 `A` 显式允许且测试Descriptor 明确标注时才保留。本地重定位符号不进入全局未定义
   符号集合。raw asm 符号策略违规按 `UNAVAILABLE`（70）失败关闭；无法区分来源或编译器符号不变式
-  被破坏按 `INTERNAL`（71）失败关闭。
+  被破坏按 `INTERNAL`（71）失败关闭。对象符号审计只覆盖符号定义、引用和保留命名空间策略，不承担
+  directive 检测；`RawAsmDefs = ∅` 不得被解释为 raw body 未使用 directive，directive 必须由前端
+  封闭词法规则拒绝。
 - 编译器独占 asm 行表和来源信息；raw body 不得发射 `.loc`/`.file`/`.cfi_*`。每个 raw line 均保留
   独立源码 span；`--debug` 为产生目标地址的 raw line（指令行、托管标签行）发射 `.loc` 与 DWARF
   行记录。空行和纯注释行保留 span，但不要求独立机器码行记录。`--debug` 不得改变非 debug 代码
@@ -1634,7 +1638,7 @@ end
 5. `@fast` 承诺被违反（`@no_overflow`/`@no_alias`/`@pure`/`@readonly`/`@nounwind`/`@willreturn`/`@nonnull`/`@align`/`@range`/`.nsw`/`.nuw`）。
 6. raw asm 违反 §7 的 unsafe 契约：未声明 `.memory` 却访问 TC 内存、净修改保留寄存器、栈对齐
    或浮点控制/状态寄存器、净修改 FP/SIMD 数据寄存器、跳转到块外、raw asm 内调用未自行保存/恢复
-   返回寄存器或未满足目标 ABI、以未声明 clobber 的方式破坏编译器状态。前端可静态检出的形态错误
+   返回地址寄存器或未满足目标 ABI、以未声明 clobber 的方式破坏编译器状态。前端可静态检出的形态错误
    （包括 directive、非托管标签、输出重叠和保留符号引用）不是 UB，而是 §13.3 的诊断。
 
 **不是 UB**：空指针解引用（trap）、整数溢出（trap）、除零（trap）、cast 溢出（trap）、未初始化变量的直接读取（静态错误）、`ptrdiff` 溢出（`TC_RE_PTRDIFF_OVERFLOW`）、`trap`（定义好的 trap）。经指针读取未初始化存储是 UB（§3.12）。`@fast_math` 之外的浮点重关联是实现错误；数据竞争不存在（无并发）。
@@ -2175,7 +2179,7 @@ end
 | asm 目标 | AOT 架构族、selector、集成汇编器方言与保留寄存器契约；VM 不支持 asm |
 | asm ABI | AAPCS64/AAPCS32（ARM ABI 2024Q3，含 2021Q1 Rule C.4 澄清）或 RISC-V ELF psABI v1.0 的 ILP32 soft-float；raw asm 调用必须遵循对应 ABI |
 | asm 栈对齐 | AArch64 16 字节、ARM32 8 字节、RISC-V32 16 字节 |
-| asm 保留状态 | SP、frame/static base、返回寄存器、调用深度、帧表、checked shadow、浮点控制/状态寄存器、FP/SIMD 数据寄存器及平台保留寄存器 |
+| asm 保留状态 | SP、frame/static base、返回地址寄存器（AArch64 `x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32 `ra`）、调用深度、帧表、checked shadow、浮点控制/状态寄存器、FP/SIMD 数据寄存器及平台保留寄存器 |
 | asm 外部符号 | `asm_external_symbols` 有序集合；四个正式 profile 在 0.0.50 中默认空集，测试Descriptor 按 §7.5 的 manifest 字段显式扩展；编译器保留命名空间始终禁止引用 |
 
 selector 与 profile 的对应关系固定为：`aarch64` 匹配 `aarch64-linux-user` 与
@@ -2246,9 +2250,11 @@ selector 与 profile 的对应关系固定为：`aarch64` 匹配 `aarch64-linux-
 只接受表中 ABI 名。容量必须满足 `required_reg_operands <= |operand_pool - clobbers|`；没有 `reg`
 operand 时，全池被 clobber 不构成容量错误。后端分配后必须验证
 `clobber ∩ allocated_operand_registers = ∅`，否则属于内部错误 71。raw asm 不得净修改 SP、
-frame/static base、返回寄存器或浮点控制/状态寄存器，也不得净修改 FP/SIMD 数据寄存器；临时使用
-必须由 raw asm 自行保存并恢复。输出写回前必须恢复计算输出地址所需的编译器状态；允许先写回后
-恢复 clobber 仅限已证明输出地址不依赖任何被 clobber 寄存器的情形。
+frame/static base、返回地址寄存器或浮点控制/状态寄存器，也不得净修改 FP/SIMD 数据寄存器；临时使用
+必须由 raw asm 自行保存并恢复。返回地址寄存器为 AArch64 `x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32
+`ra`；返回值寄存器 `x0`/`x1`、`r0`/`r1`、`a0`/`a1` 按本表额外允许 clobber 集合处理。输出写回前必须
+恢复计算输出地址所需的编译器状态；允许先写回后恢复 clobber 仅限已证明输出地址不依赖任何被
+clobber 寄存器的情形。
 
 ### 14.3 布局与地址
 
