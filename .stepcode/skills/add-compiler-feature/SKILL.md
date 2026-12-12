@@ -39,6 +39,14 @@ Do not hide a contract change inside an implementation patch.
 
 ## 2. Establish the smallest reproduction
 
+Before writing code, fixtures, manifests or gates, apply the project's
+[implementation-evidence constraint](../../constraints/implementation-evidence.md).
+Documents define obligations; they are not evidence that an implementation exists.
+Do not infer source layout, fixture content, contract mappings or runtime behavior
+from table shape, field names or matching numeric IDs.
+
+- Identify the real artifact, its consumer, the failure path and the independent
+  observation that will prove the behavior.
 - Add or identify a test that fails for the missing behavior.
 - Derive expected output from the standard or an explicit design rule, not from
   the current compiler output.

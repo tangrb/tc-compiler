@@ -13,6 +13,12 @@ Use [tests/README.md](../../../tests/README.md) as the current test index and
 [AGENTS.md](../../../AGENTS.md) as the validation and closeout policy. Do not
 rely on historical scripts or copied test counts.
 
+Apply the [implementation-evidence constraint](../../constraints/implementation-evidence.md)
+when choosing or interpreting tests. A passing count, ID union, manifest parse or
+static shape check does not prove product behavior. Record what real artifact the
+test consumes, what independent observation it makes, and which evidence level
+the result supports.
+
 ## Configure and build
 
 ```sh

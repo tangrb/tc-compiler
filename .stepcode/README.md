@@ -19,6 +19,15 @@
 工作流和路由，当前能力、限制与测试计数应从 [src/README.md](../src/README.md)、
 [src/CONTRACTS.md](../src/CONTRACTS.md) 与 [tests/README.md](../tests/README.md) 获取。
 
+## 约束
+
+| 约束 | 用途 | 入口 |
+| ---- | ---- | ---- |
+| 实现证据优先 | 禁止以文档结构、字段名或编号关系推断实现；要求真实文件、可执行 harness、独立探针或产品测试证据 | [implementation-evidence.md](constraints/implementation-evidence.md) |
+
+该约束是项目工作规则的一部分，由 `AGENTS.md`、功能实现/测试/审查技能和 `/closeout` 共同执行。
+`toolchain.implementation_evidence` 负责检查约束文件与关键工作流接线，不替代具体实现审查。
+
 ## 提示词
 
 | 提示词 | 用途 | 入口 |

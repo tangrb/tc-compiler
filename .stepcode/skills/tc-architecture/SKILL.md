@@ -54,6 +54,9 @@ formatting, input, profiles, and platform seams.
 3. Use `src/CONTRACTS.md` to distinguish frozen contracts from current implementation conventions.
 4. Cross-check behavior against the standard and the narrowest relevant test.
 5. Do not infer semantics from historical implementations or old branches.
+6. Apply the [implementation-evidence constraint](../../constraints/implementation-evidence.md):
+   documentation routes questions, but only real source, executable tests and independent
+   probes establish what is implemented.
 
 ## Avoid duplicate facts
 

@@ -16,6 +16,12 @@ Review the diff, not the whole repository. Start with `git status --short` and
 C/H implementation under `src/**/*.c` and `src/**/*.h`; Python files are supporting
 test, evidence and toolchain code unless the change explicitly targets them.
 
+Apply the [implementation-evidence constraint](../../constraints/implementation-evidence.md)
+to every review. A document, manifest or generator passing its own checks is not
+proof that the described artifact or behavior exists. Require real files, an
+executable consumer, a failing negative mutation and an independent observation
+before accepting a semantic or admission claim.
+
 ## Correctness and contracts
 
 - [ ] The change follows the authoritative standard and design; it does not
@@ -73,6 +79,11 @@ test, evidence and toolchain code unless the change explicitly targets them.
 ## Tests and documentation
 
 - [ ] A focused regression reproduces the bug or pins the new behavior.
+- [ ] Every acceptance item has a real artifact and an executable consumer; metadata alone is not evidence.
+- [ ] Contract mappings are semantic, not inferred from matching IDs, ordering or set coverage.
+- [ ] At least one negative mutation proves that missing, corrupted or mismatched evidence fails closed.
+- [ ] Manifests and traceability tables are generated from, or individually bound to, real files.
+- [ ] Evidence levels are reported explicitly; static shape checks are not presented as behavioral proof.
 - [ ] Expectations come from the standard, design, or an independent oracle.
 - [ ] The relevant unit, conformance, differential, ABI, platform, adversarial,
   or determinism coverage is updated.

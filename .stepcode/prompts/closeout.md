@@ -14,8 +14,11 @@ argument-hint: "[scope or constraints]"
 4. 删除或改写陈旧路径、符号、命令、版本、链接和重复事实；无法确认的问题列入遗留清单，
    不猜测、不擅自改规范。
 5. 保持规范文档冻结；实现约定写入 `src/CONTRACTS.md`，当前能力与测试入口写入对应 README。
-6. 按 `/skill:review-tc-code` 审查本次 diff；先评估并补齐 `tests/adversarial/` 覆盖，再运行
-   全套 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`。发现问题后修复并重跑。
+6. 按 `/skill:review-tc-code` 审查本次 diff，并执行
+   [实现证据优先约束](../constraints/implementation-evidence.md)：不得把文档、manifest、生成器或计数检查
+   当作实现证据；逐项确认真实产物、可执行消费者、负向变异与独立观察。先评估并补齐
+   `tests/adversarial/` 覆盖，再运行全套
+   `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`。发现问题后修复并重跑。
 7. 按 `AGENTS.md` 执行完整验证；`python3 tests/closeout.py --build-dir .tmp/build` 默认自动执行
    `git diff --check HEAD`、全套对抗测试与 51 项静态检查。若用户明确限制验证范围，准确记录未运行项，
    不得声称全量通过。
