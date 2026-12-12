@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.49` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径 |
 | 门禁 | G0–G13 全部通过 |
-| 当前阶段 | [0.0.49 已正式发布](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49)，G13 PASS；0.0.50 标准、设计与测试计划为冻结候选，G14 待重新冻结后实施 |
+| 当前阶段 | [0.0.49 已正式发布](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49)，G13 PASS；0.0.50 标准、设计与测试计划已冻结，FD/M0a PASS，可进入 M0b 实施 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -22,14 +22,16 @@ S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用
 
 0.0.50 的[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
-[开发测试计划](docs/plans/TC开发计划-0.0.50.md)为冻结候选，规定 AOT-only raw asm、52 个源码 opcode、
-53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；G14 待重新冻结后实施。当前工程约定还包括性能
+[开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，规定 AOT-only raw asm、52 个源码 opcode、
+53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD/M0a 已通过，G14 待 M0b–M4 实施。当前工程约定还包括性能
 基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
 产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
 
-重新冻结后，0.0.50 标准是唯一规范权威；intrinsics registry 只使用 TC 核心类型，helper 调用方式不属于 ABI
+0.0.50 标准是唯一规范权威；intrinsics registry 只使用 TC 核心类型，helper 调用方式不属于 ABI
 契约。raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按 raw asm/编译器
-来源区分。
+来源区分。规划入口为 `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、
+`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、
+`determinism.s12` 与 `adversarial.inline_asm`。
 
 ## 快速开始
 
@@ -224,8 +226,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- CTest 注册总数 141，其中 fast 68；收尾包含 2 项自动门禁与 51 项静态检查。
-- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 140 项。
+- CTest 注册总数 144，其中 fast 70；收尾包含 2 项自动门禁与 51 项静态检查。
+- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 143 项。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
@@ -261,7 +263,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 ## 契约与限制
 
 - **32/64 位均为目标**；`usize`/`isize` 为平台字长类型，`ptr<T>`/`fnptr` 宽度为 `usize`。
-- **诊断码闭集**：当前已交付 0.0.49 基线为 80 个（65 个 `TC_CE_*` + 15 个 `TC_RE_*`）；0.0.50 冻结候选为 87 个（72 个 `TC_CE_*` + 15 个 `TC_RE_*`），G14 实现前不得混用。
+- **诊断码闭集**：当前已交付 0.0.49 基线为 80 个（65 个 `TC_CE_*` + 15 个 `TC_RE_*`）；0.0.50 已冻结标准为 87 个（72 个 `TC_CE_*` + 15 个 `TC_RE_*`），M0b 迁移前不得混用。
 - 当前保持零 pass；可选 SSA/regalloc/内联优化未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口为 `tc`/`tc-vm`/`tc-aot`。
 - 实现级错误统一映射：`OK`→0、`USAGE`→2、`IO/UNAVAILABLE/OOM`→70、`INTERNAL`→71。
@@ -296,7 +298,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | [TC 开发计划 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4、四 profile 能力、测试体系与 G14 门禁 |
 | [G12 门禁报告](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论与当前限制 |
 | [G13 门禁报告](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 门禁结论与当前限制 |
-| [门禁状态](docs/gates/README.md) | G0–G13 当前结论、G14 待实施状态与证据入口 |
+| [门禁状态](docs/gates/README.md) | G0–G13 当前结论、G14 FD/M0a 准入状态与证据入口 |
 | [对抗性测试与审查方案](docs/process/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、发布门禁与审查清单 |
 | [测试指南](tests/README.md) | CTest 入口、标签、证据、确定性与性能基线 |
 | [文档地图](docs/README.md) | 文档入口与阅读顺序 |

@@ -4,12 +4,12 @@
 
 ### Specification and design
 
-- Revised the 0.0.50 freeze candidate: AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and the private runtime-intrinsics boundary.
+- Froze the 0.0.50 standard, design and development test plan: AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and the private runtime-intrinsics boundary.
 - Defined the raw-asm directive, label, symbol, section, debugging and file-access boundary, froze the closed lexical rules for unmanaged labels, numeric-label definitions/references and symbol assignments, and specified pure-output zeroing, the resultless `TC_ASM` IR model, `imm`, ABI, register, floating-point-state and intrinsic result/terminator contracts.
 - Converged the intrinsics registry on TC core types (`ptr<uint8>`/`usize`/`void`); helper calling conventions remain implementation details. Added `TC_CE_ASM_SYMBOL`, hardened directive rejection after labels, statement separators and block comments, and made object-symbol audits distinguish raw-asm from compiler origins.
 - Removed internal duplication and redundant emphasis from the standard, and established the standard as the sole normative authority over design, implementation contracts and test plans.
 - Required raw-asm floating literals to use the `0.5` form; both `.5` and a lone `.` are rejected as dot-symbol candidates, and external-symbol descriptor names must be unique.
-- Split the pre-freeze FD static gate from the post-freeze M0a toolchain review, and registered 50 fixed fixtures and the G14 gate; G14 is pending re-freeze and implementation.
+- The FD static gate and M0a toolchain review pass, with 50 fixture drafts, diagnostic-position samples and the B0 protocol registered; M0b implementation may start.
 
 ## [0.0.49]
 

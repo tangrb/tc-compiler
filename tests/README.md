@@ -43,12 +43,12 @@ PASS 证据。
 `backend.perf`，覆盖字段/复制、帧/调用、四 profile 浮点 fuzz、`--opt-report`、FP 状态和
 动态指令/ELF 测量；0.0.49 已正式发布且 G13 PASS。
 
-0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划为冻结候选，G14 待重新冻结后实施。计划在
-`fixtures/inline_asm/` 登记 50 个固定 fixture，并规划 `frontend.inline_asm`、
-`ir.asm_intrinsics`、`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、
-`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm`。计划重点覆盖标签、
-语句分隔符和块注释后的 directive，仅使用 TC 类型的 intrinsics registry、动态结果/terminator
-与按来源的符号审计。这些入口在 G14 实施前不属于当前套件，不得作为 PASS 证据。
+0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，FD/M0a PASS，可进入
+M0b 实施。`fixtures/inline_asm/` 已登记 50 个固定 fixture 草案与诊断位置样本；当前准入入口为
+`toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a` 与 `adversarial.inline_asm_gate`。
+产品入口 `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、
+`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、
+`determinism.s12` 与 `adversarial.inline_asm` 由 M0b–M4 注册，在实现前不得作为 PASS 证据。
 
 审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，
@@ -288,8 +288,8 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 设置 `TC_TEST_METRICS=1` 后，size baseline 与 runtime layout 会输出观测性的
 `TEST-METRICS`（耗时与子进程数）；时间和 RSS 仍不作为门禁阈值。
 
-CTest 注册总数 141（fast 68），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 140 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 全部通过。
+CTest 注册总数 144（fast 70），CI 预设排除资源密集的
+`conformance.s10_long_branch` 后执行 143 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
 27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。
 0.0.46 harness 880/880

@@ -4,7 +4,7 @@
 基线、0.0.47 工具链与工程模型、0.0.48 运行时模块化和 0.0.49 后端执行效率均已交付。0.0.50 的
 [语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
-[开发测试计划](docs/plans/TC开发计划-0.0.50.md)为冻结候选，G14 待重新冻结后实施。后续版本顺序见
+[开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，FD/M0a PASS，可进入 M0b 实施。后续版本顺序见
 [TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
@@ -31,7 +31,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 文档优先
 
-语言/语义/诊断变更必须先更新对应版本的标准；0.0.50 重新冻结后，工作以 [TC 语言及编译器标准 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) 为唯一规范权威，已交付基线见 [0.0.46 标准](docs/standards/TC语言及编译器标准-0.0.46.md)。设计文档、`src/CONTRACTS.md` 与测试计划不得增加、放宽或替代标准。intrinsics registry 只使用 TC 核心类型；私有 helper 签名与调用约定属于实现细节，不是 ABI 契约。架构变更同步对应设计文档。
+语言/语义/诊断变更必须先更新对应版本的标准；0.0.50 工作以 [TC 语言及编译器标准 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) 为唯一规范权威，已交付基线见 [0.0.46 标准](docs/standards/TC语言及编译器标准-0.0.46.md)。设计文档、`src/CONTRACTS.md` 与测试计划不得增加、放宽或替代标准。intrinsics registry 只使用 TC 核心类型；私有 helper 签名与调用约定属于实现细节，不是 ABI 契约。架构变更同步对应设计文档。
 0.0.47 已交付范围以两份 0.0.47 设计为准；0.0.48 的
 [开发测试计划](docs/plans/TC开发计划-0.0.48.md)与[运行时模块化设计](docs/designs/TC运行时模块化设计-0.0.48.md)
 已冻结，后续版本按 [TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)
@@ -39,7 +39,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 当前已发布分支：`tc-0.0.49`，G13 PASS；0.0.50 规范、设计与测试计划为冻结候选，G14 待重新冻结后实施。
+- 当前已发布分支：`tc-0.0.49`，G13 PASS；0.0.50 规范、设计与测试计划已冻结，FD/M0a PASS，可进入 M0b 实施。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -99,8 +99,8 @@ python3 tests/closeout.py --build-dir .tmp/build
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 141 项（fast 68），收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 全部通过，0.0.49 已正式发布；
-CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 140 项。发布工作流变更必须保持自动/手动 tag 的
+当前注册 144 项（fast 70），收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 全部通过，0.0.49 已正式发布；
+CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 143 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要

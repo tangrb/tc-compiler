@@ -9,10 +9,10 @@ governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46
 
 The 0.0.50 [language standard](../docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are freeze candidates for G14. Once
-re-frozen, the 0.0.50 standard is normative and cannot be overridden by this file. Private intrinsic helper signatures
+and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen for G14; FD/M0a pass and M0b may start.
+The 0.0.50 standard is normative and cannot be overridden by this file. Private intrinsic helper signatures
 and calling conventions are implementation details, not contract-2 ABI. This file continues to
-describe the delivered 0.0.49 implementation (language/contract 0.0.46/1) until that migration lands.
+describe the delivered 0.0.49 implementation (language/contract 0.0.46/1) until the M0b migration lands.
 
 Shared infrastructure lives outside the four language layers so no phase owns it:
 `base/` (assert/version), `contract/` (freeze check and zero-pass policy) and

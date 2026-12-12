@@ -1,0 +1,2329 @@
+{
+  "schema": 1,
+  "status": "frozen-draft",
+  "cases": [
+    {
+      "id": "TC-ASM-0001",
+      "directory": "aarch64_basic/",
+      "expectation": "AArch64 两 profile 基本整数 asm；正常退出",
+      "subcases": [
+        {
+          "id": "TC-ASM-0001.01",
+          "source": "aarch64_basic/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal"
+          ],
+          "selector": "aarch64",
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "AArch64 两 profile 基本整数 asm；正常退出"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0001；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0002",
+      "directory": "arm32_basic/",
+      "expectation": "ARM32 基本整数 asm；AAPCS32/栈对齐正确",
+      "subcases": [
+        {
+          "id": "TC-ASM-0002.01",
+          "source": "arm32_basic/main.tc",
+          "profiles": [
+            "arm32-baremetal"
+          ],
+          "selector": "arm32",
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "ARM32 基本整数 asm；AAPCS32/栈对齐正确"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0002；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0003",
+      "directory": "riscv32_basic/",
+      "expectation": "RISC-V32 基本整数 asm；ILP32/栈对齐正确",
+      "subcases": [
+        {
+          "id": "TC-ASM-0003.01",
+          "source": "riscv32_basic/main.tc",
+          "profiles": [
+            "riscv32-baremetal"
+          ],
+          "selector": "riscv32",
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "RISC-V32 基本整数 asm；ILP32/栈对齐正确"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0003；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0004",
+      "directory": "operands_outputs_inputs/",
+      "expectation": "多输出/输入、宽度、立即数与 `%N` 正确",
+      "subcases": [
+        {
+          "id": "TC-ASM-0004.01",
+          "source": "operands_outputs_inputs/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "多输出/输入、宽度、立即数与 `%N` 正确"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0004；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0005",
+      "directory": "tied_operand/",
+      "expectation": "`inout` 读改写、单一分配与写回正确",
+      "subcases": [
+        {
+          "id": "TC-ASM-0005.01",
+          "source": "tied_operand/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "`inout` 读改写、单一分配与写回正确"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0005；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0006",
+      "directory": "immediate/",
+      "expectation": "AArch64/ARM32 `#` 与 RISC-V32 立即数渲染正确",
+      "subcases": [
+        {
+          "id": "TC-ASM-0006.01",
+          "source": "immediate/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "AArch64/ARM32 `#` 与 RISC-V32 立即数渲染正确"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0006；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0007",
+      "directory": "clobber_caller_saved/",
+      "expectation": "caller-saved clobber 不破坏 live value；返回值寄存器可合法 clobber，返回地址寄存器 `lr`/`ra` 禁止 clobber；AArch64/ARM32 的 `cc` 正确视为条件标志 clobber",
+      "subcases": [
+        {
+          "id": "TC-ASM-0007.01",
+          "source": "clobber_caller_saved/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "caller-saved clobber 不破坏 live value；返回值寄存器可合法 clobber，返回地址寄存器 `lr`/`ra` 禁止 clobber；AArch64/ARM32 的 `cc` 正确视为条件标志 clobber"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0007；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0008",
+      "directory": "clobber_callee_saved/",
+      "expectation": "callee-saved clobber 保存/恢复、基址 clobber 后写回前状态恢复与 ABI 正确；覆盖返回地址寄存器保留",
+      "subcases": [
+        {
+          "id": "TC-ASM-0008.01",
+          "source": "clobber_callee_saved/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "callee-saved clobber 保存/恢复、基址 clobber 后写回前状态恢复与 ABI 正确；覆盖返回地址寄存器保留"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0008；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0009",
+      "directory": "volatile_order/",
+      "expectation": "`.volatile` asm 相对 volatile 访问/I/O 保持源序",
+      "subcases": [
+        {
+          "id": "TC-ASM-0009.01",
+          "source": "volatile_order/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "`.volatile` asm 相对 volatile 访问/I/O 保持源序"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0009；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0010",
+      "directory": "memory_effect/",
+      "expectation": "`.memory` 屏障禁止不安全重排；缺失声明按 UB 契约",
+      "subcases": [
+        {
+          "id": "TC-ASM-0010.01",
+          "source": "memory_effect/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "`.memory` 屏障禁止不安全重排；缺失声明按 UB 契约"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0010；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-010"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0011",
+      "directory": "managed_labels/",
+      "expectation": "`@@IDENT` 块内分支、唯一化与跨块隔离",
+      "subcases": [
+        {
+          "id": "TC-ASM-0011.01",
+          "source": "managed_labels/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "`@@IDENT` 块内分支、唯一化与跨块隔离"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0011；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-011"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0012",
+      "directory": "multi_line_debug/",
+      "expectation": "每 raw line 的 span 正确；可执行行/标签行的 linemap/DWARF/GDB 正确定位，空行与纯注释行不要求独立机器码行",
+      "subcases": [
+        {
+          "id": "TC-ASM-0012.01",
+          "source": "multi_line_debug/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": true,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "每 raw line 的 span 正确；可执行行/标签行的 linemap/DWARF/GDB 正确定位，空行与纯注释行不要求独立机器码行"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0012；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-012",
+            "ASM-C-060"
+          ],
+          "test_ids": [
+            "ir.asm_intrinsics",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0013",
+      "directory": "unsafe_rejection/",
+      "expectation": "非 unsafe 上下文报告 `TC_CE_UNSAFE_OPERATION`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0013.01",
+          "source": "unsafe_rejection/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_UNSAFE_OPERATION",
+          "assertions": [
+            "非 unsafe 上下文报告 `TC_CE_UNSAFE_OPERATION`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0013；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-013"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0014",
+      "directory": "safe_violation/",
+      "expectation": "`@safe` 函数报告 `TC_CE_SAFE_VIOLATION`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0014.01",
+          "source": "safe_violation/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_SAFE_VIOLATION",
+          "assertions": [
+            "`@safe` 函数报告 `TC_CE_SAFE_VIOLATION`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0014；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-014"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0015",
+      "directory": "ct_rejection/",
+      "expectation": "const/static 初始化器报告 `TC_CE_CONST_FORM`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0015.01",
+          "source": "ct_rejection/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_CONST_FORM",
+          "assertions": [
+            "const/static 初始化器报告 `TC_CE_CONST_FORM`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0015；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-015"
+          ],
+          "test_ids": [
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0016",
+      "directory": "vm_rejection/",
+      "expectation": "W32/W64 VM 报告 `TC_CE_ASM_VM`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0016.01",
+          "source": "vm_rejection/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_VM",
+          "assertions": [
+            "W32/W64 VM 报告 `TC_CE_ASM_VM`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0016；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0017",
+      "directory": "target_mismatch/",
+      "expectation": "selector 与 profile 不匹配报告 `TC_CE_ASM_TARGET`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0017.01",
+          "source": "target_mismatch/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_TARGET",
+          "assertions": [
+            "selector 与 profile 不匹配报告 `TC_CE_ASM_TARGET`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0017；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0018",
+      "directory": "invalid_operand/",
+      "expectation": "LHS/输出冲突、空 clause、clause 重复/乱序、operand 类别/类型/宽度/容量/`%N` 报告 `TC_CE_ASM_OPERAND`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0018.01",
+          "source": "invalid_operand/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_OPERAND",
+          "assertions": [
+            "LHS/输出冲突、空 clause、clause 重复/乱序、operand 类别/类型/宽度/容量/`%N` 报告 `TC_CE_ASM_OPERAND`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0018；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0019",
+      "directory": "invalid_clobber/",
+      "expectation": "未知/重复/保留 clobber 报告 `TC_CE_ASM_CLOBBER`；AArch64/ARM32 接受 `cc`，RISC-V32 拒绝 `cc`，AArch64 拒绝独立 `wN` clobber 名",
+      "subcases": [
+        {
+          "id": "TC-ASM-0019.01",
+          "source": "invalid_clobber/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_CLOBBER",
+          "assertions": [
+            "未知/重复/保留 clobber 报告 `TC_CE_ASM_CLOBBER`；AArch64/ARM32 接受 `cc`，RISC-V32 拒绝 `cc`，AArch64 拒绝独立 `wN` clobber 名"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0019；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "backend.inline_asm_shape",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0020",
+      "directory": "invalid_label/",
+      "expectation": "重复/未定义托管标签报告 `TC_CE_ASM_LABEL`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0020.01",
+          "source": "invalid_label/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_LABEL",
+          "assertions": [
+            "重复/未定义托管标签报告 `TC_CE_ASM_LABEL`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0020；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-020"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0021",
+      "directory": "invalid_effect/",
+      "expectation": "`.volatile`/`.memory` 重复或乱序报告 `TC_CE_ASM_EFFECT`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0021.01",
+          "source": "invalid_effect/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_EFFECT",
+          "assertions": [
+            "`.volatile`/`.memory` 重复或乱序报告 `TC_CE_ASM_EFFECT`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0021；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-021"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0022",
+      "directory": "intrinsic_io_parity/",
+      "expectation": "I/O intrinsics 的 VM/AOT、short-read/EOF/error、提交一致",
+      "subcases": [
+        {
+          "id": "TC-ASM-0022.01",
+          "source": "intrinsic_io_parity/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "1\n",
+          "stdout": "1\n",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "I/O intrinsics 的 VM/AOT、short-read/EOF/error、提交一致"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0022；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "runtime.intrinsics",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0023",
+      "directory": "intrinsic_platform_parity/",
+      "expectation": "platform exit/trap 记录、状态、span 与不返回一致",
+      "subcases": [
+        {
+          "id": "TC-ASM-0023.01",
+          "source": "intrinsic_platform_parity/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "1\n",
+          "stdout": "1\n",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "platform exit/trap 记录、状态、span 与不返回一致"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0023；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "runtime.intrinsics",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0024",
+      "directory": "heap_intrinsic_reserved/",
+      "expectation": "内部发射 heap intrinsic 退出 71；无公开符号",
+      "subcases": [
+        {
+          "id": "TC-ASM-0024.01",
+          "source": "heap_intrinsic_reserved/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 71,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "内部发射 heap intrinsic 退出 71；无公开符号"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0024；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "runtime.intrinsics",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0025",
+      "directory": "assembler_failure_no_output/",
+      "expectation": "非法指令/未解析符号退出 70；无部分产物",
+      "subcases": [
+        {
+          "id": "TC-ASM-0025.01",
+          "source": "assembler_failure_no_output/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 70,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "非法指令/未解析符号退出 70；无部分产物"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0025；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001",
+            "ASM-C-070"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0026",
+      "directory": "determinism_cross_root/",
+      "expectation": "asm/ELF/flat/IR/linemap 重复与跨根一致",
+      "subcases": [
+        {
+          "id": "TC-ASM-0026.01",
+          "source": "determinism_cross_root/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": true,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "asm/ELF/flat/IR/linemap 重复与跨根一致"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0026；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001",
+            "ASM-C-060",
+            "ASM-C-070"
+          ],
+          "test_ids": [
+            "determinism.s12",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0027",
+      "directory": "external_symbol_root/",
+      "expectation": "raw asm 外部符号引用由重定位/GC 正确保留",
+      "subcases": [
+        {
+          "id": "TC-ASM-0027.01",
+          "source": "external_symbol_root/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "raw asm 外部符号引用由重定位/GC 正确保留"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0027；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0028",
+      "directory": "var_asm_init/",
+      "expectation": "单一 asm 输出初始化 `var`，正常返回后 DI 提交",
+      "subcases": [
+        {
+          "id": "TC-ASM-0028.01",
+          "source": "var_asm_init/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "单一 asm 输出初始化 `var`，正常返回后 DI 提交"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0028；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0029",
+      "directory": "missing_end/",
+      "expectation": "asm 缺少 `end` 报告 `TC_CE_MISSING_END`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0029.01",
+          "source": "missing_end/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_MISSING_END",
+          "assertions": [
+            "asm 缺少 `end` 报告 `TC_CE_MISSING_END`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0029；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0030",
+      "directory": "global_symbol_definition/",
+      "expectation": "raw asm 定义全局/`tc_*`/`.Ltc_*` 或其它非托管符号失败关闭",
+      "subcases": [
+        {
+          "id": "TC-ASM-0030.01",
+          "source": "global_symbol_definition/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 70,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "raw asm 定义全局/`tc_*`/`.Ltc_*` 或其它非托管符号失败关闭"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0030；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-030",
+            "ASM-C-070"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0031",
+      "directory": "fast_promise_asm/",
+      "expectation": "asm 不自动获得 `@pure`/`@readonly`/`@nounwind`/`@willreturn` 承诺",
+      "subcases": [
+        {
+          "id": "TC-ASM-0031.01",
+          "source": "fast_promise_asm/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "asm 不自动获得 `@pure`/`@readonly`/`@nounwind`/`@willreturn` 承诺"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0031；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-031"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0032",
+      "directory": "checked_asm_opaque/",
+      "expectation": "checked build 不为 raw asm 内部访问插入 TC 检查",
+      "subcases": [
+        {
+          "id": "TC-ASM-0032.01",
+          "source": "checked_asm_opaque/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "checked build 不为 raw asm 内部访问插入 TC 检查"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0032；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-032"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0033",
+      "directory": "forbidden_directive/",
+      "expectation": "行首、合法托管标签或数值标签定义后的 `.incbin`/`.include`/`.section`/`.globl`/`.loc`/`.macro` 等、语句分隔符及块注释绕过均报告 `TC_CE_SYNTAX`；数值标签覆盖 `1:`、`1 :`、`1\\t:`、多个数值标签和托管标签后数值标签；`$foo: .incbin` 等其它标签定义后的点号 directive 在 SEM 报告 `TC_CE_ASM_SYMBOL`；无符号 directive 不得依赖对象审计兜底",
+      "subcases": [
+        {
+          "id": "TC-ASM-0033.01",
+          "source": "forbidden_directive/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_SYNTAX",
+          "assertions": [
+            "行首、合法托管标签或数值标签定义后的 `.incbin`/`.include`/`.section`/`.globl`/`.loc`/`.macro` 等、语句分隔符及块注释绕过均报告 `TC_CE_SYNTAX`；数值标签覆盖 `1:`、`1 :`、`1\\t:`、多个数值标签和托管标签后数值标签；`$foo: .incbin` 等其它标签定义后的点号 directive 在 SEM 报告 `TC_CE_ASM_SYMBOL`；无符号 directive 不得依赖对象审计兜底"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0033；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-033",
+            "ASM-C-070"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "backend.inline_asm_shape",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0034",
+      "directory": "output_overlap/",
+      "expectation": "整体结构体与字段输出、跨 clause 前缀重叠报告 `TC_CE_ASM_OPERAND`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0034.01",
+          "source": "output_overlap/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_OPERAND",
+          "assertions": [
+            "整体结构体与字段输出、跨 clause 前缀重叠报告 `TC_CE_ASM_OPERAND`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0034；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-034"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0035",
+      "directory": "immediate_boundary/",
+      "expectation": "`imm` int64/uint64、负数、`u`、64 位 const 与 W32/W64 边界正确；负数符号扩展、非负有符号/无符号值零扩展",
+      "subcases": [
+        {
+          "id": "TC-ASM-0035.01",
+          "source": "immediate_boundary/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "`imm` int64/uint64、负数、`u`、64 位 const 与 W32/W64 边界正确；负数符号扩展、非负有符号/无符号值零扩展"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0035；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-035"
+          ],
+          "test_ids": [
+            "ir.asm_intrinsics",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0036",
+      "directory": "empty_clause/",
+      "expectation": "`in()`/`out()`/`inout()`/`clobber()` 报告 `TC_CE_ASM_OPERAND`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0036.01",
+          "source": "empty_clause/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_OPERAND",
+          "assertions": [
+            "`in()`/`out()`/`inout()`/`clobber()` 报告 `TC_CE_ASM_OPERAND`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0036；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-036"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0037",
+      "directory": "end_recovery/",
+      "expectation": "`end` 尾随空白/TC 注释合法，多余 Token 报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0037.01",
+          "source": "end_recovery/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_SYNTAX",
+          "assertions": [
+            "`end` 尾随空白/TC 注释合法，多余 Token 报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-037"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0038",
+      "directory": "private_symbol_reference/",
+      "expectation": "全部点号符号候选（含 `.L*`、`.text`、`.rodata`）、`tc_rt_i_*`/`__tc_*` 等报告 `TC_CE_ASM_SYMBOL`；保留前缀从符号候选起点匹配，`tc_foo`、`__tc_foo`、`@@tc_foo`、`foo@tc_bar`、`#tc_foo` 命中，`my_tc_x`、`foo.tc_bar`、`foo$tc_bar` 不误报，对象审计失败关闭",
+      "subcases": [
+        {
+          "id": "TC-ASM-0038.01",
+          "source": "private_symbol_reference/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_SYMBOL",
+          "assertions": [
+            "全部点号符号候选（含 `.L*`、`.text`、`.rodata`）、`tc_rt_i_*`/`__tc_*` 等报告 `TC_CE_ASM_SYMBOL`；保留前缀从符号候选起点匹配，`tc_foo`、`__tc_foo`、`@@tc_foo`、`foo@tc_bar`、`#tc_foo` 命中，`my_tc_x`、`foo.tc_bar`、`foo$tc_bar` 不误报，对象审计失败关闭"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0038；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001",
+            "ASM-C-070"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0039",
+      "directory": "floating_state/",
+      "expectation": "raw asm 不净修改 FPCR/FPSR/FPSCR/fcsr 与 FP/SIMD 数据寄存器；临时修改由 raw asm 自行保存/恢复，后端不自动保存/恢复",
+      "subcases": [
+        {
+          "id": "TC-ASM-0039.01",
+          "source": "floating_state/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "raw asm 不净修改 FPCR/FPSR/FPSCR/fcsr 与 FP/SIMD 数据寄存器；临时修改由 raw asm 自行保存/恢复，后端不自动保存/恢复"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0039；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0040",
+      "directory": "unmanaged_label/",
+      "expectation": "`foo:`/`foo :`/`foo\\t:`、`@@foo :`、`1:`、`1 :`、`1\\t:`、`1f`/`1b`、malformed `@@` 报告 `TC_CE_ASM_LABEL`；多个 `@@IDENT:` 定义合法；注释/字符串中的数值引用同样拒绝，`0x1b` 不误报；`.Lfoo:` 定义报告 `TC_CE_SYNTAX`，全部点号符号候选引用（含 `.Lfoo`、`.Ltc_*`、`.text`、`.rodata`、`.5`、孤立 `.`、注释/字符串/relocation 操作数）报告 `TC_CE_ASM_SYMBOL`，`0.5` 不误报；`$foo: .incbin`、`\"foo\": .incbin`、`foo@: .incbin`、`foo$: .incbin` 在 SEM 报告 `TC_CE_ASM_SYMBOL`，`foo: .incbin` 按源序先报告 `TC_CE_ASM_LABEL`",
+      "subcases": [
+        {
+          "id": "TC-ASM-0040.01",
+          "source": "unmanaged_label/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_LABEL",
+          "assertions": [
+            "`foo:`/`foo :`/`foo\\t:`、`@@foo :`、`1:`、`1 :`、`1\\t:`、`1f`/`1b`、malformed `@@` 报告 `TC_CE_ASM_LABEL`；多个 `@@IDENT:` 定义合法；注释/字符串中的数值引用同样拒绝，`0x1b` 不误报；`.Lfoo:` 定义报告 `TC_CE_SYNTAX`，全部点号符号候选引用（含 `.Lfoo`、`.Ltc_*`、`.text`、`.rodata`、`.5`、孤立 `.`、注释/字符串/relocation 操作数）报告 `TC_CE_ASM_SYMBOL`，`0.5` 不误报；`$foo: .incbin`、`\"foo\": .incbin`、`foo@: .incbin`、`foo$: .incbin` 在 SEM 报告 `TC_CE_ASM_SYMBOL`，`foo: .incbin` 按源序先报告 `TC_CE_ASM_LABEL`"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0040；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-040",
+            "ASM-C-070"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0041",
+      "directory": "pure_output_di/",
+      "expectation": "`out`/`inout` 要求已初始化；`out` 不改变 DI",
+      "subcases": [
+        {
+          "id": "TC-ASM-0041.01",
+          "source": "pure_output_di/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "`out`/`inout` 要求已初始化；`out` 不改变 DI"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0041；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-041"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0042",
+      "directory": "diagnostic_precedence/",
+      "expectation": "VM+safe、unknown target+CT、`@safe`+VM、模块级 const/static asm 首诊组合正确；`tc_foo:` 同位置优先级与容量定位正确；`$foo: .incbin` 与 `foo: .incbin` 的阶段、首诊和位置符合标准 §7.2",
+      "subcases": [
+        {
+          "id": "TC-ASM-0042.01",
+          "source": "diagnostic_precedence/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_LABEL",
+          "assertions": [
+            "VM+safe、unknown target+CT、`@safe`+VM、模块级 const/static asm 首诊组合正确；`tc_foo:` 同位置优先级与容量定位正确；`$foo: .incbin` 与 `foo: .incbin` 的阶段、首诊和位置符合标准 §7.2"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0042；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-042"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0043",
+      "directory": "clobber_pool_valid/",
+      "expectation": "合法池内 clobber（如 `clobber(x9)`）和 `clobber(cc)` 通过 IR 冻结；`cc.reg_id` 为 `UINT32_MAX`，非 `cc` clobber 不得使用该哨兵；后端扣除后分配且无重叠",
+      "subcases": [
+        {
+          "id": "TC-ASM-0043.01",
+          "source": "clobber_pool_valid/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "合法池内 clobber（如 `clobber(x9)`）和 `clobber(cc)` 通过 IR 冻结；`cc.reg_id` 为 `UINT32_MAX`，非 `cc` clobber 不得使用该哨兵；后端扣除后分配且无重叠"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0043；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "ir.asm_intrinsics",
+            "backend.inline_asm_shape",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0044",
+      "directory": "intrinsic_ir_shape/",
+      "expectation": "read 单 `uint64` 结果、write/exit/trap `void`、exit/trap terminator；动态结果判定正确，失败不提交 dst",
+      "subcases": [
+        {
+          "id": "TC-ASM-0044.01",
+          "source": "intrinsic_ir_shape/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "read 单 `uint64` 结果、write/exit/trap `void`、exit/trap terminator；动态结果判定正确，失败不提交 dst"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0044；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "ir.asm_intrinsics",
+            "runtime.intrinsics",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0045",
+      "directory": "intrinsic_registry_domain/",
+      "expectation": "数值 ID、TC 核心类型描述符、`ptr<uint8>`/`usize`、tag/bits/newline/exit code/trap code/file 生命期、I/O/OOM/内部错误分类与零扩展位模式；IR 签名无 `char`/`uintptr`，不冻结 helper ABI",
+      "subcases": [
+        {
+          "id": "TC-ASM-0045.01",
+          "source": "intrinsic_registry_domain/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "数值 ID、TC 核心类型描述符、`ptr<uint8>`/`usize`、tag/bits/newline/exit code/trap code/file 生命期、I/O/OOM/内部错误分类与零扩展位模式；IR 签名无 `char`/`uintptr`，不冻结 helper ABI"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0045；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "ir.asm_intrinsics",
+            "runtime.intrinsics",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0046",
+      "directory": "external_symbol_allowlist/",
+      "expectation": "正式 profile 默认空集拒绝外部符号；manifest `asm_external_symbols` 名称数组经私有测试接口注入并由重定位/GC 保留，名称匹配 `[A-Za-z_][A-Za-z0-9_.$]*`，不得以 `.` 或 `$` 开头且不得重复，完整名称从首字符应用标准 §7.4 的保留前缀规则（`my_tc_x`/`foo.tc_bar` 允许，`tc_foo`/`__tc_foo` 拒绝），0.0.50 无 weak 标记；非法 `$d` descriptor 由 schema 拒绝，私有对象变异验证 raw 同名 GLOBAL UND 仍失败关闭且不放宽 schema；raw asm 不得借用编译器运行时符号；审计强制 `RawSectionRefs = ∅`，区分 raw/编译器/汇编器实体，覆盖 `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND、relaxation 与 literal pool；源码 `.weak`/`.comm` 报 `TC_CE_SYNTAX`，对象级 weak/common 返回 70，来源追踪失败返回 71，正式 profile 不被描述符扩大",
+      "subcases": [
+        {
+          "id": "TC-ASM-0046.01",
+          "source": "external_symbol_allowlist/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "正式 profile 默认空集拒绝外部符号；manifest `asm_external_symbols` 名称数组经私有测试接口注入并由重定位/GC 保留，名称匹配 `[A-Za-z_][A-Za-z0-9_.$]*`，不得以 `.` 或 `$` 开头且不得重复，完整名称从首字符应用标准 §7.4 的保留前缀规则（`my_tc_x`/`foo.tc_bar` 允许，`tc_foo`/`__tc_foo` 拒绝），0.0.50 无 weak 标记；非法 `$d` descriptor 由 schema 拒绝，私有对象变异验证 raw 同名 GLOBAL UND 仍失败关闭且不放宽 schema；raw asm 不得借用编译器运行时符号；审计强制 `RawSectionRefs = ∅`，区分 raw/编译器/汇编器实体，覆盖 `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND、relaxation 与 literal pool；源码 `.weak`/`.comm` 报 `TC_CE_SYNTAX`，对象级 weak/common 返回 70，来源追踪失败返回 71，正式 profile 不被描述符扩大"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001",
+            "ASM-C-070"
+          ],
+          "test_ids": [
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0047",
+      "directory": "capacity_clobber_precedence/",
+      "expectation": "非法/重复 clobber 先于容量诊断；合法 clobber 扣除后计算容量；容量定位 `asm` 助记符；零寄存器 operand 允许全池 clobber；`cc` 不占用 GPR 容量",
+      "subcases": [
+        {
+          "id": "TC-ASM-0047.01",
+          "source": "capacity_clobber_precedence/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_OPERAND",
+          "assertions": [
+            "非法/重复 clobber 先于容量诊断；合法 clobber 扣除后计算容量；容量定位 `asm` 助记符；零寄存器 operand 允许全池 clobber；`cc` 不占用 GPR 容量"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0047；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "backend.inline_asm_shape",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0048",
+      "directory": "empty_output_init/",
+      "expectation": "空 body 的隐式/纯输出寄存器入口清零并确定性提交零值",
+      "subcases": [
+        {
+          "id": "TC-ASM-0048.01",
+          "source": "empty_output_init/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "空 body 的隐式/纯输出寄存器入口清零并确定性提交零值"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0048；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "backend.inline_asm_shape",
+            "backend.asm_execution",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0049",
+      "directory": "asm_ir_shapes/",
+      "expectation": "`TC_ASM` 无结果、非 terminator，隐式/显式输出均走 aux；纯输出 operand 的 `src` 为 `TC_OP_DISCARD` 且 union 值为 0",
+      "subcases": [
+        {
+          "id": "TC-ASM-0049.01",
+          "source": "asm_ir_shapes/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 0,
+          "trap": null,
+          "diagnostic": null,
+          "assertions": [
+            "`TC_ASM` 无结果、非 terminator，隐式/显式输出均走 aux；纯输出 operand 的 `src` 为 `TC_OP_DISCARD` 且 union 值为 0"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0049；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-001"
+          ],
+          "test_ids": [
+            "ir.asm_intrinsics",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    },
+    {
+      "id": "TC-ASM-0050",
+      "directory": "symbol_definition_policy/",
+      "expectation": "`foo=1`/`foo = 1` 与保留命名空间引用报告 `TC_CE_ASM_SYMBOL`；其它符号定义由对象审计返回 70",
+      "subcases": [
+        {
+          "id": "TC-ASM-0050.01",
+          "source": "symbol_definition_policy/main.tc",
+          "profiles": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal"
+          ],
+          "selector": null,
+          "build_modes": [
+            "release",
+            "checked"
+          ],
+          "checked": false,
+          "debug": false,
+          "optimization_levels": [
+            "O0",
+            "O2"
+          ],
+          "stdin": "",
+          "stdout": "",
+          "exit_code": 1,
+          "trap": null,
+          "diagnostic": "TC_CE_ASM_SYMBOL",
+          "assertions": [
+            "`foo=1`/`foo = 1` 与保留命名空间引用报告 `TC_CE_ASM_SYMBOL`；其它符号定义由对象审计返回 70"
+          ],
+          "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0050；TC语言及编译器标准-0.0.50.md",
+          "contract_ids": [
+            "ASM-C-050",
+            "ASM-C-070"
+          ],
+          "test_ids": [
+            "frontend.inline_asm",
+            "adversarial.inline_asm",
+            "conformance.s12_inline_asm"
+          ],
+          "asm_external_symbols": []
+        }
+      ]
+    }
+  ]
+}

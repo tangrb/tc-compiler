@@ -5,7 +5,7 @@ are PASS: the 0.0.46 clean-sheet baseline, 0.0.47 toolchain/project model, 0.0.4
 and 0.0.49 backend efficiency work are delivered. The 0.0.50
 [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](docs/plans/TC开发计划-0.0.50.md) are freeze candidates; G14 is pending re-freeze and implementation.
+and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen; FD/M0a pass and M0b implementation may start.
 Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
@@ -42,7 +42,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Released branch: `tc-0.0.49`, with G13 complete; the 0.0.50 standard, design and test plan are freeze candidates and G14 is pending re-freeze and implementation.
+- Released branch: `tc-0.0.49`, with G13 complete; the 0.0.50 standard, design and test plan are frozen, FD/M0a pass and M0b implementation may start.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
@@ -112,8 +112,8 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 141 registered tests (68 fast), 2 automation gates and 51 static closing checks; G0–G13 PASS and 0.0.49 is released.
-The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+There are 144 registered tests (70 fast), 2 automation gates and 51 static closing checks; G0–G13 PASS and 0.0.49 is released.
+The CI preset runs 143 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
 `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`

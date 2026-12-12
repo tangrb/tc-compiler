@@ -258,6 +258,13 @@ add_test(NAME toolchain.backend_efficiency_report
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/backend_efficiency_report.py
                  --selftest)
+add_test(NAME toolchain.inline_asm_fd
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_gate.py
+                 --selftest)
+add_test(NAME adversarial.inline_asm_gate
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/inline_asm_gate_adversary.py)
 add_test(NAME toolchain.arena_prototype
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/arena_capacity_check.py
@@ -455,6 +462,22 @@ else()
 endif()
 
 if(TC_ENABLE_AOT_TESTS)
+    add_test(NAME toolchain.inline_asm_m0a
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_probe.py
+                     --check
+                     --clang ${TC_TARGET_CLANG}
+                     --lld ${TC_LLD}
+                     --llvm-ar ${TC_LLVM_ARCHIVER}
+                     --llvm-nm ${TC_LLVM_NM}
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --qemu-aarch64 ${TC_QEMU_SYSTEM_AARCH64}
+                     --qemu-arm ${TC_QEMU_SYSTEM_ARM}
+                     --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-m0a
+                     --output ${CMAKE_BINARY_DIR}/inline-asm-m0a.json
+                     --timeout 120)
+    set_tests_properties(toolchain.inline_asm_m0a PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
     add_test(NAME toolchain.debug_elf
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/debug_elf_test.py
@@ -993,7 +1016,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm_gate|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4)$")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^backend\\.(opt_facts|frame_analysis|report)$")
         list(APPEND tc_labels unit)
@@ -1017,6 +1040,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "toolchain.performance_baseline" OR
        tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|fp_state|perf)$" OR
+       tc_test_name STREQUAL "toolchain.inline_asm_m0a" OR
        tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)$" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
@@ -1032,6 +1056,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|fp_state|perf)$" OR
+       tc_test_name STREQUAL "toolchain.inline_asm_m0a" OR
        tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)$" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR

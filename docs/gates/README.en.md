@@ -21,20 +21,20 @@ semantic authorities.
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12](TC-G12门禁报告-0.0.48.md) |
 | G13 | 0.0.49 backend execution efficiency | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
-| G14 | 0.0.50 inline assembly and private intrinsics | **PENDING RE-FREEZE** | [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
+| G14 | 0.0.50 inline assembly and private intrinsics | **FD/M0a PASS, M0b–M4 PENDING** | [Admission record](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 
 ## Current conclusion
 
-- G0–G13 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are freeze
-  candidates; G14 is pending re-freeze and implementation.
+- G0–G13 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are frozen;
+  FD/M0a pass and M0b implementation may start.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
   the private intrinsics boundary. The plan registers 50 fixed fixtures; they are not current CTests yet.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
   symbols and raw same-name GLOBAL UND entities.
-- The current suite registers 141 CTests (68 fast); closeout runs 2 automation gates and 51 static checks.
-  The CI preset runs 140 tests after excluding the resource-heavy `conformance.s10_long_branch`;
+- The current suite registers 144 CTests (70 fast); closeout runs 2 automation gates and 51 static checks.
+  The CI preset runs 143 tests after excluding the resource-heavy `conformance.s10_long_branch`;
   `vm.gdb.protocol` has 451 checks.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.
@@ -57,12 +57,13 @@ semantic authorities.
 | 0.0.47 | `cli.contract`, `project.*`, `linemap.unit`, `p4a.debug`, `t1.observe`, `t2.debug`, `t2.gdb`, `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.*`, `toolchain.debug_elf`, `toolchain.g11_evidence`, `t4.diag`, `toolchain.diag_json`, `toolchain.presets`, `toolchain.reduce`, `release.t6_repro` |
 | 0.0.48 | `toolchain.runtime_size_fixtures`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `toolchain.arena_prototype`, `runtime.unit`, `runtime.allocator`, `conformance.s11_artifact`, `conformance.s11_runtime_alloc`, `determinism.s11` |
 | 0.0.49 | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
-| 0.0.50 (planned) | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
+| 0.0.50 admission | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `adversarial.inline_asm_gate` |
+| 0.0.50 (M0b–M4 planned) | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 
-The 0.0.50 entry points must not be treated as current suites or PASS evidence before G14 implementation.
+The 0.0.50 product entry points must not be treated as current suites or PASS evidence before M0b–M4 implementation.
 Conclusions, reproduction commands and current limits are in the
 [0.0.48 record](TC-G12门禁报告-0.0.48.md), [0.0.49 record](TC-G13门禁报告-0.0.49.md) and
-[0.0.50 development test plan](../plans/TC开发计划-0.0.50.md).
+[0.0.50 admission record](TC-G14门禁报告-0.0.50.md).
 
 ## Adversarial review evidence
 

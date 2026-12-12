@@ -15,10 +15,10 @@ RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 产物/确定性门禁，G12 PASS 并已正式发布。0.0.49 已交付字段/小结构体复制、帧/调用与浮点
 快速路径，ARM32 F64 保持软件实现，G13 PASS 并已正式发布。正式发布流程见
 `docs/process/TC发布流程.md`。
-0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划为冻结候选，规定 AOT-only
-raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。重新冻结后，
-标准是唯一规范权威；intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI；raw asm directive
-边界覆盖标签、语句分隔符和块注释，对象符号审计按来源区分。G14 待重新冻结后实施。
+0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，规定 AOT-only
+raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。FD/M0a 已通过，
+可进入 M0b 实施；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
+raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按来源区分。
 
 ## StepCode 项目资源
 
@@ -40,7 +40,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 ## 当前事实
 
 - 当前已交付语言标准：`docs/standards/TC语言及编译器标准-0.0.46.md`（0.0.49 基线唯一权威）。
-- 0.0.50 语言增量：`docs/standards/TC语言及编译器标准-0.0.50.md`（冻结候选，重新冻结后适用于 G14 实现）。
+- 0.0.50 语言增量：`docs/standards/TC语言及编译器标准-0.0.50.md`（已冻结，适用于 G14 实现）。
 - 原生编译器目标设计：`docs/designs/TC原生编译器设计说明书-0.0.46.md`。
 - 已实现：契约、LEX/SYN 与扁平 parse IR、IMPORT、名称/类型/转换/布局、静态指令形状检查、
   const_expr 形态、CFG/可达性/DI、缺返回、调用顺序/安全、安全上下文与注解矩阵、CT 求值
@@ -118,11 +118,11 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；已注册 CTest 总数 141（fast 68），收尾包含
-  2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 140 项。对抗套件 15/15 通过，
-  27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死，见 `docs/gates/README.md`。
-- 诊断码：已交付 0.0.49 基线为 80 个（65 `TC_CE_*` + 15 `TC_RE_*`）；0.0.50 冻结候选为
-  87 个（72 `TC_CE_*` + 15 `TC_RE_*`），G14 实现按新标准迁移。
+- 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD/M0a PASS，可进入 M0b。
+  已注册 CTest 总数 144（fast 70），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 143 项。对抗套件 16/16 通过，见 `docs/gates/README.md`。
+- 诊断码：已交付 0.0.49 基线为 80 个（65 `TC_CE_*` + 15 `TC_RE_*`）；0.0.50 已冻结标准为
+  87 个（72 `TC_CE_*` + 15 `TC_RE_*`），M0b 起按新标准迁移。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
 - 实现级退出码只由 `tc_impl_error_exit` 映射：OK→0、USAGE→2、IO/UNAVAILABLE/OOM→70、

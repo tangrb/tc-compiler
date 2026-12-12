@@ -4,12 +4,12 @@
 
 ### 规范与设计
 
-- 修订 0.0.50 冻结候选：AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有运行时 intrinsics 边界。
+- 冻结 0.0.50 标准、设计与开发测试计划：AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有运行时 intrinsics 边界。
 - 明确 raw asm 的 directive、标签、符号、section、调试与文件访问边界，冻结非托管标签、数值标签定义/引用与符号赋值的封闭词法规则，以及纯输出清零、`TC_ASM` 无结果 IR 模型、`imm`、ABI、寄存器、浮点状态和 intrinsics 结果/终止符契约。
 - 收敛 intrinsics registry 为 TC 核心类型（`ptr<uint8>`/`usize`/`void`），helper 调用方式仅作实现细节；新增 `TC_CE_ASM_SYMBOL`，加固标签、语句分隔符和块注释后的 directive 边界，并将对象符号审计改为按 raw asm/编译器来源区分。
 - 标准内部完成去重与着重标记清理，明确标准相对设计、实现约定和测试计划的唯一规范效力。
 - 明确 raw asm 浮点字面量必须使用 `0.5` 形式，孤立 `.` 与 `.5` 均按点号符号候选拒绝；外部符号 descriptor 名称不得重复。
-- 开发测试计划拆分冻结前 FD 静态门禁与冻结后 M0a 工具链复核，登记 50 个固定 fixture 与 G14 门禁；G14 待重新冻结后实施。
+- FD 静态门禁与 M0a 工具链检查通过，登记 50 个固定 fixture 草案、诊断位置样本与 B0 采集协议；可进入 M0b 实施。
 
 ## [0.0.49]
 

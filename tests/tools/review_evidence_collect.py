@@ -193,14 +193,14 @@ def tool_version(path: str) -> str:
         return f"unavailable: {error}"
 
 
-def collect(args: argparse.Namespace) -> dict:
+def collect(args: argparse.Namespace, *, allow_untracked: bool = False) -> dict:
     identity = resolve_identity(args)
     dirty = bool(run(["git", "status", "--porcelain"]))
     if dirty and not args.allow_dirty:
         raise RuntimeError("candidate worktree is dirty; commit it or use --allow-dirty")
     if dirty and args.technical_readiness:
         raise RuntimeError("technical readiness requires a clean worktree")
-    if run(["git", "ls-files", "--others", "--exclude-standard", "-z"], strip=False):
+    if not allow_untracked and run(["git", "ls-files", "--others", "--exclude-standard", "-z"], strip=False):
         raise RuntimeError("untracked files are not covered by the worktree diff; "
                            "stage or remove them before collecting evidence")
     build_dir = args.build_dir.resolve()
@@ -299,7 +299,7 @@ def selftest() -> int:
             build="success", closeout="success", closeout_total=51,
             closeout_failed=0, asan_ubsan="not_run", asan_total=0, asan_failed=0,
             technical_readiness=False, reason="selftest")
-        evidence = collect(args)
+        evidence = collect(args, allow_untracked=True)
         output.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n",
                           encoding="utf-8")
         review_evidence_check.check(SCHEMA, output)
@@ -310,7 +310,7 @@ def selftest() -> int:
         alias = argparse.Namespace(**vars(args))
         alias.output = build / "tc-toolchain.json"
         try:
-            collect(alias)
+            collect(alias, allow_untracked=True)
         except RuntimeError:
             pass
         else:
@@ -325,7 +325,7 @@ def selftest() -> int:
             forged = argparse.Namespace(**vars(args))
             setattr(forged, field, value)
             try:
-                collect(forged)
+                collect(forged, allow_untracked=True)
             except RuntimeError:
                 pass
             else:
@@ -372,7 +372,7 @@ def selftest() -> int:
         readiness.ctest_junit = root / "all-skip.xml"
         readiness.technical_readiness = True
         try:
-            collect(readiness)
+            collect(readiness, allow_untracked=True)
         except RuntimeError:
             pass
         else:
@@ -390,7 +390,7 @@ def selftest() -> int:
             for field, value in patches.items():
                 setattr(invalid, field, value)
             try:
-                collect(invalid)
+                collect(invalid, allow_untracked=True)
             except ValueError:
                 pass
             else:

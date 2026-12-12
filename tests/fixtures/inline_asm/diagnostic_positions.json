@@ -1,0 +1,9 @@
+{
+  "TC_CE_ASM_TARGET": {"source": "target_mismatch/main.tc", "stage": "SEM", "line": 3, "column": 5, "token": "asm"},
+  "TC_CE_ASM_OPERAND": {"source": "invalid_operand/main.tc", "stage": "SEM", "line": 3, "column": 9, "token": "out"},
+  "TC_CE_ASM_CLOBBER": {"source": "invalid_clobber/main.tc", "stage": "SEM", "line": 3, "column": 9, "token": "clobber"},
+  "TC_CE_ASM_LABEL": {"source": "invalid_label/main.tc", "stage": "SEM", "line": 4, "column": 1, "token": "foo"},
+  "TC_CE_ASM_SYMBOL": {"source": "private_symbol_reference/main.tc", "stage": "SEM", "line": 4, "column": 9, "token": ".Lfoo"},
+  "TC_CE_ASM_VM": {"source": "vm_rejection/main.tc", "stage": "SEM", "line": 3, "column": 5, "token": "asm"},
+  "TC_CE_ASM_EFFECT": {"source": "invalid_effect/main.tc", "stage": "SEM", "line": 3, "column": 19, "token": ".memory"}
+}

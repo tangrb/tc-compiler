@@ -8,7 +8,7 @@ G14 门禁、追溯、环境与交付；附录 A 只列 fixture 目录与期望�
 ## 0. 文档定位
 
 - 基线分支：`tc-0.0.50`。
-- 文档状态：冻结候选；FD–M4 的范围、能力矩阵、诊断、测试入口与 G14 门槛在一致性验证后重新冻结。
+- 文档状态：已冻结；FD–M4 的范围、能力矩阵、诊断、测试入口与 G14 门槛已经 FD 一致性验证。
 - 交付基线：0.0.49 工具链与后端执行效率，G0–G13 已通过。
 - 工具链版本目标：`0.0.50`；语言版本目标：`0.0.50`；契约版本目标：`2`。
 - 验收门禁：G14。
@@ -22,7 +22,7 @@ G14 门禁、追溯、环境与交付；附录 A 只列 fixture 目录与期望�
 - 出口准则、G14、版本/opcode/诊断、能力矩阵、IR/ABI/退出码是 `CONTRACT`；
 - 测试入口、workload、fixture、原始日志和报告是 `EVIDENCE`；
 - 模块名、寄存器分配算法、发射序列和工具方案是 `GUIDANCE`，不单独构成失败；
-- 0.0.50 不保留 `OPEN` 验收项；重新冻结后，M0a 只验证已冻结决策，不改变范围、阈值或报告契约。
+- 0.0.50 不保留 `OPEN` 验收项；M0a 只验证已冻结决策，不改变范围、阈值或报告契约。
 
 ## 1. 范围、依据与原则
 
@@ -788,6 +788,9 @@ ctest --test-dir .tmp/build --output-on-failure \
 ctest --test-dir .tmp/build --output-on-failure \
   -R '^(conformance\.s(7|8|9|10|11)_|determinism\.s(7|8|9|10|11|12)|release\.(t6_repro|s10_audit|layout))'
 
+ctest --test-dir .tmp/build --output-on-failure \
+  -R '^adversarial\.inline_asm$'
+
 ctest --test-dir .tmp/build --show-only=json-v1
 
 cmake -S . -B .tmp/build-asan -DCMAKE_C_COMPILER=clang \
@@ -826,7 +829,7 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 | --- | --- |
 | 开发测试计划 | 本文 |
 | 内联汇编与 intrinsics 设计 | 语法、诊断、IR、后端、行表、registry 与风险 |
-| 语言标准 0.0.50 | 重新冻结后的源码契约；M0a 核对与设计/计划一致 |
+| 语言标准 0.0.50 | 已冻结的源码契约；M0a 核对与设计/计划一致 |
 | fixture 语料 | `tests/fixtures/inline_asm/` 与 manifest |
 | 基线与阶段报告 | B0、M1–M3 阶段报告、Bf、产物与诊断摘要 |
 | 测试套件 | 新增 CTest 与既有回归 |

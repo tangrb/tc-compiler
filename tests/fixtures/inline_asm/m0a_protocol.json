@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "status": "frozen",
+  "baseline_source": "#program\n_ = writeln int32, 0\n",
+  "profiles": [
+    "aarch64-linux-user",
+    "aarch64-baremetal",
+    "arm32-baremetal",
+    "riscv32-baremetal"
+  ],
+  "artifacts": ["asm", "elf", "flat"],
+  "repeat": 2,
+  "comparisons": [
+    "sha256",
+    "section_names",
+    "section_sizes",
+    "bss_size",
+    "undefined_symbols",
+    "archive_members"
+  ],
+  "formal_b0": "M0b",
+  "observation": [
+    "stdout",
+    "stderr",
+    "exit_status",
+    "diagnostic",
+    "artifact_sha256",
+    "linemap"
+  ]
+}

@@ -47,9 +47,12 @@ FIXED_LABELS = {
     "toolchain.backend_efficiency_fp_state": {"toolchain", "aot", "slow"},
     "adversarial.harness_timeout": {"toolchain", "fast"},
     "harness.selftest_stress": {"conformance", "slow"},
+    "toolchain.inline_asm_fd": {"toolchain", "fast"},
+    "adversarial.inline_asm_gate": {"toolchain", "fast"},
+    "toolchain.inline_asm_m0a": {"toolchain", "aot", "slow"},
 }
-TOTAL_CTESTS = 141
-FAST_CTESTS = 68
+TOTAL_CTESTS = 144
+FAST_CTESTS = 70
 CHECKS = 0
 FAILS = 0
 
