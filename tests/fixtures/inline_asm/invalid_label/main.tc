@@ -1,0 +1,11 @@
+#program
+var x: int32 = copy int32, 7
+unsafe then
+    var y: int32 = asm.aarch64 in(x: reg) then
+        @@L:
+        nop
+        @@L:
+        nop
+    end
+    _ = writeln int32, y
+end

@@ -1,0 +1,52 @@
+{
+  "case_id": "TC-ASM-0045",
+  "directory": "intrinsic_registry_domain/",
+  "expectation": "数值 ID、TC 核心类型描述符、`ptr<uint8>`/`usize`、tag/bits/newline/exit code/trap code/file 生命期、I/O/OOM/内部错误分类与零扩展位模式；IR 签名无 `char`/`uintptr`，不冻结 helper ABI",
+  "subcases": [
+    {
+      "id": "TC-ASM-0045.01",
+      "source": "main.json",
+      "source_kind": "json",
+      "fixture_kind": "intrinsic-ir",
+      "execution_mode": "ir",
+      "profiles": [
+        "aarch64-linux-user",
+        "aarch64-baremetal",
+        "arm32-baremetal",
+        "riscv32-baremetal"
+      ],
+      "selector": null,
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:ir.intrinsic_core_types",
+        "cover:ir.intrinsic_ids"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0045；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-040"
+      ],
+      "test_ids": [
+        "ir.asm_intrinsics",
+        "runtime.intrinsics",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    }
+  ]
+}

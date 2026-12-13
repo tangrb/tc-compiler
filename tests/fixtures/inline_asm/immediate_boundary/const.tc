@@ -1,0 +1,8 @@
+#program
+const K: int64 = 5
+unsafe then
+    var y: int64 = asm.aarch64 in(K: imm) then
+        mov %0, %1
+    end
+    _ = writeln int64, y
+end

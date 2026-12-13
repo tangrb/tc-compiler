@@ -1,0 +1,6 @@
+#program
+import willreturn_probe
+unsafe then
+    var y: int32 = call willreturn_probe.probe, 7
+    _ = writeln int32, y
+end

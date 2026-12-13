@@ -1,0 +1,4 @@
+#lib
+public static var K: int32 = asm.unknown then
+    mov %0, #1
+end

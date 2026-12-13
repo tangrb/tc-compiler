@@ -1,0 +1,10 @@
+{
+  "schema": 2,
+  "fixture_kind": "toolchain",
+  "selector": "aarch64",
+  "mutation": {
+    "kind": "literal-pool",
+    "value": "0x12345678"
+  },
+  "expected_exit": 0
+}

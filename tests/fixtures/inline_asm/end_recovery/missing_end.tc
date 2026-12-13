@@ -1,0 +1,4 @@
+#program
+unsafe then
+    var y: int32 = asm.aarch64 then
+        mov %0, #1

@@ -131,9 +131,9 @@ raw body 禁止 directive、数据定义、点号符号候选定义与引用、�
 
 | 里程碑 | 交付物 | 依赖 | 验收 |
 | --- | --- | --- | --- |
-| FD | 文档/套件名/验收命令/87 码追溯、fixture/manifest 草案、三 ISA 独立探针 | 三份文档候选评审 | 冻结前静态门禁全部通过 |
-| M0a | FD 复跑、正式工具链可行性、B0 与观察协议 | FD 通过，三份文档冻结 | 外部探针通过；不验证尚未实现的产品行为 |
-| M0b | 前端/IR/后端接口骨架、intrinsics registry、B0、CTest 骨架 | M0a | 既有程序与产物零回归；新断言可在旧实现上失败 |
+| FD | 文档/套件名/验收命令/87 码追溯、真实 fixture/descriptor/sidecar、可执行 harness、三 ISA 独立探针 | 三份文档候选评审 | 冻结前可执行门禁全部通过 |
+| M0a | FD 复跑、正式工具链可行性、B0 与观察协议、证据身份 | FD 通过，三份文档冻结 | 外部探针与证据固化通过；不验证尚未实现的产品行为 |
+| M0b | 前端/IR/后端接口骨架、intrinsics registry、B0、产品 CTest 骨架 | M0a | 既有程序与产物零回归；新断言可在旧实现上失败 |
 | M1 | raw asm LEX/SYN/SEM、安全/目标/CT/VM 诊断 | M0b | 前端正负向矩阵与首诊顺序通过 |
 | M2 | `TC_ASM`/`TC_INTRINSIC`、打印、冻结、行表 | M1 | IR 形状、确定性、dump 与行表通过 |
 | M3 | 三后端 operand/clobber/label/栈对齐/汇编器验证 | M2 | 四 profile asm 汇编、链接、执行与调试通过 |
@@ -906,7 +906,8 @@ status 映射为明确 trap 或单结果，不得引入多结果 IR。0.0.50 内
 | 依赖闭包、section、GC 根与 BSS 零回归 | `toolchain.runtime_layout`、`conformance.s11_artifact` |
 
 fixture 目录与 case id 由 [TC 开发计划 0.0.50](../plans/TC开发计划-0.0.50.md) 附录 A 维护；设计
-文档不重复 fixture 源码。
+文档不重复 fixture 源码。FD 必须建立真实源码/descriptor、sidecar 与可执行 harness，manifest 从实际
+文件生成；M0b 只消费冻结语料并建立产品测试骨架。
 
 ## 12. 实现约束与风险
 

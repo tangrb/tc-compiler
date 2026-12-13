@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "fixture_kind": "intrinsic-ir",
+  "ir": {
+    "opcode": "TC_INTRINSIC",
+    "intrinsic_id": 0,
+    "name": "TC_INTR_RT_IO_READ_INT",
+    "params": [
+      {
+        "kind": "imm",
+        "type": "uint32",
+        "value": 0
+      }
+    ],
+    "result": "uint64",
+    "terminator": false,
+    "effects": [
+      "read"
+    ],
+    "traps": [
+      "TC_RE_IO"
+    ],
+    "status": "active"
+  },
+  "expected": {
+    "result": "uint64",
+    "void": false,
+    "terminator": false
+  }
+}

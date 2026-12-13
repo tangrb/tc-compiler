@@ -50,9 +50,10 @@ FIXED_LABELS = {
     "toolchain.inline_asm_fd": {"toolchain", "fast"},
     "adversarial.inline_asm_gate": {"toolchain", "fast"},
     "toolchain.inline_asm_m0a": {"toolchain", "aot", "slow"},
+    "toolchain.implementation_evidence": {"toolchain", "fast"},
 }
-TOTAL_CTESTS = 144
-FAST_CTESTS = 70
+TOTAL_CTESTS = 145
+FAST_CTESTS = 71
 CHECKS = 0
 FAILS = 0
 

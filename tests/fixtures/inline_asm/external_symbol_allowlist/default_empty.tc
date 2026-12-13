@@ -1,0 +1,8 @@
+#program
+unsafe then
+    _ = asm.aarch64 then
+        stp x29, x30, [sp, #-16]!
+        bl asm_test_root
+        ldp x29, x30, [sp], #16
+    end
+end

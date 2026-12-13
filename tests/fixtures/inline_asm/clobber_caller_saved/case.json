@@ -1,0 +1,51 @@
+{
+  "case_id": "TC-ASM-0007",
+  "directory": "clobber_caller_saved/",
+  "expectation": "caller-saved clobber 不破坏 live value；返回值寄存器可合法 clobber，返回地址寄存器 `lr`/`ra` 禁止 clobber；AArch64/ARM32 的 `cc` 正确视为条件标志 clobber",
+  "subcases": [
+    {
+      "id": "TC-ASM-0007.01",
+      "source": "main.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "8\n",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:clobber.caller_saved",
+        "cover:clobber.cc_aarch64",
+        "cover:asm.live_value"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0007；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-013",
+        "ASM-C-031"
+      ],
+      "test_ids": [
+        "backend.inline_asm_shape",
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    }
+  ]
+}

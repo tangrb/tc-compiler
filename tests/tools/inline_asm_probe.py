@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import inline_asm_fixture_spec as spec
+
 ROOT = Path(__file__).resolve().parents[2]
 PROFILES = ("aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal")
 
@@ -25,9 +27,10 @@ def require(condition: bool, message: str) -> None:
         raise ProbeError(message)
 
 
-def run(command: list[str], timeout: int = 60, expect: int | tuple[int, ...] = 0) -> subprocess.CompletedProcess:
+def run(command: list[str], timeout: int = 60, expect: int | tuple[int, ...] = 0,
+        cwd: Path | None = None) -> subprocess.CompletedProcess:
     try:
-        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+        result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise ProbeError(f"timeout: {command}") from exc
     allowed = (expect,) if isinstance(expect, int) else expect
@@ -35,6 +38,13 @@ def run(command: list[str], timeout: int = 60, expect: int | tuple[int, ...] = 0
             f"status {result.returncode}, expected {allowed}: {command}\n"
             f"{result.stderr.decode('utf-8', 'replace')[-2000:]}")
     return result
+
+
+def version(tool: str) -> str:
+    result = run([tool, "--version"], timeout=30)
+    lines = (result.stdout + result.stderr).decode("utf-8", "replace").splitlines()
+    require(bool(lines), f"empty version output: {tool}")
+    return lines[0]
 
 
 def elf_object(path: Path) -> tuple[list[dict], list[dict]]:
@@ -85,9 +95,11 @@ def elf_object(path: Path) -> tuple[list[dict], list[dict]]:
         table = symbol_tables.get(section[6], [])
         for offset in range(section[4], section[4] + section[5], section[9]):
             fields = struct.unpack_from(entry_format, data, offset)
-            symbol_index = fields[1] >> (32 if wide else 8)
+            info = fields[1]
+            symbol_index = info >> (32 if wide else 8)
             require(symbol_index < len(table), "relocation symbol index out of range")
-            relocations.append({"symbol": table[symbol_index], "offset": fields[0]})
+            relocations.append({"symbol": table[symbol_index], "offset": fields[0],
+                                "type": info & (0xffffffff if wide else 0xff)})
     return symbols, relocations
 
 
@@ -122,23 +134,36 @@ def elf_sections(path: Path) -> dict:
     return {"sections": result, "bss_size": sum(item["size"] for item in result if item["name"] == ".bss")}
 
 
-def audit_raw_object(path: Path, forbidden_section_ref: bool = False) -> dict:
+def audit_raw_object(path: Path, forbidden_section_ref: bool = False,
+                     allowed_symbols: set[str] | None = None,
+                     raw_definitions: set[str] | None = None,
+                     raw_undefined: set[str] | None = None) -> dict:
     symbols, relocations = elf_object(path)
+    allowed = {"asm_external_symbol"} if allowed_symbols is None else set(allowed_symbols)
+    raw_defs = set(raw_definitions or ())
+    raw_undef = {"asm_external_symbol"} if raw_undefined is None else set(raw_undefined)
     sources = {"raw": 0, "compiler": 0, "assembler": 0}
     for symbol in symbols:
         name = symbol["name"]
         require(symbol["bind"] not in (2, 3), f"raw weak/common symbol: {name}")
         if not name and symbol["index"] == 0:
             continue
-        if name.startswith("$") or (symbol["type"] == 3 and not name):
+        if name in raw_defs and symbol["shndx"] != 0:
+            raise ProbeError(f"raw symbol definition outside managed namespace: {name}")
+        local_mapping = (name.startswith("$") and symbol["bind"] == 0 and
+                         symbol["type"] == 0 and symbol["shndx"] != 0)
+        assembler_local = (symbol["bind"] == 0 and name.startswith(".L") and
+                           not name.startswith(".Ltc_") and symbol["shndx"] != 0)
+        if local_mapping or assembler_local or (symbol["type"] == 3 and not name):
             sources["assembler"] += 1
             continue
         if name == "_start" or (name.startswith(".Ltc_") and symbol["bind"] == 0):
             sources["compiler"] += 1
             continue
         if symbol["shndx"] == 0 and name:
+            require(name in raw_undef, f"unclassified undefined symbol: {name}")
             require(not name.startswith((".", "tc_", "__tc_")), f"raw reserved undefined: {name}")
-            require(name == "asm_external_symbol", f"raw symbol outside allowlist: {name}")
+            require(name in allowed, f"raw symbol outside allowlist: {name}")
             sources["raw"] += 1
             continue
         raise ProbeError(f"raw symbol definition outside managed namespace: {name}")
@@ -286,10 +311,23 @@ _start:
     call asm_probe
     li t0, 12
     beq a0, t0, 1f
-    li t1, 0x3333
+    la a1, fail_message
     j 2f
-1:  li t1, 0x5555
-2:  li t0, 0x100000
+1:  la t2, pass_message
+    li t4, 0x10000000
+write_char:
+    lbu t3, 0(t2)
+    beqz t3, write_done
+wait_tx:
+    lbu t5, 5(t4)
+    andi t5, t5, 0x20
+    beqz t5, wait_tx
+    sb t3, 0(t4)
+    addi t2, t2, 1
+    j write_char
+write_done:
+    li t0, 0x100000
+    li t1, 0x5555
     sw t1, 0(t0)
 1:  j 1b
 .size _start, .-_start
@@ -315,6 +353,11 @@ asm_probe:
     addi sp, sp, 16
     ret
 .size asm_probe, .-asm_probe
+.section .rodata,"a",@progbits
+pass_message:
+    .asciz "PASS\n"
+fail_message:
+    .asciz "FAIL\n"
 '''
 
 
@@ -360,6 +403,75 @@ def source_for(profile: str) -> str:
     return ARM32 if profile == "arm32-baremetal" else RISCV32 if profile == "riscv32-baremetal" else AARCH64
 
 
+def assemble_probe(args: argparse.Namespace, profile: str, work: Path, name: str,
+                   text: str, common: list[str]) -> Path:
+    source = work / f"{name}.S"
+    obj = work / f"{name}.o"
+    source.write_text(text, encoding="utf-8")
+    run([*common, "-c", str(source), "-o", str(obj)])
+    return obj
+
+
+def structural_profile_probe(args: argparse.Namespace, profile: str, work: Path,
+                             common: list[str]) -> list[str]:
+    progbits = "@progbits" if profile == "riscv32-baremetal" else "%progbits"
+    prefix = f'.section .text._start,"ax",{progbits}\n.globl _start\n_start:\n'
+    if profile == "arm32-baremetal":
+        prefix = ".syntax unified\n.thumb\n.cpu cortex-m7\n" + prefix
+    tags: set[str] = set()
+
+    base = {
+        "aarch64-linux-user": "stp x19, x30, [sp, #-16]!\nmov x19, #1\nldp x19, x30, [sp], #16\nret\n",
+        "aarch64-baremetal": "stp x19, x30, [sp, #-16]!\nmov x19, #1\nldp x19, x30, [sp], #16\nret\n",
+        "arm32-baremetal": "push {r4, lr}\nmov r4, #1\npop {r4, pc}\n",
+        "riscv32-baremetal": "addi sp, sp, -16\nsw ra, 0(sp)\nsw s0, 4(sp)\nli s0, 1\nlw s0, 4(sp)\nlw ra, 0(sp)\naddi sp, sp, 16\nret\n",
+    }[profile]
+    audit_raw_object(assemble_probe(args, profile, work, "base_restore", prefix + base, common))
+    tags.add("base.clobber_restore")
+
+    fp = {
+        "aarch64-linux-user": "mrs x0, FPCR\nmsr FPCR, x0\nmrs x0, FPSR\nmsr FPSR, x0\nret\n",
+        "aarch64-baremetal": "mrs x0, FPCR\nmsr FPCR, x0\nmrs x0, FPSR\nmsr FPSR, x0\nret\n",
+        "arm32-baremetal": "vmrs r0, FPSCR\nvmsr FPSCR, r0\nbx lr\n",
+        "riscv32-baremetal": "csrrw t0, fcsr, t0\nret\n",
+    }[profile]
+    audit_raw_object(assemble_probe(args, profile, work, "fp_state", prefix + fp, common))
+    tags.add({"aarch64-linux-user": "fp.aarch64.fpcr_fpsr",
+              "aarch64-baremetal": "fp.aarch64.fpcr_fpsr",
+              "arm32-baremetal": "fp.arm32.fpscr",
+              "riscv32-baremetal": "fp.riscv32.fcsr"}[profile])
+
+    simd = {
+        "aarch64-linux-user": "stp d0, d1, [sp, #-16]!\nldp d0, d1, [sp], #16\nret\n",
+        "aarch64-baremetal": "stp d0, d1, [sp, #-16]!\nldp d0, d1, [sp], #16\nret\n",
+        "arm32-baremetal": "vpush {d0-d1}\nvpop {d0-d1}\nbx lr\n",
+        "riscv32-baremetal": "addi sp, sp, -16\nfsd f0, 0(sp)\nfsd f1, 8(sp)\nfld f0, 0(sp)\nfld f1, 8(sp)\naddi sp, sp, 16\nret\n",
+    }[profile]
+    audit_raw_object(assemble_probe(args, profile, work, "simd_state", prefix + simd, common))
+    tags.add("fp.simd_data")
+
+    if profile.startswith("aarch64"):
+        literal = "ldr x0, =0x12345678\nret\n"
+    elif profile == "arm32-baremetal":
+        literal = "ldr r0, =0x12345678\nbx lr\n"
+    else:
+        literal = None
+    if literal is not None:
+        audit_raw_object(assemble_probe(args, profile, work, "literal_pool", prefix + literal, common))
+        tags.add("object.literal_pool")
+
+    if profile == "riscv32-baremetal":
+        relax_common = [arg for arg in common if arg != "-mno-relax"]
+        relaxation = assemble_probe(args, profile, work, "relaxation",
+                                    prefix + "la a0, _start\nret\n", relax_common)
+        _, relocations = elf_object(relaxation)
+        require(any(item["type"] == 51 for item in relocations),
+                "RISC-V relaxation relocation was not observed")
+        audit_raw_object(relaxation)
+        tags.add("object.relaxation")
+    return sorted(tags)
+
+
 def qemu_command(qemu: str, image: Path, profile: str, work: Path) -> list[str]:
     machine = "mps2-an500" if profile == "arm32-baremetal" else "virt"
     cpu = {"aarch64-linux-user": "cortex-a53", "aarch64-baremetal": "cortex-a53",
@@ -367,7 +479,9 @@ def qemu_command(qemu: str, image: Path, profile: str, work: Path) -> list[str]:
     command = [qemu, "-M", machine, "-cpu", cpu, "-m", "16M" if profile == "arm32-baremetal" else "256M",
                "-display", "none", "-monitor", "none", "-serial", "none"]
     if profile == "riscv32-baremetal":
-        return command + ["-bios", "none", "-kernel", str(image)]
+        return [qemu, "-M", machine, "-cpu", cpu, "-m", "256M",
+                "-display", "none", "-monitor", "none", "-bios", "none",
+                "-serial", "stdio", "-kernel", str(image)]
     return command + ["-semihosting-config", "enable=on,target=native,chardev=semio",
                       "-chardev", "stdio,id=semio", "-kernel", str(image)]
 
@@ -480,9 +594,19 @@ def build_profile(args: argparse.Namespace, profile: str) -> dict:
             "arm32-baremetal": args.qemu_arm, "riscv32-baremetal": args.qemu_riscv}[profile]
     qemu_result = run(qemu_command(qemu, image, profile, work), timeout=args.timeout,
                       expect=0 if profile == "riscv32-baremetal" else (0, 1))
-    if profile != "riscv32-baremetal":
-        require(qemu_result.stdout == b"PASS\n",
-                f"{profile} probe did not observe PASS: {qemu_result.stdout!r}")
+    require(qemu_result.stdout == b"PASS\n",
+            f"{profile} probe did not observe PASS: {qemu_result.stdout!r}")
+    if profile == "riscv32-baremetal":
+        fail_source = work / "fail.S"
+        fail_obj = work / "fail.o"
+        fail_image = work / "fail.elf"
+        fail_source.write_text(source_for(profile).replace("la t2, pass_message", "la t2, fail_message"),
+                               encoding="utf-8")
+        run([*common, "-c", str(fail_source), "-o", str(fail_obj)])
+        run([args.lld, "-T", str(script), "--no-relax", str(fail_obj), "-o", str(fail_image)])
+        fail_result = run(qemu_command(qemu, fail_image, profile, work), timeout=args.timeout, expect=0)
+        require(fail_result.stdout == b"FAIL\n",
+                f"RISC-V fail mutation was not independently observed: {fail_result.stdout!r}")
     raw = work / "raw_symbols.S"
     raw_return = "bx lr" if profile == "arm32-baremetal" else "ret"
     raw_call = "call asm_external_symbol" if profile == "riscv32-baremetal" else "bl asm_external_symbol"
@@ -515,7 +639,7 @@ def build_profile(args: argparse.Namespace, profile: str) -> dict:
     definition_obj = work / "raw_definition.o"
     run([*common, "-c", str(definition), "-o", str(definition_obj)])
     try:
-        audit_raw_object(definition_obj)
+        audit_raw_object(definition_obj, raw_definitions={"raw_forbidden"})
     except ProbeError as exc:
         require("raw symbol definition" in str(exc), f"unexpected definition audit: {exc}")
     else:
@@ -527,27 +651,206 @@ def build_profile(args: argparse.Namespace, profile: str) -> dict:
     reserved_obj = work / "raw_reserved.o"
     run([*common, "-c", str(reserved), "-o", str(reserved_obj)])
     try:
-        audit_raw_object(reserved_obj)
+        audit_raw_object(reserved_obj, raw_undefined={"tc_rt_i_secret"})
     except ProbeError as exc:
         require("raw reserved undefined" in str(exc), f"unexpected reserved audit: {exc}")
     else:
         raise ProbeError("raw reserved-symbol mutation escaped audit")
+
+    mapping = work / "raw_mapping.S"
+    mapping.write_text('.section .text._start,"ax",%progbits\n.globl _start\n_start:\n'
+                       f' {raw_return}\n .word 0\n', encoding="utf-8")
+    mapping_obj = work / "raw_mapping.o"
+    run([*common, "-c", str(mapping), "-o", str(mapping_obj)])
+    mapping_audit = audit_raw_object(mapping_obj)
+    require(mapping_audit["source_symbols"]["assembler"] >= 1,
+            f"{profile}: LOCAL mapping symbol was not observed")
+
+    dollar = work / "raw_dollar_global.S"
+    dollar_call = "" if profile == "riscv32-baremetal" else raw_call.replace("asm_external_symbol", "$d")
+    dollar.write_text('.section .text._start,"ax",%progbits\n.globl _start\n_start:\n'
+                      f' {raw_return}\n {dollar_call}\n .globl $d\n',
+                      encoding="utf-8")
+    dollar_obj = work / "raw_dollar_global.o"
+    run([*common, "-c", str(dollar), "-o", str(dollar_obj)])
+    try:
+        audit_raw_object(dollar_obj, raw_undefined={"$d"})
+    except ProbeError as exc:
+        require("raw symbol outside allowlist: $d" in str(exc),
+                f"unexpected GLOBAL UND $d audit: {exc}")
+    else:
+        raise ProbeError("raw GLOBAL UND $d escaped audit")
+
+    same_name = work / "raw_dollar_same_name.S"
+    same_name.write_text('.section .text._start,"ax",%progbits\n.globl _start\n_start:\n'
+                         f' {raw_return}\n .word 0\n'
+                         f' {dollar_call}\n .globl $d\n', encoding="utf-8")
+    same_name_obj = work / "raw_dollar_same_name.o"
+    run([*common, "-c", str(same_name), "-o", str(same_name_obj)])
+    try:
+        audit_raw_object(same_name_obj, raw_undefined={"$d"})
+    except ProbeError as exc:
+        require("raw symbol outside allowlist: $d" in str(exc),
+                f"unexpected same-name $d audit: {exc}")
+    else:
+        raise ProbeError("same-name LOCAL mapping/GLOBAL UND $d escaped audit")
+
+    raw_local = work / "raw_local_label.S"
+    raw_local.write_text('.section .text._start,"ax",%progbits\n.globl _start\n_start:\n'
+                         f' {raw_return}\nraw_local:\n {raw_return}\n .word raw_local\n', encoding="utf-8")
+    raw_local_obj = work / "raw_local_label.o"
+    run([*common, "-c", str(raw_local), "-o", str(raw_local_obj)])
+    try:
+        audit_raw_object(raw_local_obj, raw_definitions={"raw_local"})
+    except ProbeError as exc:
+        require("raw symbol definition" in str(exc), f"unexpected raw local-label audit: {exc}")
+    else:
+        raise ProbeError("raw local-label definition escaped audit")
+
+    structural_coverage = structural_profile_probe(args, profile, work, common)
     return {"profile": profile, "result": "PASS", "object_audit": audit,
-            "negative_object_cases": 3, "sha256": hashlib.sha256(image.read_bytes()).hexdigest()}
+            "negative_object_cases": 7, "structural_coverage": structural_coverage,
+            "sha256": hashlib.sha256(image.read_bytes()).hexdigest()}
+
+
+def run_toolchain_fixtures(args: argparse.Namespace) -> list[dict]:
+    manifest_path = ROOT / "tests/fixtures/inline_asm/manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    results = []
+    for case in manifest["cases"]:
+        for sub in case["subcases"]:
+            if sub["fixture_kind"] != "toolchain":
+                continue
+            descriptor_path = ROOT / "tests/fixtures/inline_asm" / sub["source"]
+            descriptor = json.loads(descriptor_path.read_text(encoding="utf-8"))
+            require(descriptor["fixture_kind"] == "toolchain" and
+                    descriptor["selector"] == sub["selector"] and
+                    descriptor["expected_exit"] == sub["exit_code"],
+                    f"{sub['id']}: toolchain descriptor drift")
+            profile = sub["profiles"][0]
+            work = args.work_dir / "toolchain" / sub["id"]
+            work.mkdir(parents=True, exist_ok=True)
+            common = [args.clang, *compile_flags(profile), "-ffreestanding", "-fno-builtin",
+                      "-fno-stack-protector", "-O2"]
+            progbits = "@progbits" if profile == "riscv32-baremetal" else "%progbits"
+            prefix = f'.section .text._start,"ax",{progbits}\n.globl _start\n_start:\n'
+            if profile == "arm32-baremetal":
+                prefix = ".syntax unified\n.thumb\n.cpu cortex-m7\n" + prefix
+            raw_return = "bx lr" if profile == "arm32-baremetal" else "ret"
+            mutation = descriptor["mutation"]
+            kind = mutation["kind"]
+            if kind == "raw-symbol-definition":
+                text = prefix + f" {raw_return}\n.globl {mutation['symbol']}\n{mutation['symbol']}:\n {raw_return}\n"
+            elif kind == "raw-weak-definition":
+                text = prefix + f" {raw_return}\n.weak {mutation['symbol']}\n{mutation['symbol']}:\n {raw_return}\n"
+            elif kind == "raw-section-reference":
+                word = ".word .text" if profile == "arm32-baremetal" else ".quad .text"
+                text = prefix + f" {word}\n {raw_return}\n"
+            elif kind == "raw-global-und-dollar-d":
+                call = "" if profile == "riscv32-baremetal" else "bl $d"
+                text = prefix + f" {raw_return}\n {call}\n .globl $d\n"
+            elif kind == "local-mapping-symbol":
+                text = prefix + f" {raw_return}\n .word 0\n"
+            elif kind == "literal-pool":
+                literal = "ldr r0, =0x12345678\nbx lr\n" if profile == "arm32-baremetal" else "ldr x0, =0x12345678\nret\n"
+                text = prefix + literal
+            elif kind == "relaxation-relocation":
+                text = prefix + "la a0, _start\nret\n"
+            else:
+                raise ProbeError(f"{sub['id']}: unsupported toolchain mutation {kind}")
+            mutation_common = [arg for arg in common if arg != "-mno-relax"] if kind == "relaxation-relocation" else common
+            obj = assemble_probe(args, profile, work, "mutation", text, mutation_common)
+            if kind == "raw-section-reference":
+                try:
+                    audit_raw_object(obj, forbidden_section_ref=True)
+                except ProbeError as exc:
+                    require("raw section reference accepted" in str(exc), f"{sub['id']}: unexpected section audit: {exc}")
+                else:
+                    raise ProbeError(f"{sub['id']}: section mutation escaped audit")
+            elif kind in {"raw-symbol-definition", "raw-weak-definition", "raw-global-und-dollar-d"}:
+                try:
+                    if kind == "raw-global-und-dollar-d":
+                        audit_raw_object(obj, raw_undefined={"$d"})
+                    else:
+                        audit_raw_object(obj, raw_definitions={mutation["symbol"]})
+                except ProbeError as exc:
+                    require(sub["exit_code"] == 70, f"{sub['id']}: unexpected audit failure: {exc}")
+                else:
+                    raise ProbeError(f"{sub['id']}: forbidden mutation escaped audit")
+            elif kind == "local-mapping-symbol":
+                audit = audit_raw_object(obj)
+                require(audit["source_symbols"]["assembler"] >= 1, f"{sub['id']}: LOCAL mapping symbol not observed")
+            elif kind == "relaxation-relocation":
+                _, relocations = elf_object(obj)
+                require(any(item["type"] == 51 for item in relocations), f"{sub['id']}: relaxation not observed")
+                audit_raw_object(obj)
+            else:
+                audit_raw_object(obj)
+            results.append({"id": sub["id"], "result": "PASS", "exit_code": sub["exit_code"],
+                            "mutation": kind})
+    return results
 
 
 def check(args: argparse.Namespace) -> dict:
     lexical = lexical_selftest()
-    protocol = json.loads((ROOT / "tests/fixtures/inline_asm/m0a_protocol.json").read_text(encoding="utf-8"))
-    require(protocol["schema"] == 1 and protocol["status"] == "frozen", "M0a protocol status")
+    protocol_path = ROOT / "tests/fixtures/inline_asm/m0a_protocol.json"
+    protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
+    require(protocol["schema"] == 2 and protocol["report_schema"] == 2 and
+            protocol["status"] == "frozen", "M0a protocol status")
     require(tuple(protocol["profiles"]) == PROFILES, "M0a protocol profiles")
     require(protocol["artifacts"] == ["asm", "elf", "flat"], "M0a protocol artifacts")
     require(protocol["repeat"] == 2 and protocol["formal_b0"] == "M0b", "M0a protocol baseline")
+    tools = {
+        "clang": args.clang,
+        "ld.lld": args.lld,
+        "llvm-ar": args.llvm_ar,
+        "llvm-nm": args.llvm_nm,
+        "qemu-system-aarch64": args.qemu_aarch64,
+        "qemu-system-arm": args.qemu_arm,
+        "qemu-system-riscv32": args.qemu_riscv,
+    }
+    require(set(tools) == set(protocol["tool_identity"]), "M0a tool identity drift")
+    require(protocol["identity"] == ["commit", "worktree_dirty", "diff_sha256",
+                                    "untracked_files", "protocol_sha256", "tools"],
+            "M0a identity drift")
+    commit = run(["git", "rev-parse", "HEAD"], cwd=ROOT).stdout.decode("ascii").strip()
+    require(re.fullmatch(r"[0-9a-f]{40}", commit), "invalid M0a commit identity")
+    worktree_dirty = bool(run(["git", "status", "--porcelain"], cwd=ROOT).stdout)
+    diff = run(["git", "diff", "--binary", "HEAD"], cwd=ROOT).stdout
+    untracked_files = []
+    raw_untracked = run(["git", "ls-files", "--others", "--exclude-standard", "-z"],
+                        cwd=ROOT).stdout
+    for raw_path in raw_untracked.split(b"\0"):
+        if not raw_path:
+            continue
+        relative = raw_path.decode("utf-8")
+        path = ROOT / relative
+        require(path.is_file(), f"untracked M0a input is not a file: {relative}")
+        untracked_files.append({"path": relative,
+                                "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+    untracked_files.sort(key=lambda item: item["path"])
     reports = [build_profile(args, profile) for profile in PROFILES]
     baseline = [build_baseline(args, profile, protocol) for profile in PROFILES]
-    return {"schema": 1, "result": "PASS", "lexical_samples": lexical,
-            "profiles": reports, "baseline": baseline,
-            "scope": "external toolchain feasibility and B0 protocol only"}
+    toolchain_fixtures = run_toolchain_fixtures(args)
+    coverage = sorted({tag for report in reports for tag in report["structural_coverage"]})
+    require(set(spec.PROBE_REQUIRED_COVERAGE) <= set(coverage),
+            f"M0a probe coverage missing: {sorted(set(spec.PROBE_REQUIRED_COVERAGE) - set(coverage))}")
+    return {
+        "schema": 2,
+        "result": "PASS",
+        "commit": commit,
+        "worktree_dirty": worktree_dirty,
+        "diff_sha256": hashlib.sha256(diff).hexdigest(),
+        "untracked_files": untracked_files,
+        "protocol_sha256": hashlib.sha256(protocol_path.read_bytes()).hexdigest(),
+        "tools": {name: {"path": path, "version": version(path)} for name, path in tools.items()},
+        "lexical_samples": lexical,
+        "profiles": reports,
+        "baseline": baseline,
+        "toolchain_fixtures": toolchain_fixtures,
+        "coverage": coverage,
+        "scope": "external toolchain feasibility and B0 protocol only",
+    }
 
 
 def main(argv: list[str] | None = None) -> int:

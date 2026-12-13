@@ -1,0 +1,31 @@
+{
+  "schema": 2,
+  "fixture_kind": "intrinsic-ir",
+  "ir": {
+    "opcode": "TC_INTRINSIC",
+    "intrinsic_id": 8,
+    "name": "TC_INTR_RT_HEAP_ALLOC",
+    "params": [
+      {
+        "kind": "imm",
+        "type": "usize",
+        "value": 0
+      },
+      {
+        "kind": "imm",
+        "type": "usize",
+        "value": 0
+      }
+    ],
+    "result": "usize",
+    "terminator": false,
+    "effects": [
+      "heap"
+    ],
+    "traps": [],
+    "status": "reserved"
+  },
+  "expected": {
+    "emission": "forbidden"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "fixture_kind": "intrinsic-ir",
+  "ir": {
+    "opcode": "TC_INTRINSIC",
+    "intrinsic_id": 7,
+    "name": "TC_INTR_RT_PLATFORM_TRAP",
+    "params": [
+      {
+        "kind": "imm",
+        "type": "uint32",
+        "value": 0
+      },
+      {
+        "kind": "imm",
+        "type": "uint32",
+        "value": 0
+      },
+      {
+        "kind": "imm",
+        "type": "uint32",
+        "value": 0
+      },
+      {
+        "kind": "imm",
+        "type": "ptr<uint8>",
+        "value": null
+      }
+    ],
+    "result": "void",
+    "terminator": true,
+    "effects": [
+      "platform_trap"
+    ],
+    "traps": [
+      "TC_RE_*"
+    ],
+    "status": "active"
+  },
+  "expected": {
+    "result": "void",
+    "terminator": true,
+    "trap": "TC_RE_TRAP"
+  }
+}

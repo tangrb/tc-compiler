@@ -60,8 +60,9 @@ G14 门禁、追溯、环境与交付；附录 A 只列 fixture 目录与期望�
 ### 1.3 阶段化原则
 
 1. **计划与设计分离**：本计划规定做什么、怎样算完成；详细设计规定怎样实现。
-2. **先冻结、后解析**：冻结前 FD 静态门禁确认文档、套件名、追溯与工具链探针可行；文档冻结后
-   M0a 复跑门禁并确认正式工具链可行性。M0a 不修改产品行为，产品能力由 M1–M4 实现和验证。
+2. **先可执行、后冻结**：冻结前 FD 必须使用真实 fixture 源码/descriptor、sidecar 与可执行 harness
+   证明清单可加载、期望可判定、负向样本失败关闭；文档冻结后 M0a 复跑 FD 并确认正式工具链可行性。
+   FD/M0a 不修改产品行为，产品能力由 M1–M4 实现和验证。
 3. **逐阶段保存证据**：M0b 保存 B0，M1–M3 保存阶段报告，M4 保存 Bf；未通过不得进入
    下一阶段。
 4. **四 profile 同门禁**：AArch64 Linux user、AArch64 baremetal、ARM32、RISC-V32 均须通过
@@ -87,8 +88,8 @@ G14 门禁、追溯、环境与交付；附录 A 只列 fixture 目录与期望�
 
 ### 1.5 冻结决策与验证阶段
 
-下列决策自本文冻结起作为 `CONTRACT`。冻结前 FD 静态门禁确认文档、追溯、套件名和独立工具链
-探针可行；冻结后 M0a 复跑门禁并确认正式工具链可行性。产品行为分别由 M1–M4 实现和验证。
+下列决策自本文冻结起作为 `CONTRACT`。冻结前 FD 可执行门禁确认文档、追溯、套件名、真实 fixture
+harness 和独立工具链探针可行；冻结后 M0a 复跑门禁并确认正式工具链可行性。产品行为分别由 M1–M4 实现和验证。
 验证失败必须停止并修订设计、重新冻结，不得自动降级、跳过 profile 或放宽阈值。
 
 | ID | 冻结决策 | 验证阶段与失败动作 |
@@ -175,7 +176,7 @@ M0a 出口后修改上述任一项必须重新评审语言标准、设计与计�
 | `adversarial.inline_asm` | 安全/目标/IR/后端/intrinsics/输出负向变异 | `toolchain`, `aot`, `slow` |
 
 `backend.asm_shape` 已由 0.0.49 后端效率套件使用；0.0.50 inline asm 后端形态测试固定使用
-`backend.inline_asm_shape`，不得复用或覆盖既有入口。冻结前 FD 静态门禁必须实现并运行套件名校
+`backend.inline_asm_shape`，不得复用或覆盖既有入口。冻结前 FD 可执行门禁必须实现并运行套件名校
 校验：计划表与验收命令（含转义正则）中的入口名唯一，且不得与 `tests/CMakeLists.txt` 已注册的
 CTest 入口重名，三份索引中的 0.0.50 行与计划表一致；M0a 入口复跑同一校验。该校验不得依赖
 人工 grep。
@@ -191,6 +192,21 @@ M4 前必须全部转为必做项。
 - 子用例 id 使用 `TC-ASM-0001.01` 等形式，由 manifest 显式枚举，不得靠目录遍历推断覆盖。
 - 每个子用例记录 profile、selector、构建模式、checked、debug、优化级别、stdin、stdout、
   退出码、trap、诊断码、结构断言、期望来源、契约 ID 和具体测试 ID。
+- manifest 使用 schema 2，并显式记录 `fixture_kind`、`source_kind`、`execution_mode` 与
+  `expect_target_mismatch`。`fixture_kind=asm-source` 的源码必须为 TC 文件、selector 不得为空，
+  AOT profile 必须与 selector 匹配；`execution_mode=vm` 使用 W32/W64 VM 档案。
+  `fixture_kind=intrinsic-ir` 的源码必须为私有 IR JSON descriptor、selector 必须为 `null`，
+  不得携带 asm 目标元数据。`fixture_kind=asm-ir` 用于源码无法表达的 `TC_ASM` IR 形状或输出路径
+  场景，descriptor 必须记录 selector；`fixture_kind=toolchain` 用于独立汇编器/对象审计变体，
+  descriptor 必须记录 selector、变异类型与期望退出码。
+- `target_mismatch` 子用例必须显式设置 `expect_target_mismatch=true`，列出不匹配的
+  profile/selector 对，并期望 `TC_CE_ASM_TARGET`；未知 selector 只允许出现在该路径。
+- 一个 case 包含多个互斥期望时，必须拆分为多个子用例和源码/descriptor 变体，不得用单个
+  子用例的断言隐式代表多个首诊或退出结果。`TC-ASM-0037`、`0040`、`0042`、`0046`、`0050`
+  等复杂 case 至少登记两个子用例。
+- `TC-ASM-0027` 与 `TC-ASM-0046` 必须包含非空 `asm_external_symbols` 正向路径；`0046`
+  同时保留正式 profile 默认空集拒绝路径。非法 descriptor 名称由 schema 负向测试覆盖，不得
+  写入合法 manifest。
 - 子用例可选 `asm_external_symbols` 名称数组，默认空集；`name` 匹配
   `[A-Za-z_][A-Za-z0-9_.$]*`，因此不得以 `.` 或 `$` 开头。每个名称作为完整符号，从首字符开始
   应用标准 §7.4 的保留前缀规则：`my_tc_x`、`foo.tc_bar` 不命中，`tc_foo`、`__tc_foo` 必须
@@ -200,8 +216,8 @@ M4 前必须全部转为必做项。
   profile 或进入公开 CLI/源码 ABI。
 - 诊断 fixture 记录首个诊断的码、阶段、文件、行、列与关联位置；不要求所有实现打印相同文本。
 - 随机 fuzz 记录固定 seed、生成的 raw body/operand 组合、最小化源码、profile 与产物摘要。
-- manifest 字段由本节定义；FD 冻结具体 `manifest.json`，M0a 复跑一致性检查，M0b 实现严格解析器，
-  M4 审计全部子用例。删除或修改 fixture 必须同步 manifest、侧车、traceability 和附录 A。
+- manifest 字段由本节定义；FD 建立真实 fixture、严格 loader/harness 并冻结具体 `manifest.json`，
+  M0a 复跑可执行检查，M0b 消费冻结语料，M4 审计全部子用例。删除或修改 fixture 必须同步 manifest、侧车、traceability 和附录 A。
 
 ### 3.4 期望值来源
 
@@ -258,22 +274,23 @@ M4 前必须全部转为必做项。
 
 | 阶段 | 名称 | 主要开发交付 | 主要测试交付 | 门禁 |
 | --- | --- | --- | --- | --- |
-| FD | 冻结前静态门禁 | 文档一致性、套件名/验收命令、87 码追溯、fixture/manifest 草案 | 静态校验、三 ISA 独立探针 | 冻结确认 |
-| M0a | 冻结后复核与工具链可行性 | FD 复跑、正式工具链探针、B0 与观察协议 | 四 profile 外部探针、契约矩阵 | M0a 退出 |
-| M0b | 实施基线与接口骨架 | 前端/IR/后端接口、registry、B0 | 单元骨架、fixture 验证、CTest 骨架 | M0b 退出 |
+| FD | 冻结前可执行门禁 | 文档一致性、套件名/验收命令、87 码追溯、真实 fixture/descriptor/sidecar、可执行 harness | 文件加载、期望判定、负向变异、三 ISA 独立探针 | 冻结确认 |
+| M0a | 冻结后复核与工具链可行性 | FD 复跑、正式工具链探针、B0 与观察协议 | 四 profile 外部探针、契约矩阵、证据身份 | M0a 退出 |
+| M0b | 实施基线与接口骨架 | 前端/IR/后端接口、registry、B0 | 单元骨架、产品 CTest 骨架 | M0b 退出 |
 | M1 | 前端 | raw asm LEX/SYN/SEM 与诊断 | 语法、首诊、位置、安全/CT/VM 矩阵 | M1 退出 |
 | M2 | IR 与行表 | `TC_ASM`/`TC_INTRINSIC`、打印、冻结、linemap | IR 单测、dump、多行 span、确定性 | M2 退出 |
 | M3 | 后端 | 三后端 operand/clobber/label/栈对齐/汇编器校验 | 汇编形态、执行、ABI、调试、失败关闭 | M3 退出 |
 | M4 | intrinsics、集成与对抗 | I/O/platform 迁移、四 profile 回归、G14 | 完整 CTest、确定性、对抗、发布审计 | G14 |
 
-FD/M0a/M0b 是路线图 M0 的静态门禁、冻结后复核与实施基线拆分。阶段是依赖顺序，不是日历顺序；
+FD/M0a/M0b 是路线图 M0 的可执行门禁、冻结后复核与实施基线拆分。阶段是依赖顺序，不是日历顺序；
 前一阶段未通过不得进入下一阶段。
 
 ## 5. 各阶段开发与测试
 
-### 冻结前静态门禁（FD）
+### 冻结前可执行门禁（FD）
 
-**进入条件**：三份文档完成评审，候选文本一致，§1.5 的冻结决策可执行。
+**进入条件**：三份文档完成评审，候选文本一致，§1.5 的冻结决策可执行；50 个 fixture case 已具备
+真实源码/descriptor 与 sidecar，harness 可读取并判定期望。
 
 **开发交付**：
 
@@ -281,19 +298,24 @@ FD/M0a/M0b 是路线图 M0 的静态门禁、冻结后复核与实施基线拆�
   和三份索引一致，不得依赖人工 grep；
 - 实现并运行 0.0.50 追溯检查模式，解析标准 §13.3/§13.5.1，校验 72 CE + 15 RE、52/53 opcode
   与 50 个 fixture ID；
-- 冻结 fixture manifest 草案、契约→测试矩阵和诊断位置样本；
+- 建立真实 fixture 语料：asm 源码、私有 IR descriptor、sidecar 和多子用例变体；manifest 必须从
+  实际文件生成，不得只保存计划元数据；
+- 实现严格 fixture loader/harness，校验文件存在、source kind、selector/profile、执行模式、期望诊断、
+  退出码、外部符号 allowlist 与契约映射；缺失、损坏或不可判定的 fixture 必须失败关闭；
+- 注册 `toolchain.inline_asm_fd` 与 `adversarial.inline_asm_gate`，覆盖契约错配、null selector、
+  profile 不匹配、intrinsic 源码误用、VM 模式缺失、正向 allowlist 缺失和文件损坏等负向变异；
 - 用三 ISA clang 集成汇编器与独立对象探针验证词法和符号规则可行性，覆盖 `.5`、`0.5`、孤立 `.`、
   注释/字符串、数值标签、点号符号候选和 `$d` 分类；这些探针不验证产品实现；
 - 核对四 profile B0 采集协议与测量/观察协议。
 
 **测试活动**：
 
-- 运行套件名、追溯、manifest 和文档一致性检查；
+- 运行套件名、追溯、真实 fixture 加载、期望判定、manifest 生成一致性和文档一致性检查；
 - 运行三 ISA 最小 asm 与负向探针，确认冻结的封闭子集可被目标工具链表达；
 - 核对非法 descriptor（含 `$d`、重复名称）由 schema 拒绝；私有对象变异仅用于独立审计原型。
 
-**出口准则**：FD 全部通过；三份文档、manifest 草案和契约矩阵可重新冻结。FD 不修改产品源码、
-目标运行时或 lowering。
+**出口准则**：FD 全部通过；三份文档、真实 fixture 语料、manifest 和契约矩阵可重新冻结。FD 不修改
+产品源码、目标运行时或 lowering。
 
 ### M0a：冻结后复核与工具链可行性
 
@@ -301,22 +323,24 @@ FD/M0a/M0b 是路线图 M0 的静态门禁、冻结后复核与实施基线拆�
 
 **开发交付**：
 
-- 复跑 FD 门禁，确认冻结后无漂移；
+- 复跑 FD 可执行门禁，确认真实 fixture、harness 与冻结后文档无漂移；
 - 核对 [语言标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md)、设计 §3、§5–§7 与计划一致，
   并核对 52/53 opcode、87 诊断、registry 和 fixture manifest；
 - 用正式工具链运行三 ISA/四 profile 外部探针，验证 operand、立即数、clobber、托管标签、ABI/栈对齐
   和对象符号分类规则的工具链可行性；
 - 确认 B0 采集协议、非 asm 程序探针产物及 asm/ELF/flat、依赖闭包与 BSS 比对方法；正式 B0 由 M0b
   采集；
-- 冻结 fixture manifest 草案、契约→测试矩阵和诊断位置样本。
+- 固化 M0a 报告的 commit、worktree/diff 身份、工具版本、协议摘要与产物摘要，并由 CI/Release
+  artifact 保留；未固化证据不得作为准入结论。
 
 **测试活动**：
 
 - 运行三 ISA 最小 asm、未解析符号、非法指令和对象审计原型探针；
 - 核对首诊、阶段、行列位置与退出码样本；产品实现验证分别由 M1–M4 执行。
 
-**出口准则**：FD 复跑通过，§1.5 决策的外部工具链可行性确认；标准/设计/计划一致，manifest 草案
-和测量/观察协议冻结。M0a 不验证尚未实现的产品行为，不修改产品源码、目标运行时或 lowering。
+**出口准则**：FD 可执行门禁复跑通过，§1.5 决策的外部工具链可行性确认；标准/设计/计划一致，
+真实 fixture/manifest 和测量/观察协议冻结，M0a 证据身份完整。M0a 不验证尚未实现的产品行为，不修改
+产品源码、目标运行时或 lowering。
 
 ### M0b：实施基线与接口骨架
 
@@ -325,20 +349,20 @@ FD/M0a/M0b 是路线图 M0 的静态门禁、冻结后复核与实施基线拆�
 **开发交付**：
 
 - 建立 `TcParseAsm`、`TcInstrAux`、`TcAsmOperand`、`TcIntrinsicId` 和 linemap 扩展接口；
-- 落地诊断表、opcode 表、registry 与 fixture manifest；
+- 落地诊断表、opcode 表与 registry，消费 FD 已冻结的真实 fixture/manifest；
 - 采集四 profile B0，记录既有 asm/ELF/flat、section、依赖与 BSS；
 - 使用 §3.2 的唯一入口名注册允许在旧实现上失败的 CTest 骨架，不得与既有 CTest 重名；
 - 不改变既有 parser、SEM、IR 或 lowering 的产品行为。
 
 **测试活动**：
 
-- 验证全部 fixture 的静态与运行期望；
+- 验证冻结 fixture 可被产品测试骨架加载，并确认旧实现按预期失败；
 - 验证 B0 重复构建逐字节一致；
 - 验证版本、opcode、诊断和 registry 表驱动单测；
 - 验证新接口在旧实现上按预期失败，而非误报 PASS。
 
-**出口准则**：B0 可复现；fixture 完整；接口、诊断、registry 和测试骨架落地。M0b 不引入
-新的产品接受集或生成指令。
+**出口准则**：B0 可复现；接口、诊断、registry 和产品测试骨架落地。M0b 不引入新的产品接受集或
+生成指令。
 
 ### M1：前端
 
@@ -705,7 +729,7 @@ freestanding 目标运行时不由宿主 ASan/UBSan 直接执行；主要由 QEM
 
 | 路线图要求 | 阶段/工作包 | 主要证据 |
 | --- | --- | --- |
-| M0 规范冻结 | FD | 标准增量、FD-01–FD-08、manifest 草案 |
+| M0 规范冻结 | FD | 标准增量、FD-01–FD-08、真实 fixture 与 manifest |
 | M0 实施基线 | M0b | 接口/registry、B0、CTest 骨架 |
 | M1 前端 | M1 | `frontend.inline_asm`、诊断矩阵 |
 | M2 IR | M2 | `ir.asm_intrinsics`、dump/linemap |

@@ -24,8 +24,8 @@ def expect_gate_failure(label: str, **kwargs: object) -> None:
 
 
 def main() -> int:
-    gate.selftest()
-    probe.lexical_selftest()
+    gate_result = gate.selftest()
+    lexical_samples = probe.lexical_selftest()
     protocol = json.loads(gate.PROTOCOL.read_text(encoding="utf-8"))
     manifest = gate.parse_manifest()
     positions = json.loads((gate.MANIFEST.parent / "diagnostic_positions.json").read_text(encoding="utf-8"))
@@ -42,6 +42,32 @@ def main() -> int:
     bad_positions["TC_CE_ASM_LABEL"]["column"] = 0
     expect_gate_failure("zero diagnostic column", positions_value=bad_positions)
 
+    def case(payload: dict, case_id: str) -> dict:
+        return next(item for item in payload["cases"] if item["id"] == case_id)
+
+    wrong_contract = copy.deepcopy(manifest)
+    case(wrong_contract, "TC-ASM-0013")["subcases"][0]["contract_ids"] = ["ASM-C-013"]
+    expect_gate_failure("wrong fixture contract", manifest_value=wrong_contract)
+
+    null_selector = copy.deepcopy(manifest)
+    case(null_selector, "TC-ASM-0013")["subcases"][0]["selector"] = None
+    expect_gate_failure("null asm selector", manifest_value=null_selector)
+
+    wrong_profile = copy.deepcopy(manifest)
+    case(wrong_profile, "TC-ASM-0013")["subcases"][0]["profiles"] = ["arm32-baremetal"]
+    expect_gate_failure("selector profile mismatch", manifest_value=wrong_profile)
+
+    no_positive_allowlist = copy.deepcopy(manifest)
+    for sub in case(no_positive_allowlist, "TC-ASM-0027")["subcases"]:
+        sub["asm_external_symbols"] = []
+    expect_gate_failure("missing positive allowlist", manifest_value=no_positive_allowlist)
+
+    intrinsic_as_tc = copy.deepcopy(manifest)
+    intrinsic = case(intrinsic_as_tc, "TC-ASM-0024")["subcases"][0]
+    intrinsic["source"] = "heap_intrinsic_reserved/main.tc"
+    intrinsic["source_kind"] = "tc"
+    expect_gate_failure("intrinsic fixture as TC source", manifest_value=intrinsic_as_tc)
+
     for line, expected in ((".5", "TC_CE_ASM_SYMBOL"), ("0.5", None),
                            ("%%%0", None), ("%01", "TC_CE_ASM_OPERAND"),
                            ("1 : .incbin", "TC_CE_SYNTAX"),
@@ -49,8 +75,11 @@ def main() -> int:
         actual = probe.raw_lexical_sample(line)
         if actual != expected:
             raise probe.ProbeError(f"lexical adversary {line!r}: {actual} != {expected}")
-    print(json.dumps({"result": "PASS", "gate_negative_cases": 10,
-                      "lexical_samples": 28, "adversarial_cases": 9}, sort_keys=True))
+    print(json.dumps({"result": "PASS",
+                      "gate_negative_cases": gate_result["negative_cases"],
+                      "fixture_negative_cases": gate_result["fixture_negative_cases"],
+                      "lexical_samples": lexical_samples,
+                      "adversarial_cases": 8}, sort_keys=True))
     return 0
 
 

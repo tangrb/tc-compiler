@@ -1,0 +1,6 @@
+#program
+unsafe then
+    var y: int32 = asm.aarch64 then
+    end
+    _ = writeln int32, y
+end

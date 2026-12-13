@@ -1,0 +1,9 @@
+#program
+unsafe then
+    var y: int32 = asm.aarch64 clobber(x0) then
+        mrs x0, FPCR
+        msr FPCR, x0
+        mov %0, #1
+    end
+    _ = writeln int32, y
+end

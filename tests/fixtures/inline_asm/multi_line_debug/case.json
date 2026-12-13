@@ -1,0 +1,130 @@
+{
+  "case_id": "TC-ASM-0012",
+  "directory": "multi_line_debug/",
+  "expectation": "每 raw line 的 span 正确；可执行行/标签行的 linemap/DWARF/GDB 正确定位，空行与纯注释行不要求独立机器码行",
+  "subcases": [
+    {
+      "id": "TC-ASM-0012.01",
+      "source": "main.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": true,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "8\n",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:asm.multiline"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0012；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-021",
+        "ASM-C-060"
+      ],
+      "test_ids": [
+        "ir.asm_intrinsics",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0012.02",
+      "source": "crlf.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": true,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "8\n",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:asm.crlf"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0012；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-021",
+        "ASM-C-060"
+      ],
+      "test_ids": [
+        "ir.asm_intrinsics",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0012.03",
+      "source": "cr.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": true,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "8\n",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:asm.cr"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0012；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-021",
+        "ASM-C-060"
+      ],
+      "test_ids": [
+        "ir.asm_intrinsics",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    }
+  ]
+}

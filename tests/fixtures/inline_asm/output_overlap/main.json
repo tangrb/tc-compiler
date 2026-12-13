@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "fixture_kind": "asm-ir",
+  "selector": "aarch64",
+  "ir": {
+    "opcode": "TC_ASM",
+    "result": null,
+    "terminator": false,
+    "raw_body": "nop",
+    "operands": [
+      {
+        "index": 0,
+        "kind": "out",
+        "class": "reg",
+        "type": "int32",
+        "object": "s",
+        "src": "TC_OP_DISCARD",
+        "union_value": 0
+      },
+      {
+        "index": 1,
+        "kind": "out",
+        "class": "reg",
+        "type": "int32",
+        "object": "s.a",
+        "src": "TC_OP_DISCARD",
+        "union_value": 0
+      }
+    ],
+    "clobbers": [],
+    "labels": [],
+    "line_spans": [
+      {
+        "line": 1,
+        "start": 0,
+        "end": 3
+      }
+    ],
+    "aux": {
+      "kind": "asm",
+      "operand_count": 2,
+      "clobber_count": 0,
+      "label_count": 0,
+      "line_span_count": 1,
+      "arena_owned": true
+    }
+  },
+  "expected": {
+    "output_paths": [
+      "s",
+      "s.a"
+    ],
+    "diagnostic": "TC_CE_ASM_OPERAND"
+  }
+}

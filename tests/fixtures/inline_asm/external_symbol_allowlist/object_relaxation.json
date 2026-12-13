@@ -1,0 +1,10 @@
+{
+  "schema": 2,
+  "fixture_kind": "toolchain",
+  "selector": "riscv32",
+  "mutation": {
+    "kind": "relaxation-relocation",
+    "symbol": "_start"
+  },
+  "expected_exit": 0
+}

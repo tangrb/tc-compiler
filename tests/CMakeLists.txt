@@ -308,6 +308,11 @@ add_test(
     COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/docs_cleanup_check.py
             ${PROJECT_BINARY_DIR})
+add_test(
+    NAME toolchain.implementation_evidence
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/implementation_evidence_check.py
+            --selftest)
 
 add_test(
     NAME cli.contract

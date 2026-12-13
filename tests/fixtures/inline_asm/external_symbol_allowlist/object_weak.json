@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "fixture_kind": "toolchain",
+  "selector": "aarch64",
+  "mutation": {
+    "kind": "raw-weak-definition",
+    "symbol": "raw_weak",
+    "bind": "weak"
+  },
+  "expected_exit": 70
+}

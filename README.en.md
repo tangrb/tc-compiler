@@ -27,7 +27,7 @@ The 0.0.50 [language standard](docs/standards/TC语言及编译器标准-0.0.50.
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
 and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen. They define AOT-only raw asm,
 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and the private intrinsics boundary;
-FD/M0a pass and G14 awaits M0b–M4 implementation. Current engineering conventions also include toolchain/calibration
+The executable FD gate and M0a pass; G14 awaits M0b–M4 implementation. Current engineering conventions also include toolchain/calibration
 binding for performance baselines, review-evidence JSON/JUnit/worktree/output-identity integrity
 validation, build-tree product-tool discovery, root-aware permission tests and deterministic LEX-fuzz
 sharding with unchanged total coverage.
@@ -249,8 +249,8 @@ publication.
 
 ### Verification status
 
-- 144 registered CTests, including 70 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 143 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 145 registered CTests, including 71 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 144 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property) and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.

@@ -70,6 +70,14 @@ jobs:
         # under that pressure. It still runs in local full verification.
         run: python3 tests/run.py --preset ci --build-dir build --no-build -- -E conformance.s10_long_branch
 
+      - name: Upload inline asm M0a evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: inline-asm-m0a-${{ runner.os }}
+          path: build/inline-asm-m0a.json
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Run adversarial and diff gate
         run: python3 tests/closeout.py --build-dir build --gates-only
 

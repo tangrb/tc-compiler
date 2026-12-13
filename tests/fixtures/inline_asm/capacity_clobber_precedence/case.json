@@ -1,0 +1,91 @@
+{
+  "case_id": "TC-ASM-0047",
+  "directory": "capacity_clobber_precedence/",
+  "expectation": "非法/重复 clobber 先于容量诊断；合法 clobber 扣除后计算容量；容量定位 `asm` 助记符；零寄存器 operand 允许全池 clobber；`cc` 不占用 GPR 容量",
+  "subcases": [
+    {
+      "id": "TC-ASM-0047.01",
+      "source": "invalid_clobber.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 1,
+      "trap": null,
+      "diagnostic": "TC_CE_ASM_CLOBBER",
+      "assertions": [
+        "非法/重复 clobber 先于容量诊断；合法 clobber 扣除后计算容量；容量定位 `asm` 助记符；零寄存器 operand 允许全池 clobber；`cc` 不占用 GPR 容量"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0047；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-013",
+        "ASM-C-036"
+      ],
+      "test_ids": [
+        "frontend.inline_asm",
+        "backend.inline_asm_shape",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0047.02",
+      "source": "capacity.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 1,
+      "trap": null,
+      "diagnostic": "TC_CE_ASM_OPERAND",
+      "assertions": [
+        "cover:clobber.capacity"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0047；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-013",
+        "ASM-C-036"
+      ],
+      "test_ids": [
+        "frontend.inline_asm",
+        "backend.inline_asm_shape",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    }
+  ]
+}

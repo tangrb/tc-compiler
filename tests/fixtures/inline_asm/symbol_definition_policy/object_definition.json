@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "fixture_kind": "toolchain",
+  "selector": "aarch64",
+  "mutation": {
+    "kind": "raw-symbol-definition",
+    "symbol": "raw_forbidden",
+    "bind": "global"
+  },
+  "expected_exit": 70
+}

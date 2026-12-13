@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "fixture_kind": "intrinsic-ir",
+  "ir": {
+    "opcode": "TC_INTRINSIC",
+    "intrinsic_id": 3,
+    "name": "TC_INTR_RT_IO_WRITE_INT",
+    "params": [
+      {
+        "kind": "imm",
+        "type": "uint32",
+        "value": 0
+      },
+      {
+        "kind": "imm",
+        "type": "uint32",
+        "value": 0
+      },
+      {
+        "kind": "imm",
+        "type": "uint64",
+        "value": 0
+      }
+    ],
+    "result": "void",
+    "terminator": false,
+    "effects": [
+      "write"
+    ],
+    "traps": [
+      "TC_RE_IO"
+    ],
+    "status": "active"
+  },
+  "expected": {
+    "result": "void",
+    "all_or_nothing": true,
+    "terminator": false
+  }
+}

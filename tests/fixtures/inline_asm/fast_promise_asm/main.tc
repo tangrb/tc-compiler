@@ -1,0 +1,6 @@
+#program
+import promise
+unsafe then
+    var y: int32 = call promise.probe, 7
+    _ = writeln int32, y
+end

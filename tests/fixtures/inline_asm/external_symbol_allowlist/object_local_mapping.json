@@ -1,0 +1,10 @@
+{
+  "schema": 2,
+  "fixture_kind": "toolchain",
+  "selector": "aarch64",
+  "mutation": {
+    "kind": "local-mapping-symbol",
+    "symbol": "$d"
+  },
+  "expected_exit": 0
+}

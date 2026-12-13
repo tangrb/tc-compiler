@@ -1,0 +1,11 @@
+#program
+struct S then
+var a: int32
+var b: int32
+end
+var s: S = make S, 1, 2
+unsafe then
+    _ = asm.aarch64 out(s: reg, s.a: reg) then
+        nop
+    end
+end

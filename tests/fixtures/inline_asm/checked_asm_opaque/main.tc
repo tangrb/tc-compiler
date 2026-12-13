@@ -1,0 +1,9 @@
+#program
+var x: int32 = copy int32, 7
+unsafe then
+    var p: ptr<int32> = addr int32, x
+    var y: int32 = asm.aarch64 in(p: reg) then
+        ldr %0, [%1]
+    end
+    _ = writeln int32, y
+end

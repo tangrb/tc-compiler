@@ -1,0 +1,8 @@
+#program
+var y: int32 = copy int32, 0
+unsafe then
+    _ = asm.aarch64 out(y: reg) then
+        mov %0, #1
+    end
+    _ = writeln int32, y
+end

@@ -1,0 +1,6 @@
+#program
+unsafe then
+    _ = asm.aarch64 clobber(x0) then
+        mov x0, #1
+    end
+end

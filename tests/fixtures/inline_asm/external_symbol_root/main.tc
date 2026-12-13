@@ -1,0 +1,13 @@
+#program
+var y: int32 = copy int32, 7
+unsafe then
+    _ = asm.aarch64 inout(y: reg) then
+        stp x29, x30, [sp, #-16]!
+        str %0, [sp, #-16]!
+        bl asm_test_root
+        ldr %0, [sp], #16
+        ldp x29, x30, [sp], #16
+        add %0, %0, #1
+    end
+    _ = writeln int32, y
+end

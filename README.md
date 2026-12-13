@@ -23,7 +23,7 @@ S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用
 0.0.50 的[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
 [开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，规定 AOT-only raw asm、52 个源码 opcode、
-53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD/M0a 已通过，G14 待 M0b–M4 实施。当前工程约定还包括性能
+53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD 可执行门禁与 M0a 已通过，G14 待 M0b–M4 实施。当前工程约定还包括性能
 基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
 产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
 
@@ -226,8 +226,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- CTest 注册总数 144，其中 fast 70；收尾包含 2 项自动门禁与 51 项静态检查。
-- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 143 项。
+- CTest 注册总数 145，其中 fast 71；收尾包含 2 项自动门禁与 51 项静态检查。
+- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 144 项。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），覆盖矩阵 636/636。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。

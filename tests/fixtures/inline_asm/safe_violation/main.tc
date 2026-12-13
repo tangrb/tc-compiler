@@ -1,0 +1,4 @@
+#program
+import safe_probe
+var y: int32 = call safe_probe.probe, 7
+_ = writeln int32, y

@@ -1,0 +1,28 @@
+{
+  "schema": 2,
+  "fixture_kind": "intrinsic-ir",
+  "ir": {
+    "opcode": "TC_INTRINSIC",
+    "intrinsic_id": 6,
+    "name": "TC_INTR_RT_PLATFORM_EXIT",
+    "params": [
+      {
+        "kind": "imm",
+        "type": "uint32",
+        "value": 0
+      }
+    ],
+    "result": "void",
+    "terminator": true,
+    "effects": [
+      "platform_exit"
+    ],
+    "traps": [],
+    "status": "active"
+  },
+  "expected": {
+    "result": "void",
+    "terminator": true,
+    "exit_code": 0
+  }
+}

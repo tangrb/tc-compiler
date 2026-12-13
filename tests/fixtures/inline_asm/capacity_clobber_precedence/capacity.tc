@@ -1,0 +1,26 @@
+#program
+var a: int32 = copy int32, 0
+var b: int32 = copy int32, 0
+var c: int32 = copy int32, 0
+var d: int32 = copy int32, 0
+var e: int32 = copy int32, 0
+var f: int32 = copy int32, 0
+var g: int32 = copy int32, 0
+var h: int32 = copy int32, 0
+var i: int32 = copy int32, 0
+var j: int32 = copy int32, 0
+var k: int32 = copy int32, 0
+var l: int32 = copy int32, 0
+var m: int32 = copy int32, 0
+var n: int32 = copy int32, 0
+var o: int32 = copy int32, 0
+var p: int32 = copy int32, 0
+var q: int32 = copy int32, 0
+var r: int32 = copy int32, 0
+var s: int32 = copy int32, 0
+var t: int32 = copy int32, 0
+unsafe then
+    _ = asm.aarch64 out(a: reg, b: reg, c: reg, d: reg, e: reg, f: reg, g: reg, h: reg, i: reg, j: reg, k: reg, l: reg, m: reg, n: reg, o: reg, p: reg, q: reg, r: reg, s: reg, t: reg) clobber(x9) then
+        nop
+    end
+end

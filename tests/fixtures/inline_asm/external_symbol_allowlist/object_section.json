@@ -1,0 +1,10 @@
+{
+  "schema": 2,
+  "fixture_kind": "toolchain",
+  "selector": "aarch64",
+  "mutation": {
+    "kind": "raw-section-reference",
+    "section": ".text"
+  },
+  "expected_exit": 70
+}

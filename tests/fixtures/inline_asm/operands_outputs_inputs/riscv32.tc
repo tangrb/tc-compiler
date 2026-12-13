@@ -1,0 +1,12 @@
+#program
+var x: int32 = copy int32, 7
+var y: int32 = copy int32, 0
+var z: int32 = copy int32, 0
+unsafe then
+    _ = asm.riscv32 out(y: reg, z: reg) in(x: reg) then
+        add %0, %2, 1
+        add %1, %2, 2
+    end
+    _ = writeln int32, y
+    _ = writeln int32, z
+end

@@ -1,0 +1,49 @@
+{
+  "case_id": "TC-ASM-0039",
+  "directory": "floating_state/",
+  "expectation": "raw asm 不净修改 FPCR/FPSR/FPSCR/fcsr 与 FP/SIMD 数据寄存器；临时修改由 raw asm 自行保存/恢复，后端不自动保存/恢复",
+  "subcases": [
+    {
+      "id": "TC-ASM-0039.01",
+      "source": "main.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "1\n",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:fp.aarch64.fpcr_fpsr"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0039；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-031",
+        "ASM-C-032"
+      ],
+      "test_ids": [
+        "backend.inline_asm_shape",
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    }
+  ]
+}

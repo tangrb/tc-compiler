@@ -1,0 +1,513 @@
+{
+  "case_id": "TC-ASM-0046",
+  "directory": "external_symbol_allowlist/",
+  "expectation": "正式 profile 默认空集拒绝外部符号；manifest `asm_external_symbols` 名称数组经私有测试接口注入并由重定位/GC 保留，名称匹配 `[A-Za-z_][A-Za-z0-9_.$]*`，不得以 `.` 或 `$` 开头且不得重复，完整名称从首字符应用标准 §7.4 的保留前缀规则（`my_tc_x`/`foo.tc_bar` 允许，`tc_foo`/`__tc_foo` 拒绝），0.0.50 无 weak 标记；非法 `$d` descriptor 由 schema 拒绝，私有对象变异验证 raw 同名 GLOBAL UND 仍失败关闭且不放宽 schema；raw asm 不得借用编译器运行时符号；审计强制 `RawSectionRefs = ∅`，区分 raw/编译器/汇编器实体，覆盖 `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND、relaxation 与 literal pool；源码 `.weak`/`.comm` 报 `TC_CE_SYNTAX`，对象级 weak/common 返回 70，来源追踪失败返回 71，正式 profile 不被描述符扩大",
+  "subcases": [
+    {
+      "id": "TC-ASM-0046.01",
+      "source": "allowed.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": [
+        "asm_test_root"
+      ]
+    },
+    {
+      "id": "TC-ASM-0046.02",
+      "source": "default_empty.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 70,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0046.03",
+      "source": "allowed_my_tc.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": [
+        "my_tc_x"
+      ]
+    },
+    {
+      "id": "TC-ASM-0046.04",
+      "source": "allowed_dot.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": [
+        "foo.tc_bar"
+      ]
+    },
+    {
+      "id": "TC-ASM-0046.05",
+      "source": "weak_directive.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 1,
+      "trap": null,
+      "diagnostic": "TC_CE_SYNTAX",
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0046.06",
+      "source": "object_weak.json",
+      "source_kind": "json",
+      "fixture_kind": "toolchain",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 70,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0046.07",
+      "source": "object_section.json",
+      "source_kind": "json",
+      "fixture_kind": "toolchain",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 70,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0046.08",
+      "source": "object_dollar_global.json",
+      "source_kind": "json",
+      "fixture_kind": "toolchain",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 70,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0046.09",
+      "source": "object_local_mapping.json",
+      "source_kind": "json",
+      "fixture_kind": "toolchain",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0046.10",
+      "source": "object_literal_pool.json",
+      "source_kind": "json",
+      "fixture_kind": "toolchain",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0046.11",
+      "source": "object_relaxation.json",
+      "source_kind": "json",
+      "fixture_kind": "toolchain",
+      "execution_mode": "aot",
+      "profiles": [
+        "riscv32-baremetal"
+      ],
+      "selector": "riscv32",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:symbol.external_allowlist",
+        "cover:object.stt_section",
+        "cover:object.local_mapping",
+        "cover:object.global_und_dollar_d",
+        "cover:object.raw_definition"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0046；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-034",
+        "ASM-C-037",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    }
+  ]
+}

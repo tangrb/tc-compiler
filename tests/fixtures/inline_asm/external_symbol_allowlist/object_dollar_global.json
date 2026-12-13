@@ -1,0 +1,10 @@
+{
+  "schema": 2,
+  "fixture_kind": "toolchain",
+  "selector": "aarch64",
+  "mutation": {
+    "kind": "raw-global-und-dollar-d",
+    "symbol": "$d"
+  },
+  "expected_exit": 70
+}

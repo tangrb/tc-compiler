@@ -26,15 +26,15 @@ semantic authorities.
 ## Current conclusion
 
 - G0–G13 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are frozen;
-  FD/M0a pass and M0b implementation may start.
+  the executable FD gate and M0a pass, so M0b implementation may start.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
-  the private intrinsics boundary. The plan registers 50 fixed fixtures; they are not current CTests yet.
+  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 128 real source/descriptor files with sidecars, covers 100 structural requirements, and the product suites are not current CTests yet.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
   symbols and raw same-name GLOBAL UND entities.
-- The current suite registers 144 CTests (70 fast); closeout runs 2 automation gates and 51 static checks.
-  The CI preset runs 143 tests after excluding the resource-heavy `conformance.s10_long_branch`;
+- The current suite registers 145 CTests (71 fast); closeout runs 2 automation gates and 51 static checks.
+  The CI preset runs 144 tests after excluding the resource-heavy `conformance.s10_long_branch`;
   `vm.gdb.protocol` has 451 checks.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.

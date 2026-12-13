@@ -1,6 +1,7 @@
 {
-  "schema": 1,
+  "schema": 2,
   "status": "frozen",
+  "report_schema": 2,
   "baseline_source": "#program\n_ = writeln int32, 0\n",
   "profiles": [
     "aarch64-linux-user",
@@ -17,6 +18,23 @@
     "bss_size",
     "undefined_symbols",
     "archive_members"
+  ],
+  "tool_identity": [
+    "clang",
+    "ld.lld",
+    "llvm-ar",
+    "llvm-nm",
+    "qemu-system-aarch64",
+    "qemu-system-arm",
+    "qemu-system-riscv32"
+  ],
+  "identity": [
+    "commit",
+    "worktree_dirty",
+    "diff_sha256",
+    "untracked_files",
+    "protocol_sha256",
+    "tools"
   ],
   "formal_b0": "M0b",
   "observation": [

@@ -1,0 +1,175 @@
+{
+  "case_id": "TC-ASM-0031",
+  "directory": "fast_promise_asm/",
+  "expectation": "asm 不自动获得 `@pure`/`@readonly`/`@nounwind`/`@willreturn` 承诺",
+  "subcases": [
+    {
+      "id": "TC-ASM-0031.01",
+      "source": "main.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "8\n",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:promise.pure"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0031；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-013",
+        "ASM-C-014",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0031.02",
+      "source": "readonly.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "8\n",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:promise.readonly"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0031；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-013",
+        "ASM-C-014",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0031.03",
+      "source": "nounwind.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "8\n",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:promise.nounwind"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0031；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-013",
+        "ASM-C-014",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0031.04",
+      "source": "willreturn.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "8\n",
+      "exit_code": 0,
+      "trap": null,
+      "diagnostic": null,
+      "assertions": [
+        "cover:promise.willreturn"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0031；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-013",
+        "ASM-C-014",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "backend.asm_execution",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    }
+  ]
+}

@@ -129,6 +129,14 @@ jobs:
       - name: Run full release test suite
         run: python3 tests/run.py --preset release --build-dir build --no-build
 
+      - name: Upload inline asm M0a evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: inline-asm-m0a-release
+          path: build/inline-asm-m0a.json
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Run adversarial and diff gate
         env:
           RELEASE_BASE_COMMIT: ${{ steps.release.outputs.base_commit }}

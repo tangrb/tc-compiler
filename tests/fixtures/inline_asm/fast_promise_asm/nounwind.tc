@@ -1,0 +1,6 @@
+#program
+import nounwind_probe
+unsafe then
+    var y: int32 = call nounwind_probe.probe, 7
+    _ = writeln int32, y
+end

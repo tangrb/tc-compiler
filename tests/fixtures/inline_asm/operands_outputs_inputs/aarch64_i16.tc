@@ -1,0 +1,8 @@
+#program
+var x: int16 = copy int16, 7
+unsafe then
+    var y: int16 = asm.aarch64 in(x: reg) then
+        add %0, %1, #1
+    end
+    _ = writeln int16, y
+end

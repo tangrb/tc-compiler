@@ -16,7 +16,7 @@ RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 快速路径，ARM32 F64 保持软件实现，G13 PASS 并已正式发布。正式发布流程见
 `docs/process/TC发布流程.md`。
 0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，规定 AOT-only
-raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。FD/M0a 已通过，
+raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。FD 可执行门禁与 M0a 已通过，
 可进入 M0b 实施；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
 raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按来源区分。
 
@@ -119,8 +119,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD/M0a PASS，可进入 M0b。
-  已注册 CTest 总数 144（fast 70），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 143 项。对抗套件 16/16 通过，见 `docs/gates/README.md`。
+  已注册 CTest 总数 145（fast 71），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 144 项。对抗套件 16/16 通过，见 `docs/gates/README.md`。
 - 诊断码：已交付 0.0.49 基线为 80 个（65 `TC_CE_*` + 15 `TC_RE_*`）；0.0.50 已冻结标准为
   87 个（72 `TC_CE_*` + 15 `TC_RE_*`），M0b 起按新标准迁移。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
@@ -137,6 +137,10 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 ## 工作规则
 
 1. **先读文档，再动骨架**：语义/诊断以标准为准，架构以设计说明书为准。
+   **实现证据优先硬约束**：文档只定义义务，不构成实现证据。禁止从文档表格、字段名或编号关系
+   直接外推源码、fixture、manifest、测试期望或产品行为；任何 `PASS`/准入结论必须由真实文件、
+   可执行 harness、独立探针或产品测试锚定，并注明证据等级。完整判定、停止条件与审查清单见
+   [.stepcode/constraints/implementation-evidence.md](.stepcode/constraints/implementation-evidence.md)。
 2. **不要恢复旧实现**：不得从 git 历史或旧分支复制旧实现；0.0.46 按设计重写。
 3. **文档改动最小化**：只改相关章节；不要凭旧实现行为反推语义。
 4. **32/64 同时考虑**：`usize`/`isize`、`sizeof`、`bitcast`/`trunc`、布局与诊断的字长差异
