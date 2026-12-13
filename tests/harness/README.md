@@ -509,6 +509,6 @@ same per-case records and summary, sorted by id, with no timestamps.
 ## Source references
 
 - Test plan section 3.4 (seven deciders), section 5 S0, Appendix C.
-- Standard section 12.1/12.2 (first diagnosis), 12.3 (80 codes), 12.5.1
+- Standard section 13.1/13.2 (first diagnosis), 13.3 (87 codes), 13.5.1
   (positions), 1.3/1.7 (observable behaviour and phases).
 - Design section 12 (verification strategy) and section 8 (profile fields).

@@ -317,7 +317,8 @@ def validate(require_frozen: bool = False, *, standard_text: str | None = None,
              design_text: str | None = None, plan_text: str | None = None,
              manifest_value: dict | None = None,
              positions_value: dict | None = None,
-             protocol_value: dict | None = None) -> dict:
+             protocol_value: dict | None = None,
+             cmake_text: str | None = None) -> dict:
     standard = STANDARD.read_text(encoding="utf-8") if standard_text is None else standard_text
     baseline = BASELINE.read_text(encoding="utf-8")
     design = DESIGN.read_text(encoding="utf-8") if design_text is None else design_text
@@ -358,7 +359,8 @@ def validate(require_frozen: bool = False, *, standard_text: str | None = None,
     for suite in SUITES:
         require(re.search(rf"(?<![A-Za-z0-9_.]){re.escape(suite)}(?![A-Za-z0-9_.])", command_text),
                 f"suite missing from acceptance commands: {suite}")
-    cmake = (ROOT / "tests/CMakeLists.txt").read_text(encoding="utf-8")
+    cmake = ((ROOT / "tests/CMakeLists.txt").read_text(encoding="utf-8")
+             if cmake_text is None else cmake_text)
     registered = re.findall(r"add_test\(NAME\s+([^\s)]+)", cmake)
     for suite in SUITES:
         require(registered.count(suite) == 1, f"M0b skeleton registration missing or duplicated: {suite}")
@@ -476,6 +478,15 @@ def selftest() -> dict:
     bad_fixture_kind = copy.deepcopy(manifest)
     case(bad_fixture_kind, "TC-ASM-0024")["subcases"][0]["fixture_kind"] = "asm-source"
     add("fixture-kind", manifest_value=bad_fixture_kind)
+    cmake = (ROOT / "tests/CMakeLists.txt").read_text(encoding="utf-8")
+    add("duplicate-skeleton", cmake_text=cmake.replace(
+        "add_test(NAME frontend.inline_asm",
+        "add_test(NAME frontend.inline_asm\n    add_test(NAME frontend.inline_asm", 1))
+    add("missing-skeleton", cmake_text=cmake.replace(
+        "add_test(NAME frontend.inline_asm", "add_test(NAME frontend.inline_asm_broken", 1))
+    add("missing-will-fail", cmake_text=cmake.replace(
+        "set_tests_properties(frontend.inline_asm PROPERTIES WILL_FAIL TRUE TIMEOUT 120)",
+        "set_tests_properties(frontend.inline_asm PROPERTIES WILL_FAIL FALSE TIMEOUT 120)", 1))
     for mutation in mutations:
         label = mutation.pop("label")
         try:

@@ -21,6 +21,20 @@ MODES = (
     "frontend", "ir", "shape", "execution", "runtime",
     "conformance", "determinism", "adversarial",
 )
+OLD_FAILURE_MESSAGES = {
+    "frontend": "frontend skeleton still rejects valid raw asm",
+    "ir": "IR skeleton static check failed",
+    "shape": "asm shape skeleton failed",
+    "execution": "ELF skeleton failed",
+    "runtime": "runtime intrinsic lowering is not visible",
+    "conformance": "ELF skeleton failed",
+    "determinism": "asm shape skeleton failed",
+    "adversarial": "unsafe raw asm did not produce the frozen diagnostic",
+}
+
+
+def is_expected_old_failure(mode: str, stderr: str) -> bool:
+    return mode in OLD_FAILURE_MESSAGES and OLD_FAILURE_MESSAGES[mode] in stderr
 
 
 def require(condition: bool, message: str) -> None:
@@ -42,6 +56,9 @@ def select(manifest: dict, subcase_id: str) -> tuple[Path, dict]:
             continue
         case_dir = ROOT / "tests/fixtures/inline_asm" / case["directory"]
         sidecar = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
+        require(sidecar.get("case_id") == case["id"] and
+                sidecar.get("directory") == case["directory"],
+                f"sidecar identity mismatch for {subcase_id}")
         for sub in sidecar["subcases"]:
             if sub["id"] == subcase_id:
                 return case_dir, sub

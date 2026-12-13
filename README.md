@@ -226,13 +226,13 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- CTest 注册总数 154，其中 fast 74；收尾包含 2 项自动门禁与 51 项静态检查。
-- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 153 项。
-- 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），覆盖矩阵 636/636。
+- CTest 注册总数 155，其中 fast 75；收尾包含 2 项自动门禁与 51 项静态检查。
+- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 154 项。
+- 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
-- **G14 FD/M0a/M0b PASS**；0.0.50 M0b 完整 CTest 154/154、对抗 17/17 与 closeout 51/51 通过；产品行为待 M1–M4。
+- **G14 FD/M0a/M0b PASS**；0.0.50 M0b 完整 CTest 155/155、对抗 18/18 与 closeout 51/51 通过；产品行为待 M1–M4。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。

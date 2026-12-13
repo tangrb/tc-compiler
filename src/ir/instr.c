@@ -1,4 +1,4 @@
-/* TC 0.0.46 contract: instruction shape helpers. */
+/* TC 0.0.50 contract: instruction shape helpers. */
 #include "ir/instr.h"
 
 #include "base/assert.h"

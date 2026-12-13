@@ -118,8 +118,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD/M0a/M0b PASS，待 M1–M4。
-  已注册 CTest 总数 154（fast 74），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 153 项。对抗套件 17/17 通过，见 `docs/gates/README.md`。
+  已注册 CTest 总数 155（fast 75），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 154 项。对抗套件 18/18 通过，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断的实际发射由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

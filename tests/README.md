@@ -46,8 +46,8 @@ PASS 证据。
 0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，FD/M0a/M0b PASS。
 `fixtures/inline_asm/` 使用 schema 2，从 50 个 case、128 个真实源码/descriptor 与 sidecar 生成 manifest，覆盖 100 项结构要求并登记诊断位置样本，
 逐 fixture 校验契约、selector/profile、VM/intrinsic 执行模式、正向 allowlist、导入闭包、stdout/终止性与诊断位置。
-当前准入入口为 `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`toolchain.inline_asm_b0` 与
-`adversarial.inline_asm_gate`。`toolchain.implementation_evidence` 校验实现证据优先约束及其接线。
+当前准入入口为 `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`toolchain.inline_asm_b0`、
+`adversarial.inline_asm_gate` 与 `adversarial.inline_asm_m0b`。`toolchain.implementation_evidence` 校验实现证据优先约束及其接线。
 M0b 已注册 `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、
 `backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、
 `determinism.s12` 与 `adversarial.inline_asm` 的 WILL_FAIL 产品骨架；旧实现按预期失败，M1–M4 实现后移除 WILL_FAIL。
@@ -87,9 +87,9 @@ QEMU 子进程超时；对应负向变异由 `adversarial.mutation` 执行。
 | Contract/unit | `unit/` | L0/L1/L2 | 契约检查；`tc_frontend_test`（LEX/SYN、parse IR、位置/限制）；`tc_sem_test`（类型身份、布局、W 尺寸、冻结、模块顺序/实例）；`tc_ct_test`（CT 向量/缓存/局部 const）；`tc_ir_test`（最终 IR 形态/CFG/打印、W32/W64 长基本块与指令/block 多次扩容、分配字节数线性增长回归）；`tc_runtime_test`（类型专用 float32/整数 helper、混合读取、16 KiB Token/restart、allocator 状态码）；`tc_rt_alloc_test`（真实分配器 16 字节对齐、free-list 拆分、复用、realloc 与容量边界）；`tc_vm_test`（语义核、格式化、输入、内存/指针、trap/位置、调用/`D`、设备策略、W 矩阵）；T3 `gdb_journal.unit`/`gdb_rsp.unit`（原子 journal、可恢复 stdin、RSP 编解码）；`tc_oom_test`（SEM、VM 与三后端逐分配点 OOM 故障注入、多 block/指令扩容及分配清理校验） |
 | Conformance | `conformance/` | L3/L4/L5/L6 | 静态 LEX/SYN/IMPORT/SEM/CFG-DI/调用/安全/注解/CT 用例、接受工具用例、属性用例；VM 运行时用例（`runtime/`）；S7/S8 VM↔AOT 差分（`diff/`）、AAPCS64 ABI（`abi/`）、checked build（`checked/`）、§13.4 八项一致性（`consistency/`）、工具链/ELF/静态一致（`tools/`）；S9 freestanding/裸机与 ARM32 平台（`platform/`）、AAPCS32 互操作（`abi/s9_*`）、双档案静态一致（`tools/s9_*`）；S10 RISC-V 32 平台/ABI/静态一致、checked/规模/长跳转、长期回归语料（`platform/s10_*`、`abi/s10_*`、`tools/s10_*`、`checked/s10_*`、`longterm/`）；见 [conformance/README.md](conformance/README.md) |
 | Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、root-module `--syntax-only`/`--static-only` adapter；`harness.selftest_stress` 并行重复自测，`adversarial.harness_timeout` 覆盖 deadline/清理/进程身份失败关闭 |
-| Traceability | `traceability/` | — | 80 码表、结构性覆盖矩阵、生成器检查、矩阵 case id 存在性交叉检查 |
+| Traceability | `traceability/` | — | 87 码表、结构性覆盖矩阵、生成器检查、矩阵 case id 存在性交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导的期望值及规范来源；`validate.py` 校验诊断与运行时 golden，`run.py` 执行 w32/w64 运行时 golden |
-| Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料；`fixtures/backend_efficiency/` 登记 0.0.49 的 26 case/35 子用例、侧车、结构断言与四 profile calibration；`fixtures/inline_asm/` 为 0.0.50 规划的 50 个固定 fixture，G14 实施前不属于当前套件 |
+| Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料；`fixtures/backend_efficiency/` 登记 0.0.49 的 26 case/35 子用例、侧车、结构断言与四 profile calibration；`fixtures/inline_asm/` 为 0.0.50 的 50 个固定 fixture，已由 FD/M0a/M0b 门禁与对抗骨架消费 |
 | Tools | `tools/` | L6 | CLI/观测/诊断/调试/发布审计入口；`toolchain.presets` 与 `toolchain.reduce`；`toolchain.performance_baseline`；0.0.48 规模/布局/arena/S11 入口；0.0.49 `toolchain.backend_efficiency_*` 与 `backend.*` 报告、帧分析、执行、ABI、浮点和性能入口 |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；S11 四 profile asm/ELF/flat 重复、跨根逐字节一致与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、规范/设计/计划/门禁记录不依赖外部 Release/CI/Issue 作为语义或验证权威、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
@@ -290,11 +290,11 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 设置 `TC_TEST_METRICS=1` 后，size baseline 与 runtime layout 会输出观测性的
 `TEST-METRICS`（耗时与子进程数）；时间和 RSS 仍不作为门禁阈值。
 
-CTest 注册总数 154（fast 74），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 153 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 与 G14 FD/M0a/M0b 全部通过。
+CTest 注册总数 155（fast 75），CI 预设排除资源密集的
+`conformance.s10_long_branch` 后执行 154 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 与 G14 FD/M0a/M0b 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
-27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M0b 完整 CTest 154/154、
-对抗 17/17 与 closeout 51/51 通过。
+27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M0b 完整 CTest 155/155、
+对抗 18/18 与 closeout 51/51 通过。
 0.0.46 harness 880/880
 （608 编译、131 工具、133 运行、8 属性）；单元检查 frontend 688、sem 102、ct 370、
 ir 7308、vm 514、aot 82、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、

@@ -1,9 +1,9 @@
 # Adversarial tests
 
 This directory contains independent, fail-closed checks that complement the
-conformance and differential suites. Expectations come from the 0.0.46 standard,
-the published ABI rules or repository workflow contracts; they are never copied
-from compiler output.
+conformance and differential suites. Expectations come from the 0.0.46/0.0.50
+standards, the published ABI rules or repository workflow contracts; they are
+never copied from compiler output.
 
 ## Quick start
 
@@ -16,7 +16,7 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/adversarial/semantics_oracle.py .tmp/build/src/driver/tc-vm
 ```
 
-Eleven entries are `fast`; `adversarial.backend_efficiency_m2`,
+Thirteen entries are `fast`; `adversarial.backend_efficiency_m2`,
 `adversarial.backend_efficiency_m4`, `adversarial.mutation` and
 `adversarial.runtime_layout` are `slow`. The mutation and layout entries build
 private repository copies under `.tmp/`.
@@ -52,6 +52,7 @@ review gates.
 | `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.inline_asm_gate` | `inline_asm_gate_adversary.py` | 0.0.50 fixture contract/selector/profile/execution-mode/allowlist semantics, descriptor, diagnostic-position, stdout/termination and coverage failure closure | `toolchain`, `fast` |
+| `adversarial.inline_asm_m0b` | `inline_asm_m0b_adversary.py` | M0b B0 identity/report/baseline drift, CTest WILL_FAIL registration, sidecar identity and expected old-implementation failure reasons | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m0a` | `backend_efficiency_m0a_adversary.py` | M0a manifest identity/path traversal, Trace/ELF parsing and report-contract failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m0b` | `backend_efficiency_m0b_adversary.py` | M0b fixture assertion vocabulary and B0 report/profile/artifact/count failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m1` | `backend_efficiency_m1_adversary.py` | M1 assembly shape, fixture assertions and B1 repeat/threshold/size failure closure | `toolchain`, `fast` |
@@ -73,6 +74,7 @@ The current suite covers:
 - 143 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 M0 tool fail-closed checks;
 - 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
+- 21 M0b inline-asm gate negatives, 20 B0 identity/report/baseline/M0a negatives, 8 expected old-failure modes, 8 WILL_FAIL registration checks and 1 sidecar-identity negative;
 - 6 M0b fixture-assertion/B0-report fail-closed checks;
 - 8 M1 assembly/fixture/B1-report fail-closed checks;
 - 82 M2 B2-evidence, four-profile depth-`D` trap-priority and nested checked-frame checks;
@@ -110,5 +112,6 @@ stale artifact is a test failure, never a killed mutant.
 
 - [Testing guide](../README.md)
 - [0.0.46 language standard](../../docs/standards/TC语言及编译器标准-0.0.46.md)
+- [0.0.50 language standard](../../docs/standards/TC语言及编译器标准-0.0.50.md)
 - [ABI rule matrix](../conformance/abi/README.md)
 - [Release audit](../tools/s10_release_audit.py)

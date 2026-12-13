@@ -249,12 +249,12 @@ publication.
 
 ### Verification status
 
-- 154 registered CTests, including 74 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 153 tests after excluding the resource-heavy `conformance.s10_long_branch`.
-- The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property) and coverage 636/636.
+- 155 registered CTests, including 75 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 154 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
-- **G14 FD/M0a/M0b PASS:** 0.0.50 M0b full CTest 154/154, adversarial 17/17 and closeout 51/51 pass; product behavior remains M1–M4 work.
+- **G14 FD/M0a/M0b PASS:** 0.0.50 M0b full CTest 155/155, adversarial 18/18 and closeout 51/51 pass; product behavior remains M1–M4 work.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.

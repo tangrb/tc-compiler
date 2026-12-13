@@ -33,9 +33,9 @@ semantic authorities.
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
   symbols and raw same-name GLOBAL UND entities.
-- The current suite registers 154 CTests (74 fast); closeout runs 2 automation gates and 51 static checks.
-  The CI preset runs 153 tests after excluding the resource-heavy `conformance.s10_long_branch`;
-  `vm.gdb.protocol` has 451 checks. The 0.0.50 M0b full CTest 154/154, adversarial 17/17 and closeout 51/51 pass.
+- The current suite registers 155 CTests (75 fast); closeout runs 2 automation gates and 51 static checks.
+  The CI preset runs 154 tests after excluding the resource-heavy `conformance.s10_long_branch`;
+  `vm.gdb.protocol` has 451 checks. The 0.0.50 M0b full CTest 155/155, adversarial 18/18 and closeout 51/51 pass.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process snapshots,
@@ -57,7 +57,7 @@ semantic authorities.
 | 0.0.47 | `cli.contract`, `project.*`, `linemap.unit`, `p4a.debug`, `t1.observe`, `t2.debug`, `t2.gdb`, `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.*`, `toolchain.debug_elf`, `toolchain.g11_evidence`, `t4.diag`, `toolchain.diag_json`, `toolchain.presets`, `toolchain.reduce`, `release.t6_repro` |
 | 0.0.48 | `toolchain.runtime_size_fixtures`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `toolchain.arena_prototype`, `runtime.unit`, `runtime.allocator`, `conformance.s11_artifact`, `conformance.s11_runtime_alloc`, `determinism.s11` |
 | 0.0.49 | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
-| 0.0.50 admission/M0b | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `adversarial.inline_asm_gate`, M0b WILL_FAIL product skeletons |
+| 0.0.50 admission/M0b | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `adversarial.inline_asm_gate`, `adversarial.inline_asm_m0b`, M0b WILL_FAIL product skeletons |
 | 0.0.50 M0b skeletons | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 
 The 0.0.50 product entry points are registered as WILL_FAIL skeletons in M0b and must not be treated as product PASS evidence before M1–M4 implementation.

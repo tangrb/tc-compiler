@@ -1017,9 +1017,12 @@ static void test_inline_asm_contract_skeleton(void) {
     CHECK(tc_asm_target_parse("arm32", &target) && target == TC_ASM_ARM32);
     CHECK(tc_asm_target_parse("riscv32", &target) && target == TC_ASM_RISCV32);
     CHECK(!tc_asm_target_parse("unknown", &target));
+    CHECK(!tc_asm_target_parse(NULL, &target));
+    CHECK(!tc_asm_target_parse("aarch64", NULL));
     CHECK(strcmp(tc_asm_target_name(TC_ASM_AARCH64), "aarch64") == 0);
     CHECK(strcmp(tc_asm_target_name(TC_ASM_ARM32), "arm32") == 0);
     CHECK(strcmp(tc_asm_target_name(TC_ASM_RISCV32), "riscv32") == 0);
+    CHECK(tc_asm_target_name((TcAsmTarget)99) == NULL);
 
     for (i = 0u; i < (size_t)TC_INTRINSIC_ID_COUNT; i++) {
         const TcIntrinsicInfo *info = tc_intrinsic_info((TcIntrinsicId)i);
@@ -1031,9 +1034,12 @@ static void test_inline_asm_contract_skeleton(void) {
         }
     }
     CHECK(tc_intrinsic_info((TcIntrinsicId)TC_INTRINSIC_ID_COUNT) == NULL);
+    CHECK(tc_intrinsic_info((TcIntrinsicId)-1) == NULL);
     CHECK(tc_intrinsic_id_from_name("TC_INTR_RT_IO_READ_INT", &intrinsic_id) &&
           intrinsic_id == TC_INTR_RT_IO_READ_INT);
     CHECK(!tc_intrinsic_id_from_name("TC_INTR_RT_UNKNOWN", &intrinsic_id));
+    CHECK(!tc_intrinsic_id_from_name(NULL, &intrinsic_id));
+    CHECK(!tc_intrinsic_id_from_name("TC_INTR_RT_IO_READ_INT", NULL));
 
     u8 = tc_type_scalar(types, TC_TY_U8);
     ptr_u8 = tc_type_ptr(types, u8);
@@ -1053,7 +1059,12 @@ static void test_inline_asm_contract_skeleton(void) {
     CHECK(!signature.available);
     CHECK(tc_intrinsic_resolve(types, (TcIntrinsicId)TC_INTRINSIC_ID_COUNT, &signature) ==
           TC_IMPL_INTERNAL);
+    CHECK(tc_intrinsic_resolve(NULL, TC_INTR_RT_IO_READ_INT, &signature) == TC_IMPL_INTERNAL);
+    CHECK(tc_intrinsic_resolve(types, TC_INTR_RT_IO_READ_INT, NULL) == TC_IMPL_INTERNAL);
 
+    CHECK(!tc_instr_has_result(NULL));
+    CHECK(!tc_instr_is_terminator(NULL));
+    CHECK(!tc_instr_lhs_is_valid(NULL));
     memset(&aux, 0, sizeof(aux));
     memset(&instr, 0, sizeof(instr));
     aux.kind = TC_INSTR_AUX_INTRINSIC;
@@ -1075,6 +1086,24 @@ static void test_inline_asm_contract_skeleton(void) {
     instr.aux = NULL;
     CHECK(!tc_instr_has_result(&instr));
     CHECK(!tc_instr_is_terminator(&instr));
+    instr.op = TC_INTRINSIC;
+    instr.aux = &aux;
+    aux.kind = TC_INSTR_AUX_ASM;
+    CHECK(!tc_instr_has_result(&instr));
+    CHECK(!tc_instr_is_terminator(&instr));
+    aux.kind = TC_INSTR_AUX_INTRINSIC;
+    aux.u.intrinsic.id = TC_INTR_RT_IO_READ_INT;
+    instr.dst.kind = TC_OP_VREG;
+    CHECK(tc_instr_lhs_is_valid(&instr));
+    instr.dst.kind = TC_OP_FIELD;
+    CHECK(tc_instr_lhs_is_valid(&instr));
+    instr.dst.kind = TC_OP_DISCARD;
+    CHECK(tc_instr_lhs_is_valid(&instr));
+    aux.u.intrinsic.id = TC_INTR_RT_IO_WRITE_INT;
+    instr.dst.kind = TC_OP_VREG;
+    CHECK(!tc_instr_lhs_is_valid(&instr));
+    instr.dst.kind = TC_OP_DISCARD;
+    CHECK(tc_instr_lhs_is_valid(&instr));
 
     memset(&parse_asm, 0, sizeof(parse_asm));
     parse_asm.selector = "aarch64";
@@ -1096,6 +1125,9 @@ static void test_inline_asm_contract_skeleton(void) {
         map.count = 1u;
         CHECK(tc_linemap_find_asm_line(&map, &instr, 3u) == &entry);
         CHECK(tc_linemap_find_asm_line(&map, &instr, 2u) == NULL);
+        CHECK(tc_linemap_find_asm_line(&map, &instr, 0u) == NULL);
+        CHECK(tc_linemap_find_asm_line(NULL, &instr, 3u) == NULL);
+        CHECK(tc_linemap_find_asm_line(&map, NULL, 3u) == NULL);
     }
     tc_type_table_destroy(types);
 }

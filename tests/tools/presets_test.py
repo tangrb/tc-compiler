@@ -49,6 +49,7 @@ FIXED_LABELS = {
     "harness.selftest_stress": {"conformance", "slow"},
     "toolchain.inline_asm_fd": {"toolchain", "fast"},
     "adversarial.inline_asm_gate": {"toolchain", "fast"},
+    "adversarial.inline_asm_m0b": {"toolchain", "fast"},
     "toolchain.inline_asm_m0a": {"toolchain", "aot", "slow"},
     "toolchain.inline_asm_b0": {"toolchain", "aot", "slow"},
     "frontend.inline_asm": {"unit", "fast"},
@@ -61,8 +62,8 @@ FIXED_LABELS = {
     "adversarial.inline_asm": {"toolchain", "aot", "slow"},
     "toolchain.implementation_evidence": {"toolchain", "fast"},
 }
-TOTAL_CTESTS = 154
-FAST_CTESTS = 74
+TOTAL_CTESTS = 155
+FAST_CTESTS = 75
 CHECKS = 0
 FAILS = 0
 
