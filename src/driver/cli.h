@@ -76,6 +76,9 @@ typedef struct {
     int syntax_only; /* partial LEX/SYN check; not a valid-program claim */
     int sem_only;    /* partial LEX/SYN/IMPORT/SEM check; CT/IR/codegen not run */
     int static_only; /* static stages through CT + IR finalization; no codegen */
+    /* Private test-descriptor injection; the public CLI never sets this. */
+    const char *const *asm_external_symbols;
+    size_t nasm_external_symbols;
     int help;
     int version;
     char parse_error[512];

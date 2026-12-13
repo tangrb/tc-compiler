@@ -14,6 +14,7 @@
 - 扩大 M0b 对抗审查：新增 `adversarial.inline_asm_m0b`，覆盖 B0 身份/报告/基线/M0a 漂移、WILL_FAIL 唯一注册、sidecar 身份与旧实现预期失败原因；完整 CTest 155/155、对抗 18/18、closeout 51/51 通过。
 - M1 前端完成：实现 raw asm 扫描、上下文关键字、目标/VM/安全/CT 检查、operand/clobber/label/symbol/effect SEM、7 个 asm 诊断、raw-line span 与 DI 检查；`frontend.inline_asm` 覆盖 106 个冻结子用例及 20 个扩展对抗样本，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 5/5 通过。
 - M2 IR/行表完成：实现 `TC_ASM` lowering、aux/operand/object ID、字段子对象、托管标签、`imm` 64 位规范化、IR 冻结/校验、确定性打印与多 raw-line linemap；`ir.asm_intrinsics` 覆盖 51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 4/4 通过。
+- M3 后端完成：三后端实现 operand 分配、clobber 保存/恢复、基址恢复、raw-line 调试、来源映射对象审计、外部符号私有测试注入与失败关闭；`backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 成为真实套件，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 11/11 通过。
 
 ## [0.0.49]
 

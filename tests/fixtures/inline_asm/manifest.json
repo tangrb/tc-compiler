@@ -3713,7 +3713,7 @@
             "O2"
           ],
           "stdin": "",
-          "stdout": "8\n",
+          "stdout": "0\n",
           "exit_code": 0,
           "trap": null,
           "diagnostic": null,
@@ -4428,7 +4428,7 @@
             "O2"
           ],
           "stdin": "",
-          "stdout": "8\n",
+          "stdout": "0\n",
           "exit_code": 0,
           "trap": null,
           "diagnostic": null,

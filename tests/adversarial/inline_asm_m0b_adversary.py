@@ -37,7 +37,8 @@ def check_old_failures(tc_aot: Path, work: Path) -> int:
     require(not skeleton.is_expected_old_failure("unknown", "frontend skeleton still rejects valid raw asm"),
             "unknown mode was classified as an expected old failure")
     for mode in skeleton.MODES:
-        if mode in {"frontend", "ir"}:
+        if mode in {"frontend", "ir", "shape", "execution", "conformance",
+                    "determinism", "adversarial"}:
             continue
         result = run([sys.executable,
                       str(ROOT / "tests/tools/inline_asm_product_skeleton.py"),
@@ -47,7 +48,7 @@ def check_old_failures(tc_aot: Path, work: Path) -> int:
         require(result.returncode != 0, f"{mode}: old implementation unexpectedly passed")
         require(skeleton.is_expected_old_failure(mode, stderr),
                 f"{mode}: false-positive skeleton failure: {stderr.strip()}")
-    return len(skeleton.MODES) - 2
+    return len(skeleton.MODES) - 7
 
 
 def check_registrations(build_dir: Path) -> int:
@@ -60,7 +61,10 @@ def check_registrations(build_dir: Path) -> int:
         matches = [item for item in tests if item["name"] == suite]
         require(len(matches) == 1, f"{suite}: registration count is {len(matches)}")
         properties = {item["name"]: item["value"] for item in matches[0].get("properties", [])}
-        if suite in {"frontend.inline_asm", "ir.asm_intrinsics"}:
+        if suite in {"frontend.inline_asm", "ir.asm_intrinsics",
+                     "backend.inline_asm_shape", "backend.asm_execution",
+                     "conformance.s12_inline_asm", "determinism.s12",
+                     "adversarial.inline_asm"}:
             require(properties.get("WILL_FAIL") is not True,
                     f"{suite} must be a real passing suite")
         else:

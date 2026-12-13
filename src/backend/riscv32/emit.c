@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "backend/common/asm_emit.h"
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
 #include "backend/common/opt_facts.h"
@@ -1107,10 +1108,15 @@ static uint64_t call_ref_copy_size(TcRiscv32Emitter *emitter,
 
 static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
     uint64_t cursor = 0;
+    uint64_t asm_save_size = 0;
     size_t v;
     size_t b;
     size_t i;
     emitter->unit = unit;
+    if (!tc_asm_unit_callee_saved_bytes(unit, &asm_save_size)) {
+        tc_riscv32_internal_error(emitter, "invalid asm clobber state");
+        return 0;
+    }
     emitter->slot_count = unit->nvregs;
     emitter->slots = (TcRiscv32Slot *)tc_allocator_calloc(emitter->alloc,
         unit->nvregs == 0 ? 1u : unit->nvregs, sizeof(TcRiscv32Slot));
@@ -1457,15 +1463,20 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
     emitter->incoming_stack_offset =
         emitter->frame_total - emitter->outgoing_size -
         TC_RISCV32_SAVED_AREA;
-    if (emitter->frame_total > emitter->frame_max) {
-        emitter->frame_max = emitter->frame_total;
-    }
     {
         uint64_t stack_limit = emitter->profile->stack_size;
         uint64_t depth = emitter->profile->depth_D != 0
                              ? emitter->profile->depth_D
                              : 1u;
-        uint64_t worst = emitter->frame_total;
+        uint64_t worst;
+        if (asm_save_size > UINT64_MAX - emitter->frame_total) {
+            tc_riscv32_error(emitter, "frame size overflow");
+            return 0;
+        }
+        worst = emitter->frame_total + asm_save_size;
+        if (worst > emitter->frame_max) {
+            emitter->frame_max = worst;
+        }
         if (stack_limit == 0) {
             stack_limit = emitter->profile->region[TC_REG_FRAME].size;
         }
@@ -1929,31 +1940,36 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
             tc_riscv32_define_range(emitter, 10u, psize);
         }
     }
-    for (b = 0; b < unit->nblocks; b++) {
-        tc_riscv32_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
-        for (i = 0; i < unit->blocks[b].n; i++) {
-            if (emitter->linemap != NULL) {
-                TcImplError impl = tc_debug_emit_location(
-                    emitter->out, emitter->linemap,
-                    &unit->blocks[b].instrs[i]);
-                if (impl != TC_IMPL_OK) {
-                    if (impl == TC_IMPL_IO) {
-                        emitter->output_failed = 1;
-                    } else {
-                        emitter->internal_error = 1;
+    {
+        size_t instr_cursor = 0u;
+        for (b = 0; b < unit->nblocks; b++) {
+            tc_riscv32_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
+            for (i = 0; i < unit->blocks[b].n; i++) {
+                emitter->instr_index = instr_cursor++;
+                if (emitter->linemap != NULL &&
+                    unit->blocks[b].instrs[i].op != TC_ASM) {
+                    TcImplError impl = tc_debug_emit_location(
+                        emitter->out, emitter->linemap,
+                        &unit->blocks[b].instrs[i]);
+                    if (impl != TC_IMPL_OK) {
+                        if (impl == TC_IMPL_IO) {
+                            emitter->output_failed = 1;
+                        } else {
+                            emitter->internal_error = 1;
+                        }
+                        emitter->failed = 1;
+                        free_layout(emitter);
+                        return;
                     }
-                    emitter->failed = 1;
+                }
+                tc_be_opt_collector_instruction(
+                    emitter->opt_collector, &unit->blocks[b].instrs[i]);
+                tc_riscv32_emit_instruction(emitter,
+                                            &unit->blocks[b].instrs[i]);
+                if (emitter->failed) {
                     free_layout(emitter);
                     return;
                 }
-            }
-            tc_be_opt_collector_instruction(emitter->opt_collector,
-                                            &unit->blocks[b].instrs[i]);
-            tc_riscv32_emit_instruction(emitter,
-                                        &unit->blocks[b].instrs[i]);
-            if (emitter->failed) {
-                free_layout(emitter);
-                return;
             }
         }
     }

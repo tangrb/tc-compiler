@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "backend/common/asm_emit.h"
 #include "backend/common/rt_abi.h"
 #include "ir/instr.h"
 #include "runtime/trap.h"
@@ -1444,6 +1445,195 @@ static int type_is_float_arith(const TcType *type) {
     return tc_type_is_float(type);
 }
 
+static void asm_reg_name(char *buffer, size_t capacity, unsigned reg,
+                         const TcType *type) {
+    unsigned bits = tc_a64_type_width(type);
+    snprintf(buffer, capacity, "%c%u", bits <= 32u ? 'w' : 'x', reg);
+}
+
+static void asm_imm_name(char *buffer, size_t capacity,
+                         const TcAsmOperand *operand) {
+    uint64_t value = operand->imm_value;
+    if (tc_type_is_signed_integer(operand->imm_type) &&
+        (value & (UINT64_C(1) << 63u)) != 0u) {
+        snprintf(buffer, capacity, "#-%llu",
+                 (unsigned long long)(UINT64_C(0) - value));
+    } else {
+        snprintf(buffer, capacity, "#%llu", (unsigned long long)value);
+    }
+}
+
+static void asm_load_operand(TcA64Emitter *emitter,
+                             const TcAsmOperand *operand, unsigned reg) {
+    if (operand->src.kind == TC_OP_CONST) {
+        tc_a64_move_immediate(emitter, reg, operand->src.konst.bits);
+        return;
+    }
+    tc_a64_operand_address(emitter, &operand->src, 17u);
+    {
+        int ok = 0;
+        uint64_t size = tc_a64_type_size(emitter->ir, operand->type, &ok);
+        if (!ok) {
+            tc_a64_error(emitter, "asm operand has an incomplete type");
+            return;
+        }
+        tc_a64_load_bits(emitter, 17u, 0u, (unsigned)size, reg);
+    }
+}
+
+static void asm_store_object(TcA64Emitter *emitter, uint32_t object_id,
+                             unsigned reg, const TcType *type) {
+    const TcObject *object;
+    unsigned base;
+    int ok = 0;
+    uint64_t size;
+    if (object_id >= emitter->ir->nobjects) {
+        tc_a64_error(emitter, "asm output object is out of range");
+        return;
+    }
+    object = &emitter->ir->objects[object_id];
+    if (object->region == TC_REG_FRAME) {
+        base = 19u;
+    } else if (object->region == TC_REG_STATIC) {
+        base = 20u;
+    } else {
+        tc_a64_error(emitter, "asm output object has an invalid region");
+        return;
+    }
+    size = tc_a64_type_size(emitter->ir, type, &ok);
+    if (!ok) {
+        tc_a64_error(emitter, "asm output has an incomplete type");
+        return;
+    }
+    tc_a64_store_bits(emitter, base, object->offset, (unsigned)size, reg);
+}
+
+static void emit_asm(TcA64Emitter *emitter, const TcInstr *instr) {
+    const TcInstrAux *aux = instr->aux;
+    size_t count = 0u;
+    uint32_t *regs = NULL;
+    char **replacements = NULL;
+    unsigned *saved = NULL;
+    size_t saved_count = 0u;
+    size_t i;
+    char error[160];
+    if (aux == NULL || aux->kind != TC_INSTR_AUX_ASM ||
+        aux->u.asm_body.target != TC_ASM_AARCH64) {
+        tc_a64_internal_error(emitter, "invalid TC_ASM instruction");
+        return;
+    }
+    count = aux->u.asm_body.operand_count;
+    if (!tc_instr_validate(instr)) {
+        tc_a64_internal_error(emitter, "invalid TC_ASM instruction");
+        return;
+    }
+    if (count != 0u) {
+        regs = (uint32_t *)emitter->alloc->alloc(
+            emitter->alloc->ctx, count * sizeof(uint32_t));
+        replacements = (char **)emitter->alloc->alloc(
+            emitter->alloc->ctx, count * sizeof(char *));
+        if (regs == NULL || replacements == NULL) {
+            tc_a64_oom(emitter, "out of memory");
+            goto done;
+        }
+    }
+    if (!tc_asm_allocate_registers(aux, regs, error, sizeof(error))) {
+        tc_a64_internal_error(emitter, "%s", error);
+        goto done;
+    }
+    for (i = 0u; i < count; i++) {
+        replacements[i] = (char *)emitter->alloc->alloc(
+            emitter->alloc->ctx, 64u);
+        if (replacements[i] == NULL) {
+            tc_a64_oom(emitter, "out of memory");
+            goto done;
+        }
+        if (aux->u.asm_body.operands[i].cls == TC_ASM_OPERAND_REG) {
+            asm_reg_name(replacements[i], 64u, regs[i],
+                         aux->u.asm_body.operands[i].type);
+        } else {
+            asm_imm_name(replacements[i], 64u,
+                         &aux->u.asm_body.operands[i]);
+        }
+    }
+    if (aux->u.asm_body.clobber_count != 0u) {
+        saved = (unsigned *)emitter->alloc->alloc(
+            emitter->alloc->ctx,
+            aux->u.asm_body.clobber_count * sizeof(unsigned));
+        if (saved == NULL) {
+            tc_a64_oom(emitter, "out of memory");
+            goto done;
+        }
+    }
+    for (i = 0u; i < aux->u.asm_body.clobber_count; i++) {
+        unsigned reg = aux->u.asm_body.clobbers[i].reg_id;
+        if (reg >= 21u && reg <= 28u) {
+            tc_a64_write(emitter, "  sub sp, sp, #16\n  str x%u, [sp]\n",
+                         reg);
+            saved[saved_count++] = reg;
+        }
+    }
+    for (i = 0u; i < aux->u.asm_body.clobber_count; i++) {
+        unsigned reg = aux->u.asm_body.clobbers[i].reg_id;
+        if (reg == 19u || reg == 20u) {
+            tc_a64_write(emitter, "  sub sp, sp, #16\n  str x%u, [sp]\n",
+                         reg);
+            saved[saved_count++] = reg;
+        }
+    }
+    for (i = 0u; i < count; i++) {
+        const TcAsmOperand *operand = &aux->u.asm_body.operands[i];
+        if (operand->dir == TC_ASM_OPERAND_OUTPUT) {
+            tc_a64_write(emitter, "  mov %s, #0\n", replacements[i]);
+        } else if (operand->cls == TC_ASM_OPERAND_REG) {
+            asm_load_operand(emitter, operand, regs[i]);
+        }
+    }
+    {
+        TcImplError impl = tc_asm_emit_raw(
+            emitter->out, aux, emitter->unit_index, emitter->instr_index,
+            (const char *const *)replacements, emitter->linemap, instr,
+            error, sizeof(error));
+        if (impl != TC_IMPL_OK) {
+            if (impl == TC_IMPL_IO) {
+                emitter->output_failed = 1;
+            } else {
+                emitter->internal_error = 1;
+            }
+            emitter->failed = 1;
+            goto done;
+        }
+    }
+    while (saved_count != 0u &&
+           (saved[saved_count - 1u] == 19u ||
+            saved[saved_count - 1u] == 20u)) {
+        unsigned reg = saved[--saved_count];
+        tc_a64_write(emitter, "  ldr x%u, [sp]\n  add sp, sp, #16\n", reg);
+    }
+    for (i = 0u; i < count; i++) {
+        const TcAsmOperand *operand = &aux->u.asm_body.operands[i];
+        if (operand->dir == TC_ASM_OPERAND_OUTPUT ||
+            operand->dir == TC_ASM_OPERAND_INOUT) {
+            asm_store_object(emitter, operand->object_id, regs[i],
+                             operand->type);
+        }
+    }
+    while (saved_count != 0u) {
+        unsigned reg = saved[--saved_count];
+        tc_a64_write(emitter, "  ldr x%u, [sp]\n  add sp, sp, #16\n", reg);
+    }
+
+done:
+    if (replacements != NULL) {
+        for (i = 0u; i < count; i++) {
+            emitter->alloc->free(emitter->alloc->ctx, replacements[i]);
+        }
+    }
+    emitter->alloc->free(emitter->alloc->ctx, replacements);
+    emitter->alloc->free(emitter->alloc->ctx, regs);
+    emitter->alloc->free(emitter->alloc->ctx, saved);
+}
+
 void tc_a64_emit_instruction(TcA64Emitter *emitter, const TcInstr *instr) {
     if (emitter->failed) {
         return;
@@ -1577,6 +1767,9 @@ void tc_a64_emit_instruction(TcA64Emitter *emitter, const TcInstr *instr) {
     case TC_WRITE:
     case TC_WRITELN:
         emit_write(emitter, instr);
+        break;
+    case TC_ASM:
+        emit_asm(emitter, instr);
         break;
     default:
         tc_a64_error(emitter, "unsupported opcode %d", (int)instr->op);

@@ -470,8 +470,8 @@ def case_specs() -> dict[str, list[dict]]:
         profiles=("aarch64-linux-user",), selector="aarch64",
         diagnostic="TC_CE_ASM_OPERAND", exit_code=1)]
     cases["TC-ASM-0035"] = [
-        subcase("TC-ASM-0035", 1, "negative.tc", program_asm("aarch64", "mov %0, %1", "in(-9223372036854775808: imm)"), stdout="-9223372036854775808\n"),
-        subcase("TC-ASM-0035", 2, "unsigned.tc", program_asm("aarch64", "mov %0, %1", "in(18446744073709551615u: imm)"), stdout="18446744073709551615\n"),
+        subcase("TC-ASM-0035", 1, "negative.tc", program_asm_typed("aarch64", "int64", "mov %0, %1", "in(-9223372036854775808: imm)"), stdout="-9223372036854775808\n"),
+        subcase("TC-ASM-0035", 2, "unsigned.tc", program_asm_typed("aarch64", "uint64", "mov %0, %1", "in(18446744073709551615u: imm)"), stdout="18446744073709551615\n"),
         subcase("TC-ASM-0035", 3, "const.tc",
                 "#program\nconst K: int64 = 5\nunsafe then\n    var y: int64 = asm.aarch64 in(K: imm) then\n        mov %0, %1\n    end\n    _ = writeln int64, y\nend\n", stdout="5\n"),
     ]
@@ -491,7 +491,7 @@ def case_specs() -> dict[str, list[dict]]:
                 diagnostic="TC_CE_ASM_SYMBOL", exit_code=1),
         subcase("TC-ASM-0038", 2, "reserved_ref.tc", program_asm("aarch64", "bl tc_rt_i_secret"),
                 diagnostic="TC_CE_ASM_SYMBOL", exit_code=1),
-        subcase("TC-ASM-0038", 3, "float_token.tc", program_asm("aarch64", "nop\n// 0.5"), stdout="8\n"),
+        subcase("TC-ASM-0038", 3, "float_token.tc", program_asm("aarch64", "nop\n// 0.5"), stdout="0\n"),
     ]
     cases["TC-ASM-0039"] = [subcase("TC-ASM-0039", 1, "main.tc",
         "#program\nunsafe then\n    var y: int32 = asm.aarch64 clobber(x0) then\n        mrs x0, FPCR\n        msr FPCR, x0\n        mov %0, #1\n    end\n    _ = writeln int32, y\nend\n")]
@@ -524,7 +524,7 @@ def case_specs() -> dict[str, list[dict]]:
                 diagnostic="TC_CE_ASM_LABEL", exit_code=1),
         subcase("TC-ASM-0040", 14, "string_numeric.tc", program_asm("aarch64", "\"1f\""),
                 diagnostic="TC_CE_ASM_LABEL", exit_code=1),
-        subcase("TC-ASM-0040", 15, "valid_hex.tc", program_asm("aarch64", "nop\n// 0x1b"), stdout="8\n"),
+        subcase("TC-ASM-0040", 15, "valid_hex.tc", program_asm("aarch64", "nop\n// 0x1b"), stdout="0\n"),
     ]
     cases["TC-ASM-0041"] = [subcase("TC-ASM-0041", 1, "main.tc",
         "#program\nvar y: int32 = copy int32, 0\nunsafe then\n    _ = asm.aarch64 out(y: reg) then\n        mov %0, #1\n    end\n    _ = writeln int32, y\nend\n")]

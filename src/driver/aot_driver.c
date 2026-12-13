@@ -39,6 +39,7 @@
 #include "base/fd.h"
 #include "backend/aarch64/emit.h"
 #include "backend/arm32/emit.h"
+#include "backend/common/asm_audit.h"
 #include "backend/common/toolchain.h"
 #include "backend/riscv32/emit.h"
 #include "diagnostic/diagnostic.h"
@@ -2389,6 +2390,20 @@ static int run_aot(const TcAnalysis *analysis,
             }
             return report(TC_IMPL_UNAVAILABLE,
                           "clang could not assemble the emitted .s");
+        }
+        {
+            TcImplError audit = tc_asm_audit_object_fd(
+                object.fd, ir, options->asm_external_symbols,
+                options->nasm_external_symbols, error_message,
+                sizeof(error_message));
+            if (audit != TC_IMPL_OK) {
+                (void)tc_aot_temps_cleanup(&assembly, &object, &image,
+                                           &workspace, keep_temporaries);
+                if (discard_output_or_report(output) != 0) {
+                    return TC_EXIT_UNAVAILABLE;
+                }
+                return report(audit, error_message);
+            }
         }
     }
     cleanup_impl = tc_aot_temp_pair_unlink(&assembly, &object, &workspace,

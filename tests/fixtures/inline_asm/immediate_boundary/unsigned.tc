@@ -1,8 +1,8 @@
 #program
-var x: int32 = copy int32, 7
+var x: uint64 = copy uint64, 7
 unsafe then
-    var y: int32 = asm.aarch64 in(18446744073709551615u: imm) then
+    var y: uint64 = asm.aarch64 in(18446744073709551615u: imm) then
         mov %0, %1
     end
-    _ = writeln int32, y
+    _ = writeln uint64, y
 end

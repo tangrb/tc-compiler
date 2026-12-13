@@ -59,5 +59,5 @@ SECTIONS
          "TC stack region is empty")
   ASSERT(__tc_input_image + 0x00100000 <= 0x20200000,
          "TC input image overlaps the platform heap")
-  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
+  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.tc_asm_sources) }
 }

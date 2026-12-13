@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "backend/common/asm_emit.h"
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
 #include "backend/common/opt_facts.h"
@@ -1054,6 +1055,9 @@ static uint64_t arm32_unit_saved_mask(TcArm32Emitter *emitter,
             case TC_MAKE:
                 mask |= (UINT64_C(1) << 8) | (UINT64_C(1) << 11);
                 break;
+            case TC_ASM:
+                mask |= UINT64_C(1) << 11;
+                break;
             case TC_CALL:
             case TC_CALL_INDIRECT:
                 mask |= (UINT64_C(1) << 7) | (UINT64_C(1) << 8);
@@ -1095,10 +1099,15 @@ static uint64_t arm32_unit_saved_mask(TcArm32Emitter *emitter,
 static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
     uint64_t cursor = 0;
     uint64_t frame_objects = 0;
+    uint64_t asm_save_size = 0;
     size_t v;
     size_t b;
     size_t i;
     emitter->unit = unit;
+    if (!tc_asm_unit_callee_saved_bytes(unit, &asm_save_size)) {
+        tc_arm32_internal_error(emitter, "invalid asm clobber state");
+        return 0;
+    }
     emitter->slot_count = unit->nvregs;
     emitter->slots = (TcArm32Slot *)tc_allocator_calloc(emitter->alloc, unit->nvregs == 0 ? 1u
                                                               : unit->nvregs,
@@ -1407,7 +1416,12 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
         if (stack_limit == 0) {
             stack_limit = emitter->profile->region[TC_REG_FRAME].size;
         }
-        worst = cursor + emitter->outgoing_size;
+        if (asm_save_size > UINT64_MAX - cursor ||
+            emitter->outgoing_size > UINT64_MAX - cursor - asm_save_size) {
+            tc_arm32_error(emitter, "frame size overflow");
+            return 0;
+        }
+        worst = cursor + emitter->outgoing_size + asm_save_size;
         if (worst == 0) {
             worst = 8;
         }
@@ -1426,6 +1440,11 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
         arm32_frame_padding(emitter) + emitter->frame_size;
     {
         uint64_t total = arm32_saved_bytes(emitter) + frame_total(emitter);
+        if (asm_save_size > UINT64_MAX - total) {
+            tc_arm32_error(emitter, "frame size overflow");
+            return 0;
+        }
+        total += asm_save_size;
         if (total > emitter->frame_max) {
             emitter->frame_max = total;
         }
@@ -1826,30 +1845,35 @@ static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
             tc_arm32_define_range(emitter, 0u, psize);
         }
     }
-    for (b = 0; b < unit->nblocks; b++) {
-        tc_arm32_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
-        for (i = 0; i < unit->blocks[b].n; i++) {
-            if (emitter->linemap != NULL) {
-                TcImplError impl = tc_debug_emit_location(
-                    emitter->out, emitter->linemap,
-                    &unit->blocks[b].instrs[i]);
-                if (impl != TC_IMPL_OK) {
-                    if (impl == TC_IMPL_IO) {
-                        emitter->output_failed = 1;
-                    } else {
-                        emitter->internal_error = 1;
+    {
+        size_t instr_cursor = 0u;
+        for (b = 0; b < unit->nblocks; b++) {
+            tc_arm32_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
+            for (i = 0; i < unit->blocks[b].n; i++) {
+                emitter->instr_index = instr_cursor++;
+                if (emitter->linemap != NULL &&
+                    unit->blocks[b].instrs[i].op != TC_ASM) {
+                    TcImplError impl = tc_debug_emit_location(
+                        emitter->out, emitter->linemap,
+                        &unit->blocks[b].instrs[i]);
+                    if (impl != TC_IMPL_OK) {
+                        if (impl == TC_IMPL_IO) {
+                            emitter->output_failed = 1;
+                        } else {
+                            emitter->internal_error = 1;
+                        }
+                        emitter->failed = 1;
+                        free_layout(emitter);
+                        return;
                     }
-                    emitter->failed = 1;
+                }
+                tc_be_opt_collector_instruction(
+                    emitter->opt_collector, &unit->blocks[b].instrs[i]);
+                tc_arm32_emit_instruction(emitter, &unit->blocks[b].instrs[i]);
+                if (emitter->failed) {
                     free_layout(emitter);
                     return;
                 }
-            }
-            tc_be_opt_collector_instruction(emitter->opt_collector,
-                                            &unit->blocks[b].instrs[i]);
-            tc_arm32_emit_instruction(emitter, &unit->blocks[b].instrs[i]);
-            if (emitter->failed) {
-                free_layout(emitter);
-                return;
             }
         }
     }

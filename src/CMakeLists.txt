@@ -32,6 +32,8 @@ add_library(tc_core STATIC
     backend/riscv32/emit_ops.c
     backend/common/toolchain.c
     backend/common/debug_emit.c
+    backend/common/asm_emit.c
+    backend/common/asm_audit.c
     backend/common/emit_stats.c
     backend/common/target_caps.c
     backend/common/opt_facts.c

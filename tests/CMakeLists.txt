@@ -96,6 +96,11 @@ target_link_libraries(tc_aot_test PRIVATE tc_core)
 target_include_directories(tc_aot_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_aot_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
+add_executable(tc_asm_allowlist_test unit/asm_allowlist_driver.c)
+target_link_libraries(tc_asm_allowlist_test PRIVATE tc_core)
+target_include_directories(tc_asm_allowlist_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(tc_asm_allowlist_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
+
 add_executable(tc_backend_efficiency_test unit/backend_efficiency_test.c)
 target_link_libraries(tc_backend_efficiency_test PRIVATE tc_core)
 target_include_directories(tc_backend_efficiency_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -517,16 +522,18 @@ if(TC_ENABLE_AOT_TESTS)
     set_tests_properties(ir.asm_intrinsics PROPERTIES TIMEOUT 120)
     add_test(NAME backend.inline_asm_shape
              COMMAND ${Python3_EXECUTABLE}
-                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_backend.py
                      --mode shape --tc-aot $<TARGET_FILE:tc-aot>
-                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/shape)
-    set_tests_properties(backend.inline_asm_shape PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+                     --tc-aot-allowlist $<TARGET_FILE:tc_asm_allowlist_test>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-backend/shape)
+    set_tests_properties(backend.inline_asm_shape PROPERTIES TIMEOUT 300)
     add_test(NAME backend.asm_execution
              COMMAND ${Python3_EXECUTABLE}
-                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_backend.py
                      --mode execution --tc-aot $<TARGET_FILE:tc-aot>
-                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/execution)
-    set_tests_properties(backend.asm_execution PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+                     --tc-aot-allowlist $<TARGET_FILE:tc_asm_allowlist_test>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-backend/execution)
+    set_tests_properties(backend.asm_execution PROPERTIES TIMEOUT 600)
     add_test(NAME runtime.intrinsics
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
@@ -535,22 +542,25 @@ if(TC_ENABLE_AOT_TESTS)
     set_tests_properties(runtime.intrinsics PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
     add_test(NAME conformance.s12_inline_asm
              COMMAND ${Python3_EXECUTABLE}
-                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_backend.py
                      --mode conformance --tc-aot $<TARGET_FILE:tc-aot>
-                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/conformance)
-    set_tests_properties(conformance.s12_inline_asm PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+                     --tc-aot-allowlist $<TARGET_FILE:tc_asm_allowlist_test>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-backend/conformance)
+    set_tests_properties(conformance.s12_inline_asm PROPERTIES TIMEOUT 600)
     add_test(NAME determinism.s12
              COMMAND ${Python3_EXECUTABLE}
-                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_backend.py
                      --mode determinism --tc-aot $<TARGET_FILE:tc-aot>
-                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/determinism)
-    set_tests_properties(determinism.s12 PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+                     --tc-aot-allowlist $<TARGET_FILE:tc_asm_allowlist_test>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-backend/determinism)
+    set_tests_properties(determinism.s12 PROPERTIES TIMEOUT 300)
     add_test(NAME adversarial.inline_asm
              COMMAND ${Python3_EXECUTABLE}
-                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_backend.py
                      --mode adversarial --tc-aot $<TARGET_FILE:tc-aot>
-                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/adversarial)
-    set_tests_properties(adversarial.inline_asm PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+                     --tc-aot-allowlist $<TARGET_FILE:tc_asm_allowlist_test>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-backend/adversarial)
+    set_tests_properties(adversarial.inline_asm PROPERTIES TIMEOUT 300)
     add_test(NAME toolchain.debug_elf
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/debug_elf_test.py

@@ -43,5 +43,5 @@ SECTIONS
          "TC input image overlaps the stack region")
   ASSERT(__tc_stack_bottom <= __tc_stack_top,
          "TC stack region is empty")
-  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
+  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.tc_asm_sources) }
 }

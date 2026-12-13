@@ -851,6 +851,20 @@ done:
     return result;
 }
 
+int tc_driver_frontend_with_asm_symbols(const char *tool_name,
+                                        const TcCliOptions *options,
+                                        const char *const *asm_symbols,
+                                        size_t nasm_symbols) {
+    TcCliOptions injected;
+    if (options == NULL || (nasm_symbols != 0u && asm_symbols == NULL)) {
+        return TC_EXIT_INTERNAL;
+    }
+    injected = *options;
+    injected.asm_external_symbols = asm_symbols;
+    injected.nasm_external_symbols = nasm_symbols;
+    return tc_driver_frontend(tool_name, &injected);
+}
+
 int tc_driver_frontend(const char *tool_name, const TcCliOptions *options) {
     TcProjectPaths *paths = NULL;
     TcProjectPathError path_error;

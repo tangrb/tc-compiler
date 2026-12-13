@@ -9,6 +9,8 @@
 TcImplError tc_debug_emit_files(FILE *out, const TcLineMap *linemap);
 TcImplError tc_debug_emit_location(FILE *out, const TcLineMap *linemap,
                                    const TcInstr *instr);
+TcImplError tc_debug_emit_asm_location(FILE *out, const TcLineMap *linemap,
+                                       const TcInstr *instr, uint32_t raw_line);
 TcImplError tc_debug_emit_begin(FILE *out);
 TcImplError tc_debug_emit_end(FILE *out, const TcLineMap *linemap,
                               unsigned pointer_size);

@@ -19,6 +19,8 @@
 
 #include "backend/aarch64/emit.h"
 #include "backend/arm32/emit.h"
+#include "backend/common/asm_audit.h"
+#include "backend/common/asm_emit.h"
 #include "frontend/sem.h"
 #include "runtime/profile.h"
 
@@ -644,6 +646,148 @@ static void test_deterministic(void) {
     free(second);
 }
 
+static void test_inline_asm_backend_rejects_invalid_ir(void) {
+    Fixture fixture;
+    TcPlatformProfile profile;
+    TcAnalysisStatus status;
+    TcAnalysisDiag diag;
+    TcImplError impl = TC_IMPL_OK;
+    TcAnalysis *analysis;
+    TcIR *ir;
+    TcAArch64EmitStatus emit_status;
+    char error[256];
+    char *buffer = NULL;
+    size_t length = 0u;
+    FILE *stream;
+    if (!make_fixture(&fixture,
+                      "#program\nvar x: int32 = copy int32, 7\nunsafe then\n"
+                      "    var y: int32 = asm.aarch64 in(x: reg) then\n"
+                      "        add %0, %1, #1\n    end\n"
+                      "    _ = writeln int32, y\nend\n", "#lib\n") ||
+        !tc_profile_init_aarch64_linux_user(&profile)) {
+        if (fixture.dir[0] != '\0') {
+            free_fixture(&fixture);
+        }
+        CHECK(0);
+        return;
+    }
+    analysis = tc_analyze_with_profile(fixture.root, &profile, profile.addr_width,
+                                       NULL, 0, &status, &diag, &impl);
+    free_fixture(&fixture);
+    CHECK(analysis != NULL && status == TC_ANALYSIS_OK);
+    if (analysis == NULL || status != TC_ANALYSIS_OK) {
+        if (analysis != NULL) {
+            tc_analysis_destroy(analysis);
+        }
+        return;
+    }
+    ir = (TcIR *)tc_analysis_ir(analysis);
+    CHECK(ir != NULL && ir->nunits == 1u && ir->units[0].nblocks == 1u);
+    if (ir == NULL || ir->nunits == 0u || ir->units[0].nblocks == 0u) {
+        tc_analysis_destroy(analysis);
+        return;
+    }
+    {
+        TcInstr *instr = NULL;
+        size_t i;
+        for (i = 0u; i < ir->units[0].blocks[0].n; i++) {
+            if (ir->units[0].blocks[0].instrs[i].op == TC_ASM) {
+                instr = &ir->units[0].blocks[0].instrs[i];
+                break;
+            }
+        }
+        CHECK(instr != NULL && instr->aux != NULL);
+        if (instr == NULL || instr->aux == NULL) {
+            tc_analysis_destroy(analysis);
+            return;
+        }
+        ((TcInstrAux *)instr->aux)->u.asm_body.target = TC_ASM_ARM32;
+        stream = open_memstream(&buffer, &length);
+        CHECK(stream != NULL);
+        if (stream != NULL) {
+            emit_status = tc_aarch64_emit_asm(stream, ir, &profile, profile.target,
+                                              NULL, error, sizeof(error), NULL, NULL);
+            fclose(stream);
+            CHECK(emit_status == TC_AARCH64_EMIT_INTERNAL);
+            free(buffer);
+            buffer = NULL;
+        }
+        instr->aux = NULL;
+        stream = open_memstream(&buffer, &length);
+        CHECK(stream != NULL);
+        if (stream != NULL) {
+            emit_status = tc_aarch64_emit_asm(stream, ir, &profile, profile.target,
+                                              NULL, error, sizeof(error), NULL, NULL);
+            fclose(stream);
+            CHECK(emit_status == TC_AARCH64_EMIT_INTERNAL);
+            free(buffer);
+        }
+    }
+    tc_analysis_destroy(analysis);
+}
+
+static void test_inline_asm_audit_edges(void) {
+    TcInstrAux aux;
+    TcAsmClobber clobbers[10];
+    TcInstr instr;
+    TcBlock block;
+    TcUnit unit;
+    TcIR ir;
+    uint64_t bytes = 0u;
+    FILE *file;
+    unsigned char truncated[16] = {0x7fu, 'E', 'L', 'F', 2u, 1u, 1u};
+    char error[256];
+    const char *bad_symbols[] = {"$d"};
+    const char *duplicate_symbols[] = {"asm_test_root", "asm_test_root"};
+    size_t i;
+    memset(&aux, 0, sizeof(aux));
+    memset(clobbers, 0, sizeof(clobbers));
+    aux.kind = TC_INSTR_AUX_ASM;
+    aux.u.asm_body.target = TC_ASM_AARCH64;
+    aux.u.asm_body.clobbers = clobbers;
+    aux.u.asm_body.clobber_count = 10u;
+    for (i = 0u; i < 10u; i++) {
+        clobbers[i].reg_id = (uint32_t)(19u + i);
+    }
+    CHECK(tc_asm_callee_saved_bytes(&aux, &bytes) && bytes == 160u);
+    memset(&instr, 0, sizeof(instr));
+    memset(&block, 0, sizeof(block));
+    memset(&unit, 0, sizeof(unit));
+    memset(&ir, 0, sizeof(ir));
+    instr.op = TC_ASM;
+    instr.aux = &aux;
+    block.instrs = &instr;
+    block.n = 1u;
+    unit.blocks = &block;
+    unit.nblocks = 1u;
+    CHECK(tc_asm_unit_callee_saved_bytes(&unit, &bytes) && bytes == 160u);
+    aux.u.asm_body.target = TC_ASM_ARM32;
+    aux.u.asm_body.clobber_count = 2u;
+    clobbers[0].reg_id = 4u;
+    clobbers[1].reg_id = 10u;
+    CHECK(tc_asm_callee_saved_bytes(&aux, &bytes) && bytes == 16u);
+    aux.u.asm_body.target = TC_ASM_RISCV32;
+    clobbers[0].reg_id = 18u;
+    clobbers[1].reg_id = 27u;
+    CHECK(tc_asm_callee_saved_bytes(&aux, &bytes) && bytes == 32u);
+    CHECK(!tc_asm_callee_saved_bytes(NULL, &bytes));
+
+    file = tmpfile();
+    CHECK(file != NULL);
+    if (file == NULL) {
+        return;
+    }
+    CHECK(fwrite(truncated, 1u, sizeof(truncated), file) == sizeof(truncated));
+    CHECK(fflush(file) == 0);
+    CHECK(tc_asm_audit_object_fd(fileno(file), &ir, NULL, 0u, error,
+                                sizeof(error)) == TC_IMPL_INTERNAL);
+    CHECK(tc_asm_audit_object_fd(fileno(file), &ir, bad_symbols, 1u, error,
+                                sizeof(error)) == TC_IMPL_INTERNAL);
+    CHECK(tc_asm_audit_object_fd(fileno(file), &ir, duplicate_symbols, 2u,
+                                error, sizeof(error)) == TC_IMPL_INTERNAL);
+    CHECK(fclose(file) == 0);
+}
+
 int main(void) {
     test_lowering_shapes();
     test_frame_alignment();
@@ -656,6 +800,8 @@ int main(void) {
     test_abi_descriptor_match();
     test_arm32_emitter();
     test_deterministic();
+    test_inline_asm_backend_rejects_invalid_ir();
+    test_inline_asm_audit_edges();
     if (failures != 0) {
         printf("aot.unit: %d failure(s), %d checks\n", failures, checks);
         return 1;

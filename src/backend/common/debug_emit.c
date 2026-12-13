@@ -121,6 +121,27 @@ TcImplError tc_debug_emit_end(FILE *out, const TcLineMap *linemap,
     return ferror(out) ? TC_IMPL_IO : TC_IMPL_OK;
 }
 
+TcImplError tc_debug_emit_asm_location(FILE *out, const TcLineMap *linemap,
+                                       const TcInstr *instr, uint32_t raw_line) {
+    const TcLineMapEntry *entry;
+    if (out == NULL || linemap == NULL || instr == NULL || raw_line == 0u) {
+        return TC_IMPL_INTERNAL;
+    }
+    entry = tc_linemap_find_asm_line(linemap, instr, raw_line);
+    if (entry == NULL || entry->span == NULL || entry->span->file == NULL ||
+        entry->file_id == 0u || entry->span->line == 0u ||
+        entry->span->column == 0u) {
+        return TC_IMPL_INTERNAL;
+    }
+    if (fprintf(out, "  .loc %u %u %u\n", entry->file_id, entry->span->line,
+                entry->span->column) < 0 ||
+        fprintf(out, "  # source: %s:%u\n", entry->span->file,
+                entry->span->line) < 0) {
+        return TC_IMPL_IO;
+    }
+    return ferror(out) ? TC_IMPL_IO : TC_IMPL_OK;
+}
+
 TcImplError tc_debug_emit_location(FILE *out, const TcLineMap *linemap,
                                    const TcInstr *instr) {
     const TcLineMapEntry *entry;

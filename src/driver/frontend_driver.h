@@ -22,6 +22,10 @@
  *   71 internal contract violation or documented implementation limit
  * `tool_name` is used in stderr messages and must be "tc-vm" or "tc-aot". */
 int tc_driver_frontend(const char *tool_name, const TcCliOptions *options);
+int tc_driver_frontend_with_asm_symbols(const char *tool_name,
+                                        const TcCliOptions *options,
+                                        const char *const *asm_symbols,
+                                        size_t nasm_symbols);
 int tc_driver_cli_guard(const TcCliOptions *options);
 int tc_driver_report_cli_error(const char *tool_name,
                                const TcCliOptions *options);

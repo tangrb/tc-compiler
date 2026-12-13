@@ -50,8 +50,9 @@ PASS 证据。
 `adversarial.inline_asm_gate` 与 `adversarial.inline_asm_m0b`。`toolchain.implementation_evidence` 校验实现证据优先约束及其接线。
 M1 已将 `frontend.inline_asm` 替换为真实 SEM 矩阵（106 个冻结子用例与 20 个扩展对抗样本）；
 M2 已将 `ir.asm_intrinsics` 替换为真实 IR/linemap 矩阵（51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性）。
-`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、
-`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 仍为 WILL_FAIL 产品骨架，分别由 M3–M4 实现后移除 WILL_FAIL。
+M3 已将 `backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、
+`determinism.s12` 与 `adversarial.inline_asm` 替换为真实后端矩阵（三 profile 执行、clobber/ABI、大偏移写回、对象审计、DWARF 与确定性）。
+仅 `runtime.intrinsics` 仍为 WILL_FAIL 产品骨架，由 M4 实现后移除 WILL_FAIL。
 
 审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，
@@ -292,10 +293,10 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 `TEST-METRICS`（耗时与子进程数）；时间和 RSS 仍不作为门禁阈值。
 
 CTest 注册总数 155（fast 75），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 154 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 与 G14 FD/M0a/M0b/M1/M2 全部通过。
+`conformance.s10_long_branch` 后执行 154 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 与 G14 FD/M0a/M0b/M1/M2/M3 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
-27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M2 完整 CTest 155/155、
-对抗 18/18、ASan/UBSan 聚焦 4/4 与 closeout 51/51 通过。
+27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M3 完整 CTest 155/155、
+对抗 18/18、ASan/UBSan 聚焦 11/11 与 closeout 51/51 通过。
 0.0.46 harness 880/880
 （608 编译、131 工具、133 运行、8 属性）；单元检查 frontend 688、sem 102、ct 370、
 ir 7308、vm 514、aot 82、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、

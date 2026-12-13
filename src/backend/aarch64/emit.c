@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "backend/common/asm_emit.h"
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
 #include "backend/common/opt_facts.h"
@@ -748,10 +749,15 @@ static int unit_returns_indirect(TcA64RetPlan *plan) {
 static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
     uint64_t cursor = 0;
     uint64_t frame_objects = 0;
+    uint64_t asm_save_size = 0;
     size_t v;
     size_t b;
     size_t i;
     emitter->unit = unit;
+    if (!tc_asm_unit_callee_saved_bytes(unit, &asm_save_size)) {
+        tc_a64_internal_error(emitter, "invalid asm clobber state");
+        return 0;
+    }
     emitter->slot_count = unit->nvregs;
     emitter->slots = (TcA64Slot *)tc_allocator_calloc(emitter->alloc, unit->nvregs == 0 ? 1u : unit->nvregs,
                                          sizeof(TcA64Slot));
@@ -1094,7 +1100,13 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
         if (stack_limit == 0) {
             stack_limit = emitter->profile->region[TC_REG_FRAME].size;
         }
-        uint64_t worst = cursor + emitter->max_outgoing;
+        uint64_t worst;
+        if (asm_save_size > UINT64_MAX - cursor ||
+            emitter->max_outgoing > UINT64_MAX - cursor - asm_save_size) {
+            tc_a64_error(emitter, "frame size overflow");
+            return 0;
+        }
+        worst = cursor + emitter->max_outgoing + asm_save_size;
         if (worst == 0) {
             worst = 16;
         }
@@ -1109,7 +1121,7 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
     }
     emitter->frame_size = cursor;
     {
-        uint64_t total = cursor + emitter->max_outgoing;
+        uint64_t total = cursor + emitter->max_outgoing + asm_save_size;
         if (total > emitter->frame_max) {
             emitter->frame_max = total;
         }
@@ -1476,30 +1488,35 @@ static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
             tc_a64_define_range(emitter, 16u, psize);
         }
     }
-    for (b = 0; b < unit->nblocks; b++) {
-        tc_a64_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
-        for (i = 0; i < unit->blocks[b].n; i++) {
-            if (emitter->linemap != NULL) {
-                TcImplError impl = tc_debug_emit_location(
-                    emitter->out, emitter->linemap,
-                    &unit->blocks[b].instrs[i]);
-                if (impl != TC_IMPL_OK) {
-                    if (impl == TC_IMPL_IO) {
-                        emitter->output_failed = 1;
-                    } else {
-                        emitter->internal_error = 1;
+    {
+        size_t instr_cursor = 0u;
+        for (b = 0; b < unit->nblocks; b++) {
+            tc_a64_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
+            for (i = 0; i < unit->blocks[b].n; i++) {
+                emitter->instr_index = instr_cursor++;
+                if (emitter->linemap != NULL &&
+                    unit->blocks[b].instrs[i].op != TC_ASM) {
+                    TcImplError impl = tc_debug_emit_location(
+                        emitter->out, emitter->linemap,
+                        &unit->blocks[b].instrs[i]);
+                    if (impl != TC_IMPL_OK) {
+                        if (impl == TC_IMPL_IO) {
+                            emitter->output_failed = 1;
+                        } else {
+                            emitter->internal_error = 1;
+                        }
+                        emitter->failed = 1;
+                        free_layout(emitter);
+                        return;
                     }
-                    emitter->failed = 1;
+                }
+                tc_be_opt_collector_instruction(
+                    emitter->opt_collector, &unit->blocks[b].instrs[i]);
+                tc_a64_emit_instruction(emitter, &unit->blocks[b].instrs[i]);
+                if (emitter->failed) {
                     free_layout(emitter);
                     return;
                 }
-            }
-            tc_be_opt_collector_instruction(emitter->opt_collector,
-                                            &unit->blocks[b].instrs[i]);
-            tc_a64_emit_instruction(emitter, &unit->blocks[b].instrs[i]);
-            if (emitter->failed) {
-                free_layout(emitter);
-                return;
             }
         }
     }

@@ -14,6 +14,7 @@
 - Expanded M0b adversarial review with `adversarial.inline_asm_m0b`: B0 identity/report/baseline/M0a drift, unique WILL_FAIL registration, sidecar identity and expected old-implementation failure reasons. Full CTest 155/155, adversarial 18/18 and closeout 51/51 pass.
 - M1 frontend is complete: raw-asm scanning, contextual keywords, target/VM/safety/CT checks, operand/clobber/label/symbol/effect SEM, seven asm diagnostics, raw-line spans and DI checks. `frontend.inline_asm` covers 106 frozen subcases plus 20 expanded adversarial samples; full CTest 155/155, adversarial 18/18 and focused ASan/UBSan 5/5 pass.
 - M2 IR/linemap is complete: `TC_ASM` lowering, aux/operand/object IDs, field subobjects, managed labels, canonical 64-bit immediates, IR freeze/validation, deterministic printing and multi raw-line linemap. `ir.asm_intrinsics` covers 51 valid fixtures, field outputs, negative immediates, a 256-label scale case and determinism; full CTest 155/155, adversarial 18/18 and focused ASan/UBSan 4/4 pass.
+- M3 backends are complete: all three backends implement operand allocation, clobber save/restore, base restoration, raw-line debug information, source-mapped object audit, private external-symbol test injection and fail-closed toolchain handling. `backend.inline_asm_shape`, `backend.asm_execution`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` are real suites; full CTest 155/155, adversarial 18/18 and focused ASan/UBSan 11/11 pass.
 
 ## [0.0.49]
 
