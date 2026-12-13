@@ -4,6 +4,9 @@
 #include "base/assert.h"
 #include "ir/intrinsic.h"
 
+#include <stdlib.h>
+#include <string.h>
+
 TC_STATIC_ASSERT((size_t)TC_OPCODE_COUNT == 53, __LINE__);
 
 int tc_opcode_has_result(TcOpcode op) {
@@ -124,4 +127,227 @@ int tc_instr_lhs_is_valid(const TcInstr *instr) {
         return 0;
     }
     return instr->dst.kind == TC_OP_VREG || instr->dst.kind == TC_OP_FIELD;
+}
+
+static int asm_reg_type_valid(const TcType *type) {
+    if (type == NULL) {
+        return 0;
+    }
+    switch (type->tag) {
+    case TC_TY_I8:
+    case TC_TY_I16:
+    case TC_TY_I32:
+    case TC_TY_I64:
+    case TC_TY_U8:
+    case TC_TY_U16:
+    case TC_TY_U32:
+    case TC_TY_U64:
+    case TC_TY_ISIZE:
+    case TC_TY_USIZE:
+    case TC_TY_PTR:
+    case TC_TY_FNPTR:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+static int asm_imm_type_valid(const TcType *type) {
+    return type != NULL && tc_type_is_integer(type);
+}
+
+static uint32_t asm_expected_clobber_reg(TcAsmTarget target, const char *name) {
+    static const char *const riscv_names[] = {
+        "t0", "t1", "t2", "t3", "t4", "t5", "t6",
+        "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7",
+        "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11"
+    };
+    static const uint32_t riscv_regs[] = {
+        5u, 6u, 7u, 28u, 29u, 30u, 31u,
+        10u, 11u, 12u, 13u, 14u, 15u, 16u, 17u,
+        18u, 19u, 20u, 21u, 22u, 23u, 24u, 25u, 26u, 27u
+    };
+    size_t i;
+    if (strcmp(name, "cc") == 0) {
+        return UINT32_MAX;
+    }
+    if (target == TC_ASM_AARCH64 && name[0] == 'x' && name[1] != '\0') {
+        return (uint32_t)strtoul(name + 1, NULL, 10);
+    }
+    if (target == TC_ASM_ARM32 && name[0] == 'r' && name[1] != '\0') {
+        return (uint32_t)strtoul(name + 1, NULL, 10);
+    }
+    if (target == TC_ASM_RISCV32) {
+        for (i = 0u; i < sizeof(riscv_names) / sizeof(riscv_names[0]); i++) {
+            if (strcmp(name, riscv_names[i]) == 0) {
+                return riscv_regs[i];
+            }
+        }
+    }
+    return UINT32_MAX;
+}
+
+int tc_instr_validate(const TcInstr *instr) {
+    size_t i;
+    size_t outputs = 0u;
+    if (instr == NULL || (unsigned)instr->op >= (unsigned)TC_OPCODE_COUNT) {
+        return 0;
+    }
+    if (instr->op != TC_ASM && instr->op != TC_INTRINSIC) {
+        return instr->aux == NULL && tc_instr_lhs_is_valid(instr);
+    }
+    if (instr->aux == NULL) {
+        return 0;
+    }
+    if (instr->op == TC_INTRINSIC) {
+        const TcIntrinsicInfo *info;
+        if (instr->aux->kind != TC_INSTR_AUX_INTRINSIC) {
+            return 0;
+        }
+        info = tc_intrinsic_info(instr->aux->u.intrinsic.id);
+        if (info == NULL || instr->nargs != info->param_count ||
+            (info->param_count != 0u && instr->args == NULL) ||
+            instr->type == NULL || instr->type->tag != info->result_tag) {
+            return 0;
+        }
+        return tc_instr_lhs_is_valid(instr);
+    }
+    if (instr->aux->kind != TC_INSTR_AUX_ASM || instr->type == NULL ||
+        instr->type->tag != TC_TY_VOID || instr->dst.kind != TC_OP_DISCARD ||
+        instr->nargs != 0u) {
+        return 0;
+    }
+    if ((unsigned)instr->aux->u.asm_body.target >= (unsigned)TC_ASM_RISCV32 + 1u) {
+        return 0;
+    }
+    if ((instr->aux->u.asm_body.text_size != 0u &&
+         (instr->aux->u.asm_body.text == NULL ||
+          instr->aux->u.asm_body.line_count == 0u)) ||
+        (instr->aux->u.asm_body.operand_count != 0u &&
+         instr->aux->u.asm_body.operands == NULL) ||
+        (instr->aux->u.asm_body.output_object_count != 0u &&
+         instr->aux->u.asm_body.output_objects == NULL) ||
+        (instr->aux->u.asm_body.clobber_count != 0u &&
+         instr->aux->u.asm_body.clobbers == NULL) ||
+        (instr->aux->u.asm_body.label_count != 0u &&
+         instr->aux->u.asm_body.labels == NULL) ||
+        (instr->aux->u.asm_body.line_count != 0u &&
+         (instr->aux->u.asm_body.text_size == 0u ||
+          instr->aux->u.asm_body.line_spans == NULL))) {
+        return 0;
+    }
+    for (i = 0u; i < instr->aux->u.asm_body.operand_count; i++) {
+        const TcAsmOperand *operand = &instr->aux->u.asm_body.operands[i];
+        if ((operand->cls != TC_ASM_OPERAND_REG &&
+             operand->cls != TC_ASM_OPERAND_IMM) ||
+            (operand->dir != TC_ASM_OPERAND_OUTPUT &&
+             operand->dir != TC_ASM_OPERAND_INOUT &&
+             operand->dir != TC_ASM_OPERAND_INPUT) ||
+            (unsigned)operand->src.kind > (unsigned)TC_OP_DISCARD) {
+            return 0;
+        }
+        if (operand->cls == TC_ASM_OPERAND_REG) {
+            if (!asm_reg_type_valid(operand->type) ||
+                operand->imm_type != NULL || operand->imm_value != 0u) {
+                return 0;
+            }
+        } else if (operand->type != NULL ||
+                   !asm_imm_type_valid(operand->imm_type) ||
+                   operand->src.kind != TC_OP_DISCARD) {
+            return 0;
+        }
+        if (operand->dir == TC_ASM_OPERAND_OUTPUT ||
+            operand->dir == TC_ASM_OPERAND_INOUT) {
+            if (operand->object_id == TC_ASM_NO_OBJECT ||
+                operand->cls != TC_ASM_OPERAND_REG) {
+                return 0;
+            }
+            outputs++;
+            if ((operand->dir == TC_ASM_OPERAND_OUTPUT &&
+                 operand->src.kind != TC_OP_DISCARD) ||
+                (operand->dir == TC_ASM_OPERAND_INOUT &&
+                 operand->src.kind == TC_OP_DISCARD)) {
+                return 0;
+            }
+        } else if (operand->object_id != TC_ASM_NO_OBJECT ||
+                   (operand->cls == TC_ASM_OPERAND_REG &&
+                    operand->src.kind == TC_OP_DISCARD)) {
+            return 0;
+        }
+    }
+    if (outputs != instr->aux->u.asm_body.output_object_count) {
+        return 0;
+    }
+    {
+        size_t output = 0u;
+        for (i = 0u; i < instr->aux->u.asm_body.operand_count; i++) {
+            const TcAsmOperand *operand = &instr->aux->u.asm_body.operands[i];
+            if (operand->dir == TC_ASM_OPERAND_OUTPUT ||
+                operand->dir == TC_ASM_OPERAND_INOUT) {
+                if (output >= instr->aux->u.asm_body.output_object_count ||
+                    instr->aux->u.asm_body.output_objects[output++] !=
+                        operand->object_id) {
+                    return 0;
+                }
+            }
+        }
+    }
+    for (i = 0u; i < instr->aux->u.asm_body.clobber_count; i++) {
+        const TcAsmClobber *clobber = &instr->aux->u.asm_body.clobbers[i];
+        int is_cc;
+        size_t j;
+        if (clobber->name == NULL || clobber->name[0] == '\0') {
+            return 0;
+        }
+        is_cc = strcmp(clobber->name, "cc") == 0;
+        if ((instr->aux->u.asm_body.target == TC_ASM_RISCV32 && is_cc) ||
+            (is_cc && clobber->reg_id != UINT32_MAX) ||
+            (!is_cc && clobber->reg_id == UINT32_MAX)) {
+            return 0;
+        }
+        if (clobber->reg_id !=
+            asm_expected_clobber_reg(instr->aux->u.asm_body.target,
+                                     clobber->name)) {
+            return 0;
+        }
+        for (j = 0u; j < i; j++) {
+            if (strcmp(clobber->name,
+                       instr->aux->u.asm_body.clobbers[j].name) == 0) {
+                return 0;
+            }
+        }
+    }
+    for (i = 0u; i < instr->aux->u.asm_body.label_count; i++) {
+        const TcAsmLabel *label = &instr->aux->u.asm_body.labels[i];
+        if (label->name == NULL || label->name[0] == '\0' ||
+            (label->def_line != UINT32_MAX &&
+             (label->def_line == 0u ||
+              label->def_line > instr->aux->u.asm_body.line_count)) ||
+            (label->first_ref_line != UINT32_MAX &&
+             (label->first_ref_line == 0u ||
+              label->first_ref_line > instr->aux->u.asm_body.line_count))) {
+            return 0;
+        }
+    }
+    {
+        size_t offset = 0u;
+        for (i = 0u; i < instr->aux->u.asm_body.line_count; i++) {
+            const TcAsmLineSpan *line = &instr->aux->u.asm_body.line_spans[i];
+            if (line->span.file == NULL || line->span.line == 0u ||
+                line->span.column == 0u || line->text_offset != offset) {
+                return 0;
+            }
+            while (offset < instr->aux->u.asm_body.text_size &&
+                   instr->aux->u.asm_body.text[offset] != '\n') {
+                offset++;
+            }
+            if (offset < instr->aux->u.asm_body.text_size) {
+                offset++;
+            }
+        }
+        if (offset != instr->aux->u.asm_body.text_size) {
+            return 0;
+        }
+    }
+    return 1;
 }

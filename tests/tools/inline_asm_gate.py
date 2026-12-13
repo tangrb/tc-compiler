@@ -364,9 +364,9 @@ def validate(require_frozen: bool = False, *, standard_text: str | None = None,
     registered = re.findall(r"add_test\(NAME\s+([^\s)]+)", cmake)
     for suite in SUITES:
         require(registered.count(suite) == 1, f"M0b skeleton registration missing or duplicated: {suite}")
-        if suite == "frontend.inline_asm":
+        if suite in {"frontend.inline_asm", "ir.asm_intrinsics"}:
             require(f"set_tests_properties({suite} PROPERTIES WILL_FAIL TRUE" not in cmake,
-                    "implemented frontend suite must not remain WILL_FAIL")
+                    f"implemented suite must not remain WILL_FAIL: {suite}")
         else:
             require(f"set_tests_properties({suite} PROPERTIES WILL_FAIL TRUE" in cmake,
                     f"{suite} must remain WILL_FAIL until implementation")
@@ -489,8 +489,8 @@ def selftest() -> dict:
     add("missing-skeleton", cmake_text=cmake.replace(
         "add_test(NAME frontend.inline_asm", "add_test(NAME frontend.inline_asm_broken", 1))
     add("missing-will-fail", cmake_text=cmake.replace(
-        "set_tests_properties(ir.asm_intrinsics PROPERTIES WILL_FAIL TRUE TIMEOUT 120)",
-        "set_tests_properties(ir.asm_intrinsics PROPERTIES WILL_FAIL FALSE TIMEOUT 120)", 1))
+        "set_tests_properties(backend.inline_asm_shape PROPERTIES WILL_FAIL TRUE TIMEOUT 120)",
+        "set_tests_properties(backend.inline_asm_shape PROPERTIES WILL_FAIL FALSE TIMEOUT 120)", 1))
     for mutation in mutations:
         label = mutation.pop("label")
         try:

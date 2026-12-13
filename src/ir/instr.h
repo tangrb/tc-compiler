@@ -112,5 +112,6 @@ int tc_opcode_is_terminator(TcOpcode op);
 int tc_instr_has_result(const TcInstr *instr);
 int tc_instr_is_terminator(const TcInstr *instr);
 int tc_instr_lhs_is_valid(const TcInstr *instr);
+int tc_instr_validate(const TcInstr *instr);
 
 #endif /* TC_IR_INSTR_H */

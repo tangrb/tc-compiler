@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.50` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径；0.0.50 M0b 骨架与 M1 前端 |
 | 门禁 | G0–G13 全部通过；G14 FD/M0a/M0b/M1 PASS |
-| 当前阶段 | 0.0.50 M1 前端已完成，待 M2–M4 产品实现与 G14 |
+| 当前阶段 | 0.0.50 M2 IR/行表已完成，待 M3–M4 产品实现与 G14 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -23,7 +23,7 @@ S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用
 0.0.50 的[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
 [开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，规定 AOT-only raw asm、52 个源码 opcode、
-53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD、M0a、M0b 与 M1 已通过，G14 待 M2–M4 产品实施。当前工程约定还包括性能
+53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD、M0a、M0b、M1 与 M2 已通过，G14 待 M3–M4 产品实施。当前工程约定还包括性能
 基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
 产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
 
@@ -232,7 +232,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
-- **G14 FD/M0a/M0b/M1 PASS**；0.0.50 M1 完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 5/5 与 closeout 51/51 通过；产品行为待 M2–M4。
+- **G14 FD/M0a/M0b/M1/M2 PASS**；0.0.50 M2 完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 4/4 与 closeout 51/51 通过；产品行为待 M3–M4。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。

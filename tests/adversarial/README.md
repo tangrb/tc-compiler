@@ -76,6 +76,7 @@ The current suite covers:
 - 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
 - 21 M0b inline-asm gate negatives, 20 B0 identity/report/baseline/M0a negatives, 7 remaining expected old-failure modes, 8 WILL_FAIL registration checks and 1 sidecar-identity negative;
 - 106 frozen M1 frontend subcases plus 20 expanded frontend adversarial samples, including diagnostic positions, contextual-keyword compatibility, reserved managed labels, placeholder overflow, clobber canonicalization and DI;
+- 51 valid M2 IR fixtures plus field-subobject, signed-immediate, 256-label scale, invalid-aux and determinism checks;
 - 6 M0b fixture-assertion/B0-report fail-closed checks;
 - 8 M1 assembly/fixture/B1-report fail-closed checks;
 - 82 M2 B2-evidence, four-profile depth-`D` trap-priority and nested checked-frame checks;

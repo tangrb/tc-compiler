@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ir/intrinsic.h"
+
 static const char *const tc_opcode_names[TC_OPCODE_COUNT] = {
     "add", "sub", "mul", "div", "mod", "neg", "abs", "shl", "shr",
     "and", "or", "xor", "not", "eq", "ne", "lt", "le", "gt", "ge",
@@ -171,8 +173,122 @@ static void print_init(FILE *out, const TcInitImage *init) {
     }
 }
 
+static void print_asm_text(FILE *out, const char *text, size_t size) {
+    size_t i;
+    fputc('"', out);
+    for (i = 0u; i < size; i++) {
+        unsigned char c = (unsigned char)text[i];
+        if (c == '\n') {
+            fputs("\\n", out);
+        } else if (c == '\t') {
+            fputs("\\t", out);
+        } else if (c == '"' || c == '\\') {
+            fputc('\\', out);
+            fputc(c, out);
+        } else {
+            fputc(c, out);
+        }
+    }
+    fputc('"', out);
+}
+
+static void print_asm_instruction(FILE *out, const TcIR *ir,
+                                  const TcInstr *instr) {
+    const TcInstrAux *aux = instr->aux;
+    size_t i;
+    fputs("_ = asm.", out);
+    fputs(tc_asm_target_name(aux->u.asm_body.target), out);
+    if ((aux->u.asm_body.flags & TC_ASM_VOLATILE) != 0u) {
+        fputs(".volatile", out);
+    }
+    if ((aux->u.asm_body.flags & TC_ASM_MEMORY) != 0u) {
+        fputs(".memory", out);
+    }
+    fputs(" operands=[", out);
+    for (i = 0u; i < aux->u.asm_body.operand_count; i++) {
+        const TcAsmOperand *operand = &aux->u.asm_body.operands[i];
+        if (i != 0u) {
+            fputs(", ", out);
+        }
+        fputs(operand->dir == TC_ASM_OPERAND_OUTPUT
+                  ? "out"
+                  : operand->dir == TC_ASM_OPERAND_INOUT ? "inout" : "in",
+              out);
+        fputs(operand->cls == TC_ASM_OPERAND_REG ? ":reg:" : ":imm:", out);
+        if (operand->cls == TC_ASM_OPERAND_REG) {
+            print_type(out, ir, operand->type);
+            fputs(":src=", out);
+            print_operand(out, ir, &operand->src);
+        } else {
+            print_type(out, ir, operand->imm_type);
+            fprintf(out, ":value=%llu",
+                    (unsigned long long)operand->imm_value);
+        }
+        if (operand->object_id != TC_ASM_NO_OBJECT) {
+            fprintf(out, ":object=o%u", operand->object_id);
+        }
+    }
+    fputs("] clobbers=[", out);
+    for (i = 0u; i < aux->u.asm_body.clobber_count; i++) {
+        if (i != 0u) {
+            fputs(", ", out);
+        }
+        fprintf(out, "%s#%u", aux->u.asm_body.clobbers[i].name,
+                aux->u.asm_body.clobbers[i].reg_id);
+    }
+    fputs("] labels=[", out);
+    for (i = 0u; i < aux->u.asm_body.label_count; i++) {
+        if (i != 0u) {
+            fputs(", ", out);
+        }
+        fprintf(out, "%s#%u:def=%u:ref=%u", aux->u.asm_body.labels[i].name,
+                aux->u.asm_body.labels[i].symbol_suffix, aux->u.asm_body.labels[i].def_line,
+                aux->u.asm_body.labels[i].first_ref_line);
+    }
+    fputs("] lines=[", out);
+    for (i = 0u; i < aux->u.asm_body.line_count; i++) {
+        if (i != 0u) {
+            fputs(", ", out);
+        }
+        fprintf(out, "%u:%u@%zu", aux->u.asm_body.line_spans[i].span.line,
+                aux->u.asm_body.line_spans[i].span.column,
+                aux->u.asm_body.line_spans[i].text_offset);
+    }
+    fputs("] text=", out);
+    print_asm_text(out, aux->u.asm_body.text, aux->u.asm_body.text_size);
+    fprintf(out, " @%u:%u", instr->span.line, instr->span.column);
+}
+
+static void print_intrinsic_instruction(FILE *out, const TcIR *ir,
+                                        const TcInstr *instr) {
+    const TcIntrinsicInfo *info = tc_intrinsic_info(instr->aux->u.intrinsic.id);
+    size_t i;
+    print_operand(out, ir, &instr->dst);
+    fputs(" = intrinsic.", out);
+    fputs(info != NULL ? info->name : "?", out);
+    if (instr->type != NULL) {
+        fputc(' ', out);
+        print_type(out, ir, instr->type);
+    }
+    for (i = 0u; i < instr->nargs; i++) {
+        if (i != 0u || instr->type != NULL) {
+            fputs(", ", out);
+        }
+        print_operand(out, ir, &instr->args[i].value);
+    }
+    fprintf(out, " @%u:%u", instr->span.line, instr->span.column);
+}
+
 static void print_instruction(FILE *out, const TcIR *ir, const TcInstr *instr) {
     size_t i;
+    if (instr->op == TC_ASM) {
+        print_asm_instruction(out, ir, instr);
+        return;
+    }
+    if (instr->op == TC_INTRINSIC) {
+        print_intrinsic_instruction(out, ir, instr);
+        return;
+    }
     print_operand(out, ir, &instr->dst);
     fputs(" = ", out);
     fputs(tc_opcode_names[instr->op], out);
@@ -217,6 +333,26 @@ const char *tc_ir_instr_name(const TcInstr *instr, char *buffer, size_t capacity
     const char *suffix = instr != NULL ? tc_mode_suffix(instr->mode) : "";
     if (instr == NULL || buffer == NULL || capacity == 0u) {
         return op;
+    }
+    if (instr->op == TC_INTRINSIC && instr->aux != NULL &&
+        instr->aux->kind == TC_INSTR_AUX_INTRINSIC) {
+        const TcIntrinsicInfo *info = tc_intrinsic_info(instr->aux->u.intrinsic.id);
+        if (info != NULL) {
+            if (snprintf(buffer, capacity, "intrinsic.%s", info->name) < 0) {
+                buffer[0] = '\0';
+            }
+            return buffer;
+        }
+    }
+    if (instr->op == TC_ASM && instr->aux != NULL &&
+        instr->aux->kind == TC_INSTR_AUX_ASM) {
+        const char *target = tc_asm_target_name(instr->aux->u.asm_body.target);
+        if (target != NULL) {
+            if (snprintf(buffer, capacity, "asm.%s", target) < 0) {
+                buffer[0] = '\0';
+            }
+            return buffer;
+        }
     }
     if (snprintf(buffer, capacity, "%s%s", op, suffix) < 0) {
         buffer[0] = '\0';

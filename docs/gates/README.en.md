@@ -21,14 +21,14 @@ semantic authorities.
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12](TC-G12门禁报告-0.0.48.md) |
 | G13 | 0.0.49 backend execution efficiency | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
-| G14 | 0.0.50 inline assembly and private intrinsics | **FD/M0a/M0b/M1 PASS, M2–M4 PENDING** | [Admission record](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
+| G14 | 0.0.50 inline assembly and private intrinsics | **FD/M0a/M0b/M1/M2 PASS, M3–M4 PENDING** | [Admission record](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 
 ## Current conclusion
 
 - G0–G13 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are frozen;
-  the executable FD gate, M0a, M0b and M1 pass, so M2 implementation may start.
+  the executable FD gate, M0a, M0b, M1 and M2 pass, so M3 implementation may start.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
-  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 128 real source/descriptor files with sidecars and covers 100 structural requirements. M1 implements `frontend.inline_asm` as a real suite; the remaining product suites stay WILL_FAIL skeletons.
+  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 128 real source/descriptor files with sidecars and covers 100 structural requirements. M1/M2 implement `frontend.inline_asm` and `ir.asm_intrinsics` as real suites; the remaining product suites stay WILL_FAIL skeletons.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
@@ -59,7 +59,8 @@ semantic authorities.
 | 0.0.49 | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
 | 0.0.50 admission/M0b | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `adversarial.inline_asm_gate`, `adversarial.inline_asm_m0b` |
 | 0.0.50 M1 | `frontend.inline_asm` |
-| 0.0.50 M2–M4 skeletons | `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
+| 0.0.50 M2 | `ir.asm_intrinsics` |
+| 0.0.50 M3–M4 skeletons | `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 
 The 0.0.50 product entry points are registered as WILL_FAIL skeletons in M0b; implemented stages remove WILL_FAIL, and unimplemented stages must not be treated as product PASS evidence.
 Conclusions, reproduction commands and current limits are in the

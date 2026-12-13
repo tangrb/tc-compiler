@@ -17,7 +17,7 @@ RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 `docs/process/TC发布流程.md`。
 0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，规定 AOT-only
 raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。FD、M0a 与 M0b 已通过，
-M1 前端已通过，可进入 M2；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
+M1/M2 已通过，可进入 M3；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
 raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按来源区分。
 
 ## StepCode 项目资源
@@ -117,7 +117,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD/M0a/M0b/M1 PASS，待 M2–M4。
+- 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD/M0a/M0b/M1/M2 PASS，待 M3–M4。
   已注册 CTest 总数 155（fast 75），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
   `conformance.s10_long_branch` 后运行 154 项。对抗套件 18/18 通过，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断的实际发射由 M1–M4 实现。

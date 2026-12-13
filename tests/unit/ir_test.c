@@ -25,6 +25,7 @@
 #include "temp_file.h"
 
 #include "frontend/sem.h"
+#include "ir/intrinsic.h"
 #include "ir/print.h"
 #include "ir/structs.h"
 #include "runtime/profile.h"
@@ -1285,6 +1286,132 @@ static void test_huge_padding_is_bounded(void) {
     free_fixture(&fixture);
 }
 
+static void test_inline_asm_ir_contract(void) {
+    TcTypeTable *types = tc_type_table_create(tc_allocator_libc());
+    const TcType *i32;
+    const TcType *u32;
+    const TcType *u64;
+    const TcType *void_type;
+    TcInstrAux aux;
+    TcAsmOperand operands[2];
+    TcAsmLineSpan line;
+    TcAsmClobber clobber;
+    uint32_t output_objects[1] = {0u};
+    TcArg args[1];
+    TcInstr instr;
+    char name[64];
+    CHECK(types != NULL);
+    if (types == NULL) {
+        return;
+    }
+    i32 = tc_type_scalar(types, TC_TY_I32);
+    u32 = tc_type_scalar(types, TC_TY_U32);
+    u64 = tc_type_scalar(types, TC_TY_U64);
+    void_type = tc_type_scalar(types, TC_TY_VOID);
+    CHECK(i32 != NULL && u32 != NULL && u64 != NULL && void_type != NULL);
+    memset(&aux, 0, sizeof(aux));
+    memset(operands, 0, sizeof(operands));
+    memset(&line, 0, sizeof(line));
+    memset(&clobber, 0, sizeof(clobber));
+    memset(args, 0, sizeof(args));
+    memset(&instr, 0, sizeof(instr));
+    aux.kind = TC_INSTR_AUX_ASM;
+    aux.u.asm_body.target = TC_ASM_AARCH64;
+    aux.u.asm_body.text = "nop\n";
+    aux.u.asm_body.text_size = 4u;
+    aux.u.asm_body.operands = operands;
+    aux.u.asm_body.operand_count = 2u;
+    aux.u.asm_body.output_objects = output_objects;
+    aux.u.asm_body.output_object_count = 1u;
+    aux.u.asm_body.clobbers = &clobber;
+    aux.u.asm_body.clobber_count = 1u;
+    aux.u.asm_body.line_spans = &line;
+    aux.u.asm_body.line_count = 1u;
+    operands[0].cls = TC_ASM_OPERAND_REG;
+    operands[0].dir = TC_ASM_OPERAND_OUTPUT;
+    operands[0].src.kind = TC_OP_DISCARD;
+    operands[0].type = i32;
+    operands[0].object_id = 0u;
+    operands[1].cls = TC_ASM_OPERAND_REG;
+    operands[1].dir = TC_ASM_OPERAND_INPUT;
+    operands[1].src.kind = TC_OP_VREG;
+    operands[1].src.vreg = 0u;
+    operands[1].type = i32;
+    operands[1].object_id = TC_ASM_NO_OBJECT;
+    clobber.name = "cc";
+    clobber.reg_id = UINT32_MAX;
+    line.span.file = "root.tc";
+    line.span.line = 1u;
+    line.span.column = 1u;
+    line.text_offset = 0u;
+    instr.op = TC_ASM;
+    instr.type = void_type;
+    instr.dst.kind = TC_OP_DISCARD;
+    instr.aux = &aux;
+    CHECK(tc_instr_validate(&instr));
+    CHECK(strcmp(tc_ir_instr_name(&instr, name, sizeof(name)), "asm.aarch64") == 0);
+    aux.u.asm_body.output_object_count = 0u;
+    CHECK(!tc_instr_validate(&instr));
+    aux.u.asm_body.output_object_count = 1u;
+    output_objects[0] = 1u;
+    CHECK(!tc_instr_validate(&instr));
+    output_objects[0] = 0u;
+    operands[1].type = tc_type_scalar(types, TC_TY_BOOL);
+    CHECK(!tc_instr_validate(&instr));
+    operands[1].type = i32;
+    clobber.name = "w9";
+    clobber.reg_id = UINT32_MAX;
+    CHECK(!tc_instr_validate(&instr));
+    clobber.name = "cc";
+    operands[1].dir = TC_ASM_OPERAND_INOUT;
+    operands[1].src.kind = TC_OP_DISCARD;
+    CHECK(!tc_instr_validate(&instr));
+    operands[1].dir = TC_ASM_OPERAND_INPUT;
+    operands[1].src.kind = TC_OP_VREG;
+    clobber.name = NULL;
+    CHECK(!tc_instr_validate(&instr));
+    clobber.name = "cc";
+    clobber.reg_id = 0u;
+    CHECK(!tc_instr_validate(&instr));
+    clobber.reg_id = UINT32_MAX;
+    line.text_offset = 5u;
+    CHECK(!tc_instr_validate(&instr));
+    line.text_offset = 0u;
+    instr.aux = NULL;
+    CHECK(!tc_instr_validate(&instr));
+
+    memset(&aux, 0, sizeof(aux));
+    aux.kind = TC_INSTR_AUX_INTRINSIC;
+    aux.u.intrinsic.id = TC_INTR_RT_IO_READ_INT;
+    instr.op = TC_INTRINSIC;
+    instr.type = u64;
+    instr.dst.kind = TC_OP_VREG;
+    instr.dst.vreg = 0u;
+    instr.aux = &aux;
+    instr.nargs = 1u;
+    instr.args = args;
+    args[0].value.kind = TC_OP_CONST;
+    args[0].value.konst.type = u32;
+    args[0].value.konst.bits = 0u;
+    CHECK(tc_instr_validate(&instr));
+    CHECK(strcmp(tc_ir_instr_name(&instr, name, sizeof(name)),
+                 "intrinsic.TC_INTR_RT_IO_READ_INT") == 0);
+    aux.u.intrinsic.id = (TcIntrinsicId)TC_INTRINSIC_ID_COUNT;
+    CHECK(!tc_instr_validate(&instr));
+    aux.u.intrinsic.id = TC_INTR_RT_IO_WRITE_INT;
+    instr.type = void_type;
+    instr.dst.kind = TC_OP_VREG;
+    CHECK(!tc_instr_validate(&instr));
+    instr.dst.kind = TC_OP_DISCARD;
+    instr.nargs = 3u;
+    CHECK(tc_instr_validate(&instr));
+    aux.u.intrinsic.id = TC_INTR_RT_PLATFORM_EXIT;
+    instr.nargs = 1u;
+    CHECK(tc_instr_validate(&instr));
+    CHECK(tc_instr_is_terminator(&instr));
+    tc_type_table_destroy(types);
+}
+
 int main(void) {
     test_ir_shape();
     test_ir_control_flow();
@@ -1298,6 +1425,7 @@ int main(void) {
     test_ir_print();
     test_ir_sem_only();
     test_ir_multi_function_bodies();
+    test_inline_asm_ir_contract();
     test_huge_padding_is_bounded();
     if (failures != 0) {
         printf("ir.unit: %d failure(s), %d checks\n", failures, checks);

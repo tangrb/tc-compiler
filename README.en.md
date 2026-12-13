@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.50` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths; 0.0.50 M0b interfaces/tables/registry/B0 skeletons |
 | Gates | G0–G13 PASS; G14 FD/M0a/M0b/M1 PASS |
-| Current stage | 0.0.50 M1 frontend complete; M2–M4 product implementation and G14 pending |
+| Current stage | 0.0.50 M2 IR/linemap complete; M3–M4 product implementation and G14 pending |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -27,7 +27,7 @@ The 0.0.50 [language standard](docs/standards/TC语言及编译器标准-0.0.50.
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
 and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen. They define AOT-only raw asm,
 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and the private intrinsics boundary;
-The executable FD gate, M0a, M0b and M1 pass; G14 awaits M2–M4 product implementation. Current engineering conventions also include toolchain/calibration
+The executable FD gate, M0a, M0b, M1 and M2 pass; G14 awaits M3–M4 product implementation. Current engineering conventions also include toolchain/calibration
 binding for performance baselines, review-evidence JSON/JUnit/worktree/output-identity integrity
 validation, build-tree product-tool discovery, root-aware permission tests and deterministic LEX-fuzz
 sharding with unchanged total coverage.
@@ -254,7 +254,7 @@ publication.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
-- **G14 FD/M0a/M0b/M1 PASS:** 0.0.50 M1 full CTest 155/155, adversarial 18/18, focused ASan/UBSan 5/5 and closeout 51/51 pass; product behavior remains M2–M4 work.
+- **G14 FD/M0a/M0b/M1/M2 PASS:** 0.0.50 M2 full CTest 155/155, adversarial 18/18, focused ASan/UBSan 4/4 and closeout 51/51 pass; product behavior remains M3–M4 work.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.

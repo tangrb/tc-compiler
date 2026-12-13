@@ -17,21 +17,37 @@ static int external_display_path(const char *path) {
            strncmp(path, "./", 2u) == 0;
 }
 
-static size_t instruction_count(const TcIR *ir, TcImplError *impl) {
+static size_t entry_count(const TcIR *ir, TcImplError *impl) {
     size_t total = 0u;
     size_t i;
     for (i = 0u; i < ir->nunits; i++) {
         const TcUnit *unit = &ir->units[i];
         size_t b;
         for (b = 0u; b < unit->nblocks; b++) {
-            if (unit->blocks[b].n > SIZE_MAX - total) {
-                *impl = TC_IMPL_INTERNAL;
-                return 0u;
+            const TcBlock *block = &unit->blocks[b];
+            size_t j;
+            for (j = 0u; j < block->n; j++) {
+                const TcInstr *instr = &block->instrs[j];
+                size_t count = 1u;
+                if (instr->op == TC_ASM && instr->aux != NULL &&
+                    instr->aux->kind == TC_INSTR_AUX_ASM &&
+                    instr->aux->u.asm_body.line_count != 0u) {
+                    count = instr->aux->u.asm_body.line_count;
+                }
+                if (count > SIZE_MAX - total) {
+                    *impl = TC_IMPL_INTERNAL;
+                    return 0u;
+                }
+                total += count;
             }
-            total += unit->blocks[b].n;
         }
     }
     return total;
+}
+
+static int valid_span(const TcSpan *span) {
+    return span != NULL && valid_display_path(span->file) &&
+           span->line != 0u && span->column != 0u;
 }
 
 static TcImplError validate_instruction(const TcIR *ir, const TcUnit *unit,
@@ -122,11 +138,17 @@ static TcImplError build_lookup(TcLineMap *linemap) {
         while (linemap->lookup[slot] != 0u) {
             size_t prior = linemap->lookup[slot] - 1u;
             if (linemap->entries[prior].instr == linemap->entries[i].instr) {
+                if (linemap->entries[prior].raw_line != 0u &&
+                    linemap->entries[i].raw_line != 0u) {
+                    break;
+                }
                 return TC_IMPL_INTERNAL;
             }
             slot = (slot + 1u) & (capacity - 1u);
         }
-        linemap->lookup[slot] = i + 1u;
+        if (linemap->lookup[slot] == 0u) {
+            linemap->lookup[slot] = i + 1u;
+        }
     }
     return TC_IMPL_OK;
 }
@@ -148,7 +170,7 @@ TcImplError tc_linemap_build(const TcIR *ir, TcLineMap **out) {
         !valid_display_path(ir->modules[0].path)) {
         return TC_IMPL_INTERNAL;
     }
-    count = instruction_count(ir, &impl);
+    count = entry_count(ir, &impl);
     if (impl != TC_IMPL_OK) {
         return impl;
     }
@@ -217,26 +239,62 @@ TcImplError tc_linemap_build(const TcIR *ir, TcLineMap **out) {
                 goto fail;
             }
             for (j = 0u; j < block->n; j++) {
-                TcLineMapEntry *entry = &linemap->entries[index];
-                impl = validate_instruction(ir, unit, &block->instrs[j]);
+                const TcInstr *instr = &block->instrs[j];
+                size_t line_count = 1u;
+                size_t line_index;
+                impl = validate_instruction(ir, unit, instr);
                 if (impl != TC_IMPL_OK) {
                     goto fail;
                 }
-                entry->module = module;
-                entry->func = func;
-                entry->func_id = func_id;
-                entry->span = &block->instrs[j].span;
-                entry->instr = &block->instrs[j];
-                entry->bb = block->id;
-                entry->insn = (uint32_t)j;
-                entry->raw_line = 0u;
-                entry->text_offset = 0u;
-                entry->external = external_display_path(entry->span->file);
-                impl = add_file(linemap, entry->span->file, &entry->file_id);
-                if (impl != TC_IMPL_OK) {
+                if (instr->op == TC_ASM &&
+                    (instr->aux == NULL || instr->aux->kind != TC_INSTR_AUX_ASM ||
+                     (instr->aux->u.asm_body.line_count != 0u &&
+                      instr->aux->u.asm_body.line_spans == NULL))) {
+                    impl = TC_IMPL_INTERNAL;
                     goto fail;
                 }
-                index++;
+                if (instr->op == TC_ASM && instr->aux != NULL &&
+                    instr->aux->kind == TC_INSTR_AUX_ASM &&
+                    instr->aux->u.asm_body.line_count != 0u) {
+                    line_count = instr->aux->u.asm_body.line_count;
+                }
+                for (line_index = 0u; line_index < line_count; line_index++) {
+                    TcLineMapEntry *entry = &linemap->entries[index++];
+                    entry->module = module;
+                    entry->func = func;
+                    entry->func_id = func_id;
+                    entry->instr = instr;
+                    entry->bb = block->id;
+                    entry->insn = (uint32_t)j;
+                    if (line_count > 1u || instr->op == TC_ASM) {
+                        const TcAsmLineSpan *line =
+                            line_index < instr->aux->u.asm_body.line_count
+                                ? &instr->aux->u.asm_body.line_spans[line_index]
+                                : NULL;
+                        if (line != NULL) {
+                            if (!valid_span(&line->span)) {
+                                impl = TC_IMPL_INTERNAL;
+                                goto fail;
+                            }
+                            entry->span = &line->span;
+                            entry->raw_line = (uint32_t)line_index + 1u;
+                            entry->text_offset = line->text_offset;
+                        } else {
+                            entry->span = &instr->span;
+                            entry->raw_line = 0u;
+                            entry->text_offset = 0u;
+                        }
+                    } else {
+                        entry->span = &instr->span;
+                        entry->raw_line = 0u;
+                        entry->text_offset = 0u;
+                    }
+                    entry->external = external_display_path(entry->span->file);
+                    impl = add_file(linemap, entry->span->file, &entry->file_id);
+                    if (impl != TC_IMPL_OK) {
+                        goto fail;
+                    }
+                }
             }
         }
     }

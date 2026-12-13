@@ -511,10 +511,10 @@ if(TC_ENABLE_AOT_TESTS)
     set_tests_properties(frontend.inline_asm PROPERTIES TIMEOUT 120)
     add_test(NAME ir.asm_intrinsics
              COMMAND ${Python3_EXECUTABLE}
-                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
-                     --mode ir --tc-aot $<TARGET_FILE:tc-aot>
-                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/ir)
-    set_tests_properties(ir.asm_intrinsics PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_ir.py
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-ir)
+    set_tests_properties(ir.asm_intrinsics PROPERTIES TIMEOUT 120)
     add_test(NAME backend.inline_asm_shape
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
