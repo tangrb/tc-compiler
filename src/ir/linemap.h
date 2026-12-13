@@ -21,6 +21,8 @@ typedef struct {
     uint32_t bb;
     uint32_t insn;
     uint32_t file_id;
+    uint32_t raw_line;   /* 0 for non-asm; 1-based raw line for TC_ASM */
+    size_t text_offset;  /* byte offset into LF-normalized asm text */
     int external;
 } TcLineMapEntry;
 
@@ -45,6 +47,9 @@ TcImplError tc_linemap_build(const TcIR *ir, TcLineMap **out);
 void tc_linemap_destroy(TcLineMap *linemap);
 const TcLineMapEntry *tc_linemap_find_instr(const TcLineMap *linemap,
                                            const TcInstr *instr);
+const TcLineMapEntry *tc_linemap_find_asm_line(const TcLineMap *linemap,
+                                              const TcInstr *instr,
+                                              uint32_t raw_line);
 int tc_linemap_instr_index(const TcLineMap *linemap, const TcInstr *instr,
                            size_t *out_index);
 TcImplError tc_linemap_write_json(const TcLineMap *linemap, FILE *out,

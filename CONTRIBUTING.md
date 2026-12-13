@@ -4,7 +4,7 @@
 基线、0.0.47 工具链与工程模型、0.0.48 运行时模块化和 0.0.49 后端执行效率均已交付。0.0.50 的
 [语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
-[开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，FD/M0a PASS，可进入 M0b 实施。后续版本顺序见
+[开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，FD/M0a/M0b PASS，可进入 M1 实施。后续版本顺序见
 [TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
@@ -39,7 +39,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 当前已发布分支：`tc-0.0.49`，G13 PASS；0.0.50 规范、设计与测试计划已冻结，FD/M0a PASS，可进入 M0b 实施。
+- 当前已发布分支：`tc-0.0.49`，G13 PASS；0.0.50 规范、设计与测试计划已冻结，FD/M0a/M0b PASS，可进入 M1 实施。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -99,8 +99,8 @@ python3 tests/closeout.py --build-dir .tmp/build
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 145 项（fast 71），收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 全部通过，0.0.49 已正式发布；
-CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 144 项。发布工作流变更必须保持自动/手动 tag 的
+当前注册 154 项（fast 74），收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 与 G14 FD/M0a/M0b 全部通过，0.0.49 已正式发布；
+CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 153 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要

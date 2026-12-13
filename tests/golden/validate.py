@@ -237,8 +237,8 @@ def load_code_map(path: Path = CODES_PATH) -> dict[str, dict]:
     for entry in codes:
         if isinstance(entry, dict) and nonempty_string(entry.get("code")):
             result[entry["code"]] = entry
-    if len(result) != 80:
-        raise ValueError(f"{path}: expected 80 codes, found {len(result)}")
+    if len(result) != 87:
+        raise ValueError(f"{path}: expected 87 codes, found {len(result)}")
     return result
 
 
@@ -401,7 +401,7 @@ def validate_file(path: Path, root: Path, code_map: dict[str, dict] | None = Non
     elif code_map is not None:
         entry = code_map.get(code)
         if entry is None:
-            errors.append(f"{path}: 'expect.code' is not in the frozen 80-code table: {code!r}")
+            errors.append(f"{path}: 'expect.code' is not in the frozen 87-code table: {code!r}")
         elif nonempty_string(stage) and not stage_allowed(entry, stage):
             errors.append(
                 f"{path}: code {code!r} cannot be reported in stage {stage!r} "

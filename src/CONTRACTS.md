@@ -1,18 +1,17 @@
 # TC frozen contracts and toolchain governance
 
-**Language status: frozen at 0.0.46. Toolchain version: 0.0.49.** This file is the
+**Language status: frozen at 0.0.50. Toolchain version: 0.0.50.** This file is the
 index for frozen language contracts and current private implementation conventions.
-Language legality, diagnostics
-and observable behavior remain governed only by
-[the 0.0.46 standard](../docs/standards/TC语言及编译器标准-0.0.46.md); architecture is
-governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46.md).
+Language legality, diagnostics and observable behavior are governed by
+[the 0.0.50 standard](../docs/standards/TC语言及编译器标准-0.0.50.md); architecture is
+governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46.md) and the
+[0.0.50 inline assembly/runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md).
 
-The 0.0.50 [language standard](../docs/standards/TC语言及编译器标准-0.0.50.md),
-[inline assembly/runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen for G14; FD/M0a pass and M0b may start.
-The 0.0.50 standard is normative and cannot be overridden by this file. Private intrinsic helper signatures
-and calling conventions are implementation details, not contract-2 ABI. This file continues to
-describe the delivered 0.0.49 implementation (language/contract 0.0.46/1) until the M0b migration lands.
+The 0.0.50 standard, design and development test plan are frozen for G14. FD/M0a/M0b
+are complete: contract-version-2 interfaces, diagnostic/opcode/registry tables, the
+four-profile B0 baseline and WILL_FAIL product-suite skeletons are present. Raw-asm
+parsing/lowering and intrinsic dispatch remain M1–M4 work. Private intrinsic helper
+signatures and calling conventions are implementation details, not contract-2 ABI.
 
 Shared infrastructure lives outside the four language layers so no phase owns it:
 `base/` (assert/version), `contract/` (freeze check and zero-pass policy) and
@@ -23,11 +22,11 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 
 | Contract | Header(s) | Owner | Frozen facts | Consumers |
 | --- | --- | --- | --- | --- |
-| Foundation | `base/assert.h`, `base/version.h` | contract/build | compile-time assertions; language 0.0.46, contract 1, toolchain 0.0.49 | all modules |
+| Foundation | `base/assert.h`, `base/version.h` | contract/build | compile-time assertions; language 0.0.50, contract 2, toolchain 0.0.50 | all modules |
 | Type identity | `ir/type.h` | IR + SEM | scalar singletons; interned `ptr`/`fnptr`/struct nodes; pointer equality; no W-dependent layout in a type; freeze after Analyze | SEM, CT, VM, AOT |
 | Span | `ir/span.h` | LEX/SYN | file + 1-based line/column (Unicode scalar column); LEX valid-prefix bytes + 0-based invalid byte offset; `TC_SPAN_NO_INVALID_BYTE` | all diagnostics |
 | Operands/args | `ir/operand.h` | SYN + SEM | VREG/FIELD/CONST/LABEL/FUNC/STRUCT/DISCARD; `_` is LHS-only; `TcArg.name == NULL` means positional; field names disappear after SEM | SEM, IR freeze, VM, AOT |
-| Instruction | `ir/instr.h`, `ir/instr.c` | SYN + SEM + IR | 51 opcodes in standard §6.2 order; mode set; `dst` VREG/FIELD/DISCARD; named args retained; explicit switch targets; no-result and terminator structure | SEM, CT, VM, AOT |
+| Instruction | `ir/instr.h`, `ir/instr.c`, `ir/asm.h`, `ir/intrinsic.h` | SYN + SEM + IR | 53 internal opcodes; existing 51 source opcodes retain numeric order; `TC_ASM`/`TC_INTRINSIC` append; typed aux pointer; dynamic intrinsic result/terminator queries; M0b does not emit the new opcodes | SEM, CT, VM, AOT |
 | CFG/unit | `ir/block.h` | SEM | explicit successor/predecessor edges; one closed unit per function/program; vreg→type and vreg→object maps | SEM DI, VM, AOT |
 | Struct/layout | `ir/structs.h` | SEM | field order/padding/readonly; per-profile `offset`/`size`; layout is never cached in `TcType` | SEM, CT, VM, AOT |
 | Object/address | `ir/object.h`, `ir/address.h`, `ir/region.h` | SEM + runtime | five regions; object is the single boundary/lifetime/DI fact source; region+offset is not object identity; address 0 is reserved | VM, checked build, AOT |
@@ -40,7 +39,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 | IR finalization/print | `frontend/irgen.h`, `frontend/sem_internal.h`, `ir/print.h`, `ir/print.c` | frontend/IR | flat `TcInstr`/`TcUnit`/`TcIR` materialization from parse IR + SEM + CT; deterministic text dump | VM/AOT, L1 tests |
 | Platform profile | `runtime/profile.h`, `runtime/profile.c` | runtime/driver | W∈{32,64}; five non-overlapping regions excluding address 0; `D≥1`; `disable_icf == 1`; stack/pointer alignment from `TcTargetDesc`; checked build only adds UB checks | VM, AOT, tests |
 | Runtime seams | `runtime/io.h`, `runtime/alloc.h`, `runtime/trap.h`, `runtime/module_loader.h` | runtime | all-or-nothing sink; short-read/EOF/error source; allocator sizes are target-W; trap gets first error + line; device runtime resolves no imports | VM, AOT, freestanding |
-| Diagnostics | `diagnostic/codes.h`, `diagnostic/diagnostic.h`, `diagnostic/diagnostic.c`, generated `diagnostic/table.c` | diagnostic (cross-cutting) | closed 80 codes (65 `TC_CE_*` + 15 `TC_RE_*`); stage and report stage; 1-based positions; first-diagnostic comparator; `TC_ERR_OUT_OF_MEMORY` separate | all phases, VM |
+| Diagnostics | `diagnostic/codes.h`, `diagnostic/diagnostic.h`, `diagnostic/diagnostic.c`, generated `diagnostic/table.c` | diagnostic (cross-cutting) | closed 87 codes (72 `TC_CE_*` + 15 `TC_RE_*`); stage and report stage; 1-based positions; first-diagnostic comparator; `TC_ERR_OUT_OF_MEMORY` separate | all phases, VM |
 | Zero pass | `contract/optimizer.h`, `contract/optimizer.c` | contract (frontend/backend consumers) | O0 and O2 run zero IR passes; `@fast`/`@fast_math` recorded only; `@inline`/`@noinline` stored only | VM, AOT |
 | Build/CLI | `driver/cli.h`, `driver/cli.c`, `driver/tc.c`, `driver/profile_select.h`, `src/CMakeLists.txt` | build | private static `tc_core`; exactly `tc`/`tc-vm`/`tc-aot`; no install/public C ABI; one implementation-error exit mapping | tools, tests |
 | AOT workspace | `driver/aot_workspace.h`, `driver/aot_workspace.c` | driver | private per-invocation workspace and temporary-file lifecycle; directory-fd-relative nofollow creation; identity-checked cleanup; no artifact publication | AOT driver, output/temp-file tests |
@@ -58,8 +57,8 @@ contract check.
 
 ## Toolchain governance
 
-- `TC_LANGUAGE_VERSION` is `0.0.46`, `TC_CONTRACT_VERSION` is `1`, and
-  `TC_TOOLCHAIN_VERSION` is `0.0.49`. Version output identifies both versions and
+- `TC_LANGUAGE_VERSION` is `0.0.50`, `TC_CONTRACT_VERSION` is `2`, and
+  `TC_TOOLCHAIN_VERSION` is `0.0.50`. Version output identifies both versions and
   the tool role; the three exact lines are asserted by the CLI and release tests.
 - `tc_impl_error_exit()` in `driver/cli.c` is the only private implementation-error
   mapping: `TC_IMPL_OK`→0, `TC_IMPL_USAGE`→2, `TC_IMPL_IO`→70,
@@ -70,7 +69,7 @@ contract check.
   tools or platform capabilities, and actual allocation failure are environment
   or capability failures (70). Contract violations and documented implementation
   limits remain internal failures (71). Implementation errors never enter the
-  80-code language diagnostic table or diagnostic JSON.
+  87-code language diagnostic table or diagnostic JSON.
 - OOM prints exactly
   `<tool>: TC_ERR_OUT_OF_MEMORY: OutOfMemory: memory allocation failed`.
   Other implementation errors print `<tool>: <impl-error>: message[: detail]`.
@@ -120,8 +119,8 @@ contract check.
   floating-point comparisons use `TcWide`. `_Noreturn` and `_Alignas` replace
   the corresponding compiler attributes.
 - TC source syntax, semantics and diagnostics are defined by
-  `docs/standards/TC语言及编译器标准-0.0.46.md`; the language and contract versions remain
-  0.0.46/1.
+  `docs/standards/TC语言及编译器标准-0.0.50.md`; the language and contract versions are
+  0.0.50/2.
 
 ### Development feedback and measurement
 
@@ -1006,6 +1005,7 @@ Current implementation status:
 | 0.0.49 M0a manifest/report/FP/performance evidence tooling | implemented as host-side test tooling; no product lowering pass |
 | 0.0.49 M0b target_caps/opt_facts/frame_analysis/opt_report | implemented as host-only tc_core modules; consumed by lowering and `--opt-report` |
 | 0.0.49 backend efficiency design and development test plan | frozen; M0a–M4 complete; Bf passed; G13 PASS; released |
+| 0.0.50 M0b interfaces/tables/B0 | `TcParseAsm`, `TcInstrAux`, `TcAsmOperand`, `TcIntrinsicId`, linemap raw-line fields, 87-code/53-opcode tables and 10-entry registry implemented; four-profile B0 reproducible; product suites registered as WILL_FAIL skeletons |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

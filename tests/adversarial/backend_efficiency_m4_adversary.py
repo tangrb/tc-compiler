@@ -137,7 +137,7 @@ def report_contract_checks(root: Path, tc_aot: str) -> dict:
     item["checked"] = 0
     mutations.append(("boolean report field", item))
     item = copy.deepcopy(payload)
-    item["contract_version"] = 2
+    item["contract_version"] = 3
     mutations.append(("unsupported report contract", item))
     item = copy.deepcopy(payload)
     item["functions"][0]["symbol"] = "../../evil"

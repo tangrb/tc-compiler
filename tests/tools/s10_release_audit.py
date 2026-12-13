@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S10 release audit (test plan S10 / design §12/§14/§15).
 
-Checks the release surface of the 0.0.49 toolchain with frozen 0.0.46
+Checks the release surface of the 0.0.50 toolchain with frozen 0.0.50
 language contracts:
 
   * closed diagnostic set (65 TC_CE_* + 15 TC_RE_*), no extra codes;
@@ -125,14 +125,14 @@ def check_codes(failures: list[str]) -> None:
 
     standard_codes = {
         entry["code"]
-        for entry in parse_standard_codes(read("docs/standards/TC语言及编译器标准-0.0.46.md"))
+        for entry in parse_standard_codes(read("docs/standards/TC语言及编译器标准-0.0.50.md"))
     }
     codes = read("src/diagnostic/codes.inc")
     ce = re.findall(r"\bTC_CE_[A-Z0-9_]+\b", codes)
     re_codes = re.findall(r"\bTC_RE_[A-Z0-9_]+\b", codes)
     implementation_codes = set(ce) | set(re_codes)
-    if len(set(ce)) != 65:
-        failures.append(f"{CASE_ID}: {len(set(ce))} TC_CE_* codes, expected 65")
+    if len(set(ce)) != 72:
+        failures.append(f"{CASE_ID}: {len(set(ce))} TC_CE_* codes, expected 72")
     if len(set(re_codes)) != 15:
         failures.append(
             f"{CASE_ID}: {len(set(re_codes))} TC_RE_* codes, expected 15")
@@ -467,9 +467,9 @@ def check_artifacts(failures: list[str]) -> None:
     finally:
         shutil.rmtree(directory, ignore_errors=True)
     versions = {
-        "tc": ("TC_PROJECT", "tc 0.0.49 (language 0.0.46; project tool)\n"),
-        "tc-vm": ("TC_VM", "tc-vm 0.0.49 (language 0.0.46; reference VM)\n"),
-        "tc-aot": ("TC_AOT", "tc-aot 0.0.49 (language 0.0.46; native AOT)\n"),
+        "tc": ("TC_PROJECT", "tc 0.0.50 (language 0.0.50; project tool)\n"),
+        "tc-vm": ("TC_VM", "tc-vm 0.0.50 (language 0.0.50; reference VM)\n"),
+        "tc-aot": ("TC_AOT", "tc-aot 0.0.50 (language 0.0.50; native AOT)\n"),
     }
     for name, (env, expected) in versions.items():
         proc = subprocess.run([tool(name, env), "--version"],
@@ -548,20 +548,20 @@ def check_docs(failures: list[str]) -> None:
     if not gate.is_file():
         failures.append(f"{CASE_ID}: missing G10 gate record")
     version_h = read("src/base/version.h")
-    if '#define TC_LANGUAGE_VERSION "0.0.46"' not in version_h:
-        failures.append(f"{CASE_ID}: language version is not 0.0.46")
-    if '#define TC_TOOLCHAIN_VERSION "0.0.49"' not in version_h:
-        failures.append(f"{CASE_ID}: toolchain version is not 0.0.49")
-    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.49(?:\s|\))",
+    if '#define TC_LANGUAGE_VERSION "0.0.50"' not in version_h:
+        failures.append(f"{CASE_ID}: language version is not 0.0.50")
+    if '#define TC_TOOLCHAIN_VERSION "0.0.50"' not in version_h:
+        failures.append(f"{CASE_ID}: toolchain version is not 0.0.50")
+    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.50(?:\s|\))",
                      read("CMakeLists.txt")):
-        failures.append(f"{CASE_ID}: CMake project version is not 0.0.49")
+        failures.append(f"{CASE_ID}: CMake project version is not 0.0.50")
     for changelog in ("CHANGELOG.md", "CHANGELOG.en.md"):
         text = read(changelog)
-        if "0.0.46" not in text:
+        if "0.0.50" not in text:
             failures.append(f"{CASE_ID}: {changelog} lacks the language version")
-        if len(re.findall(r"(?m)^## \[0\.0\.49\](?:\s|$)", text)) != 1:
+        if len(re.findall(r"(?m)^## \[0\.0\.50\](?:\s|$)", text)) != 1:
             failures.append(
-                f"{CASE_ID}: {changelog} lacks one exact 0.0.49 heading")
+                f"{CASE_ID}: {changelog} lacks one exact 0.0.50 heading")
         headings = re.findall(r"(?m)^#{1,3} .*?(\d+\.\d+\.\d+)", text)
         duplicates = {item for item in headings if headings.count(item) > 1}
         if duplicates:
@@ -764,13 +764,13 @@ def selftest() -> int:
              "a previous stable release tag is required", "optional release base", 1),
          check_release_surface),
         ("CMakeLists.txt",
-         lambda text: text.replace("VERSION 0.0.49", "VERSION 0.0.490"),
+         lambda text: text.replace("VERSION 0.0.50", "VERSION 0.0.500"),
          check_docs),
         ("CHANGELOG.md",
-         lambda text: text.replace("## [0.0.49]", "### [0.0.49]"),
+         lambda text: text.replace("## [0.0.50]", "### [0.0.50]"),
          check_docs),
         ("CHANGELOG.en.md",
-         lambda text: text.replace("## [0.0.49]", "### [0.0.49]"),
+         lambda text: text.replace("## [0.0.50]", "### [0.0.50]"),
          check_docs),
         ("docs/README.md",
          lambda text: text.replace("TC开发调试工具链-0.0.47.md", "missing.md"),

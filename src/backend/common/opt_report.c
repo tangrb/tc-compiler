@@ -430,7 +430,7 @@ int tc_be_opt_report_validate(const TcBeOptReport *report, const char **error) {
         report->language_version == NULL || report->language_version[0] == '\0') {
         return fail(error, "missing version identity");
     }
-    if (report->contract_version != 1) {
+    if (report->contract_version != 1 && report->contract_version != 2) {
         return fail(error, "invalid contract version");
     }
     if (!valid_profile(report->profile)) {

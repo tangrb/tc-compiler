@@ -99,8 +99,8 @@ records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 145
-registered CTests (71 fast); closeout runs 2 automation gates and 51 static checks; G0–G13 PASS and 0.0.50 FD/M0a PASS. Compiler and
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 154
+registered CTests (74 fast); closeout runs 2 automation gates and 51 static checks; G0–G13 PASS and 0.0.50 FD/M0a/M0b PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
@@ -138,9 +138,11 @@ product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop to `no
 
 The 0.0.50 [language standard](../docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly and runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. FD/M0a pass and M0b may start;
+and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. FD/M0a/M0b pass;
 the standard is normative, the intrinsics registry uses only TC core types and helper calling conventions are
-implementation details. The current source and test suite remain the delivered 0.0.49 baseline until M0b.
+implementation details. M0b adds private `TcParseAsm`/`TcInstrAux`/`TcAsmOperand`/`TcIntrinsicId`
+interfaces, 53-opcode/87-diagnostic/10-entry registry tables, raw-line linemap fields, a reproducible
+four-profile B0 and WILL_FAIL product-suite skeletons. Raw-asm and intrinsic product behavior remains M1–M4 work.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure

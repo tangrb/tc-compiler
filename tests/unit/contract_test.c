@@ -12,9 +12,12 @@
 #include "diagnostic/diagnostic.h"
 #include "contract/optimizer.h"
 #include "driver/cli.h"
+#include "frontend/parse.h"
 #include "ir/block.h"
 #include "ir/instr.h"
+#include "ir/intrinsic.h"
 #include "ir/ir.h"
+#include "ir/linemap.h"
 #include "ir/pointer_state.h"
 #include "ir/type.h"
 #include "runtime/alloc.h"
@@ -50,15 +53,15 @@ static void test_contract_and_code_table(void) {
     size_t import_codes = 0;
     CHECK(tc_contract_check() == NULL);
     CHECK(tc_diag_contract_violation() == NULL);
-    CHECK(strcmp(TC_LANGUAGE_VERSION, "0.0.46") == 0);
-    CHECK(strcmp(TC_TOOLCHAIN_VERSION, "0.0.49") == 0);
-    CHECK_EQ_INT(TC_CONTRACT_VERSION, 1);
-    CHECK_EQ_INT(80, TC_DIAG_CODE_COUNT);
-    CHECK_EQ_INT(65, TC_DIAG_CE_COUNT);
+    CHECK(strcmp(TC_LANGUAGE_VERSION, "0.0.50") == 0);
+    CHECK(strcmp(TC_TOOLCHAIN_VERSION, "0.0.50") == 0);
+    CHECK_EQ_INT(TC_CONTRACT_VERSION, 2);
+    CHECK_EQ_INT(87, TC_DIAG_CODE_COUNT);
+    CHECK_EQ_INT(72, TC_DIAG_CE_COUNT);
     CHECK_EQ_INT(15, TC_DIAG_RE_COUNT);
     CHECK_EQ_INT(TC_CE_SYNTAX, 0);
-    CHECK_EQ_INT(TC_RE_INTEGER_OVERFLOW, 65);
-    CHECK_EQ_INT(TC_RE_TRAP, 79);
+    CHECK_EQ_INT(TC_RE_INTEGER_OVERFLOW, 72);
+    CHECK_EQ_INT(TC_RE_TRAP, 86);
     for (i = 0; i < TC_DIAG_CODE_COUNT; i++) {
         const TcDiagInfo *info = &tc_diag_table[i];
         CHECK(info->symbol != NULL);
@@ -81,7 +84,7 @@ static void test_contract_and_code_table(void) {
             CHECK(info->stage == TC_STAGE_MASK_SEM);
         }
     }
-    CHECK_EQ_INT(65, ce);
+    CHECK_EQ_INT(72, ce);
     CHECK_EQ_INT(15, re);
     CHECK_EQ_INT(12, w_sensitive);
     CHECK_EQ_INT(5, import_codes);
@@ -948,7 +951,9 @@ static void test_ir_shape_and_zero_pass(void) {
     TcPassPipeline o0;
     TcPassPipeline o1;
     TcOptLevel level;
-    CHECK_EQ_INT(51, TC_OPCODE_COUNT);
+    CHECK_EQ_INT(53, TC_OPCODE_COUNT);
+    CHECK_EQ_INT(TC_ASM, 51);
+    CHECK_EQ_INT(TC_INTRINSIC, 52);
     CHECK(!tc_opcode_has_result(TC_STORE));
     CHECK(!tc_opcode_has_result(TC_MEMMOVE));
     CHECK(!tc_opcode_has_result(TC_BR));
@@ -993,6 +998,108 @@ static void test_ir_shape_and_zero_pass(void) {
     CHECK(tc_module_loader_absent.resolve(NULL, "a", "b", NULL) == TC_MODULE_ERROR);
 }
 
+static void test_inline_asm_contract_skeleton(void) {
+    TcAsmTarget target;
+    TcIntrinsicId intrinsic_id;
+    TcTypeTable *types = tc_type_table_create(tc_allocator_libc());
+    const TcType *u8;
+    const TcType *ptr_u8;
+    TcIntrinsicSignature signature;
+    TcInstrAux aux;
+    TcInstr instr;
+    TcParseAsm parse_asm;
+    size_t i;
+    CHECK(types != NULL);
+    if (types == NULL) {
+        return;
+    }
+    CHECK(tc_asm_target_parse("aarch64", &target) && target == TC_ASM_AARCH64);
+    CHECK(tc_asm_target_parse("arm32", &target) && target == TC_ASM_ARM32);
+    CHECK(tc_asm_target_parse("riscv32", &target) && target == TC_ASM_RISCV32);
+    CHECK(!tc_asm_target_parse("unknown", &target));
+    CHECK(strcmp(tc_asm_target_name(TC_ASM_AARCH64), "aarch64") == 0);
+    CHECK(strcmp(tc_asm_target_name(TC_ASM_ARM32), "arm32") == 0);
+    CHECK(strcmp(tc_asm_target_name(TC_ASM_RISCV32), "riscv32") == 0);
+
+    for (i = 0u; i < (size_t)TC_INTRINSIC_ID_COUNT; i++) {
+        const TcIntrinsicInfo *info = tc_intrinsic_info((TcIntrinsicId)i);
+        CHECK(info != NULL);
+        if (info != NULL) {
+            CHECK_EQ_INT(info->id, (int)i);
+            CHECK(info->name != NULL && info->name[0] != '\0');
+            CHECK(info->available == (i < 8u));
+        }
+    }
+    CHECK(tc_intrinsic_info((TcIntrinsicId)TC_INTRINSIC_ID_COUNT) == NULL);
+    CHECK(tc_intrinsic_id_from_name("TC_INTR_RT_IO_READ_INT", &intrinsic_id) &&
+          intrinsic_id == TC_INTR_RT_IO_READ_INT);
+    CHECK(!tc_intrinsic_id_from_name("TC_INTR_RT_UNKNOWN", &intrinsic_id));
+
+    u8 = tc_type_scalar(types, TC_TY_U8);
+    ptr_u8 = tc_type_ptr(types, u8);
+    CHECK(u8 != NULL && ptr_u8 != NULL);
+    CHECK(tc_type_table_freeze(types));
+    CHECK(tc_intrinsic_resolve(types, TC_INTR_RT_IO_READ_INT, &signature) == TC_IMPL_OK);
+    CHECK(signature.result == tc_type_scalar(types, TC_TY_U64));
+    CHECK_EQ_INT(signature.nparams, 1);
+    CHECK(signature.params[0] == tc_type_scalar(types, TC_TY_U32));
+    CHECK(!signature.terminator && signature.available);
+    CHECK(tc_intrinsic_resolve(types, TC_INTR_RT_IO_WRITE_INT, &signature) == TC_IMPL_OK);
+    CHECK(signature.result == tc_type_scalar(types, TC_TY_VOID));
+    CHECK_EQ_INT(signature.nparams, 3);
+    CHECK(tc_intrinsic_resolve(types, TC_INTR_RT_PLATFORM_TRAP, &signature) == TC_IMPL_OK);
+    CHECK(signature.params[3] == ptr_u8 && signature.terminator);
+    CHECK(tc_intrinsic_resolve(types, TC_INTR_RT_HEAP_ALLOC, &signature) == TC_IMPL_OK);
+    CHECK(!signature.available);
+    CHECK(tc_intrinsic_resolve(types, (TcIntrinsicId)TC_INTRINSIC_ID_COUNT, &signature) ==
+          TC_IMPL_INTERNAL);
+
+    memset(&aux, 0, sizeof(aux));
+    memset(&instr, 0, sizeof(instr));
+    aux.kind = TC_INSTR_AUX_INTRINSIC;
+    aux.u.intrinsic.id = TC_INTR_RT_IO_READ_INT;
+    instr.op = TC_INTRINSIC;
+    instr.aux = &aux;
+    CHECK(tc_instr_has_result(&instr));
+    CHECK(!tc_instr_is_terminator(&instr));
+    aux.u.intrinsic.id = TC_INTR_RT_IO_WRITE_INT;
+    CHECK(!tc_instr_has_result(&instr));
+    CHECK(!tc_instr_is_terminator(&instr));
+    aux.u.intrinsic.id = TC_INTR_RT_PLATFORM_EXIT;
+    CHECK(!tc_instr_has_result(&instr));
+    CHECK(tc_instr_is_terminator(&instr));
+    aux.u.intrinsic.id = (TcIntrinsicId)TC_INTRINSIC_ID_COUNT;
+    CHECK(!tc_instr_has_result(&instr));
+    CHECK(!tc_instr_is_terminator(&instr));
+    instr.op = TC_ASM;
+    instr.aux = NULL;
+    CHECK(!tc_instr_has_result(&instr));
+    CHECK(!tc_instr_is_terminator(&instr));
+
+    memset(&parse_asm, 0, sizeof(parse_asm));
+    parse_asm.selector = "aarch64";
+    parse_asm.flags = TC_ASM_VOLATILE | TC_ASM_MEMORY;
+    parse_asm.text = "";
+    parse_asm.line_count = 0u;
+    CHECK(tc_asm_target_parse(parse_asm.selector, &target));
+    CHECK_EQ_INT(parse_asm.flags, (int)(TC_ASM_VOLATILE | TC_ASM_MEMORY));
+    CHECK_EQ_INT(parse_asm.line_count, 0);
+    {
+        TcLineMapEntry entry;
+        TcLineMap map;
+        memset(&entry, 0, sizeof(entry));
+        memset(&map, 0, sizeof(map));
+        entry.instr = &instr;
+        entry.raw_line = 3u;
+        entry.text_offset = 7u;
+        map.entries = &entry;
+        map.count = 1u;
+        CHECK(tc_linemap_find_asm_line(&map, &instr, 3u) == &entry);
+        CHECK(tc_linemap_find_asm_line(&map, &instr, 2u) == NULL);
+    }
+    tc_type_table_destroy(types);
+}
+
 int main(void) {
     test_contract_and_code_table();
     test_type_table();
@@ -1010,6 +1117,7 @@ int main(void) {
     test_contract_declarations();
     test_pointer_states();
     test_ir_shape_and_zero_pass();
+    test_inline_asm_contract_skeleton();
     if (failures != 0) {
         fprintf(stderr, "contract tests: %d failure(s)\n", failures);
         return 1;

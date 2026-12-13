@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the TC-Compiler 0.0.46 structural coverage matrix skeleton.
+"""Build the TC-Compiler 0.0.50 structural coverage matrix skeleton.
 
 Rows are derived from the standard, the design and the test plan, never from
 an implementation:
@@ -9,7 +9,7 @@ an implementation:
   * every opcode in the normative §6.2 tables (cross-checked against the
     TcOpcode enum in design §3.2) with normal/static-error/trap slots,
   * the 15 design §12 verification items with suite-mapping/gate slots,
-  * the ten first-diagnostic ordering rules in standard §12.2,
+  * the eleven first-diagnostic ordering rules in standard §13.2,
   * the S10 RISC-V target/long-term/release cases,
   * explicit same-position code priorities (SAFE_VIOLATION over UNSAFE_*/FAST_CALL,
     call argument order, make field order, call safety first),
@@ -44,7 +44,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 DEFAULT_CODES = HERE / "codes.json"
 DEFAULT_OUT = HERE
-DEFAULT_STANDARD = REPO_ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.46.md"
+DEFAULT_STANDARD = REPO_ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.50.md"
 DEFAULT_DESIGN = REPO_ROOT / "docs" / "designs" / "TC原生编译器设计说明书-0.0.46.md"
 DEFAULT_TEST_PLAN = REPO_ROOT / "docs" / "plans" / "TC开发测试计划-0.0.46.md"
 
@@ -70,7 +70,7 @@ CATEGORY_LABELS = {
     "code": "Diagnostic code",
     "opcode": "Opcode",
     "design12": "Design §12 item",
-    "first_diag_rule": "First-diagnostic rule (§12.2)",
+    "first_diag_rule": "First-diagnostic rule (§13.2)",
     "same_site_priority": "Same-position code priority",
     "flip32_64": "32/64 flip",
     "annotation": "Annotation",
@@ -88,7 +88,7 @@ L0_COVERED_ROWS = {
     "same_site_priority:MAKE_FIELD_ORDER:priority": ["TC-L0-DIAG-0004"],
     "same_site_priority:CALL_SAFETY_FIRST:priority": ["TC-L0-DIAG-0005"],
     "same_site_priority:NEGATIVE_SHIFT_BEFORE_OVERFLOW:priority": ["TC-L0-DIAG-0006"],
-    # §12.2 rules 01-05 and 09-10 are pinned by the L0 comparator tests.
+    # §13.2 rules 01-05 and 09-10 are pinned by the L0 comparator tests.
     "first_diag_rule:01:combination_case": ["TC-L0-DIAG-0009"],
     "first_diag_rule:02:combination_case": ["TC-L0-DIAG-0009"],
     "first_diag_rule:03:combination_case": ["TC-L0-DIAG-0009"],
@@ -154,12 +154,12 @@ S1_COVERED_ROWS = {
     "code:TC_CE_LITERAL_LEX_RANGE:no_false_positive": ["TC-TOOL-SYN-0004"],
     "code:TC_CE_LITERAL_LEX_RANGE:position": ["TC-LEX-SYN-0016"],
     "code:TC_CE_LITERAL_LEX_RANGE:stage": ["TC-LEX-SYN-0017"],
-    # §12.2 #1 stage priority and #3 source order, exercised by real sources.
+    # §13.2 #1 stage priority and #3 source order, exercised by real sources.
     "first_diag_rule:01:combination_case": ["TC-UNIT-ORDER-0001"],
     "first_diag_rule:03:combination_case": [
         "TC-UNIT-ORDER-0002", "TC-UNIT-ORDER-0003",
     ],
-    # §12.2 #4 same-position specialized code beats generic SYNTAX:
+    # §13.2 #4 same-position specialized code beats generic SYNTAX:
     # MISSING_END (unpaired opener) and VAR_MISSING_INIT (declaration name).
     "first_diag_rule:04:combination_case": [
         "TC-SYN-END-0001", "TC-SYN-VAR-0001",
@@ -372,7 +372,7 @@ def parse_design12(design: str, test_plan: str):
 
 
 def parse_first_diag_rules(standard: str):
-    section = section_between(standard, "### 12.2 首个诊断顺序", "### 12.3")
+    section = section_between(standard, "### 13.2 首个诊断顺序", "### 13.3")
     items = []
     current = None
     for line in section.splitlines():
@@ -395,16 +395,16 @@ def parse_first_diag_rules(standard: str):
                 current["detail"] = (current["detail"] + " " + stripped).strip()
     if current is not None:
         items.append(current)
-    if [item["number"] for item in items] != list(range(1, 11)):
-        raise CoverageError("standard §12.2 must contain numbered rules 1..10")
+    if [item["number"] for item in items] != list(range(1, 12)):
+        raise CoverageError("standard §13.2 must contain numbered rules 1..11")
     return items
 
 
 def parse_same_site_priorities(codes_data: dict, standard: str):
     """Derive explicit same-position code priorities from the frozen table.
 
-    Sources: standard §12.3 (SAFE_VIOLATION trigger), §12.2 #10 (call/make
-    order), §8.8.2/§9 (call safety).  Ranks are read from codes.json and
+    Sources: standard §13.3 (SAFE_VIOLATION trigger), §13.2 #10 (call/make
+    order), §9.8.2/§9 (call safety).  Ranks are read from codes.json and
     cross-checked; this function never invents an implementation result.
     """
     entries = {
@@ -437,8 +437,8 @@ def parse_same_site_priorities(codes_data: dict, standard: str):
         if require(code).get("same_site_rank") >= safe_rank:
             raise CoverageError(f"same-site priority not encoded: {code} >= SAFE_VIOLATION")
 
-    require_descending(CALL_ARGUMENT_ORDER, "§12.2 #10 call argument order")
-    require_descending(MAKE_FIELD_ORDER, "§12.2 #10 make field order")
+    require_descending(CALL_ARGUMENT_ORDER, "§13.2 #10 call argument order")
+    require_descending(MAKE_FIELD_ORDER, "§13.2 #10 make field order")
     unsafe_rank = require("TC_CE_UNSAFE_CALL").get("same_site_rank")
     if unsafe_rank <= require("TC_CE_DUPLICATE_ARGUMENT").get("same_site_rank"):
         raise CoverageError("call safety rank does not precede argument checks")
@@ -455,7 +455,7 @@ def parse_same_site_priorities(codes_data: dict, standard: str):
             "item_id": "same_site_priority:SAFE_VIOLATION_OVER_UNSAFE",
             "item": "SAFE_VIOLATION over UNSAFE_*/FAST_CALL",
             "slot": "priority",
-            "spec": "standard §12.3 SAFE_VIOLATION trigger; §9.1/§9.3; test plan §3.6/§6.1",
+            "spec": "standard §13.3 SAFE_VIOLATION trigger; §9.1/§9.3; test plan §3.6/§6.1",
             "codes": ["TC_CE_SAFE_VIOLATION", "TC_CE_UNSAFE_OPERATION",
                       "TC_CE_UNSAFE_CALL", "TC_CE_FAST_CALL"],
         },
@@ -463,21 +463,21 @@ def parse_same_site_priorities(codes_data: dict, standard: str):
             "item_id": "same_site_priority:CALL_ARGUMENT_ORDER",
             "item": "call argument order",
             "slot": "priority",
-            "spec": "standard §12.2 #10; test plan §3.6/§6.1",
+            "spec": "standard §13.2 #10; test plan §3.6/§6.1",
             "codes": CALL_ARGUMENT_ORDER,
         },
         {
             "item_id": "same_site_priority:MAKE_FIELD_ORDER",
             "item": "make field order",
             "slot": "priority",
-            "spec": "standard §12.2 #10; test plan §3.6/§6.1",
+            "spec": "standard §13.2 #10; test plan §3.6/§6.1",
             "codes": MAKE_FIELD_ORDER,
         },
         {
             "item_id": "same_site_priority:CALL_SAFETY_FIRST",
             "item": "call safety before arguments",
             "slot": "priority",
-            "spec": "standard §8.8.2/§12.2 #9 exception; test plan §3.6/§6.1",
+            "spec": "standard §9.8.2/§13.2 #9 exception; test plan §3.6/§6.1",
             "codes": ["TC_CE_UNSAFE_CALL", "TC_CE_FAST_CALL",
                       "TC_CE_SAFE_VIOLATION", "TC_CE_DUPLICATE_ARGUMENT"],
         },
@@ -485,7 +485,7 @@ def parse_same_site_priorities(codes_data: dict, standard: str):
             "item_id": "same_site_priority:NEGATIVE_SHIFT_BEFORE_OVERFLOW",
             "item": "negative shift before shl overflow",
             "slot": "priority",
-            "spec": "standard §12.2 #5; test plan §3.6/§6.1",
+            "spec": "standard §13.2 #5; test plan §3.6/§6.1",
             "codes": ["TC_RE_NEGATIVE_SHIFT", "TC_RE_INTEGER_OVERFLOW"],
         },
     ]
@@ -493,7 +493,7 @@ def parse_same_site_priorities(codes_data: dict, standard: str):
 
 def parse_flips(standard: str):
     section = section_between(
-        standard, "#### 13.2.2 字长相关静态结果", "#### 13.2.3 可移植写法（建议性）"
+        standard, "#### 14.2.2 字长相关静态结果", "#### 14.2.3 可移植写法（建议性）"
     )
     items = []
     for cells in table_rows(section):
@@ -507,7 +507,7 @@ def parse_flips(standard: str):
             "expected_w64": strip_code(cells[2]),
         })
     if len(items) != 17:
-        raise CoverageError(f"expected 17 rows in standard §13.2.2, found {len(items)}")
+        raise CoverageError(f"expected 17 rows in standard §14.2.2, found {len(items)}")
     return items
 
 
@@ -526,7 +526,7 @@ def parse_annotations(standard: str):
     if len(annotations) != 16:
         raise CoverageError(f"expected 16 annotations in standard §2.3, found {len(annotations)}")
 
-    section = section_between(standard, "### 8.6 注解与效果", "### 8.7 不支持的函数形态")
+    section = section_between(standard, "### 9.6 注解与效果", "### 9.7 不支持的函数形态")
     details = {}
     for cells in table_rows(section):
         first = cells[0]
@@ -652,7 +652,7 @@ def parse_exit_strategies(design: str):
 
 
 def parse_standard_codes(standard: str):
-    section = section_between(standard, "### 12.3 诊断码（完整集）", "### 12.4 不可达代码")
+    section = section_between(standard, "### 13.3 诊断码（完整集）", "### 13.4 不可达代码")
     order = []
     for line in section.splitlines():
         line = line.strip()
@@ -662,10 +662,10 @@ def parse_standard_codes(standard: str):
         code = strip_code(cells[0]) if cells else ""
         if re.fullmatch(r"TC_(?:CE|RE)_[A-Z0-9_]+", code):
             if code in order:
-                raise CoverageError(f"duplicate code in standard §12.3: {code}")
+                raise CoverageError(f"duplicate code in standard §13.3: {code}")
             order.append(code)
-    if len(order) != 80:
-        raise CoverageError(f"expected 80 codes in standard §12.3, found {len(order)}")
+    if len(order) != 87:
+        raise CoverageError(f"expected 87 codes in standard §13.3, found {len(order)}")
     return order
 
 
@@ -1097,7 +1097,7 @@ S4_COVERED_ROWS = {
         "TC-SEM-MODE-0104", "TC-SEM-MODE-0105",
     ],
     "code:TC_CE_MODE:stage": ["TC-SEM-MODE-0104"],
-    # §8.8.2/§12.2 #10 call checks.
+    # §9.8.2/§13.2 #10 call checks.
     "code:TC_CE_ARGUMENT_COUNT:trigger": ["TC-SEM-CALL-0104"],
     "code:TC_CE_ARGUMENT_COUNT:no_false_positive": ["TC-TOOL-SEM-0106"],
     "code:TC_CE_ARGUMENT_COUNT:position": ["TC-SEM-CALL-0104"],
@@ -1197,7 +1197,7 @@ S4_COVERED_ROWS = {
         "TC-SEM-ANN-0250", "TC-SEM-ANN-0251",
     ],
     "code:TC_CE_ANNOTATION:stage": ["TC-SEM-ANN-0201"],
-    # §12.2 ordering rules exercised by S4 combinations.
+    # §13.2 ordering rules exercised by S4 combinations.
     "first_diag_rule:02:combination_case": ["TC-SEM-CFG-0004"],
     "first_diag_rule:03:combination_case": [
         "TC-SEM-CFG-0003", "TC-SEM-CFG-0022", "TC-SEM-CFG-0023",
@@ -1500,6 +1500,38 @@ S9_COVERED_ROWS = {
     "design12:15:gate_case": ["TC-DET-S9-0001"],
 }
 
+S12_COVERED_ROWS = {
+    "first_diag_rule:11:combination_case": ["TC-ASM-0042", "TC-ASM-0050"],
+    "code:TC_CE_ASM_TARGET:trigger": ["TC-ASM-0017", "TC-ASM-0042"],
+    "code:TC_CE_ASM_TARGET:no_false_positive": ["TC-ASM-0001"],
+    "code:TC_CE_ASM_TARGET:position": ["TC-ASM-0017"],
+    "code:TC_CE_ASM_TARGET:stage": ["TC-ASM-0017"],
+    "code:TC_CE_ASM_OPERAND:trigger": ["TC-ASM-0018", "TC-ASM-0034", "TC-ASM-0036", "TC-ASM-0047"],
+    "code:TC_CE_ASM_OPERAND:no_false_positive": ["TC-ASM-0004", "TC-ASM-0005"],
+    "code:TC_CE_ASM_OPERAND:position": ["TC-ASM-0018"],
+    "code:TC_CE_ASM_OPERAND:stage": ["TC-ASM-0018"],
+    "code:TC_CE_ASM_CLOBBER:trigger": ["TC-ASM-0019", "TC-ASM-0047"],
+    "code:TC_CE_ASM_CLOBBER:no_false_positive": ["TC-ASM-0007", "TC-ASM-0043"],
+    "code:TC_CE_ASM_CLOBBER:position": ["TC-ASM-0019"],
+    "code:TC_CE_ASM_CLOBBER:stage": ["TC-ASM-0019"],
+    "code:TC_CE_ASM_LABEL:trigger": ["TC-ASM-0020", "TC-ASM-0040"],
+    "code:TC_CE_ASM_LABEL:no_false_positive": ["TC-ASM-0011"],
+    "code:TC_CE_ASM_LABEL:position": ["TC-ASM-0020"],
+    "code:TC_CE_ASM_LABEL:stage": ["TC-ASM-0020"],
+    "code:TC_CE_ASM_SYMBOL:trigger": ["TC-ASM-0038", "TC-ASM-0050"],
+    "code:TC_CE_ASM_SYMBOL:no_false_positive": ["TC-ASM-0038"],
+    "code:TC_CE_ASM_SYMBOL:position": ["TC-ASM-0038"],
+    "code:TC_CE_ASM_SYMBOL:stage": ["TC-ASM-0038"],
+    "code:TC_CE_ASM_VM:trigger": ["TC-ASM-0016", "TC-ASM-0042"],
+    "code:TC_CE_ASM_VM:no_false_positive": ["TC-ASM-0001"],
+    "code:TC_CE_ASM_VM:position": ["TC-ASM-0016"],
+    "code:TC_CE_ASM_VM:stage": ["TC-ASM-0016"],
+    "code:TC_CE_ASM_EFFECT:trigger": ["TC-ASM-0021"],
+    "code:TC_CE_ASM_EFFECT:no_false_positive": ["TC-ASM-0009", "TC-ASM-0010"],
+    "code:TC_CE_ASM_EFFECT:position": ["TC-ASM-0021"],
+    "code:TC_CE_ASM_EFFECT:stage": ["TC-ASM-0021"],
+}
+
 S10_COVERED_ROWS = {
     # RISC-V 32 target admission: platform/ELF/device/checked/input gate,
     # ILP32 C interop, static parity, long-term corpus and release audit.
@@ -1760,7 +1792,7 @@ def build_rows(codes_data: dict, standard: str, design: str, test_plan: str):
         for slot in ("trigger", "no_false_positive", "position", "stage"):
             rows.append(slot_row(
                 "code", f"code:{code}", code, slot,
-                "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+                "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
                 code=code, print_name=entry.get("print_name"),
                 stage=entry.get("stage"), report_stage=entry.get("report_stage"),
                 group=entry.get("group"), kind=entry.get("kind"),
@@ -1771,7 +1803,7 @@ def build_rows(codes_data: dict, standard: str, design: str, test_plan: str):
             for slot in ("w32", "w64"):
                 rows.append(slot_row(
                     "code", f"code:{code}", code, slot,
-                    "standard §13.2.2 word-size instantiation; test plan §3.6",
+                    "standard §14.2.2 word-size instantiation; test plan §3.6",
                     code=code, w_sensitive=True,
                     first_test_stage=entry.get("first_test_stage"),
                 ))
@@ -1812,7 +1844,7 @@ def build_rows(codes_data: dict, standard: str, design: str, test_plan: str):
         rows.append(slot_row(
             "first_diag_rule", f"first_diag_rule:{item['number']:02d}",
             f"{item['number']}. {item['title']}", "combination_case",
-            "standard §12.2, test plan §3.6/§6.1",
+            "standard §13.2, test plan §3.6/§6.1",
             number=item["number"], title=item["title"], detail=item["detail"],
         ))
 
@@ -1826,7 +1858,7 @@ def build_rows(codes_data: dict, standard: str, design: str, test_plan: str):
         for slot in ("w32", "w64"):
             rows.append(slot_row(
                 "flip32_64", item["item_id"], item["item"], slot,
-                "standard §13.2.2, test plan §3.6/§8.2",
+                "standard §14.2.2, test plan §3.6/§8.2",
                 expected_w32=item["expected_w32"],
                 expected_w64=item["expected_w64"],
             ))
@@ -1882,7 +1914,7 @@ def build_rows(codes_data: dict, standard: str, design: str, test_plan: str):
         for covered in (S1_COVERED_ROWS, S2_COVERED_ROWS, S3_COVERED_ROWS,
                         S4_COVERED_ROWS, S5_COVERED_ROWS, S6_COVERED_ROWS,
                         S7_COVERED_ROWS, S8_COVERED_ROWS, S9_COVERED_ROWS,
-                        S10_COVERED_ROWS):
+                        S10_COVERED_ROWS, S12_COVERED_ROWS):
             case_ids = covered.get(row["id"])
             if case_ids:
                 row["status"] = "covered"
@@ -1933,7 +1965,7 @@ def build_document(codes_data, standard_text, design_text, test_plan_text,
     categories, total = summarize(rows)
     return {
         "schema": "tc-traceability-coverage/1",
-        "language_version": codes_data.get("language_version", "0.0.46"),
+        "language_version": codes_data.get("language_version", "0.0.50"),
         "spec": codes_data.get("spec", ""),
         "generated_from": {
             "codes_json": str(codes_path.relative_to(REPO_ROOT)) if codes_path.is_relative_to(REPO_ROOT) else str(codes_path),
@@ -1962,6 +1994,7 @@ def build_document(codes_data, standard_text, design_text, test_plan_text,
             "s8_covered_rows": sorted(S8_COVERED_ROWS),
             "s9_covered_rows": sorted(S9_COVERED_ROWS),
             "s10_covered_rows": sorted(S10_COVERED_ROWS),
+            "s12_covered_rows": sorted(S12_COVERED_ROWS),
             "scope_na_rows": sorted(SCOPE_NA_ROWS),
         },
         "cross_checks": {
@@ -1979,9 +2012,9 @@ def build_document(codes_data, standard_text, design_text, test_plan_text,
 def render_markdown(doc) -> str:
     summary = doc["summary"]
     lines = [
-        "# TC-Compiler 0.0.46 Structural Coverage Matrix",
+        "# TC-Compiler 0.0.50 Structural Coverage Matrix",
         "",
-        "> Generated from the 0.0.46 standard, design and test plan.",
+        "> Generated from the 0.0.50 standard, 0.0.46 design and baseline test plan.",
         "> **Every row starts as `uncovered`; a row becomes `covered` only when it",
         "> carries at least one `case_ids` entry.** Coverage comes from the named",
         "> stage tables; missing coverage remains explicit (test plan §3.6/§7.5).",

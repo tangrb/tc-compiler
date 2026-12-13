@@ -9,7 +9,8 @@
 - 收敛 intrinsics registry 为 TC 核心类型（`ptr<uint8>`/`usize`/`void`），helper 调用方式仅作实现细节；新增 `TC_CE_ASM_SYMBOL`，加固标签、语句分隔符和块注释后的 directive 边界，并将对象符号审计改为按 raw asm/编译器来源区分。
 - 标准内部完成去重与着重标记清理，明确标准相对设计、实现约定和测试计划的唯一规范效力。
 - 明确 raw asm 浮点字面量必须使用 `0.5` 形式，孤立 `.` 与 `.5` 均按点号符号候选拒绝；外部符号 descriptor 名称不得重复。
-- FD 可执行门禁与 M0a 工具链检查通过：schema 2 manifest 从 50 个 case、128 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；fixture loader 校验语义期望、诊断位置、导入闭包与外部符号 stub，M0a probe 消费 8 个 toolchain descriptor，修复 `$d` GLOBAL UND 分类并独立观察 RISC-V PASS/FAIL。M0a 报告固化 commit、工具版本与产物摘要并由 CI 上传。可进入 M0b 实施。
+- FD 可执行门禁与 M0a 工具链检查通过：schema 2 manifest 从 50 个 case、128 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；fixture loader 校验语义期望、诊断位置、导入闭包与外部符号 stub，M0a probe 消费 8 个 toolchain descriptor，修复 `$d` GLOBAL UND 分类并独立观察 RISC-V PASS/FAIL。M0a 报告固化 commit、工具版本与产物摘要并由 CI 上传。
+- M0b 完成：落地 `TcParseAsm`、`TcInstrAux`、`TcAsmOperand`、`TcIntrinsicId`、linemap raw-line 接口、53 opcode/87 诊断/10 项 registry 表与四 profile 可复现 B0；8 个产品套件以 WILL_FAIL 骨架注册，旧实现按预期失败且不改变既有接受集或 lowering。
 
 ## [0.0.49]
 

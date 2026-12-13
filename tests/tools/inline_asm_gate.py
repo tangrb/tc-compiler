@@ -359,8 +359,11 @@ def validate(require_frozen: bool = False, *, standard_text: str | None = None,
         require(re.search(rf"(?<![A-Za-z0-9_.]){re.escape(suite)}(?![A-Za-z0-9_.])", command_text),
                 f"suite missing from acceptance commands: {suite}")
     cmake = (ROOT / "tests/CMakeLists.txt").read_text(encoding="utf-8")
-    registered = set(re.findall(r"add_test\(NAME\s+([^\s)]+)", cmake))
-    require(not registered.intersection(SUITES), "planned suite registered before M0b")
+    registered = re.findall(r"add_test\(NAME\s+([^\s)]+)", cmake)
+    for suite in SUITES:
+        require(registered.count(suite) == 1, f"M0b skeleton registration missing or duplicated: {suite}")
+        require(f"set_tests_properties({suite} PROPERTIES WILL_FAIL TRUE" in cmake,
+                f"M0b skeleton must remain WILL_FAIL until implementation: {suite}")
     for index in INDEXES:
         text = index.read_text(encoding="utf-8")
         for suite in SUITES:

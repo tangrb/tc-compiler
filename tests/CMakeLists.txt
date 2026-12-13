@@ -483,6 +483,68 @@ if(TC_ENABLE_AOT_TESTS)
                      --output ${CMAKE_BINARY_DIR}/inline-asm-m0a.json
                      --timeout 120)
     set_tests_properties(toolchain.inline_asm_m0a PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME toolchain.inline_asm_b0
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_b0.py
+                     --check --selftest
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --clang ${TC_TARGET_CLANG}
+                     --lld ${TC_LLD}
+                     --llvm-ar ${TC_LLVM_ARCHIVER}
+                     --llvm-nm ${TC_LLVM_NM}
+                     --m0a-report ${CMAKE_BINARY_DIR}/inline-asm-m0a.json
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-b0
+                     --output ${CMAKE_BINARY_DIR}/inline-asm-b0.json
+                     --timeout 120)
+    set_tests_properties(toolchain.inline_asm_b0 PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME frontend.inline_asm
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     --mode frontend --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/frontend)
+    set_tests_properties(frontend.inline_asm PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+    add_test(NAME ir.asm_intrinsics
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     --mode ir --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/ir)
+    set_tests_properties(ir.asm_intrinsics PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+    add_test(NAME backend.inline_asm_shape
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     --mode shape --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/shape)
+    set_tests_properties(backend.inline_asm_shape PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+    add_test(NAME backend.asm_execution
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     --mode execution --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/execution)
+    set_tests_properties(backend.asm_execution PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+    add_test(NAME runtime.intrinsics
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     --mode runtime --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/runtime)
+    set_tests_properties(runtime.intrinsics PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+    add_test(NAME conformance.s12_inline_asm
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     --mode conformance --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/conformance)
+    set_tests_properties(conformance.s12_inline_asm PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+    add_test(NAME determinism.s12
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     --mode determinism --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/determinism)
+    set_tests_properties(determinism.s12 PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+    add_test(NAME adversarial.inline_asm
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
+                     --mode adversarial --tc-aot $<TARGET_FILE:tc-aot>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/adversarial)
+    set_tests_properties(adversarial.inline_asm PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
     add_test(NAME toolchain.debug_elf
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/debug_elf_test.py
@@ -1021,11 +1083,11 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm_gate|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4)$")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^backend\\.(opt_facts|frame_analysis|report)$")
         list(APPEND tc_labels unit)
-    elseif(tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli)$")
+    elseif(tc_test_name MATCHES "^backend\\.(execution|asm_shape|inline_asm_shape|asm_execution|frame_abi|float_fuzz|report_cli)$")
         list(APPEND tc_labels conformance)
     elseif(tc_test_name STREQUAL "backend.perf")
         list(APPEND tc_labels toolchain)
@@ -1039,17 +1101,17 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^t2\\.(debug|gdb)" OR
        tc_test_name MATCHES "^vm\\.gdb\\.e2e$" OR
        tc_test_name STREQUAL "project.paths_aot" OR
-       tc_test_name MATCHES "^conformance\\.s(7|8|9|10)_" OR
+       tc_test_name MATCHES "^conformance\\.s(7|8|9|10|12)_" OR
        tc_test_name STREQUAL "conformance.abi_reverse" OR
-       tc_test_name MATCHES "^determinism\\.s(7|8|9|10|11)$" OR
+       tc_test_name MATCHES "^determinism\\.s(7|8|9|10|11|12)$" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name STREQUAL "toolchain.performance_baseline" OR
        tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|fp_state|perf)$" OR
-       tc_test_name STREQUAL "toolchain.inline_asm_m0a" OR
-       tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)$" OR
+       tc_test_name MATCHES "^toolchain\\.inline_asm_(m0a|b0)$" OR
+       tc_test_name MATCHES "^backend\\.(execution|asm_shape|inline_asm_shape|asm_execution|frame_abi|float_fuzz|report_cli|perf)$" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
-       tc_test_name STREQUAL "adversarial.runtime_layout" OR
+       tc_test_name MATCHES "^adversarial\\.(runtime_layout|inline_asm)$" OR
        tc_test_name MATCHES "^adversarial\\.backend_efficiency_m(2|4)$" OR
        tc_test_name MATCHES "^release\\.(layout|t6_repro|s10_audit)$")
         set(tc_is_aot TRUE)
@@ -1061,12 +1123,13 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|fp_state|perf)$" OR
-       tc_test_name STREQUAL "toolchain.inline_asm_m0a" OR
-       tc_test_name MATCHES "^backend\\.(execution|asm_shape|frame_abi|float_fuzz|report_cli|perf)$" OR
+       tc_test_name MATCHES "^toolchain\\.inline_asm_(m0a|b0)$" OR
+       tc_test_name MATCHES "^backend\\.(execution|asm_shape|inline_asm_shape|asm_execution|frame_abi|float_fuzz|report_cli|perf)$" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
-       tc_test_name STREQUAL "determinism.s11" OR
-       tc_test_name STREQUAL "adversarial.runtime_layout" OR
+       tc_test_name MATCHES "^determinism\\.s(11|12)$" OR
+       tc_test_name STREQUAL "conformance.s12_inline_asm" OR
+       tc_test_name MATCHES "^adversarial\\.(runtime_layout|inline_asm)$" OR
        tc_test_name MATCHES "^adversarial\\.backend_efficiency_m(2|4)$" OR
        tc_test_name STREQUAL "harness.selftest_stress" OR
        tc_test_name STREQUAL "toolchain.arena_prototype" OR

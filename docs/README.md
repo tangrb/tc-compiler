@@ -78,8 +78,8 @@ English: [README.en.md](README.en.md)。
 [tests/README.md](../tests/README.md)，门禁结论见 [门禁状态](gates/README.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
-- 当前工具链版本为 0.0.49，语言与契约版本保持 0.0.46/1；G0–G13 全部通过，v0.0.49 已正式发布。
-- 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，FD/M0a PASS，可进入 M0b 实施。
+- 当前工具链与语言版本为 0.0.50，契约版本为 2；G0–G13 与 G14 FD/M0a/M0b 全部通过，v0.0.49 已正式发布。
+- 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，FD/M0a/M0b PASS，可进入 M1 实施。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 

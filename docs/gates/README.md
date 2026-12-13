@@ -19,18 +19,18 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | G11 | 0.0.47 工具链与工程模型 | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 裸机瘦身与运行时模块化 | **PASS** | [G12](TC-G12门禁报告-0.0.48.md) |
 | G13 | 0.0.49 后端执行效率 | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
-| G14 | 0.0.50 内联汇编与私有 intrinsics | **FD/M0a PASS，待 M0b–M4** | [准入记录](TC-G14门禁报告-0.0.50.md)、[开发测试计划](../plans/TC开发计划-0.0.50.md)、[详细设计](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
+| G14 | 0.0.50 内联汇编与私有 intrinsics | **FD/M0a/M0b PASS，待 M1–M4** | [准入记录](TC-G14门禁报告-0.0.50.md)、[开发测试计划](../plans/TC开发计划-0.0.50.md)、[详细设计](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 
 ## 当前结论
 
-- G0–G13 全部通过；0.0.49 已正式发布。0.0.50 标准、设计与开发测试计划已冻结，FD 可执行门禁/M0a PASS，可进入 M0b 实施。
+- G0–G13 全部通过；0.0.49 已正式发布。0.0.50 标准、设计与开发测试计划已冻结，FD/M0a/M0b PASS，可进入 M1 实施。
 - 0.0.50 规定 AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有
-  intrinsics 边界；schema 2 manifest 从 50 个 case、128 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求，产品套件尚未注册为当前 CTest。
+  intrinsics 边界；schema 2 manifest 从 50 个 case、128 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；M0b 已将产品套件注册为 WILL_FAIL 骨架。
 - 0.0.50 registry 只使用 TC 核心类型，helper 调用方式非 ABI；directive 边界覆盖标签、语句
   分隔符和块注释，全部点号符号候选（包括 section symbol）被拒绝，对象符号审计覆盖
   `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND 分类。
-- 当前注册 145 项 CTest（fast 71）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 144 项；`vm.gdb.protocol` 为 451 checks。
+- 当前注册 154 项 CTest（fast 74）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 153 项；`vm.gdb.protocol` 为 451 checks。0.0.50 M0b 完整 CTest 154/154、对抗 17/17、closeout 51/51 通过。
 - 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键
   源码/证据变异与 44 个布局变异全部杀死。
 - 测试基建支持有界 `--jobs`、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建与
@@ -49,10 +49,10 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | 0.0.47 | `cli.contract`、`project.*`、`linemap.unit`、`p4a.debug`、`t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.*`、`toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、`toolchain.diag_json`、`toolchain.presets`、`toolchain.reduce`、`release.t6_repro` |
 | 0.0.48 | `toolchain.runtime_size_fixtures`、`toolchain.size_baseline`、`toolchain.runtime_layout`、`toolchain.arena_prototype`、`runtime.unit`、`runtime.allocator`、`conformance.s11_artifact`、`conformance.s11_runtime_alloc`、`determinism.s11` |
 | 0.0.49 | `toolchain.backend_efficiency_*`、`backend.opt_facts`、`backend.frame_analysis`、`backend.report`、`backend.execution`、`backend.asm_shape`、`backend.frame_abi`、`backend.float_fuzz`、`backend.report_cli`、`backend.perf` |
-| 0.0.50 准入 | `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`adversarial.inline_asm_gate` |
-| 0.0.50（M0b–M4 计划） | `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、`determinism.s12`、`adversarial.inline_asm` |
+| 0.0.50 准入/M0b | `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`toolchain.inline_asm_b0`、`adversarial.inline_asm_gate`、M0b WILL_FAIL 产品骨架 |
+| 0.0.50 M0b 骨架 | `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、`determinism.s12`、`adversarial.inline_asm` |
 
-0.0.50 产品入口在 M0b–M4 实现前不得作为当前套件或 PASS 证据。各阶段结论、复现命令与当前限制见
+0.0.50 产品入口在 M0b 以 WILL_FAIL 骨架注册；M1–M4 实现前不得作为产品 PASS 证据。各阶段结论、复现命令与当前限制见
 [0.0.48 记录](TC-G12门禁报告-0.0.48.md)、[0.0.49 记录](TC-G13门禁报告-0.0.49.md)与
 [0.0.50 准入记录](TC-G14门禁报告-0.0.50.md)。
 

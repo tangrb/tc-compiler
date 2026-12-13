@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "ir/asm.h"
 #include "ir/operand.h"
 #include "ir/span.h"
 #include "ir/type.h"
@@ -75,6 +76,8 @@ typedef enum {
     TC_READ,
     TC_WRITE,
     TC_WRITELN,
+    TC_ASM,
+    TC_INTRINSIC,
     TC_OPCODE_COUNT
 } TcOpcode;
 
@@ -99,12 +102,15 @@ typedef struct {
     uint32_t *switch_targets;  /* 0 -> L0 ... d-1 -> Ld-1, otherwise Ld */
     size_t ntargets;
     TcSpan span;               /* diagnostic anchor: file + line + column */
+    const TcInstrAux *aux;     /* non-NULL only for TC_ASM/TC_INTRINSIC */
 } TcInstr;
 
 /* No-result instructions are exactly the standard §6.2 effect/control ops whose
  * LHS must be '_' (standard §6.15.1, design §3.2). */
 int tc_opcode_has_result(TcOpcode op);
 int tc_opcode_is_terminator(TcOpcode op);
+int tc_instr_has_result(const TcInstr *instr);
+int tc_instr_is_terminator(const TcInstr *instr);
 int tc_instr_lhs_is_valid(const TcInstr *instr);
 
 #endif /* TC_IR_INSTR_H */

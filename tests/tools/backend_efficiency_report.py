@@ -73,7 +73,7 @@ def validate_report(report: object) -> None:
     for field in ("toolchain_version", "language_version", "profile", "optimization_level"):
         require(isinstance(report[field], str) and report[field], f"{field} must be a nonempty string")
     require(uint64(report["contract_version"]), "contract_version must be uint64")
-    require(report["contract_version"] == 1, "unsupported contract version")
+    require(report["contract_version"] in (1, 2), "unsupported contract version")
     require(report["profile"] in PROFILES, "unknown profile")
     require(report["optimization_level"] in {"O0", "O2"}, "unknown optimization level")
     require(type(report["checked"]) is bool and type(report["debug"]) is bool,
@@ -162,7 +162,7 @@ def expect_invalid(base: dict, label: str) -> None:
     elif label == "wrong-type":
         report["contract_version"] = True
     elif label == "contract-version":
-        report["contract_version"] = 2
+        report["contract_version"] = 3
     elif label == "invalid-symbol":
         function["symbol"] = "../../evil"
     elif label == "top-level-source":

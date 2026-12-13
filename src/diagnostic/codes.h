@@ -1,11 +1,11 @@
-/* TC 0.0.46 contract: closed 80-code language diagnostic set (standard §12.3).
+/* TC 0.0.50 contract: closed 87-code language diagnostic set (standard §13.3).
  *
  * The enum order is the normative table order and is generated from
  * tests/traceability/codes.json by tests/traceability/gen_c_table.py:
- * indices 0..64 are the 65 TC_CE_* codes, 65..79 the 15 TC_RE_* codes.
+ * indices 0..71 are the 72 TC_CE_* codes, 72..86 the 15 TC_RE_* codes.
  *
  * TC_ERR_OUT_OF_MEMORY is NOT in this enum.  It is an implementation resource
- * error (standard §12.5.3) with its own channel and never participates in
+ * error (standard §13.5.3) with its own channel and never participates in
  * language first-diagnostic ordering.
  */
 #ifndef TC_DIAGNOSTIC_CODES_H
@@ -15,9 +15,9 @@
 
 #include "base/assert.h"
 
-#define TC_DIAG_CE_COUNT 65u
+#define TC_DIAG_CE_COUNT 72u
 #define TC_DIAG_RE_COUNT 15u
-#define TC_DIAG_CODE_COUNT 80u
+#define TC_DIAG_CODE_COUNT 87u
 
 typedef enum {
     TC_STAGE_LEX = 0,

@@ -21,21 +21,21 @@ semantic authorities.
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12](TC-G12门禁报告-0.0.48.md) |
 | G13 | 0.0.49 backend execution efficiency | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
-| G14 | 0.0.50 inline assembly and private intrinsics | **FD/M0a PASS, M0b–M4 PENDING** | [Admission record](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
+| G14 | 0.0.50 inline assembly and private intrinsics | **FD/M0a/M0b PASS, M1–M4 PENDING** | [Admission record](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 
 ## Current conclusion
 
 - G0–G13 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are frozen;
-  the executable FD gate and M0a pass, so M0b implementation may start.
+  the executable FD gate, M0a and M0b pass, so M1 implementation may start.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
-  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 128 real source/descriptor files with sidecars, covers 100 structural requirements, and the product suites are not current CTests yet.
+  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 128 real source/descriptor files with sidecars and covers 100 structural requirements. M0b registered the product suites as WILL_FAIL skeletons.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
   symbols and raw same-name GLOBAL UND entities.
-- The current suite registers 145 CTests (71 fast); closeout runs 2 automation gates and 51 static checks.
-  The CI preset runs 144 tests after excluding the resource-heavy `conformance.s10_long_branch`;
-  `vm.gdb.protocol` has 451 checks.
+- The current suite registers 154 CTests (74 fast); closeout runs 2 automation gates and 51 static checks.
+  The CI preset runs 153 tests after excluding the resource-heavy `conformance.s10_long_branch`;
+  `vm.gdb.protocol` has 451 checks. The 0.0.50 M0b full CTest 154/154, adversarial 17/17 and closeout 51/51 pass.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.
 - Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process snapshots,
@@ -57,10 +57,10 @@ semantic authorities.
 | 0.0.47 | `cli.contract`, `project.*`, `linemap.unit`, `p4a.debug`, `t1.observe`, `t2.debug`, `t2.gdb`, `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.*`, `toolchain.debug_elf`, `toolchain.g11_evidence`, `t4.diag`, `toolchain.diag_json`, `toolchain.presets`, `toolchain.reduce`, `release.t6_repro` |
 | 0.0.48 | `toolchain.runtime_size_fixtures`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `toolchain.arena_prototype`, `runtime.unit`, `runtime.allocator`, `conformance.s11_artifact`, `conformance.s11_runtime_alloc`, `determinism.s11` |
 | 0.0.49 | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
-| 0.0.50 admission | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `adversarial.inline_asm_gate` |
-| 0.0.50 (M0b–M4 planned) | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
+| 0.0.50 admission/M0b | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `adversarial.inline_asm_gate`, M0b WILL_FAIL product skeletons |
+| 0.0.50 M0b skeletons | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 
-The 0.0.50 product entry points must not be treated as current suites or PASS evidence before M0b–M4 implementation.
+The 0.0.50 product entry points are registered as WILL_FAIL skeletons in M0b and must not be treated as product PASS evidence before M1–M4 implementation.
 Conclusions, reproduction commands and current limits are in the
 [0.0.48 record](TC-G12门禁报告-0.0.48.md), [0.0.49 record](TC-G13门禁报告-0.0.49.md) and
 [0.0.50 admission record](TC-G14门禁报告-0.0.50.md).

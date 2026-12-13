@@ -18,7 +18,7 @@ static const char *const tc_opcode_names[TC_OPCODE_COUNT] = {
     "ptradd", "ptrsub", "ptrdiff", "ptreq", "ptrne", "ptrlt", "ptrle",
     "ptrgt", "ptrge", "sizeof", "funcaddr", "call", "call_indirect",
     "funceq", "funcne", "make", "copy", "br", "br_if", "switch",
-    "return", "trap", "read", "write", "writeln"
+    "return", "trap", "read", "write", "writeln", "asm", "intrinsic"
 };
 
 static const char *tc_mode_suffix(TcOpMode mode) {
@@ -257,7 +257,7 @@ int tc_ir_print(const TcIR *ir, FILE *out) {
     if (ir == NULL || out == NULL) {
         return -1;
     }
-    fprintf(out, "tc-ir 0.0.46 profile=%s w=%u endian=%s\n",
+    fprintf(out, "tc-ir 0.0.50 profile=%s w=%u endian=%s\n",
             ir->profile != NULL && ir->profile->target != NULL
                 ? ir->profile->target->name
                 : "-",

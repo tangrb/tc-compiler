@@ -80,11 +80,11 @@ Current capabilities, verification scope and limits are maintained in
 [gate status](gates/README.en.md). This page is navigation only and does not duplicate
 capability lists or test counts.
 
-- Current toolchain 0.0.49 keeps language/contract 0.0.46/1; G0–G13 PASS and
+- Current toolchain and language version are 0.0.50 with contract 2; G0–G13 and G14 FD/M0a/M0b PASS and
   v0.0.49 is released.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),
   [inline assembly/runtime intrinsics design](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-  and [development test plan](plans/TC开发计划-0.0.50.md) are frozen; FD/M0a pass and M0b implementation may start.
+  and [development test plan](plans/TC开发计划-0.0.50.md) are frozen; FD/M0a/M0b pass and M1 implementation may start.
 - No C host public library, embedding API or ABI is provided; the private entry points are
   `tc`/`tc-vm`/`tc-aot`.
 - Both 32/64 are targets; `usize`/`isize` are platform-word types.

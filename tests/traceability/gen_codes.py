@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate the 0.0.46 machine-readable diagnostic-code table.
+"""Generate the 0.0.50 machine-readable diagnostic-code table.
 
-Single normative source: docs/standards/TC语言及编译器标准-0.0.46.md §12.3.
-Position rules: same document §12.5.1.
-First-test stage: docs/plans/TC开发测试计划-0.0.46.md 附录 A.
+Single normative source: docs/standards/TC语言及编译器标准-0.0.50.md §13.3.
+Position rules: same document §13.5.1.
+First-test stage: the 0.0.46 appendix-A mapping is retained for unchanged codes;
+asm diagnostics default to S12.
 
 The generated JSON is committed.  `check_codes.py` re-derives the normative
 facts from the standard and verifies the committed JSON (and, optionally, the
@@ -25,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-STANDARD = ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.46.md"
+STANDARD = ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.50.md"
 PLAN = ROOT / "docs" / "plans" / "TC开发测试计划-0.0.46.md"
 OUT = Path(__file__).resolve().parent / "codes.json"
 
@@ -36,6 +37,7 @@ GROUPS = [
     ("名称/模块", "name_module"),
     ("类型/声明/控制", "type_decl_control"),
     ("安全/常量", "safety_const"),
+    ("内联汇编", "type_decl_control"),
     ("运行时", "runtime"),
 ]
 
@@ -49,13 +51,13 @@ def _plain(cell: str) -> str:
 
 
 def parse_standard_codes(text: str) -> list[dict]:
-    """Parse the five §12.3 tables in document order."""
+    """Parse the six §13.3 tables in document order."""
     lines = text.splitlines()
     try:
-        start = next(i for i, l in enumerate(lines) if l.startswith("### 12.3 "))
+        start = next(i for i, l in enumerate(lines) if l.startswith("### 13.3 "))
     except StopIteration:
-        raise SystemExit("standard: §12.3 not found")
-    end = next(i for i, l in enumerate(lines[start:], start) if l.startswith("### 12.4 "))
+        raise SystemExit("standard: §13.3 not found")
+    end = next(i for i, l in enumerate(lines[start:], start) if l.startswith("### 13.4 "))
     section = lines[start:end]
 
     group = None
@@ -75,7 +77,7 @@ def parse_standard_codes(text: str) -> list[dict]:
             code, print_name, trigger = cells
             stage = ""
         else:
-            raise SystemExit(f"unexpected §12.3 row: {line!r}")
+            raise SystemExit(f"unexpected §13.3 row: {line!r}")
         code = _plain(code)
         if not CODE_RE.fullmatch(f"`{code}`"):
             raise SystemExit(f"bad code name: {code!r}")
@@ -95,13 +97,13 @@ def parse_standard_codes(text: str) -> list[dict]:
 
 
 def parse_positions(text: str) -> dict[str, str]:
-    """Parse every code mentioned in the §12.5.1 position table."""
+    """Parse every code mentioned in the §13.5.1 position table."""
     lines = text.splitlines()
     try:
-        start = next(i for i, l in enumerate(lines) if l.startswith("#### 12.5.1 "))
+        start = next(i for i, l in enumerate(lines) if l.startswith("#### 13.5.1 "))
     except StopIteration:
-        raise SystemExit("standard: §12.5.1 not found")
-    end = next(i for i, l in enumerate(lines[start:], start) if l.startswith("#### 12.5.2 "))
+        raise SystemExit("standard: §13.5.1 not found")
+    end = next(i for i, l in enumerate(lines[start:], start) if l.startswith("#### 13.5.2 "))
     positions: dict[str, str] = {}
     for line in lines[start:end]:
         stripped = line.strip()
@@ -195,6 +197,11 @@ SAME_SITE_RANK = {
     "TC_CE_UNSAFE_CALL": 50,
     "TC_CE_FAST_CALL": 50,
     "TC_CE_SAFE_VIOLATION": 60,
+    "TC_CE_ASM_VM": 70,
+    "TC_CE_ASM_TARGET": 65,
+    "TC_CE_ASM_LABEL": 63,
+    "TC_CE_ASM_SYMBOL": 62,
+    "TC_CE_ASM_OPERAND": 61,
 }
 
 # §6.3.1 fixed strict-float exception priority: INVALID → DIV_ZERO →
@@ -228,8 +235,9 @@ def build() -> dict:
 
     missing = [c["code"] for c in codes if c["code"] not in positions]
     if missing:
-        raise SystemExit(f"no §12.5.1 position rule for: {', '.join(missing)}")
-    missing = [c["code"] for c in codes if c["code"] not in first_test]
+        raise SystemExit(f"no §13.5.1 position rule for: {', '.join(missing)}")
+    missing = [c["code"] for c in codes if c["code"] not in first_test and
+               not c["code"].startswith("TC_CE_ASM_")]
     if missing:
         raise SystemExit(f"no 附录 A first-test stage for: {', '.join(missing)}")
 
@@ -238,7 +246,7 @@ def build() -> dict:
         c["report_stage"] = "IMPORT" if code in IMPORT_CODES else c["stage"]
         c["position"] = positions[code]
         c["w_sensitive"] = code in w_sensitive
-        c["first_test_stage"] = first_test[code]
+        c["first_test_stage"] = first_test.get(code, "S12")
         c["same_site_rank"] = SAME_SITE_RANK.get(code, 0)
         c["clause_rank"] = CLAUSE_RANK.get(code, 0)
 
@@ -257,8 +265,8 @@ def build() -> dict:
         "clause_rank",
     ]
     return {
-        "spec": "docs/standards/TC语言及编译器标准-0.0.46.md §12.3; §12.5.1; docs/plans/TC开发测试计划-0.0.46.md 附录 A",
-        "language_version": "0.0.46",
+        "spec": "docs/standards/TC语言及编译器标准-0.0.50.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.50.md §3.2/§6.1",
+        "language_version": "0.0.50",
         "codes": [{k: c[k] for k in ordered} for c in codes],
     }
 

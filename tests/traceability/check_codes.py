@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Validate tests/traceability/codes.json against the 0.0.46 standard.
+"""Validate tests/traceability/codes.json against the 0.0.50 standard.
 
-The authoritative source is docs/standards/TC语言及编译器标准-0.0.46.md:
-  * section 12.3 (the complete 65 CE + 15 RE table),
-  * the section 12.3 preamble "字长相关条件" paragraph (the 12 W-sensitive
+The authoritative source is docs/standards/TC语言及编译器标准-0.0.50.md:
+  * section 13.3 (the complete 72 CE + 15 RE table),
+  * the section 13.3 preamble "字长相关条件" paragraph (the 12 W-sensitive
     codes), and
-  * section 12.2 / the IMPORT paragraph (the five IMPORT-report codes).
+  * section 13.2 / the IMPORT paragraph (the five IMPORT-report codes).
 
 All tables and code sets are parsed from the Markdown.  Nothing about the
-80-code set is hardcoded here except the shapes needed to validate it.
+87-code set is hardcoded here except the shapes needed to validate it.
 
 Exit code 0 = codes.json is consistent; 1 = any mismatch or missing input.
 """
@@ -25,7 +25,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CODES = Path(__file__).resolve().parent / "codes.json"
-DEFAULT_STANDARD = REPO_ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.46.md"
+DEFAULT_STANDARD = REPO_ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.50.md"
 
 STATIC_STAGES = {"LEX", "SYN", "LEX/SYN", "SEM", "CT"}
 CODE_RE = re.compile(r"^TC_(CE|RE)_[A-Z0-9_]+$")
@@ -66,7 +66,7 @@ def strip_code(cell: str) -> str:
 
 def parse_standard_codes(text: str):
     """Return (rows, table order, IMPORT codes, W-sensitive codes)."""
-    section = section_between(text, "### 12.3 诊断码（完整集）", "### 12.4 不可达代码")
+    section = section_between(text, "### 13.3 诊断码（完整集）", "### 13.4 不可达代码")
 
     preamble = section.split("#### 词法/语法", 1)[0]
     m = re.search(r"\*\*字长相关条件\*\*[：:](.*?)。", preamble, re.S)
@@ -114,8 +114,8 @@ def parse_standard_codes(text: str):
         }
         order.append(code)
 
-    if len(order) != 80:
-        raise ValueError(f"12.3 table must contain 80 codes, parsed {len(order)}")
+    if len(order) != 87:
+        raise ValueError(f"13.3 table must contain 87 codes, parsed {len(order)}")
     return rows, order, import_codes, w_sensitive  # type: ignore[return-value]
 
 
@@ -182,10 +182,10 @@ def check_codes(data: dict, standard_rows: dict[str, dict[str, str]],
 
     ce_count = sum(1 for code in actual if code.startswith("TC_CE_"))
     re_count = sum(1 for code in actual if code.startswith("TC_RE_"))
-    if ce_count != 65 or re_count != 15:
-        errors.append(f"code counts must be 65 TC_CE_* + 15 TC_RE_*, found {ce_count}+{re_count}")
-    if len(entries) != 80:
-        errors.append(f"codes.json must contain 80 entries, found {len(entries)}")
+    if ce_count != 72 or re_count != 15:
+        errors.append(f"code counts must be 72 TC_CE_* + 15 TC_RE_*, found {ce_count}+{re_count}")
+    if len(entries) != 87:
+        errors.append(f"codes.json must contain 87 entries, found {len(entries)}")
 
     for code in standard_order:
         entry = seen.get(code)
@@ -377,8 +377,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(
-        "OK: codes.json matches standard 12.3 "
-        f"({len(standard_order)} codes: 65 TC_CE_* + 15 TC_RE_*; "
+        "OK: codes.json matches standard 13.3 "
+        f"({len(standard_order)} codes: 72 TC_CE_* + 15 TC_RE_*; "
         f"{len(w_sensitive)} W-sensitive; {len(import_codes)} IMPORT-report)"
     )
     if args.c_table_dump is not None:

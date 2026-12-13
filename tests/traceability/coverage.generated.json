@@ -1,15 +1,15 @@
 {
   "schema": "tc-traceability-coverage/1",
-  "language_version": "0.0.46",
-  "spec": "docs/standards/TC语言及编译器标准-0.0.46.md §12.3; §12.5.1; docs/plans/TC开发测试计划-0.0.46.md 附录 A",
+  "language_version": "0.0.50",
+  "spec": "docs/standards/TC语言及编译器标准-0.0.50.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.50.md §3.2/§6.1",
   "generated_from": {
     "codes_json": "tests/traceability/codes.json",
-    "standard": "docs/standards/TC语言及编译器标准-0.0.46.md",
+    "standard": "docs/standards/TC语言及编译器标准-0.0.50.md",
     "design": "docs/designs/TC原生编译器设计说明书-0.0.46.md",
     "test_plan": "docs/plans/TC开发测试计划-0.0.46.md",
     "sha256": {
-      "codes_json": "88884a0b10dee6a4931dd9f2768271a2815f22f1d6a4936f21e1cc291609dd2a",
-      "standard": "bed708557ee9e9f578288e424a85c8c64bdd643bad165d19288766af75ca1676",
+      "codes_json": "00b401d3e7f08d2894472c19c4b844104b99534d1427b0c17bf53aed68bf6526",
+      "standard": "5afdf76b2936406591f67740127f06e5275b972913e9e489bc8a3d3826545025",
       "design": "91495a7e41d12ea572e6e3acfb4056bd5fd88931254e72890dfda3953f33c9a0",
       "test_plan": "b54511936115b960c3b3e85449ab6b29eea0b7d6d295f5d579c9e2ea7c8eaa47"
     }
@@ -768,18 +768,49 @@
       "design12:15:gate_case",
       "design12:15:suite_mapping"
     ],
+    "s12_covered_rows": [
+      "code:TC_CE_ASM_CLOBBER:no_false_positive",
+      "code:TC_CE_ASM_CLOBBER:position",
+      "code:TC_CE_ASM_CLOBBER:stage",
+      "code:TC_CE_ASM_CLOBBER:trigger",
+      "code:TC_CE_ASM_EFFECT:no_false_positive",
+      "code:TC_CE_ASM_EFFECT:position",
+      "code:TC_CE_ASM_EFFECT:stage",
+      "code:TC_CE_ASM_EFFECT:trigger",
+      "code:TC_CE_ASM_LABEL:no_false_positive",
+      "code:TC_CE_ASM_LABEL:position",
+      "code:TC_CE_ASM_LABEL:stage",
+      "code:TC_CE_ASM_LABEL:trigger",
+      "code:TC_CE_ASM_OPERAND:no_false_positive",
+      "code:TC_CE_ASM_OPERAND:position",
+      "code:TC_CE_ASM_OPERAND:stage",
+      "code:TC_CE_ASM_OPERAND:trigger",
+      "code:TC_CE_ASM_SYMBOL:no_false_positive",
+      "code:TC_CE_ASM_SYMBOL:position",
+      "code:TC_CE_ASM_SYMBOL:stage",
+      "code:TC_CE_ASM_SYMBOL:trigger",
+      "code:TC_CE_ASM_TARGET:no_false_positive",
+      "code:TC_CE_ASM_TARGET:position",
+      "code:TC_CE_ASM_TARGET:stage",
+      "code:TC_CE_ASM_TARGET:trigger",
+      "code:TC_CE_ASM_VM:no_false_positive",
+      "code:TC_CE_ASM_VM:position",
+      "code:TC_CE_ASM_VM:stage",
+      "code:TC_CE_ASM_VM:trigger",
+      "first_diag_rule:11:combination_case"
+    ],
     "scope_na_rows": []
   },
   "cross_checks": {
     "standard_chapters": "§0-§14",
-    "diagnostic_codes": 80,
+    "diagnostic_codes": 87,
     "standard_opcodes": 63,
     "tc_opcode_enum": 51
   },
   "summary": {
-    "items": 231,
-    "slots": 636,
-    "covered": 636,
+    "items": 239,
+    "slots": 665,
+    "covered": 665,
     "uncovered": 0,
     "suspended": 0
   },
@@ -794,9 +825,9 @@
     },
     "code": {
       "label": "Diagnostic code",
-      "items": 80,
-      "slots": 344,
-      "covered": 344,
+      "items": 87,
+      "slots": 372,
+      "covered": 372,
       "uncovered": 0,
       "suspended": 0
     },
@@ -817,10 +848,10 @@
       "suspended": 0
     },
     "first_diag_rule": {
-      "label": "First-diagnostic rule (§12.2)",
-      "items": 10,
-      "slots": 10,
-      "covered": 10,
+      "label": "First-diagnostic rule (§13.2)",
+      "items": 11,
+      "slots": 11,
+      "covered": 11,
       "uncovered": 0,
       "suspended": 0
     },
@@ -1558,7 +1589,7 @@
       "item_id": "code:TC_CE_SYNTAX",
       "item": "TC_CE_SYNTAX",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-LEX-SYN-0001"
@@ -1578,7 +1609,7 @@
       "item_id": "code:TC_CE_SYNTAX",
       "item": "TC_CE_SYNTAX",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SYN-0001"
@@ -1598,7 +1629,7 @@
       "item_id": "code:TC_CE_SYNTAX",
       "item": "TC_CE_SYNTAX",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-LEX-SYN-0001",
@@ -1622,7 +1653,7 @@
       "item_id": "code:TC_CE_SYNTAX",
       "item": "TC_CE_SYNTAX",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-LEX-SYN-0001",
@@ -1643,7 +1674,7 @@
       "item_id": "code:TC_CE_MISSING_END",
       "item": "TC_CE_MISSING_END",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-END-0001"
@@ -1663,7 +1694,7 @@
       "item_id": "code:TC_CE_MISSING_END",
       "item": "TC_CE_MISSING_END",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SYN-0001"
@@ -1683,7 +1714,7 @@
       "item_id": "code:TC_CE_MISSING_END",
       "item": "TC_CE_MISSING_END",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-END-0004",
@@ -1704,7 +1735,7 @@
       "item_id": "code:TC_CE_MISSING_END",
       "item": "TC_CE_MISSING_END",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-END-0001"
@@ -1724,7 +1755,7 @@
       "item_id": "code:TC_CE_MODULE_LAYER",
       "item": "TC_CE_MODULE_LAYER",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-LAYER-0001"
@@ -1744,7 +1775,7 @@
       "item_id": "code:TC_CE_MODULE_LAYER",
       "item": "TC_CE_MODULE_LAYER",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SYN-0001"
@@ -1764,7 +1795,7 @@
       "item_id": "code:TC_CE_MODULE_LAYER",
       "item": "TC_CE_MODULE_LAYER",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-LAYER-0003"
@@ -1784,7 +1815,7 @@
       "item_id": "code:TC_CE_MODULE_LAYER",
       "item": "TC_CE_MODULE_LAYER",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-LAYER-0001"
@@ -1804,7 +1835,7 @@
       "item_id": "code:TC_CE_MISSING_VISIBILITY",
       "item": "TC_CE_MISSING_VISIBILITY",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-VIS-0001"
@@ -1824,7 +1855,7 @@
       "item_id": "code:TC_CE_MISSING_VISIBILITY",
       "item": "TC_CE_MISSING_VISIBILITY",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SYN-0001"
@@ -1844,7 +1875,7 @@
       "item_id": "code:TC_CE_MISSING_VISIBILITY",
       "item": "TC_CE_MISSING_VISIBILITY",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-VIS-0005"
@@ -1864,7 +1895,7 @@
       "item_id": "code:TC_CE_MISSING_VISIBILITY",
       "item": "TC_CE_MISSING_VISIBILITY",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-VIS-0002"
@@ -1884,7 +1915,7 @@
       "item_id": "code:TC_CE_PROGRAM_MODE_MISUSE",
       "item": "TC_CE_PROGRAM_MODE_MISUSE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-MODE-0001"
@@ -1904,7 +1935,7 @@
       "item_id": "code:TC_CE_PROGRAM_MODE_MISUSE",
       "item": "TC_CE_PROGRAM_MODE_MISUSE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SYN-0002"
@@ -1924,7 +1955,7 @@
       "item_id": "code:TC_CE_PROGRAM_MODE_MISUSE",
       "item": "TC_CE_PROGRAM_MODE_MISUSE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-MODE-0005",
@@ -1945,7 +1976,7 @@
       "item_id": "code:TC_CE_PROGRAM_MODE_MISUSE",
       "item": "TC_CE_PROGRAM_MODE_MISUSE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-MODE-0008"
@@ -1965,7 +1996,7 @@
       "item_id": "code:TC_CE_VAR_MISSING_INIT",
       "item": "TC_CE_VAR_MISSING_INIT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-VAR-0001"
@@ -1985,7 +2016,7 @@
       "item_id": "code:TC_CE_VAR_MISSING_INIT",
       "item": "TC_CE_VAR_MISSING_INIT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SYN-0002"
@@ -2005,7 +2036,7 @@
       "item_id": "code:TC_CE_VAR_MISSING_INIT",
       "item": "TC_CE_VAR_MISSING_INIT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-VAR-0003"
@@ -2025,7 +2056,7 @@
       "item_id": "code:TC_CE_VAR_MISSING_INIT",
       "item": "TC_CE_VAR_MISSING_INIT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SYN-VAR-0002"
@@ -2045,7 +2076,7 @@
       "item_id": "code:TC_CE_LITERAL_LEX_RANGE",
       "item": "TC_CE_LITERAL_LEX_RANGE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-LEX-SYN-0015"
@@ -2065,7 +2096,7 @@
       "item_id": "code:TC_CE_LITERAL_LEX_RANGE",
       "item": "TC_CE_LITERAL_LEX_RANGE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SYN-0004"
@@ -2085,7 +2116,7 @@
       "item_id": "code:TC_CE_LITERAL_LEX_RANGE",
       "item": "TC_CE_LITERAL_LEX_RANGE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-LEX-SYN-0016"
@@ -2105,7 +2136,7 @@
       "item_id": "code:TC_CE_LITERAL_LEX_RANGE",
       "item": "TC_CE_LITERAL_LEX_RANGE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-LEX-SYN-0017"
@@ -2125,7 +2156,7 @@
       "item_id": "code:TC_CE_UNDEFINED_NAME",
       "item": "TC_CE_UNDEFINED_NAME",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0001"
@@ -2145,7 +2176,7 @@
       "item_id": "code:TC_CE_UNDEFINED_NAME",
       "item": "TC_CE_UNDEFINED_NAME",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -2165,7 +2196,7 @@
       "item_id": "code:TC_CE_UNDEFINED_NAME",
       "item": "TC_CE_UNDEFINED_NAME",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0007",
@@ -2186,7 +2217,7 @@
       "item_id": "code:TC_CE_UNDEFINED_NAME",
       "item": "TC_CE_UNDEFINED_NAME",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0001"
@@ -2206,7 +2237,7 @@
       "item_id": "code:TC_CE_DUPLICATE_NAME",
       "item": "TC_CE_DUPLICATE_NAME",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0002"
@@ -2226,7 +2257,7 @@
       "item_id": "code:TC_CE_DUPLICATE_NAME",
       "item": "TC_CE_DUPLICATE_NAME",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -2246,7 +2277,7 @@
       "item_id": "code:TC_CE_DUPLICATE_NAME",
       "item": "TC_CE_DUPLICATE_NAME",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0002"
@@ -2266,7 +2297,7 @@
       "item_id": "code:TC_CE_DUPLICATE_NAME",
       "item": "TC_CE_DUPLICATE_NAME",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0002"
@@ -2286,7 +2317,7 @@
       "item_id": "code:TC_CE_DUPLICATE_MEMBER",
       "item": "TC_CE_DUPLICATE_MEMBER",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0102"
@@ -2306,7 +2337,7 @@
       "item_id": "code:TC_CE_DUPLICATE_MEMBER",
       "item": "TC_CE_DUPLICATE_MEMBER",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0008"
@@ -2326,7 +2357,7 @@
       "item_id": "code:TC_CE_DUPLICATE_MEMBER",
       "item": "TC_CE_DUPLICATE_MEMBER",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0102"
@@ -2346,7 +2377,7 @@
       "item_id": "code:TC_CE_DUPLICATE_MEMBER",
       "item": "TC_CE_DUPLICATE_MEMBER",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0102"
@@ -2366,7 +2397,7 @@
       "item_id": "code:TC_CE_DUPLICATE_PARAMETER",
       "item": "TC_CE_DUPLICATE_PARAMETER",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0103"
@@ -2386,7 +2417,7 @@
       "item_id": "code:TC_CE_DUPLICATE_PARAMETER",
       "item": "TC_CE_DUPLICATE_PARAMETER",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0005"
@@ -2406,7 +2437,7 @@
       "item_id": "code:TC_CE_DUPLICATE_PARAMETER",
       "item": "TC_CE_DUPLICATE_PARAMETER",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0103"
@@ -2426,7 +2457,7 @@
       "item_id": "code:TC_CE_DUPLICATE_PARAMETER",
       "item": "TC_CE_DUPLICATE_PARAMETER",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0103"
@@ -2446,7 +2477,7 @@
       "item_id": "code:TC_CE_FUNCTION_SCOPE_ACCESS",
       "item": "TC_CE_FUNCTION_SCOPE_ACCESS",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0101",
@@ -2467,7 +2498,7 @@
       "item_id": "code:TC_CE_FUNCTION_SCOPE_ACCESS",
       "item": "TC_CE_FUNCTION_SCOPE_ACCESS",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0006"
@@ -2487,7 +2518,7 @@
       "item_id": "code:TC_CE_FUNCTION_SCOPE_ACCESS",
       "item": "TC_CE_FUNCTION_SCOPE_ACCESS",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0101",
@@ -2508,7 +2539,7 @@
       "item_id": "code:TC_CE_FUNCTION_SCOPE_ACCESS",
       "item": "TC_CE_FUNCTION_SCOPE_ACCESS",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0101"
@@ -2528,7 +2559,7 @@
       "item_id": "code:TC_CE_UNDEFINED_FUNCTION",
       "item": "TC_CE_UNDEFINED_FUNCTION",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FUNC-0101"
@@ -2548,7 +2579,7 @@
       "item_id": "code:TC_CE_UNDEFINED_FUNCTION",
       "item": "TC_CE_UNDEFINED_FUNCTION",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0005"
@@ -2568,7 +2599,7 @@
       "item_id": "code:TC_CE_UNDEFINED_FUNCTION",
       "item": "TC_CE_UNDEFINED_FUNCTION",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FUNC-0101"
@@ -2588,7 +2619,7 @@
       "item_id": "code:TC_CE_UNDEFINED_FUNCTION",
       "item": "TC_CE_UNDEFINED_FUNCTION",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FUNC-0101"
@@ -2608,7 +2639,7 @@
       "item_id": "code:TC_CE_PRIVATE_ACCESS",
       "item": "TC_CE_PRIVATE_ACCESS",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0104",
@@ -2631,7 +2662,7 @@
       "item_id": "code:TC_CE_PRIVATE_ACCESS",
       "item": "TC_CE_PRIVATE_ACCESS",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0008"
@@ -2651,7 +2682,7 @@
       "item_id": "code:TC_CE_PRIVATE_ACCESS",
       "item": "TC_CE_PRIVATE_ACCESS",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0104",
@@ -2674,7 +2705,7 @@
       "item_id": "code:TC_CE_PRIVATE_ACCESS",
       "item": "TC_CE_PRIVATE_ACCESS",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0105"
@@ -2694,7 +2725,7 @@
       "item_id": "code:TC_CE_PRIVATE_TYPE",
       "item": "TC_CE_PRIVATE_TYPE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0106"
@@ -2714,7 +2745,7 @@
       "item_id": "code:TC_CE_PRIVATE_TYPE",
       "item": "TC_CE_PRIVATE_TYPE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0008"
@@ -2734,7 +2765,7 @@
       "item_id": "code:TC_CE_PRIVATE_TYPE",
       "item": "TC_CE_PRIVATE_TYPE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0107"
@@ -2754,7 +2785,7 @@
       "item_id": "code:TC_CE_PRIVATE_TYPE",
       "item": "TC_CE_PRIVATE_TYPE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0106"
@@ -2774,7 +2805,7 @@
       "item_id": "code:TC_CE_IMPORT_NOT_FOUND",
       "item": "TC_CE_IMPORT_NOT_FOUND",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0001"
@@ -2794,7 +2825,7 @@
       "item_id": "code:TC_CE_IMPORT_NOT_FOUND",
       "item": "TC_CE_IMPORT_NOT_FOUND",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0006"
@@ -2814,7 +2845,7 @@
       "item_id": "code:TC_CE_IMPORT_NOT_FOUND",
       "item": "TC_CE_IMPORT_NOT_FOUND",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0001"
@@ -2834,7 +2865,7 @@
       "item_id": "code:TC_CE_IMPORT_NOT_FOUND",
       "item": "TC_CE_IMPORT_NOT_FOUND",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0001"
@@ -2854,7 +2885,7 @@
       "item_id": "code:TC_CE_IMPORT_NOT_LIB",
       "item": "TC_CE_IMPORT_NOT_LIB",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0002"
@@ -2874,7 +2905,7 @@
       "item_id": "code:TC_CE_IMPORT_NOT_LIB",
       "item": "TC_CE_IMPORT_NOT_LIB",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0006"
@@ -2894,7 +2925,7 @@
       "item_id": "code:TC_CE_IMPORT_NOT_LIB",
       "item": "TC_CE_IMPORT_NOT_LIB",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0002"
@@ -2914,7 +2945,7 @@
       "item_id": "code:TC_CE_IMPORT_NOT_LIB",
       "item": "TC_CE_IMPORT_NOT_LIB",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0002"
@@ -2934,7 +2965,7 @@
       "item_id": "code:TC_CE_DUPLICATE_IMPORT",
       "item": "TC_CE_DUPLICATE_IMPORT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0003"
@@ -2954,7 +2985,7 @@
       "item_id": "code:TC_CE_DUPLICATE_IMPORT",
       "item": "TC_CE_DUPLICATE_IMPORT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0006"
@@ -2974,7 +3005,7 @@
       "item_id": "code:TC_CE_DUPLICATE_IMPORT",
       "item": "TC_CE_DUPLICATE_IMPORT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0003"
@@ -2994,7 +3025,7 @@
       "item_id": "code:TC_CE_DUPLICATE_IMPORT",
       "item": "TC_CE_DUPLICATE_IMPORT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0003"
@@ -3014,7 +3045,7 @@
       "item_id": "code:TC_CE_CIRCULAR_IMPORT",
       "item": "TC_CE_CIRCULAR_IMPORT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0004"
@@ -3034,7 +3065,7 @@
       "item_id": "code:TC_CE_CIRCULAR_IMPORT",
       "item": "TC_CE_CIRCULAR_IMPORT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0006"
@@ -3054,7 +3085,7 @@
       "item_id": "code:TC_CE_CIRCULAR_IMPORT",
       "item": "TC_CE_CIRCULAR_IMPORT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0004"
@@ -3074,7 +3105,7 @@
       "item_id": "code:TC_CE_CIRCULAR_IMPORT",
       "item": "TC_CE_CIRCULAR_IMPORT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0004"
@@ -3094,7 +3125,7 @@
       "item_id": "code:TC_CE_IMPORT_NAME_CONFLICT",
       "item": "TC_CE_IMPORT_NAME_CONFLICT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0005"
@@ -3114,7 +3145,7 @@
       "item_id": "code:TC_CE_IMPORT_NAME_CONFLICT",
       "item": "TC_CE_IMPORT_NAME_CONFLICT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0006"
@@ -3134,7 +3165,7 @@
       "item_id": "code:TC_CE_IMPORT_NAME_CONFLICT",
       "item": "TC_CE_IMPORT_NAME_CONFLICT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0005"
@@ -3154,7 +3185,7 @@
       "item_id": "code:TC_CE_IMPORT_NAME_CONFLICT",
       "item": "TC_CE_IMPORT_NAME_CONFLICT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-IMP-0005"
@@ -3174,7 +3205,7 @@
       "item_id": "code:TC_CE_DUPLICATE_LABEL",
       "item": "TC_CE_DUPLICATE_LABEL",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0005",
@@ -3195,7 +3226,7 @@
       "item_id": "code:TC_CE_DUPLICATE_LABEL",
       "item": "TC_CE_DUPLICATE_LABEL",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0105"
@@ -3215,7 +3246,7 @@
       "item_id": "code:TC_CE_DUPLICATE_LABEL",
       "item": "TC_CE_DUPLICATE_LABEL",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0005",
@@ -3236,7 +3267,7 @@
       "item_id": "code:TC_CE_DUPLICATE_LABEL",
       "item": "TC_CE_DUPLICATE_LABEL",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0005"
@@ -3256,7 +3287,7 @@
       "item_id": "code:TC_CE_LABEL_NOT_FOUND",
       "item": "TC_CE_LABEL_NOT_FOUND",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0006",
@@ -3279,7 +3310,7 @@
       "item_id": "code:TC_CE_LABEL_NOT_FOUND",
       "item": "TC_CE_LABEL_NOT_FOUND",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0105",
@@ -3300,7 +3331,7 @@
       "item_id": "code:TC_CE_LABEL_NOT_FOUND",
       "item": "TC_CE_LABEL_NOT_FOUND",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0006",
@@ -3321,7 +3352,7 @@
       "item_id": "code:TC_CE_LABEL_NOT_FOUND",
       "item": "TC_CE_LABEL_NOT_FOUND",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0006"
@@ -3341,7 +3372,7 @@
       "item_id": "code:TC_CE_TYPE_MISMATCH",
       "item": "TC_CE_TYPE_MISMATCH",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-TYPE-0001",
@@ -3365,7 +3396,7 @@
       "item_id": "code:TC_CE_TYPE_MISMATCH",
       "item": "TC_CE_TYPE_MISMATCH",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -3385,7 +3416,7 @@
       "item_id": "code:TC_CE_TYPE_MISMATCH",
       "item": "TC_CE_TYPE_MISMATCH",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-TYPE-0002",
@@ -3406,7 +3437,7 @@
       "item_id": "code:TC_CE_TYPE_MISMATCH",
       "item": "TC_CE_TYPE_MISMATCH",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-TYPE-0001"
@@ -3426,7 +3457,7 @@
       "item_id": "code:TC_CE_LITERAL_TYPE",
       "item": "TC_CE_LITERAL_TYPE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LIT-0001",
@@ -3447,7 +3478,7 @@
       "item_id": "code:TC_CE_LITERAL_TYPE",
       "item": "TC_CE_LITERAL_TYPE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0003"
@@ -3467,7 +3498,7 @@
       "item_id": "code:TC_CE_LITERAL_TYPE",
       "item": "TC_CE_LITERAL_TYPE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LIT-0002"
@@ -3487,7 +3518,7 @@
       "item_id": "code:TC_CE_LITERAL_TYPE",
       "item": "TC_CE_LITERAL_TYPE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LIT-0001"
@@ -3507,7 +3538,7 @@
       "item_id": "code:TC_CE_LITERAL_RANGE",
       "item": "TC_CE_LITERAL_RANGE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LIT-0007",
@@ -3528,7 +3559,7 @@
       "item_id": "code:TC_CE_LITERAL_RANGE",
       "item": "TC_CE_LITERAL_RANGE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0003",
@@ -3549,7 +3580,7 @@
       "item_id": "code:TC_CE_LITERAL_RANGE",
       "item": "TC_CE_LITERAL_RANGE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LIT-0008",
@@ -3570,7 +3601,7 @@
       "item_id": "code:TC_CE_LITERAL_RANGE",
       "item": "TC_CE_LITERAL_RANGE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LIT-0007",
@@ -3591,7 +3622,7 @@
       "item_id": "code:TC_CE_LITERAL_RANGE",
       "item": "TC_CE_LITERAL_RANGE",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LIT-0100",
@@ -3607,7 +3638,7 @@
       "item_id": "code:TC_CE_LITERAL_RANGE",
       "item": "TC_CE_LITERAL_RANGE",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0016"
@@ -3622,7 +3653,7 @@
       "item_id": "code:TC_CE_MODE",
       "item": "TC_CE_MODE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-MODE-0001",
@@ -3644,7 +3675,7 @@
       "item_id": "code:TC_CE_MODE",
       "item": "TC_CE_MODE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0004"
@@ -3664,7 +3695,7 @@
       "item_id": "code:TC_CE_MODE",
       "item": "TC_CE_MODE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-MODE-0002",
@@ -3686,7 +3717,7 @@
       "item_id": "code:TC_CE_MODE",
       "item": "TC_CE_MODE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-MODE-0001",
@@ -3707,7 +3738,7 @@
       "item_id": "code:TC_CE_ANNOTATION",
       "item": "TC_CE_ANNOTATION",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-MODE-0003",
@@ -3763,7 +3794,7 @@
       "item_id": "code:TC_CE_ANNOTATION",
       "item": "TC_CE_ANNOTATION",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0004",
@@ -3799,7 +3830,7 @@
       "item_id": "code:TC_CE_ANNOTATION",
       "item": "TC_CE_ANNOTATION",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-MODE-0003",
@@ -3843,7 +3874,7 @@
       "item_id": "code:TC_CE_ANNOTATION",
       "item": "TC_CE_ANNOTATION",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-MODE-0003",
@@ -3864,7 +3895,7 @@
       "item_id": "code:TC_CE_ANNOTATION",
       "item": "TC_CE_ANNOTATION",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ANN-0001"
@@ -3879,7 +3910,7 @@
       "item_id": "code:TC_CE_ANNOTATION",
       "item": "TC_CE_ANNOTATION",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0017"
@@ -3894,7 +3925,7 @@
       "item_id": "code:TC_CE_OPERAND_COUNT",
       "item": "TC_CE_OPERAND_COUNT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-OP-0001",
@@ -3944,7 +3975,7 @@
       "item_id": "code:TC_CE_OPERAND_COUNT",
       "item": "TC_CE_OPERAND_COUNT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001",
@@ -3965,7 +3996,7 @@
       "item_id": "code:TC_CE_OPERAND_COUNT",
       "item": "TC_CE_OPERAND_COUNT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-OP-0002",
@@ -3993,7 +4024,7 @@
       "item_id": "code:TC_CE_OPERAND_COUNT",
       "item": "TC_CE_OPERAND_COUNT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-OP-0001",
@@ -4016,7 +4047,7 @@
       "item_id": "code:TC_CE_CONDITION_TYPE",
       "item": "TC_CE_CONDITION_TYPE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0008"
@@ -4036,7 +4067,7 @@
       "item_id": "code:TC_CE_CONDITION_TYPE",
       "item": "TC_CE_CONDITION_TYPE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0112",
@@ -4057,7 +4088,7 @@
       "item_id": "code:TC_CE_CONDITION_TYPE",
       "item": "TC_CE_CONDITION_TYPE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0008"
@@ -4077,7 +4108,7 @@
       "item_id": "code:TC_CE_CONDITION_TYPE",
       "item": "TC_CE_CONDITION_TYPE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0008"
@@ -4097,7 +4128,7 @@
       "item_id": "code:TC_CE_RETURN_TYPE",
       "item": "TC_CE_RETURN_TYPE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0012"
@@ -4117,7 +4148,7 @@
       "item_id": "code:TC_CE_RETURN_TYPE",
       "item": "TC_CE_RETURN_TYPE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0106",
@@ -4138,7 +4169,7 @@
       "item_id": "code:TC_CE_RETURN_TYPE",
       "item": "TC_CE_RETURN_TYPE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0012"
@@ -4158,7 +4189,7 @@
       "item_id": "code:TC_CE_RETURN_TYPE",
       "item": "TC_CE_RETURN_TYPE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0012"
@@ -4178,7 +4209,7 @@
       "item_id": "code:TC_CE_RETURN_FORM",
       "item": "TC_CE_RETURN_FORM",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0013",
@@ -4199,7 +4230,7 @@
       "item_id": "code:TC_CE_RETURN_FORM",
       "item": "TC_CE_RETURN_FORM",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0106"
@@ -4219,7 +4250,7 @@
       "item_id": "code:TC_CE_RETURN_FORM",
       "item": "TC_CE_RETURN_FORM",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0013",
@@ -4240,7 +4271,7 @@
       "item_id": "code:TC_CE_RETURN_FORM",
       "item": "TC_CE_RETURN_FORM",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0013"
@@ -4260,7 +4291,7 @@
       "item_id": "code:TC_CE_RETURN_OUTSIDE_FUNCTION",
       "item": "TC_CE_RETURN_OUTSIDE_FUNCTION",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0011"
@@ -4280,7 +4311,7 @@
       "item_id": "code:TC_CE_RETURN_OUTSIDE_FUNCTION",
       "item": "TC_CE_RETURN_OUTSIDE_FUNCTION",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0106",
@@ -4301,7 +4332,7 @@
       "item_id": "code:TC_CE_RETURN_OUTSIDE_FUNCTION",
       "item": "TC_CE_RETURN_OUTSIDE_FUNCTION",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0011"
@@ -4321,7 +4352,7 @@
       "item_id": "code:TC_CE_RETURN_OUTSIDE_FUNCTION",
       "item": "TC_CE_RETURN_OUTSIDE_FUNCTION",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0011"
@@ -4341,7 +4372,7 @@
       "item_id": "code:TC_CE_MISSING_RETURN",
       "item": "TC_CE_MISSING_RETURN",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0001",
@@ -4368,7 +4399,7 @@
       "item_id": "code:TC_CE_MISSING_RETURN",
       "item": "TC_CE_MISSING_RETURN",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0104"
@@ -4388,7 +4419,7 @@
       "item_id": "code:TC_CE_MISSING_RETURN",
       "item": "TC_CE_MISSING_RETURN",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0001",
@@ -4412,7 +4443,7 @@
       "item_id": "code:TC_CE_MISSING_RETURN",
       "item": "TC_CE_MISSING_RETURN",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0001"
@@ -4432,7 +4463,7 @@
       "item_id": "code:TC_CE_ARGUMENT_COUNT",
       "item": "TC_CE_ARGUMENT_COUNT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0104"
@@ -4452,7 +4483,7 @@
       "item_id": "code:TC_CE_ARGUMENT_COUNT",
       "item": "TC_CE_ARGUMENT_COUNT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0106"
@@ -4472,7 +4503,7 @@
       "item_id": "code:TC_CE_ARGUMENT_COUNT",
       "item": "TC_CE_ARGUMENT_COUNT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0104"
@@ -4492,7 +4523,7 @@
       "item_id": "code:TC_CE_ARGUMENT_COUNT",
       "item": "TC_CE_ARGUMENT_COUNT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0104"
@@ -4512,7 +4543,7 @@
       "item_id": "code:TC_CE_ARGUMENT_ORDER",
       "item": "TC_CE_ARGUMENT_ORDER",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0105",
@@ -4533,7 +4564,7 @@
       "item_id": "code:TC_CE_ARGUMENT_ORDER",
       "item": "TC_CE_ARGUMENT_ORDER",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0106"
@@ -4553,7 +4584,7 @@
       "item_id": "code:TC_CE_ARGUMENT_ORDER",
       "item": "TC_CE_ARGUMENT_ORDER",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0105",
@@ -4574,7 +4605,7 @@
       "item_id": "code:TC_CE_ARGUMENT_ORDER",
       "item": "TC_CE_ARGUMENT_ORDER",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0105"
@@ -4594,7 +4625,7 @@
       "item_id": "code:TC_CE_UNKNOWN_ARGUMENT",
       "item": "TC_CE_UNKNOWN_ARGUMENT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0102",
@@ -4615,7 +4646,7 @@
       "item_id": "code:TC_CE_UNKNOWN_ARGUMENT",
       "item": "TC_CE_UNKNOWN_ARGUMENT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0106"
@@ -4635,7 +4666,7 @@
       "item_id": "code:TC_CE_UNKNOWN_ARGUMENT",
       "item": "TC_CE_UNKNOWN_ARGUMENT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0102"
@@ -4655,7 +4686,7 @@
       "item_id": "code:TC_CE_UNKNOWN_ARGUMENT",
       "item": "TC_CE_UNKNOWN_ARGUMENT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0102"
@@ -4675,7 +4706,7 @@
       "item_id": "code:TC_CE_DUPLICATE_ARGUMENT",
       "item": "TC_CE_DUPLICATE_ARGUMENT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0101"
@@ -4695,7 +4726,7 @@
       "item_id": "code:TC_CE_DUPLICATE_ARGUMENT",
       "item": "TC_CE_DUPLICATE_ARGUMENT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0106"
@@ -4715,7 +4746,7 @@
       "item_id": "code:TC_CE_DUPLICATE_ARGUMENT",
       "item": "TC_CE_DUPLICATE_ARGUMENT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0101"
@@ -4735,7 +4766,7 @@
       "item_id": "code:TC_CE_DUPLICATE_ARGUMENT",
       "item": "TC_CE_DUPLICATE_ARGUMENT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0101"
@@ -4755,7 +4786,7 @@
       "item_id": "code:TC_CE_MISSING_ARGUMENT",
       "item": "TC_CE_MISSING_ARGUMENT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0103"
@@ -4775,7 +4806,7 @@
       "item_id": "code:TC_CE_MISSING_ARGUMENT",
       "item": "TC_CE_MISSING_ARGUMENT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0106"
@@ -4795,7 +4826,7 @@
       "item_id": "code:TC_CE_MISSING_ARGUMENT",
       "item": "TC_CE_MISSING_ARGUMENT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0103"
@@ -4815,7 +4846,7 @@
       "item_id": "code:TC_CE_MISSING_ARGUMENT",
       "item": "TC_CE_MISSING_ARGUMENT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0103"
@@ -4835,7 +4866,7 @@
       "item_id": "code:TC_CE_UNKNOWN_FIELD",
       "item": "TC_CE_UNKNOWN_FIELD",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0001",
@@ -4856,7 +4887,7 @@
       "item_id": "code:TC_CE_UNKNOWN_FIELD",
       "item": "TC_CE_UNKNOWN_FIELD",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -4876,7 +4907,7 @@
       "item_id": "code:TC_CE_UNKNOWN_FIELD",
       "item": "TC_CE_UNKNOWN_FIELD",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0001"
@@ -4896,7 +4927,7 @@
       "item_id": "code:TC_CE_UNKNOWN_FIELD",
       "item": "TC_CE_UNKNOWN_FIELD",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0001"
@@ -4916,7 +4947,7 @@
       "item_id": "code:TC_CE_MISSING_FIELD",
       "item": "TC_CE_MISSING_FIELD",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0004",
@@ -4937,7 +4968,7 @@
       "item_id": "code:TC_CE_MISSING_FIELD",
       "item": "TC_CE_MISSING_FIELD",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -4957,7 +4988,7 @@
       "item_id": "code:TC_CE_MISSING_FIELD",
       "item": "TC_CE_MISSING_FIELD",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0004"
@@ -4977,7 +5008,7 @@
       "item_id": "code:TC_CE_MISSING_FIELD",
       "item": "TC_CE_MISSING_FIELD",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0004"
@@ -4997,7 +5028,7 @@
       "item_id": "code:TC_CE_DUPLICATE_FIELD",
       "item": "TC_CE_DUPLICATE_FIELD",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0005",
@@ -5018,7 +5049,7 @@
       "item_id": "code:TC_CE_DUPLICATE_FIELD",
       "item": "TC_CE_DUPLICATE_FIELD",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -5038,7 +5069,7 @@
       "item_id": "code:TC_CE_DUPLICATE_FIELD",
       "item": "TC_CE_DUPLICATE_FIELD",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0010"
@@ -5058,7 +5089,7 @@
       "item_id": "code:TC_CE_DUPLICATE_FIELD",
       "item": "TC_CE_DUPLICATE_FIELD",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0010"
@@ -5078,7 +5109,7 @@
       "item_id": "code:TC_CE_STRUCT_SELF_VALUE",
       "item": "TC_CE_STRUCT_SELF_VALUE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0005"
@@ -5098,7 +5129,7 @@
       "item_id": "code:TC_CE_STRUCT_SELF_VALUE",
       "item": "TC_CE_STRUCT_SELF_VALUE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -5118,7 +5149,7 @@
       "item_id": "code:TC_CE_STRUCT_SELF_VALUE",
       "item": "TC_CE_STRUCT_SELF_VALUE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0005"
@@ -5138,7 +5169,7 @@
       "item_id": "code:TC_CE_STRUCT_SELF_VALUE",
       "item": "TC_CE_STRUCT_SELF_VALUE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0005"
@@ -5158,7 +5189,7 @@
       "item_id": "code:TC_CE_EMPTY_STRUCT",
       "item": "TC_CE_EMPTY_STRUCT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0006"
@@ -5178,7 +5209,7 @@
       "item_id": "code:TC_CE_EMPTY_STRUCT",
       "item": "TC_CE_EMPTY_STRUCT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -5198,7 +5229,7 @@
       "item_id": "code:TC_CE_EMPTY_STRUCT",
       "item": "TC_CE_EMPTY_STRUCT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0006"
@@ -5218,7 +5249,7 @@
       "item_id": "code:TC_CE_EMPTY_STRUCT",
       "item": "TC_CE_EMPTY_STRUCT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-NAME-0006"
@@ -5238,7 +5269,7 @@
       "item_id": "code:TC_CE_LAYOUT_OVERFLOW",
       "item": "TC_CE_LAYOUT_OVERFLOW",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LAYOUT-0001"
@@ -5258,7 +5289,7 @@
       "item_id": "code:TC_CE_LAYOUT_OVERFLOW",
       "item": "TC_CE_LAYOUT_OVERFLOW",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0009"
@@ -5278,7 +5309,7 @@
       "item_id": "code:TC_CE_LAYOUT_OVERFLOW",
       "item": "TC_CE_LAYOUT_OVERFLOW",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LAYOUT-0002"
@@ -5298,7 +5329,7 @@
       "item_id": "code:TC_CE_LAYOUT_OVERFLOW",
       "item": "TC_CE_LAYOUT_OVERFLOW",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LAYOUT-0001"
@@ -5318,7 +5349,7 @@
       "item_id": "code:TC_CE_LAYOUT_OVERFLOW",
       "item": "TC_CE_LAYOUT_OVERFLOW",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LAYOUT-0001"
@@ -5333,7 +5364,7 @@
       "item_id": "code:TC_CE_LAYOUT_OVERFLOW",
       "item": "TC_CE_LAYOUT_OVERFLOW",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LAYOUT-0002"
@@ -5348,7 +5379,7 @@
       "item_id": "code:TC_CE_FIELD_ORDER",
       "item": "TC_CE_FIELD_ORDER",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0007"
@@ -5368,7 +5399,7 @@
       "item_id": "code:TC_CE_FIELD_ORDER",
       "item": "TC_CE_FIELD_ORDER",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -5388,7 +5419,7 @@
       "item_id": "code:TC_CE_FIELD_ORDER",
       "item": "TC_CE_FIELD_ORDER",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0008"
@@ -5408,7 +5439,7 @@
       "item_id": "code:TC_CE_FIELD_ORDER",
       "item": "TC_CE_FIELD_ORDER",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0007"
@@ -5428,7 +5459,7 @@
       "item_id": "code:TC_CE_IMMUTABLE_FIELD",
       "item": "TC_CE_IMMUTABLE_FIELD",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0003"
@@ -5448,7 +5479,7 @@
       "item_id": "code:TC_CE_IMMUTABLE_FIELD",
       "item": "TC_CE_IMMUTABLE_FIELD",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -5468,7 +5499,7 @@
       "item_id": "code:TC_CE_IMMUTABLE_FIELD",
       "item": "TC_CE_IMMUTABLE_FIELD",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0003"
@@ -5488,7 +5519,7 @@
       "item_id": "code:TC_CE_IMMUTABLE_FIELD",
       "item": "TC_CE_IMMUTABLE_FIELD",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-FIELD-0003"
@@ -5508,7 +5539,7 @@
       "item_id": "code:TC_CE_CONST_ASSIGNMENT",
       "item": "TC_CE_CONST_ASSIGNMENT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ASSIGN-0001",
@@ -5529,7 +5560,7 @@
       "item_id": "code:TC_CE_CONST_ASSIGNMENT",
       "item": "TC_CE_CONST_ASSIGNMENT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -5549,7 +5580,7 @@
       "item_id": "code:TC_CE_CONST_ASSIGNMENT",
       "item": "TC_CE_CONST_ASSIGNMENT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ASSIGN-0102",
@@ -5570,7 +5601,7 @@
       "item_id": "code:TC_CE_CONST_ASSIGNMENT",
       "item": "TC_CE_CONST_ASSIGNMENT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ASSIGN-0001"
@@ -5590,7 +5621,7 @@
       "item_id": "code:TC_CE_PARAMETER_ASSIGNMENT",
       "item": "TC_CE_PARAMETER_ASSIGNMENT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ASSIGN-0101"
@@ -5610,7 +5641,7 @@
       "item_id": "code:TC_CE_PARAMETER_ASSIGNMENT",
       "item": "TC_CE_PARAMETER_ASSIGNMENT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0005"
@@ -5630,7 +5661,7 @@
       "item_id": "code:TC_CE_PARAMETER_ASSIGNMENT",
       "item": "TC_CE_PARAMETER_ASSIGNMENT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ASSIGN-0101"
@@ -5650,7 +5681,7 @@
       "item_id": "code:TC_CE_PARAMETER_ASSIGNMENT",
       "item": "TC_CE_PARAMETER_ASSIGNMENT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ASSIGN-0101"
@@ -5670,7 +5701,7 @@
       "item_id": "code:TC_CE_UNINITIALIZED",
       "item": "TC_CE_UNINITIALIZED",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-DI-0001",
@@ -5696,7 +5727,7 @@
       "item_id": "code:TC_CE_UNINITIALIZED",
       "item": "TC_CE_UNINITIALIZED",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0101",
@@ -5721,7 +5752,7 @@
       "item_id": "code:TC_CE_UNINITIALIZED",
       "item": "TC_CE_UNINITIALIZED",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-DI-0001",
@@ -5745,7 +5776,7 @@
       "item_id": "code:TC_CE_UNINITIALIZED",
       "item": "TC_CE_UNINITIALIZED",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-DI-0001"
@@ -5765,7 +5796,7 @@
       "item_id": "code:TC_CE_ADDR_OF_CONST",
       "item": "TC_CE_ADDR_OF_CONST",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ASSIGN-0002"
@@ -5785,7 +5816,7 @@
       "item_id": "code:TC_CE_ADDR_OF_CONST",
       "item": "TC_CE_ADDR_OF_CONST",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001"
@@ -5805,7 +5836,7 @@
       "item_id": "code:TC_CE_ADDR_OF_CONST",
       "item": "TC_CE_ADDR_OF_CONST",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ASSIGN-0002"
@@ -5825,7 +5856,7 @@
       "item_id": "code:TC_CE_ADDR_OF_CONST",
       "item": "TC_CE_ADDR_OF_CONST",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ASSIGN-0002"
@@ -5845,7 +5876,7 @@
       "item_id": "code:TC_CE_BITCAST_WIDTH",
       "item": "TC_CE_BITCAST_WIDTH",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0001"
@@ -5865,7 +5896,7 @@
       "item_id": "code:TC_CE_BITCAST_WIDTH",
       "item": "TC_CE_BITCAST_WIDTH",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0002",
@@ -5886,7 +5917,7 @@
       "item_id": "code:TC_CE_BITCAST_WIDTH",
       "item": "TC_CE_BITCAST_WIDTH",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0001"
@@ -5906,7 +5937,7 @@
       "item_id": "code:TC_CE_BITCAST_WIDTH",
       "item": "TC_CE_BITCAST_WIDTH",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0001"
@@ -5926,7 +5957,7 @@
       "item_id": "code:TC_CE_BITCAST_WIDTH",
       "item": "TC_CE_BITCAST_WIDTH",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0003",
@@ -5942,7 +5973,7 @@
       "item_id": "code:TC_CE_BITCAST_WIDTH",
       "item": "TC_CE_BITCAST_WIDTH",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0001",
@@ -5958,7 +5989,7 @@
       "item_id": "code:TC_CE_TRUNC_WIDTH",
       "item": "TC_CE_TRUNC_WIDTH",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0002"
@@ -5978,7 +6009,7 @@
       "item_id": "code:TC_CE_TRUNC_WIDTH",
       "item": "TC_CE_TRUNC_WIDTH",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0002"
@@ -5998,7 +6029,7 @@
       "item_id": "code:TC_CE_TRUNC_WIDTH",
       "item": "TC_CE_TRUNC_WIDTH",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0002"
@@ -6018,7 +6049,7 @@
       "item_id": "code:TC_CE_TRUNC_WIDTH",
       "item": "TC_CE_TRUNC_WIDTH",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0002"
@@ -6038,7 +6069,7 @@
       "item_id": "code:TC_CE_TRUNC_WIDTH",
       "item": "TC_CE_TRUNC_WIDTH",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0007"
@@ -6053,7 +6084,7 @@
       "item_id": "code:TC_CE_TRUNC_WIDTH",
       "item": "TC_CE_TRUNC_WIDTH",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0006"
@@ -6068,7 +6099,7 @@
       "item_id": "code:TC_CE_SWITCH_TYPE",
       "item": "TC_CE_SWITCH_TYPE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0009"
@@ -6088,7 +6119,7 @@
       "item_id": "code:TC_CE_SWITCH_TYPE",
       "item": "TC_CE_SWITCH_TYPE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0112"
@@ -6108,7 +6139,7 @@
       "item_id": "code:TC_CE_SWITCH_TYPE",
       "item": "TC_CE_SWITCH_TYPE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0009"
@@ -6128,7 +6159,7 @@
       "item_id": "code:TC_CE_SWITCH_TYPE",
       "item": "TC_CE_SWITCH_TYPE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CFG-0009"
@@ -6148,7 +6179,7 @@
       "item_id": "code:TC_CE_VOID",
       "item": "TC_CE_VOID",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-VOID-0001",
@@ -6170,7 +6201,7 @@
       "item_id": "code:TC_CE_VOID",
       "item": "TC_CE_VOID",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0005"
@@ -6190,7 +6221,7 @@
       "item_id": "code:TC_CE_VOID",
       "item": "TC_CE_VOID",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-VOID-0002",
@@ -6213,7 +6244,7 @@
       "item_id": "code:TC_CE_VOID",
       "item": "TC_CE_VOID",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-VOID-0001",
@@ -6235,7 +6266,7 @@
       "item_id": "code:TC_CE_UNSAFE_OPERATION",
       "item": "TC_CE_UNSAFE_OPERATION",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-SAFE-0101",
@@ -6267,7 +6298,7 @@
       "item_id": "code:TC_CE_UNSAFE_OPERATION",
       "item": "TC_CE_UNSAFE_OPERATION",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0107",
@@ -6290,7 +6321,7 @@
       "item_id": "code:TC_CE_UNSAFE_OPERATION",
       "item": "TC_CE_UNSAFE_OPERATION",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-SAFE-0101"
@@ -6310,7 +6341,7 @@
       "item_id": "code:TC_CE_UNSAFE_OPERATION",
       "item": "TC_CE_UNSAFE_OPERATION",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-SAFE-0101"
@@ -6330,7 +6361,7 @@
       "item_id": "code:TC_CE_UNSAFE_CALL",
       "item": "TC_CE_UNSAFE_CALL",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0108"
@@ -6350,7 +6381,7 @@
       "item_id": "code:TC_CE_UNSAFE_CALL",
       "item": "TC_CE_UNSAFE_CALL",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0107"
@@ -6370,7 +6401,7 @@
       "item_id": "code:TC_CE_UNSAFE_CALL",
       "item": "TC_CE_UNSAFE_CALL",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0108"
@@ -6390,7 +6421,7 @@
       "item_id": "code:TC_CE_UNSAFE_CALL",
       "item": "TC_CE_UNSAFE_CALL",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0108"
@@ -6410,7 +6441,7 @@
       "item_id": "code:TC_CE_FAST_CALL",
       "item": "TC_CE_FAST_CALL",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0109",
@@ -6435,7 +6466,7 @@
       "item_id": "code:TC_CE_FAST_CALL",
       "item": "TC_CE_FAST_CALL",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0107"
@@ -6455,7 +6486,7 @@
       "item_id": "code:TC_CE_FAST_CALL",
       "item": "TC_CE_FAST_CALL",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0109"
@@ -6475,7 +6506,7 @@
       "item_id": "code:TC_CE_FAST_CALL",
       "item": "TC_CE_FAST_CALL",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CALL-0109"
@@ -6495,7 +6526,7 @@
       "item_id": "code:TC_CE_SAFE_VIOLATION",
       "item": "TC_CE_SAFE_VIOLATION",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-SAFE-0109",
@@ -6521,7 +6552,7 @@
       "item_id": "code:TC_CE_SAFE_VIOLATION",
       "item": "TC_CE_SAFE_VIOLATION",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -6542,7 +6573,7 @@
       "item_id": "code:TC_CE_SAFE_VIOLATION",
       "item": "TC_CE_SAFE_VIOLATION",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-SAFE-0109",
@@ -6563,7 +6594,7 @@
       "item_id": "code:TC_CE_SAFE_VIOLATION",
       "item": "TC_CE_SAFE_VIOLATION",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-SAFE-0109"
@@ -6583,7 +6614,7 @@
       "item_id": "code:TC_CE_CONST_FORM",
       "item": "TC_CE_CONST_FORM",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONST-0001",
@@ -6626,7 +6657,7 @@
       "item_id": "code:TC_CE_CONST_FORM",
       "item": "TC_CE_CONST_FORM",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0001",
@@ -6650,7 +6681,7 @@
       "item_id": "code:TC_CE_CONST_FORM",
       "item": "TC_CE_CONST_FORM",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONST-0002",
@@ -6693,7 +6724,7 @@
       "item_id": "code:TC_CE_CONST_FORM",
       "item": "TC_CE_CONST_FORM",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONST-0001",
@@ -6714,7 +6745,7 @@
       "item_id": "code:TC_CE_CONST_OVERFLOW",
       "item": "TC_CE_CONST_OVERFLOW",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-OVERFLOW-0001",
@@ -6739,7 +6770,7 @@
       "item_id": "code:TC_CE_CONST_OVERFLOW",
       "item": "TC_CE_CONST_OVERFLOW",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-CT-NOFP-0001",
@@ -6760,7 +6791,7 @@
       "item_id": "code:TC_CE_CONST_OVERFLOW",
       "item": "TC_CE_CONST_OVERFLOW",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-OVERFLOW-0001",
@@ -6782,7 +6813,7 @@
       "item_id": "code:TC_CE_CONST_OVERFLOW",
       "item": "TC_CE_CONST_OVERFLOW",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-OVERFLOW-0001"
@@ -6802,7 +6833,7 @@
       "item_id": "code:TC_CE_CONST_OVERFLOW",
       "item": "TC_CE_CONST_OVERFLOW",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-OVERFLOW-0004"
@@ -6817,7 +6848,7 @@
       "item_id": "code:TC_CE_CONST_OVERFLOW",
       "item": "TC_CE_CONST_OVERFLOW",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-ORDER-0005"
@@ -6832,7 +6863,7 @@
       "item_id": "code:TC_CE_CONST_DIV_ZERO",
       "item": "TC_CE_CONST_DIV_ZERO",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-DIVZERO-0001",
@@ -6858,7 +6889,7 @@
       "item_id": "code:TC_CE_CONST_DIV_ZERO",
       "item": "TC_CE_CONST_DIV_ZERO",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-CT-NOFP-0002"
@@ -6878,7 +6909,7 @@
       "item_id": "code:TC_CE_CONST_DIV_ZERO",
       "item": "TC_CE_CONST_DIV_ZERO",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-DIVZERO-0003",
@@ -6899,7 +6930,7 @@
       "item_id": "code:TC_CE_CONST_DIV_ZERO",
       "item": "TC_CE_CONST_DIV_ZERO",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-DIVZERO-0001"
@@ -6919,7 +6950,7 @@
       "item_id": "code:TC_CE_CONST_SHIFT",
       "item": "TC_CE_CONST_SHIFT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-SHIFT-0001",
@@ -6940,7 +6971,7 @@
       "item_id": "code:TC_CE_CONST_SHIFT",
       "item": "TC_CE_CONST_SHIFT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-CT-NOFP-0003"
@@ -6960,7 +6991,7 @@
       "item_id": "code:TC_CE_CONST_SHIFT",
       "item": "TC_CE_CONST_SHIFT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-SHIFT-0002"
@@ -6980,7 +7011,7 @@
       "item_id": "code:TC_CE_CONST_SHIFT",
       "item": "TC_CE_CONST_SHIFT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-SHIFT-0001"
@@ -7000,7 +7031,7 @@
       "item_id": "code:TC_CE_CONST_FLOAT_INVALID",
       "item": "TC_CE_CONST_FLOAT_INVALID",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-FLOATINVALID-0001",
@@ -7021,7 +7052,7 @@
       "item_id": "code:TC_CE_CONST_FLOAT_INVALID",
       "item": "TC_CE_CONST_FLOAT_INVALID",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-CT-NOFP-0004"
@@ -7041,7 +7072,7 @@
       "item_id": "code:TC_CE_CONST_FLOAT_INVALID",
       "item": "TC_CE_CONST_FLOAT_INVALID",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-FLOATINVALID-0001"
@@ -7061,7 +7092,7 @@
       "item_id": "code:TC_CE_CONST_FLOAT_INVALID",
       "item": "TC_CE_CONST_FLOAT_INVALID",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-FLOATINVALID-0001"
@@ -7081,7 +7112,7 @@
       "item_id": "code:TC_CE_CONST_FLOAT_UNDERFLOW",
       "item": "TC_CE_CONST_FLOAT_UNDERFLOW",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-FLOATUNDERFLOW-0001",
@@ -7102,7 +7133,7 @@
       "item_id": "code:TC_CE_CONST_FLOAT_UNDERFLOW",
       "item": "TC_CE_CONST_FLOAT_UNDERFLOW",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-CT-NOFP-0005"
@@ -7122,7 +7153,7 @@
       "item_id": "code:TC_CE_CONST_FLOAT_UNDERFLOW",
       "item": "TC_CE_CONST_FLOAT_UNDERFLOW",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-FLOATUNDERFLOW-0002"
@@ -7142,7 +7173,7 @@
       "item_id": "code:TC_CE_CONST_FLOAT_UNDERFLOW",
       "item": "TC_CE_CONST_FLOAT_UNDERFLOW",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-FLOATUNDERFLOW-0001"
@@ -7162,7 +7193,7 @@
       "item_id": "code:TC_CE_CONST_CAST",
       "item": "TC_CE_CONST_CAST",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-CAST-0001",
@@ -7186,7 +7217,7 @@
       "item_id": "code:TC_CE_CONST_CAST",
       "item": "TC_CE_CONST_CAST",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-CT-NOFP-0006",
@@ -7208,7 +7239,7 @@
       "item_id": "code:TC_CE_CONST_CAST",
       "item": "TC_CE_CONST_CAST",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-CAST-0002"
@@ -7228,7 +7259,7 @@
       "item_id": "code:TC_CE_CONST_CAST",
       "item": "TC_CE_CONST_CAST",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-CAST-0001"
@@ -7248,7 +7279,7 @@
       "item_id": "code:TC_CE_CONST_CAST",
       "item": "TC_CE_CONST_CAST",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-CAST-0004"
@@ -7263,7 +7294,7 @@
       "item_id": "code:TC_CE_CONST_CAST",
       "item": "TC_CE_CONST_CAST",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-CT-CAST-0005"
@@ -7273,12 +7304,583 @@
       "first_test_stage": "S5"
     },
     {
+      "id": "code:TC_CE_ASM_TARGET:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_TARGET",
+      "item": "TC_CE_ASM_TARGET",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0017",
+        "TC-ASM-0042"
+      ],
+      "code": "TC_CE_ASM_TARGET",
+      "print_name": "AsmTarget",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_TARGET:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_TARGET",
+      "item": "TC_CE_ASM_TARGET",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0001"
+      ],
+      "code": "TC_CE_ASM_TARGET",
+      "print_name": "AsmTarget",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_TARGET:position",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_TARGET",
+      "item": "TC_CE_ASM_TARGET",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0017"
+      ],
+      "code": "TC_CE_ASM_TARGET",
+      "print_name": "AsmTarget",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_TARGET:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_TARGET",
+      "item": "TC_CE_ASM_TARGET",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0017"
+      ],
+      "code": "TC_CE_ASM_TARGET",
+      "print_name": "AsmTarget",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_OPERAND:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_OPERAND",
+      "item": "TC_CE_ASM_OPERAND",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0018",
+        "TC-ASM-0034",
+        "TC-ASM-0036",
+        "TC-ASM-0047"
+      ],
+      "code": "TC_CE_ASM_OPERAND",
+      "print_name": "AsmOperand",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_OPERAND:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_OPERAND",
+      "item": "TC_CE_ASM_OPERAND",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0004",
+        "TC-ASM-0005"
+      ],
+      "code": "TC_CE_ASM_OPERAND",
+      "print_name": "AsmOperand",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_OPERAND:position",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_OPERAND",
+      "item": "TC_CE_ASM_OPERAND",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0018"
+      ],
+      "code": "TC_CE_ASM_OPERAND",
+      "print_name": "AsmOperand",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_OPERAND:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_OPERAND",
+      "item": "TC_CE_ASM_OPERAND",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0018"
+      ],
+      "code": "TC_CE_ASM_OPERAND",
+      "print_name": "AsmOperand",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_CLOBBER:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_CLOBBER",
+      "item": "TC_CE_ASM_CLOBBER",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0019",
+        "TC-ASM-0047"
+      ],
+      "code": "TC_CE_ASM_CLOBBER",
+      "print_name": "AsmClobber",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_CLOBBER:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_CLOBBER",
+      "item": "TC_CE_ASM_CLOBBER",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0007",
+        "TC-ASM-0043"
+      ],
+      "code": "TC_CE_ASM_CLOBBER",
+      "print_name": "AsmClobber",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_CLOBBER:position",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_CLOBBER",
+      "item": "TC_CE_ASM_CLOBBER",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0019"
+      ],
+      "code": "TC_CE_ASM_CLOBBER",
+      "print_name": "AsmClobber",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_CLOBBER:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_CLOBBER",
+      "item": "TC_CE_ASM_CLOBBER",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0019"
+      ],
+      "code": "TC_CE_ASM_CLOBBER",
+      "print_name": "AsmClobber",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_LABEL:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_LABEL",
+      "item": "TC_CE_ASM_LABEL",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0020",
+        "TC-ASM-0040"
+      ],
+      "code": "TC_CE_ASM_LABEL",
+      "print_name": "AsmLabel",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_LABEL:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_LABEL",
+      "item": "TC_CE_ASM_LABEL",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0011"
+      ],
+      "code": "TC_CE_ASM_LABEL",
+      "print_name": "AsmLabel",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_LABEL:position",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_LABEL",
+      "item": "TC_CE_ASM_LABEL",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0020"
+      ],
+      "code": "TC_CE_ASM_LABEL",
+      "print_name": "AsmLabel",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_LABEL:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_LABEL",
+      "item": "TC_CE_ASM_LABEL",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0020"
+      ],
+      "code": "TC_CE_ASM_LABEL",
+      "print_name": "AsmLabel",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_SYMBOL:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_SYMBOL",
+      "item": "TC_CE_ASM_SYMBOL",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0038",
+        "TC-ASM-0050"
+      ],
+      "code": "TC_CE_ASM_SYMBOL",
+      "print_name": "AsmSymbol",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_SYMBOL:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_SYMBOL",
+      "item": "TC_CE_ASM_SYMBOL",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0038"
+      ],
+      "code": "TC_CE_ASM_SYMBOL",
+      "print_name": "AsmSymbol",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_SYMBOL:position",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_SYMBOL",
+      "item": "TC_CE_ASM_SYMBOL",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0038"
+      ],
+      "code": "TC_CE_ASM_SYMBOL",
+      "print_name": "AsmSymbol",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_SYMBOL:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_SYMBOL",
+      "item": "TC_CE_ASM_SYMBOL",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0038"
+      ],
+      "code": "TC_CE_ASM_SYMBOL",
+      "print_name": "AsmSymbol",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_VM:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_VM",
+      "item": "TC_CE_ASM_VM",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0016",
+        "TC-ASM-0042"
+      ],
+      "code": "TC_CE_ASM_VM",
+      "print_name": "AsmVm",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_VM:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_VM",
+      "item": "TC_CE_ASM_VM",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0001"
+      ],
+      "code": "TC_CE_ASM_VM",
+      "print_name": "AsmVm",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_VM:position",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_VM",
+      "item": "TC_CE_ASM_VM",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0016"
+      ],
+      "code": "TC_CE_ASM_VM",
+      "print_name": "AsmVm",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_VM:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_VM",
+      "item": "TC_CE_ASM_VM",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0016"
+      ],
+      "code": "TC_CE_ASM_VM",
+      "print_name": "AsmVm",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_EFFECT:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_EFFECT",
+      "item": "TC_CE_ASM_EFFECT",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0021"
+      ],
+      "code": "TC_CE_ASM_EFFECT",
+      "print_name": "AsmEffect",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_EFFECT:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_EFFECT",
+      "item": "TC_CE_ASM_EFFECT",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0009",
+        "TC-ASM-0010"
+      ],
+      "code": "TC_CE_ASM_EFFECT",
+      "print_name": "AsmEffect",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_EFFECT:position",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_EFFECT",
+      "item": "TC_CE_ASM_EFFECT",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0021"
+      ],
+      "code": "TC_CE_ASM_EFFECT",
+      "print_name": "AsmEffect",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
+      "id": "code:TC_CE_ASM_EFFECT:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_ASM_EFFECT",
+      "item": "TC_CE_ASM_EFFECT",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0021"
+      ],
+      "code": "TC_CE_ASM_EFFECT",
+      "print_name": "AsmEffect",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S12"
+    },
+    {
       "id": "code:TC_RE_INTEGER_OVERFLOW:trigger",
       "category": "code",
       "item_id": "code:TC_RE_INTEGER_OVERFLOW",
       "item": "TC_RE_INTEGER_OVERFLOW",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0004",
@@ -7304,7 +7906,7 @@
       "item_id": "code:TC_RE_INTEGER_OVERFLOW",
       "item": "TC_RE_INTEGER_OVERFLOW",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0001",
@@ -7326,7 +7928,7 @@
       "item_id": "code:TC_RE_INTEGER_OVERFLOW",
       "item": "TC_RE_INTEGER_OVERFLOW",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -7346,7 +7948,7 @@
       "item_id": "code:TC_RE_INTEGER_OVERFLOW",
       "item": "TC_RE_INTEGER_OVERFLOW",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0004"
@@ -7366,7 +7968,7 @@
       "item_id": "code:TC_RE_INTEGER_OVERFLOW",
       "item": "TC_RE_INTEGER_OVERFLOW",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-W-0001"
@@ -7381,7 +7983,7 @@
       "item_id": "code:TC_RE_INTEGER_OVERFLOW",
       "item": "TC_RE_INTEGER_OVERFLOW",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0004"
@@ -7396,7 +7998,7 @@
       "item_id": "code:TC_RE_DIV_ZERO",
       "item": "TC_RE_DIV_ZERO",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0005",
@@ -7418,7 +8020,7 @@
       "item_id": "code:TC_RE_DIV_ZERO",
       "item": "TC_RE_DIV_ZERO",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0001",
@@ -7439,7 +8041,7 @@
       "item_id": "code:TC_RE_DIV_ZERO",
       "item": "TC_RE_DIV_ZERO",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -7459,7 +8061,7 @@
       "item_id": "code:TC_RE_DIV_ZERO",
       "item": "TC_RE_DIV_ZERO",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0005"
@@ -7479,7 +8081,7 @@
       "item_id": "code:TC_RE_NEGATIVE_SHIFT",
       "item": "TC_RE_NEGATIVE_SHIFT",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0009",
@@ -7501,7 +8103,7 @@
       "item_id": "code:TC_RE_NEGATIVE_SHIFT",
       "item": "TC_RE_NEGATIVE_SHIFT",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0010"
@@ -7521,7 +8123,7 @@
       "item_id": "code:TC_RE_NEGATIVE_SHIFT",
       "item": "TC_RE_NEGATIVE_SHIFT",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -7541,7 +8143,7 @@
       "item_id": "code:TC_RE_NEGATIVE_SHIFT",
       "item": "TC_RE_NEGATIVE_SHIFT",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0009"
@@ -7561,7 +8163,7 @@
       "item_id": "code:TC_RE_FLOAT_OVERFLOW",
       "item": "TC_RE_FLOAT_OVERFLOW",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-FP-0004"
@@ -7581,7 +8183,7 @@
       "item_id": "code:TC_RE_FLOAT_OVERFLOW",
       "item": "TC_RE_FLOAT_OVERFLOW",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-FP-0001",
@@ -7602,7 +8204,7 @@
       "item_id": "code:TC_RE_FLOAT_OVERFLOW",
       "item": "TC_RE_FLOAT_OVERFLOW",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -7622,7 +8224,7 @@
       "item_id": "code:TC_RE_FLOAT_OVERFLOW",
       "item": "TC_RE_FLOAT_OVERFLOW",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-FP-0004"
@@ -7642,7 +8244,7 @@
       "item_id": "code:TC_RE_FLOAT_UNDERFLOW",
       "item": "TC_RE_FLOAT_UNDERFLOW",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-FP-0005"
@@ -7662,7 +8264,7 @@
       "item_id": "code:TC_RE_FLOAT_UNDERFLOW",
       "item": "TC_RE_FLOAT_UNDERFLOW",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-FP-0007"
@@ -7682,7 +8284,7 @@
       "item_id": "code:TC_RE_FLOAT_UNDERFLOW",
       "item": "TC_RE_FLOAT_UNDERFLOW",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -7702,7 +8304,7 @@
       "item_id": "code:TC_RE_FLOAT_UNDERFLOW",
       "item": "TC_RE_FLOAT_UNDERFLOW",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-FP-0005"
@@ -7722,7 +8324,7 @@
       "item_id": "code:TC_RE_FLOAT_INVALID",
       "item": "TC_RE_FLOAT_INVALID",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-FP-0002"
@@ -7742,7 +8344,7 @@
       "item_id": "code:TC_RE_FLOAT_INVALID",
       "item": "TC_RE_FLOAT_INVALID",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-FP-0001",
@@ -7763,7 +8365,7 @@
       "item_id": "code:TC_RE_FLOAT_INVALID",
       "item": "TC_RE_FLOAT_INVALID",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -7783,7 +8385,7 @@
       "item_id": "code:TC_RE_FLOAT_INVALID",
       "item": "TC_RE_FLOAT_INVALID",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-FP-0002"
@@ -7803,7 +8405,7 @@
       "item_id": "code:TC_RE_CAST_OVERFLOW",
       "item": "TC_RE_CAST_OVERFLOW",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CONV-0002",
@@ -7824,7 +8426,7 @@
       "item_id": "code:TC_RE_CAST_OVERFLOW",
       "item": "TC_RE_CAST_OVERFLOW",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CONV-0001"
@@ -7844,7 +8446,7 @@
       "item_id": "code:TC_RE_CAST_OVERFLOW",
       "item": "TC_RE_CAST_OVERFLOW",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -7864,7 +8466,7 @@
       "item_id": "code:TC_RE_CAST_OVERFLOW",
       "item": "TC_RE_CAST_OVERFLOW",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CONV-0002"
@@ -7884,7 +8486,7 @@
       "item_id": "code:TC_RE_CAST_OVERFLOW",
       "item": "TC_RE_CAST_OVERFLOW",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CONV-0004"
@@ -7899,7 +8501,7 @@
       "item_id": "code:TC_RE_CAST_OVERFLOW",
       "item": "TC_RE_CAST_OVERFLOW",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CONV-0002"
@@ -7914,7 +8516,7 @@
       "item_id": "code:TC_RE_NULL_POINTER",
       "item": "TC_RE_NULL_POINTER",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0005",
@@ -7940,7 +8542,7 @@
       "item_id": "code:TC_RE_NULL_POINTER",
       "item": "TC_RE_NULL_POINTER",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0001",
@@ -7961,7 +8563,7 @@
       "item_id": "code:TC_RE_NULL_POINTER",
       "item": "TC_RE_NULL_POINTER",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -7981,7 +8583,7 @@
       "item_id": "code:TC_RE_NULL_POINTER",
       "item": "TC_RE_NULL_POINTER",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0005"
@@ -8001,7 +8603,7 @@
       "item_id": "code:TC_RE_PTRDIFF_OVERFLOW",
       "item": "TC_RE_PTRDIFF_OVERFLOW",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0011",
@@ -8022,7 +8624,7 @@
       "item_id": "code:TC_RE_PTRDIFF_OVERFLOW",
       "item": "TC_RE_PTRDIFF_OVERFLOW",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0001"
@@ -8042,7 +8644,7 @@
       "item_id": "code:TC_RE_PTRDIFF_OVERFLOW",
       "item": "TC_RE_PTRDIFF_OVERFLOW",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -8062,7 +8664,7 @@
       "item_id": "code:TC_RE_PTRDIFF_OVERFLOW",
       "item": "TC_RE_PTRDIFF_OVERFLOW",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0011"
@@ -8082,7 +8684,7 @@
       "item_id": "code:TC_RE_PTRDIFF_OVERFLOW",
       "item": "TC_RE_PTRDIFF_OVERFLOW",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0013"
@@ -8097,7 +8699,7 @@
       "item_id": "code:TC_RE_PTRDIFF_OVERFLOW",
       "item": "TC_RE_PTRDIFF_OVERFLOW",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0011"
@@ -8112,7 +8714,7 @@
       "item_id": "code:TC_RE_WRITE_PROTECTED",
       "item": "TC_RE_WRITE_PROTECTED",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0009"
@@ -8132,7 +8734,7 @@
       "item_id": "code:TC_RE_WRITE_PROTECTED",
       "item": "TC_RE_WRITE_PROTECTED",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0001",
@@ -8153,7 +8755,7 @@
       "item_id": "code:TC_RE_WRITE_PROTECTED",
       "item": "TC_RE_WRITE_PROTECTED",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -8173,7 +8775,7 @@
       "item_id": "code:TC_RE_WRITE_PROTECTED",
       "item": "TC_RE_WRITE_PROTECTED",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0009"
@@ -8193,7 +8795,7 @@
       "item_id": "code:TC_RE_ADDR_UNAVAILABLE",
       "item": "TC_RE_ADDR_UNAVAILABLE",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0008",
@@ -8215,7 +8817,7 @@
       "item_id": "code:TC_RE_ADDR_UNAVAILABLE",
       "item": "TC_RE_ADDR_UNAVAILABLE",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0001",
@@ -8236,7 +8838,7 @@
       "item_id": "code:TC_RE_ADDR_UNAVAILABLE",
       "item": "TC_RE_ADDR_UNAVAILABLE",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -8256,7 +8858,7 @@
       "item_id": "code:TC_RE_ADDR_UNAVAILABLE",
       "item": "TC_RE_ADDR_UNAVAILABLE",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0008"
@@ -8276,7 +8878,7 @@
       "item_id": "code:TC_RE_ADDR_UNAVAILABLE",
       "item": "TC_RE_ADDR_UNAVAILABLE",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0014"
@@ -8291,7 +8893,7 @@
       "item_id": "code:TC_RE_ADDR_UNAVAILABLE",
       "item": "TC_RE_ADDR_UNAVAILABLE",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-MEM-0008"
@@ -8306,7 +8908,7 @@
       "item_id": "code:TC_RE_STACK_OVERFLOW",
       "item": "TC_RE_STACK_OVERFLOW",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CALL-0002"
@@ -8326,7 +8928,7 @@
       "item_id": "code:TC_RE_STACK_OVERFLOW",
       "item": "TC_RE_STACK_OVERFLOW",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CALL-0001"
@@ -8346,7 +8948,7 @@
       "item_id": "code:TC_RE_STACK_OVERFLOW",
       "item": "TC_RE_STACK_OVERFLOW",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -8366,7 +8968,7 @@
       "item_id": "code:TC_RE_STACK_OVERFLOW",
       "item": "TC_RE_STACK_OVERFLOW",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CALL-0002"
@@ -8386,7 +8988,7 @@
       "item_id": "code:TC_RE_NULL_FUNCTION_POINTER",
       "item": "TC_RE_NULL_FUNCTION_POINTER",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CALL-0004"
@@ -8406,7 +9008,7 @@
       "item_id": "code:TC_RE_NULL_FUNCTION_POINTER",
       "item": "TC_RE_NULL_FUNCTION_POINTER",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CALL-0003"
@@ -8426,7 +9028,7 @@
       "item_id": "code:TC_RE_NULL_FUNCTION_POINTER",
       "item": "TC_RE_NULL_FUNCTION_POINTER",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -8446,7 +9048,7 @@
       "item_id": "code:TC_RE_NULL_FUNCTION_POINTER",
       "item": "TC_RE_NULL_FUNCTION_POINTER",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CALL-0004"
@@ -8466,7 +9068,7 @@
       "item_id": "code:TC_RE_IO",
       "item": "TC_RE_IO",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-IO-0003",
@@ -8488,7 +9090,7 @@
       "item_id": "code:TC_RE_IO",
       "item": "TC_RE_IO",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-IO-0001",
@@ -8510,7 +9112,7 @@
       "item_id": "code:TC_RE_IO",
       "item": "TC_RE_IO",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -8530,7 +9132,7 @@
       "item_id": "code:TC_RE_IO",
       "item": "TC_RE_IO",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-IO-0003"
@@ -8550,7 +9152,7 @@
       "item_id": "code:TC_RE_IO",
       "item": "TC_RE_IO",
       "slot": "w32",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-IO-0005"
@@ -8565,7 +9167,7 @@
       "item_id": "code:TC_RE_IO",
       "item": "TC_RE_IO",
       "slot": "w64",
-      "spec": "standard §13.2.2 word-size instantiation; test plan §3.6",
+      "spec": "standard §14.2.2 word-size instantiation; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-IO-0003"
@@ -8580,7 +9182,7 @@
       "item_id": "code:TC_RE_TRAP",
       "item": "TC_RE_TRAP",
       "slot": "trigger",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CTRL-0002"
@@ -8600,7 +9202,7 @@
       "item_id": "code:TC_RE_TRAP",
       "item": "TC_RE_TRAP",
       "slot": "no_false_positive",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-INT-0001"
@@ -8620,7 +9222,7 @@
       "item_id": "code:TC_RE_TRAP",
       "item": "TC_RE_TRAP",
       "slot": "position",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-VM-0006"
@@ -8640,7 +9242,7 @@
       "item_id": "code:TC_RE_TRAP",
       "item": "TC_RE_TRAP",
       "slot": "stage",
-      "spec": "§12.3 trigger/print name/stage; §12.5.1 position; test plan §3.6",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-RT-CTRL-0002"
@@ -12434,7 +13036,7 @@
       "item_id": "first_diag_rule:01",
       "item": "1. 阶段优先",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0009",
@@ -12450,7 +13052,7 @@
       "item_id": "first_diag_rule:02",
       "item": "2. 模块遍历顺序",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0009",
@@ -12466,7 +13068,7 @@
       "item_id": "first_diag_rule:03",
       "item": "3. 同模块源序",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0009",
@@ -12488,7 +13090,7 @@
       "item_id": "first_diag_rule:04",
       "item": "4. 同位置专用码优先",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0009",
@@ -12505,7 +13107,7 @@
       "item_id": "first_diag_rule:05",
       "item": "5. 条款内顺序优先",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0006"
@@ -12520,7 +13122,7 @@
       "item_id": "first_diag_rule:06",
       "item": "6. 布局诊断归属 SEM",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LAYOUT-0001"
@@ -12535,7 +13137,7 @@
       "item_id": "first_diag_rule:07",
       "item": "7. 遍历无关",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-MODULE-0001",
@@ -12554,7 +13156,7 @@
       "item_id": "first_diag_rule:08",
       "item": "8. 档案字长",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0010",
@@ -12562,7 +13164,7 @@
       ],
       "number": 8,
       "title": "档案字长",
-      "detail": "首诊顺序在同一档案内固定；不同字长档案的候选集与首诊可以不同（§13.2.2）。"
+      "detail": "首诊顺序在同一档案内固定；不同字长档案的候选集与首诊可以不同（§14.2.2）。"
     },
     {
       "id": "first_diag_rule:09:combination_case",
@@ -12570,7 +13172,7 @@
       "item_id": "first_diag_rule:09",
       "item": "9. 操作数内部优先",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0001",
@@ -12579,7 +13181,7 @@
       ],
       "number": 9,
       "title": "操作数内部优先",
-      "detail": "同一位置同时存在操作数内部诊断（名称/可见性/字面量类别/范围/类型）与构造级诊断（条件/返回/分支/参数/字段/模式/安全）时，先报操作数内部诊断；例外是 `call` 的调用安全（§8.8.2）先于实参检查。字面量在 `br_if` 条件、`switch` 值、`return` 操作数、`call`/`make` 实参/字段位置先按期望类型检查；失败报 `TC_CE_LITERAL_TYPE`/`TC_CE_LITERAL_RANGE`，不报 `TC_CE_CONDITION_TYPE`/`TC_CE_SWITCH_TYPE`/`TC_CE_RETURN_TYPE`/`TC_CE_TYPE_MISMATCH`。同一字面量同时类别/符号性与范围不符时，`TC_CE_LITERAL_TYPE` 优先。 本项只在候选诊断的主位置（文件、行、列）相同时适用；主位置不同时仍按第 3 项 的列号升序。固定形态错误（如 `TC_CE_OPERAND_COUNT`、`TC_CE_RETURN_FORM`） 定位在助记符/`return` 关键字，若其列早于字面量操作数，仍可先报；本项第二句的 “字面量先检查”只适用于构造形态本身已合法、仅操作数内部类型有误的情形。"
+      "detail": "同一位置同时存在操作数内部诊断（名称/可见性/字面量类别/范围/类型）与构造级诊断（条件/返回/分支/参数/字段/模式/安全）时，先报操作数内部诊断；例外是 `call` 的调用安全（§9.8.2）先于实参检查。字面量在 `br_if` 条件、`switch` 值、`return` 操作数、`call`/`make` 实参/字段位置先按期望类型检查；失败报 `TC_CE_LITERAL_TYPE`/`TC_CE_LITERAL_RANGE`，不报 `TC_CE_CONDITION_TYPE`/`TC_CE_SWITCH_TYPE`/`TC_CE_RETURN_TYPE`/`TC_CE_TYPE_MISMATCH`。同一字面量同时类别/符号性与范围不符时，`TC_CE_LITERAL_TYPE` 优先。 本项只在候选诊断的主位置（文件、行、列）相同时适用；主位置不同时仍按第 3 项 的列号升序。固定形态错误（如 `TC_CE_OPERAND_COUNT`、`TC_CE_RETURN_FORM`） 定位在助记符/`return` 关键字，若其列早于字面量操作数，仍可先报；本项第二句的 “字面量先检查”只适用于构造形态本身已合法、仅操作数内部类型有误的情形。"
     },
     {
       "id": "first_diag_rule:10:combination_case",
@@ -12587,7 +13189,7 @@
       "item_id": "first_diag_rule:10",
       "item": "10. call/make 参数顺序",
       "slot": "combination_case",
-      "spec": "standard §12.2, test plan §3.6/§6.1",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0003",
@@ -12600,7 +13202,23 @@
       ],
       "number": 10,
       "title": "call/make 参数顺序",
-      "detail": "重复 → 未知 → 缺失 → 数量/多余 → 顺序 → 类型；位置/命名不得混用（`call` → `TC_CE_ARGUMENT_ORDER`，`make` → `TC_CE_FIELD_ORDER`）；`make` 多余位置字段 → `TC_CE_OPERAND_COUNT`。 **IMPORT 码的阶段例外**：`TC_CE_IMPORT_NOT_FOUND`、`TC_CE_IMPORT_NOT_LIB`、`TC_CE_DUPLICATE_IMPORT`、`TC_CE_CIRCULAR_IMPORT`、`TC_CE_IMPORT_NAME_CONFLICT` 在码表中归入 SEM 子阶段，但必须在 IMPORT 阶段报告。任何实现都不得把它们推迟到步骤 6–11 再报告。"
+      "detail": "重复 → 未知 → 缺失 → 数量/多余 → 顺序 → 类型；位置/命名不得混用（`call` → `TC_CE_ARGUMENT_ORDER`，`make` → `TC_CE_FIELD_ORDER`）；`make` 多余位置字段 → `TC_CE_OPERAND_COUNT`。"
+    },
+    {
+      "id": "first_diag_rule:11:combination_case",
+      "category": "first_diag_rule",
+      "item_id": "first_diag_rule:11",
+      "item": "11. asm 构造内顺序",
+      "slot": "combination_case",
+      "spec": "standard §13.2, test plan §3.6/§6.1",
+      "status": "covered",
+      "case_ids": [
+        "TC-ASM-0042",
+        "TC-ASM-0050"
+      ],
+      "number": 11,
+      "title": "asm 构造内顺序",
+      "detail": "VM/目标能力 → 安全上下文 → CT 形态 → operand 内部名称/可见性/字段/ DI/字面量/类型 → clobber → LHS/输出形态、空 clause、输出重叠与容量 → placeholder/标签/ 符号 → 效果。模块级 `const`/`static var` 初始化器跳过安全上下文检查，直接检查 CT 形态；函数体 和 `#program` 顶层中的 asm 先检查安全上下文。VM/目标、安全与 CT 形态诊断均以 `asm` 助记符为 主位置，按上述顺序选择同位置首诊；前项失败时不再生成依赖它的后续候选。placeholder/标签/符号 阶段同一位置的优先级为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` → `TC_CE_ASM_OPERAND`。 其它 asm 诊断保留各自 Token 位置，容量定位 `asm` 助记符且使用已验证的 clobber 集合。不同 asm 构造仍按第 1–10 项的模块序与源序选择首诊。 **VM/AOT 能力例外**：内联汇编在 VM 模式报告 `TC_CE_ASM_VM`，在 AOT 模式按 §7 继续。 执行模式是前端能力输入；除此之外，同一 profile 的 VM/AOT 前端静态结果必须一致。 **IMPORT 码的阶段例外**：`TC_CE_IMPORT_NOT_FOUND`、`TC_CE_IMPORT_NOT_LIB`、`TC_CE_DUPLICATE_IMPORT`、`TC_CE_CIRCULAR_IMPORT`、`TC_CE_IMPORT_NAME_CONFLICT` 在码表中归入 SEM 子阶段，但必须在 IMPORT 阶段报告。任何实现都不得把它们推迟到步骤 6–11 再报告。"
     },
     {
       "id": "same_site_priority:SAFE_VIOLATION_OVER_UNSAFE:priority",
@@ -12608,7 +13226,7 @@
       "item_id": "same_site_priority:SAFE_VIOLATION_OVER_UNSAFE",
       "item": "SAFE_VIOLATION over UNSAFE_*/FAST_CALL",
       "slot": "priority",
-      "spec": "standard §12.3 SAFE_VIOLATION trigger; §9.1/§9.3; test plan §3.6/§6.1",
+      "spec": "standard §13.3 SAFE_VIOLATION trigger; §9.1/§9.3; test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0002",
@@ -12628,7 +13246,7 @@
       "item_id": "same_site_priority:CALL_ARGUMENT_ORDER",
       "item": "call argument order",
       "slot": "priority",
-      "spec": "standard §12.2 #10; test plan §3.6/§6.1",
+      "spec": "standard §13.2 #10; test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0003",
@@ -12650,7 +13268,7 @@
       "item_id": "same_site_priority:MAKE_FIELD_ORDER",
       "item": "make field order",
       "slot": "priority",
-      "spec": "standard §12.2 #10; test plan §3.6/§6.1",
+      "spec": "standard §13.2 #10; test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0004"
@@ -12670,7 +13288,7 @@
       "item_id": "same_site_priority:CALL_SAFETY_FIRST",
       "item": "call safety before arguments",
       "slot": "priority",
-      "spec": "standard §8.8.2/§12.2 #9 exception; test plan §3.6/§6.1",
+      "spec": "standard §9.8.2/§13.2 #9 exception; test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0005",
@@ -12691,7 +13309,7 @@
       "item_id": "same_site_priority:NEGATIVE_SHIFT_BEFORE_OVERFLOW",
       "item": "negative shift before shl overflow",
       "slot": "priority",
-      "spec": "standard §12.2 #5; test plan §3.6/§6.1",
+      "spec": "standard §13.2 #5; test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0006"
@@ -12707,7 +13325,7 @@
       "item_id": "flip32_64:01",
       "item": "`isize`/`usize` 宽度",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-LAYOUT-0001@w32"
@@ -12721,7 +13339,7 @@
       "item_id": "flip32_64:01",
       "item": "`isize`/`usize` 宽度",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-LAYOUT-0001@w64"
@@ -12735,7 +13353,7 @@
       "item_id": "flip32_64:02",
       "item": "`ptr<T>`/`fnptr` 宽度",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-LAYOUT-0001@w32"
@@ -12749,7 +13367,7 @@
       "item_id": "flip32_64:02",
       "item": "`ptr<T>`/`fnptr` 宽度",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-LAYOUT-0001@w64"
@@ -12763,7 +13381,7 @@
       "item_id": "flip32_64:03",
       "item": "sizeof isize`/`usize`/`ptr`/`fnptr",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-LAYOUT-0001@w32"
@@ -12777,7 +13395,7 @@
       "item_id": "flip32_64:03",
       "item": "sizeof isize`/`usize`/`ptr`/`fnptr",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-UNIT-LAYOUT-0001@w64"
@@ -12791,7 +13409,7 @@
       "item_id": "flip32_64:04",
       "item": "`ptrdiff` 结果",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0013"
@@ -12805,7 +13423,7 @@
       "item_id": "flip32_64:04",
       "item": "`ptrdiff` 结果",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0014"
@@ -12819,7 +13437,7 @@
       "item_id": "flip32_64:05",
       "item": "bitcast ptr<T> ↔ int` / `bitcast fnptr<sig> ↔ int",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0015"
@@ -12833,7 +13451,7 @@
       "item_id": "flip32_64:05",
       "item": "bitcast ptr<T> ↔ int` / `bitcast fnptr<sig> ↔ int",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0002"
@@ -12847,7 +13465,7 @@
       "item_id": "flip32_64:06",
       "item": "bitcast isize ↔ int32",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0010"
@@ -12861,7 +13479,7 @@
       "item_id": "flip32_64:06",
       "item": "bitcast isize ↔ int32",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0001"
@@ -12875,7 +13493,7 @@
       "item_id": "flip32_64:07",
       "item": "bitcast isize ↔ int64",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0003"
@@ -12889,7 +13507,7 @@
       "item_id": "flip32_64:07",
       "item": "bitcast isize ↔ int64",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0011"
@@ -12903,7 +13521,7 @@
       "item_id": "flip32_64:08",
       "item": "bitcast usize ↔ uint32",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0012"
@@ -12917,7 +13535,7 @@
       "item_id": "flip32_64:08",
       "item": "bitcast usize ↔ uint32",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0004"
@@ -12931,7 +13549,7 @@
       "item_id": "flip32_64:09",
       "item": "bitcast usize ↔ uint64",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0005"
@@ -12945,7 +13563,7 @@
       "item_id": "flip32_64:09",
       "item": "bitcast usize ↔ uint64",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0013"
@@ -12959,7 +13577,7 @@
       "item_id": "flip32_64:10",
       "item": "trunc isize, int64",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0014"
@@ -12973,7 +13591,7 @@
       "item_id": "flip32_64:10",
       "item": "trunc isize, int64",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0006"
@@ -12987,7 +13605,7 @@
       "item_id": "flip32_64:11",
       "item": "trunc int32, isize",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0007"
@@ -13001,7 +13619,7 @@
       "item_id": "flip32_64:11",
       "item": "trunc int32, isize",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0015"
@@ -13015,7 +13633,7 @@
       "item_id": "flip32_64:12",
       "item": "trunc usize, int64",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0016"
@@ -13029,7 +13647,7 @@
       "item_id": "flip32_64:12",
       "item": "trunc usize, int64",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0008"
@@ -13043,7 +13661,7 @@
       "item_id": "flip32_64:13",
       "item": "trunc int32, usize",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0009"
@@ -13057,7 +13675,7 @@
       "item_id": "flip32_64:13",
       "item": "trunc int32, usize",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-CONV-0017"
@@ -13071,7 +13689,7 @@
       "item_id": "flip32_64:14",
       "item": "`isize`/`usize` 字面量范围",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LIT-0100",
@@ -13086,7 +13704,7 @@
       "item_id": "flip32_64:14",
       "item": "`isize`/`usize` 字面量范围",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0016"
@@ -13100,7 +13718,7 @@
       "item_id": "flip32_64:15",
       "item": "`@padding`/结构体求和",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LAYOUT-0001"
@@ -13114,7 +13732,7 @@
       "item_id": "flip32_64:15",
       "item": "`@padding`/结构体求和",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-LAYOUT-0002"
@@ -13128,7 +13746,7 @@
       "item_id": "flip32_64:16",
       "item": "@range` 的 `isize`/`usize` 参数；`@align` 的 `N",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ANN-0001",
@@ -13144,7 +13762,7 @@
       "item_id": "flip32_64:16",
       "item": "@range` 的 `isize`/`usize` 参数；`@align` 的 `N",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0017",
@@ -13160,7 +13778,7 @@
       "item_id": "flip32_64:17",
       "item": "read`/`write` 的 `isize`/`usize",
       "slot": "w32",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0011"
@@ -13174,7 +13792,7 @@
       "item_id": "flip32_64:17",
       "item": "read`/`write` 的 `isize`/`usize",
       "slot": "w64",
-      "spec": "standard §13.2.2, test plan §3.6/§8.2",
+      "spec": "standard §14.2.2, test plan §3.6/§8.2",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0012"
@@ -13268,7 +13886,7 @@
       ],
       "annotation": "@fast_math",
       "location": "`@fast` 函数",
-      "meaning": "仅 §10.3 的浮点因果例外：浮点值、浮点 trap、由这些值决定的控制流/终止可能不同；调用者需要 unsafe 上下文",
+      "meaning": "仅 §11.3 的浮点因果例外：浮点值、浮点 trap、由这些值决定的控制流/终止可能不同；调用者需要 unsafe 上下文",
       "required_slots": [
         "position_legal",
         "position_illegal",

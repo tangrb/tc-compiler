@@ -8,12 +8,12 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 
 | Item | Current status |
 | ---- | -------------- |
-| Language version | `0.0.46` |
-| Contract version | `1` |
-| Toolchain version | `0.0.49` |
-| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths |
-| Gates | G0–G13 PASS |
-| Current stage | [0.0.49 released](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.49), G13 PASS; 0.0.50 standard, design and test plan are frozen, FD/M0a PASS, M0b implementation may start |
+| Language version | `0.0.50` |
+| Contract version | `2` |
+| Toolchain version | `0.0.50` |
+| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths; 0.0.50 M0b interfaces/tables/registry/B0 skeletons |
+| Gates | G0–G13 PASS; G14 FD/M0a/M0b PASS |
+| Current stage | 0.0.50 M0b complete; M1–M4 product implementation and G14 pending |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -27,7 +27,7 @@ The 0.0.50 [language standard](docs/standards/TC语言及编译器标准-0.0.50.
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
 and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen. They define AOT-only raw asm,
 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and the private intrinsics boundary;
-The executable FD gate and M0a pass; G14 awaits M0b–M4 implementation. Current engineering conventions also include toolchain/calibration
+The executable FD gate, M0a and M0b pass; G14 awaits M1–M4 product implementation. Current engineering conventions also include toolchain/calibration
 binding for performance baselines, review-evidence JSON/JUnit/worktree/output-identity integrity
 validation, build-tree product-tool discovery, root-aware permission tests and deterministic LEX-fuzz
 sharding with unchanged total coverage.
@@ -249,11 +249,12 @@ publication.
 
 ### Verification status
 
-- 145 registered CTests, including 71 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 144 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 154 registered CTests, including 74 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 153 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property) and coverage 636/636.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
+- **G14 FD/M0a/M0b PASS:** 0.0.50 M0b full CTest 154/154, adversarial 17/17 and closeout 51/51 pass; product behavior remains M1–M4 work.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
@@ -291,7 +292,7 @@ Dependencies, milestones, risks and exit conditions are defined in the
 
 - **Both 32-bit and 64-bit are targets**; `usize`/`isize` are platform-word types and
   `ptr<T>`/`fnptr` are `usize` wide.
-- **Closed diagnostic sets**: the delivered 0.0.49 baseline has 80 codes (65 `TC_CE_*` + 15 `TC_RE_*`); the frozen 0.0.50 standard has 87 (72 `TC_CE_*` + 15 `TC_RE_*`). The M0b migration must not mix them.
+- **Closed diagnostic set**: the 0.0.50 table now contains 87 codes (72 `TC_CE_*` + 15 `TC_RE_*`); actual asm-specific diagnostic emission remains M1–M4 work.
 - The current baseline remains zero-pass; optional SSA/regalloc/inlining passes are not implemented.
 - No C host public library, embedding API or ABI is provided; private entry points are
   `tc`/`tc-vm`/`tc-aot`.
@@ -329,7 +330,7 @@ from `PATH`.
 | [TC Development Test Plan 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
-| [Gate status](docs/gates/README.md) | G0–G13 conclusions, pending G14 and evidence entry points |
+| [Gate status](docs/gates/README.md) | G0–G13 conclusions, G14 FD/M0a/M0b status and evidence entry points |
 | [Adversarial testing and review plan](docs/process/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

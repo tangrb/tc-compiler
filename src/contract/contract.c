@@ -19,11 +19,14 @@ const char *tc_contract_check(void) {
     if (violation != NULL) {
         return violation;
     }
-    if ((size_t)TC_OPCODE_COUNT != 51) {
-        return "opcode count is not 51";
+    if ((size_t)TC_OPCODE_COUNT != 53) {
+        return "opcode count is not 53";
     }
-    if (strcmp(TC_LANGUAGE_VERSION, "0.0.46") != 0) {
-        return "language version is not 0.0.46";
+    if (strcmp(TC_LANGUAGE_VERSION, "0.0.50") != 0) {
+        return "language version is not 0.0.50";
+    }
+    if (TC_CONTRACT_VERSION != 2) {
+        return "contract version is not 2";
     }
     if (strcmp(TC_ERR_OUT_OF_MEMORY_PRINT_NAME, "OutOfMemory") != 0 ||
         strcmp(TC_ERR_OUT_OF_MEMORY_MESSAGE, "memory allocation failed") != 0) {

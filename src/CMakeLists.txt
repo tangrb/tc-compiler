@@ -39,7 +39,9 @@ add_library(tc_core STATIC
     backend/common/opt_report.c
     # IR representation and shape helpers.
     ir/type.c
+    ir/asm.c
     ir/instr.c
+    ir/intrinsic.c
     ir/pointer_state.c
     ir/print.c
     ir/linemap.c
@@ -139,6 +141,7 @@ set(TC_RUNTIME_DEPENDENCIES
     ${CMAKE_CURRENT_SOURCE_DIR}/ir/type_width.h
     ${CMAKE_CURRENT_SOURCE_DIR}/ir/region.h
     ${CMAKE_CURRENT_SOURCE_DIR}/ir/instr.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/ir/asm.h
     ${CMAKE_CURRENT_SOURCE_DIR}/base/assert.h
     ${CMAKE_CURRENT_SOURCE_DIR}/diagnostic/codes.h
     ${CMAKE_CURRENT_SOURCE_DIR}/diagnostic/codes.inc

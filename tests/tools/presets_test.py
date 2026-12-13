@@ -50,10 +50,19 @@ FIXED_LABELS = {
     "toolchain.inline_asm_fd": {"toolchain", "fast"},
     "adversarial.inline_asm_gate": {"toolchain", "fast"},
     "toolchain.inline_asm_m0a": {"toolchain", "aot", "slow"},
+    "toolchain.inline_asm_b0": {"toolchain", "aot", "slow"},
+    "frontend.inline_asm": {"unit", "fast"},
+    "ir.asm_intrinsics": {"unit", "fast"},
+    "runtime.intrinsics": {"unit", "fast"},
+    "backend.inline_asm_shape": {"conformance", "aot", "slow"},
+    "backend.asm_execution": {"conformance", "aot", "slow"},
+    "conformance.s12_inline_asm": {"conformance", "aot", "slow"},
+    "determinism.s12": {"conformance", "aot", "slow"},
+    "adversarial.inline_asm": {"toolchain", "aot", "slow"},
     "toolchain.implementation_evidence": {"toolchain", "fast"},
 }
-TOTAL_CTESTS = 145
-FAST_CTESTS = 71
+TOTAL_CTESTS = 154
+FAST_CTESTS = 74
 CHECKS = 0
 FAILS = 0
 

@@ -252,6 +252,11 @@ static void test_report(void) {
     report.functions = &function;
     report.nfunctions = 1;
     CHECK(tc_be_opt_report_validate(&report, &error) == 0);
+    report.contract_version = 2;
+    CHECK(tc_be_opt_report_validate(&report, &error) == 0);
+    report.contract_version = 3;
+    CHECK(tc_be_opt_report_validate(&report, &error) != 0);
+    report.contract_version = 1;
 
     report.schema = "wrong";
     CHECK(tc_be_opt_report_validate(&report, &error) != 0);

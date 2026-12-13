@@ -1,8 +1,8 @@
-"""Machine-checkable 0.0.46 diagnostic code table.
+"""Machine-checkable 0.0.50 diagnostic code table.
 
-The 80 codes are copied from standard section 12.3.  There is no runtime
+The 87 codes are copied from standard section 13.3.  There is no runtime
 dependency on the documentation: the selftest checks the frozen counts
-(65 TC_CE_* + 15 TC_RE_*) and the runner uses this table to reject unknown
+(72 TC_CE_* + 15 TC_RE_*) and the runner uses this table to reject unknown
 codes and inconsistent expected stages.
 """
 
@@ -72,6 +72,13 @@ DIAGNOSTIC_CODES = {
     "TC_CE_CONST_FLOAT_INVALID": ("ConstFloatInvalid", "CT"),
     "TC_CE_CONST_FLOAT_UNDERFLOW": ("ConstFloatUnderflow", "CT"),
     "TC_CE_CONST_CAST": ("ConstCast", "CT"),
+    "TC_CE_ASM_TARGET": ("AsmTarget", "SEM"),
+    "TC_CE_ASM_OPERAND": ("AsmOperand", "SEM"),
+    "TC_CE_ASM_CLOBBER": ("AsmClobber", "SEM"),
+    "TC_CE_ASM_LABEL": ("AsmLabel", "SEM"),
+    "TC_CE_ASM_SYMBOL": ("AsmSymbol", "SEM"),
+    "TC_CE_ASM_VM": ("AsmVm", "SEM"),
+    "TC_CE_ASM_EFFECT": ("AsmEffect", "SEM"),
     "TC_RE_INTEGER_OVERFLOW": ("IntegerOverflow", "RT"),
     "TC_RE_DIV_ZERO": ("DivisionByZero", "RT"),
     "TC_RE_NEGATIVE_SHIFT": ("NegativeShift", "RT"),

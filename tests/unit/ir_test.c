@@ -1137,7 +1137,7 @@ static void test_ir_print(void) {
     text = ir != NULL ? print_to_string(ir) : NULL;
     CHECK(text != NULL);
     snprintf(expected, sizeof(expected),
-             "tc-ir 0.0.46 profile=aarch64-linux-user w=64 endian=little\n"
+             "tc-ir 0.0.50 profile=aarch64-linux-user w=64 endian=little\n"
              "modules:\n"
              "  m0 \"%s\"\n"
              "structs:\n"

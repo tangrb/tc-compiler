@@ -2,8 +2,9 @@
 #include "ir/instr.h"
 
 #include "base/assert.h"
+#include "ir/intrinsic.h"
 
-TC_STATIC_ASSERT((size_t)TC_OPCODE_COUNT == 51, __LINE__);
+TC_STATIC_ASSERT((size_t)TC_OPCODE_COUNT == 53, __LINE__);
 
 int tc_opcode_has_result(TcOpcode op) {
     switch (op) {
@@ -16,6 +17,8 @@ int tc_opcode_has_result(TcOpcode op) {
     case TC_TRAP:
     case TC_WRITE:
     case TC_WRITELN:
+    case TC_ASM:
+    case TC_INTRINSIC:
         return 0;
     case TC_ADD:
     case TC_SUB:
@@ -79,6 +82,34 @@ int tc_opcode_is_terminator(TcOpcode op) {
     }
 }
 
+int tc_instr_has_result(const TcInstr *instr) {
+    if (instr == NULL) {
+        return 0;
+    }
+    if (instr->op == TC_INTRINSIC) {
+        const TcIntrinsicInfo *info = instr->aux != NULL &&
+                                              instr->aux->kind == TC_INSTR_AUX_INTRINSIC
+                                          ? tc_intrinsic_info(instr->aux->u.intrinsic.id)
+                                          : NULL;
+        return info != NULL && info->result_tag != TC_TY_VOID;
+    }
+    return tc_opcode_has_result(instr->op);
+}
+
+int tc_instr_is_terminator(const TcInstr *instr) {
+    if (instr == NULL) {
+        return 0;
+    }
+    if (instr->op == TC_INTRINSIC) {
+        const TcIntrinsicInfo *info = instr->aux != NULL &&
+                                              instr->aux->kind == TC_INSTR_AUX_INTRINSIC
+                                          ? tc_intrinsic_info(instr->aux->u.intrinsic.id)
+                                          : NULL;
+        return info != NULL && info->terminator;
+    }
+    return tc_opcode_is_terminator(instr->op);
+}
+
 int tc_instr_lhs_is_valid(const TcInstr *instr) {
     if (instr == NULL) {
         return 0;
@@ -89,7 +120,7 @@ int tc_instr_lhs_is_valid(const TcInstr *instr) {
     if (instr->dst.kind == TC_OP_DISCARD) {
         return 1;
     }
-    if (!tc_opcode_has_result(instr->op)) {
+    if (!tc_instr_has_result(instr)) {
         return 0;
     }
     return instr->dst.kind == TC_OP_VREG || instr->dst.kind == TC_OP_FIELD;

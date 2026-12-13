@@ -2,7 +2,7 @@
 """Cross-check the harness's frozen diagnostic table against codes.json.
 
 The harness deliberately stays standalone (no documentation dependency), so it
-keeps a copied 80-code table.  This check prevents that copy from drifting from
+keeps a copied 87-code table.  This check prevents that copy from drifting from
 the machine-readable table used by the C table generator and coverage matrix.
 """
 
@@ -43,8 +43,8 @@ def main() -> int:
             errors.append(
                 f"{code}: harness {actual[code]!r} != codes.json {expected[code]!r}"
             )
-    if len(actual) != 80:
-        errors.append(f"harness table has {len(actual)} codes, expected 80")
+    if len(actual) != 87:
+        errors.append(f"harness table has {len(actual)} codes, expected 87")
     for code in sorted(diag_codes.IMPORT_CODES):
         if not diag_codes.expected_stage_matches(code, "IMPORT"):
             errors.append(f"{code}: harness does not accept IMPORT as its report stage")
@@ -54,7 +54,7 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}", file=sys.stderr)
         return 1
-    print("OK: harness diagnostic table matches codes.json (80 codes)")
+    print("OK: harness diagnostic table matches codes.json (87 codes)")
     return 0
 
 

@@ -229,6 +229,8 @@ TcImplError tc_linemap_build(const TcIR *ir, TcLineMap **out) {
                 entry->instr = &block->instrs[j];
                 entry->bb = block->id;
                 entry->insn = (uint32_t)j;
+                entry->raw_line = 0u;
+                entry->text_offset = 0u;
                 entry->external = external_display_path(entry->span->file);
                 impl = add_file(linemap, entry->span->file, &entry->file_id);
                 if (impl != TC_IMPL_OK) {
@@ -274,6 +276,22 @@ const TcLineMapEntry *tc_linemap_find_instr(const TcLineMap *linemap,
             return entry;
         }
         slot = (slot + 1u) & (linemap->lookup_capacity - 1u);
+    }
+    return NULL;
+}
+
+const TcLineMapEntry *tc_linemap_find_asm_line(const TcLineMap *linemap,
+                                              const TcInstr *instr,
+                                              uint32_t raw_line) {
+    size_t i;
+    if (linemap == NULL || instr == NULL || raw_line == 0u) {
+        return NULL;
+    }
+    for (i = 0u; i < linemap->count; i++) {
+        const TcLineMapEntry *entry = &linemap->entries[i];
+        if (entry->instr == instr && entry->raw_line == raw_line) {
+            return entry;
+        }
     }
     return NULL;
 }
@@ -356,6 +374,11 @@ TcImplError tc_linemap_write_json(const TcLineMap *linemap, FILE *out,
         if (include_vm_addr &&
             fprintf(out, ",\"vm_addr\":%" PRIu64,
                     vm_code_base + 4u * (uint64_t)i) < 0) {
+            return TC_IMPL_IO;
+        }
+        if (entry->instr->op == TC_ASM &&
+            fprintf(out, ",\"raw_line\":%u,\"text_offset\":%zu",
+                    entry->raw_line, entry->text_offset) < 0) {
             return TC_IMPL_IO;
         }
         if (entry->external && fputs(",\"external\":true", out) == EOF) {

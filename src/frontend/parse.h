@@ -22,6 +22,7 @@
 #include "frontend/diag.h"
 #include "frontend/input.h"
 #include "frontend/lex.h"
+#include "ir/asm.h"
 #include "ir/type.h"
 
 typedef enum {
@@ -89,6 +90,38 @@ typedef struct {
 } TcParseArg;
 
 typedef struct {
+    const char *name;
+    TcSpan name_span;
+    TcAsmOperandClass cls;
+    TcSpan class_span;
+    TcAsmOperandDirection dir;
+    TcSpan dir_span;
+    TcParseValue value; /* input/imm value, or output storage path */
+} TcParseAsmOperand;
+
+typedef struct {
+    const char *name;
+    TcSpan span;
+} TcParseAsmClobber;
+
+typedef struct {
+    const char *selector;
+    TcSpan selector_span;
+    uint32_t flags;
+    TcSpan volatile_span;
+    TcSpan memory_span;
+    TcParseAsmOperand *operands;
+    size_t operand_count;
+    TcParseAsmClobber *clobbers;
+    size_t clobber_count;
+    const char *text;
+    size_t text_size;
+    TcAsmLineSpan *line_spans;
+    size_t line_count;
+    TcSpan span;
+} TcParseAsm;
+
+typedef struct {
     TcOpcode op;
     TcOpMode mode;
     int has_suffix;
@@ -108,6 +141,7 @@ typedef struct {
      * default.  Empty for non-switch instructions. */
     TcParseValue *switch_targets;
     size_t ntargets;
+    const TcParseAsm *asm_body; /* non-NULL only for TC_ASM */
 } TcParseInstr;
 
 typedef struct {
