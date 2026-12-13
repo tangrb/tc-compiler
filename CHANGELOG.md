@@ -12,6 +12,7 @@
 - FD 可执行门禁与 M0a 工具链检查通过：schema 2 manifest 从 50 个 case、128 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；fixture loader 校验语义期望、诊断位置、导入闭包与外部符号 stub，M0a probe 消费 8 个 toolchain descriptor，修复 `$d` GLOBAL UND 分类并独立观察 RISC-V PASS/FAIL。M0a 报告固化 commit、工具版本与产物摘要并由 CI 上传。
 - M0b 完成：落地 `TcParseAsm`、`TcInstrAux`、`TcAsmOperand`、`TcIntrinsicId`、linemap raw-line 接口、53 opcode/87 诊断/10 项 registry 表与四 profile 可复现 B0；8 个产品套件以 WILL_FAIL 骨架注册，旧实现按预期失败且不改变既有接受集或 lowering。
 - 扩大 M0b 对抗审查：新增 `adversarial.inline_asm_m0b`，覆盖 B0 身份/报告/基线/M0a 漂移、WILL_FAIL 唯一注册、sidecar 身份与旧实现预期失败原因；完整 CTest 155/155、对抗 18/18、closeout 51/51 通过。
+- M1 前端完成：实现 raw asm 扫描、上下文关键字、目标/VM/安全/CT 检查、operand/clobber/label/symbol/effect SEM、7 个 asm 诊断、raw-line span 与 DI 检查；`frontend.inline_asm` 覆盖 106 个冻结子用例及 20 个扩展对抗样本，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 5/5 通过。
 
 ## [0.0.49]
 

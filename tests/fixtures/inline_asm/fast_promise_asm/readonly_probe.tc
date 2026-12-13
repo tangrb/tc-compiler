@@ -1,5 +1,5 @@
 #lib
-public @fast @readonly func probe(x: int32) -> int32 then
+public @fast @readonly func probe(x: int32) int32 then
     var y: int32 = asm.aarch64 in(x: reg) then
         add %0, %1, #1
     end

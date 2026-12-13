@@ -89,6 +89,13 @@ typedef struct {
     TcParseType type;
 } TcParseArg;
 
+typedef enum {
+    TC_PASM_CLAUSE_OUT = 0,
+    TC_PASM_CLAUSE_INOUT,
+    TC_PASM_CLAUSE_IN,
+    TC_PASM_CLAUSE_CLOBBER
+} TcParseAsmClauseKind;
+
 typedef struct {
     const char *name;
     TcSpan name_span;
@@ -96,6 +103,8 @@ typedef struct {
     TcSpan class_span;
     TcAsmOperandDirection dir;
     TcSpan dir_span;
+    const char *class_name;
+    int is_discard;
     TcParseValue value; /* input/imm value, or output storage path */
 } TcParseAsmOperand;
 
@@ -110,6 +119,13 @@ typedef struct {
     uint32_t flags;
     TcSpan volatile_span;
     TcSpan memory_span;
+    TcParseAsmClauseKind *clause_kinds;
+    size_t clause_count;
+    int *clause_empty;
+    TcSpan *clause_spans;
+    uint32_t *effect_flags;
+    size_t effect_count;
+    TcSpan *effect_spans;
     TcParseAsmOperand *operands;
     size_t operand_count;
     TcParseAsmClobber *clobbers;

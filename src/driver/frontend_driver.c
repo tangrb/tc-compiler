@@ -569,15 +569,15 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
         goto done;
     }
     if (options->sem_only) {
-        analysis = tc_analyze_sem_only_with_paths(
-            paths->source, profile.addr_width,
-            (const char *const *)paths->includes,
-            paths->ninclude_roots, paths->context, &status, &diag, &impl);
-    } else {
-        analysis = tc_analyze_with_paths(
+        analysis = tc_analyze_sem_only_with_paths_mode(
             paths->source, &profile, profile.addr_width,
             (const char *const *)paths->includes,
-            paths->ninclude_roots, paths->context, &status, &diag, &impl);
+            paths->ninclude_roots, paths->context, aot, &status, &diag, &impl);
+    } else {
+        analysis = tc_analyze_with_paths_mode(
+            paths->source, &profile, profile.addr_width,
+            (const char *const *)paths->includes,
+            paths->ninclude_roots, paths->context, aot, &status, &diag, &impl);
     }
     if (analysis == NULL) {
         result = guard_stderr(stdio, NULL, status, paths);

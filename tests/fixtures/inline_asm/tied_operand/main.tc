@@ -1,7 +1,8 @@
 #program
 var x: int32 = copy int32, 7
+var y: int32 = copy int32, 7
 unsafe then
-    var y: int32 = asm.aarch64 inout(y: reg) then
+    _ = asm.aarch64 inout(y: reg) then
         add %0, %0, #1
     end
     _ = writeln int32, y

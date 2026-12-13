@@ -1,7 +1,7 @@
 #program
 var x: int32 = copy int32, 7
 unsafe then
-    var y: int32 = asm.riscv32 in(x: reg, five: imm) then
+    var y: int32 = asm.riscv32 in(x: reg, 5: imm) then
         add %0, %1, %2
     end
     _ = writeln int32, y

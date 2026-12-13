@@ -69,6 +69,16 @@ TcAnalysis *tc_analyze_with_paths(const char *root_path,
                                   TcAnalysisDiag *out_diag,
                                   TcImplError *out_impl);
 
+TcAnalysis *tc_analyze_with_paths_mode(const char *root_path,
+                                       const TcPlatformProfile *profile,
+                                       unsigned addr_width,
+                                       const char *const *include_roots,
+                                       size_t ninclude_roots,
+                                       TcPathContext *paths, int aot_mode,
+                                       TcAnalysisStatus *out_status,
+                                       TcAnalysisDiag *out_diag,
+                                       TcImplError *out_impl);
+
 TcAnalysis *tc_analyze_source(const TcModuleRootSource *source,
                               const TcPlatformProfile *profile,
                               unsigned addr_width,
@@ -94,6 +104,13 @@ TcAnalysis *tc_analyze_sem_only_with_paths(
     const char *const *include_roots, size_t ninclude_roots,
     TcPathContext *paths, TcAnalysisStatus *out_status,
     TcAnalysisDiag *out_diag, TcImplError *out_impl);
+
+TcAnalysis *tc_analyze_sem_only_with_paths_mode(
+    const char *root_path, const TcPlatformProfile *profile,
+    unsigned addr_width, const char *const *include_roots,
+    size_t ninclude_roots, TcPathContext *paths, int aot_mode,
+    TcAnalysisStatus *out_status, TcAnalysisDiag *out_diag,
+    TcImplError *out_impl);
 
 void tc_analysis_destroy(TcAnalysis *analysis);
 

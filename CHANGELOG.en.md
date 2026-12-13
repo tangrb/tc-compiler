@@ -12,6 +12,7 @@
 - The FD executable gate and M0a toolchain review pass: schema 2 is generated from 50 cases and 128 real source/descriptor files with sidecars, covers 100 structural requirements, validates semantic expectations, diagnostic positions, import closure and external-symbol stubs, and drives eight toolchain descriptors from the M0a probe. The probe fixes GLOBAL UND `$d` classification and independently observes RISC-V PASS/FAIL. M0a evidence records the commit, tool versions and artifact digests and is uploaded by CI.
 - M0b is complete: `TcParseAsm`, `TcInstrAux`, `TcAsmOperand`, `TcIntrinsicId`, raw-line linemap fields, 53-opcode/87-diagnostic/10-entry registry tables and a reproducible four-profile B0 are in place. Eight product suites are registered as WILL_FAIL skeletons; the old implementation fails as expected without changing the existing acceptance set or lowering.
 - Expanded M0b adversarial review with `adversarial.inline_asm_m0b`: B0 identity/report/baseline/M0a drift, unique WILL_FAIL registration, sidecar identity and expected old-implementation failure reasons. Full CTest 155/155, adversarial 18/18 and closeout 51/51 pass.
+- M1 frontend is complete: raw-asm scanning, contextual keywords, target/VM/safety/CT checks, operand/clobber/label/symbol/effect SEM, seven asm diagnostics, raw-line spans and DI checks. `frontend.inline_asm` covers 106 frozen subcases plus 20 expanded adversarial samples; full CTest 155/155, adversarial 18/18 and focused ASan/UBSan 5/5 pass.
 
 ## [0.0.49]
 

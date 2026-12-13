@@ -138,11 +138,13 @@ product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop to `no
 
 The 0.0.50 [language standard](../docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly and runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. FD/M0a/M0b pass;
+and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. FD/M0a/M0b/M1 pass;
 the standard is normative, the intrinsics registry uses only TC core types and helper calling conventions are
 implementation details. M0b adds private `TcParseAsm`/`TcInstrAux`/`TcAsmOperand`/`TcIntrinsicId`
 interfaces, 53-opcode/87-diagnostic/10-entry registry tables, raw-line linemap fields, a reproducible
-four-profile B0 and WILL_FAIL product-suite skeletons. Raw-asm and intrinsic product behavior remains M1–M4 work.
+four-profile B0 and product-suite skeletons. M1 implements raw-asm scanning, contextual keywords,
+target/VM/safety/CT checks, operand/clobber/label/symbol/effect SEM, seven asm diagnostics and raw-line spans.
+IR, backend and intrinsic product behavior remains M2–M4 work.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure

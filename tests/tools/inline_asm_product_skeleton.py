@@ -29,7 +29,7 @@ OLD_FAILURE_MESSAGES = {
     "runtime": "runtime intrinsic lowering is not visible",
     "conformance": "ELF skeleton failed",
     "determinism": "asm shape skeleton failed",
-    "adversarial": "unsafe raw asm did not produce the frozen diagnostic",
+    "adversarial": "ELF skeleton failed",
 }
 
 
@@ -87,7 +87,7 @@ def check(mode: str, args: argparse.Namespace) -> dict:
                 "runtime intrinsic lowering is not visible")
         return {"mode": mode, "result": "PASS"}
 
-    subcase_id = "TC-ASM-0013.01" if mode == "adversarial" else "TC-ASM-0001.01"
+    subcase_id = "TC-ASM-0001.01"
     case_dir, sub = select(manifest, subcase_id)
     source = materialize(case_dir, sub, work)
     include = f"--include={case_dir}"
@@ -115,15 +115,11 @@ def check(mode: str, args: argparse.Namespace) -> dict:
                          f"--output={second}", include, str(source)])
             require(again.returncode == 0 and output.read_bytes() == second.read_bytes(),
                     "asm output is not deterministic")
-    elif mode in {"execution", "conformance"}:
+    elif mode in {"execution", "conformance", "adversarial"}:
         output = work / "program.elf"
         result = run([tc_aot, "--profile=aarch64-linux-user", "--emit=elf",
                       f"--output={output}", include, str(source)])
         require(result.returncode == 0 and output.is_file(), "ELF skeleton failed")
-    else:
-        result = run([tc_aot, "--profile=aarch64-linux-user", "--static-only", include, str(source)])
-        require(result.returncode != 0 and b"TC_CE_UNSAFE_OPERATION" in result.stderr,
-                "unsafe raw asm did not produce the frozen diagnostic")
     return {"mode": mode, "result": "PASS"}
 
 

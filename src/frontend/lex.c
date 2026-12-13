@@ -13,6 +13,10 @@ typedef struct {
     uint32_t line;
     uint32_t column;
     int line_has_token;
+    int asm_candidate;
+    int asm_raw_pending;
+    int asm_raw_active;
+    TcSpan asm_candidate_span;
     TcArena *arena;
     TcLexResult *out;
 } TcLexer;
@@ -32,6 +36,7 @@ const char *tc_token_kind_name(TcTokenKind kind) {
     case TC_TOK_DISCARD: return "DISCARD";
     case TC_TOK_ANNOTATION: return "ANNOTATION";
     case TC_TOK_MNEMONIC: return "MNEMONIC";
+    case TC_TOK_ASM_BODY: return "ASM_BODY";
     case TC_TOK_PROGRAM: return "#program";
     case TC_TOK_LIB: return "#lib";
     case TC_TOK_VAR: return "var";
@@ -505,6 +510,94 @@ static int lex_continuation(TcLexer *lx) {
         }
     }
     lex_fail(lx, TC_CE_SYNTAX, lx->line, lx->column);
+    return -1;
+}
+
+static size_t raw_line_syntax_offset(const uint8_t *bytes, size_t start, size_t end) {
+    size_t i;
+    size_t best = SIZE_MAX;
+    size_t p;
+    for (i = start; i < end; i++) {
+        uint8_t c = bytes[i];
+        if (c == 0u || (c < 0x20u && c != '\t') || c > 0x7eu || c == ';') {
+            if (i < best) {
+                best = i;
+            }
+        }
+        if (c == '/' && i + 1u < end && bytes[i + 1u] == '*') {
+            if (i < best) {
+                best = i;
+            }
+        }
+        if (c == '*' && i + 1u < end && bytes[i + 1u] == '/') {
+            if (i < best) {
+                best = i;
+            }
+        }
+    }
+    p = start;
+    while (p < end && (bytes[p] == ' ' || bytes[p] == '\t')) {
+        p++;
+    }
+    for (;;) {
+        if (p + 2u < end && bytes[p] == '@' && bytes[p + 1u] == '@' &&
+            is_ident_start(bytes[p + 2u])) {
+            size_t ident = p + 2u;
+            size_t after = ident + 1u;
+            while (after < end && is_ident_char(bytes[after])) {
+                after++;
+            }
+            if (after < end && bytes[after] == ':') {
+                p = after + 1u;
+                while (p < end && (bytes[p] == ' ' || bytes[p] == '\t')) {
+                    p++;
+                }
+                continue;
+            }
+        }
+        if (p < end && is_digit(bytes[p])) {
+            size_t after = p + 1u;
+            while (after < end && is_digit(bytes[after])) {
+                after++;
+            }
+            while (after < end && (bytes[after] == ' ' || bytes[after] == '\t')) {
+                after++;
+            }
+            if (after < end && bytes[after] == ':') {
+                p = after + 1u;
+                while (p < end && (bytes[p] == ' ' || bytes[p] == '\t')) {
+                    p++;
+                }
+                continue;
+            }
+        }
+        break;
+    }
+    if (p + 1u < end && bytes[p] == '.' && is_letter(bytes[p + 1u])) {
+        if (bytes[p + 1u] != 'L') {
+            if (p < best) {
+                best = p;
+            }
+        } else {
+            size_t q = p + 2u;
+            while (q < end && is_ident_char(bytes[q])) {
+                q++;
+            }
+            while (q < end && (bytes[q] == ' ' || bytes[q] == '\t')) {
+                q++;
+            }
+            if (q < end && bytes[q] == ':' && p < best) {
+                best = p;
+            }
+        }
+    }
+    return best;
+}
+
+static int lex_raw_fail(TcLexer *lx, TcDiagCode code, uint32_t line,
+                        uint32_t column) {
+    lex_fail(lx, code, line, column);
+    lx->out->diag.stage = TC_STAGE_SYN;
     return -1;
 }
 
@@ -1023,6 +1116,9 @@ static int lex_ident(TcLexer *lx) {
     keyword = keyword_kind(lx->bytes, start, len);
     if (keyword != TC_TOK_COUNT) {
         token = token_at(lx, keyword, line, column);
+        if (keyword == TC_TOK_THEN && lx->asm_candidate) {
+            lx->asm_raw_pending = 1;
+        }
         lx->offset = start + len;
         lx->column = column + (uint32_t)len;
         return push_token(lx, &token);
@@ -1092,6 +1188,15 @@ static int lex_ident(TcLexer *lx) {
         token = token_at(lx, TC_TOK_IDENT, line, column);
         token.text = text;
         token.text_len = len;
+        if (word_equals(lx->bytes, start, len, "asm") &&
+            start + len + 2u < lx->size && lx->bytes[start + len] == '.' &&
+            is_ident_start(lx->bytes[start + len + 1u]) &&
+            lx->out->count != 0u &&
+            lx->out->tokens[lx->out->count - 1u].kind == TC_TOK_EQ &&
+            lx->out->tokens[lx->out->count - 1u].span.line == line) {
+            lx->asm_candidate = 1;
+            lx->asm_candidate_span = token.span;
+        }
         lx->offset = start + len;
         lx->column = column + (uint32_t)len;
         return push_token(lx, &token);
@@ -1114,7 +1219,166 @@ static int lex_line_terminator(TcLexer *lx) {
     }
     consume_line_terminator(lx);
     lx->line_has_token = 0;
+    if (lx->asm_raw_pending) {
+        lx->asm_raw_active = 1;
+        lx->asm_raw_pending = 0;
+    }
+    lx->asm_candidate = 0;
     return 0;
+}
+
+static int lex_raw_asm(TcLexer *lx) {
+    const uint8_t *bytes = lx->bytes;
+    size_t size = lx->size;
+    size_t body_start = lx->offset;
+    uint32_t body_line = lx->line;
+    size_t pos = body_start;
+    size_t line_count = 0u;
+    size_t text_size = 0u;
+    size_t end_token_end = 0u;
+    uint32_t end_line = 0u;
+    uint32_t end_column = 1u;
+    int found_end = 0;
+    char *text;
+    TcAsmLineSpan *spans = NULL;
+    TcToken token;
+    size_t i;
+
+    while (pos < size) {
+        size_t content_start = pos;
+        size_t content_end = pos;
+        size_t next;
+        size_t trim_start;
+        size_t trim_end;
+        size_t comment = SIZE_MAX;
+        while (content_end < size && bytes[content_end] != '\n' &&
+               bytes[content_end] != '\r') {
+            content_end++;
+        }
+        next = content_end;
+        if (next < size) {
+            if (bytes[next] == '\r' && next + 1u < size &&
+                bytes[next + 1u] == '\n') {
+                next += 2u;
+            } else {
+                next++;
+            }
+        }
+        for (i = content_start; i + 2u < content_end; i++) {
+            if (bytes[i] == '/' && bytes[i + 1u] == '/' &&
+                bytes[i + 2u] == '/') {
+                comment = i;
+                break;
+            }
+        }
+        trim_start = content_start;
+        trim_end = comment == SIZE_MAX ? content_end : comment;
+        while (trim_start < trim_end &&
+               (bytes[trim_start] == ' ' || bytes[trim_start] == '\t')) {
+            trim_start++;
+        }
+        while (trim_end > trim_start &&
+               (bytes[trim_end - 1u] == ' ' || bytes[trim_end - 1u] == '\t')) {
+            trim_end--;
+        }
+        if (trim_end - trim_start == 3u &&
+            memcmp(bytes + trim_start, "end", 3u) == 0) {
+            found_end = 1;
+            end_token_end = trim_start + 3u;
+            end_line = body_line + (uint32_t)line_count;
+            end_column = (uint32_t)(trim_start - content_start) + 1u;
+            break;
+        }
+        if (trim_end - trim_start >= 3u &&
+            memcmp(bytes + trim_start, "end", 3u) == 0 &&
+            !is_ident_char(bytes[trim_start + 3u])) {
+            return lex_raw_fail(lx, TC_CE_SYNTAX,
+                                body_line + (uint32_t)line_count,
+                                (uint32_t)(trim_start - content_start) + 1u);
+        }
+        {
+            size_t bad = raw_line_syntax_offset(bytes, content_start, content_end);
+            if (bad != SIZE_MAX) {
+                return lex_raw_fail(lx, TC_CE_SYNTAX,
+                                    body_line + (uint32_t)line_count,
+                                    (uint32_t)(bad - content_start) + 1u);
+            }
+        }
+        line_count++;
+        text_size += (content_end - content_start) + 1u;
+        pos = next;
+    }
+    if (!found_end) {
+        lex_fail(lx, TC_CE_MISSING_END, lx->asm_candidate_span.line,
+                 lx->asm_candidate_span.column);
+        lx->out->diag.stage = TC_STAGE_SYN;
+        lx->out->diag.span.file = lx->asm_candidate_span.file;
+        return -1;
+    }
+
+    text = (char *)tc_arena_alloc(lx->arena, text_size + 1u);
+    if (text == NULL) {
+        lex_impl_fail(lx, TC_IMPL_OOM);
+        return -1;
+    }
+    if (line_count != 0u) {
+        spans = (TcAsmLineSpan *)tc_arena_alloc(lx->arena,
+                                                line_count * sizeof(TcAsmLineSpan));
+        if (spans == NULL) {
+            lex_impl_fail(lx, TC_IMPL_OOM);
+            return -1;
+        }
+        memset(spans, 0, line_count * sizeof(TcAsmLineSpan));
+    }
+    pos = body_start;
+    text_size = 0u;
+    for (i = 0u; i < line_count; i++) {
+        size_t content_start = pos;
+        size_t content_end = pos;
+        size_t next;
+        size_t len;
+        while (content_end < size && bytes[content_end] != '\n' &&
+               bytes[content_end] != '\r') {
+            content_end++;
+        }
+        next = content_end;
+        if (next < size) {
+            if (bytes[next] == '\r' && next + 1u < size &&
+                bytes[next + 1u] == '\n') {
+                next += 2u;
+            } else {
+                next++;
+            }
+        }
+        len = content_end - content_start;
+        spans[i].span.file = lx->file;
+        spans[i].span.line = body_line + (uint32_t)i;
+        spans[i].span.column = 1u;
+        spans[i].span.valid_prefix_bytes = 0u;
+        spans[i].span.invalid_byte_offset = TC_SPAN_NO_INVALID_BYTE;
+        spans[i].text_offset = text_size;
+        memcpy(text + text_size, bytes + content_start, len);
+        text_size += len;
+        text[text_size++] = '\n';
+        pos = next;
+    }
+    text[text_size] = '\0';
+
+    token = token_at(lx, TC_TOK_ASM_BODY, body_line, 1u);
+    token.u.asm_body.text = text;
+    token.u.asm_body.text_size = text_size;
+    token.u.asm_body.line_spans = spans;
+    token.u.asm_body.line_count = line_count;
+    token.u.asm_body.end_span = token_at(lx, TC_TOK_END, end_line, end_column).span;
+    if (push_token(lx, &token) != 0) {
+        return -1;
+    }
+    lx->offset = end_token_end;
+    lx->line = end_line;
+    lx->column = end_column + 3u;
+    lx->asm_raw_active = 0;
+    token = token_at(lx, TC_TOK_END, end_line, end_column);
+    return push_token(lx, &token);
 }
 
 int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
@@ -1143,6 +1407,12 @@ int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
 
     while (lx.offset < lx.size) {
         uint8_t c = lx.bytes[lx.offset];
+        if (lx.asm_raw_active) {
+            if (lex_raw_asm(&lx) != 0) {
+                return failure_exit(&lx);
+            }
+            continue;
+        }
         if (c == '\n' || c == '\r') {
             if (lex_line_terminator(&lx) != 0) {
                 return -1;

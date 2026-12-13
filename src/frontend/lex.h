@@ -33,6 +33,7 @@ typedef enum {
     TC_TOK_DISCARD,
     TC_TOK_ANNOTATION,
     TC_TOK_MNEMONIC,
+    TC_TOK_ASM_BODY,
 
     /* pattern declarations */
     TC_TOK_PROGRAM,
@@ -123,6 +124,13 @@ typedef struct {
             int combo_valid;
             TcSpan suffix_span; /* suffix token; unused when has_suffix == 0 */
         } mnemonic;
+        struct {
+            const char *text;
+            size_t text_size;
+            TcAsmLineSpan *line_spans;
+            size_t line_count;
+            TcSpan end_span;
+        } asm_body;
     } u;
 } TcToken;
 

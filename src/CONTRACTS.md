@@ -1005,7 +1005,8 @@ Current implementation status:
 | 0.0.49 M0a manifest/report/FP/performance evidence tooling | implemented as host-side test tooling; no product lowering pass |
 | 0.0.49 M0b target_caps/opt_facts/frame_analysis/opt_report | implemented as host-only tc_core modules; consumed by lowering and `--opt-report` |
 | 0.0.49 backend efficiency design and development test plan | frozen; M0a–M4 complete; Bf passed; G13 PASS; released |
-| 0.0.50 M0b interfaces/tables/B0 | `TcParseAsm`, `TcInstrAux`, `TcAsmOperand`, `TcIntrinsicId`, linemap raw-line fields, 87-code/53-opcode tables and 10-entry registry implemented; four-profile B0 reproducible and bound to commit/diff/untracked/protocol/tool identity; product suites registered as WILL_FAIL skeletons |
+| 0.0.50 M0b interfaces/tables/B0 | `TcParseAsm`, `TcInstrAux`, `TcAsmOperand`, `TcIntrinsicId`, linemap raw-line fields, 87-code/53-opcode tables and 10-entry registry implemented; four-profile B0 reproducible and bound to commit/diff/untracked/protocol/tool identity; product suites registered as skeletons |
+| 0.0.50 M1 frontend | raw-asm scanning, contextual keywords, target/VM/safety/CT checks, operand/clobber/label/symbol/effect SEM, seven asm diagnostics, raw-line spans and DI checks implemented; `frontend.inline_asm` is a real passing suite |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

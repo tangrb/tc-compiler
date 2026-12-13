@@ -74,7 +74,8 @@ The current suite covers:
 - 143 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 M0 tool fail-closed checks;
 - 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
-- 21 M0b inline-asm gate negatives, 20 B0 identity/report/baseline/M0a negatives, 8 expected old-failure modes, 8 WILL_FAIL registration checks and 1 sidecar-identity negative;
+- 21 M0b inline-asm gate negatives, 20 B0 identity/report/baseline/M0a negatives, 7 remaining expected old-failure modes, 8 WILL_FAIL registration checks and 1 sidecar-identity negative;
+- 106 frozen M1 frontend subcases plus 20 expanded frontend adversarial samples, including diagnostic positions, contextual-keyword compatibility, reserved managed labels, placeholder overflow, clobber canonicalization and DI;
 - 6 M0b fixture-assertion/B0-report fail-closed checks;
 - 8 M1 assembly/fixture/B1-report fail-closed checks;
 - 82 M2 B2-evidence, four-profile depth-`D` trap-priority and nested checked-frame checks;

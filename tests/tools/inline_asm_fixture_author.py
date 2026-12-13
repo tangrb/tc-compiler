@@ -46,6 +46,19 @@ end
 """
 
 
+def program_asm_inout(selector: str, body: str) -> str:
+    return f"""#program
+var x: int32 = copy int32, 7
+var y: int32 = copy int32, 7
+unsafe then
+    _ = asm.{selector} inout(y: reg) then
+{indent(body, 8)}
+    end
+    _ = writeln int32, y
+end
+"""
+
+
 def program_asm_typed(selector: str, type_name: str, body: str,
                       clauses: str = "in(x: reg)") -> str:
     return f"""#program
@@ -62,7 +75,7 @@ end
 def lib_asm(selector: str, body: str, clauses: str = "in(x: reg)",
             annotation: str = "@unsafe") -> str:
     return f"""#lib
-public {annotation} func probe(x: int32) -> int32 then
+public {annotation} func probe(x: int32) int32 then
     var y: int32 = asm.{selector} {clauses} then
 {indent(body, 8)}
     end
@@ -151,11 +164,11 @@ CASE_COMPANIONS = {
 DIAGNOSTIC_POSITIONS = {
     "TC_CE_ASM_TARGET": {"source": "target_mismatch/main.tc", "stage": "SEM", "line": 4, "column": 20, "token": "asm"},
     "TC_CE_ASM_OPERAND": {"source": "invalid_operand/invalid_operand.tc", "stage": "SEM", "line": 4, "column": 32, "token": "in"},
-    "TC_CE_ASM_CLOBBER": {"source": "invalid_clobber/unknown_clobber.tc", "stage": "SEM", "line": 4, "column": 32, "token": "clobber"},
+    "TC_CE_ASM_CLOBBER": {"source": "invalid_clobber/unknown_clobber.tc", "stage": "SEM", "line": 4, "column": 40, "token": "x99"},
     "TC_CE_ASM_LABEL": {"source": "invalid_label/main.tc", "stage": "SEM", "line": 7, "column": 9, "token": "@@L"},
     "TC_CE_ASM_SYMBOL": {"source": "private_symbol_reference/dot_ref.tc", "stage": "SEM", "line": 6, "column": 9, "token": ".Lfoo"},
     "TC_CE_ASM_VM": {"source": "vm_rejection/main.tc", "stage": "SEM", "line": 4, "column": 20, "token": "asm"},
-    "TC_CE_ASM_EFFECT": {"source": "invalid_effect/main.tc", "stage": "SEM", "line": 4, "column": 31, "token": ".memory"},
+    "TC_CE_ASM_EFFECT": {"source": "invalid_effect/main.tc", "stage": "SEM", "line": 4, "column": 38, "token": ".volatile"},
 }
 
 
@@ -316,11 +329,11 @@ def case_specs() -> dict[str, list[dict]]:
         subcase("TC-ASM-0004", 12, "riscv32_i64_reject.tc", program_asm_typed("riscv32", "int64", "add %0, %1, 1"), profiles=("riscv32-baremetal",), selector="riscv32", diagnostic="TC_CE_ASM_OPERAND", exit_code=1),
     ]
     cases["TC-ASM-0005"] = [subcase("TC-ASM-0005", 1, "main.tc",
-        program_asm("aarch64", "add %0, %0, #1", "inout(y: reg)"))]
+        program_asm_inout("aarch64", "add %0, %0, #1"))]
     cases["TC-ASM-0006"] = [
-        subcase("TC-ASM-0006", 1, "aarch64.tc", program_asm("aarch64", "add %0, %1, %2", "in(x: reg, five: imm)"), profiles=("aarch64-linux-user", "aarch64-baremetal")),
-        subcase("TC-ASM-0006", 2, "arm32.tc", program_asm("arm32", "add %0, %1, %2", "in(x: reg, five: imm)"), profiles=("arm32-baremetal",), selector="arm32"),
-        subcase("TC-ASM-0006", 3, "riscv32.tc", program_asm("riscv32", "add %0, %1, %2", "in(x: reg, five: imm)"), profiles=("riscv32-baremetal",), selector="riscv32"),
+        subcase("TC-ASM-0006", 1, "aarch64.tc", program_asm("aarch64", "add %0, %1, %2", "in(x: reg, 5: imm)"), profiles=("aarch64-linux-user", "aarch64-baremetal")),
+        subcase("TC-ASM-0006", 2, "arm32.tc", program_asm("arm32", "add %0, %1, %2", "in(x: reg, 5: imm)"), profiles=("arm32-baremetal",), selector="arm32"),
+        subcase("TC-ASM-0006", 3, "riscv32.tc", program_asm("riscv32", "add %0, %1, %2", "in(x: reg, 5: imm)"), profiles=("riscv32-baremetal",), selector="riscv32"),
     ]
     cases["TC-ASM-0007"] = [subcase("TC-ASM-0007", 1, "main.tc",
         program_asm("aarch64", "mov x9, #123\nadd %0, %1, #1", "in(x: reg) clobber(x9, cc)"))]

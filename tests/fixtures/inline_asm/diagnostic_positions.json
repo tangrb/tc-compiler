@@ -17,8 +17,8 @@
     "source": "invalid_clobber/unknown_clobber.tc",
     "stage": "SEM",
     "line": 4,
-    "column": 32,
-    "token": "clobber"
+    "column": 40,
+    "token": "x99"
   },
   "TC_CE_ASM_LABEL": {
     "source": "invalid_label/main.tc",
@@ -45,7 +45,7 @@
     "source": "invalid_effect/main.tc",
     "stage": "SEM",
     "line": 4,
-    "column": 31,
-    "token": ".memory"
+    "column": 38,
+    "token": ".volatile"
   }
 }

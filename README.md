@@ -10,9 +10,9 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 语言版本 | `0.0.50` |
 | 契约版本 | `2` |
 | 工具链版本 | `0.0.50` |
-| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径；0.0.50 M0b 接口/表/registry/B0 骨架 |
-| 门禁 | G0–G13 全部通过；G14 FD/M0a/M0b PASS |
-| 当前阶段 | 0.0.50 M0b 已完成，待 M1–M4 产品实现与 G14 |
+| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径；0.0.50 M0b 骨架与 M1 前端 |
+| 门禁 | G0–G13 全部通过；G14 FD/M0a/M0b/M1 PASS |
+| 当前阶段 | 0.0.50 M1 前端已完成，待 M2–M4 产品实现与 G14 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -23,7 +23,7 @@ S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用
 0.0.50 的[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
 [开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，规定 AOT-only raw asm、52 个源码 opcode、
-53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD、M0a 与 M0b 已通过，G14 待 M1–M4 产品实施。当前工程约定还包括性能
+53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD、M0a、M0b 与 M1 已通过，G14 待 M2–M4 产品实施。当前工程约定还包括性能
 基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
 产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
 
@@ -232,7 +232,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
-- **G14 FD/M0a/M0b PASS**；0.0.50 M0b 完整 CTest 155/155、对抗 18/18 与 closeout 51/51 通过；产品行为待 M1–M4。
+- **G14 FD/M0a/M0b/M1 PASS**；0.0.50 M1 完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 5/5 与 closeout 51/51 通过；产品行为待 M2–M4。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
@@ -264,7 +264,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 ## 契约与限制
 
 - **32/64 位均为目标**；`usize`/`isize` 为平台字长类型，`ptr<T>`/`fnptr` 宽度为 `usize`。
-- **诊断码闭集**：0.0.50 表已落地为 87 个（72 个 `TC_CE_*` + 15 个 `TC_RE_*`）；asm 专用诊断的实际发射仍由 M1–M4 实现。
+- **诊断码闭集**：0.0.50 表已落地为 87 个（72 个 `TC_CE_*` + 15 个 `TC_RE_*`）；7 个 asm 专用诊断已在 M1 前端发射。
 - 当前保持零 pass；可选 SSA/regalloc/内联优化未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口为 `tc`/`tc-vm`/`tc-aot`。
 - 实现级错误统一映射：`OK`→0、`USAGE`→2、`IO/UNAVAILABLE/OOM`→70、`INTERNAL`→71。
@@ -299,7 +299,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | [TC 开发计划 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4、四 profile 能力、测试体系与 G14 门禁 |
 | [G12 门禁报告](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论与当前限制 |
 | [G13 门禁报告](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 门禁结论与当前限制 |
-| [门禁状态](docs/gates/README.md) | G0–G13 当前结论、G14 FD/M0a/M0b 状态与证据入口 |
+| [门禁状态](docs/gates/README.md) | G0–G13 当前结论、G14 FD/M0a/M0b/M1 状态与证据入口 |
 | [对抗性测试与审查方案](docs/process/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、发布门禁与审查清单 |
 | [测试指南](tests/README.md) | CTest 入口、标签、证据、确定性与性能基线 |
 | [文档地图](docs/README.md) | 文档入口与阅读顺序 |

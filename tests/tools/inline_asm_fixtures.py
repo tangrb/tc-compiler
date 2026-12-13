@@ -134,7 +134,7 @@ def validate_asm_source(case_id: str, case_dir: Path, sub: dict, text: str) -> N
             require(f".globl {name}" in stub_text and re.search(r"(?m)^[ \t]*ret[ \t]*$", stub_text),
                     f"{sub['id']}: invalid external symbol stub {stub.name}")
     if case_id == "TC-ASM-0006":
-        require("five: imm" in text and "%2" in text, f"{sub['id']}: immediate operand is not exercised")
+        require("5: imm" in text and "%2" in text, f"{sub['id']}: immediate operand is not exercised")
     if positive and sub["diagnostic"] != "TC_CE_MISSING_END":
         body = "\n".join(raw_lines(closure))
         label_lines = {match.group(1): match.start() for match in

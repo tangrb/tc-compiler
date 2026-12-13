@@ -88,6 +88,7 @@ struct TcAnalysis {
     void *ct;
     TcIR *ir;
     TcPlatformProfile *profile; /* arena-owned copy bound to TcIR */
+    int aot_mode;               /* frontend capability input for raw asm */
 };
 
 /* --------------------------------------------------------------------- */

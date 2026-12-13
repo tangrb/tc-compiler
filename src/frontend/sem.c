@@ -7,6 +7,7 @@
 
 #include <limits.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -2666,6 +2667,724 @@ static int check_label_arg(Sem *s, const TcParseArg *arg) {
     return 1;
 }
 
+static int asm_ident_start(uint8_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+static int asm_ident_char(uint8_t c) {
+    return asm_ident_start(c) || (c >= '0' && c <= '9') || c == '_';
+}
+
+static TcSpan asm_span_at(const TcParseAsm *body, size_t offset) {
+    TcSpan span = body->span;
+    size_t i;
+    if (body->line_count == 0u) {
+        return span;
+    }
+    for (i = 0u; i < body->line_count; i++) {
+        size_t start = body->line_spans[i].text_offset;
+        size_t end = i + 1u < body->line_count
+                         ? body->line_spans[i + 1u].text_offset
+                         : body->text_size;
+        if (offset <= end || i + 1u == body->line_count) {
+            span = body->line_spans[i].span;
+            span.column += (uint32_t)(offset - start);
+            return span;
+        }
+    }
+    return span;
+}
+
+static int asm_target_matches(const TcPlatformProfile *profile, const char *selector) {
+    const char *name = profile != NULL && profile->target != NULL
+                           ? profile->target->name
+                           : "";
+    if (strcmp(selector, "aarch64") == 0) {
+        return strstr(name, "aarch64") != NULL;
+    }
+    if (strcmp(selector, "arm32") == 0) {
+        return strstr(name, "arm32") != NULL;
+    }
+    if (strcmp(selector, "riscv32") == 0) {
+        return strstr(name, "riscv32") != NULL;
+    }
+    return 0;
+}
+
+static int asm_value_same_path(const TcParseValue *a, const TcParseValue *b) {
+    size_t i;
+    if (a->kind != TC_PVAL_NAME || b->kind != TC_PVAL_NAME ||
+        strcmp(a->base, b->base) != 0 || a->nfields != b->nfields) {
+        return 0;
+    }
+    for (i = 0u; i < a->nfields; i++) {
+        if (strcmp(a->fields[i], b->fields[i]) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int asm_value_prefix(const TcParseValue *a, const TcParseValue *b) {
+    size_t i;
+    if (a->kind != TC_PVAL_NAME || b->kind != TC_PVAL_NAME ||
+        strcmp(a->base, b->base) != 0 || a->nfields > b->nfields) {
+        return 0;
+    }
+    for (i = 0u; i < a->nfields; i++) {
+        if (strcmp(a->fields[i], b->fields[i]) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int asm_instr_value_overlap(const TcParseInstr *instr,
+                                   const TcParseValue *value) {
+    TcParseValue lhs;
+    if (instr->dst_discard || instr->dst_base == NULL ||
+        value->kind != TC_PVAL_NAME) {
+        return 0;
+    }
+    memset(&lhs, 0, sizeof(lhs));
+    lhs.kind = TC_PVAL_NAME;
+    lhs.base = instr->dst_base;
+    lhs.fields = instr->dst_fields;
+    lhs.nfields = instr->dst_nfields;
+    return asm_value_same_path(&lhs, value) || asm_value_prefix(&lhs, value) ||
+           asm_value_prefix(value, &lhs);
+}
+
+static int asm_reg_type_allowed(const TcAnalysis *an, const TcType *type,
+                                TcAsmTarget target) {
+    unsigned bits;
+    if (type == NULL) {
+        return 0;
+    }
+    if (type->tag != TC_TY_I8 && type->tag != TC_TY_I16 &&
+        type->tag != TC_TY_I32 && type->tag != TC_TY_I64 &&
+        type->tag != TC_TY_U8 && type->tag != TC_TY_U16 &&
+        type->tag != TC_TY_U32 && type->tag != TC_TY_U64 &&
+        type->tag != TC_TY_ISIZE && type->tag != TC_TY_USIZE &&
+        type->tag != TC_TY_PTR && type->tag != TC_TY_FNPTR) {
+        return 0;
+    }
+    bits = type_bits(an, type);
+    if (target == TC_ASM_AARCH64) {
+        return bits == 8u || bits == 16u || bits == 32u || bits == 64u;
+    }
+    return bits > 0u && bits <= 32u;
+}
+
+static int asm_clobber_allowed(TcAsmTarget target, const char *name) {
+    unsigned value = 0u;
+    char tail = 0;
+    if (strcmp(name, "cc") == 0) {
+        return target != TC_ASM_RISCV32;
+    }
+    if (target == TC_ASM_AARCH64) {
+        if (name[0] != 'x' || name[1] == '\0') {
+            return 0;
+        }
+        if ((name[1] == '0' && name[2] != '\0') ||
+            sscanf(name + 1, "%u%c", &value, &tail) != 1 || value > 28u || value == 18u) {
+            return 0;
+        }
+        return 1;
+    }
+    if (target == TC_ASM_ARM32) {
+        if (name[0] != 'r' || name[1] == '\0') {
+            return 0;
+        }
+        if ((name[1] == '0' && name[2] != '\0') ||
+            sscanf(name + 1, "%u%c", &value, &tail) != 1 ||
+            !((value <= 8u) || (value >= 10u && value <= 12u))) {
+            return 0;
+        }
+        return 1;
+    }
+    {
+        static const char *const names[] = {
+            "t0", "t1", "t2", "t3", "t4", "t5", "t6",
+            "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7",
+            "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11"
+        };
+        size_t i;
+        for (i = 0u; i < sizeof(names) / sizeof(names[0]); i++) {
+            if (strcmp(name, names[i]) == 0) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static int asm_clobber_in_pool(TcAsmTarget target, const char *name) {
+    unsigned value = 0u;
+    char tail = 0;
+    if (target == TC_ASM_AARCH64) {
+        if (name[0] != 'x' || sscanf(name + 1, "%u%c", &value, &tail) != 1) {
+            return 0;
+        }
+        return value >= 9u && value <= 15u;
+    }
+    if (target == TC_ASM_ARM32) {
+        if (name[0] != 'r' || sscanf(name + 1, "%u%c", &value, &tail) != 1) {
+            return 0;
+        }
+        return value <= 3u || value == 12u;
+    }
+    return name[0] == 't' && name[1] >= '0' && name[1] <= '6' && name[2] == '\0';
+}
+
+typedef struct {
+    const char *name;
+    size_t length;
+    size_t offset;
+} AsmLabelDef;
+
+static int asm_reserved_ident(const char *text, size_t length) {
+    return (length >= 3u && memcmp(text, "tc_", 3u) == 0) ||
+           (length >= 5u && memcmp(text, "__tc_", 5u) == 0);
+}
+
+static size_t asm_line_end(const TcParseAsm *body, size_t index) {
+    size_t start = body->line_spans[index].text_offset;
+    size_t end = index + 1u < body->line_count
+                     ? body->line_spans[index + 1u].text_offset
+                     : body->text_size;
+    if (end > start && body->text[end - 1u] == '\n') {
+        end--;
+    }
+    return end;
+}
+
+static size_t asm_skip_space(const TcParseAsm *body, size_t offset, size_t end) {
+    while (offset < end && (body->text[offset] == ' ' || body->text[offset] == '\t')) {
+        offset++;
+    }
+    return offset;
+}
+
+static int asm_managed_def(const TcParseAsm *body, size_t offset, size_t end,
+                           size_t *after, size_t *ident_offset, size_t *ident_len) {
+    size_t p;
+    if (offset + 3u > end || body->text[offset] != '@' ||
+        body->text[offset + 1u] != '@' ||
+        !asm_ident_start((uint8_t)body->text[offset + 2u])) {
+        return 0;
+    }
+    p = offset + 2u;
+    *ident_offset = p;
+    while (p < end && asm_ident_char((uint8_t)body->text[p])) {
+        p++;
+    }
+    *ident_len = p - *ident_offset;
+    if (p >= end || body->text[p] != ':') {
+        return 0;
+    }
+    *after = p + 1u;
+    return 1;
+}
+
+static void check_asm_raw(Sem *s, const TcParseAsm *body, size_t operand_count) {
+    size_t label_count = 0u;
+    size_t label_capacity = 0u;
+    AsmLabelDef *labels = NULL;
+    size_t i;
+    if (body->text_size == 0u) {
+        return;
+    }
+    for (i = 0u; i < body->line_count; i++) {
+        size_t start = body->line_spans[i].text_offset;
+        size_t end = asm_line_end(body, i);
+        size_t p = asm_skip_space(body, start, end);
+        for (;;) {
+            size_t after;
+            size_t ident_offset;
+            size_t ident_len;
+            if (asm_managed_def(body, p, end, &after, &ident_offset, &ident_len)) {
+                label_count++;
+                p = asm_skip_space(body, after, end);
+                continue;
+            }
+            if (p + 2u < end && body->text[p] == '@' && body->text[p + 1u] == '@' &&
+                asm_ident_start((uint8_t)body->text[p + 2u])) {
+                size_t q = p + 2u;
+                while (q < end && asm_ident_char((uint8_t)body->text[q])) {
+                    q++;
+                }
+                q = asm_skip_space(body, q, end);
+                if (q < end && body->text[q] == ':') {
+                    sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, p));
+                }
+                break;
+            }
+            break;
+        }
+        p = asm_skip_space(body, p, end);
+        if (p < end && asm_ident_start((uint8_t)body->text[p])) {
+            size_t q = p + 1u;
+            while (q < end && asm_ident_char((uint8_t)body->text[q])) {
+                q++;
+            }
+            {
+                size_t after = asm_skip_space(body, q, end);
+                if (after < end && body->text[after] == ':') {
+                    sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, p));
+                } else if (after < end && body->text[after] == '=') {
+                    sem_diag_simple(s, TC_CE_ASM_SYMBOL, asm_span_at(body, p));
+                }
+            }
+        } else if (p < end && body->text[p] >= '0' && body->text[p] <= '9') {
+            size_t q = p + 1u;
+            while (q < end && body->text[q] >= '0' && body->text[q] <= '9') {
+                q++;
+            }
+            q = asm_skip_space(body, q, end);
+            if (q < end && body->text[q] == ':') {
+                sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, p));
+            }
+        }
+    }
+    if (label_count != 0u) {
+        labels = (AsmLabelDef *)an_alloc(s->an, label_count * sizeof(AsmLabelDef));
+        label_capacity = label_count;
+        label_count = 0u;
+    }
+    for (i = 0u; i < body->line_count; i++) {
+        size_t start = body->line_spans[i].text_offset;
+        size_t end = asm_line_end(body, i);
+        size_t p = asm_skip_space(body, start, end);
+        for (;;) {
+            size_t after;
+            size_t ident_offset;
+            size_t ident_len;
+            if (!asm_managed_def(body, p, end, &after, &ident_offset, &ident_len)) {
+                break;
+            }
+            if (label_count < label_capacity) {
+                size_t j;
+                int duplicate = 0;
+                for (j = 0u; j < label_count; j++) {
+                    if (labels[j].length == ident_len &&
+                        memcmp(labels[j].name, body->text + ident_offset, ident_len) == 0) {
+                        duplicate = 1;
+                        break;
+                    }
+                }
+                if (duplicate) {
+                    sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, p));
+                }
+                labels[label_count].name = body->text + ident_offset;
+                labels[label_count].length = ident_len;
+                labels[label_count].offset = p;
+                label_count++;
+                if (asm_reserved_ident(body->text + ident_offset, ident_len)) {
+                    sem_diag_simple(s, TC_CE_ASM_SYMBOL,
+                                    asm_span_at(body, ident_offset));
+                }
+            }
+            p = asm_skip_space(body, after, end);
+        }
+    }
+    for (i = 0u; i < body->text_size; i++) {
+        uint8_t c = (uint8_t)body->text[i];
+        uint8_t prev = i == 0u ? 0u : (uint8_t)body->text[i - 1u];
+        if (c == '%') {
+            size_t p = i;
+            if (p + 1u < body->text_size && body->text[p + 1u] == '%') {
+                i++;
+                continue;
+            }
+            p++;
+            if (p < body->text_size && body->text[p] == '0') {
+                p++;
+            } else if (p < body->text_size && body->text[p] >= '1' &&
+                       body->text[p] <= '9') {
+                uint64_t value = 0u;
+                while (p < body->text_size && body->text[p] >= '0' &&
+                       body->text[p] <= '9') {
+                    if (value <= operand_count) {
+                        value = value * 10u + (uint64_t)(body->text[p] - '0');
+                    }
+                    p++;
+                }
+                if (p < body->text_size && asm_ident_char((uint8_t)body->text[p])) {
+                    sem_diag_simple(s, TC_CE_ASM_OPERAND, asm_span_at(body, i));
+                } else if (value >= operand_count) {
+                    sem_diag_simple(s, TC_CE_ASM_OPERAND, asm_span_at(body, i));
+                }
+                continue;
+            } else {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, asm_span_at(body, i));
+                continue;
+            }
+            if (p < body->text_size && asm_ident_char((uint8_t)body->text[p])) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, asm_span_at(body, i));
+            } else if (operand_count == 0u) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, asm_span_at(body, i));
+            }
+            continue;
+        }
+        if (c == '@' && i + 1u < body->text_size && body->text[i + 1u] == '@') {
+            size_t definition = 0u;
+            size_t j;
+            for (j = 0u; j < label_count; j++) {
+                if (labels[j].offset == i) {
+                    definition = 1u;
+                    break;
+                }
+            }
+            if (!definition) {
+                size_t p = i + 2u;
+                if (p >= body->text_size ||
+                    !asm_ident_start((uint8_t)body->text[p])) {
+                    sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, i));
+                } else {
+                    size_t ident = p;
+                    int found = 0;
+                    while (p < body->text_size &&
+                           asm_ident_char((uint8_t)body->text[p])) {
+                        p++;
+                    }
+                    if (p < body->text_size &&
+                        (asm_ident_char((uint8_t)body->text[p]) ||
+                         body->text[p] == '.' || body->text[p] == '$' ||
+                         body->text[p] == '#' || body->text[p] == '@' ||
+                         body->text[p] == ':')) {
+                        sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, i));
+                    }
+                    for (j = 0u; j < label_count; j++) {
+                        if (labels[j].length == p - ident &&
+                            memcmp(labels[j].name, body->text + ident, p - ident) == 0) {
+                            found = 1;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, i));
+                    }
+                    if (asm_reserved_ident(body->text + ident, p - ident)) {
+                        sem_diag_simple(s, TC_CE_ASM_SYMBOL, asm_span_at(body, ident));
+                    }
+                }
+            }
+            i++;
+            continue;
+        }
+        if (c >= '0' && c <= '9' &&
+            !(asm_ident_char(prev) || prev == '#' || prev == '$' || prev == '.')) {
+            size_t p = i + 1u;
+            while (p < body->text_size && body->text[p] >= '0' &&
+                   body->text[p] <= '9') {
+                p++;
+            }
+            if (p < body->text_size &&
+                (body->text[p] == 'f' || body->text[p] == 'F' ||
+                 body->text[p] == 'b' || body->text[p] == 'B')) {
+                uint8_t next = p + 1u < body->text_size
+                                   ? (uint8_t)body->text[p + 1u]
+                                   : 0u;
+                if (!(asm_ident_char(next) || next == '#' || next == '$' || next == '.')) {
+                    sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, i));
+                }
+            }
+        }
+        if (c == '.' &&
+            !(asm_ident_char(prev) || prev == '.' || prev == '$')) {
+            sem_diag_simple(s, TC_CE_ASM_SYMBOL, asm_span_at(body, i));
+        }
+        if (!(asm_ident_char(prev) || prev == '.' || prev == '$') &&
+            ((c == 't' && i + 2u < body->text_size &&
+              memcmp(body->text + i, "tc_", 3u) == 0) ||
+             (c == '_' && i + 4u < body->text_size &&
+              memcmp(body->text + i, "__tc_", 5u) == 0))) {
+            sem_diag_simple(s, TC_CE_ASM_SYMBOL, asm_span_at(body, i));
+        }
+    }
+}
+
+static Ref asm_resolve_output(Sem *s, const TcParseAsmOperand *operand) {
+    TcParseInstr target;
+    Ref ref;
+    memset(&target, 0, sizeof(target));
+    memset(&ref, 0, sizeof(ref));
+    target.dst_base = operand->value.base;
+    target.dst_base_span = operand->value.base_span;
+    target.dst_fields = operand->value.fields;
+    target.dst_field_spans = operand->value.field_spans;
+    target.dst_nfields = operand->value.nfields;
+    ref = resolve_target(s, &target);
+    return ref;
+}
+
+static const TcType *check_asm(Sem *s, const TcParseInstr *instr,
+                               const TcType *expected_result,
+                               int implicit_result) {
+    const TcParseAsm *body = instr->asm_body;
+    TcAsmTarget target;
+    Ref implicit_ref;
+    const TcType *implicit_type = NULL;
+    int has_implicit = 0;
+    int operand_failed = 0;
+    int clobber_failed = 0;
+    int shape_failed = 0;
+    size_t required_regs = 0u;
+    size_t available_regs;
+    size_t total_operands;
+    size_t i;
+    size_t diag_before_raw;
+    static const unsigned pool_sizes[] = {7u, 5u, 7u};
+
+    if (body == NULL) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+    if (!s->an->aot_mode) {
+        sem_diag_simple(s, TC_CE_ASM_VM, instr->span);
+        return NULL;
+    }
+    if (!tc_asm_target_parse(body->selector, &target) ||
+        !asm_target_matches(s->an->profile, body->selector)) {
+        sem_diag_simple(s, TC_CE_ASM_TARGET, instr->span);
+        return NULL;
+    }
+    if (!s->module_const_init && !check_unsafe_operation(s, instr->span)) {
+        return NULL;
+    }
+    if (s->const_context || s->module_const_init) {
+        sem_diag_simple(s, TC_CE_CONST_FORM, instr->span);
+        return NULL;
+    }
+
+    memset(&implicit_ref, 0, sizeof(implicit_ref));
+    if (implicit_result) {
+        has_implicit = 1;
+        implicit_type = expected_result;
+    } else if (!instr->dst_discard && instr->dst_base != NULL) {
+        implicit_ref = resolve_target(s, instr);
+        if (!implicit_ref.ok) {
+            return NULL;
+        }
+        has_implicit = 1;
+        implicit_type = implicit_ref.type;
+    }
+
+    for (i = 0u; i < body->operand_count; i++) {
+        const TcParseAsmOperand *operand = &body->operands[i];
+        if (strcmp(operand->class_name, "reg") != 0 &&
+            strcmp(operand->class_name, "imm") != 0) {
+            sem_diag_simple(s, TC_CE_ASM_OPERAND, operand->class_span);
+            operand_failed = 1;
+            continue;
+        }
+        if (operand->dir == TC_ASM_OPERAND_OUTPUT ||
+            operand->dir == TC_ASM_OPERAND_INOUT) {
+            Ref ref;
+            if (operand->cls != TC_ASM_OPERAND_REG || operand->is_discard ||
+                operand->value.kind != TC_PVAL_NAME) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, operand->value.span);
+                operand_failed = 1;
+                continue;
+            }
+            if (implicit_result && s->declaring_name != NULL &&
+                strcmp(operand->value.base, s->declaring_name) == 0) {
+                ref.ok = expected_result != NULL;
+                ref.type = expected_result;
+                ref.writable = 1;
+            } else {
+                ref = asm_resolve_output(s, operand);
+            }
+            if (!ref.ok) {
+                operand_failed = 1;
+                continue;
+            }
+            if (!asm_reg_type_allowed(s->an, ref.type, target)) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, operand->value.span);
+                operand_failed = 1;
+            }
+        } else if (operand->cls == TC_ASM_OPERAND_REG) {
+            Ref ref;
+            const TcType *type = NULL;
+            if (operand->is_discard) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, operand->value.span);
+                operand_failed = 1;
+                continue;
+            }
+            if (operand->value.kind == TC_PVAL_NAME) {
+                ref = resolve_value(s, &operand->value);
+                if (!ref.ok) {
+                    operand_failed = 1;
+                    continue;
+                }
+                type = ref.type;
+            } else if (operand->value.kind == TC_PVAL_INT) {
+                int negative = 0;
+                if (!literal_source_integer(s, &operand->value, &type, &negative)) {
+                    operand_failed = 1;
+                    continue;
+                }
+            } else {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, operand->value.span);
+                operand_failed = 1;
+                continue;
+            }
+            if (!asm_reg_type_allowed(s->an, type, target)) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, operand->value.span);
+                operand_failed = 1;
+            }
+        } else {
+            if (operand->is_discard) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, operand->value.span);
+                operand_failed = 1;
+                continue;
+            }
+            if (operand->value.kind == TC_PVAL_INT) {
+                const TcType *type = NULL;
+                int negative = 0;
+                if (!literal_source_integer(s, &operand->value, &type, &negative)) {
+                    operand_failed = 1;
+                }
+            } else if (operand->value.kind == TC_PVAL_NAME) {
+                Ref ref = resolve_value(s, &operand->value);
+                if (!ref.ok) {
+                    operand_failed = 1;
+                } else if (!ref.is_const || !type_is_integer(ref.type)) {
+                    sem_diag_simple(s, TC_CE_ASM_OPERAND, operand->value.span);
+                    operand_failed = 1;
+                }
+            } else {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, operand->value.span);
+                operand_failed = 1;
+            }
+        }
+    }
+    if (has_implicit && !asm_reg_type_allowed(s->an, implicit_type, target)) {
+        sem_diag_simple(s, TC_CE_ASM_OPERAND,
+                        implicit_result ? instr->span : instr->dst_base_span);
+        operand_failed = 1;
+    }
+    if (operand_failed) {
+        return NULL;
+    }
+
+    for (i = 0u; i < body->clobber_count; i++) {
+        size_t j;
+        if (!asm_clobber_allowed(target, body->clobbers[i].name)) {
+            sem_diag_simple(s, TC_CE_ASM_CLOBBER, body->clobbers[i].span);
+            clobber_failed = 1;
+        }
+        for (j = 0u; j < i; j++) {
+            if (strcmp(body->clobbers[j].name, body->clobbers[i].name) == 0) {
+                sem_diag_simple(s, TC_CE_ASM_CLOBBER, body->clobbers[i].span);
+                clobber_failed = 1;
+                break;
+            }
+        }
+    }
+    if (clobber_failed) {
+        return NULL;
+    }
+
+    {
+        int seen[4] = {0, 0, 0, 0};
+        int last = -1;
+        for (i = 0u; i < body->clause_count; i++) {
+            int kind = (int)body->clause_kinds[i];
+            if (body->clause_empty[i]) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, body->clause_spans[i]);
+                shape_failed = 1;
+            }
+            if (seen[kind]) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, body->clause_spans[i]);
+                shape_failed = 1;
+            }
+            if (kind < last) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, body->clause_spans[i]);
+                shape_failed = 1;
+            }
+            seen[kind] = 1;
+            last = kind;
+        }
+    }
+    if (has_implicit) {
+        for (i = 0u; i < body->clause_count; i++) {
+            if (body->clause_kinds[i] == TC_PASM_CLAUSE_OUT ||
+                body->clause_kinds[i] == TC_PASM_CLAUSE_INOUT) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, body->clause_spans[i]);
+                shape_failed = 1;
+            }
+        }
+    }
+    for (i = 0u; i < body->operand_count; i++) {
+        const TcParseAsmOperand *a = &body->operands[i];
+        size_t j;
+        if (a->dir != TC_ASM_OPERAND_OUTPUT && a->dir != TC_ASM_OPERAND_INOUT) {
+            continue;
+        }
+        if (has_implicit && !implicit_result && asm_instr_value_overlap(instr, &a->value)) {
+            sem_diag_simple(s, TC_CE_ASM_OPERAND, a->value.span);
+            shape_failed = 1;
+        }
+        for (j = 0u; j < i; j++) {
+            const TcParseAsmOperand *b = &body->operands[j];
+            if ((b->dir == TC_ASM_OPERAND_OUTPUT || b->dir == TC_ASM_OPERAND_INOUT) &&
+                (asm_value_prefix(&a->value, &b->value) ||
+                 asm_value_prefix(&b->value, &a->value))) {
+                sem_diag_simple(s, TC_CE_ASM_OPERAND, a->value.span);
+                shape_failed = 1;
+            }
+        }
+    }
+    required_regs = has_implicit ? 1u : 0u;
+    total_operands = body->operand_count + required_regs;
+    for (i = 0u; i < body->operand_count; i++) {
+        if (body->operands[i].cls == TC_ASM_OPERAND_REG) {
+            required_regs++;
+        }
+    }
+    available_regs = pool_sizes[(unsigned)target];
+    for (i = 0u; i < body->clobber_count; i++) {
+        if (asm_clobber_in_pool(target, body->clobbers[i].name)) {
+            available_regs--;
+        }
+    }
+    if (required_regs > available_regs) {
+        sem_diag_simple(s, TC_CE_ASM_OPERAND, instr->span);
+        shape_failed = 1;
+    }
+    if (shape_failed) {
+        return NULL;
+    }
+
+    diag_before_raw = tc_diag_buffer_count(s->an->diags);
+    check_asm_raw(s, body, total_operands);
+    if (tc_diag_buffer_count(s->an->diags) != diag_before_raw) {
+        return NULL;
+    }
+
+    {
+        int seen_volatile = 0;
+        int seen_memory = 0;
+        for (i = 0u; i < body->effect_count; i++) {
+            uint32_t flag = body->effect_flags[i];
+            if (flag == TC_ASM_VOLATILE) {
+                if (seen_volatile || seen_memory) {
+                    sem_diag_simple(s, TC_CE_ASM_EFFECT, body->effect_spans[i]);
+                }
+                seen_volatile = 1;
+            } else if (flag == TC_ASM_MEMORY) {
+                if (seen_memory) {
+                    sem_diag_simple(s, TC_CE_ASM_EFFECT, body->effect_spans[i]);
+                }
+                seen_memory = 1;
+            }
+        }
+    }
+    return has_implicit ? implicit_type : NULL;
+}
+
 static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
                                  const TcType *expected_result,
                                  int implicit_result) {
@@ -2678,6 +3397,9 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
     TcSpan tspan = instr->span;
     s->mnemonic_span = tspan;
     memset(&target, 0, sizeof(target));
+    if (instr->op == TC_ASM) {
+        return check_asm(s, instr, expected_result, implicit_result);
+    }
     switch (instr->op) {
     case TC_LOAD:
     case TC_STORE:
@@ -3413,6 +4135,9 @@ static int check_const_form(Sem *s, const TcParseConstInit *init) {
         return 1;
     }
     instr = &init->op;
+    if (instr->op == TC_ASM) {
+        return 1;
+    }
     if (!const_op_form_allowed(instr->op)) {
         sem_diag_simple(s, TC_CE_CONST_FORM, instr->span);
         return 0;
@@ -3846,6 +4571,18 @@ static void flow_check_reads(Sem *s, const TcFlow *flow, size_t node,
     size_t i;
     size_t first = 0;
     switch (instr->op) {
+    case TC_ASM: {
+        const TcParseAsm *body = instr->asm_body;
+        if (body != NULL) {
+            for (i = 0u; i < body->operand_count; i++) {
+                const TcParseAsmOperand *operand = &body->operands[i];
+                if (operand->value.kind == TC_PVAL_NAME) {
+                    flow_check_value(s, flow, node, &operand->value);
+                }
+            }
+        }
+        return;
+    }
     case TC_BR:
     case TC_ADDR:
         return;
@@ -4338,7 +5075,7 @@ static TcAnalysis *analyze_impl(const char *root_path,
                                 const char *const *include_roots,
                                 size_t ninclude_roots, int sem_only,
                                 TcPathContext *paths,
-                                const TcModuleRootSource *source,
+                                const TcModuleRootSource *source, int aot_mode,
                                 TcAnalysisStatus *out_status,
                                 TcAnalysisDiag *out_diag, TcImplError *out_impl) {
     const TcAllocator *alloc;
@@ -4392,6 +5129,7 @@ static TcAnalysis *analyze_impl(const char *root_path,
     an->alloc = alloc;
     tc_arena_init(&an->arena, alloc);
     an->W = addr_width;
+    an->aot_mode = aot_mode;
     an->graph = graph;
     jumped = setjmp(an->env);
     if (jumped != 0) {
@@ -4521,7 +5259,7 @@ TcAnalysis *tc_analyze_with_profile(const char *root_path,
                                     TcAnalysisDiag *out_diag,
                                     TcImplError *out_impl) {
     return analyze_impl(root_path, profile, addr_width, include_roots,
-                        ninclude_roots, 0, NULL, NULL, out_status, out_diag,
+                        ninclude_roots, 0, NULL, NULL, 1, out_status, out_diag,
                         out_impl);
 }
 
@@ -4535,8 +5273,22 @@ TcAnalysis *tc_analyze_with_paths(const char *root_path,
                                   TcAnalysisDiag *out_diag,
                                   TcImplError *out_impl) {
     return analyze_impl(root_path, profile, addr_width, include_roots,
-                        ninclude_roots, 0, paths, NULL, out_status, out_diag,
+                        ninclude_roots, 0, paths, NULL, 1, out_status, out_diag,
                         out_impl);
+}
+
+TcAnalysis *tc_analyze_with_paths_mode(const char *root_path,
+                                       const TcPlatformProfile *profile,
+                                       unsigned addr_width,
+                                       const char *const *include_roots,
+                                       size_t ninclude_roots,
+                                       TcPathContext *paths, int aot_mode,
+                                       TcAnalysisStatus *out_status,
+                                       TcAnalysisDiag *out_diag,
+                                       TcImplError *out_impl) {
+    return analyze_impl(root_path, profile, addr_width, include_roots,
+                        ninclude_roots, 0, paths, NULL, aot_mode, out_status,
+                        out_diag, out_impl);
 }
 
 TcAnalysis *tc_analyze_source(const TcModuleRootSource *source,
@@ -4555,7 +5307,7 @@ TcAnalysis *tc_analyze_source(const TcModuleRootSource *source,
         return NULL;
     }
     return analyze_impl(source->path, profile, addr_width, include_roots,
-                        ninclude_roots, 0, paths, source, out_status, out_diag,
+                        ninclude_roots, 0, paths, source, 1, out_status, out_diag,
                         out_impl);
 }
 
@@ -4564,7 +5316,7 @@ TcAnalysis *tc_analyze(const char *root_path, unsigned addr_width,
                        size_t ninclude_roots, TcAnalysisStatus *out_status,
                        TcAnalysisDiag *out_diag, TcImplError *out_impl) {
     return analyze_impl(root_path, NULL, addr_width, include_roots,
-                        ninclude_roots, 0, NULL, NULL, out_status, out_diag,
+                        ninclude_roots, 0, NULL, NULL, 1, out_status, out_diag,
                         out_impl);
 }
 
@@ -4575,7 +5327,7 @@ TcAnalysis *tc_analyze_sem_only(const char *root_path, unsigned addr_width,
                                 TcAnalysisDiag *out_diag,
                                 TcImplError *out_impl) {
     return analyze_impl(root_path, NULL, addr_width, include_roots,
-                        ninclude_roots, 1, NULL, NULL, out_status, out_diag,
+                        ninclude_roots, 1, NULL, NULL, 1, out_status, out_diag,
                         out_impl);
 }
 
@@ -4585,8 +5337,19 @@ TcAnalysis *tc_analyze_sem_only_with_paths(
     TcPathContext *paths, TcAnalysisStatus *out_status,
     TcAnalysisDiag *out_diag, TcImplError *out_impl) {
     return analyze_impl(root_path, NULL, addr_width, include_roots,
-                        ninclude_roots, 1, paths, NULL, out_status, out_diag,
+                        ninclude_roots, 1, paths, NULL, 1, out_status, out_diag,
                         out_impl);
+}
+
+TcAnalysis *tc_analyze_sem_only_with_paths_mode(
+    const char *root_path, const TcPlatformProfile *profile,
+    unsigned addr_width, const char *const *include_roots,
+    size_t ninclude_roots, TcPathContext *paths, int aot_mode,
+    TcAnalysisStatus *out_status, TcAnalysisDiag *out_diag,
+    TcImplError *out_impl) {
+    return analyze_impl(root_path, profile, addr_width, include_roots,
+                        ninclude_roots, 1, paths, NULL, aot_mode, out_status,
+                        out_diag, out_impl);
 }
 
 void tc_analysis_destroy(TcAnalysis *analysis) {

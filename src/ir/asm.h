@@ -1,7 +1,7 @@
 /* TC 0.0.50 private IR shapes for raw asm and runtime intrinsics.
  *
- * These types are contract-version-2 data.  They are not a public C ABI and
- * are not yet consumed by the parser or backends.
+ * These types are contract-version-2 data.  They are not a public C ABI.
+ * The parser consumes them in M1; backends consume them in M3.
  */
 #ifndef TC_IR_ASM_H
 #define TC_IR_ASM_H
