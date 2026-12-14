@@ -94,6 +94,13 @@ static int parse_float_token(TcInput *input, const char *token, size_t n,
     rc = tc_decimal_to_float_with_allocator(
         digits, ndigits, exponent, negative, width, tc_rt_allocator_float(),
         &bits, &range);
+    if (rc == TC_RT_INVALID_ARGUMENT) {
+        tc_rt_internal_error("invalid floating input converter");
+    }
+    if (rc == TC_RT_OOM) {
+        ok = -1;
+        goto done;
+    }
     if (rc != TC_RT_OK || range != TC_FLOAT_OK) {
         goto done;
     }
@@ -107,11 +114,15 @@ done:
 }
 
 static int read_float(unsigned width, uint64_t *out) {
-    TcInput *input = tc_rt_input_state();
+    TcInput *input;
     TcInputStatus status;
     uint64_t start;
     uint64_t bits = 0;
-    if (input == NULL || out == NULL) {
+    if (out == NULL) {
+        tc_rt_internal_error("invalid floating read output");
+    }
+    input = tc_rt_input_state();
+    if (input == NULL) {
         return 1;
     }
     start = input->consumed;
@@ -123,6 +134,9 @@ static int read_float(unsigned width, uint64_t *out) {
                         : (rc == 1 ? TC_INPUT_OK : TC_INPUT_IO);
     }
     tc_input_finish(input, status, start);
+    if (status == TC_INPUT_OOM) {
+        tc_rt_runtime_exit(70);
+    }
     if (status != TC_INPUT_OK) {
         return 1;
     }

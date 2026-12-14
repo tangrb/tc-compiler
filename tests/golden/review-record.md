@@ -432,19 +432,19 @@ nothing was backfilled from implementation output.
     {
       "artifact": "tests/golden/w64/observe_aot_static_writeln.golden.yaml",
       "author_role": "T1 observation/test author",
-      "reviewer": "T1 independent derivation reviewer (read-only agent)",
-      "reviewer_kind": "independent-agent",
+      "reviewer": "M4 specification re-derivation review",
+      "reviewer_kind": "independent-review",
       "reviewer_independent": true,
       "review_kind": "independent specification derivation",
       "status": "approved",
-      "date": "2026-11-27",
+      "date": "2026-12-14",
       "derived": {
         "stdout_hex": "",
         "stderr_hex": "",
         "exit": 0,
-        "stats": "# tc-stats 1 tc-aot aarch64-linux-user\nfuncs=0\nir_instrs=1\nstatic_bytes=0\nop.writeln=1\n"
+        "stats": "# tc-stats 1 tc-aot aarch64-linux-user\nfuncs=0\nir_instrs=2\nstatic_bytes=0\nop.intrinsic.TC_INTR_RT_IO_WRITE_INT=1\nop.intrinsic.TC_INTR_RT_PLATFORM_EXIT=1\n"
       },
-      "notes": "Approved from frozen toolchain sections 5.1/5.2/5.2.1/5.5/5.9 and language/design clauses 4.1-4.3/4.9/6.2.9/7.1/11 and design 3/10.1; no compiler or VM run and no implementation-output backfill."
+      "notes": "Approved from frozen 0.0.50 standard section 9 and intrinsic design sections 9.1-9.3; no compiler or VM output was used as the expectation source."
     }
   ],
   "validator": {

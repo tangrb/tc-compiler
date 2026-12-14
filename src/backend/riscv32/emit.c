@@ -17,9 +17,11 @@
 #include "backend/common/asm_emit.h"
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
+#include "backend/common/intrinsic_bits.h"
 #include "backend/common/opt_facts.h"
 #include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
+#include "ir/intrinsic.h"
 #include "runtime/trap.h"
 
 #define TC_RISCV32_ARG_REGS 8u
@@ -1130,7 +1132,13 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
     emitter->unit_has_read = 0;
     for (b = 0; b < unit->nblocks; b++) {
         for (i = 0; i < unit->blocks[b].n; i++) {
-            if (unit->blocks[b].instrs[i].op == TC_READ) {
+            const TcInstr *instr = &unit->blocks[b].instrs[i];
+            if (instr->op == TC_READ ||
+                (instr->op == TC_INTRINSIC && instr->aux != NULL &&
+                 instr->aux->kind == TC_INSTR_AUX_INTRINSIC &&
+                 (instr->aux->u.intrinsic.id == TC_INTR_RT_IO_READ_INT ||
+                  instr->aux->u.intrinsic.id == TC_INTR_RT_IO_READ_F32 ||
+                  instr->aux->u.intrinsic.id == TC_INTR_RT_IO_READ_F64))) {
                 emitter->unit_has_read = 1;
             }
         }
@@ -1727,13 +1735,28 @@ static void emit_epilogue(TcRiscv32Emitter *emitter, size_t unit_index) {
     }
     if (emitter->unit_has_float) {
         /* Restore fcsr before mstatus so the fcsr write cannot dirty FS. */
-        tc_riscv32_write(emitter,
-                         "  lw t0, %llu(s0)\n"
-                         "  csrw fcsr, t0\n"
-                         "  lw t0, %llu(s0)\n"
-                         "  csrw mstatus, t0\n",
-                         (unsigned long long)emitter->float_state_offset,
-                         (unsigned long long)(emitter->float_state_offset + 4u));
+        if (emitter->float_state_offset + 4u <= 2047u) {
+            tc_riscv32_write(emitter,
+                             "  lw t0, %llu(s0)\n"
+                             "  csrw fcsr, t0\n"
+                             "  lw t0, %llu(s0)\n"
+                             "  csrw mstatus, t0\n",
+                             (unsigned long long)emitter->float_state_offset,
+                             (unsigned long long)(emitter->float_state_offset + 4u));
+        } else {
+            tc_riscv32_add_constant(emitter, TC_RISCV32_VALUE2,
+                                    TC_RISCV32_LOCALS,
+                                    emitter->float_state_offset);
+            tc_riscv32_write(emitter,
+                             "  lw t0, 0(%s)\n  csrw fcsr, t0\n",
+                             tc_riscv32_reg_name(TC_RISCV32_VALUE2));
+            tc_riscv32_add_constant(emitter, TC_RISCV32_VALUE2,
+                                    TC_RISCV32_LOCALS,
+                                    emitter->float_state_offset + 4u);
+            tc_riscv32_write(emitter,
+                             "  lw t0, 0(%s)\n  csrw mstatus, t0\n",
+                             tc_riscv32_reg_name(TC_RISCV32_VALUE2));
+        }
     }
     if (!emitter->machine_leaf) {
         tc_riscv32_write(emitter, "  lw ra, -8(s0)\n");
@@ -1900,16 +1923,33 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
     }
     if (emitter->unit_has_float) {
         /* Save mstatus before the fcsr write marks FS dirty. */
+        if (emitter->float_state_offset + 4u <= 2047u) {
+            tc_riscv32_write(emitter,
+                             "  csrr t1, mstatus\n"
+                             "  sw t1, %llu(s0)\n"
+                             "  csrrw t0, fcsr, zero\n"
+                             "  sw t0, %llu(s0)\n",
+                             (unsigned long long)(emitter->float_state_offset + 4u),
+                             (unsigned long long)emitter->float_state_offset);
+        } else {
+            tc_riscv32_add_constant(emitter, TC_RISCV32_VALUE2,
+                                    TC_RISCV32_LOCALS,
+                                    emitter->float_state_offset + 4u);
+            tc_riscv32_add_constant(emitter, TC_RISCV32_VALUE3,
+                                    TC_RISCV32_LOCALS,
+                                    emitter->float_state_offset);
+            tc_riscv32_write(emitter,
+                             "  csrr t1, mstatus\n"
+                             "  sw t1, 0(%s)\n"
+                             "  csrrw t0, fcsr, zero\n"
+                             "  sw t0, 0(%s)\n",
+                             tc_riscv32_reg_name(TC_RISCV32_VALUE2),
+                             tc_riscv32_reg_name(TC_RISCV32_VALUE3));
+        }
         tc_riscv32_write(emitter,
-                         "  csrr t1, mstatus\n"
-                         "  sw t1, %llu(s0)\n"
-                         "  csrrw t0, fcsr, zero\n"
-                         "  sw t0, %llu(s0)\n"
                          "  li t0, 0x6000\n"
                          "  or t1, t1, t0\n"
-                         "  csrw mstatus, t1\n",
-                         (unsigned long long)(emitter->float_state_offset + 4u),
-                         (unsigned long long)emitter->float_state_offset);
+                         "  csrw mstatus, t1\n");
     }
     if (emitter->sret_offset != 0) {
         tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS,
@@ -1946,6 +1986,13 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
             tc_riscv32_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
             for (i = 0; i < unit->blocks[b].n; i++) {
                 emitter->instr_index = instr_cursor++;
+                if (tc_be_intrinsic_bits_fold_at(
+                        emitter->ir, unit, emitter->profile->addr_width, b, i,
+                        NULL)) {
+                    tc_be_opt_collector_instruction(
+                        emitter->opt_collector, &unit->blocks[b].instrs[i]);
+                    continue;
+                }
                 if (emitter->linemap != NULL &&
                     unit->blocks[b].instrs[i].op != TC_ASM) {
                     TcImplError impl = tc_debug_emit_location(

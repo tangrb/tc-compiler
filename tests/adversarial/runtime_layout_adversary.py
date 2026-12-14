@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -509,6 +510,33 @@ MUTANTS = [
         "fault_injection": True,
     },
     {
+        "name": "float-allocator-oom-read-error",
+        "file": "src/backend/common/rt_alloc_float.c",
+        "old": "const TcAllocator *tc_rt_allocator_float(void) {\n"
+               "    return tc_rt_arena_allocator(tc_alloc_float, sizeof(tc_alloc_float),\n"
+               "                                 &tc_alloc_float_head);\n"
+               "}",
+        "new": "static void *oom_alloc(void *ctx, size_t size) {\n"
+               "    (void)ctx; (void)size; return NULL;\n"
+               "}\n"
+               "static void *oom_realloc(void *ctx, void *ptr, size_t size) {\n"
+               "    (void)ctx; (void)ptr; (void)size; return NULL;\n"
+               "}\n"
+               "static void oom_free(void *ctx, void *ptr) { (void)ctx; (void)ptr; }\n"
+               "static const TcAllocator oom_allocator = {\n"
+               "    oom_alloc, oom_realloc, oom_free, NULL\n"
+               "};\n"
+               "const TcAllocator *tc_rt_allocator_float(void) {\n"
+               "    (void)tc_alloc_float; (void)tc_alloc_float_head;\n"
+               "    return &oom_allocator;\n"
+               "}",
+        "target": "tc_aot_resources",
+        "profile": "aarch64-linux-user",
+        "oom": True,
+        "case": "s11_float_token",
+        "fault_injection": True,
+    },
+    {
         "name": "disable-s11-repeat-check",
         "file": "tests/tools/s11_checks.py",
         "old": "    if expected != actual:\n        fail(f\"{label}: repeated artifact is not byte-identical\")",
@@ -743,7 +771,7 @@ MUTANTS = [
         "name": "int-read-pulls-num",
         "file": "src/backend/common/runtime_input.c",
         "old": "    type.tag = (TcTypeTag)tag;\n"
-               "    if (tc_input_read_scalar(input, TC_RT_W, &type, &bits) !=",
+               "    status = tc_input_read_scalar(input, TC_RT_W, &type, &bits);",
         "new": "    type.tag = (TcTypeTag)tag;\n"
                "    {\n"
                "        extern int tc_decimal_to_float_with_allocator(const char *, size_t, int, int,\n"
@@ -751,7 +779,7 @@ MUTANTS = [
                "        (void)tc_decimal_to_float_with_allocator(\"\", 0, 0, 0, 32,\n"
                "            (const void *)tc_rt_allocator_float(), &bits, (void *)0);\n"
                "    }\n"
-               "    if (tc_input_read_scalar(input, TC_RT_W, &type, &bits) !=",
+               "    status = tc_input_read_scalar(input, TC_RT_W, &type, &bits);",
         "target": "tc_aot_resources",
         "profile": "aarch64-linux-user",
         "cases": "io_read_int",
@@ -973,17 +1001,33 @@ def layout_command(repo: Path, build: Path, profile: str,
             "--profiles", profile, "--cases", cases]
 
 
-def read_failure_check(tc_aot: Path, profile: str, work: Path, mode: str) -> None:
-    case = next(item for item in baseline.load_cases(ROOT / "tests/fixtures/runtime_size")
-                if item["directory"] == "io_read_int")
+def read_failure_check(tc_aot: Path, profile: str, work: Path, mode: str,
+                       case_name: str = "io_read_int") -> None:
+    if case_name == "io_read_int":
+        case = next(item for item in baseline.load_cases(ROOT / "tests/fixtures/runtime_size")
+                    if item["directory"] == "io_read_int")
+        source = case["path"] / "root.tc"
+        stdin = case["stdin"]
+        expected_stdout = case["stdout"]
+    elif case_name == "s11_float_token":
+        spec = importlib.util.spec_from_file_location(
+            "s11_runtime_alloc", ROOT / "tests/conformance/tools/s11_runtime_alloc.py")
+        require_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(require_module)
+        source = work / "root.tc"
+        source.write_text(require_module.SOURCE, encoding="ascii")
+        stdin = require_module.STDIN
+        expected_stdout = b""
+    else:
+        raise AssertionError(f"unknown read failure case: {case_name}")
     elf = work / "internal.elf"
     built = run([str(tc_aot), f"--profile={profile}", "--emit=elf",
-                 f"--output={elf}", str(case["path"] / "root.tc")], ROOT)
+                 f"--output={elf}", str(source)], ROOT)
     if built.returncode != 0:
         raise AssertionError("internal-error fixture failed to link\n" + failure_tail(built))
     command, stdin, diagnostic = baseline.qemu_command(
         toolchain.which(f"qemu-system-{profile.split('-')[0]}"), elf, profile, work,
-        case["stdin"])
+        stdin)
     result = run(command, ROOT)
     output = result.stderr
     if diagnostic is not None and diagnostic.is_file():
@@ -998,14 +1042,12 @@ def read_failure_check(tc_aot: Path, profile: str, work: Path, mode: str) -> Non
         return
     if mode != "oom":
         raise AssertionError(f"unknown read failure mode: {mode}")
-    if result.stdout != case["stdout"]:
+    if result.stdout != expected_stdout:
         raise AssertionError(f"OOM changed committed stdout: {result.stdout!r}")
-    if b"TC-INTERNAL" in output:
-        raise AssertionError(f"OOM became an internal error: {output!r}")
-    if b"TC-EXIT 1 TC_RE_IO" not in output:
-        raise AssertionError(f"OOM did not preserve the TC_RE_IO exit record: {output!r}")
-    if b"TC-EXIT 71" in output:
-        raise AssertionError(f"OOM used the internal exit channel: {output!r}")
+    if b"TC-INTERNAL" in output or b"TC_RE_" in output:
+        raise AssertionError(f"OOM became a language/internal error: {output!r}")
+    if b"TC-EXIT 70 none" not in output:
+        raise AssertionError(f"OOM did not use the resource exit record: {output!r}")
 
 
 def mutation_checks() -> int:
@@ -1103,7 +1145,8 @@ def mutation_checks() -> int:
                     command = [sys.executable,
                                str(repo / "tests/adversarial/runtime_layout_adversary.py"),
                                "--oom-check",
-                               str(build / "src/driver/tc-aot"), mutant["profile"]]
+                               str(build / "src/driver/tc-aot"), mutant["profile"],
+                               mutant.get("case", "io_read_int")]
                 else:
                     command = layout_command(repo, build, mutant["profile"],
                                              mutant.get("cases", "min_int"))
@@ -1134,7 +1177,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--unit-only", action="store_true")
     parser.add_argument("--internal-check", nargs=2, metavar=("TC_AOT", "PROFILE"))
-    parser.add_argument("--oom-check", nargs=2, metavar=("TC_AOT", "PROFILE"))
+    parser.add_argument("--oom-check", nargs=3, metavar=("TC_AOT", "PROFILE", "CASE"))
     args = parser.parse_args(argv)
     TMP_ROOT.mkdir(parents=True, exist_ok=True)
     if args.internal_check:
@@ -1146,8 +1189,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.oom_check:
         with tempfile.TemporaryDirectory(prefix="runtime-oom-", dir=TMP_ROOT) as tmp:
             read_failure_check(Path(args.oom_check[0]), args.oom_check[1],
-                               Path(tmp), "oom")
-        print("adversarial runtime-layout: target OOM/TC_RE_IO separation passed")
+                               Path(tmp), "oom", args.oom_check[2])
+        print("adversarial runtime-layout: target OOM/resource-exit separation passed")
         return 0
     with tempfile.TemporaryDirectory(prefix="runtime-layout-unit-", dir=TMP_ROOT) as temporary:
         checks = unit_checks(Path(temporary))

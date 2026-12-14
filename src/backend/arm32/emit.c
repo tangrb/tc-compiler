@@ -17,9 +17,11 @@
 #include "backend/common/asm_emit.h"
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
+#include "backend/common/intrinsic_bits.h"
 #include "backend/common/opt_facts.h"
 #include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
+#include "ir/intrinsic.h"
 #include "runtime/trap.h"
 
 /* ------------------------------------------------------------------------- */
@@ -1121,7 +1123,13 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
     emitter->unit_has_read = 0;
     for (b = 0; b < unit->nblocks; b++) {
         for (i = 0; i < unit->blocks[b].n; i++) {
-            if (unit->blocks[b].instrs[i].op == TC_READ) {
+            const TcInstr *instr = &unit->blocks[b].instrs[i];
+            if (instr->op == TC_READ ||
+                (instr->op == TC_INTRINSIC && instr->aux != NULL &&
+                 instr->aux->kind == TC_INSTR_AUX_INTRINSIC &&
+                 (instr->aux->u.intrinsic.id == TC_INTR_RT_IO_READ_INT ||
+                  instr->aux->u.intrinsic.id == TC_INTR_RT_IO_READ_F32 ||
+                  instr->aux->u.intrinsic.id == TC_INTR_RT_IO_READ_F64))) {
                 emitter->unit_has_read = 1;
             }
         }
@@ -1650,9 +1658,15 @@ static void emit_epilogue(TcArm32Emitter *emitter, size_t unit_index) {
         tc_arm32_write(emitter, "  pop {r0, r1}\n");
     }
     if (emitter->unit_has_float) {
-        tc_arm32_write(emitter, "  ldr r12, [r9, #%llu]\n"
-                                  "  vmsr fpscr, r12\n",
-                       (unsigned long long)emitter->float_state_offset);
+        if (emitter->float_state_offset <= 4095u) {
+            tc_arm32_write(emitter, "  ldr r12, [r9, #%llu]\n",
+                           (unsigned long long)emitter->float_state_offset);
+        } else {
+            tc_arm32_add_constant(emitter, TC_ARM32_TMP1, 9u,
+                                  emitter->float_state_offset);
+            tc_arm32_write(emitter, "  ldr r12, [r%u]\n", TC_ARM32_TMP1);
+        }
+        tc_arm32_write(emitter, "  vmsr fpscr, r12\n");
     }
     tc_arm32_move_immediate(emitter, TC_ARM32_TMP0, (uint32_t)total);
     tc_arm32_write(emitter, "  add sp, sp, r%u\n", TC_ARM32_TMP0);
@@ -1809,12 +1823,20 @@ static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
         tc_arm32_load_symbol(emitter, 10u, TC_RT_SYM_STATIC_START);
     }
     if (emitter->unit_has_float) {
-        tc_arm32_write(emitter,
-                       "  vmrs r12, fpscr\n"
-                       "  str r12, [r9, #%llu]\n"
-                       "  movs r12, #0\n"
-                       "  vmsr fpscr, r12\n",
-                       (unsigned long long)emitter->float_state_offset);
+        if (emitter->float_state_offset <= 4095u) {
+            tc_arm32_write(emitter,
+                           "  vmrs r12, fpscr\n"
+                           "  str r12, [r9, #%llu]\n",
+                           (unsigned long long)emitter->float_state_offset);
+        } else {
+            tc_arm32_add_constant(emitter, TC_ARM32_TMP1, 9u,
+                                  emitter->float_state_offset);
+            tc_arm32_write(emitter,
+                           "  vmrs r12, fpscr\n"
+                           "  str r12, [r%u]\n",
+                           TC_ARM32_TMP1);
+        }
+        tc_arm32_write(emitter, "  movs r12, #0\n  vmsr fpscr, r12\n");
     }
     if (emitter->sret_offset != 0) {
         tc_arm32_store_bits(emitter, 9u, emitter->sret_offset, 4u, 0u);
@@ -1851,6 +1873,13 @@ static void emit_unit(TcArm32Emitter *emitter, const TcUnit *unit,
             tc_arm32_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
             for (i = 0; i < unit->blocks[b].n; i++) {
                 emitter->instr_index = instr_cursor++;
+                if (tc_be_intrinsic_bits_fold_at(
+                        emitter->ir, unit, emitter->profile->addr_width, b, i,
+                        NULL)) {
+                    tc_be_opt_collector_instruction(
+                        emitter->opt_collector, &unit->blocks[b].instrs[i]);
+                    continue;
+                }
                 if (emitter->linemap != NULL &&
                     unit->blocks[b].instrs[i].op != TC_ASM) {
                     TcImplError impl = tc_debug_emit_location(

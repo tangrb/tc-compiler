@@ -3,6 +3,7 @@
 
 #include "frontend/ct.h"
 #include "frontend/irgen.h"
+#include "ir/intrinsic.h"
 #include "runtime/semantics.h"
 
 #include <limits.h>
@@ -5205,6 +5206,16 @@ static TcAnalysis *analyze_impl(const char *root_path,
     resolve_module_value_types(an);
     check_annotations(an);
     check_all_units(an);
+    {
+        TcImplError intrinsic_types =
+            tc_intrinsic_prepare_types(an->types);
+        if (intrinsic_types != TC_IMPL_OK) {
+            an->impl = intrinsic_types == TC_IMPL_OOM
+                           ? TC_IMPL_OOM
+                           : TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+    }
     if (!tc_type_table_freeze(an->types)) {
         an->impl = TC_IMPL_INTERNAL;
         longjmp(an->env, 1);

@@ -114,7 +114,9 @@ def shape(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> dict:
     arm_outputs = emitted("operands_outputs_inputs", "arm32-baremetal", "TC-ASM-0004.02")
     require("add r0, r2, #1" in arm_outputs and "add r1, r2, #2" in arm_outputs,
             "ARM32 multi-output allocation is not lowest-distinct")
-    require("push {r9, r10, r11, lr}" in arm_outputs,
+    arm_push = next((line for line in arm_outputs.splitlines()
+                     if line.strip().startswith("push {")), "")
+    require(all(reg in arm_push for reg in ("r9", "r10", "r11", "lr")),
             "ARM32 asm address scratch r11 was not preserved by the prologue")
     rv_outputs = emitted("operands_outputs_inputs", "riscv32-baremetal", "TC-ASM-0004.03")
     require("add t0, t2, 1" in rv_outputs and "add t1, t2, 2" in rv_outputs,

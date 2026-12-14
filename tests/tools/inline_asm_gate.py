@@ -190,6 +190,8 @@ def validate_manifest(value: dict, plan_text: str, known_codes: set[str]) -> dic
                     f"{sub['id']} diagnostic")
             if sub["diagnostic"] is not None:
                 require(sub["exit_code"] == 1, f"{sub['id']} diagnostic exit code")
+            elif sub["trap"] is not None:
+                require(sub["exit_code"] == 1, f"{sub['id']} runtime trap exit code")
             else:
                 require(sub["exit_code"] in {0, 70, 71}, f"{sub['id']} implementation exit code")
             require(isinstance(sub["assertions"], list) and sub["assertions"] and
@@ -366,8 +368,8 @@ def validate(require_frozen: bool = False, *, standard_text: str | None = None,
         require(registered.count(suite) == 1, f"M0b skeleton registration missing or duplicated: {suite}")
         if suite in {"frontend.inline_asm", "ir.asm_intrinsics",
                      "backend.inline_asm_shape", "backend.asm_execution",
-                     "conformance.s12_inline_asm", "determinism.s12",
-                     "adversarial.inline_asm"}:
+                     "runtime.intrinsics", "conformance.s12_inline_asm",
+                     "determinism.s12", "adversarial.inline_asm"}:
             require(f"set_tests_properties({suite} PROPERTIES WILL_FAIL TRUE" not in cmake,
                     f"implemented suite must not remain WILL_FAIL: {suite}")
         else:
@@ -491,9 +493,9 @@ def selftest() -> dict:
         "add_test(NAME frontend.inline_asm\n    add_test(NAME frontend.inline_asm", 1))
     add("missing-skeleton", cmake_text=cmake.replace(
         "add_test(NAME frontend.inline_asm", "add_test(NAME frontend.inline_asm_broken", 1))
-    add("missing-will-fail", cmake_text=cmake.replace(
-        "set_tests_properties(runtime.intrinsics PROPERTIES WILL_FAIL TRUE TIMEOUT 120)",
-        "set_tests_properties(runtime.intrinsics PROPERTIES WILL_FAIL FALSE TIMEOUT 120)", 1))
+    add("unexpected-will-fail", cmake_text=cmake.replace(
+        "set_tests_properties(runtime.intrinsics PROPERTIES TIMEOUT 600)",
+        "set_tests_properties(runtime.intrinsics PROPERTIES WILL_FAIL TRUE TIMEOUT 600)", 1))
     for mutation in mutations:
         label = mutation.pop("label")
         try:

@@ -187,6 +187,11 @@ static uint32_t asm_expected_clobber_reg(TcAsmTarget target, const char *name) {
     return UINT32_MAX;
 }
 
+static int intrinsic_field_operand_valid(const TcOperand *operand) {
+    return operand->kind != TC_OP_FIELD || operand->field.nfields == 0u ||
+           operand->field.fields != NULL;
+}
+
 int tc_instr_validate(const TcInstr *instr) {
     size_t i;
     size_t outputs = 0u;
@@ -205,9 +210,78 @@ int tc_instr_validate(const TcInstr *instr) {
             return 0;
         }
         info = tc_intrinsic_info(instr->aux->u.intrinsic.id);
-        if (info == NULL || instr->nargs != info->param_count ||
+        if (info == NULL || !info->available ||
+            instr->nargs != info->param_count ||
             (info->param_count != 0u && instr->args == NULL) ||
             instr->type == NULL || instr->type->tag != info->result_tag) {
+            return 0;
+        }
+        switch (instr->aux->u.intrinsic.id) {
+        case TC_INTR_RT_IO_READ_INT:
+        case TC_INTR_RT_IO_READ_F32:
+        case TC_INTR_RT_IO_READ_F64:
+            if (instr->args[0].value.kind != TC_OP_CONST ||
+                instr->args[0].value.konst.type == NULL ||
+                instr->args[0].value.konst.type->tag != TC_TY_U32 ||
+                !tc_intrinsic_tag_valid(instr->aux->u.intrinsic.id,
+                                        (uint32_t)instr->args[0].value.konst.bits) ||
+                !intrinsic_field_operand_valid(&instr->dst)) {
+                return 0;
+            }
+            break;
+        case TC_INTR_RT_IO_WRITE_INT:
+        case TC_INTR_RT_IO_WRITE_F32:
+        case TC_INTR_RT_IO_WRITE_F64:
+            if (instr->args[0].value.kind != TC_OP_CONST ||
+                instr->args[0].value.konst.type == NULL ||
+                instr->args[0].value.konst.type->tag != TC_TY_U32 ||
+                !tc_intrinsic_tag_valid(instr->aux->u.intrinsic.id,
+                                        (uint32_t)instr->args[0].value.konst.bits) ||
+                instr->args[1].value.kind != TC_OP_CONST ||
+                instr->args[1].value.konst.type == NULL ||
+                instr->args[1].value.konst.type->tag != TC_TY_U32 ||
+                instr->args[1].value.konst.bits > 1u ||
+                (instr->args[2].value.kind != TC_OP_CONST &&
+                 instr->args[2].value.kind != TC_OP_VREG &&
+                 instr->args[2].value.kind != TC_OP_FIELD) ||
+                (instr->args[2].value.kind == TC_OP_CONST &&
+                 (instr->args[2].value.konst.type == NULL ||
+                  instr->args[2].value.konst.type->tag != TC_TY_U64)) ||
+                !intrinsic_field_operand_valid(&instr->args[2].value)) {
+                return 0;
+            }
+            break;
+        case TC_INTR_RT_PLATFORM_EXIT:
+            if (instr->args[0].value.kind != TC_OP_CONST ||
+                instr->args[0].value.konst.type == NULL ||
+                instr->args[0].value.konst.type->tag != TC_TY_U32 ||
+                instr->args[0].value.konst.bits != 0u) {
+                return 0;
+            }
+            break;
+        case TC_INTR_RT_PLATFORM_TRAP:
+            if (instr->args[0].value.kind != TC_OP_CONST ||
+                instr->args[0].value.konst.type == NULL ||
+                instr->args[0].value.konst.type->tag != TC_TY_U32 ||
+                !tc_intrinsic_runtime_code_valid(
+                    (uint32_t)instr->args[0].value.konst.bits) ||
+                instr->args[1].value.kind != TC_OP_CONST ||
+                instr->args[1].value.konst.type == NULL ||
+                instr->args[1].value.konst.type->tag != TC_TY_U32 ||
+                instr->args[2].value.kind != TC_OP_CONST ||
+                instr->args[2].value.konst.type == NULL ||
+                instr->args[2].value.konst.type->tag != TC_TY_U32 ||
+                instr->args[3].value.kind != TC_OP_CONST ||
+                instr->args[3].value.konst.type == NULL ||
+                instr->args[3].value.konst.type->tag != TC_TY_PTR ||
+                instr->args[3].value.konst.type->ptr.pointee == NULL ||
+                instr->args[3].value.konst.type->ptr.pointee->tag != TC_TY_U8 ||
+                instr->args[3].value.konst.bits != 0u ||
+                instr->args[3].name == NULL || instr->args[3].name[0] == '\0') {
+                return 0;
+            }
+            break;
+        default:
             return 0;
         }
         return tc_instr_lhs_is_valid(instr);

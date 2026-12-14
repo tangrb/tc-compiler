@@ -13,8 +13,10 @@
 #include <string.h>
 
 #include "backend/common/asm_emit.h"
+#include "backend/common/intrinsic_bits.h"
 #include "backend/common/rt_abi.h"
 #include "ir/instr.h"
+#include "ir/intrinsic.h"
 #include "runtime/trap.h"
 
 /* ------------------------------------------------------------------------- */
@@ -609,6 +611,13 @@ static void emit_trunc_bitcast(TcA64Emitter *emitter, const TcInstr *instr) {
     const TcType *source = tc_a64_value_type(emitter, &instr->args[0].value);
     if (source == NULL || instr->type == NULL) {
         tc_a64_error(emitter, "conversion without source or destination");
+        return;
+    }
+    if (instr->op == TC_BITCAST &&
+        tc_a64_type_width(source) == tc_a64_type_width(instr->type) &&
+        source->tag != TC_TY_BOOL && instr->type->tag != TC_TY_BOOL) {
+        tc_a64_load_operand(emitter, &instr->args[0].value, 1u, 0);
+        tc_a64_store_result(emitter, instr, 1u);
         return;
     }
     if (instr->op == TC_TRUNC) {
@@ -1437,6 +1446,133 @@ static void emit_read(TcA64Emitter *emitter, const TcInstr *instr) {
     }
 }
 
+static const TcType *intrinsic_tag_type(TcA64Emitter *emitter,
+                                        const TcInstr *instr, uint32_t *tag) {
+    if (instr->args[0].value.kind != TC_OP_CONST ||
+        instr->args[0].value.konst.type == NULL ||
+        instr->args[0].value.konst.type->tag != TC_TY_U32) {
+        tc_a64_internal_error(emitter, "invalid intrinsic tag operand");
+        return NULL;
+    }
+    *tag = (uint32_t)instr->args[0].value.konst.bits;
+    return tc_type_scalar(emitter->ir->types, (TcTypeTag)*tag);
+}
+
+static int top_level_exit_is_last(const TcA64Emitter *emitter,
+                                  const TcInstr *instr) {
+    const TcUnit *unit = emitter->unit;
+    const TcBlock *last;
+    if (unit == NULL || unit->func_id != TC_UNIT_TOP_LEVEL ||
+        unit->nblocks == 0u) {
+        return 0;
+    }
+    last = &unit->blocks[unit->nblocks - 1u];
+    return last->n != 0u && instr == &last->instrs[last->n - 1u];
+}
+
+static void emit_intrinsic(TcA64Emitter *emitter, const TcInstr *instr) {
+    const TcIntrinsicInfo *info;
+    uint32_t tag;
+    uint32_t code;
+    const TcType *type;
+    if (!tc_instr_validate(instr)) {
+        tc_a64_internal_error(emitter, "invalid TC_INTRINSIC instruction");
+        return;
+    }
+    info = tc_intrinsic_info(instr->aux->u.intrinsic.id);
+    if (info == NULL || !info->available) {
+        tc_a64_internal_error(emitter, "unavailable runtime intrinsic");
+        return;
+    }
+    switch (instr->aux->u.intrinsic.id) {
+    case TC_INTR_RT_IO_READ_INT:
+    case TC_INTR_RT_IO_READ_F32:
+    case TC_INTR_RT_IO_READ_F64: {
+        TcInstr source = *instr;
+        type = intrinsic_tag_type(emitter, instr, &tag);
+        if (type == NULL ||
+            (instr->dst.kind != TC_OP_DISCARD &&
+             tc_a64_value_type(emitter, &instr->dst) != type)) {
+            tc_a64_internal_error(emitter, "intrinsic read result type mismatch");
+            return;
+        }
+        source.op = TC_READ;
+        source.type = type;
+        source.args = NULL;
+        source.nargs = 0u;
+        emit_read(emitter, &source);
+        break;
+    }
+    case TC_INTR_RT_IO_WRITE_INT:
+    case TC_INTR_RT_IO_WRITE_F32:
+    case TC_INTR_RT_IO_WRITE_F64: {
+        TcInstr source = *instr;
+        TcArg value_args[1];
+        const TcOperand *folded_source;
+        type = intrinsic_tag_type(emitter, instr, &tag);
+        if (type == NULL) {
+            tc_a64_internal_error(emitter, "intrinsic write tag type mismatch");
+            return;
+        }
+        if (tc_be_intrinsic_bits_folded_source(
+                emitter->ir, emitter->unit, emitter->profile->addr_width,
+                instr, &folded_source)) {
+            value_args[0].value = *folded_source;
+            value_args[0].name = NULL;
+        } else {
+            const TcType *bits_type =
+                tc_type_scalar(emitter->ir->types, TC_TY_U64);
+            if (bits_type == NULL ||
+                tc_a64_value_type(emitter, &instr->args[2].value) != bits_type) {
+                tc_a64_internal_error(emitter,
+                                      "intrinsic write value type mismatch");
+                return;
+            }
+            if (instr->args[2].value.kind == TC_OP_CONST &&
+                !tc_intrinsic_bits_valid(instr->aux->u.intrinsic.id, tag,
+                                         instr->args[2].value.konst.bits,
+                                         emitter->profile->addr_width)) {
+                tc_a64_internal_error(emitter,
+                                      "intrinsic write bits are not zero-extended");
+                return;
+            }
+            value_args[0] = instr->args[2];
+        }
+        code = (uint32_t)instr->args[1].value.konst.bits;
+        source.op = code == 0u ? TC_WRITE : TC_WRITELN;
+        source.type = type;
+        source.args = value_args;
+        source.nargs = 1u;
+        emit_write(emitter, &source);
+        break;
+    }
+    case TC_INTR_RT_PLATFORM_EXIT:
+        if (emitter->unit->func_id == TC_UNIT_TOP_LEVEL) {
+            if (!top_level_exit_is_last(emitter, instr)) {
+                tc_a64_write(emitter, "  b .Lreturn_%zu\n", emitter->unit_index);
+            }
+        } else {
+            tc_a64_move_immediate(emitter, 0u,
+                                  (uint64_t)instr->args[0].value.konst.bits);
+            tc_a64_emit_call0(emitter, TC_RT_SYM_EXIT);
+            tc_a64_write(emitter, "  udf #0\n");
+        }
+        break;
+    case TC_INTR_RT_PLATFORM_TRAP: {
+        TcSpan span;
+        span.file = instr->args[3].name;
+        span.line = (uint32_t)instr->args[1].value.konst.bits;
+        span.column = (uint32_t)instr->args[2].value.konst.bits;
+        tc_a64_trap(emitter, &span,
+                    (TcErrorKind)(uint32_t)instr->args[0].value.konst.bits);
+        break;
+    }
+    default:
+        tc_a64_internal_error(emitter, "unsupported runtime intrinsic");
+        break;
+    }
+}
+
 /* ------------------------------------------------------------------------- */
 /* Dispatch.                                                                 */
 /* ------------------------------------------------------------------------- */
@@ -1770,6 +1906,9 @@ void tc_a64_emit_instruction(TcA64Emitter *emitter, const TcInstr *instr) {
         break;
     case TC_ASM:
         emit_asm(emitter, instr);
+        break;
+    case TC_INTRINSIC:
+        emit_intrinsic(emitter, instr);
         break;
     default:
         tc_a64_error(emitter, "unsupported opcode %d", (int)instr->op);

@@ -26,7 +26,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 | Type identity | `ir/type.h` | IR + SEM | scalar singletons; interned `ptr`/`fnptr`/struct nodes; pointer equality; no W-dependent layout in a type; freeze after Analyze | SEM, CT, VM, AOT |
 | Span | `ir/span.h` | LEX/SYN | file + 1-based line/column (Unicode scalar column); LEX valid-prefix bytes + 0-based invalid byte offset; `TC_SPAN_NO_INVALID_BYTE` | all diagnostics |
 | Operands/args | `ir/operand.h` | SYN + SEM | VREG/FIELD/CONST/LABEL/FUNC/STRUCT/DISCARD; `_` is LHS-only; `TcArg.name == NULL` means positional; field names disappear after SEM | SEM, IR freeze, VM, AOT |
-| Instruction | `ir/instr.h`, `ir/instr.c`, `ir/asm.h`, `ir/intrinsic.h` | SYN + SEM + IR | 53 internal opcodes; existing 51 source opcodes retain numeric order; `TC_ASM`/`TC_INTRINSIC` append; typed aux pointer; dynamic intrinsic result/terminator queries; M0b does not emit the new opcodes | SEM, CT, VM, AOT |
+| Instruction | `ir/instr.h`, `ir/instr.c`, `ir/asm.h`, `ir/intrinsic.h` | SYN + SEM + IR | 53 internal opcodes; existing 51 source opcodes retain numeric order; `TC_ASM`/`TC_INTRINSIC` append; typed aux pointer; dynamic intrinsic result/terminator queries; IRgen emits active intrinsics for core I/O/platform operations | SEM, CT, VM, AOT |
 | CFG/unit | `ir/block.h` | SEM | explicit successor/predecessor edges; one closed unit per function/program; vreg→type and vreg→object maps | SEM DI, VM, AOT |
 | Struct/layout | `ir/structs.h` | SEM | field order/padding/readonly; per-profile `offset`/`size`; layout is never cached in `TcType` | SEM, CT, VM, AOT |
 | Object/address | `ir/object.h`, `ir/address.h`, `ir/region.h` | SEM + runtime | five regions; object is the single boundary/lifetime/DI fact source; region+offset is not object identity; address 0 is reserved | VM, checked build, AOT |
@@ -930,6 +930,15 @@ implementation error; allocation failure follows the common OOM path.
   return `TC_RT_INVALID_ARGUMENT` for private contract
   violations and `TC_RT_OOM` for allocation failure; target contract violations
   use the `TC-INTERNAL` record and exit 71 rather than a language trap.
+- Core `read`/`write`/`writeln`/`trap` and top-level normal termination lower to
+  private runtime intrinsics. A write intrinsic carries its value as a
+  zero-extended `uint64` bit pattern; IRgen materializes the required bitcast
+  and unsigned widening temporaries. A backend may fold a single-use
+  same-width bitcast into the write only when the intrinsic tag type matches
+  the original source type. A top-level `br_if` whose false edge reaches EOF
+  receives an explicit platform-exit block. Large-frame floating-state and
+  scratch accesses use address-generation sequences instead of out-of-range
+  load/store immediates.
 - Toolchain: emission is deterministic; clang (`-target` from
   `tc_aot_target_triple`) assembles, `ld.lld` links with the bundled
   freestanding runtime and linker script, with `--icf=none` so distinct

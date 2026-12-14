@@ -39,6 +39,7 @@ add_library(tc_core STATIC
     backend/common/opt_facts.c
     backend/common/frame_analysis.c
     backend/common/opt_report.c
+    backend/common/intrinsic_bits.c
     # IR representation and shape helpers.
     ir/type.c
     ir/asm.c

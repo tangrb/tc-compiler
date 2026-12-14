@@ -390,7 +390,7 @@ def last_instruction_termination(tool: str, base: Path) -> None:
         ("indirect-call",
          "#program\nimport lib\nvar fp: fnptr<void> = funcaddr lib.empty\n"
          "unsafe then\n_ = call_indirect fp\nend\n", EMPTY_LIBRARY, b"", b"W00", b"W00", 0),
-        ("trap", "#program\n_ = read int32\n", None, b"", b"W01", b"T0bthread:1;", 1),
+        ("trap", "#program\n_ = trap\n", None, b"", b"W01", b"T0bthread:1;", 1),
     ]
     for name, source, library, output, next_reply, step_reply, process_status in cases:
         for mode in ("next", "step"):
@@ -476,8 +476,10 @@ def input_restart(tool: str, base: Path) -> None:
         c = stub.client()
         check(c.send_packet(b"!") == b"OK", "input extended mode")
         entries = linemap(tool, root)["entries"]
-        second_read = BASE + 4 * next(i for i, item in enumerate(entries)
-                                      if item["module"] == "main.tc" and item["insn"] == 2)
+        second_read = BASE + 4 * next(
+            i for i, item in enumerate(entries)
+            if item["module"] == "main.tc" and item["line"] == 4 and
+            item["col"] == 16)
         check(c.send_packet(f"Z0,{second_read:x}".encode()) == b"OK",
               "input second-read breakpoint")
         c.send_packet(b"c", expect_reply=False)
@@ -572,8 +574,10 @@ def input_eof_restart(tool: str, base: Path) -> None:
             c = stub.client()
             check(c.send_packet(b"!") == b"OK", "EOF restart extended mode")
             entries = linemap(tool, root)["entries"]
-            second_read = BASE + 4 * next(i for i, item in enumerate(entries)
-                                          if item["module"] == "main.tc" and item["insn"] == 2)
+            second_read = BASE + 4 * next(
+                i for i, item in enumerate(entries)
+                if item["module"] == "main.tc" and item["line"] == 4 and
+                item["col"] == 16)
             check(c.send_packet(b"c") == b"T0bthread:1;", "EOF traps at second read")
             check(stub.stdout() == b"1\n", "input before EOF was committed once")
             with input_file.open("ab") as output:

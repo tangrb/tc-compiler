@@ -170,6 +170,30 @@ static int empty_read(void *ctx, uint8_t *buf, size_t cap, size_t *size,
     return 0;
 }
 
+typedef struct {
+    const char *text;
+    size_t offset;
+} LongInput;
+
+static int long_read(void *ctx, uint8_t *buf, size_t cap, size_t *size,
+                     TcIoStatus *status) {
+    LongInput *input = (LongInput *)ctx;
+    size_t remaining = strlen(input->text) - input->offset;
+    if (remaining == 0u) {
+        *size = 0u;
+        *status = TC_IO_EOF;
+        return 0;
+    }
+    if (cap > remaining) {
+        cap = remaining;
+    }
+    memcpy(buf, input->text + input->offset, cap);
+    input->offset += cap;
+    *size = cap;
+    *status = TC_IO_OK;
+    return 0;
+}
+
 static void ignore_trap(void *ctx, TcErrorKind kind, int line) {
     (void)ctx;
     (void)kind;
@@ -268,6 +292,78 @@ static void test_vm_oom(const char *root, FailAllocator *allocator) {
     baseline = allocator->calls;
     CHECK(baseline != 0);
     for (i = 0; i < baseline; i++) {
+        arm_failure(allocator, i);
+        vm_status = tc_vm_run(ir, &profile, &result, &impl);
+        disarm_failure(allocator);
+        CHECK(vm_status == TC_VM_STATUS_IMPL);
+        CHECK(impl == TC_IMPL_OOM);
+        CHECK(allocator->live == analysis_live);
+    }
+    tc_analysis_destroy(analysis);
+    CHECK(allocator->live == 0);
+}
+
+static void test_vm_read_oom(const char *root, FailAllocator *allocator) {
+    TcPlatformProfile profile;
+    TcIo io;
+    TcIoSink sink;
+    TcIoSrc source;
+    TcTrapHandler trap;
+    TcAnalysisStatus status;
+    TcAnalysisDiag diag;
+    TcImplError impl;
+    TcAnalysis *analysis;
+    const TcIR *ir;
+    TcVmResult result;
+    TcVmStatus vm_status;
+    LongInput input;
+    size_t baseline;
+    size_t analysis_live;
+    size_t i;
+
+    CHECK(tc_profile_init_aarch64_linux_user(&profile));
+    sink.write = discard_write;
+    sink.flush = discard_flush;
+    sink.ctx = NULL;
+    input.text = "1.0000000000000000000000000000000000000000000000000000"
+                 "0000000000000000000000000000000000000000000000000000"
+                 "0000000000000000000000000000000000000000000000000000\n";
+    input.offset = 0u;
+    source.read = long_read;
+    source.ctx = &input;
+    trap.trap = ignore_trap;
+    trap.ctx = NULL;
+    io.out = &sink;
+    io.in = &source;
+    profile.io = &io;
+    profile.trap = &trap;
+    init_allocator(allocator, &profile);
+    disarm_failure(allocator);
+    allocator->calls = 0;
+    analysis = tc_analyze_with_profile(root, &profile, profile.addr_width,
+                                       NULL, 0, &status, &diag, &impl);
+    CHECK(analysis != NULL);
+    CHECK(status == TC_ANALYSIS_OK);
+    CHECK(impl == TC_IMPL_OK);
+    if (analysis == NULL || status != TC_ANALYSIS_OK) {
+        if (analysis != NULL) {
+            tc_analysis_destroy(analysis);
+        }
+        return;
+    }
+    ir = tc_analysis_ir(analysis);
+    analysis_live = allocator->live;
+    allocator->calls = 0;
+    input.offset = 0u;
+    vm_status = tc_vm_run(ir, &profile, &result, &impl);
+    CHECK(vm_status == TC_VM_STATUS_OK);
+    CHECK(impl == TC_IMPL_OK);
+    CHECK(result.trapped == 0);
+    CHECK(allocator->live == analysis_live);
+    baseline = allocator->calls;
+    CHECK(baseline != 0u);
+    for (i = 0; i < baseline; i++) {
+        input.offset = 0u;
         arm_failure(allocator, i);
         vm_status = tc_vm_run(ir, &profile, &result, &impl);
         disarm_failure(allocator);
@@ -442,6 +538,7 @@ int main(void) {
     char root[512];
     char lib[512];
     char growth_root[512];
+    char read_root[512];
     FailAllocator allocator;
     static const char *source =
         "#program\n"
@@ -466,6 +563,10 @@ int main(void) {
         "    var local: int64 = mul int64, value, 3\n"
         "    _ = return local\n"
         "end\n";
+    static const char *read_source =
+        "#program\n"
+        "var x: float64 = read float64\n"
+        "_ = writeln float64, x\n";
 
     if (mkdtemp(directory) == NULL) {
         printf("FAIL cannot create OOM fixture directory\n");
@@ -474,12 +575,14 @@ int main(void) {
     snprintf(root, sizeof(root), "%s/root.tc", directory);
     snprintf(lib, sizeof(lib), "%s/lib.tc", directory);
     snprintf(growth_root, sizeof(growth_root), "%s/growth.tc", directory);
+    snprintf(read_root, sizeof(read_root), "%s/read.tc", directory);
     if (!write_source(root, source) || !write_source(lib, library) ||
-        !write_growth_source(growth_root)) {
+        !write_growth_source(growth_root) || !write_source(read_root, read_source)) {
         printf("FAIL cannot write OOM fixture\n");
         unlink(root);
         unlink(lib);
         unlink(growth_root);
+        unlink(read_root);
         rmdir(directory);
         return 1;
     }
@@ -487,12 +590,14 @@ int main(void) {
     test_analysis_oom(growth_root, &allocator);
     test_linemap_oom(&allocator);
     test_vm_oom(root, &allocator);
+    test_vm_read_oom(read_root, &allocator);
     test_backend_oom(root, &allocator, BACKEND_AARCH64);
     test_backend_oom(root, &allocator, BACKEND_ARM32);
     test_backend_oom(root, &allocator, BACKEND_RISCV32);
     unlink(root);
     unlink(lib);
     unlink(growth_root);
+    unlink(read_root);
     rmdir(directory);
     if (failures != 0) {
         printf("OOM contract: %d failure(s) in %zu checks\n", failures,

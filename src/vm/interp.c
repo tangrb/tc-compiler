@@ -9,6 +9,7 @@
 
 #include <string.h>
 
+#include "ir/intrinsic.h"
 #include "runtime/format.h"
 #include "runtime/semantics.h"
 
@@ -264,16 +265,25 @@ static TcVmFlow do_call(TcVm *vm, uint32_t caller_frame, const TcFunc *callee,
 /* I/O.                                                                      */
 /* ------------------------------------------------------------------------- */
 
-static int do_write(TcVm *vm, TcVmFrame *frame, const TcInstr *instr,
-                    int newline) {
+static int do_write_value(TcVm *vm, TcVmFrame *frame, const TcInstr *instr,
+                          const TcType *type, int newline,
+                          const TcOperand *operand) {
     TcVmValue value;
     char text[512];
     size_t len;
 
-    if (!read_value(vm, frame, &instr->args[0].value, &value, NULL)) {
+    if (!read_value(vm, frame, operand, &value, NULL)) {
         return 0;
     }
-    if (!tc_format_scalar(vm->W, instr->type, value.bits, text, sizeof(text))) {
+    {
+        unsigned width = tc_sem_type_width(type, vm->W);
+        if (width == 0u ||
+            (width < 64u && (value.bits >> width) != 0u) ||
+            (type->tag == TC_TY_BOOL && value.bits > 1u)) {
+            return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+        }
+    }
+    if (!tc_format_scalar(vm->W, type, value.bits, text, sizeof(text))) {
         return tc_vm_impl(vm, TC_IMPL_INTERNAL);
     }
     len = strlen(text);
@@ -300,11 +310,18 @@ static int do_write(TcVm *vm, TcVmFrame *frame, const TcInstr *instr,
     return 1;
 }
 
-static int do_read(TcVm *vm, TcVmFrame *frame, const TcInstr *instr) {
+static int do_write(TcVm *vm, TcVmFrame *frame, const TcInstr *instr,
+                    int newline) {
+    return do_write_value(vm, frame, instr, instr->type, newline,
+                          &instr->args[0].value);
+}
+
+static int do_read_type(TcVm *vm, TcVmFrame *frame, const TcInstr *instr,
+                        const TcType *type) {
     TcVmValue value;
     TcInputStatus status;
     memset(&value, 0, sizeof(value));
-    status = tc_input_read_scalar(&vm->input, vm->W, instr->type, &value.bits);
+    status = tc_input_read_scalar(&vm->input, vm->W, type, &value.bits);
     if (vm->input.consumed_overflow) {
         tc_vm_observe_io(vm, 0u, "error");
         return tc_vm_impl(vm, TC_IMPL_INTERNAL);
@@ -325,6 +342,94 @@ static int do_read(TcVm *vm, TcVmFrame *frame, const TcInstr *instr) {
         return 1;
     }
     return tc_vm_write_operand(vm, frame, &instr->dst, &value);
+}
+
+static int do_read(TcVm *vm, TcVmFrame *frame, const TcInstr *instr) {
+    return do_read_type(vm, frame, instr, instr->type);
+}
+
+static int intrinsic_const_u32(const TcInstr *instr, size_t index,
+                               uint32_t *out) {
+    const TcOperand *value;
+    if (instr == NULL || out == NULL || index >= instr->nargs) {
+        return 0;
+    }
+    value = &instr->args[index].value;
+    if (value->kind != TC_OP_CONST || value->konst.type == NULL ||
+        value->konst.type->tag != TC_TY_U32) {
+        return 0;
+    }
+    *out = (uint32_t)value->konst.bits;
+    return 1;
+}
+
+static int do_intrinsic(TcVm *vm, TcVmFrame *frame, const TcInstr *instr) {
+    const TcIntrinsicInfo *info;
+    uint32_t tag;
+    uint32_t code;
+    uint32_t line;
+    uint32_t column;
+    const TcType *type;
+    const TcType *bits_type;
+    if (instr == NULL || instr->aux == NULL ||
+        instr->aux->kind != TC_INSTR_AUX_INTRINSIC ||
+        !tc_instr_validate(instr)) {
+        return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+    }
+    info = tc_intrinsic_info(instr->aux->u.intrinsic.id);
+    if (info == NULL || !info->available) {
+        return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+    }
+    switch (instr->aux->u.intrinsic.id) {
+    case TC_INTR_RT_IO_READ_INT:
+    case TC_INTR_RT_IO_READ_F32:
+    case TC_INTR_RT_IO_READ_F64:
+        if (!intrinsic_const_u32(instr, 0u, &tag)) {
+            return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+        }
+        type = tc_type_scalar(vm->ir->types, (TcTypeTag)tag);
+        if (type == NULL ||
+            (instr->dst.kind != TC_OP_DISCARD &&
+             tc_vm_operand_type(vm, frame, &instr->dst) != type)) {
+            return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+        }
+        return do_read_type(vm, frame, instr, type);
+    case TC_INTR_RT_IO_WRITE_INT:
+    case TC_INTR_RT_IO_WRITE_F32:
+    case TC_INTR_RT_IO_WRITE_F64:
+        if (!intrinsic_const_u32(instr, 0u, &tag) ||
+            !intrinsic_const_u32(instr, 1u, &code) || code > 1u) {
+            return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+        }
+        type = tc_type_scalar(vm->ir->types, (TcTypeTag)tag);
+        bits_type = tc_type_scalar(vm->ir->types, TC_TY_U64);
+        if (type == NULL || bits_type == NULL ||
+            tc_vm_operand_type(vm, frame, &instr->args[2].value) != bits_type) {
+            return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+        }
+        return do_write_value(vm, frame, instr, type, (int)code,
+                              &instr->args[2].value);
+    case TC_INTR_RT_PLATFORM_EXIT:
+        if (!intrinsic_const_u32(instr, 0u, &code) || code != 0u) {
+            return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+        }
+        return 1;
+    case TC_INTR_RT_PLATFORM_TRAP: {
+        TcSpan span;
+        if (!intrinsic_const_u32(instr, 0u, &code) ||
+            !intrinsic_const_u32(instr, 1u, &line) ||
+            !intrinsic_const_u32(instr, 2u, &column) ||
+            instr->args[3].name == NULL) {
+            return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+        }
+        span.file = instr->args[3].name;
+        span.line = line;
+        span.column = column;
+        return tc_vm_trap(vm, &span, (TcErrorKind)code);
+    }
+    default:
+        return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+    }
 }
 
 /* ------------------------------------------------------------------------- */
@@ -997,6 +1102,22 @@ TcVmFlow tc_vm_execute(TcVm *vm, uint32_t frame_index, TcVmValue *ret,
                 return TC_VM_FLOW_FAIL;
             }
             break;
+        case TC_INTRINSIC: {
+            int status = do_intrinsic(vm, frame, instr);
+            if (status == -2) {
+                debug_save(vm, frame_index, block, pc);
+                vm->debug_stop |= TC_VM_DEBUG_INTERRUPT;
+                return TC_VM_FLOW_PAUSE;
+            }
+            if (status <= 0) {
+                return TC_VM_FLOW_FAIL;
+            }
+            if (instr->aux != NULL &&
+                instr->aux->u.intrinsic.id == TC_INTR_RT_PLATFORM_EXIT) {
+                return TC_VM_FLOW_END;
+            }
+            break;
+        }
         default:
             tc_vm_impl(vm, TC_IMPL_INTERNAL);
             return TC_VM_FLOW_FAIL;

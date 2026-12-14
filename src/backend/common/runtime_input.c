@@ -26,11 +26,11 @@ TcInput *tc_rt_input_state(void) {
     if (!tc_input_ready) {
         TcRtStatus status = tc_input_init_with_allocator(
             &tc_input_state, &tc_platform_source, tc_rt_allocator_int());
-        if (status != TC_RT_OK) {
-            if (status == TC_RT_INVALID_ARGUMENT) {
-                tc_rt_internal_error("invalid integer input allocator");
-            }
-            return NULL;
+        if (status == TC_RT_INVALID_ARGUMENT) {
+            tc_rt_internal_error("invalid integer input allocator");
+        }
+        if (status == TC_RT_OOM) {
+            tc_rt_runtime_exit(70);
         }
         tc_input_ready = 1;
     }
@@ -39,15 +39,23 @@ TcInput *tc_rt_input_state(void) {
 
 int tc_rt_read_int(uint32_t tag, uint64_t *out) {
     TcType type;
+    TcInputStatus status;
     uint64_t bits = 0;
-    TcInput *input = tc_rt_input_state();
-    if (out == NULL || input == NULL) {
+    TcInput *input;
+    if (out == NULL) {
+        tc_rt_internal_error("invalid integer read output");
+    }
+    input = tc_rt_input_state();
+    if (input == NULL) {
         return 1;
     }
     tc_rt_memset(&type, 0, sizeof(type));
     type.tag = (TcTypeTag)tag;
-    if (tc_input_read_scalar(input, TC_RT_W, &type, &bits) !=
-        TC_INPUT_OK) {
+    status = tc_input_read_scalar(input, TC_RT_W, &type, &bits);
+    if (status == TC_INPUT_OOM) {
+        tc_rt_runtime_exit(70);
+    }
+    if (status != TC_INPUT_OK) {
         return 1;
     }
     *out = bits;

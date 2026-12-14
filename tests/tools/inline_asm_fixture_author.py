@@ -215,12 +215,21 @@ def subcase(case_id: str, index: int, source: str, content: str, *,
 
 def intrinsic_sub(case_id: str, index: int, source: str, intrinsic_id: str,
                   *, execution_mode: str = "ir", profiles: tuple[str, ...] = spec.AOT_PROFILES,
-                  exit_code: int = 0, expected: dict | None = None) -> dict:
+                  exit_code: int = 0, expected: dict | None = None,
+                  param_values: list[object] | None = None,
+                  file_name: str = "intrinsic.tc") -> dict:
     numeric_id = next(value for value, entry in spec.INTRINSIC_REGISTRY.items()
                       if entry["name"] == intrinsic_id)
     entry = spec.INTRINSIC_REGISTRY[numeric_id]
-    params = [{"kind": "imm", "type": type_name, "value": 0 if type_name != "ptr<uint8>" else None}
-              for type_name in entry["params"]]
+    params = []
+    for param_index, type_name in enumerate(entry["params"]):
+        value = 0 if type_name != "ptr<uint8>" else None
+        if param_values is not None and param_index < len(param_values):
+            value = param_values[param_index]
+        param = {"kind": "imm", "type": type_name, "value": value}
+        if type_name == "ptr<uint8>":
+            param["name"] = file_name
+        params.append(param)
     content = json.dumps({
         "schema": 2,
         "fixture_kind": "intrinsic-ir",
@@ -409,10 +418,12 @@ def case_specs() -> dict[str, list[dict]]:
     cases["TC-ASM-0023"] = [
         intrinsic_sub("TC-ASM-0023", 1, "vm.json", "TC_INTR_RT_PLATFORM_TRAP",
                       execution_mode="vm", profiles=spec.VM_PROFILES,
-                      expected={"terminator": True, "trap": "TC_RE_TRAP"}),
+                      expected={"terminator": True, "trap": "TC_RE_TRAP"},
+                      param_values=[86, 2, 5, None], file_name="trap.tc"),
         intrinsic_sub("TC-ASM-0023", 2, "aot.json", "TC_INTR_RT_PLATFORM_TRAP",
                       execution_mode="aot", profiles=spec.AOT_PROFILES,
-                      expected={"terminator": True, "trap": "TC_RE_TRAP"}),
+                      expected={"terminator": True, "trap": "TC_RE_TRAP"},
+                      param_values=[86, 2, 5, None], file_name="trap.tc"),
         intrinsic_sub("TC-ASM-0023", 3, "exit_vm.json", "TC_INTR_RT_PLATFORM_EXIT",
                       execution_mode="vm", profiles=spec.VM_PROFILES,
                       expected={"terminator": True, "exit_code": 0}),
@@ -554,7 +565,8 @@ def case_specs() -> dict[str, list[dict]]:
         intrinsic_sub("TC-ASM-0044", 3, "exit.json", "TC_INTR_RT_PLATFORM_EXIT",
                       expected={"result": "void", "terminator": True, "exit_code": 0}),
         intrinsic_sub("TC-ASM-0044", 4, "trap.json", "TC_INTR_RT_PLATFORM_TRAP",
-                      expected={"result": "void", "terminator": True, "trap": "TC_RE_TRAP"}),
+                      expected={"result": "void", "terminator": True, "trap": "TC_RE_TRAP"},
+                      param_values=[86, 2, 5, None], file_name="trap.tc"),
     ]
     cases["TC-ASM-0045"] = [intrinsic_sub("TC-ASM-0045", 1, "main.json",
         "TC_INTR_RT_IO_WRITE_INT", expected={"types": ["uint32", "uint32", "uint64"],

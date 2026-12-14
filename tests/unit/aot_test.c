@@ -19,10 +19,13 @@
 
 #include "backend/aarch64/emit.h"
 #include "backend/arm32/emit.h"
+#include "backend/riscv32/emit.h"
 #include "backend/common/asm_audit.h"
 #include "backend/common/asm_emit.h"
+#include "backend/common/intrinsic_bits.h"
 #include "frontend/sem.h"
 #include "runtime/profile.h"
+#include "vm/vm.h"
 
 static int failures = 0;
 static int checks = 0;
@@ -726,6 +729,247 @@ static void test_inline_asm_backend_rejects_invalid_ir(void) {
     tc_analysis_destroy(analysis);
 }
 
+typedef int (*IntrinsicProfileInit)(TcPlatformProfile *profile);
+
+static int emit_intrinsic_fixture(unsigned backend, FILE *stream, const TcIR *ir,
+                                  const TcPlatformProfile *profile,
+                                  char *error, size_t error_capacity) {
+    if (backend == 0u) {
+        return (int)tc_aarch64_emit_asm(stream, ir, profile, profile->target,
+                                        NULL, error, error_capacity, NULL, NULL);
+    }
+    if (backend == 1u) {
+        return (int)tc_arm32_emit_asm(stream, ir, profile, profile->target,
+                                      NULL, error, error_capacity, NULL, NULL);
+    }
+    return (int)tc_riscv32_emit_asm(stream, ir, profile, profile->target,
+                                    NULL, error, error_capacity, NULL, NULL);
+}
+
+static int intrinsic_emit_internal(unsigned backend) {
+    if (backend == 0u) {
+        return (int)TC_AARCH64_EMIT_INTERNAL;
+    }
+    if (backend == 1u) {
+        return (int)TC_ARM32_EMIT_INTERNAL;
+    }
+    return (int)TC_RISCV32_EMIT_INTERNAL;
+}
+
+static void test_intrinsic_backend_rejects_type_mismatch(void) {
+    static const IntrinsicProfileInit initializers[] = {
+        tc_profile_init_aarch64_linux_user,
+        tc_profile_init_arm32_baremetal,
+        tc_profile_init_riscv32_baremetal
+    };
+    unsigned backend;
+    for (backend = 0u; backend < 3u; backend++) {
+        Fixture fixture;
+        TcPlatformProfile profile;
+        TcAnalysisStatus status;
+        TcAnalysisDiag diag;
+        TcImplError impl = TC_IMPL_OK;
+        TcAnalysis *analysis;
+        TcIR *ir;
+        TcInstr *instr = NULL;
+        TcVmStatus vm_status;
+        TcVmResult vm_result;
+        TcImplError vm_impl = TC_IMPL_OK;
+        char error[256];
+        char *buffer = NULL;
+        size_t length = 0u;
+        size_t i;
+        FILE *stream;
+        if (!initializers[backend](&profile) ||
+            !make_fixture(&fixture, "#program\n_ = writeln int32, 7\n", "#lib\n")) {
+            if (fixture.dir[0] != '\0') {
+                free_fixture(&fixture);
+            }
+            CHECK(0);
+            continue;
+        }
+        analysis = tc_analyze_with_profile(fixture.root, &profile,
+                                           profile.addr_width, NULL, 0,
+                                           &status, &diag, &impl);
+        free_fixture(&fixture);
+        CHECK(analysis != NULL && status == TC_ANALYSIS_OK);
+        if (analysis == NULL || status != TC_ANALYSIS_OK) {
+            if (analysis != NULL) {
+                tc_analysis_destroy(analysis);
+            }
+            continue;
+        }
+        ir = (TcIR *)tc_analysis_ir(analysis);
+        CHECK(ir != NULL && ir->nunits == 1u && ir->units[0].nblocks == 1u);
+        if (ir == NULL || ir->nunits == 0u || ir->units[0].nblocks == 0u) {
+            tc_analysis_destroy(analysis);
+            continue;
+        }
+        for (i = 0u; i < ir->units[0].blocks[0].n; i++) {
+            TcInstr *candidate = &ir->units[0].blocks[0].instrs[i];
+            if (candidate->op == TC_INTRINSIC && candidate->aux != NULL &&
+                candidate->aux->u.intrinsic.id == TC_INTR_RT_IO_WRITE_INT) {
+                instr = candidate;
+                break;
+            }
+        }
+        CHECK(instr != NULL && instr->nargs == 3u);
+        if (instr == NULL || instr->nargs != 3u) {
+            tc_analysis_destroy(analysis);
+            continue;
+        }
+        CHECK(instr->args[2].value.kind == TC_OP_CONST);
+        CHECK(instr->args[2].value.konst.type != NULL &&
+              instr->args[2].value.konst.type->tag == TC_TY_U64);
+        instr->args[2].value.konst.bits = UINT64_C(0x100000000);
+        stream = open_memstream(&buffer, &length);
+        CHECK(stream != NULL);
+        if (stream != NULL) {
+            CHECK(emit_intrinsic_fixture(backend, stream, ir, &profile, error,
+                                         sizeof(error)) ==
+                  intrinsic_emit_internal(backend));
+            fclose(stream);
+            free(buffer);
+            buffer = NULL;
+        }
+        vm_status = tc_vm_run(ir, &profile, &vm_result, &vm_impl);
+        CHECK(vm_status == TC_VM_STATUS_IMPL);
+        CHECK(vm_impl == TC_IMPL_INTERNAL);
+        instr->args[2].value.konst.bits = 7u;
+        instr->args[2].value.konst.type = tc_type_scalar(ir->types, TC_TY_U32);
+        stream = open_memstream(&buffer, &length);
+        CHECK(stream != NULL);
+        if (stream != NULL) {
+            CHECK(emit_intrinsic_fixture(backend, stream, ir, &profile, error,
+                                         sizeof(error)) ==
+                  intrinsic_emit_internal(backend));
+            fclose(stream);
+            free(buffer);
+            buffer = NULL;
+        }
+        vm_status = tc_vm_run(ir, &profile, &vm_result, &vm_impl);
+        CHECK(vm_status == TC_VM_STATUS_IMPL);
+        CHECK(vm_impl == TC_IMPL_INTERNAL);
+
+        instr->args[2].value.konst.type = tc_type_scalar(ir->types, TC_TY_U64);
+        ((TcInstrAux *)instr->aux)->u.intrinsic.id = TC_INTR_RT_HEAP_ALLOC;
+        instr->type = tc_type_scalar(ir->types, TC_TY_USIZE);
+        instr->dst.kind = TC_OP_DISCARD;
+        instr->nargs = 2u;
+        stream = open_memstream(&buffer, &length);
+        CHECK(stream != NULL);
+        if (stream != NULL) {
+            CHECK(emit_intrinsic_fixture(backend, stream, ir, &profile, error,
+                                         sizeof(error)) ==
+                  intrinsic_emit_internal(backend));
+            fclose(stream);
+            free(buffer);
+            buffer = NULL;
+        }
+        vm_status = tc_vm_run(ir, &profile, &vm_result, &vm_impl);
+        CHECK(vm_status == TC_VM_STATUS_IMPL);
+        CHECK(vm_impl == TC_IMPL_INTERNAL);
+
+        ((TcInstrAux *)instr->aux)->u.intrinsic.id = TC_INTR_RT_HEAP_FREE;
+        instr->type = tc_type_scalar(ir->types, TC_TY_VOID);
+        instr->nargs = 1u;
+        stream = open_memstream(&buffer, &length);
+        CHECK(stream != NULL);
+        if (stream != NULL) {
+            CHECK(emit_intrinsic_fixture(backend, stream, ir, &profile, error,
+                                         sizeof(error)) ==
+                  intrinsic_emit_internal(backend));
+            fclose(stream);
+            free(buffer);
+        }
+        vm_status = tc_vm_run(ir, &profile, &vm_result, &vm_impl);
+        CHECK(vm_status == TC_VM_STATUS_IMPL);
+        CHECK(vm_impl == TC_IMPL_INTERNAL);
+        tc_analysis_destroy(analysis);
+    }
+}
+
+static void test_intrinsic_bits_fold(void) {
+    Fixture fixture;
+    TcPlatformProfile profile;
+    TcAnalysisStatus status;
+    TcAnalysisDiag diag;
+    TcImplError impl = TC_IMPL_OK;
+    TcAnalysis *analysis;
+    TcIR *ir;
+    TcUnit *unit;
+    TcInstr *conversion = NULL;
+    TcInstr *write = NULL;
+    TcInstr *exit = NULL;
+    const TcOperand *source = NULL;
+    size_t i;
+    if (!tc_profile_init_aarch64_linux_user(&profile) ||
+        !make_fixture(&fixture,
+                      "#program\nvar x: int64 = copy int64, 7\n"
+                      "_ = writeln int64, x\n",
+                      "#lib\n")) {
+        if (fixture.dir[0] != '\0') {
+            free_fixture(&fixture);
+        }
+        CHECK(0);
+        return;
+    }
+    analysis = tc_analyze_with_profile(fixture.root, &profile,
+                                       profile.addr_width, NULL, 0,
+                                       &status, &diag, &impl);
+    free_fixture(&fixture);
+    CHECK(analysis != NULL && status == TC_ANALYSIS_OK);
+    if (analysis == NULL || status != TC_ANALYSIS_OK) {
+        if (analysis != NULL) {
+            tc_analysis_destroy(analysis);
+        }
+        return;
+    }
+    ir = (TcIR *)tc_analysis_ir(analysis);
+    CHECK(ir != NULL && ir->nunits == 1u && ir->units[0].nblocks == 1u);
+    if (ir == NULL || ir->nunits == 0u || ir->units[0].nblocks == 0u) {
+        tc_analysis_destroy(analysis);
+        return;
+    }
+    unit = &ir->units[0];
+    for (i = 0u; i < unit->blocks[0].n; i++) {
+        TcInstr *candidate = &unit->blocks[0].instrs[i];
+        if (candidate->op == TC_BITCAST) {
+            conversion = candidate;
+        } else if (candidate->op == TC_INTRINSIC && candidate->aux != NULL &&
+                   candidate->aux->u.intrinsic.id ==
+                       TC_INTR_RT_IO_WRITE_INT) {
+            write = candidate;
+        } else if (candidate->op == TC_INTRINSIC && candidate->aux != NULL &&
+                   candidate->aux->u.intrinsic.id ==
+                       TC_INTR_RT_PLATFORM_EXIT) {
+            exit = candidate;
+        }
+    }
+    CHECK(conversion != NULL && write != NULL && exit != NULL);
+    if (conversion == NULL || write == NULL || exit == NULL) {
+        tc_analysis_destroy(analysis);
+        return;
+    }
+    CHECK(tc_be_intrinsic_bits_fold_at(ir, unit, profile.addr_width, 0u,
+                                       conversion - unit->blocks[0].instrs,
+                                       &source));
+    CHECK(source == &conversion->args[0].value);
+    CHECK(tc_be_intrinsic_bits_folded_source(ir, unit, profile.addr_width,
+                                             write, &source));
+    write->args[0].value.konst.bits = (uint64_t)TC_TY_I32;
+    CHECK(!tc_be_intrinsic_bits_fold_at(ir, unit, profile.addr_width, 0u,
+                                        conversion - unit->blocks[0].instrs,
+                                        NULL));
+    write->args[0].value.konst.bits = (uint64_t)TC_TY_I64;
+    exit->args[0].value.kind = TC_OP_VREG;
+    exit->args[0].value.vreg = conversion->dst.vreg;
+    CHECK(!tc_be_intrinsic_bits_fold_at(ir, unit, profile.addr_width, 0u,
+                                        conversion - unit->blocks[0].instrs,
+                                        NULL));
+    tc_analysis_destroy(analysis);
+}
+
 static void test_inline_asm_audit_edges(void) {
     TcInstrAux aux;
     TcAsmClobber clobbers[10];
@@ -801,6 +1045,8 @@ int main(void) {
     test_arm32_emitter();
     test_deterministic();
     test_inline_asm_backend_rejects_invalid_ir();
+    test_intrinsic_backend_rejects_type_mismatch();
+    test_intrinsic_bits_fold();
     test_inline_asm_audit_edges();
     if (failures != 0) {
         printf("aot.unit: %d failure(s), %d checks\n", failures, checks);

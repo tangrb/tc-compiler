@@ -243,41 +243,25 @@ MUTANTS = [
     {
         "name": "aarch64-fp-state-restore",
         "file": "src/backend/aarch64/emit.c",
-        "old": "\"  ldr x9, [x19, #%llu]\\n\"\n"
-               "                     \"  msr fpsr, x9\\n\"",
-        "new": "\"  ldr x9, [x19, #%llu]\\n\"\n"
-               "                     \"  msr fpsr, xzr\\n\"",
+        "old": "        tc_a64_write(emitter, \"  msr fpsr, x9\\n\");",
+        "new": "        tc_a64_write(emitter, \"  msr fpsr, xzr\\n\");",
         "target": "tc-aot",
         "test": fp_state_test("mutation-aarch64-fp-state"),
     },
     {
         "name": "arm32-fp-state-restore",
         "file": "src/backend/arm32/emit.c",
-        "old": "\"  ldr r12, [r9, #%llu]\\n\"\n"
-               "                                  \"  vmsr fpscr, r12\\n\"",
-        "new": "\"  ldr r12, [r9, #%llu]\\n\"\n"
-               "                                  \"  movs r12, #0\\n\"\n"
-               "                                  \"  vmsr fpscr, r12\\n\"",
+        "old": "        tc_arm32_write(emitter, \"  vmsr fpscr, r12\\n\");",
+        "new": "        tc_arm32_write(emitter, \"  movs r12, #0\\n\"\n"
+               "                                  \"  vmsr fpscr, r12\\n\");",
         "target": "tc-aot",
         "test": fp_state_test("mutation-arm32-fp-state"),
     },
     {
         "name": "riscv32-fp-state-save-clobber",
         "file": "src/backend/riscv32/emit.c",
-        "old": "\"  csrr t1, mstatus\\n\"\n"
-               "                         \"  sw t1, %llu(s0)\\n\"\n"
-               "                         \"  csrrw t0, fcsr, zero\\n\"\n"
-               "                         \"  sw t0, %llu(s0)\\n\"\n"
-               "                         \"  li t0, 0x6000\\n\"\n"
-               "                         \"  or t1, t1, t0\\n\"\n"
-               "                         \"  csrw mstatus, t1\\n\"",
-        "new": "\"  csrr t1, fcsr\\n\"\n"
-               "                         \"  sw t1, %llu(s0)\\n\"\n"
-               "                         \"  csrrw t0, fcsr, zero\\n\"\n"
-               "                         \"  sw t0, %llu(s0)\\n\"\n"
-               "                         \"  li t0, 0x6000\\n\"\n"
-               "                         \"  or t1, t1, t0\\n\"\n"
-               "                         \"  csrw mstatus, t1\\n\"",
+        "old": "\"  csrr t1, mstatus\\n\"",
+        "new": "\"  csrr t1, fcsr\\n\"",
         "target": "tc-aot",
         "test": fp_state_test("mutation-riscv32-fp-save"),
     },
@@ -285,13 +269,13 @@ MUTANTS = [
         "name": "riscv32-fp-state-restore-order",
         "file": "src/backend/riscv32/emit.c",
         "old": "\"  lw t0, %llu(s0)\\n\"\n"
-               "                         \"  csrw fcsr, t0\\n\"\n"
-               "                         \"  lw t0, %llu(s0)\\n\"\n"
-               "                         \"  csrw mstatus, t0\\n\"",
+               "                             \"  csrw fcsr, t0\\n\"\n"
+               "                             \"  lw t0, %llu(s0)\\n\"\n"
+               "                             \"  csrw mstatus, t0\\n\"",
         "new": "\"  lw t0, %llu(s0)\\n\"\n"
-               "                         \"  csrw mstatus, t0\\n\"\n"
-               "                         \"  lw t0, %llu(s0)\\n\"\n"
-               "                         \"  csrw fcsr, t0\\n\"",
+               "                             \"  csrw mstatus, t0\\n\"\n"
+               "                             \"  lw t0, %llu(s0)\\n\"\n"
+               "                             \"  csrw fcsr, t0\\n\"",
         "target": "tc-aot",
         "test": fp_state_test("mutation-riscv32-fp-state"),
     },

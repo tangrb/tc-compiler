@@ -15,6 +15,8 @@
 #include <string.h>
 
 #include "frontend/ct.h"
+#include "ir/intrinsic.h"
+#include "runtime/trap.h"
 
 typedef struct {
     uint32_t module;
@@ -1706,6 +1708,226 @@ static int lower_asm(UnitBuild *u, const TcParseInstr *instr,
     return out->type != NULL;
 }
 
+static void intrinsic_const_arg(TcArg *arg, const TcType *type,
+                                uint64_t bits) {
+    memset(arg, 0, sizeof(*arg));
+    arg->value.kind = TC_OP_CONST;
+    arg->value.konst.type = type;
+    arg->value.konst.bits = bits;
+}
+
+static const TcType *intrinsic_unsigned_type(UnitBuild *u,
+                                             const TcType *type) {
+    switch (type->tag) {
+    case TC_TY_BOOL:
+    case TC_TY_I8:
+    case TC_TY_U8:
+        return tc_type_scalar(u->an->types, TC_TY_U8);
+    case TC_TY_I16:
+    case TC_TY_U16:
+        return tc_type_scalar(u->an->types, TC_TY_U16);
+    case TC_TY_I32:
+    case TC_TY_U32:
+    case TC_TY_F32:
+        return tc_type_scalar(u->an->types, TC_TY_U32);
+    case TC_TY_I64:
+    case TC_TY_U64:
+    case TC_TY_F64:
+        return tc_type_scalar(u->an->types, TC_TY_U64);
+    case TC_TY_ISIZE:
+    case TC_TY_USIZE:
+        return tc_type_scalar(u->an->types, TC_TY_USIZE);
+    default:
+        return NULL;
+    }
+}
+
+static int append_intrinsic_conversion(UnitBuild *u, TcOpcode op,
+                                       const TcType *type,
+                                       const TcOperand *source,
+                                       TcSpan span, TcOperand *out) {
+    TcInstr instr;
+    TcArg *args;
+    uint32_t vreg;
+    args = (TcArg *)ir_alloc(u->an, sizeof(TcArg));
+    memset(args, 0, sizeof(*args));
+    args[0].value = *source;
+    vreg = alloc_vreg(u, type, UINT32_MAX);
+    memset(&instr, 0, sizeof(instr));
+    instr.op = op;
+    instr.mode = TC_STRICT;
+    instr.type = type;
+    instr.dst.kind = TC_OP_VREG;
+    instr.dst.vreg = vreg;
+    instr.args = args;
+    instr.nargs = 1u;
+    instr.span = span;
+    append_instr(u, u->cur, &instr);
+    memset(out, 0, sizeof(*out));
+    out->kind = TC_OP_VREG;
+    out->vreg = vreg;
+    return 1;
+}
+
+static int lower_intrinsic_bits(UnitBuild *u, const TcParseValue *value,
+                                const TcType *source_type, TcSpan span,
+                                TcOperand *out) {
+    TcOperand source;
+    const TcType *unsigned_type;
+    const TcType *u64;
+    unsigned width;
+    uint64_t mask;
+    if (!lower_operand(u, value, source_type, &source)) {
+        return 0;
+    }
+    width = tc_sem_type_bits(u->an, source_type);
+    u64 = tc_type_scalar(u->an->types, TC_TY_U64);
+    if (width == 0u || u64 == NULL) {
+        return 0;
+    }
+    if (source.kind == TC_OP_CONST) {
+        mask = width >= 64u ? UINT64_MAX
+                            : (UINT64_C(1) << width) - 1u;
+        memset(out, 0, sizeof(*out));
+        out->kind = TC_OP_CONST;
+        out->konst.type = u64;
+        out->konst.bits = source.konst.bits & mask;
+        return 1;
+    }
+    if (source_type->tag == TC_TY_BOOL) {
+        return append_intrinsic_conversion(u, TC_CAST, u64, &source, span,
+                                           out);
+    }
+    unsigned_type = intrinsic_unsigned_type(u, source_type);
+    if (unsigned_type == NULL) {
+        return 0;
+    }
+    if (source_type->tag != unsigned_type->tag) {
+        if (!append_intrinsic_conversion(u, TC_BITCAST, unsigned_type,
+                                         &source, span, &source)) {
+            return 0;
+        }
+    }
+    if (unsigned_type->tag == TC_TY_U64) {
+        *out = source;
+        return 1;
+    }
+    return append_intrinsic_conversion(u, TC_CAST, u64, &source, span, out);
+}
+
+static int lower_runtime_intrinsic(UnitBuild *u, const TcParseInstr *instr,
+                                   const TcType *source_type,
+                                   const TcOperand *dst, TcInstr *out) {
+    TcIntrinsicId id;
+    TcIntrinsicSignature signature;
+    TcInstrAux *aux;
+    TcArg *args;
+    const TcType *u32;
+    if (instr->op == TC_READ) {
+        id = source_type->tag == TC_TY_F64
+                 ? TC_INTR_RT_IO_READ_F64
+                 : (source_type->tag == TC_TY_F32
+                        ? TC_INTR_RT_IO_READ_F32
+                        : TC_INTR_RT_IO_READ_INT);
+    } else if (instr->op == TC_WRITE || instr->op == TC_WRITELN) {
+        id = source_type->tag == TC_TY_F64
+                 ? TC_INTR_RT_IO_WRITE_F64
+                 : (source_type->tag == TC_TY_F32
+                        ? TC_INTR_RT_IO_WRITE_F32
+                        : TC_INTR_RT_IO_WRITE_INT);
+    } else if (instr->op == TC_TRAP) {
+        id = TC_INTR_RT_PLATFORM_TRAP;
+    } else {
+        return 0;
+    }
+    if (tc_intrinsic_resolve(u->an->types, id, &signature) != TC_IMPL_OK ||
+        !signature.available) {
+        return 0;
+    }
+    u32 = tc_type_scalar(u->an->types, TC_TY_U32);
+    if (u32 == NULL) {
+        return 0;
+    }
+    aux = (TcInstrAux *)ir_alloc(u->an, sizeof(TcInstrAux));
+    args = (TcArg *)ir_alloc(u->an, signature.nparams * sizeof(TcArg));
+    if (aux == NULL || args == NULL) {
+        return 0;
+    }
+    memset(aux, 0, sizeof(*aux));
+    memset(args, 0, signature.nparams * sizeof(TcArg));
+    aux->kind = TC_INSTR_AUX_INTRINSIC;
+    aux->u.intrinsic.id = id;
+    if (instr->op == TC_READ) {
+        intrinsic_const_arg(&args[0], u32, (uint32_t)source_type->tag);
+    } else if (instr->op == TC_WRITE || instr->op == TC_WRITELN) {
+        intrinsic_const_arg(&args[0], u32, (uint32_t)source_type->tag);
+        intrinsic_const_arg(&args[1], u32, instr->op == TC_WRITELN ? 1u : 0u);
+        if (!lower_intrinsic_bits(u, &instr->args[1].value, source_type,
+                                  instr->span, &args[2].value)) {
+            return 0;
+        }
+    } else {
+        const TcType *ptr_u8 = tc_type_ptr_find(u->an->types,
+                                                tc_type_scalar(u->an->types,
+                                                               TC_TY_U8));
+        if (ptr_u8 == NULL) {
+            return 0;
+        }
+        intrinsic_const_arg(&args[0], u32, (uint32_t)TC_EK_TRAP);
+        intrinsic_const_arg(&args[1], u32, instr->span.line);
+        intrinsic_const_arg(&args[2], u32, instr->span.column);
+        intrinsic_const_arg(&args[3], ptr_u8, 0u);
+        args[3].name = instr->span.file != NULL ? instr->span.file : "<source>";
+    }
+    out->op = TC_INTRINSIC;
+    out->mode = TC_STRICT;
+    out->type = signature.result;
+    out->dst = *dst;
+    out->args = args;
+    out->nargs = signature.nparams;
+    out->aux = aux;
+    out->span = instr->span;
+    return 1;
+}
+
+static int append_platform_exit(UnitBuild *u, TcSpan span) {
+    TcIntrinsicSignature signature;
+    TcInstrAux *aux;
+    TcArg *args;
+    TcInstr instr;
+    const TcType *u32;
+    if (tc_intrinsic_resolve(u->an->types, TC_INTR_RT_PLATFORM_EXIT,
+                             &signature) != TC_IMPL_OK ||
+        !signature.available) {
+        return 0;
+    }
+    u32 = tc_type_scalar(u->an->types, TC_TY_U32);
+    if (u32 == NULL) {
+        return 0;
+    }
+    aux = (TcInstrAux *)ir_alloc(u->an, sizeof(TcInstrAux));
+    args = (TcArg *)ir_alloc(u->an, sizeof(TcArg));
+    if (aux == NULL || args == NULL) {
+        return 0;
+    }
+    memset(aux, 0, sizeof(*aux));
+    memset(&instr, 0, sizeof(instr));
+    intrinsic_const_arg(args, u32, 0u);
+    aux->kind = TC_INSTR_AUX_INTRINSIC;
+    aux->u.intrinsic.id = TC_INTR_RT_PLATFORM_EXIT;
+    instr.op = TC_INTRINSIC;
+    instr.mode = TC_STRICT;
+    instr.type = signature.result;
+    instr.dst.kind = TC_OP_DISCARD;
+    instr.args = args;
+    instr.nargs = 1u;
+    instr.aux = aux;
+    instr.span = span;
+    append_instr(u, u->cur, &instr);
+    u->terminated = 1;
+    return 1;
+}
+
 static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
                        const TcOperand *implicit_dst) {
     TcInstr out;
@@ -1783,6 +2005,17 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         break;
     }
     out.type = type;
+    if (op == TC_READ || op == TC_WRITE || op == TC_WRITELN ||
+        op == TC_TRAP) {
+        if (!lower_runtime_intrinsic(u, instr, type, &dst, &out)) {
+            return 0;
+        }
+        append_instr(u, u->cur, &out);
+        if (tc_instr_is_terminator(&out)) {
+            u->terminated = 1;
+        }
+        return 1;
+    }
     switch (op) {
     case TC_ADD:
     case TC_SUB:
@@ -2144,7 +2377,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
     out.args = args;
     out.nargs = nargs;
     append_instr(u, u->cur, &out);
-    if (tc_opcode_is_terminator(op)) {
+    if (tc_instr_is_terminator(&out)) {
         u->terminated = 1;
     }
     return 1;
@@ -2343,6 +2576,32 @@ static int build_unit(IrBuild *b, uint32_t module, TcMember *member,
             }
         }
     }
+    if (func_id == TC_UNIT_TOP_LEVEL) {
+        int needs_exit = !u.terminated;
+        if (!needs_exit && u.nblocks != 0u) {
+            TcBlock *last = block_at(&u, u.cur);
+            needs_exit = last != NULL && last->n != 0u &&
+                         last->instrs[last->n - 1u].op == TC_BR_IF;
+        }
+        if (needs_exit) {
+            TcSpan span;
+            if (u.terminated) {
+                u.cur = (uint32_t)u.nblocks;
+                new_block(&u);
+                u.terminated = 0;
+            }
+            span.file = b->an->modules[module].info->display_path;
+            span.line = 1u;
+            span.column = 1u;
+            if (nbody != 0u) {
+                span = body[nbody - 1u].span;
+            }
+            if (!append_platform_exit(&u, span)) {
+                b->an->impl = TC_IMPL_INTERNAL;
+                return 0;
+            }
+        }
+    }
     unit->blocks = u.blocks;
     unit->nblocks = u.nblocks;
     unit->entry = 0;
@@ -2433,6 +2692,11 @@ static int build_unit(IrBuild *b, uint32_t module, TcMember *member,
                 case TC_RETURN:
                 case TC_TRAP:
                     terminates = 1;
+                    break;
+                case TC_INTRINSIC:
+                    if (tc_instr_is_terminator(last)) {
+                        terminates = 1;
+                    }
                     break;
                 default:
                     break;
@@ -2573,6 +2837,75 @@ static int object_prefix(const TcIR *ir, uint32_t parent, uint32_t child) {
     return 0;
 }
 
+static const TcType *irgen_operand_type(const TcIR *ir, const TcUnit *unit,
+                                       const TcOperand *operand) {
+    const TcType *type;
+    size_t i;
+    if (operand == NULL || unit == NULL) {
+        return NULL;
+    }
+    if (operand->kind == TC_OP_CONST) {
+        return operand->konst.type;
+    }
+    if (operand->kind == TC_OP_VREG) {
+        return operand->vreg < unit->nvregs ? unit->vreg_types[operand->vreg]
+                                            : NULL;
+    }
+    if (operand->kind != TC_OP_FIELD || operand->field.base >= unit->nvregs ||
+        (operand->field.nfields != 0u && operand->field.fields == NULL)) {
+        return NULL;
+    }
+    type = unit->vreg_types[operand->field.base];
+    for (i = 0u; i < operand->field.nfields; i++) {
+        const TcStructDef *def;
+        const TcField *field;
+        if (type == NULL || type->tag != TC_TY_STRUCT ||
+            type->struct_.struct_id >= ir->nstructs) {
+            return NULL;
+        }
+        def = &ir->structs[type->struct_.struct_id];
+        if (operand->field.fields[i] >= def->nfields) {
+            return NULL;
+        }
+        field = &def->fields[operand->field.fields[i]];
+        type = field->type;
+    }
+    return type;
+}
+
+static int validate_intrinsic_types(const TcIR *ir, const TcUnit *unit,
+                                    const TcInstr *instr) {
+    TcIntrinsicId id;
+    const TcType *type;
+    if (instr->op != TC_INTRINSIC) {
+        return 1;
+    }
+    id = instr->aux->u.intrinsic.id;
+    if (id == TC_INTR_RT_IO_READ_INT || id == TC_INTR_RT_IO_READ_F32 ||
+        id == TC_INTR_RT_IO_READ_F64) {
+        type = tc_type_scalar(ir->types,
+                              (TcTypeTag)instr->args[0].value.konst.bits);
+        return type != NULL &&
+               (instr->dst.kind == TC_OP_DISCARD ||
+                irgen_operand_type(ir, unit, &instr->dst) == type);
+    }
+    if (id == TC_INTR_RT_IO_WRITE_INT || id == TC_INTR_RT_IO_WRITE_F32 ||
+        id == TC_INTR_RT_IO_WRITE_F64) {
+        uint32_t tag;
+        type = tc_type_scalar(ir->types, TC_TY_U64);
+        if (type == NULL ||
+            irgen_operand_type(ir, unit, &instr->args[2].value) != type) {
+            return 0;
+        }
+        tag = (uint32_t)instr->args[0].value.konst.bits;
+        return instr->args[2].value.kind != TC_OP_CONST ||
+               tc_intrinsic_bits_valid(id, tag,
+                                       instr->args[2].value.konst.bits,
+                                       ir->profile->addr_width);
+    }
+    return 1;
+}
+
 static int validate_final_ir(const TcIR *ir) {
     size_t u;
     for (u = 0u; u < ir->nunits; u++) {
@@ -2584,7 +2917,8 @@ static int validate_final_ir(const TcIR *ir) {
             for (i = 0u; i < block->n; i++) {
                 const TcInstr *instr = &block->instrs[i];
                 size_t j;
-                if (!tc_instr_validate(instr)) {
+                if (!tc_instr_validate(instr) ||
+                    !validate_intrinsic_types(ir, unit, instr)) {
                     return 0;
                 }
                 if (instr->op != TC_ASM) {

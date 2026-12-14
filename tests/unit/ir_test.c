@@ -204,7 +204,8 @@ static void validate_unit(const TcIR *ir, const TcUnit *unit) {
                     }
                 } else if (op->kind == TC_OP_CONST) {
                     CHECK(op->konst.type != NULL);
-                    CHECK(tc_type_is_scalar(op->konst.type));
+                    CHECK(tc_type_is_scalar(op->konst.type) ||
+                          op->konst.type->tag == TC_TY_PTR);
                 } else if (op->kind == TC_OP_LABEL) {
                     CHECK(op->label < unit->nblocks);
                 } else if (op->kind == TC_OP_FUNC) {
@@ -217,7 +218,15 @@ static void validate_unit(const TcIR *ir, const TcUnit *unit) {
             if (instr->op != TC_CALL && instr->op != TC_CALL_INDIRECT &&
                 instr->op != TC_MAKE) {
                 for (ai = 0; ai < instr->nargs; ai++) {
-                    CHECK(instr->args[ai].name == NULL);
+                    if (instr->op == TC_INTRINSIC && ai == 3u &&
+                        instr->aux != NULL &&
+                        instr->aux->kind == TC_INSTR_AUX_INTRINSIC &&
+                        instr->aux->u.intrinsic.id ==
+                            TC_INTR_RT_PLATFORM_TRAP) {
+                        CHECK(instr->args[ai].name != NULL);
+                    } else {
+                        CHECK(instr->args[ai].name == NULL);
+                    }
                 }
             }
             for (ai = 0; ai < instr->ntargets; ai++) {
@@ -361,9 +370,9 @@ static void test_ir_shape(void) {
         tc_analysis_destroy(an);
         return;
     }
-    CHECK_EQ(top->nvregs, 3);
-    CHECK_EQ(top->nvreg_objects, 3);
-    CHECK(ir->objects[top->vreg_objects[2]].id == 2);
+    CHECK_EQ(top->nvregs, 9);
+    CHECK_EQ(top->nvreg_objects, 9);
+    CHECK(ir->objects[top->vreg_objects[6]].id == 2);
     validate_unit(ir, top);
     validate_unit(ir, fun);
 
@@ -376,7 +385,7 @@ static void test_ir_shape(void) {
     CHECK_EQ(top->blocks[1].succs[1], 2);
     CHECK_EQ(top->blocks[1].npred, 2);
     {
-        const TcInstr *br_if = instr_at(top, 1, 1);
+        const TcInstr *br_if = instr_at(top, 1, 3);
         CHECK(br_if != NULL && br_if->op == TC_BR_IF);
         if (br_if != NULL) {
             CHECK_EQ(br_if->nargs, 2);
@@ -387,21 +396,42 @@ static void test_ir_shape(void) {
         }
     }
     {
-        const TcInstr *field_write = instr_at(top, 2, 0);
-        CHECK(field_write != NULL && field_write->op == TC_WRITE);
+        const TcInstr *field_bits = instr_at(top, 2, 0);
+        const TcInstr *field_extend = instr_at(top, 2, 1);
+        const TcInstr *field_write = instr_at(top, 2, 2);
+        CHECK(field_bits != NULL && field_bits->op == TC_BITCAST &&
+              field_bits->type != NULL && field_bits->type->tag == TC_TY_U32);
+        CHECK(field_extend != NULL && field_extend->op == TC_CAST &&
+              field_extend->type != NULL &&
+              field_extend->type->tag == TC_TY_U64);
+        CHECK(field_write != NULL && field_write->op == TC_INTRINSIC &&
+              field_write->aux != NULL &&
+              field_write->aux->u.intrinsic.id ==
+                  TC_INTR_RT_IO_WRITE_INT);
         if (field_write != NULL) {
-            CHECK(field_write->args[0].value.kind == TC_OP_FIELD);
-            CHECK_EQ(field_write->args[0].value.field.base, 1);
-            CHECK_EQ(field_write->args[0].value.field.nfields, 1);
-            CHECK_EQ(field_write->args[0].value.field.fields[0], 0);
+            CHECK_EQ(field_write->nargs, 3u);
+            CHECK(field_write->args[2].value.kind == TC_OP_VREG);
+            if (field_write->args[2].value.kind == TC_OP_VREG) {
+                CHECK(field_write->args[2].value.vreg < top->nvregs);
+                if (field_write->args[2].value.vreg < top->nvregs) {
+                    CHECK(top->vreg_types[field_write->args[2].value.vreg] ==
+                          tc_type_scalar((TcTypeTable *)ir->types, TC_TY_U64));
+                }
+            }
         }
     }
     {
-        const TcInstr *const_write = instr_at(top, 2, 1);
-        CHECK(const_write != NULL && const_write->op == TC_WRITE);
+        const TcInstr *const_write = instr_at(top, 2, 3);
+        CHECK(const_write != NULL && const_write->op == TC_INTRINSIC &&
+              const_write->aux != NULL &&
+              const_write->aux->u.intrinsic.id ==
+                  TC_INTR_RT_IO_WRITE_INT);
         if (const_write != NULL) {
-            CHECK(const_write->args[0].value.kind == TC_OP_CONST);
-            CHECK(const_write->args[0].value.konst.bits == 7);
+            CHECK_EQ(const_write->nargs, 3u);
+            CHECK(const_write->args[2].value.kind == TC_OP_CONST);
+            CHECK(const_write->args[2].value.konst.type != NULL &&
+                  const_write->args[2].value.konst.type->tag == TC_TY_U64);
+            CHECK(const_write->args[2].value.konst.bits == 7);
         }
     }
     {
@@ -415,7 +445,7 @@ static void test_ir_shape(void) {
         }
     }
     {
-        const TcInstr *ret = instr_at(fun, 0, 2);
+        const TcInstr *ret = instr_at(fun, 0, 4);
         CHECK(ret != NULL && ret->op == TC_RETURN);
         if (ret != NULL) {
             CHECK(ret->args[0].value.kind == TC_OP_CONST);
@@ -487,13 +517,72 @@ static void test_ir_control_flow(void) {
     CHECK_EQ(top->blocks[1].nsucc, 1);
     CHECK_EQ(top->blocks[1].succs[0], 3);
     CHECK_EQ(top->blocks[3].n, 1);
-    CHECK_EQ(top->blocks[3].instrs[0].op, TC_TRAP);
+    CHECK_EQ(top->blocks[3].instrs[0].op, TC_INTRINSIC);
+    CHECK(top->blocks[3].instrs[0].aux != NULL &&
+          top->blocks[3].instrs[0].aux->u.intrinsic.id ==
+              TC_INTR_RT_PLATFORM_TRAP);
     CHECK_EQ(top->blocks[3].nsucc, 0);
     /* Unreachable code is retained but has no predecessors. */
     CHECK_EQ(top->blocks[4].npred, 0);
-    CHECK_EQ(top->blocks[4].n, 1);
-    CHECK_EQ(top->blocks[4].instrs[0].op, TC_WRITE);
+    CHECK_EQ(top->blocks[4].n, 2);
+    CHECK_EQ(top->blocks[4].instrs[0].op, TC_INTRINSIC);
+    CHECK(top->blocks[4].instrs[0].aux != NULL &&
+          top->blocks[4].instrs[0].aux->u.intrinsic.id ==
+              TC_INTR_RT_IO_WRITE_INT);
+    CHECK(top->blocks[4].instrs[1].aux != NULL &&
+          top->blocks[4].instrs[1].aux->u.intrinsic.id ==
+              TC_INTR_RT_PLATFORM_EXIT);
     tc_analysis_destroy(an);
+}
+
+static void test_top_level_conditional_exit(void) {
+    static const char *root =
+        "#program\n"
+        "label loop:\n"
+        "var c: bool = copy bool, false\n"
+        "_ = br_if c, loop\n";
+    static const char *lib = "#lib\n";
+    Fixture fixture;
+    unsigned width;
+    if (!make_fixture(&fixture, root, lib)) {
+        CHECK(0);
+        return;
+    }
+    for (width = 32u; width <= 64u; width += 32u) {
+        TcAnalysisStatus status;
+        TcAnalysisDiag diag;
+        TcAnalysis *an = analyze_fixture(&fixture, width, &status, &diag);
+        const TcIR *ir;
+        const TcUnit *top;
+        const TcInstr *branch;
+        const TcInstr *exit;
+        CHECK(an != NULL);
+        if (an == NULL) {
+            continue;
+        }
+        CHECK(status == TC_ANALYSIS_OK);
+        ir = tc_analysis_ir(an);
+        top = ir != NULL ? find_unit(ir, TC_UNIT_TOP_LEVEL) : NULL;
+        CHECK(top != NULL);
+        if (top == NULL) {
+            tc_analysis_destroy(an);
+            continue;
+        }
+        validate_unit(ir, top);
+        CHECK_EQ(top->nblocks, 2);
+        branch = instr_at(top, 0, top->blocks[0].n == 0u ? 0u
+                                                       : top->blocks[0].n - 1u);
+        CHECK(branch != NULL && branch->op == TC_BR_IF);
+        CHECK_EQ(top->blocks[0].nsucc, 2);
+        CHECK_EQ(top->blocks[1].npred, 1);
+        CHECK_EQ(top->blocks[1].nsucc, 0);
+        exit = instr_at(top, 1, 0);
+        CHECK(exit != NULL && exit->op == TC_INTRINSIC && exit->aux != NULL &&
+              exit->aux->u.intrinsic.id == TC_INTR_RT_PLATFORM_EXIT);
+        CHECK(exit != NULL && tc_instr_is_terminator(exit));
+        tc_analysis_destroy(an);
+    }
+    free_fixture(&fixture);
 }
 
 /* A switch's successor list is unbounded: more than eight targets must still
@@ -631,7 +720,7 @@ static void test_ir_aggregate_const(void) {
     CHECK_EQ(ir->nobjects, 2);
     CHECK_EQ(top->nblocks, 1);
     /* copy Inner, OI -> make then copy. */
-    CHECK_EQ(top->blocks[0].n, 5);
+    CHECK_EQ(top->blocks[0].n, 6);
     {
         const TcInstr *make = instr_at(top, 0, 0);
         const TcInstr *copy = instr_at(top, 0, 1);
@@ -707,16 +796,38 @@ static void test_ir_instruction_growth(void) {
                 size_t i;
                 validate_unit(ir, top);
                 CHECK_EQ(top->nblocks, 1);
-                CHECK_EQ(block->n, count);
-                for (i = 0; i < block->n && i < count; i++) {
+                CHECK_EQ(block->n, count + 1u);
+                for (i = 0; i < count; i++) {
                     const TcInstr *instr = &block->instrs[i];
-                    CHECK_EQ(instr->op, TC_WRITELN);
+                    CHECK_EQ(instr->op, TC_INTRINSIC);
                     CHECK_EQ(instr->span.line, i + 2u);
-                    CHECK_EQ(instr->nargs, 1);
-                    if (instr->nargs == 1) {
+                    CHECK(instr->aux != NULL &&
+                          instr->aux->kind == TC_INSTR_AUX_INTRINSIC &&
+                          instr->aux->u.intrinsic.id ==
+                              TC_INTR_RT_IO_WRITE_INT);
+                    CHECK_EQ(instr->nargs, 3u);
+                    if (instr->nargs == 3u) {
                         CHECK_EQ(instr->args[0].value.kind, TC_OP_CONST);
-                        CHECK_EQ(instr->args[0].value.konst.bits, i);
+                        CHECK_EQ(instr->args[0].value.konst.type->tag,
+                                 TC_TY_U32);
+                        CHECK_EQ(instr->args[0].value.konst.bits,
+                                 (uint64_t)TC_TY_I32);
+                        CHECK_EQ(instr->args[1].value.kind, TC_OP_CONST);
+                        CHECK_EQ(instr->args[1].value.konst.bits, 1u);
+                        CHECK_EQ(instr->args[2].value.kind, TC_OP_CONST);
+                        CHECK(instr->args[2].value.konst.type != NULL &&
+                              instr->args[2].value.konst.type->tag ==
+                                  TC_TY_U64);
+                        CHECK_EQ(instr->args[2].value.konst.bits, i);
                     }
+                }
+                {
+                    const TcInstr *exit = &block->instrs[count];
+                    CHECK_EQ(exit->op, TC_INTRINSIC);
+                    CHECK(exit->aux != NULL &&
+                          exit->aux->u.intrinsic.id ==
+                              TC_INTR_RT_PLATFORM_EXIT);
+                    CHECK(tc_instr_is_terminator(exit));
                 }
             }
         }
@@ -770,7 +881,7 @@ static void test_ir_growth_allocation_scaling(void) {
             CHECK(top != NULL);
             if (top != NULL) {
                 CHECK_EQ(top->nblocks, 1);
-                CHECK_EQ(top->blocks[0].n, counts[i]);
+                CHECK_EQ(top->blocks[0].n, counts[i] + 1u);
             }
         }
         tc_analysis_destroy(an);
@@ -1152,7 +1263,8 @@ static void test_ir_print(void) {
              "    vreg_types=[%%0:int32]\n"
              "    vreg_objects=[%%0:o0]\n"
              "    b0 preds=[] succs=[]\n"
-             "      %%0 = copy int32, const:int32:0x1 @2:16\n",
+             "      %%0 = copy int32, const:int32:0x1 @2:16\n"
+             "      _ = intrinsic.TC_INTR_RT_PLATFORM_EXIT void, const:uint32:0x0 @2:1\n",
              ir->modules[0].path);
     if (text == NULL || strcmp(text, expected) != 0) {
         printf("FAIL TC-UNIT-IR-0006: printed IR mismatch\n--- got ---\n%s"
@@ -1297,7 +1409,7 @@ static void test_inline_asm_ir_contract(void) {
     TcAsmLineSpan line;
     TcAsmClobber clobber;
     uint32_t output_objects[1] = {0u};
-    TcArg args[1];
+    TcArg args[4];
     TcInstr instr;
     char name[64];
     CHECK(types != NULL);
@@ -1394,8 +1506,18 @@ static void test_inline_asm_ir_contract(void) {
     args[0].value.konst.type = u32;
     args[0].value.konst.bits = 0u;
     CHECK(tc_instr_validate(&instr));
+    instr.dst.kind = TC_OP_FIELD;
+    instr.dst.field.base = 0u;
+    instr.dst.field.nfields = 1u;
+    instr.dst.field.fields = NULL;
+    CHECK(!tc_instr_validate(&instr));
+    instr.dst.kind = TC_OP_VREG;
+    instr.dst.vreg = 0u;
     CHECK(strcmp(tc_ir_instr_name(&instr, name, sizeof(name)),
                  "intrinsic.TC_INTR_RT_IO_READ_INT") == 0);
+    args[0].value.konst.bits = (uint64_t)TC_TY_F32;
+    CHECK(!tc_instr_validate(&instr));
+    args[0].value.konst.bits = 0u;
     aux.u.intrinsic.id = (TcIntrinsicId)TC_INTRINSIC_ID_COUNT;
     CHECK(!tc_instr_validate(&instr));
     aux.u.intrinsic.id = TC_INTR_RT_IO_WRITE_INT;
@@ -1404,17 +1526,112 @@ static void test_inline_asm_ir_contract(void) {
     CHECK(!tc_instr_validate(&instr));
     instr.dst.kind = TC_OP_DISCARD;
     instr.nargs = 3u;
+    args[0].value.konst.bits = (uint64_t)TC_TY_I32;
+    args[1].value.kind = TC_OP_CONST;
+    args[1].value.konst.type = u32;
+    args[1].value.konst.bits = 1u;
+    args[2].value.kind = TC_OP_CONST;
+    args[2].value.konst.type = u64;
+    args[2].value.konst.bits = 7u;
     CHECK(tc_instr_validate(&instr));
+    CHECK(tc_intrinsic_bits_valid(TC_INTR_RT_IO_WRITE_INT, TC_TY_I8,
+                                  0xffu, 32u));
+    CHECK(!tc_intrinsic_bits_valid(TC_INTR_RT_IO_WRITE_INT, TC_TY_I8,
+                                   0x100u, 32u));
+    CHECK(tc_intrinsic_bits_valid(TC_INTR_RT_IO_WRITE_INT, TC_TY_USIZE,
+                                  UINT64_C(0xffffffff), 32u));
+    CHECK(!tc_intrinsic_bits_valid(TC_INTR_RT_IO_WRITE_INT, TC_TY_USIZE,
+                                   UINT64_C(0x100000000), 32u));
+    CHECK(tc_intrinsic_bits_valid(TC_INTR_RT_IO_WRITE_INT, TC_TY_USIZE,
+                                  UINT64_MAX, 64u));
+    CHECK(tc_intrinsic_bits_valid(TC_INTR_RT_IO_WRITE_INT, TC_TY_BOOL, 1u,
+                                  64u));
+    CHECK(!tc_intrinsic_bits_valid(TC_INTR_RT_IO_WRITE_INT, TC_TY_BOOL, 2u,
+                                   64u));
+    args[2].value.konst.type = i32;
+    CHECK(!tc_instr_validate(&instr));
+    args[2].value.konst.type = u64;
+    args[2].value.kind = TC_OP_STRUCT;
+    CHECK(!tc_instr_validate(&instr));
+    args[2].value.kind = TC_OP_FIELD;
+    args[2].value.field.base = 0u;
+    args[2].value.field.nfields = 1u;
+    args[2].value.field.fields = NULL;
+    CHECK(!tc_instr_validate(&instr));
+    args[2].value.kind = TC_OP_CONST;
+    args[1].value.konst.bits = 2u;
+    CHECK(!tc_instr_validate(&instr));
+    args[1].value.konst.bits = 1u;
     aux.u.intrinsic.id = TC_INTR_RT_PLATFORM_EXIT;
     instr.nargs = 1u;
+    args[0].value.konst.bits = 0u;
     CHECK(tc_instr_validate(&instr));
     CHECK(tc_instr_is_terminator(&instr));
+    args[0].value.konst.bits = 1u;
+    CHECK(!tc_instr_validate(&instr));
+    args[0].value.konst.bits = 0u;
+    {
+        const TcType *ptr_u8;
+        const TcType *ptr_i32;
+        CHECK(tc_intrinsic_prepare_types(types) == TC_IMPL_OK);
+        ptr_u8 = tc_type_ptr_find(types, tc_type_scalar(types, TC_TY_U8));
+        ptr_i32 = tc_type_ptr(types, i32);
+        CHECK(ptr_u8 != NULL && ptr_i32 != NULL);
+        aux.u.intrinsic.id = TC_INTR_RT_PLATFORM_TRAP;
+        instr.type = void_type;
+        instr.dst.kind = TC_OP_DISCARD;
+        instr.nargs = 4u;
+        args[0].value.konst.bits = (uint64_t)TC_RE_TRAP;
+        args[1].value.kind = TC_OP_CONST;
+        args[1].value.konst.type = u32;
+        args[1].value.konst.bits = 3u;
+        args[2].value.kind = TC_OP_CONST;
+        args[2].value.konst.type = u32;
+        args[2].value.konst.bits = 5u;
+        args[3].value.kind = TC_OP_CONST;
+        args[3].value.konst.type = ptr_u8;
+        args[3].value.konst.bits = 0u;
+        args[3].name = "file.tc";
+        CHECK(tc_instr_validate(&instr));
+        {
+            uint32_t code;
+            for (code = (uint32_t)TC_RE_INTEGER_OVERFLOW;
+                 code <= (uint32_t)TC_RE_TRAP; code++) {
+                args[0].value.konst.bits = code;
+                CHECK(tc_instr_validate(&instr));
+            }
+            args[0].value.konst.bits = (uint64_t)TC_RE_TRAP + 1u;
+            CHECK(!tc_instr_validate(&instr));
+            args[0].value.konst.bits = (uint64_t)TC_RE_INTEGER_OVERFLOW - 1u;
+            CHECK(!tc_instr_validate(&instr));
+            args[0].value.konst.bits = (uint64_t)TC_RE_TRAP;
+        }
+        args[3].value.konst.type = ptr_i32;
+        CHECK(!tc_instr_validate(&instr));
+        args[3].value.konst.type = ptr_u8;
+        args[3].name = "";
+        CHECK(!tc_instr_validate(&instr));
+        args[3].name = "file.tc";
+        args[0].value.konst.bits = 0u;
+        CHECK(!tc_instr_validate(&instr));
+    }
+    aux.u.intrinsic.id = TC_INTR_RT_HEAP_ALLOC;
+    instr.type = tc_type_scalar(types, TC_TY_USIZE);
+    instr.dst.kind = TC_OP_VREG;
+    instr.nargs = 2u;
+    CHECK(!tc_instr_validate(&instr));
+    aux.u.intrinsic.id = TC_INTR_RT_HEAP_FREE;
+    instr.type = void_type;
+    instr.dst.kind = TC_OP_DISCARD;
+    instr.nargs = 1u;
+    CHECK(!tc_instr_validate(&instr));
     tc_type_table_destroy(types);
 }
 
 int main(void) {
     test_ir_shape();
     test_ir_control_flow();
+    test_top_level_conditional_exit();
     test_ir_switch_successor_capacity();
     test_ir_aggregate_const();
     test_ir_instruction_growth();

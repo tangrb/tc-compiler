@@ -101,6 +101,11 @@ target_link_libraries(tc_asm_allowlist_test PRIVATE tc_core)
 target_include_directories(tc_asm_allowlist_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_asm_allowlist_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
+add_executable(tc_intrinsic_ir_driver unit/intrinsic_ir_driver.c)
+target_link_libraries(tc_intrinsic_ir_driver PRIVATE tc_core)
+target_include_directories(tc_intrinsic_ir_driver PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(tc_intrinsic_ir_driver PRIVATE -Wall -Wextra -Werror -Wpedantic)
+
 add_executable(tc_backend_efficiency_test unit/backend_efficiency_test.c)
 target_link_libraries(tc_backend_efficiency_test PRIVATE tc_core)
 target_include_directories(tc_backend_efficiency_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -536,10 +541,12 @@ if(TC_ENABLE_AOT_TESTS)
     set_tests_properties(backend.asm_execution PROPERTIES TIMEOUT 600)
     add_test(NAME runtime.intrinsics
              COMMAND ${Python3_EXECUTABLE}
-                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_product_skeleton.py
-                     --mode runtime --tc-aot $<TARGET_FILE:tc-aot>
-                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-product/runtime)
-    set_tests_properties(runtime.intrinsics PROPERTIES WILL_FAIL TRUE TIMEOUT 120)
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/runtime_intrinsics.py
+                     --tc-aot $<TARGET_FILE:tc-aot>
+                     --tc-vm $<TARGET_FILE:tc-vm>
+                     --intrinsic-driver $<TARGET_FILE:tc_intrinsic_ir_driver>
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-intrinsics)
+    set_tests_properties(runtime.intrinsics PROPERTIES TIMEOUT 600)
     add_test(NAME conformance.s12_inline_asm
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_backend.py

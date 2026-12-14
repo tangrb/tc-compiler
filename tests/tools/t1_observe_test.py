@@ -188,7 +188,7 @@ def check_vm(vm: str, cwd: Path) -> None:
     check(footer["records"] == len(data) and footer["dropped"] == 0 and
           footer["status"] == "ok", "trace footer accounting")
     text = stats.read_text(encoding="utf-8").splitlines()
-    prefix = ["executed=2", "depth_max=0", "region_peak.frame=",
+    prefix = ["executed=5", "depth_max=0", "region_peak.frame=",
               "region_peak.static=", "region_peak.device=0",
               "region_peak.heap=0", "region_peak.code=16", "allocations=0",
               "io_bytes=2"]
@@ -196,7 +196,7 @@ def check_vm(vm: str, cwd: Path) -> None:
           all(line.startswith(value) for line, value in zip(text[1:], prefix)),
           f"VM stats fixed field order {text!r}")
     ops = [line.split("=", 1)[0][3:] for line in text[10:]]
-    check(ops == sorted(ops) and "copy" in ops and "writeln" in ops,
+    check(ops == sorted(ops) and "copy" in ops and "intrinsic" in ops,
           f"VM opcode stats full-name order {ops!r}")
     check(str(cwd) not in trace.read_text(encoding="utf-8"),
           "trace has no temporary absolute path")
@@ -263,7 +263,7 @@ def check_vm(vm: str, cwd: Path) -> None:
     check(len(data_records(items)) == 1 and
           sum(item.get("type") == "truncated" for item in items) == 1,
           "trace limit emits one data record and one marker")
-    check(items[-1]["records"] == 1 and items[-1]["dropped"] == 1 and
+    check(items[-1]["records"] == 1 and items[-1]["dropped"] == 4 and
           items[-1]["status"] == "ok", "trace drop accounting")
 
     text_trace = cwd / "trace.txt"
@@ -271,7 +271,7 @@ def check_vm(vm: str, cwd: Path) -> None:
     lines = text_trace.read_text(encoding="utf-8").splitlines()
     check(proc.returncode == 0 and lines[0] ==
           "# tc-trace 3 tc-vm aarch64-linux-user main.tc" and
-          lines[-1] == "# tc-trace end 3 ok", f"text trace controls {lines!r}")
+          lines[-1] == "# tc-trace end 6 ok", f"text trace controls {lines!r}")
     check(lines[1].startswith("[0001] ") and lines[2].startswith("[0002] "),
           "text trace zero-padded sequence")
 
@@ -324,7 +324,8 @@ def check_traps(vm: str, cwd: Path) -> None:
           f"explicit trap status: {proc.returncode} {proc.stderr!r}")
     stderr = proc.stderr.decode("utf-8")
     check(re.search(r"error\[RT\]: TC_RE_[A-Z0-9_]+:.*"
-                    r"\[func=<top> bb=[0-9]+ insn=[0-9]+ op=trap depth=0 "
+                    r"\[func=<top> bb=[0-9]+ insn=[0-9]+ "
+                    r"op=intrinsic\.TC_INTR_RT_PLATFORM_TRAP depth=0 "
                     r"kind=unit module=trap.tc\]$", stderr, re.MULTILINE) is not None,
           f"trap report context {stderr!r}")
     items = records(trace)
@@ -389,7 +390,8 @@ def check_input(vm: str, cwd: Path) -> None:
                     str(source)], cwd, stdin=b" -42 7")
     check(proc.returncode == 0 and proc.stdout == b"-35\n",
           f"chunked input execution: {proc.returncode} {proc.stderr!r}")
-    io = [item for item in data_records(records(trace)) if item["op"] == "read"]
+    io = [item for item in data_records(records(trace))
+          if item["op"] == "intrinsic.TC_INTR_RT_IO_READ_INT"]
     check([item["detail"]["bytes"] for item in io] == [5, 1] and
           all(item["detail"]["result"] == "ok" for item in io),
           f"logical input bytes include separators {io!r}")

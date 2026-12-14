@@ -15,7 +15,9 @@
 #include <string.h>
 
 #include "backend/common/asm_emit.h"
+#include "backend/common/intrinsic_bits.h"
 #include "ir/instr.h"
+#include "ir/intrinsic.h"
 #include "runtime/trap.h"
 
 static int is_signed_narrow(const TcType *type) {
@@ -136,6 +138,51 @@ static void riscv32_canonical_nan(TcRiscv32Emitter *emitter, int is32,
     }
 }
 
+static void riscv32_float_load_scratch(TcRiscv32Emitter *emitter,
+                                       uint64_t offset, int is64,
+                                       unsigned reg) {
+    const char *mnemonic = is64 ? "fld" : "flw";
+    if (offset <= 2047u) {
+        tc_riscv32_write(emitter, "  %s fa%u, %llu(s0)\n", mnemonic, reg,
+                         (unsigned long long)offset);
+    } else {
+        tc_riscv32_add_constant(emitter, TC_RISCV32_VALUE2,
+                                TC_RISCV32_LOCALS, offset);
+        tc_riscv32_write(emitter, "  %s fa%u, 0(%s)\n", mnemonic, reg,
+                         tc_riscv32_reg_name(TC_RISCV32_VALUE2));
+    }
+}
+
+static void riscv32_float_store_scratch(TcRiscv32Emitter *emitter,
+                                        uint64_t offset, int is64,
+                                        unsigned reg) {
+    const char *mnemonic = is64 ? "fsd" : "fsw";
+    if (offset <= 2047u) {
+        tc_riscv32_write(emitter, "  %s fa%u, %llu(s0)\n", mnemonic, reg,
+                         (unsigned long long)offset);
+    } else {
+        tc_riscv32_add_constant(emitter, TC_RISCV32_VALUE2,
+                                TC_RISCV32_LOCALS, offset);
+        tc_riscv32_write(emitter, "  %s fa%u, 0(%s)\n", mnemonic, reg,
+                         tc_riscv32_reg_name(TC_RISCV32_VALUE2));
+    }
+}
+
+static void riscv32_load_scratch32(TcRiscv32Emitter *emitter, uint64_t offset,
+                                   unsigned reg) {
+    if (offset <= 2047u) {
+        tc_riscv32_write(emitter, "  lw %s, %llu(s0)\n",
+                         tc_riscv32_reg_name(reg),
+                         (unsigned long long)offset);
+    } else {
+        tc_riscv32_add_constant(emitter, TC_RISCV32_VALUE2,
+                                TC_RISCV32_LOCALS, offset);
+        tc_riscv32_write(emitter, "  lw %s, 0(%s)\n",
+                         tc_riscv32_reg_name(reg),
+                         tc_riscv32_reg_name(TC_RISCV32_VALUE2));
+    }
+}
+
 static void emit_float_binop(TcRiscv32Emitter *emitter,
                              const TcInstr *instr) {
     if (instr->op != TC_MOD) {
@@ -165,28 +212,20 @@ static void emit_float_binop(TcRiscv32Emitter *emitter,
         tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS,
                               emitter->scratch_offset + 12u, 4u, 16u);
         tc_riscv32_write(emitter, "  csrw fflags, zero\n");
-        if (is32) {
-            tc_riscv32_write(emitter, "  flw fa0, %llu(s0)\n  flw fa1, %llu(s0)\n"
-                                      "  %s.s fa0, fa0, fa1\n",
-                             (unsigned long long)emitter->scratch_offset,
-                             (unsigned long long)(emitter->scratch_offset + 8u),
-                             mnemonic);
-        } else {
-            tc_riscv32_write(emitter, "  fld fa0, %llu(s0)\n  fld fa1, %llu(s0)\n"
-                                      "  %s.d fa0, fa0, fa1\n",
-                             (unsigned long long)emitter->scratch_offset,
-                             (unsigned long long)(emitter->scratch_offset + 8u),
-                             mnemonic);
-        }
+        riscv32_float_load_scratch(emitter, emitter->scratch_offset, !is32,
+                                   0u);
+        riscv32_float_load_scratch(emitter, emitter->scratch_offset + 8u,
+                                   !is32, 1u);
+        tc_riscv32_write(emitter, "  %s.%c fa0, fa0, fa1\n", mnemonic,
+                         is32 ? 's' : 'd');
         tc_riscv32_write(emitter, "  csrr t0, fflags\n  bnez t0, %s\n", fallback);
         if (is32) {
             tc_riscv32_write(emitter, "  fmv.x.w a0, fa0\n  li a1, 0\n");
         } else {
-            tc_riscv32_write(emitter, "  fsd fa0, %llu(s0)\n"
-                                      "  lw a0, %llu(s0)\n  lw a1, %llu(s0)\n",
-                             (unsigned long long)emitter->scratch_offset,
-                             (unsigned long long)emitter->scratch_offset,
-                             (unsigned long long)(emitter->scratch_offset + 4u));
+            riscv32_float_store_scratch(emitter, emitter->scratch_offset, 1,
+                                        0u);
+            riscv32_load_scratch32(emitter, emitter->scratch_offset, 10u);
+            riscv32_load_scratch32(emitter, emitter->scratch_offset + 4u, 11u);
         }
         if (instr->mode == TC_IEEE) {
             riscv32_canonical_nan(emitter, is32, id);
@@ -274,15 +313,9 @@ static void emit_float_compare(TcRiscv32Emitter *emitter,
     tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS,
                           emitter->scratch_offset + 12u, 4u, 15u);
     tc_riscv32_write(emitter, "  csrw fflags, zero\n");
-    if (is32) {
-        tc_riscv32_write(emitter, "  flw fa0, %llu(s0)\n  flw fa1, %llu(s0)\n",
-                         (unsigned long long)emitter->scratch_offset,
-                         (unsigned long long)(emitter->scratch_offset + 8u));
-    } else {
-        tc_riscv32_write(emitter, "  fld fa0, %llu(s0)\n  fld fa1, %llu(s0)\n",
-                         (unsigned long long)emitter->scratch_offset,
-                         (unsigned long long)(emitter->scratch_offset + 8u));
-    }
+    riscv32_float_load_scratch(emitter, emitter->scratch_offset, !is32, 0u);
+    riscv32_float_load_scratch(emitter, emitter->scratch_offset + 8u, !is32,
+                               1u);
     if (instr->op == TC_GT || instr->op == TC_GE) {
         tc_riscv32_write(emitter, "  %s.%c a0, fa1, fa0\n", mnemonic,
                          is32 ? 's' : 'd');
@@ -345,25 +378,21 @@ static void emit_cast(TcRiscv32Emitter *emitter, const TcInstr *instr) {
             tc_riscv32_store_bits(emitter, TC_RISCV32_LOCALS,
                                   emitter->scratch_offset + 4u, 4u, 13u);
             tc_riscv32_write(emitter, "  csrw fflags, zero\n");
-            if (source->tag == TC_TY_F32) {
-                tc_riscv32_write(emitter, "  flw fa0, %llu(s0)\n"
-                                          "  fcvt.d.s fa0, fa0\n",
-                                 (unsigned long long)emitter->scratch_offset);
-            } else {
-                tc_riscv32_write(emitter, "  fld fa0, %llu(s0)\n"
-                                          "  fcvt.s.d fa0, fa0\n",
-                                 (unsigned long long)emitter->scratch_offset);
-            }
+            riscv32_float_load_scratch(emitter, emitter->scratch_offset,
+                                       source->tag == TC_TY_F64, 0u);
+            tc_riscv32_write(emitter, "  %s fa0, fa0\n",
+                             source->tag == TC_TY_F32 ? "fcvt.d.s"
+                                                      : "fcvt.s.d");
             tc_riscv32_write(emitter, "  csrr t0, fflags\n  bnez t0, %s\n",
                              fallback);
             if (is32) {
                 tc_riscv32_write(emitter, "  fmv.x.w a0, fa0\n  li a1, 0\n");
             } else {
-                tc_riscv32_write(emitter, "  fsd fa0, %llu(s0)\n"
-                                          "  lw a0, %llu(s0)\n  lw a1, %llu(s0)\n",
-                                 (unsigned long long)emitter->scratch_offset,
-                                 (unsigned long long)emitter->scratch_offset,
-                                 (unsigned long long)(emitter->scratch_offset + 4u));
+                riscv32_float_store_scratch(emitter, emitter->scratch_offset,
+                                            1, 0u);
+                riscv32_load_scratch32(emitter, emitter->scratch_offset, 10u);
+                riscv32_load_scratch32(emitter, emitter->scratch_offset + 4u,
+                                       11u);
             }
             if (instr->mode == TC_IEEE) {
                 riscv32_canonical_nan(emitter, is32, id);
@@ -406,6 +435,19 @@ static void emit_trunc_bitcast(TcRiscv32Emitter *emitter,
     if (source == NULL || instr->type == NULL) {
         tc_riscv32_error(emitter,
                          "conversion without source or destination");
+        return;
+    }
+    if (instr->op == TC_BITCAST &&
+        tc_riscv32_type_width(source) == tc_riscv32_type_width(instr->type) &&
+        source->tag != TC_TY_BOOL && instr->type->tag != TC_TY_BOOL) {
+        if (tc_riscv32_type_width(source) > 32u) {
+            tc_riscv32_load_operand64(emitter, &instr->args[0].value, 10u, 11u);
+        } else {
+            tc_riscv32_load_operand32(emitter, &instr->args[0].value, 10u);
+            tc_riscv32_write(emitter, "  li %s, 0\n",
+                             tc_riscv32_reg_name(11u));
+        }
+        tc_riscv32_store_result64(emitter, instr, 10u, 11u);
         return;
     }
     if (instr->op == TC_TRUNC) {
@@ -1319,6 +1361,133 @@ static void emit_write(TcRiscv32Emitter *emitter, const TcInstr *instr) {
     tc_riscv32_write(emitter, ".Lio_ok_%u:\n", id);
 }
 
+static const TcType *intrinsic_tag_type(TcRiscv32Emitter *emitter,
+                                        const TcInstr *instr, uint32_t *tag) {
+    if (instr->args[0].value.kind != TC_OP_CONST ||
+        instr->args[0].value.konst.type == NULL ||
+        instr->args[0].value.konst.type->tag != TC_TY_U32) {
+        tc_riscv32_internal_error(emitter, "invalid intrinsic tag operand");
+        return NULL;
+    }
+    *tag = (uint32_t)instr->args[0].value.konst.bits;
+    return tc_type_scalar(emitter->ir->types, (TcTypeTag)*tag);
+}
+
+static int top_level_exit_is_last(const TcRiscv32Emitter *emitter,
+                                  const TcInstr *instr) {
+    const TcUnit *unit = emitter->unit;
+    const TcBlock *last;
+    if (unit == NULL || unit->func_id != TC_UNIT_TOP_LEVEL ||
+        unit->nblocks == 0u) {
+        return 0;
+    }
+    last = &unit->blocks[unit->nblocks - 1u];
+    return last->n != 0u && instr == &last->instrs[last->n - 1u];
+}
+
+static void emit_intrinsic(TcRiscv32Emitter *emitter, const TcInstr *instr) {
+    const TcIntrinsicInfo *info;
+    uint32_t tag;
+    uint32_t code;
+    const TcType *type;
+    if (!tc_instr_validate(instr)) {
+        tc_riscv32_internal_error(emitter, "invalid TC_INTRINSIC instruction");
+        return;
+    }
+    info = tc_intrinsic_info(instr->aux->u.intrinsic.id);
+    if (info == NULL || !info->available) {
+        tc_riscv32_internal_error(emitter, "unavailable runtime intrinsic");
+        return;
+    }
+    switch (instr->aux->u.intrinsic.id) {
+    case TC_INTR_RT_IO_READ_INT:
+    case TC_INTR_RT_IO_READ_F32:
+    case TC_INTR_RT_IO_READ_F64: {
+        TcInstr source = *instr;
+        type = intrinsic_tag_type(emitter, instr, &tag);
+        if (type == NULL ||
+            (instr->dst.kind != TC_OP_DISCARD &&
+             tc_riscv32_value_type(emitter, &instr->dst) != type)) {
+            tc_riscv32_internal_error(emitter, "intrinsic read result type mismatch");
+            return;
+        }
+        source.op = TC_READ;
+        source.type = type;
+        source.args = NULL;
+        source.nargs = 0u;
+        emit_read(emitter, &source);
+        break;
+    }
+    case TC_INTR_RT_IO_WRITE_INT:
+    case TC_INTR_RT_IO_WRITE_F32:
+    case TC_INTR_RT_IO_WRITE_F64: {
+        TcInstr source = *instr;
+        TcArg value_args[1];
+        const TcOperand *folded_source;
+        type = intrinsic_tag_type(emitter, instr, &tag);
+        if (type == NULL) {
+            tc_riscv32_internal_error(emitter,
+                                      "intrinsic write tag type mismatch");
+            return;
+        }
+        if (tc_be_intrinsic_bits_folded_source(
+                emitter->ir, emitter->unit, emitter->profile->addr_width,
+                instr, &folded_source)) {
+            value_args[0].value = *folded_source;
+            value_args[0].name = NULL;
+        } else {
+            const TcType *bits_type =
+                tc_type_scalar(emitter->ir->types, TC_TY_U64);
+            if (bits_type == NULL ||
+                tc_riscv32_value_type(emitter, &instr->args[2].value) != bits_type) {
+                tc_riscv32_internal_error(emitter,
+                                          "intrinsic write value type mismatch");
+                return;
+            }
+            if (instr->args[2].value.kind == TC_OP_CONST &&
+                !tc_intrinsic_bits_valid(instr->aux->u.intrinsic.id, tag,
+                                         instr->args[2].value.konst.bits,
+                                         emitter->profile->addr_width)) {
+                tc_riscv32_internal_error(emitter,
+                                          "intrinsic write bits are not zero-extended");
+                return;
+            }
+            value_args[0] = instr->args[2];
+        }
+        code = (uint32_t)instr->args[1].value.konst.bits;
+        source.op = code == 0u ? TC_WRITE : TC_WRITELN;
+        source.type = type;
+        source.args = value_args;
+        source.nargs = 1u;
+        emit_write(emitter, &source);
+        break;
+    }
+    case TC_INTR_RT_PLATFORM_EXIT:
+        if (emitter->unit->func_id == TC_UNIT_TOP_LEVEL) {
+            if (!top_level_exit_is_last(emitter, instr)) {
+                tc_riscv32_write(emitter, "  j .Lreturn_%zu\n", emitter->unit_index);
+            }
+        } else {
+            tc_riscv32_move_immediate(emitter, 10u,
+                                      (uint32_t)instr->args[0].value.konst.bits);
+            tc_riscv32_write(emitter, "  call %s\n  ebreak\n", TC_RT_SYM_EXIT);
+        }
+        break;
+    case TC_INTR_RT_PLATFORM_TRAP: {
+        TcSpan span;
+        span.file = instr->args[3].name;
+        span.line = (uint32_t)instr->args[1].value.konst.bits;
+        span.column = (uint32_t)instr->args[2].value.konst.bits;
+        tc_riscv32_trap(emitter, &span,
+                        (TcErrorKind)(uint32_t)instr->args[0].value.konst.bits);
+        break;
+    }
+    default:
+        tc_riscv32_internal_error(emitter, "unsupported runtime intrinsic");
+        break;
+    }
+}
+
 static void asm_imm_name(char *buffer, size_t capacity,
                          const TcAsmOperand *operand) {
     uint64_t value = operand->imm_value;
@@ -1649,6 +1818,9 @@ void tc_riscv32_emit_instruction(TcRiscv32Emitter *emitter,
         break;
     case TC_ASM:
         emit_asm(emitter, instr);
+        break;
+    case TC_INTRINSIC:
+        emit_intrinsic(emitter, instr);
         break;
     default:
         tc_riscv32_error(emitter, "unsupported opcode %d", (int)instr->op);

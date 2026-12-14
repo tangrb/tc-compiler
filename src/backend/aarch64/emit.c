@@ -18,10 +18,12 @@
 #include "backend/common/asm_emit.h"
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
+#include "backend/common/intrinsic_bits.h"
 #include "backend/common/opt_facts.h"
 #include "backend/common/rt_abi.h"
 #include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
+#include "ir/intrinsic.h"
 #include "runtime/trap.h"
 
 /* ------------------------------------------------------------------------- */
@@ -770,7 +772,13 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
     emitter->unit_has_read = 0;
     for (b = 0; b < unit->nblocks; b++) {
         for (i = 0; i < unit->blocks[b].n; i++) {
-            if (unit->blocks[b].instrs[i].op == TC_READ) {
+            const TcInstr *instr = &unit->blocks[b].instrs[i];
+            if (instr->op == TC_READ ||
+                (instr->op == TC_INTRINSIC && instr->aux != NULL &&
+                 instr->aux->kind == TC_INSTR_AUX_INTRINSIC &&
+                 (instr->aux->u.intrinsic.id == TC_INTR_RT_IO_READ_INT ||
+                  instr->aux->u.intrinsic.id == TC_INTR_RT_IO_READ_F32 ||
+                  instr->aux->u.intrinsic.id == TC_INTR_RT_IO_READ_F64))) {
                 emitter->unit_has_read = 1;
             }
         }
@@ -1282,13 +1290,11 @@ static void emit_epilogue(TcA64Emitter *emitter, size_t unit_index) {
         tc_a64_emit_call0(emitter, TC_RT_SYM_FRAME_LEAVE);
     }
     if (emitter->unit_has_float) {
-        tc_a64_write(emitter,
-                     "  ldr x9, [x19, #%llu]\n"
-                     "  msr fpcr, x9\n"
-                     "  ldr x9, [x19, #%llu]\n"
-                     "  msr fpsr, x9\n",
-                     (unsigned long long)emitter->float_state_offset,
-                     (unsigned long long)(emitter->float_state_offset + 8u));
+        tc_a64_load_bits(emitter, 19u, emitter->float_state_offset, 8u, 9u);
+        tc_a64_write(emitter, "  msr fpcr, x9\n");
+        tc_a64_load_bits(emitter, 19u, emitter->float_state_offset + 8u, 8u,
+                         9u);
+        tc_a64_write(emitter, "  msr fpsr, x9\n");
     }
     tc_a64_write(emitter, "  mov sp, x19\n"
                           "  sub sp, x29, #16\n");
@@ -1449,16 +1455,12 @@ static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
                        TC_RT_SYM_STATIC_START, TC_RT_SYM_STATIC_START);
     }
     if (emitter->unit_has_float) {
-        tc_a64_write(emitter,
-                     "  mrs x9, fpcr\n"
-                     "  str x9, [x19, #%llu]\n"
-                     "  mrs x9, fpsr\n"
-                     "  str x9, [x19, #%llu]\n"
-                     "  mov x9, #0\n"
-                     "  msr fpcr, x9\n"
-                     "  msr fpsr, x9\n",
-                     (unsigned long long)emitter->float_state_offset,
-                     (unsigned long long)(emitter->float_state_offset + 8u));
+        tc_a64_write(emitter, "  mrs x9, fpcr\n");
+        tc_a64_store_bits(emitter, 19u, emitter->float_state_offset, 8u, 9u);
+        tc_a64_write(emitter, "  mrs x9, fpsr\n");
+        tc_a64_store_bits(emitter, 19u, emitter->float_state_offset + 8u, 8u,
+                          9u);
+        tc_a64_write(emitter, "  mov x9, #0\n  msr fpcr, x9\n  msr fpsr, x9\n");
     }
     if (emitter->sret_offset != 0) {
         tc_a64_store_bits(emitter, 19u, emitter->sret_offset, 8u, 8u);
@@ -1494,6 +1496,13 @@ static void emit_unit(TcA64Emitter *emitter, const TcUnit *unit,
             tc_a64_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
             for (i = 0; i < unit->blocks[b].n; i++) {
                 emitter->instr_index = instr_cursor++;
+                if (tc_be_intrinsic_bits_fold_at(
+                        emitter->ir, unit, emitter->profile->addr_width, b, i,
+                        NULL)) {
+                    tc_be_opt_collector_instruction(
+                        emitter->opt_collector, &unit->blocks[b].instrs[i]);
+                    continue;
+                }
                 if (emitter->linemap != NULL &&
                     unit->blocks[b].instrs[i].op != TC_ASM) {
                     TcImplError impl = tc_debug_emit_location(

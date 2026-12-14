@@ -9,22 +9,23 @@
       {
         "kind": "imm",
         "type": "uint32",
-        "value": 0
+        "value": 86
       },
       {
         "kind": "imm",
         "type": "uint32",
-        "value": 0
+        "value": 2
       },
       {
         "kind": "imm",
         "type": "uint32",
-        "value": 0
+        "value": 5
       },
       {
         "kind": "imm",
         "type": "ptr<uint8>",
-        "value": null
+        "value": null,
+        "name": "trap.tc"
       }
     ],
     "result": "void",

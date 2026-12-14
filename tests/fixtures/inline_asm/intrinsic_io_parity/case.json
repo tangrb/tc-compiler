@@ -27,8 +27,8 @@
       ],
       "stdin": "",
       "stdout": "",
-      "exit_code": 0,
-      "trap": null,
+      "exit_code": 1,
+      "trap": "TC_RE_IO",
       "diagnostic": null,
       "assertions": [
         "cover:intrinsic.read",
@@ -73,8 +73,8 @@
       ],
       "stdin": "",
       "stdout": "",
-      "exit_code": 0,
-      "trap": null,
+      "exit_code": 1,
+      "trap": "TC_RE_IO",
       "diagnostic": null,
       "assertions": [
         "cover:intrinsic.read",

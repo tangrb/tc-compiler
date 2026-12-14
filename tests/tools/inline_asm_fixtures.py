@@ -166,8 +166,15 @@ def validate_intrinsic_descriptor(sub: dict, descriptor: dict) -> None:
     require(isinstance(ir["params"], list) and
             [param.get("type") for param in ir["params"]] == list(entry["params"]),
             f"{sub['id']}: intrinsic parameter types")
-    require(all(set(param) == {"kind", "type", "value"} and param["kind"] == "imm"
-                for param in ir["params"]), f"{sub['id']}: intrinsic parameter shape")
+    for param in ir["params"]:
+        expected_fields = {"kind", "type", "value"}
+        if param.get("type") == "ptr<uint8>":
+            expected_fields.add("name")
+        require(set(param) == expected_fields and param["kind"] == "imm",
+                f"{sub['id']}: intrinsic parameter shape")
+        if param["type"] == "ptr<uint8>":
+            require(isinstance(param.get("name"), str) and param["name"] != "",
+                    f"{sub['id']}: intrinsic file name")
     require(isinstance(descriptor["expected"], dict), f"{sub['id']}: intrinsic expectation")
     expected = descriptor["expected"]
     if entry["name"].startswith("TC_INTR_RT_IO_READ_"):
