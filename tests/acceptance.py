@@ -564,10 +564,15 @@ def execute_command_item(item: Item, environment: dict[str, str],
     log_path = report_dir / f"{stem}-{suffix}.log"
     print(f"[acceptance] command {item.id}", flush=True)
     returncode, duration = run_logged(item.command or [], environment, log_path)
-    return {"status": PASSED if returncode == 0 else FAILED,
-            "returncode": returncode, "duration_s": duration,
-            "reason": None if returncode == 0 else f"exit {returncode}",
-            "evidence": evidence_record(log_path, report_dir)}
+    record = item_record(item)
+    record.update({
+        "status": PASSED if returncode == 0 else FAILED,
+        "returncode": returncode,
+        "duration_s": duration,
+        "reason": None if returncode == 0 else f"exit {returncode}",
+        "evidence": evidence_record(log_path, report_dir),
+    })
+    return record
 
 
 def write_state(path: Path, identity: dict, identity_hash: str, phase: str,

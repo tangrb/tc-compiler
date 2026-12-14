@@ -22,6 +22,7 @@
 - Added a unified acceptance runner with deterministic weighted sharding, identity-bound resume, JUnit/JSON evidence, timeout classification and fail-closed aggregation.
 - CI, ASan and Release now run core CTests and adversarial gates in separate phases, removing duplicate execution and adding explicit timeouts and report uploads.
 - Added acceptance timing reports with percentiles and infrastructure-timeout calibration suggestions; semantic deadlines and performance thresholds remain unchanged.
+- `tests/closeout.py` now supports `--phase all|gates|static` and verifies/reuses identity-matching acceptance gates evidence by default to avoid duplicate adversarial execution; `--no-reuse-gates` forces the raw gates.
 
 ## [0.0.49]
 

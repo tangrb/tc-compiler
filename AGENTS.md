@@ -114,7 +114,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `tests/tools/acceptance_report.py` 提供耗时分位数和基础设施超时校准建议，不改变语义 deadline 或性能阈值。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
-  `tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 与 PR 模板同步强制。
+  `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项静态检查；`--phase static` 仅跑静态检查，`--no-reuse-gates` 强制重新执行原始差异/对抗门禁，CI/ASan/Release 与 PR 模板同步强制。
 - 版本：0.0.50 M0b 已落地工具链/语言 0.0.50、契约 2；M1–M4 产品行为尚未实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
@@ -202,8 +202,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    测试计数、门禁状态与链接；CHANGELOG 按发布版本收敛为当前条目。
 6. **全量验证**：先执行
    `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`，
-   再运行 `python3 tests/closeout.py --build-dir .tmp/build`；该命令默认先执行
-   `git diff --check HEAD` 与全套 `adversarial.*` CTest，再完成下列 51 项静态检查；
+   再运行 `python3 tests/closeout.py --build-dir .tmp/build`；该命令默认验证并复用身份匹配的 acceptance gates 证据（不匹配或缺失时执行原始 gates），
+   `git diff --check HEAD` 与全套 `adversarial.*` CTest，再完成下列 51 项静态检查；已完成 gates 时可用 `--phase static`，需要强制重跑原始门禁时使用 `--no-reuse-gates`；
    并确认 `tests/conformance/static/*_cases.py --check`、
    `tests/conformance/runtime/s6_cases.py --check`、
    `tests/conformance/static/s6_static_cases.py --check`、

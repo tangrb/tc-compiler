@@ -27,6 +27,7 @@ def main() -> int:
         print("usage: acceptance_test.py BUILD_DIR", file=sys.stderr)
         return 2
     build_dir = Path(sys.argv[1]).resolve()
+    test_jobs = acceptance.cache_value(build_dir, "TC_TEST_JOBS") or "1"
 
     items = [acceptance.Item(id=f"item-{index}", kind="ctest",
                              weight=weight)
@@ -175,9 +176,64 @@ def main() -> int:
         check(rejected.returncode == 1,
               "report --check must reject a timed-out item")
 
+        command_report = root / "command-report"
+        command_item = acceptance.Item(
+            id="command:selftest", kind="command", weight=1,
+            command=[sys.executable, "-c", "pass"])
+        command_record = acceptance.execute_command_item(
+            command_item, acceptance.acceptance_environment(build_dir),
+            command_report, "command-selftest")
+        check(command_record["id"] == command_item.id and
+              command_record["kind"] == "command" and
+              command_record["status"] == acceptance.PASSED,
+              "command execution must retain item metadata")
+
+        closeout_report = root / "closeout-gates"
+        gate_items = acceptance.select_gate_items(build_dir, None)
+        gate_shards = acceptance.weighted_shards(gate_items, 2)
+        gate_identity, gate_hash = acceptance.build_identity(
+            build_dir, "gates", 2, int(test_jobs),
+            {"adversarial_only": True}, None)
+        for shard in gate_shards:
+            records = []
+            for item in shard.items:
+                gate_log = closeout_report / f"{item.id.replace(':', '_')}.log"
+                gate_log.parent.mkdir(parents=True, exist_ok=True)
+                gate_log.write_bytes(b"passed\n")
+                gate_record = acceptance.item_record(item, acceptance.PASSED)
+                gate_record["evidence"] = acceptance.evidence_record(
+                    gate_log, closeout_report)
+                records.append(gate_record)
+            acceptance.write_state(
+                acceptance.state_path(closeout_report, gate_hash, "gates",
+                                      shard.index, 2),
+                gate_identity, gate_hash, "gates", shard.index, 2,
+                acceptance.PASSED, records)
+        reused_gates = subprocess.run(
+            [sys.executable, str(ROOT / "tests" / "closeout.py"),
+             "--build-dir", str(build_dir), "--phase", "gates",
+             "--gate-shards", "2", "--acceptance-report-dir",
+             str(closeout_report)],
+            cwd=ROOT, check=False, capture_output=True, text=True)
+        check(reused_gates.returncode == 0,
+              "closeout must verify and reuse matching acceptance gates evidence")
+        static_list = subprocess.run(
+            [sys.executable, str(ROOT / "tests" / "closeout.py"),
+             "--build-dir", str(build_dir), "--phase", "static", "--list"],
+            cwd=ROOT, check=False, capture_output=True, text=True)
+        check(static_list.returncode == 0 and
+              len(static_list.stdout.splitlines()) == 51,
+              "closeout --phase static lists the 51 static checks")
+        gate_list = subprocess.run(
+            [sys.executable, str(ROOT / "tests" / "closeout.py"),
+             "--build-dir", str(build_dir), "--phase", "gates", "--list"],
+            cwd=ROOT, check=False, capture_output=True, text=True)
+        check(gate_list.returncode == 0 and
+              len(gate_list.stdout.splitlines()) == 2,
+              "closeout --phase gates lists the two automation gates")
+
     script = ROOT / "tests" / "acceptance.py"
     report_dir = ROOT / ".tmp" / "acceptance-selftest"
-    test_jobs = acceptance.cache_value(build_dir, "TC_TEST_JOBS") or "1"
     common = [sys.executable, str(script), "--build-dir", str(build_dir),
               "--include", r"^(ir\.unit|aot\.unit)$", "--shard-count", "2",
               "--test-jobs", test_jobs, "--report-dir", str(report_dir)]

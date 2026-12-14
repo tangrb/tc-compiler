@@ -327,6 +327,20 @@ def main() -> int:
     check(closeout.returncode == 0 and
           len(closeout.stdout.decode("utf-8", "replace").splitlines()) == 51,
           "tests/closeout.py lists all 51 closing checks")
+    static_only_list = subprocess.run(
+        [sys.executable, str(ROOT / "tests/closeout.py"),
+         "--build-dir", str(build_dir), "--phase", "static", "--list"],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(static_only_list.returncode == 0 and
+          len(static_only_list.stdout.decode("utf-8", "replace").splitlines()) == 51,
+          "tests/closeout.py --phase static lists the 51 closing checks")
+    gates_only_list = subprocess.run(
+        [sys.executable, str(ROOT / "tests/closeout.py"),
+         "--build-dir", str(build_dir), "--phase", "gates", "--list"],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(gates_only_list.returncode == 0 and
+          len(gates_only_list.stdout.decode("utf-8", "replace").splitlines()) == 2,
+          "tests/closeout.py --phase gates lists the two automation gates")
     no_build_docs = subprocess.run(
         [sys.executable, str(ROOT / "tests/tools/docs_cleanup_check.py"),
          str(build_dir / "no-such-build-directory")],
@@ -385,7 +399,9 @@ def main() -> int:
     check(len(gates) == 3 and gates[-1][0] == "branch diff --check" and
           gates[-1][1] == ["git", "diff", "--check", f"{base_commit}..HEAD"],
           "closeout --base adds the committed branch-diff gate")
-    for required in ('"--gates-only"', '"--base"', 'r"^adversarial\\."',
+    for required in ('"--gates-only"', '"--base"', '"--phase"',
+                     '"--reuse-gates"', '"--no-reuse-gates"', '"--gate-shards"',
+                     'run_acceptance_gates', 'r"^adversarial\\."',
                      '["git", "diff", "--check", "HEAD"]'):
         check(required in closeout_text,
               f"closeout automation gate is wired: {required}")

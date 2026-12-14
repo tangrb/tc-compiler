@@ -315,6 +315,13 @@ python3 tests/acceptance.py --build-dir .tmp/build --phase gates \
 python3 tests/acceptance.py --build-dir .tmp/build --phase closeout \
   --shard-count 4 --all-shards
 
+# closeout 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项静态检查
+python3 tests/closeout.py --build-dir .tmp/build --gate-shards 2
+# 已完成 gates 时仅执行静态检查
+python3 tests/closeout.py --build-dir .tmp/build --phase static
+# 强制重新执行原始 adversarial/diff gates
+python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
+
 # 中断后续跑未完成分片
 python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
   --exclude '^adversarial\.' --shard-count 4 --shard-index 2 --resume

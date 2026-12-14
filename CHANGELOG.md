@@ -22,6 +22,7 @@
 - 新增统一验收 runner，支持确定性加权分片、身份绑定续跑、JUnit/JSON 证据、超时分类与失败关闭聚合。
 - CI/ASan/Release 改为核心 CTest 与 adversarial gates 分阶段执行，消除重复运行并增加显式超时与报告上传。
 - 新增验收遥测报告，输出耗时分位数和基础设施超时校准建议；语义 deadline 与性能阈值保持不变。
+- `tests/closeout.py` 支持 `--phase all|gates|static`，默认验证并复用身份匹配的 acceptance gates 证据，避免重复 adversarial；`--no-reuse-gates` 可强制重跑原始门禁。
 
 ## [0.0.49]
 

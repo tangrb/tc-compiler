@@ -102,18 +102,54 @@ def automation_gates(build_dir: Path, base_commit: str | None = None) -> list[tu
     return gates
 
 
+def run_acceptance_gates(build_dir: Path, base_commit: str | None,
+                         report_dir: Path, shard_count: int) -> int:
+    import acceptance
+    arguments = [
+        "--build-dir", str(build_dir),
+        "--phase", "gates",
+        "--shard-count", str(shard_count),
+        "--all-shards",
+        "--resume",
+        "--report-dir", str(report_dir),
+    ]
+    if base_commit is not None:
+        arguments.extend(["--base", base_commit])
+    return acceptance.main(arguments)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", default=".tmp/build")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--phase", choices=("all", "gates", "static"),
+                        default="all",
+                        help="run all checks, only gates, or only static checks")
     parser.add_argument("--gates-only", action="store_true",
-                        help="run only the adversarial and diff gates")
+                        help="alias for --phase gates")
     parser.add_argument("--base",
                         help="also check the committed branch diff from this revision")
+    reuse = parser.add_mutually_exclusive_group()
+    reuse.add_argument("--reuse-gates", dest="reuse_gates", action="store_true",
+                       default=True,
+                       help="verify and reuse matching acceptance gates evidence")
+    reuse.add_argument("--no-reuse-gates", dest="reuse_gates",
+                       action="store_false",
+                       help="always run the raw adversarial and diff gates")
+    parser.add_argument("--gate-shards", type=int, default=2,
+                        help="acceptance gates shard count (default: 2)")
+    parser.add_argument("--acceptance-report-dir", default=".tmp/acceptance",
+                        help="acceptance evidence directory for gates reuse")
     args = parser.parse_args(argv)
     if args.list and args.gates_only:
         parser.error("--list cannot be combined with --gates-only")
+    if args.phase != "all" and args.gates_only:
+        parser.error("--gates-only cannot be combined with --phase")
+    if args.gate_shards < 1:
+        parser.error("--gate-shards must be positive")
+    phase = "gates" if args.gates_only else args.phase
     build_dir = (ROOT / args.build_dir).resolve()
+    report_dir = (ROOT / args.acceptance_report_dir).resolve()
     base_commit = None
     if args.base:
         try:
@@ -129,23 +165,36 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         base_commit = verified.stdout.strip()
     selected = commands(build_dir)
+    gates = automation_gates(build_dir, base_commit)
     if args.list:
-        for command in selected:
-            print(" ".join(command))
+        if phase == "gates":
+            for _, command in gates:
+                print(" ".join(command))
+        else:
+            for command in selected:
+                print(" ".join(command))
         return 0
     environment = toolchain.toolchain_env(build_dir)
     environment["TMPDIR"] = str(TMP)
     environment["LC_ALL"] = "C"
     environment["LANG"] = "C"
     environment["TZ"] = "UTC"
-    gates = automation_gates(build_dir, base_commit)
-    for label, command in gates:
-        status = run_gate(command, label, environment)
-        if status != 0:
-            return status
-    if args.gates_only:
-        print(f"closeout: {len(gates)} automation gates passed")
-        return 0
+    if phase in ("all", "gates"):
+        if args.reuse_gates:
+            status = run_acceptance_gates(build_dir, base_commit, report_dir,
+                                          args.gate_shards)
+            if status != 0:
+                return status
+            print(f"closeout: acceptance gates verified "
+                  f"({args.gate_shards} shard(s))")
+        else:
+            for label, command in gates:
+                status = run_gate(command, label, environment)
+                if status != 0:
+                    return status
+        if phase == "gates":
+            print(f"closeout: {len(gates)} automation gates passed")
+            return 0
     for index, command in enumerate(selected, 1):
         print(f"[{index}/{len(selected)}] {' '.join(command)}", flush=True)
         try:

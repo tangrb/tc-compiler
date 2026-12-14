@@ -50,10 +50,12 @@ ctest --test-dir .tmp/build --output-on-failure
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
 
-# Complete closeout gates (2 automation gates + 51 static checks)
+# Complete closeout gates (verify/reuse acceptance gates evidence + 51 static checks)
 python3 tests/closeout.py --build-dir .tmp/build
-# Run only the automation gates
-python3 tests/closeout.py --build-dir .tmp/build --gates-only
+# Run only the 51 static checks after gates have completed
+python3 tests/closeout.py --build-dir .tmp/build --phase static
+# Run only the automation gates; --no-reuse-gates forces the raw gates
+python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 ```
 
 Build requirements: Clang with strict C11 and GNU language extensions disabled, CMake 3.16+, Python 3

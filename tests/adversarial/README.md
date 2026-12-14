@@ -34,9 +34,11 @@ Every implementation follows this sequence without a separate reminder:
    implementation code as the primary target; Python files are supporting test,
    evidence and toolchain code unless explicitly changed. Fix findings and rerun
    affected gates.
-4. Run `python3 tests/closeout.py --build-dir .tmp/build`; it automatically runs
-   `git diff --check HEAD`, the full adversarial suite and the 51 static checks.
-   Use `--gates-only` for only the two automation gates.
+4. Run `python3 tests/closeout.py --build-dir .tmp/build`; it verifies and reuses
+   identity-matching acceptance gates evidence when present, otherwise runs
+   `git diff --check HEAD` and the full adversarial suite, then executes the 51
+   static checks. Use `--phase static` after gates or `--no-reuse-gates` to force
+   the raw gates.
 
 CI, ASan, Release and the pull-request template expose the same adversarial and
 review gates.

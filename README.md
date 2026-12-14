@@ -46,10 +46,12 @@ ctest --test-dir .tmp/build --output-on-failure
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
 
-# 完整收尾门禁（2 项自动门禁 + 51 项静态检查）
+# 完整收尾门禁（验证/复用 acceptance gates 证据 + 51 项静态检查）
 python3 tests/closeout.py --build-dir .tmp/build
-# 仅运行自动对抗/差异门禁
-python3 tests/closeout.py --build-dir .tmp/build --gates-only
+# 仅运行 51 项静态检查（已完成 gates 时使用）
+python3 tests/closeout.py --build-dir .tmp/build --phase static
+# 仅运行自动对抗/差异门禁；--no-reuse-gates 强制重新执行原始 gates
+python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 ```
 
 构建要求：Clang（严格 C11，禁用 GNU 语言扩展）、CMake 3.16+、Python 3、POSIX 2008 环境。
