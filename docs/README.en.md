@@ -64,9 +64,10 @@ Chinese: [README.md](README.md)。
 
 | Document | Purpose |
 | --- | --- |
-| [Gate status](gates/README.en.md) | Current gate conclusions, pending gates and evidence entry points |
+| [Gate status](gates/README.en.md) | Current gate conclusions and evidence entry points |
 | [G12 gate record](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion, internal validation entry points and current limits |
 | [G13 gate record](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
+| [G14 gate record](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 conclusion, evidence entry points and current limits |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |
 
 Milestone records for 0.0.48 and 0.0.49 remain under [`gates/`](gates/README.en.md), grouped by
@@ -80,11 +81,10 @@ Current capabilities, verification scope and limits are maintained in
 [gate status](gates/README.en.md). This page is navigation only and does not duplicate
 capability lists or test counts.
 
-- Current toolchain and language version are 0.0.50 with contract 2; G0–G13 and G14 FD/M0a/M0b PASS and
-  v0.0.49 is released.
+- Current toolchain and language version are 0.0.50 with contract 2; G0–G14 PASS and v0.0.49 is released.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),
   [inline assembly/runtime intrinsics design](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-  and [development test plan](plans/TC开发计划-0.0.50.md) are frozen; FD/M0a/M0b pass and M1 implementation may start.
+  and [development test plan](plans/TC开发计划-0.0.50.md) are frozen; FD–M4 and G14 PASS. The formal release workflow has not yet been executed.
 - No C host public library, embedding API or ABI is provided; the private entry points are
   `tc`/`tc-vm`/`tc-aot`.
 - Both 32/64 are targets; `usize`/`isize` are platform-word types.

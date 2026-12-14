@@ -16,6 +16,8 @@
 - M2 IR/行表完成：实现 `TC_ASM` lowering、aux/operand/object ID、字段子对象、托管标签、`imm` 64 位规范化、IR 冻结/校验、确定性打印与多 raw-line linemap；`ir.asm_intrinsics` 覆盖 51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 4/4 通过。
 - M3 后端完成：三后端实现 operand 分配、clobber 保存/恢复、基址恢复、raw-line 调试、来源映射对象审计、外部符号私有测试注入与失败关闭；`backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 成为真实套件，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 11/11 通过。
 
+- M4 intrinsics/集成完成：核心 read/write/writeln/trap/platform-exit 降为 `TC_INTRINSIC`，write 使用 `uint64` 零扩展位模式；VM/AOT 四 profile 一致，12 个冻结 intrinsic-IR 子用例真实执行，heap 保留 ID 拒绝，顶层 `br_if` EOF 显式生成 platform exit；完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 8/8、closeout 51/51，G14 PASS。
+
 ### 测试基础设施
 
 - CTest 生成默认资源规格并通过 `TC_TEST_JOBS` 限制嵌套并发；内部并行测试按实际槽位运行。

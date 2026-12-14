@@ -16,6 +16,8 @@
 - M2 IR/linemap is complete: `TC_ASM` lowering, aux/operand/object IDs, field subobjects, managed labels, canonical 64-bit immediates, IR freeze/validation, deterministic printing and multi raw-line linemap. `ir.asm_intrinsics` covers 51 valid fixtures, field outputs, negative immediates, a 256-label scale case and determinism; full CTest 155/155, adversarial 18/18 and focused ASan/UBSan 4/4 pass.
 - M3 backends are complete: all three backends implement operand allocation, clobber save/restore, base restoration, raw-line debug information, source-mapped object audit, private external-symbol test injection and fail-closed toolchain handling. `backend.inline_asm_shape`, `backend.asm_execution`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` are real suites; full CTest 155/155, adversarial 18/18 and focused ASan/UBSan 11/11 pass.
 
+- M4 intrinsics/integration is complete: core read/write/writeln/trap/platform-exit lower to `TC_INTRINSIC`, write uses zero-extended `uint64` bit patterns, VM/AOT agree across four profiles, all 12 frozen intrinsic-IR subcases execute, reserved heap IDs are rejected, and top-level `br_if` EOF paths emit an explicit platform exit. Full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass; G14 PASS.
+
 ### Test infrastructure
 
 - CTest generates a default resource specification and uses `TC_TEST_JOBS` to bound nested parallelism; internally parallel tests request the corresponding CPU slots.

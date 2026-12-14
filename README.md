@@ -10,9 +10,9 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 语言版本 | `0.0.50` |
 | 契约版本 | `2` |
 | 工具链版本 | `0.0.50` |
-| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径；0.0.50 M0b 骨架与 M1 前端 |
-| 门禁 | G0–G13 全部通过；G14 FD/M0a/M0b/M1 PASS |
-| 当前阶段 | 0.0.50 M3 后端已完成，待 M4 intrinsics/集成与 G14 |
+| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径；0.0.50 AOT-only raw asm 与私有运行时 intrinsics |
+| 门禁 | G0–G14 全部通过 |
+| 当前阶段 | 0.0.50 M4 与 G14 已完成，正式发布流程尚未执行 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -23,13 +23,13 @@ S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用
 0.0.50 的[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
 [开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，规定 AOT-only raw asm、52 个源码 opcode、
-53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD、M0a、M0b、M1、M2 与 M3 已通过，G14 待 M4 intrinsics/集成。当前工程约定还包括性能
+53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD–M4 与 G14-A–G14-H 已通过。当前工程约定还包括性能
 基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
 产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。
 
 0.0.50 标准是唯一规范权威；intrinsics registry 只使用 TC 核心类型，helper 调用方式不属于 ABI
 契约。raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按 raw asm/编译器
-来源区分。规划入口为 `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、
+来源区分。当前入口为 `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、
 `backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、
 `determinism.s12` 与 `adversarial.inline_asm`。
 
@@ -64,7 +64,7 @@ python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# 对抗测试（11 个 fast + 4 个 slow：源码、harness、后端效率与布局变异）
+# 对抗测试（14 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # 0.0.49 后端执行效率聚焦门禁
@@ -206,7 +206,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - VM GDBstub：断点、单步、继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin。
 - `tc.project` v1、canonical 根、有序 include 根、工程根相对显示路径与 fd 锚定模块身份。
 - `tc --init-project` 与 `tc --test` 的原子写入、回滚、私有快照、超时与有界流捕获。
-- CMake presets、统一 `tests/run.py`（含 `--exec`）、`tests/closeout.py`、构建树工具链清单、
+- CMake presets、统一 `tests/run.py`（含 `--exec`）、`tests/acceptance.py` 分阶段分片/续跑、
+  `tests/closeout.py` gates 证据复用、`tests/tools/acceptance_report.py` 遥测、构建树工具链清单、
   `tc-reduce`、确定性分片与性能/规模基线。
 - 测试基建支持有界 `--jobs` 并行、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
@@ -234,7 +235,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
-- **G14 FD/M0a/M0b/M1/M2/M3 PASS**；0.0.50 M3 完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 11/11 与 closeout 51/51 通过；intrinsics 产品行为待 M4。
+- **G14 PASS**；0.0.50 M4 已交付 raw asm 与私有 intrinsics，完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 8/8 与 closeout 51/51 通过；正式发布流程尚未执行。
 - 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
   审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
@@ -244,7 +245,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
   [M3 记录](docs/gates/TC-M3运行时缓冲记录-0.0.48.md)、
   [M4 记录](docs/gates/TC-M4集成对抗记录-0.0.48.md)、
   [G12 记录](docs/gates/TC-G12门禁报告-0.0.48.md)、
-  [G13 记录](docs/gates/TC-G13门禁报告-0.0.49.md) 与 [tests/README.md](tests/README.md)。
+  [G13 记录](docs/gates/TC-G13门禁报告-0.0.49.md)、
+  [G14 记录](docs/gates/TC-G14门禁报告-0.0.50.md) 与 [tests/README.md](tests/README.md)。
 
 ## 开发路线
 
@@ -301,7 +303,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | [TC 开发计划 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4、四 profile 能力、测试体系与 G14 门禁 |
 | [G12 门禁报告](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论与当前限制 |
 | [G13 门禁报告](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 门禁结论与当前限制 |
-| [门禁状态](docs/gates/README.md) | G0–G13 当前结论、G14 FD/M0a/M0b/M1 状态与证据入口 |
+| [门禁状态](docs/gates/README.md) | G0–G14 当前结论与证据入口 |
 | [对抗性测试与审查方案](docs/process/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、发布门禁与审查清单 |
 | [测试指南](tests/README.md) | CTest 入口、标签、证据、确定性与性能基线 |
 | [文档地图](docs/README.md) | 文档入口与阅读顺序 |

@@ -1014,10 +1014,12 @@ Current implementation status:
 | 0.0.49 M0a manifest/report/FP/performance evidence tooling | implemented as host-side test tooling; no product lowering pass |
 | 0.0.49 M0b target_caps/opt_facts/frame_analysis/opt_report | implemented as host-only tc_core modules; consumed by lowering and `--opt-report` |
 | 0.0.49 backend efficiency design and development test plan | frozen; M0a–M4 complete; Bf passed; G13 PASS; released |
-| 0.0.50 M0b interfaces/tables/B0 | `TcParseAsm`, `TcInstrAux`, `TcAsmOperand`, `TcIntrinsicId`, linemap raw-line fields, 87-code/53-opcode tables and 10-entry registry implemented; four-profile B0 reproducible and bound to commit/diff/untracked/protocol/tool identity; product suites registered as skeletons |
+| 0.0.50 M0b interfaces/tables/B0 | `TcParseAsm`, `TcInstrAux`, `TcAsmOperand`, `TcIntrinsicId`, linemap raw-line fields, 87-code/53-opcode tables and 10-entry registry implemented; four-profile B0 reproducible and bound to commit/diff/untracked/protocol/tool identity; product suites implemented across M1–M4 |
 | 0.0.50 M1 frontend | raw-asm scanning, contextual keywords, target/VM/safety/CT checks, operand/clobber/label/symbol/effect SEM, seven asm diagnostics, raw-line spans and DI checks implemented; `frontend.inline_asm` is a real passing suite |
 | 0.0.50 M2 IR/linemap | `TC_ASM` lowering, typed aux/operand/object IDs, field subobjects, managed labels, canonical immediates, IR freeze/validation, deterministic printing and multi raw-line linemap implemented; `ir.asm_intrinsics` is a real passing suite |
 | 0.0.50 M3 backends | three-backend operand allocation, clobber save/restore, base restoration, raw-line debug emission, source-mapped object audit, private external-symbol test injection and fail-closed toolchain handling implemented; backend/S12 suites are real passing suites |
+| 0.0.50 M4 intrinsics/integration | core read/write/writeln/trap/platform-exit lowering, uint64 zero-extended write bit patterns, VM/AOT dispatch, descriptor-driven execution, reserved heap rejection and explicit top-level conditional exit implemented; `runtime.intrinsics` is a real passing suite; G14 PASS |
+| resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the
 L0 tests and the coverage matrix in the same change.

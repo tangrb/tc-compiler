@@ -43,7 +43,7 @@ PASS 证据。
 `backend.perf`，覆盖字段/复制、帧/调用、四 profile 浮点 fuzz、`--opt-report`、FP 状态和
 动态指令/ELF 测量；0.0.49 已正式发布且 G13 PASS。
 
-0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，FD/M0a/M0b PASS。
+0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，FD–M4 与 G14 PASS。
 `fixtures/inline_asm/` 使用 schema 2，从 50 个 case、128 个真实源码/descriptor 与 sidecar 生成 manifest，覆盖 100 项结构要求并登记诊断位置样本，
 逐 fixture 校验契约、selector/profile、VM/intrinsic 执行模式、正向 allowlist、导入闭包、stdout/终止性与诊断位置。
 当前准入入口为 `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`toolchain.inline_asm_b0`、
@@ -52,7 +52,7 @@ M1 已将 `frontend.inline_asm` 替换为真实 SEM 矩阵（106 个冻结子用
 M2 已将 `ir.asm_intrinsics` 替换为真实 IR/linemap 矩阵（51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性）。
 M3 已将 `backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、
 `determinism.s12` 与 `adversarial.inline_asm` 替换为真实后端矩阵（三 profile 执行、clobber/ABI、大偏移写回、对象审计、DWARF 与确定性）。
-仅 `runtime.intrinsics` 仍为 WILL_FAIL 产品骨架，由 M4 实现后移除 WILL_FAIL。
+M4 已将 `runtime.intrinsics` 替换为真实 VM/AOT 矩阵：12 个冻结 intrinsic-IR 子用例、四 profile、checked/O2、损坏/缺失/错配/非零扩展负向测试；write 使用 `uint64` 零扩展位模式，顶层 `br_if` EOF 显式生成 platform exit。
 
 审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，
@@ -91,14 +91,14 @@ QEMU 子进程超时；对应负向变异由 `adversarial.mutation` 执行。
 | Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、root-module `--syntax-only`/`--static-only` adapter；`harness.selftest_stress` 并行重复自测，`adversarial.harness_timeout` 覆盖 deadline/清理/进程身份失败关闭 |
 | Traceability | `traceability/` | — | 87 码表、结构性覆盖矩阵、生成器检查、矩阵 case id 存在性交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导的期望值及规范来源；`validate.py` 校验诊断与运行时 golden，`run.py` 执行 w32/w64 运行时 golden |
-| Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料；`fixtures/backend_efficiency/` 登记 0.0.49 的 26 case/35 子用例、侧车、结构断言与四 profile calibration；`fixtures/inline_asm/` 为 0.0.50 的 50 个固定 fixture，已由 FD/M0a/M0b 门禁与对抗骨架消费 |
+| Fixtures | `fixtures/` | — | 固定源码与侧车语料；`fixtures/runtime_size/` 为 0.0.48 体积与运行时依赖测试语料；`fixtures/backend_efficiency/` 登记 0.0.49 的 26 case/35 子用例、侧车、结构断言与四 profile calibration；`fixtures/inline_asm/` 为 0.0.50 的 50 个固定 fixture，已由 FD–M4 门禁与对抗测试消费 |
 | Tools | `tools/` | L6 | CLI/观测/诊断/调试/发布审计入口；`toolchain.presets` 与 `toolchain.reduce`；`toolchain.performance_baseline`；0.0.48 规模/布局/arena/S11 入口；0.0.49 `toolchain.backend_efficiency_*` 与 `backend.*` 报告、帧分析、执行、ABI、浮点和性能入口 |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；S11 四 profile asm/ELF/flat 重复、跨根逐字节一致与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、规范/设计/计划/门禁记录不依赖外部 Release/CI/Issue 作为语义或验证权威、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
 | Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流与审查证据 JSON/JUnit/worktree/输出身份完整性负向变异、harness deadline/清理/进程身份、工具失败关闭、后端效率证据与报告失败关闭、四 profile 深度 `D` trap 优先级、链接布局、S11 门禁、运行时缓冲失败关闭、目标内部错误/OOM 分离及 44 个布局变异、27 个关键源码/证据变异；见 [adversarial/README.md](adversarial/README.md) |
 
-对抗套件共 15 个 CTest：11 个 fast，`adversarial.backend_efficiency_m2`、
-`adversarial.backend_efficiency_m4`、`adversarial.mutation` 与
+对抗套件共 19 个 CTest：14 个 fast，`adversarial.backend_efficiency_m2`、
+`adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm` 与
 `adversarial.runtime_layout` 为 slow；当前必须杀死 27 个关键
 源码/证据变异和 44 个 M1–M4 链接布局变异。每次实现默认评估并
 补齐对抗覆盖、运行全套对抗测试并完成 `review-tc-code` 自审；审查以 `src/**/*.c` 与
@@ -181,7 +181,7 @@ S9 套件在 `conformance/platform/`、`conformance/abi/s9_arm32_interop.py`、
 与 `determinism/s9_determinism.py`：
 `aarch64-baremetal` 的 ELF/flat、PL011 UART0 输出与分帧输入、trap、静态字节、
 四设备策略与符号审计，
-`arm32-baremetal` 的 29 个固定语义/ABI 用例 + 305 个 S6/S8 语料同档案
+`arm32-baremetal` 的 31 个固定语义/ABI 用例 + 306 个 S6/S8 语料同档案
 VM↔AOT 差分、14 个 C 调用者 AAPCS32 互操作用例、19 个 TC caller → C callee
 反向 ABI 用例、1072 个静态源 × 2 个裸机档案的 VM/AOT 首诊逐字节一致、
 32/64 分档案隔离与重复构建/执行确定性。AAPCS64/AAPCS32 的参考版本、规则矩阵
@@ -195,7 +195,7 @@ S10 套件在 `conformance/platform/s10_riscv32_cases.py`、
 `conformance/longterm/s10_longterm.py`、
 `determinism/s10_determinism.py` 与 `tools/s10_release_audit.py`：
 `riscv32-baremetal` 的 ELF32/EM_RISCV/区符号/无动态依赖/无未定义符号审计、
-29 个固定语义/ABI 用例 + 305 个 S6/S8 语料同档案 VM↔AOT 差分、四设备策略、
+31 个固定语义/ABI 用例 + 306 个 S6/S8 语料同档案 VM↔AOT 差分、四设备策略、
 checked/必选 trap 分离、UART 分帧 stdin、flat 产物、1072 个静态源的 VM/AOT
 首诊一致、32 个 C 调用者 RISC-V ILP32 互操作、14 个 TC caller → C callee 反向
 ABI 用例、重复构建/执行与 O0/O2 确定性，以及标准条款/边界/差分/fuzz/平台长期
@@ -332,16 +332,16 @@ python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance \
 ```
 
 CTest 注册总数 157（fast 77），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 156 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 与 G14 FD/M0a/M0b/M1/M2/M3 全部通过。
+`conformance.s10_long_branch` 后执行 156 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G14 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
-27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M3 完整 CTest 155/155、
-对抗 18/18、ASan/UBSan 聚焦 11/11 与 closeout 51/51 通过。
+27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M4 完整 CTest 157/157、
+对抗 19/19、ASan/UBSan 聚焦 8/8 与 closeout 51/51 通过。
 0.0.46 harness 880/880
-（608 编译、131 工具、133 运行、8 属性）；单元检查 frontend 688、sem 102、ct 370、
-ir 7308、vm 514、aot 82、oom 443。S9 平台套件另有 29 个固定 ARM32 用例、
-305 个 S6/S8 语料、14 个 AAPCS32 互操作用例、33 个 AAPCS64 互操作用例、
-19 个反向 ABI 用例与 1072×2 个静态源一致性检查；S10 另有 29 个固定 RISC-V
-用例、305 个同档案语料、32 个 C 调用者用例、14 个反向 ABI 用例、1072 个 RISC-V
+（608 编译、131 工具、133 运行、8 属性）；单元检查 frontend 688、sem 107、ct 384、
+ir 15440、vm 664、aot 175、oom 507。S9 平台套件另有 31 个固定 ARM32 用例、
+306 个 S6/S8 语料、14 个 AAPCS32 互操作用例、33 个 AAPCS64 互操作用例、
+19 个反向 ABI 用例与 1072×2 个静态源一致性检查；S10 另有 31 个固定 RISC-V
+用例、306 个同档案语料、32 个 C 调用者用例、14 个反向 ABI 用例、1072 个 RISC-V
 静态源一致性与 154×2 个长期回归静态源。
 S10 补充套件包括：
 

@@ -21,26 +21,27 @@ semantic authorities.
 | G11 | 0.0.47 toolchain and project model | **PASS** | [G11](TC-G11门禁报告-0.0.47.md) |
 | G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12](TC-G12门禁报告-0.0.48.md) |
 | G13 | 0.0.49 backend execution efficiency | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
-| G14 | 0.0.50 inline assembly and private intrinsics | **FD/M0a/M0b/M1/M2/M3 PASS, M4 PENDING** | [Admission record](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
+| G14 | 0.0.50 inline assembly and private intrinsics | **PASS** | [Gate report](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 
 ## Current conclusion
 
-- G0–G13 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are frozen;
-  the executable FD gate, M0a, M0b, M1, M2 and M3 pass, so M4 implementation may start.
+- G0–G14 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are frozen;
+  the executable FD gate through M4 and G14-A–G14-H pass. The formal release workflow has not yet been executed.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
-  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 128 real source/descriptor files with sidecars and covers 100 structural requirements. M1/M2/M3 implement `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` as real suites; only `runtime.intrinsics` stays a WILL_FAIL skeleton.
+  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 128 real source/descriptor files with sidecars and covers 100 structural requirements. M1–M4 implement `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` as real suites.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
   symbols and raw same-name GLOBAL UND entities.
 - The current suite registers 157 CTests (77 fast); closeout runs 2 automation gates and 51 static checks.
   The CI preset runs 156 tests after excluding the resource-heavy `conformance.s10_long_branch`;
-  `vm.gdb.protocol` has 451 checks. The 0.0.50 M0b full CTest 155/155, adversarial 18/18 and closeout 51/51 pass.
+  `vm.gdb.protocol` has 451 checks. The 0.0.50 M4 full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.
-- Test infrastructure supports bounded `--jobs`, Linux procfs/cached macOS libproc process snapshots,
-  targeted incremental mutation builds and observational `TC_TEST_METRICS=1` counters. Harness case and
-  cleanup deadlines are independent.
+- Test infrastructure supports `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding
+  and identity-bound resume, closeout gate-evidence reuse, acceptance timing reports, Linux procfs/cached
+  macOS libproc process snapshots, targeted incremental mutation builds and observational
+  `TC_TEST_METRICS=1` counters. Harness case and cleanup deadlines are independent.
 - Performance reports validate frozen calibration, current toolchain and baseline binding. Review evidence
   uses the shared schema with JSON/JUnit/worktree/output-identity integrity checks. Product tools resolve
   from `TC_BUILD_DIR`; permission-negative tests drop root privileges to `nobody`.
@@ -61,9 +62,9 @@ semantic authorities.
 | 0.0.50 M1 | `frontend.inline_asm` |
 | 0.0.50 M2 | `ir.asm_intrinsics` |
 | 0.0.50 M3 | `backend.inline_asm_shape`, `backend.asm_execution`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
-| 0.0.50 M4 skeleton | `runtime.intrinsics` |
+| 0.0.50 M4 | `runtime.intrinsics`, VM/AOT intrinsic-IR differential, symbol/dependency audits |
 
-The 0.0.50 product entry points are registered as WILL_FAIL skeletons in M0b; implemented stages remove WILL_FAIL, and unimplemented stages must not be treated as product PASS evidence.
+All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the
 [0.0.48 record](TC-G12门禁报告-0.0.48.md), [0.0.49 record](TC-G13门禁报告-0.0.49.md) and
 [0.0.50 admission record](TC-G14门禁报告-0.0.50.md).

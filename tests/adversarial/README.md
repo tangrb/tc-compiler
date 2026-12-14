@@ -74,7 +74,7 @@ The current suite covers:
 - 14 diagnostic priority/position cases;
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
-- 143 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
+- 161 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 M0 tool fail-closed checks;
 - 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
 - 21 M0b inline-asm gate negatives, 20 B0 identity/report/baseline/M0a negatives, 7 remaining expected old-failure modes, 8 WILL_FAIL registration checks and 1 sidecar-identity negative;
@@ -89,7 +89,7 @@ The current suite covers:
 - 118 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 11 harness deadline/cleanup/process-identity fail-closed checks, plus 2 macOS
   libproc cache checks;
-- 10 acceptance state/evidence fail-closed checks;
+- 11 acceptance state/evidence fail-closed checks;
 - 27 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 

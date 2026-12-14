@@ -93,14 +93,18 @@ selection, deterministic sharding and progress output, with
 `determinism.s1_runner` covering that interface. CMake also writes a build-tree
 `tc-toolchain.json`; `tests/toolchain.py` shares the selected tools between CTest
 and direct scripts, `tests/run.py --exec` runs ad-hoc commands in that environment,
-and `tests/closeout.py` runs the diff/adversarial gates plus the 51 static closing checks;
-`--base <revision>` also checks the committed branch diff for whitespace errors. `tests/tools/performance_baseline.py`
+and `tests/acceptance.py` provides deterministic phased sharding, identity-bound resume and
+JSON/JUnit evidence. `tests/closeout.py` verifies and reuses matching acceptance gates evidence
+by default, supports `--phase static`, and retains the raw gates behind `--no-reuse-gates`;
+`--base <revision>` also checks the committed branch diff for whitespace errors.
+`tests/tools/acceptance_report.py` reports timing percentiles and infrastructure-timeout calibration
+suggestions without changing semantic deadlines. `tests/tools/performance_baseline.py`
 records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
 [docs/gates/README.md](../docs/gates/README.md).  The current suite has 157
-registered CTests (77 fast); closeout runs 2 automation gates and 51 static checks; G0–G13 PASS and 0.0.50 FD/M0a/M0b PASS. Compiler and
+registered CTests (77 fast); closeout runs 2 automation gates and 51 static checks; G0–G14 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.

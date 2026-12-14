@@ -84,7 +84,7 @@ closed instead of skipping. Common commands:
 ```sh
 # Fast regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# Adversarial tests (eleven fast + four slow: source, harness, backend efficiency and layout mutations)
+# Adversarial tests (fourteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Harness concurrent stress regression
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure
@@ -106,13 +106,14 @@ adversarial suite and completes a `review-tc-code` self-review. Review primarily
 the C/H implementation under `src/**/*.c` and `src/**/*.h`; Python files are supporting
 test, evidence and toolchain code unless explicitly changed. At stage completion,
 `tests/closeout.py` automatically runs the diff/adversarial gates and 51 static checks
-without another reminder. CI/ASan/Release and the PR template expose the same gates.
+without another reminder, reusing identity-matching acceptance gates evidence by default.
+CI/ASan/Release and the PR template expose the same gates.
 
 Subdirectory READMEs follow “purpose and scope → quick start → layout and entry points →
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 157 registered tests (77 fast), 2 automation gates and 51 static closing checks; G0–G13 and G14 FD/M0a/M0b PASS and 0.0.49 is released.
+There are 157 registered tests (77 fast), 2 automation gates and 51 static closing checks; G0–G14 PASS and 0.0.49 is released.
 The CI preset runs 156 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 Release-workflow changes must preserve the automatic/manual tag commit/tag and
 signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on

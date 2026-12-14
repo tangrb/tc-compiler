@@ -16,8 +16,8 @@ RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 快速路径，ARM32 F64 保持软件实现，G13 PASS 并已正式发布。正式发布流程见
 `docs/process/TC发布流程.md`。
 0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，规定 AOT-only
-raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。FD、M0a 与 M0b 已通过，
-M1/M2/M3 已通过，可进入 M4；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
+raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。FD–M4 与
+G14-A–G14-H 已通过；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
 raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按来源区分。
 
 ## StepCode 项目资源
@@ -115,14 +115,14 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 自动化流程：每次实现默认评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项静态检查；`--phase static` 仅跑静态检查，`--no-reuse-gates` 强制重新执行原始差异/对抗门禁，CI/ASan/Release 与 PR 模板同步强制。
-- 版本：0.0.50 M0b 已落地工具链/语言 0.0.50、契约 2；M1–M4 产品行为尚未实现。工具链版本不参与语言契约检查。
+- 版本：0.0.50 工具链/语言与契约 2 已落地；M1–M4 产品行为已实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD/M0a/M0b/M1/M2/M3 PASS，待 M4。
+- 门禁：G0–G14 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD–M4 与 G14-A–G14-H PASS，正式发布流程尚未执行。
   已注册 CTest 总数 157（fast 77），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
   `conformance.s10_long_branch` 后运行 156 项。对抗套件 19/19 通过，见 `docs/gates/README.md`。
-- 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断的实际发射由 M1–M4 实现。
+- 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
 - 实现级退出码只由 `tc_impl_error_exit` 映射：OK→0、USAGE→2、IO/UNAVAILABLE/OOM→70、

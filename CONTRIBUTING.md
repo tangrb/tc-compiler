@@ -73,7 +73,7 @@ python3 tests/run.py --build-dir .tmp/build
 ```sh
 # 快速回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
-# 对抗测试（11 个 fast + 4 个 slow：源码、harness、后端效率与布局变异）
+# 对抗测试（14 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # harness 高负载压力回归
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure
@@ -93,13 +93,13 @@ python3 tests/closeout.py --build-dir .tmp/build
 每次实现默认评估并补齐 `tests/adversarial/` 覆盖，运行全套对抗测试并完成
 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为
 测试、证据与工具链支撑。阶段结束后自动执行 `tests/closeout.py` 的差异/对抗门禁与 51 项
-静态检查，无需额外提示。CI/ASan/Release 与 PR 模板暴露同一门禁。
+静态检查；该命令默认复用身份匹配的 acceptance gates 证据，避免重复 adversarial。CI/ASan/Release 与 PR 模板暴露同一门禁。
 
 子目录 README 按“用途与范围 → 快速开始 → 结构与入口 → 契约与规则 → 验证与证据 → 参考”
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 157 项（fast 77），收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 与 G14 FD/M0a/M0b 全部通过，0.0.49 已正式发布；
+当前注册 157 项（fast 77），收尾包含 2 项自动门禁与 51 项静态检查，G0–G14 全部通过，0.0.49 已正式发布；
 CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 156 项。发布工作流变更必须保持自动/手动 tag 的
 commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。

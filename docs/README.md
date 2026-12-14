@@ -52,7 +52,7 @@ English: [README.en.md](README.en.md)。
 
 0.0.50 规划入口为 `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、
 `backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、
-`determinism.s12` 与 `adversarial.inline_asm`；M0b 前不属于当前产品套件。
+`determinism.s12` 与 `adversarial.inline_asm`；上述入口均为当前产品套件。
 
 ### 流程与审查
 
@@ -65,9 +65,10 @@ English: [README.en.md](README.en.md)。
 
 | 文档 | 用途 |
 | --- | --- |
-| [门禁状态](gates/README.md) | 当前门禁结论、待开始门禁与证据入口 |
+| [门禁状态](gates/README.md) | 当前门禁结论与证据入口 |
 | [G12 门禁报告](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论、内部验证入口与当前限制 |
 | [G13 门禁报告](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
+| [G14 门禁报告](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 结论、证据入口与当前限制 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 
 0.0.48 与 0.0.49 的阶段记录统一保留在 [`gates/`](gates/README.md)，按版本与阶段查阅。
@@ -78,8 +79,8 @@ English: [README.en.md](README.en.md)。
 [tests/README.md](../tests/README.md)，门禁结论见 [门禁状态](gates/README.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
-- 当前工具链与语言版本为 0.0.50，契约版本为 2；G0–G13 与 G14 FD/M0a/M0b 全部通过，v0.0.49 已正式发布。
-- 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，FD/M0a/M0b PASS，可进入 M1 实施。
+- 当前工具链与语言版本为 0.0.50，契约版本为 2；G0–G14 全部通过，v0.0.49 已正式发布。
+- 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，FD–M4 与 G14 PASS；正式发布流程尚未执行。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 

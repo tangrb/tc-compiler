@@ -11,9 +11,9 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Language version | `0.0.50` |
 | Contract version | `2` |
 | Toolchain version | `0.0.50` |
-| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths; 0.0.50 M0b interfaces/tables/registry/B0 skeletons |
-| Gates | G0–G13 PASS; G14 FD/M0a/M0b/M1 PASS |
-| Current stage | 0.0.50 M3 backends complete; M4 intrinsics/integration and G14 pending |
+| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths; 0.0.50 AOT-only raw asm and private runtime intrinsics |
+| Gates | G0–G14 PASS |
+| Current stage | 0.0.50 M4 and G14 complete; formal release workflow not yet executed |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -27,7 +27,7 @@ The 0.0.50 [language standard](docs/standards/TC语言及编译器标准-0.0.50.
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
 and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen. They define AOT-only raw asm,
 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and the private intrinsics boundary;
-The executable FD gate, M0a, M0b, M1, M2 and M3 pass; G14 awaits M4 intrinsics/integration. Current engineering conventions also include toolchain/calibration
+The executable FD gate through M4 and G14-A–G14-H pass. Current engineering conventions also include toolchain/calibration
 binding for performance baselines, review-evidence JSON/JUnit/worktree/output-identity integrity
 validation, build-tree product-tool discovery, root-aware permission tests and deterministic LEX-fuzz
 sharding with unchanged total coverage.
@@ -69,7 +69,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (eleven fast + four slow: source, harness, backend efficiency and layout mutations)
+# Adversarial tests (fourteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Focused 0.0.49 backend-efficiency gates
@@ -225,8 +225,9 @@ publication.
   fd-anchored module identity.
 - Atomic initialization, rollback, private snapshots, timeouts and bounded stream capture for
   `tc --init-project` and `tc --test`.
-- CMake presets, unified `tests/run.py` (including `--exec`), `tests/closeout.py`, build-tree
-  toolchain manifests, `tc-reduce`, deterministic shards and performance/scale baselines.
+- CMake presets, unified `tests/run.py` (including `--exec`), `tests/acceptance.py` phased
+  sharding/resume, `tests/closeout.py` gate-evidence reuse, `tests/tools/acceptance_report.py`
+  telemetry, build-tree toolchain manifests, `tc-reduce`, deterministic shards and performance/scale baselines.
 - Test infrastructure supports bounded `--jobs` parallelism, Linux procfs/cached macOS libproc
   process snapshots, targeted incremental mutation builds, and observational `TC_TEST_METRICS=1`
   timing/subprocess counters. Harness case/cleanup deadlines are independent, process/watcher
@@ -256,7 +257,7 @@ publication.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
-- **G14 FD/M0a/M0b/M1/M2/M3 PASS:** 0.0.50 M3 full CTest 155/155, adversarial 18/18, focused ASan/UBSan 11/11 and closeout 51/51 pass; intrinsic product behavior remains M4 work.
+- **G14 PASS:** 0.0.50 M4 delivers raw asm and private intrinsics; full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass. The formal release workflow has not yet been executed.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
@@ -271,7 +272,8 @@ publication.
   [M3 record](docs/gates/TC-M3运行时缓冲记录-0.0.48.md), the
   [M4 record](docs/gates/TC-M4集成对抗记录-0.0.48.md), the
   [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md), the
-  [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md) and [tests/README.md](tests/README.md).
+  [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md), the
+  [G14 record](docs/gates/TC-G14门禁报告-0.0.50.md) and [tests/README.md](tests/README.md).
 
 ## Development roadmap
 
@@ -332,7 +334,8 @@ from `PATH`.
 | [TC Development Test Plan 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
-| [Gate status](docs/gates/README.md) | G0–G13 conclusions, G14 FD/M0a/M0b/M1 status and evidence entry points |
+| [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |
+| [Gate status](docs/gates/README.en.md) | G0–G14 conclusions and evidence entry points |
 | [Adversarial testing and review plan](docs/process/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |
