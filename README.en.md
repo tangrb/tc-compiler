@@ -249,8 +249,8 @@ publication.
 
 ### Verification status
 
-- 155 registered CTests, including 75 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 154 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 157 registered CTests, including 77 fast tests; closeout runs 2 automation gates and 51 static checks.
+- The CI preset runs 156 tests after excluding the resource-heavy `conformance.s10_long_branch`.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.

@@ -220,7 +220,7 @@ set_tests_properties(adversarial.backend_efficiency_m4 PROPERTIES
 add_test(NAME adversarial.mutation
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/mutation_test.py
-                 --jobs 4)
+                 --jobs ${TC_TEST_JOBS})
 set_tests_properties(adversarial.semantics_oracle adversarial.diagnostics
                      adversarial.pointer_state adversarial.filesystem
                      adversarial.release_workflow adversarial.runtime_size
@@ -350,6 +350,10 @@ add_test(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/presets_test.py
             ${PROJECT_BINARY_DIR})
 add_test(
+    NAME toolchain.acceptance
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/acceptance_test.py
+            ${PROJECT_BINARY_DIR})
+add_test(
     NAME toolchain.reduce
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/reduce_test.py
             ${PROJECT_BINARY_DIR}/src/driver/tc-reduce
@@ -384,10 +388,13 @@ add_test(NAME harness.selftest
 add_test(NAME harness.selftest_stress
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/harness/selftest_stress.py
-                 --repeat 4 --jobs 4)
+                 --repeat 4 --jobs ${TC_TEST_JOBS})
 add_test(NAME adversarial.harness_timeout
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/harness_timeout_adversary.py)
+add_test(NAME adversarial.acceptance
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/acceptance_adversary.py)
 add_test(NAME trace.harness_codes
          COMMAND ${Python3_EXECUTABLE} ${TC_TRACE_DIR}/check_harness_codes.py)
 set_tests_properties(harness.selftest_stress PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
@@ -695,7 +702,7 @@ if(TC_ENABLE_AOT_TESTS)
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-bf
                      --output ${CMAKE_BINARY_DIR}/backend-efficiency-bf.json
                      --cmake ${CMAKE_COMMAND}
-                     --jobs 4
+                     --jobs ${TC_TEST_JOBS}
                      --timeout 180)
     set_tests_properties(backend.perf PROPERTIES TIMEOUT 1800 RUN_SERIAL TRUE)
     add_test(NAME toolchain.size_baseline
@@ -709,7 +716,7 @@ if(TC_ENABLE_AOT_TESTS)
                      --repeat 2
                      --kind final
                      --compare-b1 ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size/b1.json
-                     --jobs 4
+                     --jobs ${TC_TEST_JOBS}
                      --llvm-nm ${TC_LLVM_NM})
     set_tests_properties(toolchain.size_baseline PROPERTIES
                          TIMEOUT 600 RUN_SERIAL TRUE)
@@ -723,7 +730,7 @@ if(TC_ENABLE_AOT_TESTS)
                      --ld ${TC_LLD}
                      --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-layout
-                     --jobs 4)
+                     --jobs ${TC_TEST_JOBS})
     set_tests_properties(toolchain.runtime_layout PROPERTIES TIMEOUT 180)
     add_test(NAME conformance.s11_artifact
              COMMAND ${Python3_EXECUTABLE}
@@ -732,7 +739,7 @@ if(TC_ENABLE_AOT_TESTS)
                      --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/runtime_size
                      --output ${CMAKE_BINARY_DIR}/s11-artifact.json
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/s11-artifact
-                     --jobs 4)
+                     --jobs ${TC_TEST_JOBS})
     set_tests_properties(conformance.s11_artifact PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
     add_test(NAME conformance.s11_runtime_alloc
              COMMAND ${Python3_EXECUTABLE}
@@ -743,7 +750,7 @@ if(TC_ENABLE_AOT_TESTS)
                      --qemu-riscv ${TC_QEMU_SYSTEM_RISCV32}
                      --output ${CMAKE_BINARY_DIR}/s11-runtime-alloc.json
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/s11-runtime-alloc
-                     --jobs 4)
+                     --jobs ${TC_TEST_JOBS})
     set_tests_properties(conformance.s11_runtime_alloc PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
     add_test(NAME determinism.s11
              COMMAND ${Python3_EXECUTABLE}
@@ -868,7 +875,7 @@ if(TC_ENABLE_AOT_TESTS)
     add_test(NAME conformance.s9_arm32
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/platform/s9_arm32_cases.py
-                     --check --jobs 4)
+                     --check --jobs ${TC_TEST_JOBS})
     add_test(NAME conformance.s9_arm32_interop
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/abi/s9_arm32_interop.py
@@ -893,7 +900,7 @@ if(TC_ENABLE_AOT_TESTS)
     add_test(NAME conformance.s10_riscv32
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/platform/s10_riscv32_cases.py
-                     --check --jobs 4)
+                     --check --jobs ${TC_TEST_JOBS})
     add_test(NAME conformance.s10_interop
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/abi/s10_riscv32_interop.py
@@ -917,7 +924,7 @@ if(TC_ENABLE_AOT_TESTS)
     add_test(NAME conformance.s10_abi_fuzz
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/abi/s10_abi_fuzz.py
-                     --check --seeds 32 --jobs 4)
+                     --check --seeds 32 --jobs ${TC_TEST_JOBS})
     add_test(NAME conformance.s10_limits
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/platform/s10_limits_cases.py
@@ -938,6 +945,8 @@ if(TC_ENABLE_AOT_TESTS)
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/conformance/platform/s10_long_branch.py
                      --check)
+    set_tests_properties(conformance.s10_long_branch PROPERTIES
+                         TIMEOUT 1800 RUN_SERIAL TRUE)
     add_test(NAME release.t6_repro
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/determinism/t6_reproducibility.py
@@ -995,7 +1004,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
+            ${CMAKE_BINARY_DIR}/determinism --jobs ${TC_TEST_JOBS})
 set_tests_properties(determinism.s1 PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} RUN_SERIAL TRUE TIMEOUT 1800)
 
@@ -1015,7 +1024,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
+            ${CMAKE_BINARY_DIR}/determinism --jobs ${TC_TEST_JOBS})
 set_tests_properties(determinism.s2s3 PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_test(
@@ -1025,7 +1034,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
+            ${CMAKE_BINARY_DIR}/determinism --jobs ${TC_TEST_JOBS})
 set_tests_properties(determinism.s5 PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_test(
@@ -1035,7 +1044,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
+            ${CMAKE_BINARY_DIR}/determinism --jobs ${TC_TEST_JOBS})
 set_tests_properties(determinism.s6 PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_test(
@@ -1045,7 +1054,7 @@ add_test(
             $<TARGET_FILE:tc-vm>
             ${CMAKE_BINARY_DIR}/tc_adapter.py
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
-            ${CMAKE_BINARY_DIR}/determinism --jobs 4)
+            ${CMAKE_BINARY_DIR}/determinism --jobs ${TC_TEST_JOBS})
 set_tests_properties(determinism.s4 PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 add_test(
@@ -1064,11 +1073,29 @@ add_test(
             ${CMAKE_CURRENT_SOURCE_DIR}/conformance
             --adapter ${CMAKE_BINARY_DIR}/tc_adapter.py
             --json-out ${CMAKE_BINARY_DIR}/harness-report.json
-            --jobs 4)
+            --jobs ${TC_TEST_JOBS})
 set_tests_properties(harness.conformance PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 # CTest and direct scripts consume the same configure-time toolchain manifest.
 # tc-aot itself still resolves tools from PATH so release bundles stay relocatable.
+set(TC_INTERNAL_PARALLEL_TESTS
+    adversarial.mutation
+    harness.selftest_stress
+    backend.perf
+    toolchain.size_baseline
+    toolchain.runtime_layout
+    conformance.s11_artifact
+    conformance.s11_runtime_alloc
+    conformance.s9_arm32
+    conformance.s10_riscv32
+    conformance.s10_abi_fuzz
+    determinism.s1
+    determinism.s2s3
+    determinism.s4
+    determinism.s5
+    determinism.s6
+    harness.conformance
+    toolchain.acceptance)
 get_property(tc_test_names DIRECTORY PROPERTY TESTS)
 foreach(tc_test_name IN LISTS tc_test_names)
     set(tc_labels "")
@@ -1106,7 +1133,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4|acceptance)$")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^backend\\.(opt_facts|frame_analysis|report)$")
         list(APPEND tc_labels unit)
@@ -1167,7 +1194,13 @@ foreach(tc_test_name IN LISTS tc_test_names)
     endif()
     list(REMOVE_DUPLICATES tc_labels)
     string(REPLACE ";" ";" tc_labels "${tc_labels}")
-    set_tests_properties(${tc_test_name} PROPERTIES LABELS "${tc_labels}")
+    set(tc_test_resources "cpus:1")
+    if(tc_test_name IN_LIST TC_INTERNAL_PARALLEL_TESTS)
+        set(tc_test_resources "cpus:${TC_TEST_JOBS}")
+    endif()
+    set_tests_properties(${tc_test_name} PROPERTIES
+        LABELS "${tc_labels}"
+        RESOURCE_GROUPS "${tc_test_resources}")
 
     get_test_property(${tc_test_name} ENVIRONMENT tc_test_environment)
     if(tc_test_environment STREQUAL "NOTFOUND")

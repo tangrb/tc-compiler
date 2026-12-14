@@ -276,7 +276,9 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 
 ### 性能与并行
 
-耗时脚本支持有界并行，CTest 对适用入口固定传入 `--jobs 4`：
+耗时脚本支持有界并行，CTest 对适用入口传入 `--jobs ${TC_TEST_JOBS}`；该值默认取
+`min(4, 逻辑核数)`，可通过 `-DTC_TEST_JOBS=N` 覆盖。CTest 同时生成默认资源规格，
+内部并行测试申请全部 CPU 槽，避免 CTest `-j` 与脚本内部并发嵌套：
 
 - `tests/harness/runner.py --jobs N`：按 case 分叉 worker，报告仍按 case id 排序；进程树使用
   Linux procfs/macOS libproc 原生快照，保留 `ps` 回退；macOS libproc 绑定缓存，case deadline
@@ -292,8 +294,38 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 设置 `TC_TEST_METRICS=1` 后，size baseline 与 runtime layout 会输出观测性的
 `TEST-METRICS`（耗时与子进程数）；时间和 RSS 仍不作为门禁阈值。
 
-CTest 注册总数 155（fast 75），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 154 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 与 G14 FD/M0a/M0b/M1/M2/M3 全部通过。
+### 分阶段验收与续跑
+
+`tests/acceptance.py` 将验收拆为 `ctest`、`gates`、`closeout` 三个阶段，按稳定 ID
+做确定性加权分片。每个分片原子写入 JSON 状态与日志/JUnit 证据，身份绑定 HEAD、
+工作区差异、构建目录、工具链清单、选择条件与分片数；`--resume` 只复用身份一致且
+证据完整的通过项。真实测试超时仍然失败，不使用 `until-pass` 或 `after-timeout`
+掩盖挂死。
+
+```sh
+# 核心 CTest：4 个分片顺序执行并自动聚合
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards
+
+# diff 与全套 adversarial：单独执行，避免与核心 CTest 重复
+python3 tests/acceptance.py --build-dir .tmp/build --phase gates \
+  --shard-count 2 --all-shards
+
+# 51 项收尾静态检查
+python3 tests/acceptance.py --build-dir .tmp/build --phase closeout \
+  --shard-count 4 --all-shards
+
+# 中断后续跑未完成分片
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --shard-index 2 --resume
+
+# 遥测报告：只观察，不自动修改超时；--check 才要求全部通过
+python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance \
+  --phase ctest --shard-count 4 --check
+```
+
+CTest 注册总数 157（fast 77），CI 预设排除资源密集的
+`conformance.s10_long_branch` 后执行 156 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G13 与 G14 FD/M0a/M0b/M1/M2/M3 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
 27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M3 完整 CTest 155/155、
 对抗 18/18、ASan/UBSan 聚焦 11/11 与 closeout 51/51 通过。

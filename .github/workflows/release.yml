@@ -27,6 +27,7 @@ jobs:
        github.event.workflow_run.conclusion == 'success' &&
        startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: ubuntu-26.04
+    timeout-minutes: 180
     permissions:
       contents: read
       actions: read
@@ -37,6 +38,7 @@ jobs:
     env:
       RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
       RELEASE_TAG: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+      TC_TEST_JOBS: 4
     steps:
       - name: Checkout audited commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -123,11 +125,16 @@ jobs:
 
       - name: Configure and build audited commit
         run: |
-          cmake -S . -B build -DCMAKE_C_COMPILER=clang
+          cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS"
           cmake --build build -j "$(nproc)"
 
-      - name: Run full release test suite
-        run: python3 tests/run.py --preset release --build-dir build --no-build
+      - name: Run release CTest shards
+        timeout-minutes: 90
+        run: |
+          python3 tests/acceptance.py --build-dir build --phase ctest \
+            --exclude '^adversarial\.' \
+            --shard-count 4 --all-shards --test-jobs "$TC_TEST_JOBS" \
+            --report-dir .tmp/acceptance/release
 
       - name: Upload inline asm M0a evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -137,10 +144,25 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      - name: Run adversarial and diff gate
+      - name: Run adversarial and diff gates
+        timeout-minutes: 40
         env:
           RELEASE_BASE_COMMIT: ${{ steps.release.outputs.base_commit }}
-        run: python3 tests/closeout.py --build-dir build --gates-only --base "$RELEASE_BASE_COMMIT"
+        run: |
+          python3 tests/acceptance.py --build-dir build --phase gates \
+            --base "$RELEASE_BASE_COMMIT" \
+            --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
+            --report-dir .tmp/acceptance/release
+
+      - name: Upload acceptance reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-release
+          path: .tmp/acceptance/release/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
 
       - name: Run release audit
         env:

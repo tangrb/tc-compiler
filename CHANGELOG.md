@@ -16,6 +16,13 @@
 - M2 IR/行表完成：实现 `TC_ASM` lowering、aux/operand/object ID、字段子对象、托管标签、`imm` 64 位规范化、IR 冻结/校验、确定性打印与多 raw-line linemap；`ir.asm_intrinsics` 覆盖 51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 4/4 通过。
 - M3 后端完成：三后端实现 operand 分配、clobber 保存/恢复、基址恢复、raw-line 调试、来源映射对象审计、外部符号私有测试注入与失败关闭；`backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 成为真实套件，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 11/11 通过。
 
+### 测试基础设施
+
+- CTest 生成默认资源规格并通过 `TC_TEST_JOBS` 限制嵌套并发；内部并行测试按实际槽位运行。
+- 新增统一验收 runner，支持确定性加权分片、身份绑定续跑、JUnit/JSON 证据、超时分类与失败关闭聚合。
+- CI/ASan/Release 改为核心 CTest 与 adversarial gates 分阶段执行，消除重复运行并增加显式超时与报告上传。
+- 新增验收遥测报告，输出耗时分位数和基础设施超时校准建议；语义 deadline 与性能阈值保持不变。
+
 ## [0.0.49]
 
 ### 交付

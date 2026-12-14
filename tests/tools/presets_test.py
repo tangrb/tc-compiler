@@ -62,8 +62,27 @@ FIXED_LABELS = {
     "adversarial.inline_asm": {"toolchain", "aot", "slow"},
     "toolchain.implementation_evidence": {"toolchain", "fast"},
 }
-TOTAL_CTESTS = 155
-FAST_CTESTS = 75
+TOTAL_CTESTS = 157
+FAST_CTESTS = 77
+INTERNAL_PARALLEL_TESTS = {
+    "adversarial.mutation",
+    "harness.selftest_stress",
+    "backend.perf",
+    "toolchain.size_baseline",
+    "toolchain.runtime_layout",
+    "conformance.s11_artifact",
+    "conformance.s11_runtime_alloc",
+    "conformance.s9_arm32",
+    "conformance.s10_riscv32",
+    "conformance.s10_abi_fuzz",
+    "determinism.s1",
+    "determinism.s2s3",
+    "determinism.s4",
+    "determinism.s5",
+    "determinism.s6",
+    "harness.conformance",
+    "toolchain.acceptance",
+}
 CHECKS = 0
 FAILS = 0
 
@@ -134,6 +153,7 @@ def main() -> int:
     manifest_path = build_dir / "tc-toolchain.json"
     check(manifest_path.is_file(), "configure writes tc-toolchain.json")
     manifest_tools = {}
+    test_jobs = None
     if manifest_path.is_file():
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -151,6 +171,27 @@ def main() -> int:
         def cache_value(name: str) -> str | None:
             match = re.search(rf"(?m)^{re.escape(name)}:[^=]+=(.*)$", cache_text)
             return match.group(1) if match else None
+
+        test_jobs = cache_value("TC_TEST_JOBS")
+        check(test_jobs is not None and re.fullmatch(r"[1-9][0-9]*", test_jobs) is not None,
+              "TC_TEST_JOBS is a positive integer")
+        resource_path = build_dir / "ctest-resources.json"
+        check(resource_path.is_file(), "configure writes ctest-resources.json")
+        if resource_path.is_file():
+            try:
+                resource_spec = json.loads(resource_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                resource_spec = {}
+            version = resource_spec.get("version", {})
+            check(version == {"major": 1, "minor": 0},
+                  "CTest resource spec uses schema version 1.0")
+            local = resource_spec.get("local", [])
+            cpus = local[0].get("cpus", []) if isinstance(local, list) and \
+                len(local) == 1 and isinstance(local[0], dict) else []
+            check(isinstance(cpus, list) and len(cpus) == 1 and
+                  isinstance(cpus[0], dict) and
+                  cpus[0].get("slots") == int(test_jobs or "0"),
+                  "CTest resource spec exposes TC_TEST_JOBS CPU slots")
 
         for tool, variable in (("clang", "TC_TARGET_CLANG"),
                                ("llvm-ar", "TC_LLVM_ARCHIVER"),
@@ -439,6 +480,16 @@ def main() -> int:
         labels = set(filter(None, raw_labels))
         check(bool(labels), f"{name} has at least one label")
         check(labels <= ALLOWED, f"{name} uses only fixed labels")
+        expected_slots = int(test_jobs or "0") if name in INTERNAL_PARALLEL_TESTS else 1
+        raw_resources = properties.get("RESOURCE_GROUPS", [])
+        requested_slots = 0
+        if isinstance(raw_resources, list):
+            for group in raw_resources:
+                for requirement in group.get("requirements", []):
+                    if requirement.get(".type") == "cpus":
+                        requested_slots += requirement.get("slots", 0)
+        check(requested_slots == expected_slots,
+              f"{name} requests cpus:{expected_slots}")
         if name in FIXED_LABELS:
             check(labels == FIXED_LABELS[name],
                   f"{name} has fixed labels {sorted(FIXED_LABELS[name])}")
@@ -470,6 +521,11 @@ def main() -> int:
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     check(runner.returncode == 0, "tests/run.py --list succeeds")
     check(runner.stdout.lstrip().startswith(b"{"), "tests/run.py --list emits CTest JSON")
+    for option in ("--jobs", "--test-jobs"):
+        invalid = subprocess.run(
+            [sys.executable, str(ROOT / "tests" / "run.py"), option, "0"],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+        check(invalid.returncode == 2, f"tests/run.py rejects {option}=0")
     print(f"toolchain.presets: {CHECKS} checks, {FAILS} failures")
     return 1 if FAILS else 0
 

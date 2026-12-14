@@ -16,6 +16,13 @@
 - M2 IR/linemap is complete: `TC_ASM` lowering, aux/operand/object IDs, field subobjects, managed labels, canonical 64-bit immediates, IR freeze/validation, deterministic printing and multi raw-line linemap. `ir.asm_intrinsics` covers 51 valid fixtures, field outputs, negative immediates, a 256-label scale case and determinism; full CTest 155/155, adversarial 18/18 and focused ASan/UBSan 4/4 pass.
 - M3 backends are complete: all three backends implement operand allocation, clobber save/restore, base restoration, raw-line debug information, source-mapped object audit, private external-symbol test injection and fail-closed toolchain handling. `backend.inline_asm_shape`, `backend.asm_execution`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` are real suites; full CTest 155/155, adversarial 18/18 and focused ASan/UBSan 11/11 pass.
 
+### Test infrastructure
+
+- CTest generates a default resource specification and uses `TC_TEST_JOBS` to bound nested parallelism; internally parallel tests request the corresponding CPU slots.
+- Added a unified acceptance runner with deterministic weighted sharding, identity-bound resume, JUnit/JSON evidence, timeout classification and fail-closed aggregation.
+- CI, ASan and Release now run core CTests and adversarial gates in separate phases, removing duplicate execution and adding explicit timeouts and report uploads.
+- Added acceptance timing reports with percentiles and infrastructure-timeout calibration suggestions; semantic deadlines and performance thresholds remain unchanged.
+
 ## [0.0.49]
 
 ### Delivery

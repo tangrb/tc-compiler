@@ -109,7 +109,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
   与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
   size/layout、S9/S10 与 ABI fuzz 支持有界 `--jobs`；mutation 使用定向增量构建并验证目标更新；
-  `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。
+  `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。CTest 通过 `TC_TEST_JOBS` 与默认资源规格
+  避免嵌套并发；`tests/acceptance.py` 提供确定性分片、身份绑定续跑、JUnit/JSON 证据与聚合，
+  `tests/tools/acceptance_report.py` 提供耗时分位数和基础设施超时校准建议，不改变语义 deadline 或性能阈值。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查，CI/ASan/Release 与 PR 模板同步强制。
@@ -118,8 +120,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G13 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD/M0a/M0b/M1/M2/M3 PASS，待 M4。
-  已注册 CTest 总数 155（fast 75），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 154 项。对抗套件 18/18 通过，见 `docs/gates/README.md`。
+  已注册 CTest 总数 157（fast 77），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 156 项。对抗套件 19/19 通过，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断的实际发射由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

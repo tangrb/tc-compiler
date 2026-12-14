@@ -69,11 +69,18 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--configure-only", action="store_true")
     parser.add_argument("--no-build", action="store_true")
-    parser.add_argument("--jobs", type=int)
+    parser.add_argument("--jobs", type=int,
+                        help="parallel build jobs (default: toolchain default)")
+    parser.add_argument("--test-jobs", type=int,
+                        help="parallel CTest jobs (default: serial)")
     parser.add_argument("--exec", dest="execute", action="store_true",
                         help="run an arbitrary command with the configured toolchain environment")
     parser.add_argument("ctest_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
+    if args.jobs is not None and args.jobs < 1:
+        parser.error("--jobs must be positive")
+    if args.test_jobs is not None and args.test_jobs < 1:
+        parser.error("--test-jobs must be positive")
     preset = args.preset or ("fast" if args.build_dir is None else "ci")
     ctest_args = args.ctest_args
     if ctest_args and ctest_args[0] == "--":
@@ -147,6 +154,8 @@ def main(argv: list[str]) -> int:
                             preset == "fast" else [])
     for label in labels:
         test_command.extend(["-L", label])
+    if args.test_jobs is not None:
+        test_command.extend(["-j", str(args.test_jobs)])
     test_command.extend(["--output-on-failure"])
     test_command.extend(ctest_args)
     status, _ = _selected_test_count(test_command)

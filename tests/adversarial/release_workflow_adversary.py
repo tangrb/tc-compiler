@@ -438,6 +438,11 @@ def main() -> int:
     baseline_release_audit = release_audit_failures(release)
     check(not baseline_release_audit,
           f"release audit baseline rejected: {baseline_release_audit}")
+    mutated_gate = release.replace("--phase gates", "--phase ctest", 1)
+    gate_failures: list[str] = []
+    audit.check_release_workflow(gate_failures, mutated_gate)
+    check(mutated_gate != release and bool(gate_failures),
+          "release acceptance gate mutation was not rejected")
     for name, expected in (
             ("release-audit-build-dir",
              'TC_BUILD_DIR: ${{ github.workspace }}/build'),
@@ -549,8 +554,15 @@ def main() -> int:
               f"{name}: branch trigger is missing")
         check('tags: ["v*"]' in text, f"{name}: tag trigger is missing")
         check("pull_request:" in text, f"{name}: pull_request trigger is missing")
-        check("-E conformance.s10_long_branch" in text,
+        check("--exclude '^conformance\\.s10_long_branch$'" in text,
               f"{name}: resource-heavy long-branch exclusion is missing")
+        check("--phase ctest" in text and
+              "--exclude '^adversarial\\.'" in text,
+              f"{name}: core CTest phase does not exclude adversarial tests")
+        check("--phase gates" in text,
+              f"{name}: adversarial gate phase is missing")
+        check("tests/closeout.py" not in text,
+              f"{name}: adversarial tests are still run through a duplicate gate")
     check("UBScan" not in ci + asan + release,
           "UBScan must not be claimed as a configured workflow")
 

@@ -15,6 +15,11 @@ on:
 jobs:
   asan:
     runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    env:
+      TC_TEST_JOBS: 2
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
 
     steps:
       - name: Checkout repository
@@ -40,21 +45,38 @@ jobs:
       - name: Configure with sanitizers
         run: |
           cmake -S . -B build-asan -DCMAKE_C_COMPILER=clang \
+            -DTC_TEST_JOBS="$TC_TEST_JOBS" \
             -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
 
       - name: Build with sanitizers
         run: cmake --build build-asan -j "$(nproc)"
 
-      - name: Run full test suite with sanitizers
-        env:
-          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      - name: Run core CTest shards with sanitizers
         # Under sanitizers the 30000-instruction far-branch case multiplies
         # its ~5 GB peak RSS past what hosted runners can host. It still runs
         # in local full verification.
-        run: ctest --test-dir build-asan --output-on-failure -E conformance.s10_long_branch
+        timeout-minutes: 60
+        run: |
+          python3 tests/acceptance.py --build-dir build-asan --phase ctest \
+            --exclude '^adversarial\.' \
+            --exclude '^conformance\.s10_long_branch$' \
+            --shard-count 4 --all-shards --test-jobs "$TC_TEST_JOBS" \
+            --report-dir .tmp/acceptance/asan
 
-      - name: Run adversarial and diff gate with sanitizers
-        env:
-          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
-        run: python3 tests/closeout.py --build-dir build-asan --gates-only
+      - name: Run adversarial and diff gates with sanitizers
+        timeout-minutes: 35
+        run: |
+          python3 tests/acceptance.py --build-dir build-asan --phase gates \
+            --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
+            --report-dir .tmp/acceptance/asan
+
+      - name: Upload acceptance reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-asan
+          path: .tmp/acceptance/asan/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn

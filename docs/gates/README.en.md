@@ -33,8 +33,8 @@ semantic authorities.
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
   symbols and raw same-name GLOBAL UND entities.
-- The current suite registers 155 CTests (75 fast); closeout runs 2 automation gates and 51 static checks.
-  The CI preset runs 154 tests after excluding the resource-heavy `conformance.s10_long_branch`;
+- The current suite registers 157 CTests (77 fast); closeout runs 2 automation gates and 51 static checks.
+  The CI preset runs 156 tests after excluding the resource-heavy `conformance.s10_long_branch`;
   `vm.gdb.protocol` has 451 checks. The 0.0.50 M0b full CTest 155/155, adversarial 18/18 and closeout 51/51 pass.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.

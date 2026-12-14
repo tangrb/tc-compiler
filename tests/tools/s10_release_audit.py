@@ -177,7 +177,11 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "github.event.workflow_run.event == 'push'",
             "github.event.workflow_run.conclusion == 'success'",
             "startsWith(github.event.workflow_run.head_branch, 'v')",
-            "tests/run.py --preset release --build-dir build --no-build",
+            "python3 tests/acceptance.py --build-dir build --phase ctest",
+            "--exclude '^adversarial\\.'",
+            "--shard-count 4 --all-shards",
+            "python3 tests/acceptance.py --build-dir build --phase gates",
+            '-DTC_TEST_JOBS="$TC_TEST_JOBS"',
             "      - name: Run release audit\n"
             "        env:\n"
             "          GH_TOKEN: ${{ github.token }}",
