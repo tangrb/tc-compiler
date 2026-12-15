@@ -16,10 +16,10 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/adversarial/semantics_oracle.py .tmp/build/src/driver/tc-vm
 ```
 
-Thirteen entries are `fast`; `adversarial.backend_efficiency_m2`,
-`adversarial.backend_efficiency_m4`, `adversarial.mutation` and
-`adversarial.runtime_layout` are `slow`. The mutation and layout entries build
-private repository copies under `.tmp/`.
+Fourteen entries are `fast`; `adversarial.backend_efficiency_m2`,
+`adversarial.backend_efficiency_m4`, `adversarial.mutation`,
+`adversarial.inline_asm` and `adversarial.runtime_layout` are `slow`. The mutation
+and layout entries build private repository copies under `.tmp/`.
 
 ## Mandatory development flow
 
@@ -56,6 +56,7 @@ review obligations at PR, candidate and release layers.
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.inline_asm_gate` | `inline_asm_gate_adversary.py` | 0.0.50 fixture contract/selector/profile/execution-mode/allowlist semantics, descriptor, diagnostic-position, stdout/termination and coverage failure closure | `toolchain`, `fast` |
 | `adversarial.inline_asm_m0b` | `inline_asm_m0b_adversary.py` | M0b B0 identity/report/baseline drift, CTest WILL_FAIL registration, sidecar identity and expected old-implementation failure reasons | `toolchain`, `fast` |
+| `adversarial.inline_asm` | `inline_asm_backend.py --mode adversarial` | Three-backend raw-asm execution, clobber/ABI, large-offset writeback, object-symbol audit, DWARF and cross-root determinism negatives | `toolchain`, `aot`, `slow` |
 | `adversarial.backend_efficiency_m0a` | `backend_efficiency_m0a_adversary.py` | M0a manifest identity/path traversal, Trace/ELF parsing and report-contract failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m0b` | `backend_efficiency_m0b_adversary.py` | M0b fixture assertion vocabulary and B0 report/profile/artifact/count failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m1` | `backend_efficiency_m1_adversary.py` | M1 assembly shape, fixture assertions and B1 repeat/threshold/size failure closure | `toolchain`, `fast` |
@@ -75,10 +76,10 @@ The current suite covers:
 - 14 diagnostic priority/position cases;
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
-- 161 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
+- 224 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 M0 tool fail-closed checks;
-- 8 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
-- 21 M0b inline-asm gate negatives, 20 B0 identity/report/baseline/M0a negatives, 7 remaining expected old-failure modes, 8 WILL_FAIL registration checks and 1 sidecar-identity negative;
+- 20 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
+- 21 M0b inline-asm gate negatives, 20 B0 identity/report/baseline/M0a negatives, 0 remaining expected old-failure modes, 8 WILL_FAIL registration checks and 1 sidecar-identity negative;
 - 113 frozen M1 frontend subcases plus 29 expanded frontend adversarial samples, including diagnostic positions, contextual-keyword compatibility, reserved managed labels, placeholder overflow, clobber canonicalization and DI;
 - 51 valid M2 IR fixtures plus field-subobject, signed-immediate, 256-label scale, invalid-aux and determinism checks;
 - M3 three-backend execution, clobber/ABI, large-offset writeback, object-audit mutations, private allowlist validation, debug/non-debug code identity and cross-root determinism;
@@ -88,9 +89,8 @@ The current suite covers:
 - 9 M3 floating-point/B3-report fail-closed checks;
 - 49 M4 Bf-evidence/report-contract/CLI-publication/determinism checks;
 - 118 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
-- 11 harness deadline/cleanup/process-identity fail-closed checks, plus 2 macOS
-  libproc cache checks;
-- 11 acceptance state/evidence fail-closed checks;
+- 21 harness deadline/cleanup/process-identity/libproc fail-closed checks;
+- 22 acceptance state/evidence, bundle and impact-analysis fail-closed checks;
 - 27 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 

@@ -56,8 +56,8 @@
 | `chapter:§10:negative` | §10 优化契约 | negative | **covered** | TC-SEM-ANN-0206, TC-SEM-ANN-0224 | test plan §3.6/§8.1 |
 | `chapter:§11:positive` | §11 标准 I/O | positive | **covered** | TC-RT-IO-0001, TC-RT-IO-0002, TC-RT-IO-0006 | test plan §3.6/§8.1 |
 | `chapter:§11:negative` | §11 标准 I/O | negative | **covered** | TC-RT-IO-0003, TC-RT-IO-0004, TC-RT-IO-0005 | test plan §3.6/§8.1 |
-| `chapter:§12:positive` | §12 诊断/首诊/位置/80 码 | positive | **covered** | TC-RT-CTRL-0002, TC-RT-MEM-0005, TC-RT-INT-0001 | test plan §3.6/§8.1 |
-| `chapter:§12:negative` | §12 诊断/首诊/位置/80 码 | negative | **covered** | TC-SEM-CFG-0016, TC-SEM-CFG-0017, TC-CT-ORDER-0001, TC-CT-ORDER-0002, TC-CT-STAGE-0001 | test plan §3.6/§8.1 |
+| `chapter:§12:positive` | §12 诊断/首诊/位置/87 码 | positive | **covered** | TC-RT-CTRL-0002, TC-RT-MEM-0005, TC-RT-INT-0001 | test plan §3.6/§8.1 |
+| `chapter:§12:negative` | §12 诊断/首诊/位置/87 码 | negative | **covered** | TC-SEM-CFG-0016, TC-SEM-CFG-0017, TC-CT-ORDER-0001, TC-CT-ORDER-0002, TC-CT-STAGE-0001 | test plan §3.6/§8.1 |
 | `chapter:§13:positive` | §13 平台档案/验证要求 | positive | **covered** | TC-TOOL-SEM-0009, TC-TOOL-SEM-0010 | test plan §3.6/§8.1 |
 | `chapter:§13:negative` | §13 平台档案/验证要求 | negative | **covered** | TC-SEM-LAYOUT-0001, TC-SEM-CONV-0003 | test plan §3.6/§8.1 |
 | `chapter:§14:positive` | §14 EBNF | positive | **covered** | TC-TOOL-SYN-0001, TC-TOOL-SYN-0009 | test plan §3.6/§8.1 |

@@ -145,17 +145,18 @@ product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop to `no
 
 The 0.0.50 [language standard](../docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly and runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. FD/M0a/M0b/M1/M2/M3 pass;
+and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. FD–M4 and G14 pass;
 the standard is normative, the intrinsics registry uses only TC core types and helper calling conventions are
-implementation details. M0b adds private `TcParseAsm`/`TcInstrAux`/`TcAsmOperand`/`TcIntrinsicId`
-interfaces, 53-opcode/87-diagnostic/10-entry registry tables, raw-line linemap fields, a reproducible
-four-profile B0 and product-suite skeletons. M1 implements raw-asm scanning, contextual keywords,
-target/VM/safety/CT checks, operand/clobber/label/symbol/effect SEM, seven asm diagnostics and raw-line spans.
-M2 adds `TC_ASM` lowering, typed aux/operand/object IDs, field subobjects, managed labels,
-canonical immediates, IR freeze/validation, deterministic printing and multi raw-line linemap.
-M3 adds three-backend `TC_ASM` allocation, clobber/base preservation, raw-line debug
-emission, source-mapped relocatable-object audit, private external-symbol test injection
-and fail-closed assembler/linker handling. Intrinsic product behavior remains M4 work.
+implementation details. M0b added private `TcParseAsm`/`TcInstrAux`/`TcAsmOperand`/`TcIntrinsicId`
+interfaces, 53-opcode/87-diagnostic/10-entry registry tables, raw-line linemap fields and a reproducible
+four-profile B0. M1 implements raw-asm scanning, contextual keywords, target/VM/safety/CT checks,
+operand/clobber/label/symbol/effect SEM, seven asm diagnostics and raw-line spans. M2 adds `TC_ASM`
+lowering, typed aux/operand/object IDs, field subobjects, managed labels, canonical immediates,
+IR freeze/validation, deterministic printing and multi raw-line linemap. M3 adds three-backend `TC_ASM`
+allocation, clobber/base preservation, raw-line debug emission, source-mapped relocatable-object audit,
+private external-symbol test injection and fail-closed assembler/linker handling. M4 completes core
+read/write/writeln/trap/platform-exit intrinsic lowering, four-profile VM/AOT parity, reserved-heap-ID
+rejection and explicit top-level conditional exit; all product suites are real passing suites.
 
 `tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
 filesystem identity and output-publication attacks, M0 ELF/fixture/archive failure

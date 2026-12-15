@@ -1457,7 +1457,7 @@
       "id": "chapter:§12:positive",
       "category": "chapter",
       "item_id": "chapter:§12",
-      "item": "§12 诊断/首诊/位置/80 码",
+      "item": "§12 诊断/首诊/位置/87 码",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1467,7 +1467,7 @@
         "TC-RT-INT-0001"
       ],
       "chapter": "§12",
-      "title": "诊断/首诊/位置/80 码",
+      "title": "诊断/首诊/位置/87 码",
       "primary_stage": "S0/S1/S3/S4/S5",
       "suites": [
         "L0",
@@ -1479,7 +1479,7 @@
       "id": "chapter:§12:negative",
       "category": "chapter",
       "item_id": "chapter:§12",
-      "item": "§12 诊断/首诊/位置/80 码",
+      "item": "§12 诊断/首诊/位置/87 码",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1491,7 +1491,7 @@
         "TC-CT-STAGE-0001"
       ],
       "chapter": "§12",
-      "title": "诊断/首诊/位置/80 码",
+      "title": "诊断/首诊/位置/87 码",
       "primary_stage": "S0/S1/S3/S4/S5",
       "suites": [
         "L0",

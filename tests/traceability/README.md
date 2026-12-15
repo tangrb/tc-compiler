@@ -65,7 +65,7 @@ dump to stdout. The dump columns are `code`, `print_name`, `stage`,
 
 `coverage.py --check` proves that the JSON and Markdown are current; it does not
 require every row to be covered before its stage. The current matrix contains
-231 items / 636 slots, with 636 covered, 0 uncovered and 0 suspended.
+239 items / 665 slots, with 665 covered, 0 uncovered and 0 N/A.
 
 Covered rows include the completed contract, LEX/SYN, IMPORT, SEM, S4
 CFG/DI/call/safety/annotation, S5 CT/IR, S6 VM/runtime and S7 differential/ABI

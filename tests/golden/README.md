@@ -1,8 +1,10 @@
 # Golden expectations
 
-This directory is the specification-derived golden library for 0.0.46/0.0.47.
-It is not a copy of compiler output. Every expectation must cite the standard or
-frozen toolchain contract and show an independent derivation.
+This directory is the specification-derived golden library for the 0.0.46 language
+and 0.0.47 toolchain baseline. It is not a copy of compiler output. Every expectation
+must cite the standard or frozen toolchain contract and show an independent derivation.
+The current 0.0.50 structural coverage matrix is maintained separately by
+[`tests/traceability/`](../traceability/README.md).
 
 ## Quick start
 

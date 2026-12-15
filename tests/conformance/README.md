@@ -113,7 +113,7 @@ pass or a failure.
   semihosting: PL011 UART0 stdout and framed stdin, UART1 exit record, PSCI
   termination, the four device policies, static initializer bytes, ELF/flat
   artifacts and an ELF/symbol/no-libc/dynamic-dependency audit.
-- S9 ARM32: `platform/s9_arm32_cases.py` runs 29 fixed W=32 semantics/ABI cases
+- S9 ARM32: `platform/s9_arm32_cases.py` runs 31 fixed W=32 semantics/ABI cases
   plus the complete S6 runtime and S8 differential corpora as same-profile
   VM↔AOT comparisons on qemu-system-arm MPS2 AN500; it also audits the ARM32
   ELF header/entry/symbols and the absence of dynamic or libc imports.
@@ -122,7 +122,7 @@ pass or a failure.
   VM/AOT static results over every source under both bare-metal profiles;
   `platform/s9_profiles.py` pins the §13.2.2 W=32/W=64 differences.
 - S10 RISC-V: `platform/s10_riscv32_cases.py` builds `riscv32-baremetal` ELF32
-  images and runs them on qemu-system-riscv32 virt: 29 fixed W=32 semantics/ABI
+  images and runs them on qemu-system-riscv32 virt: 31 fixed W=32 semantics/ABI
   cases plus the complete S6/S8 corpora as same-profile VM↔AOT comparisons,
   ELF/symbol/no-dynamic/no-libc audits, the four device policies, checked/UB
   separation, UART framed stdin and flat artifacts.  `abi/s10_riscv32_interop.py`

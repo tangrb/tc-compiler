@@ -1,11 +1,11 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. The current released branch is **`tc-0.0.49`** and G0–G13
+Thanks for your interest in TC-Compiler. The latest released branch is **`tc-0.0.49`** and G0–G13
 are PASS: the 0.0.46 clean-sheet baseline, 0.0.47 toolchain/project model, 0.0.48 runtime modularization
-and 0.0.49 backend efficiency work are delivered. The 0.0.50
-[language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
+and 0.0.49 backend efficiency work are delivered. The current development branch is **`tc-0.0.50`**.
+Its [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen; FD/M0a/M0b pass and M1 implementation may start.
+and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen; FD–M4 and G14 pass, and the formal release workflow has not yet been executed.
 Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
@@ -17,7 +17,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 
 ## What to contribute
 
-- G14 implementation, testing and evidence for 0.0.50 inline assembly and hidden runtime intrinsics.
+- G14 regression, evidence and release readiness for 0.0.50 inline assembly and hidden runtime intrinsics.
 - Regression, evidence and documentation maintenance for the released 0.0.49.
 - Release-process and Release-gate maintenance.
 - Consistency maintenance for the 0.0.50 standard, design and test plan, plus errata, ambiguity clarifications and diagnostic/platform-profile revisions for the delivered 0.0.46 standard.
@@ -28,7 +28,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 Not accepted:
 
 - Restoring the historical implementation or a C host public library/embedding API.
-- Compatibility patches based on old implementation behavior instead of the 0.0.46 standard.
+- Compatibility patches based on old implementation behavior instead of the 0.0.46/0.0.50 standards.
 - Large unrelated refactors.
 
 ## Documentation first
@@ -42,7 +42,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Released branch: `tc-0.0.49`, with G13 complete; the 0.0.50 standard, design and test plan are frozen, FD/M0a/M0b pass and M1 implementation may start.
+- Latest released branch: `tc-0.0.49` with G13 complete. Current development branch: `tc-0.0.50`; its standard, design and test plan are frozen, FD–M4 and G14 pass, and the formal release has not yet been executed.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 

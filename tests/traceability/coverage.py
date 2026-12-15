@@ -5,7 +5,7 @@ Rows are derived from the standard, the design and the test plan, never from
 an implementation:
 
   * every standard chapter (§0-§14) with positive/negative slots,
-  * all 80 diagnostic codes with trigger/no-false-positive/position/stage slots,
+  * all diagnostic codes with trigger/no-false-positive/position/stage slots,
   * every opcode in the normative §6.2 tables (cross-checked against the
     TcOpcode enum in design §3.2) with normal/static-error/trap slots,
   * the 15 design §12 verification items with suite-mapping/gate slots,
@@ -245,10 +245,13 @@ def parse_chapters(test_plan: str, standard: str):
             continue
         if len(cells) < 4:
             raise CoverageError(f"malformed chapter row: {cells}")
+        title = strip_code(cells[1])
+        if chapter == "§12":
+            title = title.replace("80 码", f"{len(parse_standard_codes(standard))} 码")
         items.append({
             "item_id": f"chapter:{chapter}",
             "chapter": chapter,
-            "title": strip_code(cells[1]),
+            "title": title,
             "primary_stage": strip_code(cells[2]),
             "suites": [part.strip() for part in strip_code(cells[3]).split("、") if part.strip()],
         })

@@ -21,10 +21,10 @@
 发布分支约定为 `tc-X.Y.Z`，发布 tag 约定为 `vX.Y.Z`。命令中使用以下变量：
 
 ```sh
-VERSION=0.0.49
+VERSION=0.0.50
 BRANCH="tc-$VERSION"
 TAG="v$VERSION"
-BASE_TAG=v0.0.48
+BASE_TAG=v0.0.49
 CANDIDATE="$(git rev-parse HEAD)"
 ```
 

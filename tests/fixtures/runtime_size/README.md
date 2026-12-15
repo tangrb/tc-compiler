@@ -12,7 +12,7 @@ compiler output.
 ctest --test-dir .tmp/build -R '^toolchain\.runtime_size_fixtures$' \
   --output-on-failure
 
-# Collect the four-profile B1 report
+# Collect the four-profile final size/dependency report
 ctest --test-dir .tmp/build -R '^toolchain\.size_baseline$' \
   --output-on-failure
 ```
@@ -47,8 +47,9 @@ not in this directory.
 - `TC_TEST_METRICS=1` adds observational elapsed-time and subprocess counters;
   it does not change the report schema or introduce a timing threshold.
 
-The current CTest writes the M1 B1 report. B0 remains the historical M0 baseline;
-neither is the final M5 size or dependency gate.
+The current CTest writes the final four-profile size/dependency report and compares it
+with the frozen M1 B1 baseline. B0 remains the historical M0 baseline; the final report
+is the delivered S11/M5 gate.
 
 ## References
 

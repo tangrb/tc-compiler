@@ -2,7 +2,9 @@
 
 This file records the independent review of the S0 golden sample. The sample
 expectation is derived from the standard only; no compiler or VM was run and
-nothing was backfilled from implementation output.
+nothing was backfilled from implementation output. This validator-consumed record
+is historical evidence for the 0.0.46 golden baseline, not a current release-status
+record.
 
 ```json
 {
