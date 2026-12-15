@@ -101,6 +101,8 @@ the committed branch diff. `tests/tools/acceptance_bundle.py` packages and verif
 `tests/tools/test_impact.py` selects conservative PR coverage with full-suite fallback, and
 `tests/tools/acceptance_report.py` reports timing percentiles without changing semantic deadlines.
 CI/ASan share signed candidate bundles with Release; nightly runs performance and long-scale suites.
+Raw-asm object auditing covers source-attributed literal pools, exact mapping symbols and ELF
+REL/RELA addends; raw-line, managed-label, range and raw-token lookups are indexed.
 `tests/tools/performance_baseline.py`
 records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is

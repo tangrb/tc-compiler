@@ -98,7 +98,7 @@ def copy_tree(target: Path) -> None:
 def configure_and_build(source: Path, build: Path) -> tuple[bool, str]:
     configure = subprocess.run(
         ["cmake", "-S", str(source), "-B", str(build),
-         "-DTC_ENABLE_AOT_TESTS=ON"],
+         f"-DCMAKE_C_COMPILER={CLANG}", "-DTC_ENABLE_AOT_TESTS=ON"],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
     if configure.returncode != 0:
         return False, configure.stdout.decode("utf-8", "replace")
@@ -110,7 +110,40 @@ def configure_and_build(source: Path, build: Path) -> tuple[bool, str]:
     return built.returncode == 0, built.stdout.decode("utf-8", "replace")
 
 
-def run_suite(source: Path, build: Path, suite: str) -> tuple[bool, str]:
+def classify_suite_result(returncode: int, text: str, *, timed_out: bool = False) -> str:
+    if timed_out:
+        return "timeout"
+    if returncode == 0:
+        return "pass"
+    lowered = text.lower()
+    if "toolchainerror" in lowered or "required tool" in lowered or \
+            "command not found" in lowered:
+        return "tool_missing"
+    if "timed out" in lowered or "timeout" in lowered:
+        return "timeout"
+    if "traceback" in lowered or "infrastructure" in lowered:
+        return "infrastructure_error"
+    return "semantic_failure"
+
+
+def classifier_selftest() -> None:
+    cases = (
+        (0, "", False, "pass"),
+        (1, "observable result mismatch", False, "semantic_failure"),
+        (1, "qemu-system-aarch64 timed out", False, "timeout"),
+        (1, "required tool 'qemu-system-aarch64' not found", False, "tool_missing"),
+        (1, "ToolchainError: configured tool is not executable", False, "tool_missing"),
+        (1, "Traceback (most recent call last)", False, "infrastructure_error"),
+        (1, "", True, "timeout"),
+    )
+    for returncode, text, timed_out, expected in cases:
+        actual = classify_suite_result(returncode, text, timed_out=timed_out)
+        if actual != expected:
+            raise RuntimeError(
+                f"mutation classifier selftest: {expected} != {actual} for {text!r}")
+
+
+def run_suite(source: Path, build: Path, suite: str) -> tuple[str, str]:
     env = dict(os.environ)
     env["TC_AOT"] = str(build / "src/driver/tc-aot")
     env["TC_AOT_LINKER"] = LLD or env.get("TC_AOT_LINKER", "")
@@ -119,12 +152,20 @@ def run_suite(source: Path, build: Path, suite: str) -> tuple[bool, str]:
         "TC_AOT_QEMU_SYSTEM_ARM", "")
     env["TC_AOT_QEMU_SYSTEM_RISCV32"] = QEMU_RISCV32 or env.get(
         "TC_AOT_QEMU_SYSTEM_RISCV32", "")
-    proc = subprocess.run(
-        [sys.executable, str(source / suite), "--check"],
-        cwd=str(source), env=env, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, timeout=900)
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(source / suite), "--check"],
+            cwd=str(source), env=env, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, timeout=900)
+    except subprocess.TimeoutExpired as exc:
+        output = exc.stdout or b""
+        if isinstance(output, str):
+            text = output
+        else:
+            text = output.decode("utf-8", "replace")
+        return "timeout", text
     text = proc.stdout.decode("utf-8", "replace")
-    return proc.returncode == 0, text
+    return classify_suite_result(proc.returncode, text), text
 
 
 def file_digest(path: Path) -> str | None:
@@ -177,13 +218,20 @@ def run_mutant(mutant: dict, source: Path, build: Path) -> bool:
             print(f"{mutant['name']}: incremental build did not change tc-aot")
             return False
         for suite in mutant["suites"]:
-            passed, output = run_suite(source, build, suite)
-            if not passed:
-                print(f"{mutant['name']}: KILLED by {suite}")
+            status, output = run_suite(source, build, suite)
+            if status == "semantic_failure":
+                print(f"{mutant['name']}: KILLED by {suite} (semantic_failure)")
                 tail = "\n".join(output.splitlines()[-8:])
                 print(tail)
                 return True
-            print(f"{mutant['name']}: survived {suite}")
+            if status == "pass":
+                print(f"{mutant['name']}: survived {suite}")
+                continue
+            print(f"{mutant['name']}: INCONCLUSIVE by {suite} ({status})")
+            tail = "\n".join(output.splitlines()[-8:])
+            if tail:
+                print(tail)
+            return False
         print(f"{mutant['name']}: SURVIVED ({mutant['expect']})")
         return False
     finally:
@@ -222,6 +270,7 @@ def main() -> int:
     if CLANG is None or LLD is None:
         print("mutation.audit: clang and ld.lld are required")
         return 1
+    classifier_selftest()
     selected = [m for m in MUTANTS
                 if args.mutant is None or m["name"] in args.mutant]
     survivors = 0

@@ -177,6 +177,7 @@ def main() -> int:
             workloads = {}
             for name in sorted(stage.stage_workloads("Bf", profile)):
                 workloads[name] = {
+                    "iterations": calibration["profiles"][profile]["workloads"][name]["iterations"],
                     "dynamic_insns": 10000 if name == "empty.tc" else 1000000,
                     "duplicate_trace_records": 0,
                     "elf": {"elf_class": expected_class, "elf_sha256": "a" * 64,
@@ -191,7 +192,11 @@ def main() -> int:
             "calibration_sha256": perf.sha256_file(calibration_path),
             "calibration_provenance": calibration["provenance"],
             "fixture_sha256": "b" * 64,
-            "measurement_script_sha256": "c" * 64,
+            "measurement_script_sha256": perf.sha256_file(
+                ROOT / "tests/tools/backend_efficiency_perf.py"),
+            "stage_script_sha256": stage.perf.sha256_file(
+                Path(stage.__file__).resolve()),
+            "iteration_policy": "frozen-minimum/current-environment",
             "qemu_args": "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
             "environment": {"LC_ALL": "C", "LANG": "C", "TZ": "UTC"},
             "tools": recorded_tools, "profiles": environment_profiles,
@@ -214,6 +219,47 @@ def main() -> int:
         rejects("environment B0 rejects excessive startup ratio",
                 lambda: stage.validate_environment_baseline_report(
                     excessive_startup, "Bf", calibration_path, calibration))
+        lowered_iterations = copy.deepcopy(environment)
+        lowered_iterations["profiles"]["aarch64-baremetal"]["struct_field.tc"]["iterations"] = 1
+        rejects("environment B0 rejects iterations below frozen calibration",
+                lambda: stage.validate_environment_baseline_report(
+                    lowered_iterations, "Bf", calibration_path, calibration))
+        wrong_policy = copy.deepcopy(environment)
+        wrong_policy["iteration_policy"] = "dynamic"
+        rejects("environment B0 rejects a dynamic iteration policy",
+                lambda: stage.validate_environment_baseline_report(
+                    wrong_policy, "Bf", calibration_path, calibration))
+        wrong_stage_digest = copy.deepcopy(environment)
+        wrong_stage_digest["stage_script_sha256"] = "0" * 64
+        rejects("environment B0 rejects stage-script digest drift",
+                lambda: stage.validate_environment_baseline_report(
+                    wrong_stage_digest, "Bf", calibration_path, calibration))
+        missing_iterations = copy.deepcopy(environment)
+        missing_iterations["profiles"]["aarch64-baremetal"]["struct_field.tc"].pop("iterations")
+        rejects("environment B0 rejects missing iteration provenance",
+                lambda: stage.validate_environment_baseline_report(
+                    missing_iterations, "Bf", calibration_path, calibration))
+
+        original_measure = stage.perf.measure_once
+        try:
+            def fake_measure(tc_aot, qemu, profile, name, iterations, work, timeout):
+                work.mkdir(parents=True, exist_ok=True)
+                return {"dynamic_insns": 1000 + iterations * 1000}
+
+            stage.perf.measure_once = fake_measure
+            measured_args = SimpleNamespace(timeout=1)
+            iterations, measured = stage.measure_environment_workload(
+                measured_args, root / "tc-aot", "qemu", "aarch64-baremetal",
+                "struct_field.tc", 100, 1000, root / "env-workload")
+            check(iterations == 1000 and measured["dynamic_insns"] == 1001000,
+                  "environment workload did not calibrate upward to the target")
+            iterations, measured = stage.measure_environment_workload(
+                measured_args, root / "tc-aot", "qemu", "aarch64-baremetal",
+                "struct_field.tc", 2000, 1000, root / "env-workload-frozen")
+            check(iterations == 2000 and measured["dynamic_insns"] == 2001000,
+                  "environment workload lowered frozen iterations")
+        finally:
+            stage.perf.measure_once = original_measure
 
         mismatched = root / "mismatched-b0.json"
         payload = json.loads(baseline_path.read_text(encoding="utf-8"))

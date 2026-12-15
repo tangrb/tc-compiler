@@ -12,6 +12,7 @@
 #define _DARWIN_C_SOURCE
 #endif
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +24,7 @@
 #include "backend/common/asm_audit.h"
 #include "backend/common/asm_emit.h"
 #include "backend/common/intrinsic_bits.h"
+#include "driver/aot_driver.h"
 #include "frontend/sem.h"
 #include "runtime/profile.h"
 #include "vm/vm.h"
@@ -970,6 +972,20 @@ static void test_intrinsic_bits_fold(void) {
     tc_analysis_destroy(analysis);
 }
 
+static void test_aot_output_cleanup_error_domain(void) {
+    TcAotOutputs outputs;
+    int fd = open("/dev/null", O_RDONLY);
+    CHECK(fd >= 0);
+    if (fd < 0) {
+        return;
+    }
+    CHECK(close(fd) == 0);
+    tc_aot_outputs_init(&outputs);
+    outputs.output[TC_AOT_OUTPUT_DUMP].staging_fd = fd;
+    CHECK(tc_aot_outputs_release_observations(&outputs) == TC_IMPL_IO);
+    tc_aot_outputs_discard(&outputs);
+}
+
 static void test_inline_asm_audit_edges(void) {
     TcInstrAux aux;
     TcAsmClobber clobbers[10];
@@ -1047,6 +1063,7 @@ int main(void) {
     test_inline_asm_backend_rejects_invalid_ir();
     test_intrinsic_backend_rejects_type_mismatch();
     test_intrinsic_bits_fold();
+    test_aot_output_cleanup_error_domain();
     test_inline_asm_audit_edges();
     if (failures != 0) {
         printf("aot.unit: %d failure(s), %d checks\n", failures, checks);

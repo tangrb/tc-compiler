@@ -23,7 +23,8 @@
 ## 覆盖要求
 
 - `TC-ASM-0027` 与 `TC-ASM-0046` 包含非空 `asm_external_symbols` 正向路径；`0046`
-  同时保留默认空集拒绝路径。正向路径以同名 `<symbol>.S` stub 作为真实链接输入。
+  同时保留默认空集拒绝路径。正向路径以同名 `<symbol>.S` stub 作为真实链接输入；这些 stub 必须纳入版本控制，CI 通过 `git ls-files` 防止本地未跟踪文件造成假通过。
+- 后端测试额外覆盖 AArch64/ARM32 literal pool 外部符号默认拒绝、私有 allowlist 正例、pool 跳过执行、raw `$foo`/`$d` 定义拒绝、注释/字符串中的 mapping/compiler-helper 名称、同 section 多 range 与跨 section 来源审计，以及 100k raw-line 与 20k managed-label 规模回归。
 - `asm_external_symbols` 只由私有测试 harness 消费，不进入公开 CLI。
 - `diagnostic_positions.json` 冻结 7 个 asm 专用码的位置样本；loader 直接从源码校验 token 行列，产品首诊由 M1 验证。
 - `assertions` 中的 `cover:<id>` 是机器可读结构覆盖标记；94 项由 fixture 证明，6 项由 M0a 外部探针证明，合计覆盖计划 §3.5 的 100 个要求。

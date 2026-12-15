@@ -116,6 +116,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 自动化流程：每次实现默认评估并补齐对抗覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项收尾检查；其中 48 项复用 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均逐项保存证据，中断后可用同一命令续跑。`--phase static` 仅跑收尾检查，`--no-reuse-gates` 与 `--no-resume-static` 分别强制重跑对应门禁；`tests/acceptance.py --mode auto` 对新建全量运行使用单进程 CTest 调度并生成虚拟分片，CI/ASan/Release 与 PR 模板同步强制。
+- 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
+- 0.0.50 当前验证：完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 10/10、closeout 51/51 通过；三轮扩大覆盖面对抗性审查已完成。
 - 版本：0.0.50 工具链/语言与契约 2 已落地；M1–M4 产品行为已实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。

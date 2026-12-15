@@ -616,8 +616,30 @@ def run_elf(profile: str, elf: Path, directory: Path):
     return engine.run_aarch64_baremetal_elf(elf, b"", directory)
 
 
+def aarch64_composite_call_by_reference(text: str) -> bool:
+    start = text.find("tc_function_1:")
+    end = text.find(".size tc_function_1", start)
+    if start < 0 or end < 0:
+        return False
+    body = text[start:end]
+    call = body.find("bl tc_function_0")
+    if call < 0:
+        return False
+    lines = [line.strip() for line in body[:call].splitlines()]
+    source = None
+    source_index = -1
+    for index in range(len(lines) - 1, -1, -1):
+        if lines[index].startswith("mov x0,"):
+            source = lines[index].split(",", 1)[1].strip()
+            source_index = index
+            break
+    if source is None or not source.startswith("x"):
+        return False
+    return any(line == f"mov {source}, sp" for line in lines[:source_index])
+
+
 def build_and_run(profile: str, lib: str, c_code: str,
-                  directory: Path) -> tuple[int, bytes, str]:
+                  directory: Path, case_id: str | None = None) -> tuple[int, bytes, str]:
     (directory / "lib.tc").write_text(lib, encoding="utf-8")
     (directory / "root.tc").write_text(ROOT_TC, encoding="utf-8")
     assembly = directory / "gen.s"
@@ -636,6 +658,8 @@ def build_and_run(profile: str, lib: str, c_code: str,
     calls = text.count(f"{call_instruction} tc_function_0")
     if calls != 1:
         return 1, b"", f"expected one caller to target call, found {calls}"
+    if case_id == "TC-ABI-REV-0006" and not aarch64_composite_call_by_reference(text):
+        return 1, b"", "24-byte composite caller was not passed by reference"
     text = text.replace("tc_main", "tc_program_main")
     if profile == "arm32-baremetal":
         marker = ("  .thumb_func\n  .type tc_function_1, %function\n")
@@ -697,17 +721,16 @@ def main() -> int:
         directory = engine.temporary_directory("tc-rev-interop-")
         try:
             code, stdout, diagnostic = build_and_run(
-                item["profile"], item["lib"], item["c"], directory)
-        except (OSError, subprocess.TimeoutExpired) as exc:
+                item["profile"], item["lib"], item["c"], directory, item["id"])
+        except (OSError, subprocess.TimeoutExpired, engine.CaseError) as exc:
             print(f"{CASE_ID}: {item['name']}: {exc}")
-            failures += 1
-            continue
+            return 1
         actual = stdout.decode("utf-8", "replace")
         if actual != item["out"]:
-            failures += 1
             print(f"{CASE_ID}: {item['name']}: stdout {actual!r} != "
                   f"{item['out']!r}")
             print(f"  exit {code}; diagnostic {diagnostic!r}")
+            return 1
         elif code != 0 or "none" not in diagnostic:
             failures += 1
             print(f"{CASE_ID}: {item['name']}: exit {code}, record "

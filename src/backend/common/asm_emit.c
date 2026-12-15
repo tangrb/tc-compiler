@@ -1,5 +1,6 @@
 #include "backend/common/asm_emit.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "backend/common/debug_emit.h"
@@ -147,11 +148,24 @@ static TcImplError write_bytes(FILE *out, const char *text, size_t size) {
                : TC_IMPL_IO;
 }
 
-TcImplError tc_asm_emit_raw(FILE *out, const TcInstrAux *aux,
-                            size_t unit_index, size_t instr_index,
-                            const char *const *replacements,
-                            const TcLineMap *linemap, const TcInstr *instr,
-                            char *error, size_t error_capacity) {
+static size_t asm_label_hash(const char *text, size_t length) {
+    uint64_t hash = UINT64_C(1469598103934665603);
+    size_t i;
+    for (i = 0u; i < length; i++) {
+        hash ^= (uint8_t)text[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return (size_t)hash;
+}
+
+static TcImplError emit_raw_with_labels(FILE *out, const TcInstrAux *aux,
+                                        size_t unit_index, size_t instr_index,
+                                        const char *const *replacements,
+                                        const TcLineMap *linemap,
+                                        const TcInstr *instr,
+                                        const size_t *label_slots,
+                                        size_t label_slot_capacity,
+                                        char *error, size_t error_capacity) {
     size_t i = 0u;
     uint32_t raw_line = 1u;
     (void)error;
@@ -242,17 +256,38 @@ TcImplError tc_asm_emit_raw(FILE *out, const TcInstrAux *aux,
                    ident_char((unsigned char)aux->u.asm_body.text[end])) {
                 end++;
             }
-            for (j = 0u; j < aux->u.asm_body.label_count; j++) {
-                const TcAsmLabel *label = &aux->u.asm_body.labels[j];
-                if (strlen(label->name) == end - start &&
-                    memcmp(label->name, aux->u.asm_body.text + start,
-                           end - start) == 0) {
-                    if (fprintf(out, ".Ltc_asm_%zu_%zu_%u", unit_index,
-                                instr_index, label->symbol_suffix) < 0) {
-                        return TC_IMPL_IO;
+            if (label_slots != NULL) {
+                size_t slot = asm_label_hash(aux->u.asm_body.text + start,
+                                             end - start) &
+                              (label_slot_capacity - 1u);
+                while (label_slots[slot] != 0u) {
+                    const TcAsmLabel *label =
+                        &aux->u.asm_body.labels[label_slots[slot] - 1u];
+                    if (strlen(label->name) == end - start &&
+                        memcmp(label->name, aux->u.asm_body.text + start,
+                               end - start) == 0) {
+                        if (fprintf(out, ".Ltc_asm_%zu_%zu_%u", unit_index,
+                                    instr_index, label->symbol_suffix) < 0) {
+                            return TC_IMPL_IO;
+                        }
+                        found = 1;
+                        break;
                     }
-                    found = 1;
-                    break;
+                    slot = (slot + 1u) & (label_slot_capacity - 1u);
+                }
+            } else {
+                for (j = 0u; j < aux->u.asm_body.label_count; j++) {
+                    const TcAsmLabel *label = &aux->u.asm_body.labels[j];
+                    if (strlen(label->name) == end - start &&
+                        memcmp(label->name, aux->u.asm_body.text + start,
+                               end - start) == 0) {
+                        if (fprintf(out, ".Ltc_asm_%zu_%zu_%u", unit_index,
+                                    instr_index, label->symbol_suffix) < 0) {
+                            return TC_IMPL_IO;
+                        }
+                        found = 1;
+                        break;
+                    }
                 }
             }
             if (!found) {
@@ -269,12 +304,35 @@ TcImplError tc_asm_emit_raw(FILE *out, const TcInstrAux *aux,
             raw_line++;
         }
     }
+    if (aux->u.asm_body.text_size != 0u &&
+        aux->u.asm_body.text[aux->u.asm_body.text_size - 1u] != '\n' &&
+        fputc('\n', out) == EOF) {
+        return TC_IMPL_IO;
+    }
     if (aux->u.asm_body.target == TC_ASM_AARCH64) {
         if (fprintf(out,
+                    "  b .Ltc_asm_%zu_%zu_pool_done\n"
+                    "  .ltorg\n"
+                    ".Ltc_asm_%zu_%zu_pool_done:\n"
                     ".Ltc_asm_%zu_%zu_raw_end:\n"
                     "  .section .tc_asm_sources,\"\",%%progbits\n"
                     "  .quad .Ltc_asm_%zu_%zu_raw_start, .Ltc_asm_%zu_%zu_raw_end\n"
                     "  .previous\n",
+                    unit_index, instr_index, unit_index, instr_index,
+                    unit_index, instr_index, unit_index, instr_index,
+                    unit_index, instr_index) < 0) {
+            return TC_IMPL_IO;
+        }
+    } else if (aux->u.asm_body.target == TC_ASM_ARM32) {
+        if (fprintf(out,
+                    "  b .Ltc_asm_%zu_%zu_pool_done\n"
+                    "  .ltorg\n"
+                    ".Ltc_asm_%zu_%zu_pool_done:\n"
+                    ".Ltc_asm_%zu_%zu_raw_end:\n"
+                    "  .section .tc_asm_sources,\"\",%%progbits\n"
+                    "  .long .Ltc_asm_%zu_%zu_raw_start, .Ltc_asm_%zu_%zu_raw_end\n"
+                    "  .previous\n",
+                    unit_index, instr_index, unit_index, instr_index,
                     unit_index, instr_index, unit_index, instr_index,
                     unit_index, instr_index) < 0) {
             return TC_IMPL_IO;
@@ -291,4 +349,64 @@ TcImplError tc_asm_emit_raw(FILE *out, const TcInstrAux *aux,
         }
     }
     return ferror(out) ? TC_IMPL_IO : TC_IMPL_OK;
+}
+
+TcImplError tc_asm_emit_raw(FILE *out, const TcInstrAux *aux,
+                             size_t unit_index, size_t instr_index,
+                             const char *const *replacements,
+                             const TcLineMap *linemap, const TcInstr *instr,
+                             char *error, size_t error_capacity) {
+    size_t *label_slots = NULL;
+    size_t label_slot_capacity = 1u;
+    size_t i;
+    TcImplError impl;
+    if (out == NULL || aux == NULL || aux->kind != TC_INSTR_AUX_ASM ||
+        (aux->u.asm_body.operand_count != 0u && replacements == NULL) ||
+        (linemap != NULL && instr == NULL)) {
+        return TC_IMPL_INTERNAL;
+    }
+    if (aux->u.asm_body.label_count > 16u) {
+        if (aux->u.asm_body.label_count > SIZE_MAX / 2u) {
+            return TC_IMPL_INTERNAL;
+        }
+        while (label_slot_capacity < aux->u.asm_body.label_count * 2u) {
+            if (label_slot_capacity > SIZE_MAX / 2u) {
+                return TC_IMPL_INTERNAL;
+            }
+            label_slot_capacity *= 2u;
+        }
+        if (label_slot_capacity > SIZE_MAX / sizeof(size_t)) {
+            return TC_IMPL_INTERNAL;
+        }
+        label_slots = (size_t *)calloc(label_slot_capacity, sizeof(size_t));
+        if (label_slots == NULL) {
+            return TC_IMPL_OOM;
+        }
+        for (i = 0u; i < aux->u.asm_body.label_count; i++) {
+            const TcAsmLabel *label = &aux->u.asm_body.labels[i];
+            size_t slot;
+            if (label->name == NULL || label->name[0] == '\0') {
+                free(label_slots);
+                return TC_IMPL_INTERNAL;
+            }
+            slot = asm_label_hash(label->name, strlen(label->name)) &
+                   (label_slot_capacity - 1u);
+            while (label_slots[slot] != 0u) {
+                size_t prior = label_slots[slot] - 1u;
+                const TcAsmLabel *existing =
+                    &aux->u.asm_body.labels[prior];
+                if (strcmp(existing->name, label->name) == 0) {
+                    free(label_slots);
+                    return TC_IMPL_INTERNAL;
+                }
+                slot = (slot + 1u) & (label_slot_capacity - 1u);
+            }
+            label_slots[slot] = i + 1u;
+        }
+    }
+    impl = emit_raw_with_labels(out, aux, unit_index, instr_index, replacements,
+                                linemap, instr, label_slots,
+                                label_slot_capacity, error, error_capacity);
+    free(label_slots);
+    return impl;
 }

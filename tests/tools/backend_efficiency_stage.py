@@ -67,6 +67,9 @@ def validate_environment_baseline_report(report: dict, stage: str,
     require(isinstance(report, dict) and report.get("schema") == 1 and
             report.get("kind") == "M0b-B0-environment",
             "invalid environment B0 report")
+    require(report.get("iteration_policy") ==
+            "frozen-minimum/current-environment",
+            "invalid environment B0 iteration policy")
     require(valid_commit(report.get("baseline_commit")),
             "invalid environment B0 baseline commit")
     if expected_commit is not None:
@@ -80,8 +83,12 @@ def validate_environment_baseline_report(report: dict, stage: str,
             "environment B0 baseline tag commit mismatch")
     require(b0.valid_digest(report.get("fixture_sha256")),
             "invalid environment B0 fixture digest")
-    require(b0.valid_digest(report.get("measurement_script_sha256")),
-            "invalid environment B0 measurement script digest")
+    require(report.get("measurement_script_sha256") ==
+            perf.sha256_file(ROOT / "tests/tools/backend_efficiency_perf.py"),
+            "environment B0 measurement script digest mismatch")
+    require(report.get("stage_script_sha256") ==
+            perf.sha256_file(Path(__file__).resolve()),
+            "environment B0 stage script digest mismatch")
     require(report.get("qemu_args") ==
             "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
             "invalid environment B0 QEMU arguments")
@@ -121,6 +128,10 @@ def validate_environment_baseline_report(report: dict, stage: str,
                     type(entry.get("duplicate_trace_records")) is int and
                     entry["duplicate_trace_records"] >= 0,
                     f"{profile}/{name}: invalid environment B0 measurement")
+            iterations = entry.get("iterations")
+            frozen_iterations = calibration["profiles"][profile]["workloads"][name]["iterations"]
+            require(type(iterations) is int and iterations >= frozen_iterations,
+                    f"{profile}/{name}: environment iterations fell below frozen calibration")
             elf = entry.get("elf")
             require(isinstance(elf, dict) and elf.get("elf_class") == expected_class and
                     b0.valid_digest(elf.get("elf_sha256")) and
@@ -328,6 +339,40 @@ def build_environment_baseline(args: argparse.Namespace,
     return tc_aot, root
 
 
+def measure_environment_workload(args: argparse.Namespace, tc_aot: Path,
+                                 qemu: str, profile: str, name: str,
+                                 frozen_iterations: int, empty_count: int,
+                                 work: Path) -> tuple[int, dict]:
+    target = max(perf.TARGET_INSNS, 100 * empty_count)
+    one = perf.measure_once(tc_aot, qemu, profile, name, 1,
+                            work / "calibrate-1", args.timeout)
+    shutil.rmtree(work / "calibrate-1")
+    slope = one["dynamic_insns"] - empty_count
+    require(slope > 0, f"{profile}/{name}: environment slope is not positive")
+    iterations = max(frozen_iterations, (target + slope - 1) // slope)
+    cache = {1: one}
+
+    def count(value: int) -> dict:
+        if value not in cache:
+            measured = perf.measure_once(
+                tc_aot, qemu, profile, name, value,
+                work / f"calibrate-{value}", args.timeout)
+            shutil.rmtree(work / f"calibrate-{value}")
+            cache[value] = measured
+        return cache[value]
+
+    current = count(iterations)
+    while current["dynamic_insns"] < target or \
+            100 * empty_count > current["dynamic_insns"]:
+        if current["dynamic_insns"] < target:
+            iterations += max(
+                1, (target - current["dynamic_insns"] + slope - 1) // slope)
+        else:
+            iterations += 1
+        current = count(iterations)
+    return iterations, current
+
+
 def collect_environment_baseline(args: argparse.Namespace,
                                  calibration: dict) -> tuple[Path, dict]:
     tc_aot, root = build_environment_baseline(args, calibration)
@@ -339,6 +384,7 @@ def collect_environment_baseline(args: argparse.Namespace,
     frozen_baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
     output = args.work_dir / "environment-b0.json"
     measurement_sha256 = perf.sha256_file(ROOT / "tests/tools/backend_efficiency_perf.py")
+    stage_sha256 = perf.sha256_file(Path(__file__).resolve())
     if output.is_file():
         cached = json.loads(output.read_text(encoding="utf-8"))
         try:
@@ -350,6 +396,7 @@ def collect_environment_baseline(args: argparse.Namespace,
         if (cached is not None and cached.get("tools") == perf.tool_records(args) and
                 cached.get("stage") == args.stage and
                 cached.get("measurement_script_sha256") == measurement_sha256 and
+                cached.get("stage_script_sha256") == stage_sha256 and
                 cached.get("fixture_sha256") == perf.tree_hash(fixture_paths)):
             return output, cached
     report = {
@@ -362,6 +409,8 @@ def collect_environment_baseline(args: argparse.Namespace,
         "calibration_provenance": calibration["provenance"],
         "fixture_sha256": perf.tree_hash(fixture_paths),
         "measurement_script_sha256": measurement_sha256,
+        "stage_script_sha256": stage_sha256,
+        "iteration_policy": "frozen-minimum/current-environment",
         "tools": perf.tool_records(args),
         "qemu_args": "-accel tcg,one-insn-per-tb=on -d exec -D <log>",
         "environment": {"LC_ALL": "C", "LANG": "C", "TZ": "UTC"},
@@ -373,12 +422,26 @@ def collect_environment_baseline(args: argparse.Namespace,
         workloads = {}
         names = ["empty.tc"] + [name for name in STAGES[args.stage]
                                 if applicable(args.stage, profile, name)]
-        for name in names:
-            iterations = calibration["profiles"][profile]["workloads"][name]["iterations"]
+        empty_iterations = calibration["profiles"][profile]["workloads"]["empty.tc"]["iterations"]
+        empty_work = root / "measure" / profile / "empty.tc"
+        empty = perf.measure_once(tc_aot, qemu_for[profile], profile, "empty.tc",
+                                  empty_iterations, empty_work, args.timeout)
+        workloads["empty.tc"] = {
+            "iterations": empty_iterations,
+            "dynamic_insns": empty["dynamic_insns"],
+            "duplicate_trace_records": empty["duplicate_trace_records"],
+            "elf": {key: empty[key] for key in
+                    ("elf_class", "elf_sha256", "file_bytes", "text_bytes")},
+        }
+        shutil.rmtree(empty_work)
+        for name in names[1:]:
+            frozen_iterations = calibration["profiles"][profile]["workloads"][name]["iterations"]
             work = root / "measure" / profile / name
-            measured = perf.measure_once(tc_aot, qemu_for[profile], profile, name,
-                                         iterations, work, args.timeout)
+            iterations, measured = measure_environment_workload(
+                args, tc_aot, qemu_for[profile], profile, name,
+                frozen_iterations, empty["dynamic_insns"], work)
             workloads[name] = {
+                "iterations": iterations,
                 "dynamic_insns": measured["dynamic_insns"],
                 "duplicate_trace_records": measured["duplicate_trace_records"],
                 "elf": {key: measured[key] for key in
@@ -386,11 +449,11 @@ def collect_environment_baseline(args: argparse.Namespace,
             }
             shutil.rmtree(work)
         report["profiles"][profile] = workloads
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(canonical_report(report))
     validate_environment_baseline_report(
         report, args.stage, args.calibration, calibration,
         frozen_baseline["provenance"]["head_commit"])
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(canonical_report(report))
     return output, report
 
 
@@ -431,7 +494,9 @@ def collect(args: argparse.Namespace) -> dict:
     for profile in perf.PROFILES:
         print(f"{args.stage} {profile}", file=sys.stderr)
         profile_dir = args.work_dir / profile
-        empty_iterations = calibration["profiles"][profile]["workloads"]["empty.tc"]["iterations"]
+        empty_iterations = baseline["profiles"][profile]["empty.tc"].get(
+            "iterations",
+            calibration["profiles"][profile]["workloads"]["empty.tc"]["iterations"])
         empty = [perf.measure_once(args.tc_aot, qemu_for[profile], profile, "empty.tc",
                                    empty_iterations, profile_dir / f"empty-{index}",
                                    args.timeout) for index in range(3)]
@@ -442,7 +507,9 @@ def collect(args: argparse.Namespace) -> dict:
         for name in STAGES[args.stage]:
             if not applicable(args.stage, profile, name):
                 continue
-            iterations = calibration["profiles"][profile]["workloads"][name]["iterations"]
+            iterations = baseline["profiles"][profile][name].get(
+                "iterations",
+                calibration["profiles"][profile]["workloads"][name]["iterations"])
             root_a = profile_dir / name / "root-a"
             root_b = profile_dir / name / "root-b"
             hashes_a = b0.build_root(args.tc_aot, profile, perf.PERF_DIR / name,

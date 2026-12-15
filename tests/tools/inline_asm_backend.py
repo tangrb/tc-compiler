@@ -158,6 +158,53 @@ def shape(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> dict:
     require(debug.count("  .loc ") >= 4, "raw-line debug locations were not emitted")
     checked += 2
 
+    for target, profile, instruction in (
+            ("aarch64", "aarch64-linux-user", "ldr x0, =0x12345678"),
+            ("arm32", "arm32-baremetal", "ldr r0, =0x12345678")):
+        source = work / f"literal-pool-{target}.tc"
+        source.write_text(
+            "#program\nunsafe then\n    _ = asm." + target + " then\n"
+            "        " + instruction + "\n    end\nend\n", encoding="utf-8")
+        output = work / f"literal-pool-{target}.s"
+        result = build(tc_aot, source, work, profile, output, "asm", cc, ld)
+        require(result.returncode == 0 and output.is_file(),
+                f"{target}: literal-pool assembly build failed")
+        text = output.read_text(encoding="utf-8")
+        branch = "  b .Ltc_asm_0_0_pool_done\n"
+        require(branch in text and "  .ltorg\n" in text and
+                text.index(branch) < text.index("  .ltorg\n") <
+                text.index(".Ltc_asm_0_0_raw_end:\n"),
+                f"{target}: literal pool is not skipped and source-attributed")
+        checked += 1
+
+    raw_scale = work / "raw-line-scale.tc"
+    raw_scale.write_text(
+        "#program\nunsafe then\n    _ = asm.aarch64 then\n" +
+        "        nop\n" * 100000 + "    end\nend\n", encoding="utf-8")
+    raw_scale_output = work / "raw-line-scale.s"
+    require(build(tc_aot, raw_scale, work, "aarch64-linux-user",
+                  raw_scale_output, "asm", cc, ld, "--debug").returncode == 0,
+            "100k raw-line debug build failed")
+    with raw_scale_output.open(encoding="utf-8") as stream:
+        locations = sum(1 for line in stream if line.startswith("  .loc "))
+    require(locations >= 100000, "100k raw-line debug locations were not emitted")
+    checked += 1
+
+    label_scale = work / "managed-label-scale.tc"
+    label_scale.write_text(
+        "#program\nunsafe then\n    _ = asm.aarch64 then\n" +
+        "".join(f"        @@L{i}:\n" for i in range(20000)) +
+        "".join(f"        b @@L{i}\n" for i in range(20000)) +
+        "    end\nend\n", encoding="utf-8")
+    label_scale_output = work / "managed-label-scale.s"
+    require(build(tc_aot, label_scale, work, "aarch64-linux-user",
+                  label_scale_output, "asm", cc, ld).returncode == 0,
+            "20k managed-label/reference build failed")
+    require(label_scale_output.read_text(encoding="utf-8").count(
+                ".Ltc_asm_") >= 40000,
+            "20k managed-label/reference output is incomplete")
+    checked += 1
+
     for name, profile in [("TC-ASM-0001.01", "aarch64-linux-user"),
                           ("TC-ASM-0011.01", "aarch64-linux-user"),
                           ("TC-ASM-0004.02", "arm32-baremetal")]:
@@ -264,6 +311,25 @@ def execute(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> dict
     require(rv_obs.stdout == b"1\n2\n" and rv_obs.exit == 0,
             f"RISC-V32 large-offset writeback clobbered an operand: {rv_obs.stdout!r}")
     checked += 1
+
+    for target, profile, instruction in (
+            ("aarch64", "aarch64-linux-user", "ldr x0, =0x12345678"),
+            ("arm32", "arm32-baremetal", "ldr r0, =0x12345678")):
+        source = work / f"literal-pool-fallthrough-{target}.tc"
+        source.write_text(
+            "#program\nunsafe then\n    _ = asm." + target + " then\n"
+            "        " + instruction + "\n    end\n"
+            "    _ = writeln int32, 7\nend\n", encoding="utf-8")
+        output = work / f"literal-pool-fallthrough-{target}.elf"
+        result = build(tc_aot, source, work, profile, output, "elf", cc, ld)
+        require(result.returncode == 0 and output.is_file(),
+                f"{target}: literal-pool fallthrough build failed")
+        obs = (engine.run_elf(output, b"", work / f"literal-{target}.diag", work)
+               if profile == "aarch64-linux-user"
+               else arm32_engine.run_arm32_elf(output, b"", work))
+        require(obs.stdout == b"7\n" and obs.exit == 0,
+                f"{target}: execution fell into literal pool: {obs.stdout!r}")
+        checked += 1
     return {"mode": "execution", "result": "PASS", "checks": checked}
 
 
@@ -383,6 +449,7 @@ def audit_object(allowlist: Path, obj: Path, *allowed: str,
 
 def adversarial(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> dict:
     checked = 0
+    readelf = toolchain.which("llvm-readelf") or toolchain.which("readelf")
     for name in ("TC-ASM-0025.01", "TC-ASM-0046.02"):
         case_dir, sub = next((d, s) for d, s in load_cases() if s["id"] == name)
         source = fixtures.materialize_source(case_dir, sub, work)
@@ -394,6 +461,119 @@ def adversarial(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> 
             require(result.returncode == 70 and not output.exists(),
                     f"{name}/{profile}: adversarial build did not fail closed")
             checked += 1
+
+    for target, profile, instruction in (
+            ("aarch64", "aarch64-linux-user", "ldr x0, =memcpy"),
+            ("arm32", "arm32-baremetal", "ldr r0, =memcpy")):
+        source = work / f"adv-literal-{target}.tc"
+        source.write_text(
+            "#program\nunsafe then\n    _ = asm." + target + " then\n"
+            "        " + instruction + "\n    end\nend\n", encoding="utf-8")
+        rejected = work / f"adv-literal-{target}.o"
+        if rejected.exists():
+            rejected.unlink()
+        result = build(tc_aot, source, work, profile, rejected, "obj", cc, ld)
+        require(result.returncode == 70 and not rejected.exists(),
+                f"{target}: literal-pool external symbol bypassed the empty allowlist")
+        checked += 1
+        allowed = work / f"adv-literal-{target}-allowed.o"
+        result = build(allowlist, source, work, profile, allowed, "obj", cc, ld,
+                       "--allow-symbol=memcpy")
+        require(result.returncode == 0 and allowed.is_file(),
+                f"{target}: explicit literal-pool allowlist was rejected")
+        relocations = run([readelf, "-r", str(allowed)])
+        require(relocations.returncode == 0 and b"memcpy" in relocations.stdout,
+                f"{target}: allowed literal-pool relocation was not independently observed")
+        checked += 2
+
+    for target, profile, symbol in (
+            ("aarch64", "aarch64-linux-user", "$foo"),
+            ("aarch64", "aarch64-linux-user", "$d"),
+            ("arm32", "arm32-baremetal", "$a"),
+            ("arm32", "arm32-baremetal", "$t"),
+            ("riscv32", "riscv32-baremetal", "$xrvfoo")):
+        source = work / f"adv-mapping-{target}-{symbol[1:]}.tc"
+        source.write_text(
+            "#program\nunsafe then\n    _ = asm." + target + " then\n"
+            f"        {symbol}:\n        nop\n    end\nend\n", encoding="utf-8")
+        rejected = work / f"adv-mapping-{target}-{symbol[1:]}.o"
+        if rejected.exists():
+            rejected.unlink()
+        result = build(tc_aot, source, work, profile, rejected, "obj", cc, ld)
+        require(result.returncode == 70 and not rejected.exists(),
+                f"{target}/{symbol}: raw mapping-symbol definition was not rejected")
+        checked += 1
+
+    comment_mapping = work / "adv-comment-mapping.tc"
+    comment_mapping.write_text(
+        "#program\nunsafe then\n    _ = asm.aarch64 then\n"
+        "        // $d:\n        ldr x0, =0x12345678\n    end\nend\n",
+        encoding="utf-8")
+    comment_mapping_obj = work / "adv-comment-mapping.o"
+    require(build(tc_aot, comment_mapping, work, "aarch64-linux-user",
+                  comment_mapping_obj, "obj", cc, ld).returncode == 0 and
+            comment_mapping_obj.is_file(),
+            "mapping-symbol text in a comment rejected a legal literal pool")
+    checked += 1
+
+    comment_helper = work / "adv-comment-compiler-helper.tc"
+    comment_helper.write_text(
+        "#program\nstruct S then\nvar a: int8\nvar b: int16\n"
+        "var c: int32\nvar d: int64\nend\n"
+        "var s: S = make S, 1, 2, 3, 4\nunsafe then\n"
+        "    _ = asm.aarch64 then\n"
+        "        // memset memcpy memmove are compiler helpers\n"
+        "        nop\n    end\nend\n", encoding="utf-8")
+    comment_helper_asm = work / "adv-comment-compiler-helper.s"
+    require(build(tc_aot, comment_helper, work, "aarch64-linux-user",
+                  comment_helper_asm, "asm", cc, ld).returncode == 0 and
+            "memset" in comment_helper_asm.read_text(encoding="utf-8"),
+            "compiler-helper comment control did not emit memset")
+    comment_helper_obj = work / "adv-comment-compiler-helper.o"
+    require(build(tc_aot, comment_helper, work, "aarch64-linux-user",
+                  comment_helper_obj, "obj", cc, ld).returncode == 0 and
+            comment_helper_obj.is_file(),
+            "compiler-helper names in a comment were treated as raw references")
+    checked += 2
+
+    multi_range = work / "adv-multi-range.tc"
+    multi_range.write_text(
+        "#program\nunsafe then\n"
+        "    _ = asm.aarch64 then\n        ldr x0, =0x12345678\n    end\n"
+        "    _ = asm.aarch64 then\n        ldr x1, =memcpy\n    end\nend\n",
+        encoding="utf-8")
+    multi_range_obj = work / "adv-multi-range.o"
+    if multi_range_obj.exists():
+        multi_range_obj.unlink()
+    result = build(tc_aot, multi_range, work, "aarch64-linux-user",
+                   multi_range_obj, "obj", cc, ld)
+    require(result.returncode == 70 and not multi_range_obj.exists(),
+            "second raw-asm range bypassed the external-symbol allowlist")
+    checked += 1
+
+    multi_section_lib = work / "adv_multi_section_lib.tc"
+    multi_section_root = work / "adv_multi_section_root.tc"
+    multi_section_lib.write_text(
+        "#lib\npublic func f0() int32 then\n    unsafe then\n"
+        "        var y: int32 = asm.aarch64 then\n"
+        "            ldr x0, =0x12345678\n        end\n"
+        "        _ = return y\n    end\nend\n"
+        "public func f1() int32 then\n    unsafe then\n"
+        "        var y: int32 = asm.aarch64 then\n"
+        "            ldr x0, =memcpy\n        end\n"
+        "        _ = return y\n    end\nend\n", encoding="utf-8")
+    multi_section_root.write_text(
+        "#program\nimport adv_multi_section_lib\n_ = writeln int32, 0\n",
+        encoding="utf-8")
+    multi_section_obj = work / "adv-multi-section.o"
+    if multi_section_obj.exists():
+        multi_section_obj.unlink()
+    result = build(tc_aot, multi_section_root, work, "aarch64-linux-user",
+                   multi_section_obj, "obj", cc, ld)
+    require(result.returncode == 70 and not multi_section_obj.exists(),
+            "raw-asm range in a second section bypassed the allowlist")
+    checked += 1
+
     case_dir, sub = next((d, s) for d, s in load_cases()
                          if s["id"] == "TC-ASM-0001.01")
     source = fixtures.materialize_source(case_dir, sub, work)
@@ -466,7 +646,24 @@ def adversarial(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> 
     mutated("raw-weak-definition", ".weak foo\nfoo:\n", 70)
     mutated("missing-source-map", "", 71, remove_map=True)
 
-    readelf = toolchain.which("llvm-readelf") or toolchain.which("readelf")
+    outside = base_text.replace(start_marker,
+                                start_marker + "ldr x0, =memcpy\n", 1)
+    outside = outside.replace("  .ltorg\n", "", 1)
+    outside = outside.replace(end_marker, end_marker + "  .ltorg\n", 1)
+    outside_asm = work / "adv-literal-pool-outside-range.s"
+    outside_obj = work / "adv-literal-pool-outside-range.o"
+    outside_asm.write_text(outside, encoding="utf-8")
+    require(assemble_aarch64(cc, outside_asm, outside_obj).returncode == 0,
+            "out-of-range literal-pool mutation did not assemble")
+    audited = audit_object(allowlist, outside_obj,
+                           raw_text="ldr x0, =memcpy\n")
+    require(audited.returncode == 71,
+            "out-of-range raw relocation was not rejected as unattributed")
+    outside_relocs = run([readelf, "-r", str(outside_obj)])
+    require(outside_relocs.returncode == 0 and b"memcpy" in outside_relocs.stdout,
+            "out-of-range literal-pool relocation was not independently observed")
+    checked += 2
+
     local_obj = work / "adv-raw-local-definition.o"
     local_symbols = run([readelf, "-s", str(local_obj)])
     local_relocs = run([readelf, "-r", str(local_obj)])

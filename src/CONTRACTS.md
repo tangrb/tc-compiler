@@ -180,7 +180,11 @@ contract check.
   calibration digest and provenance. When tool versions, the measurement script,
   or measurement fixtures change, the stage rebuilds the frozen B0 source commit
   with the current toolchain and compares only same-environment metrics; mixed
-  toolchain comparisons fail closed.
+  toolchain comparisons fail closed. Frozen iteration counts remain a lower bound:
+  the environment B0 may increase per-workload iterations to preserve the dynamic
+  instruction target and the 1% startup limit, records the adjusted counts, and
+  uses the same counts for B0 and Bf. Stage and measurement script digests are
+  bound to the report, which is written before final validation.
 - Property cases may declare paired `shard_index`/`shard_count` values. The
   `lex_random` adapter preserves the unsharded random sequence across shards and
   reports global trial numbers in counterexamples.
@@ -320,6 +324,22 @@ contract check.
   printed after stdio and potential-input identity checks. Help/version stdout
   uses the same guard. Partial checks reject explicit `--emit`/`--output`
   before frontend work.
+- Raw-asm source ranges include explicit AArch64/ARM32 literal pools: the emitter
+  places an unconditional skip branch and `.ltorg` before `raw_end`, so pool
+  relocations remain source-attributed without falling through into data. The
+  object audit reads both REL and RELA addends, binary-searches source ranges and
+  preindexes raw symbol tokens. Mapping-symbol exemptions use exact target ABI
+  names and reject raw definitions/references; `.L` token scanning remains blind
+  as required, while mapping-token scanning ignores comments and quoted strings.
+  Out-of-range relocations to
+  non-compiler symbols fail closed with 71; compiler memory helpers are accepted
+  only when the raw text does not reference them.
+- Raw-line lookup uses the contiguous per-instruction line-map entries. Managed
+  label duplicate/reference lookup and backend label replacement use hash
+  indexes, preserving source-order diagnostics and deterministic symbol suffixes.
+- Observation-output cleanup returns `TcImplError`; conversion to a process exit
+  status happens only at the CLI boundary. Cleanup I/O therefore remains 70 and
+  is never reinterpreted as an invalid internal status.
 - The shared deterministic line map emits `tc-linemap` version 3 with stable key
   order and external markers for `../`, `./` and cross-volume fallback display
   paths. AOT debug assembly uses those final-IR spans in instruction order for

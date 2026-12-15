@@ -56,7 +56,10 @@ python3 tests/run.py --build-dir .tmp/build
 ```
 
 Build requirements: Clang with strict C11 and GNU language extensions disabled,
-CMake 3.16+, Python 3 and a POSIX 2008 environment. Host feature-test macros must stay
+CMake 3.16+, Python 3 and a POSIX 2008 environment. Before full validation, run
+`bash .github/scripts/required-tools.sh`; it checks LLVM/QEMU/GDB tools and confirms
+that inline-asm external-symbol stubs are tracked by git, failing immediately on omissions.
+Host feature-test macros must stay
 translation-unit local; `realpath` users define `_XOPEN_SOURCE=700`. The only
 allowed compiler extensions are format attributes, frozen runtime section attributes and target-seam inline assembly;
 checked arithmetic, bit length, wide integers, temporary-file publication and

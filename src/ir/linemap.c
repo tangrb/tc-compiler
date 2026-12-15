@@ -341,17 +341,31 @@ const TcLineMapEntry *tc_linemap_find_instr(const TcLineMap *linemap,
 const TcLineMapEntry *tc_linemap_find_asm_line(const TcLineMap *linemap,
                                               const TcInstr *instr,
                                               uint32_t raw_line) {
-    size_t i;
+    const TcLineMapEntry *first;
+    size_t index;
+    size_t offset;
     if (linemap == NULL || instr == NULL || raw_line == 0u) {
         return NULL;
     }
-    for (i = 0u; i < linemap->count; i++) {
-        const TcLineMapEntry *entry = &linemap->entries[i];
-        if (entry->instr == instr && entry->raw_line == raw_line) {
-            return entry;
+    first = tc_linemap_find_instr(linemap, instr);
+    if (first == NULL && linemap->lookup == NULL) {
+        for (index = 0u; index < linemap->count; index++) {
+            if (linemap->entries[index].instr == instr) {
+                first = &linemap->entries[index];
+                break;
+            }
         }
     }
-    return NULL;
+    if (first == NULL || first->raw_line == 0u || raw_line < first->raw_line) {
+        return NULL;
+    }
+    index = (size_t)(first - linemap->entries);
+    offset = (size_t)(raw_line - first->raw_line);
+    if (offset >= linemap->count - index) {
+        return NULL;
+    }
+    first = &linemap->entries[index + offset];
+    return first->instr == instr && first->raw_line == raw_line ? first : NULL;
 }
 
 int tc_linemap_instr_index(const TcLineMap *linemap, const TcInstr *instr,

@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "backend/common/asm_audit.h"
 
 #include <stdint.h>
@@ -5,7 +7,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
+
+#define TC_ELF_EM_ARM 40u
+#define TC_ELF_EM_AARCH64 183u
+#define TC_ELF_EM_RISCV 243u
 
 typedef struct {
     const char *name;
@@ -33,6 +40,11 @@ typedef struct {
 } TcAuditRange;
 
 typedef struct {
+    const char *name;
+    size_t length;
+} TcAuditRawSymbol;
+
+typedef struct {
     unsigned char *data;
     size_t size;
     int wide;
@@ -47,6 +59,15 @@ typedef struct {
     size_t reloc_count;
     TcAuditRange *ranges;
     size_t range_count;
+    TcAuditRawSymbol *raw_symbols;
+    size_t raw_symbol_count;
+    size_t *raw_slots;
+    size_t *raw_definition_slots;
+    size_t raw_slot_capacity;
+    int raw_symbols_built;
+    int raw_has_memset;
+    int raw_has_memcpy;
+    int raw_has_memmove;
     const TcIR *ir;
     int has_asm;
 } TcAuditObject;
@@ -397,6 +418,19 @@ static int parse_relocs(TcAuditObject *object, char *error,
                 reloc->addend = object->wide
                                     ? (int64_t)read_u64(entry + 16u)
                                     : (int64_t)(int32_t)read_u32(entry + 8u);
+            } else {
+                uint64_t target_offset = section_offset(object, (uint16_t)target);
+                size_t width = object->wide ? 8u : 4u;
+                if (target_offset > SIZE_MAX - reloc->offset ||
+                    !bytes_ok(object, target_offset + reloc->offset, width)) {
+                    return fail(error, error_capacity, TC_IMPL_INTERNAL,
+                                "ELF REL addend is outside its section");
+                }
+                reloc->addend = object->wide
+                                    ? (int64_t)read_u64(object->data +
+                                                        target_offset + reloc->offset)
+                                    : (int64_t)(int32_t)read_u32(object->data +
+                                                                target_offset + reloc->offset);
             }
             reloc->type = object->wide ? (uint32_t)(info & UINT32_MAX)
                                        : (uint32_t)(info & 0xffu);
@@ -405,6 +439,21 @@ static int parse_relocs(TcAuditObject *object, char *error,
         }
     }
     return TC_IMPL_OK;
+}
+
+static int compare_audit_ranges(const void *left, const void *right) {
+    const TcAuditRange *a = (const TcAuditRange *)left;
+    const TcAuditRange *b = (const TcAuditRange *)right;
+    if (a->section != b->section) {
+        return a->section < b->section ? -1 : 1;
+    }
+    if (a->start != b->start) {
+        return a->start < b->start ? -1 : 1;
+    }
+    if (a->end != b->end) {
+        return a->end < b->end ? -1 : 1;
+    }
+    return 0;
 }
 
 static int build_ranges(TcAuditObject *object, const TcIR *ir,
@@ -524,16 +573,21 @@ static int build_ranges(TcAuditObject *object, const TcIR *ir,
             object->ranges[u].section = start_symbol->shndx;
         }
     }
+    object->range_count = expected;
+    if (expected > 1u) {
+        qsort(object->ranges, expected, sizeof(*object->ranges),
+              compare_audit_ranges);
+    }
     for (u = 1u; u < expected; u++) {
         if (object->ranges[u - 1u].section == object->ranges[u].section &&
             object->ranges[u].start < object->ranges[u - 1u].end) {
             free(object->ranges);
             object->ranges = NULL;
+            object->range_count = 0u;
             return fail(error, error_capacity, TC_IMPL_INTERNAL,
                         "raw asm source ranges overlap or are out of order");
         }
     }
-    object->range_count = expected;
     return TC_IMPL_OK;
 }
 
@@ -551,7 +605,8 @@ static int asm_ident_char(unsigned char c) {
            (c >= '0' && c <= '9') || c == '_';
 }
 
-static int raw_text_has_symbol(const TcAuditObject *object, const char *name) {
+static int slow_raw_text_has_symbol(const TcAuditObject *object,
+                                    const char *name) {
     const TcIR *ir = object->ir;
     size_t name_length = strlen(name);
     size_t unit_index;
@@ -609,15 +664,579 @@ static int raw_text_has_symbol(const TcAuditObject *object, const char *name) {
     return 0;
 }
 
-static int is_mapping_symbol(const TcAuditSymbol *symbol) {
-    return symbol->bind == 0u && symbol->type == 0u &&
-           symbol->shndx != 0u && symbol->name[0] == '$';
+static int slow_raw_text_has_mapping_token(const TcAuditObject *object,
+                                           const char *name, int definition) {
+    const TcIR *ir = object->ir;
+    size_t name_length = strlen(name);
+    size_t unit_index;
+    if (!object->has_asm || ir == NULL || name_length < 2u || name[0] != '$') {
+        return 0;
+    }
+    for (unit_index = 0u; unit_index < ir->nunits; unit_index++) {
+        const TcUnit *unit = &ir->units[unit_index];
+        size_t block_index;
+        for (block_index = 0u; block_index < unit->nblocks; block_index++) {
+            const TcBlock *block = &unit->blocks[block_index];
+            size_t instr_index;
+            for (instr_index = 0u; instr_index < block->n; instr_index++) {
+                const TcInstr *instr = &block->instrs[instr_index];
+                const TcInstrAux *aux;
+                const char *text;
+                size_t text_size;
+                size_t i;
+                if (instr->op != TC_ASM || instr->aux == NULL ||
+                    instr->aux->kind != TC_INSTR_AUX_ASM) {
+                    continue;
+                }
+                aux = instr->aux;
+                text = aux->u.asm_body.text;
+                text_size = aux->u.asm_body.text_size;
+                if (text == NULL) {
+                    continue;
+                }
+                for (i = 0u; i < text_size; i++) {
+                    size_t start;
+                    size_t end;
+                    unsigned char previous = i == 0u ? 0u : (unsigned char)text[i - 1u];
+                    if (text[i] != '$' || asm_ident_char(previous) ||
+                        previous == '.' || previous == '$') {
+                        continue;
+                    }
+                    start = i;
+                    end = i + 1u;
+                    while (end < text_size) {
+                        unsigned char c = (unsigned char)text[end];
+                        if (!asm_ident_char(c) && c != '.' && c != '$') {
+                            break;
+                        }
+                        end++;
+                    }
+                    if (end - start != name_length ||
+                        memcmp(text + start, name, name_length) != 0) {
+                        continue;
+                    }
+                    while (end < text_size &&
+                           (text[end] == ' ' || text[end] == '\t')) {
+                        end++;
+                    }
+                    if (definition) {
+                        if (end < text_size && text[end] == ':') {
+                            return 1;
+                        }
+                    } else if (end >= text_size || text[end] != ':') {
+                        return 1;
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+static size_t raw_symbol_hash(const char *text, size_t length) {
+    uint64_t hash = UINT64_C(1469598103934665603);
+    size_t i;
+    for (i = 0u; i < length; i++) {
+        hash ^= (uint8_t)text[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return (size_t)hash;
+}
+
+static int raw_symbol_token(const char *text, size_t size, size_t i,
+                            size_t *start, size_t *end, int *definition) {
+    unsigned char previous = i == 0u ? 0u : (unsigned char)text[i - 1u];
+    size_t cursor;
+    if (text[i] != '.' || i + 1u >= size || text[i + 1u] != 'L') {
+        return 0;
+    }
+    if (asm_ident_char(previous) || previous == '.' || previous == '$') {
+        return 0;
+    }
+    *start = i;
+    *end = i + 1u;
+    while (*end < size) {
+        unsigned char c = (unsigned char)text[*end];
+        if (!asm_ident_char(c) && c != '.' && c != '$') {
+            break;
+        }
+        (*end)++;
+    }
+    cursor = *end;
+    while (cursor < size && (text[cursor] == ' ' || text[cursor] == '\t')) {
+        cursor++;
+    }
+    *definition = cursor < size && text[cursor] == ':';
+    return 1;
+}
+
+static int next_raw_mapping_token(const char *text, size_t size, size_t *cursor,
+                                  size_t *start, size_t *end, int *definition) {
+    size_t i = *cursor;
+    int line_start = 1;
+    for (; i < size; i++) {
+        char current = text[i];
+        unsigned char previous;
+        if (line_start && (current == ' ' || current == '\t')) {
+            continue;
+        }
+        if (line_start && current == '#') {
+            while (i < size && text[i] != '\n') {
+                i++;
+            }
+            line_start = i < size && text[i] == '\n';
+            continue;
+        }
+        line_start = 0;
+        if (current == '/' && i + 1u < size && text[i + 1u] == '/') {
+            i += 2u;
+            while (i < size && text[i] != '\n') {
+                i++;
+            }
+            line_start = i < size && text[i] == '\n';
+            continue;
+        }
+        if (current == '/' && i + 1u < size && text[i + 1u] == '*') {
+            i += 2u;
+            while (i + 1u < size &&
+                   !(text[i] == '*' && text[i + 1u] == '/')) {
+                i++;
+            }
+            if (i + 1u < size) {
+                i++;
+            }
+            continue;
+        }
+        if (current == '"' || current == '\'') {
+            char quote = current;
+            i++;
+            while (i < size) {
+                if (text[i] == '\\' && i + 1u < size) {
+                    i += 2u;
+                    continue;
+                }
+                if (text[i] == quote) {
+                    break;
+                }
+                i++;
+            }
+            continue;
+        }
+        if (current == '\n') {
+            line_start = 1;
+            continue;
+        }
+        previous = i == 0u ? 0u : (unsigned char)text[i - 1u];
+        if (current != '$' || asm_ident_char(previous) ||
+            previous == '.' || previous == '$') {
+            continue;
+        }
+        *start = i;
+        *end = i + 1u;
+        while (*end < size) {
+            unsigned char c = (unsigned char)text[*end];
+            if (!asm_ident_char(c) && c != '.' && c != '$') {
+                break;
+            }
+            (*end)++;
+        }
+        {
+            size_t after = *end;
+            while (after < size && (text[after] == ' ' || text[after] == '\t')) {
+                after++;
+            }
+            *definition = after < size && text[after] == ':';
+        }
+        *cursor = *end;
+        return 1;
+    }
+    *cursor = size;
+    return 0;
+}
+
+static void raw_symbol_insert(const TcAuditRawSymbol *symbols,
+                              size_t *slots, size_t capacity, size_t index) {
+    size_t slot = raw_symbol_hash(symbols[index].name, symbols[index].length) &
+                  (capacity - 1u);
+    while (slots[slot] != 0u) {
+        slot = (slot + 1u) & (capacity - 1u);
+    }
+    slots[slot] = index + 1u;
+}
+
+static int raw_text_has_identifier(const TcAuditObject *object,
+                                   const char *name) {
+    const TcIR *ir = object->ir;
+    size_t name_length = strlen(name);
+    size_t unit_index;
+    if (!object->has_asm || ir == NULL) {
+        return 0;
+    }
+    for (unit_index = 0u; unit_index < ir->nunits; unit_index++) {
+        const TcUnit *unit = &ir->units[unit_index];
+        size_t block_index;
+        for (block_index = 0u; block_index < unit->nblocks; block_index++) {
+            const TcBlock *block = &unit->blocks[block_index];
+            size_t instr_index;
+            for (instr_index = 0u; instr_index < block->n; instr_index++) {
+                const TcInstr *instr = &block->instrs[instr_index];
+                const TcInstrAux *aux;
+                const char *text;
+                size_t text_size;
+                size_t i;
+                if (instr->op != TC_ASM || instr->aux == NULL ||
+                    instr->aux->kind != TC_INSTR_AUX_ASM) {
+                    continue;
+                }
+                aux = instr->aux;
+                text = aux->u.asm_body.text;
+                text_size = aux->u.asm_body.text_size;
+                if (text == NULL) {
+                    continue;
+                }
+                {
+                    int line_start = 1;
+                    for (i = 0u; i < text_size; i++) {
+                        size_t start;
+                        size_t end;
+                        unsigned char previous;
+                        char current = text[i];
+                        if (line_start && (current == ' ' || current == '\t')) {
+                            continue;
+                        }
+                        if (line_start && current == '#') {
+                            while (i + 1u < text_size && text[i + 1u] != '\n') {
+                                i++;
+                            }
+                            line_start = 0;
+                            continue;
+                        }
+                        line_start = 0;
+                        if (current == '/' && i + 1u < text_size &&
+                            text[i + 1u] == '/') {
+                            i += 2u;
+                            while (i < text_size && text[i] != '\n') {
+                                i++;
+                            }
+                            continue;
+                        }
+                        if (current == '/' && i + 1u < text_size &&
+                            text[i + 1u] == '*') {
+                            i += 2u;
+                            while (i + 1u < text_size &&
+                                   !(text[i] == '*' && text[i + 1u] == '/')) {
+                                i++;
+                            }
+                            if (i + 1u < text_size) {
+                                i++;
+                            }
+                            continue;
+                        }
+                        if (current == '"' || current == '\'') {
+                            char quote = current;
+                            i++;
+                            while (i < text_size) {
+                                if (text[i] == '\\' && i + 1u < text_size) {
+                                    i += 2u;
+                                    continue;
+                                }
+                                if (text[i] == quote) {
+                                    break;
+                                }
+                                i++;
+                            }
+                            continue;
+                        }
+                        if (current == '\n') {
+                            line_start = 1;
+                            continue;
+                        }
+                        previous = i == 0u ? 0u : (unsigned char)text[i - 1u];
+                        if (current != name[0] || asm_ident_char(previous) ||
+                            previous == '.' || previous == '$') {
+                            continue;
+                        }
+                        start = i;
+                        end = i + 1u;
+                        while (end < text_size) {
+                            unsigned char c = (unsigned char)text[end];
+                            if (!asm_ident_char(c) && c != '.' && c != '$') {
+                                break;
+                            }
+                            end++;
+                        }
+                        if (end - start == name_length &&
+                            memcmp(text + start, name, name_length) == 0) {
+                            return 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+static TcImplError build_raw_symbols(TcAuditObject *object, char *error,
+                                     size_t error_capacity) {
+    size_t count = 0u;
+    size_t capacity = 1u;
+    size_t index = 0u;
+    size_t unit_index;
+    if (!object->has_asm || object->ir == NULL) {
+        object->raw_symbols_built = 1;
+        return TC_IMPL_OK;
+    }
+    for (unit_index = 0u; unit_index < object->ir->nunits; unit_index++) {
+        const TcUnit *unit = &object->ir->units[unit_index];
+        size_t block_index;
+        for (block_index = 0u; block_index < unit->nblocks; block_index++) {
+            const TcBlock *block = &unit->blocks[block_index];
+            size_t instr_index;
+            for (instr_index = 0u; instr_index < block->n; instr_index++) {
+                const TcInstr *instr = &block->instrs[instr_index];
+                const TcInstrAux *aux;
+                const char *text;
+                size_t text_size;
+                size_t i;
+                if (instr->op != TC_ASM || instr->aux == NULL ||
+                    instr->aux->kind != TC_INSTR_AUX_ASM) {
+                    continue;
+                }
+                aux = instr->aux;
+                text = aux->u.asm_body.text;
+                text_size = aux->u.asm_body.text_size;
+                if (text == NULL) {
+                    continue;
+                }
+                for (i = 0u; i < text_size; i++) {
+                    size_t start;
+                    size_t end;
+                    int definition;
+                    if (raw_symbol_token(text, text_size, i, &start, &end,
+                                         &definition)) {
+                        if (count == SIZE_MAX) {
+                            return fail(error, error_capacity,
+                                        TC_IMPL_INTERNAL,
+                                        "too many raw asm symbol tokens");
+                        }
+                        count++;
+                        i = end - 1u;
+                    }
+                }
+                {
+                    size_t cursor = 0u;
+                    size_t start;
+                    size_t end;
+                    int definition;
+                    while (next_raw_mapping_token(text, text_size, &cursor,
+                                                  &start, &end, &definition)) {
+                        if (count == SIZE_MAX) {
+                            return fail(error, error_capacity,
+                                        TC_IMPL_INTERNAL,
+                                        "too many raw asm symbol tokens");
+                        }
+                        count++;
+                    }
+                }
+            }
+        }
+    }
+    if (count == 0u) {
+        object->raw_has_memset = raw_text_has_identifier(object, "memset");
+        object->raw_has_memcpy = raw_text_has_identifier(object, "memcpy");
+        object->raw_has_memmove = raw_text_has_identifier(object, "memmove");
+        object->raw_symbols_built = 1;
+        return TC_IMPL_OK;
+    }
+    if (count > SIZE_MAX / 2u) {
+        return fail(error, error_capacity, TC_IMPL_INTERNAL,
+                    "too many raw asm symbol tokens");
+    }
+    while (capacity < count * 2u) {
+        if (capacity > SIZE_MAX / 2u) {
+            return fail(error, error_capacity, TC_IMPL_INTERNAL,
+                        "raw asm symbol table is too large");
+        }
+        capacity *= 2u;
+    }
+    if (count > SIZE_MAX / sizeof(TcAuditRawSymbol) ||
+        capacity > SIZE_MAX / sizeof(size_t)) {
+        return fail(error, error_capacity, TC_IMPL_INTERNAL,
+                    "raw asm symbol table is too large");
+    }
+    object->raw_symbols = (TcAuditRawSymbol *)malloc(
+        count * sizeof(TcAuditRawSymbol));
+    object->raw_slots = (size_t *)calloc(capacity, sizeof(size_t));
+    object->raw_definition_slots = (size_t *)calloc(capacity, sizeof(size_t));
+    if (object->raw_symbols == NULL || object->raw_slots == NULL ||
+        object->raw_definition_slots == NULL) {
+        free(object->raw_symbols);
+        free(object->raw_slots);
+        free(object->raw_definition_slots);
+        object->raw_symbols = NULL;
+        object->raw_slots = NULL;
+        object->raw_definition_slots = NULL;
+        return fail(error, error_capacity, TC_IMPL_OOM,
+                    "out of memory indexing raw asm symbols");
+    }
+    object->raw_slot_capacity = capacity;
+    for (unit_index = 0u; unit_index < object->ir->nunits; unit_index++) {
+        const TcUnit *unit = &object->ir->units[unit_index];
+        size_t block_index;
+        for (block_index = 0u; block_index < unit->nblocks; block_index++) {
+            const TcBlock *block = &unit->blocks[block_index];
+            size_t instr_index;
+            for (instr_index = 0u; instr_index < block->n; instr_index++) {
+                const TcInstr *instr = &block->instrs[instr_index];
+                const TcInstrAux *aux;
+                const char *text;
+                size_t text_size;
+                size_t i;
+                if (instr->op != TC_ASM || instr->aux == NULL ||
+                    instr->aux->kind != TC_INSTR_AUX_ASM) {
+                    continue;
+                }
+                aux = instr->aux;
+                text = aux->u.asm_body.text;
+                text_size = aux->u.asm_body.text_size;
+                if (text == NULL) {
+                    continue;
+                }
+                for (i = 0u; i < text_size; i++) {
+                    size_t start;
+                    size_t end;
+                    int definition;
+                    if (!raw_symbol_token(text, text_size, i, &start, &end,
+                                          &definition)) {
+                        continue;
+                    }
+                    object->raw_symbols[index].name = text + start;
+                    object->raw_symbols[index].length = end - start;
+                    raw_symbol_insert(object->raw_symbols, object->raw_slots,
+                                      capacity, index);
+                    if (definition) {
+                        raw_symbol_insert(object->raw_symbols,
+                                          object->raw_definition_slots,
+                                          capacity, index);
+                    }
+                    index++;
+                    i = end - 1u;
+                }
+                {
+                    size_t cursor = 0u;
+                    size_t start;
+                    size_t end;
+                    int definition;
+                    while (next_raw_mapping_token(text, text_size, &cursor,
+                                                  &start, &end, &definition)) {
+                        object->raw_symbols[index].name = text + start;
+                        object->raw_symbols[index].length = end - start;
+                        raw_symbol_insert(object->raw_symbols, object->raw_slots,
+                                          capacity, index);
+                        if (definition) {
+                            raw_symbol_insert(object->raw_symbols,
+                                              object->raw_definition_slots,
+                                              capacity, index);
+                        }
+                        index++;
+                    }
+                }
+            }
+        }
+    }
+    object->raw_symbol_count = index;
+    object->raw_has_memset = raw_text_has_identifier(object, "memset");
+    object->raw_has_memcpy = raw_text_has_identifier(object, "memcpy");
+    object->raw_has_memmove = raw_text_has_identifier(object, "memmove");
+    object->raw_symbols_built = 1;
+    return TC_IMPL_OK;
+}
+
+static int raw_symbol_set_contains(const TcAuditObject *object,
+                                   const size_t *slots, const char *name) {
+    size_t length = strlen(name);
+    size_t slot;
+    if (slots == NULL) {
+        return 0;
+    }
+    slot = raw_symbol_hash(name, length) & (object->raw_slot_capacity - 1u);
+    while (slots[slot] != 0u) {
+        const TcAuditRawSymbol *symbol =
+            &object->raw_symbols[slots[slot] - 1u];
+        if (symbol->length == length &&
+            memcmp(symbol->name, name, length) == 0) {
+            return 1;
+        }
+        slot = (slot + 1u) & (object->raw_slot_capacity - 1u);
+    }
+    return 0;
+}
+
+static int raw_text_has_symbol(const TcAuditObject *object, const char *name) {
+    if (!object->raw_symbols_built) {
+        return slow_raw_text_has_symbol(object, name);
+    }
+    return name[0] == '.' && name[1] == 'L' &&
+           raw_symbol_set_contains(object, object->raw_slots, name);
+}
+
+static int raw_text_has_mapping_token(const TcAuditObject *object,
+                                      const char *name, int definition) {
+    if (!object->raw_symbols_built) {
+        return slow_raw_text_has_mapping_token(object, name, definition);
+    }
+    return name[0] == '$' &&
+           raw_symbol_set_contains(object,
+                                   definition ? object->raw_definition_slots
+                                              : object->raw_slots,
+                                   name);
+}
+
+static int is_mapping_symbol(const TcAuditObject *object,
+                             const TcAuditSymbol *symbol) {
+    if (symbol->bind != 0u || symbol->type != 0u ||
+        symbol->shndx == 0u || symbol->name[0] != '$') {
+        return 0;
+    }
+    if (object->machine == TC_ELF_EM_AARCH64) {
+        return strcmp(symbol->name, "$x") == 0 ||
+               strcmp(symbol->name, "$d") == 0;
+    }
+    if (object->machine == TC_ELF_EM_ARM) {
+        return strcmp(symbol->name, "$a") == 0 ||
+               strcmp(symbol->name, "$t") == 0 ||
+               strcmp(symbol->name, "$d") == 0;
+    }
+    if (object->machine == TC_ELF_EM_RISCV) {
+        return strncmp(symbol->name, "$xrv", 4u) == 0;
+    }
+    return 0;
 }
 
 static int is_reserved_name(const char *name) {
     return strncmp(name, "tc_", 3u) == 0 ||
            strncmp(name, "__tc_", 5u) == 0 ||
            (name[0] == '.' && strncmp(name, ".L", 2u) != 0);
+}
+
+static int is_compiler_external_name(const char *name) {
+    return strcmp(name, "memset") == 0 || strcmp(name, "memcpy") == 0 ||
+           strcmp(name, "memmove") == 0;
+}
+
+static int raw_references_compiler_external(const TcAuditObject *object,
+                                            const char *name) {
+    if (strcmp(name, "memset") == 0) {
+        return object->raw_has_memset;
+    }
+    if (strcmp(name, "memcpy") == 0) {
+        return object->raw_has_memcpy;
+    }
+    if (strcmp(name, "memmove") == 0) {
+        return object->raw_has_memmove;
+    }
+    return 0;
 }
 
 static int asm_external_name_valid(const char *name) {
@@ -668,9 +1287,21 @@ static int allowed_symbol(const char *const *allowed, size_t count,
 
 static const TcAuditRange *reloc_range(const TcAuditObject *object,
                                        const TcAuditReloc *reloc) {
-    size_t i;
-    for (i = 0u; i < object->range_count; i++) {
-        const TcAuditRange *range = &object->ranges[i];
+    size_t low = 0u;
+    size_t high = object->range_count;
+    while (low < high) {
+        size_t middle = low + (high - low) / 2u;
+        const TcAuditRange *range = &object->ranges[middle];
+        if (range->section < reloc->target_section ||
+            (range->section == reloc->target_section &&
+             range->end <= reloc->offset)) {
+            low = middle + 1u;
+        } else {
+            high = middle;
+        }
+    }
+    if (low < object->range_count) {
+        const TcAuditRange *range = &object->ranges[low];
         if (range->section == reloc->target_section &&
             reloc->offset >= range->start && reloc->offset < range->end) {
             return range;
@@ -681,12 +1312,24 @@ static const TcAuditRange *reloc_range(const TcAuditObject *object,
 
 static const TcAuditRange *symbol_range(const TcAuditObject *object,
                                         const TcAuditSymbol *symbol) {
-    size_t i;
+    size_t low = 0u;
+    size_t high = object->range_count;
     if (symbol->shndx == 0u) {
         return NULL;
     }
-    for (i = 0u; i < object->range_count; i++) {
-        const TcAuditRange *range = &object->ranges[i];
+    while (low < high) {
+        size_t middle = low + (high - low) / 2u;
+        const TcAuditRange *range = &object->ranges[middle];
+        if (range->section < symbol->shndx ||
+            (range->section == symbol->shndx &&
+             range->start <= symbol->value)) {
+            low = middle + 1u;
+        } else {
+            high = middle;
+        }
+    }
+    if (low != 0u) {
+        const TcAuditRange *range = &object->ranges[low - 1u];
         if (range->section == symbol->shndx && range->start != range->end &&
             symbol->value >= range->start && symbol->value <= range->end) {
             return range;
@@ -719,9 +1362,16 @@ static TcImplError audit_symbols(TcAuditObject *object, char *error,
             return fail(error, error_capacity, TC_IMPL_UNAVAILABLE,
                         "raw asm defines a non-managed local symbol");
         }
+        if (is_mapping_symbol(object, symbol)) {
+            if (raw_text_has_mapping_token(object, symbol->name, 1)) {
+                return fail(error, error_capacity, TC_IMPL_UNAVAILABLE,
+                            "raw asm defines a mapping symbol");
+            }
+            continue;
+        }
         if (is_managed_label(symbol->name) || is_assembler_local(symbol->name,
                                                                  symbol->bind) ||
-            is_mapping_symbol(symbol) || symbol->type == 3u) {
+            symbol->type == 3u) {
             continue;
         }
         return fail(error, error_capacity, TC_IMPL_UNAVAILABLE,
@@ -742,14 +1392,25 @@ static TcImplError audit_relocs(TcAuditObject *object,
             return fail(error, error_capacity, TC_IMPL_INTERNAL,
                         "ELF relocation symbol is out of range");
         }
-        if (reloc_range(object, reloc) == NULL) {
-            continue;
-        }
         symbol = &object->symbols[reloc->symbol];
         if (reloc->type == 51u) {
-            if (object->machine != 243u) {
+            if (object->machine != TC_ELF_EM_RISCV) {
                 return fail(error, error_capacity, TC_IMPL_INTERNAL,
                             "unexpected relaxation relocation target");
+            }
+            continue;
+        }
+        if (reloc_range(object, reloc) == NULL) {
+            if (symbol->shndx == 0u) {
+                if (is_reserved_name(symbol->name)) {
+                    continue;
+                }
+                if (is_compiler_external_name(symbol->name) &&
+                    !raw_references_compiler_external(object, symbol->name)) {
+                    continue;
+                }
+                return fail(error, error_capacity, TC_IMPL_INTERNAL,
+                            "unattributed raw asm relocation");
             }
             continue;
         }
@@ -770,9 +1431,15 @@ static TcImplError audit_relocs(TcAuditObject *object,
             return fail(error, error_capacity, TC_IMPL_UNAVAILABLE,
                         "raw asm references a non-managed local symbol");
         }
+        if (is_mapping_symbol(object, symbol)) {
+            if (raw_text_has_mapping_token(object, symbol->name, 0)) {
+                return fail(error, error_capacity, TC_IMPL_UNAVAILABLE,
+                            "raw asm references a mapping symbol");
+            }
+            continue;
+        }
         if (is_managed_label(symbol->name) ||
-            is_assembler_local(symbol->name, symbol->bind) ||
-            is_mapping_symbol(symbol)) {
+            is_assembler_local(symbol->name, symbol->bind)) {
             continue;
         }
         return fail(error, error_capacity, TC_IMPL_UNAVAILABLE,
@@ -889,6 +1556,10 @@ TcImplError tc_asm_audit_object_fd(int fd, const TcIR *ir,
     if (impl != TC_IMPL_OK) {
         goto done;
     }
+    impl = build_raw_symbols(&object, error, error_capacity);
+    if (impl != TC_IMPL_OK) {
+        goto done;
+    }
     impl = audit_symbols(&object, error, error_capacity);
     if (impl != TC_IMPL_OK) {
         goto done;
@@ -897,6 +1568,9 @@ TcImplError tc_asm_audit_object_fd(int fd, const TcIR *ir,
                         error_capacity);
 
 done:
+    free(object.raw_symbols);
+    free(object.raw_slots);
+    free(object.raw_definition_slots);
     free(object.ranges);
     free(object.relocs);
     free(object.symbols);

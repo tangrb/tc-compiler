@@ -19,6 +19,12 @@
 - M4 intrinsics/集成完成：核心 read/write/writeln/trap/platform-exit 降为 `TC_INTRINSIC`，write 使用 `uint64` 零扩展位模式；VM/AOT 四 profile 一致，12 个冻结 intrinsic-IR 子用例真实执行，heap 保留 ID 拒绝，顶层 `br_if` EOF 显式生成 platform exit；完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 8/8、closeout 51/51，G14 PASS。
 - 修复 raw asm 语句前缀 `.5`/孤立点的诊断归类、`end` 异常行首个非法字节/Token 定位，以及 raw `.L*` 对象符号的来源分类，并补充冻结 fixture 与对抗回归。
 
+### 发布门禁加固
+
+- 修复严格 Clang C11/Linux 构建的 POSIX 声明，补齐并跟踪 inline asm 外部符号 stub；CI 统一必需工具检查并在缺失时立即失败。
+- 修复 raw asm literal pool 外部符号 allowlist 绕过与 mapping symbol 分类，支持 ELF REL addend，索引化 raw-line/label/range/token 查找并增加规模回归；mapping token 扫描区分代码与注释/字符串，避免合法 literal pool 误报。
+- 修正 AOT observation cleanup 错误域与 mutation kill 分类；性能环境 B0 在冻结迭代数之上按当前工具链校准并绑定完整 provenance。最终完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 10/10、closeout 51/51 通过。
+
 ### 测试基础设施
 
 - CTest 生成默认资源规格并通过 `TC_TEST_JOBS` 限制嵌套并发；内部并行测试按实际槽位运行。

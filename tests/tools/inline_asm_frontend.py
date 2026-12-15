@@ -79,6 +79,9 @@ def adversarial_cases(work: Path, tc_aot: Path) -> int:
         ("placeholder-valid", asm_program("%%%0"), "aarch64-linux-user", None),
         ("placeholder-leading-zero", asm_program("%01"), "aarch64-linux-user", "TC_CE_ASM_OPERAND"),
         ("clobber-w", asm_program("nop", "clobber(w9)"), "aarch64-linux-user", "TC_CE_ASM_CLOBBER"),
+        ("duplicate-managed-label", asm_program("@@L:\n        nop\n        @@L:\n        nop"), "aarch64-linux-user", "TC_CE_ASM_LABEL"),
+        ("duplicate-managed-label-ref", asm_program("@@L:\n        nop\n        @@L:\n        b @@L"), "aarch64-linux-user", "TC_CE_ASM_LABEL"),
+        ("managed-forward-ref", asm_program("b @@L\n        @@L:\n        nop"), "aarch64-linux-user", None),
         ("riscv-cc", asm_program("nop", "clobber(cc)", "riscv32"), "riscv32-baremetal", "TC_CE_ASM_CLOBBER"),
     ]
     context = work / "context-keywords.tc"
@@ -136,6 +139,16 @@ def adversarial_cases(work: Path, tc_aot: Path) -> int:
         lines = source.read_text(encoding="utf-8").splitlines()
         require(lines[line - 1][column - 1:column - 1 + len(token)] == token,
                 f"{label}: diagnostic token mismatch")
+    duplicate = work / "duplicate-managed-position.tc"
+    duplicate.write_text(
+        asm_program("@@L:\n        nop\n        @@L:\n        nop"), encoding="utf-8")
+    result = run([str(tc_aot.resolve()), "--profile=aarch64-linux-user",
+                  "--sem-only", str(duplicate)])
+    stderr = result.stderr.decode("utf-8", "replace")
+    match = re.search(r":(\d+):(\d+): error\[SEM\]:", stderr)
+    require(result.returncode == 1 and "TC_CE_ASM_LABEL" in stderr and
+            match is not None and (int(match.group(1)), int(match.group(2))) == (7, 9),
+            f"duplicate managed-label diagnostic order changed: {stderr.strip()}")
     module = work / "asm.tc"
     module.write_text("#lib\npublic struct foo then\n    var x: int32\nend\n",
                       encoding="utf-8")

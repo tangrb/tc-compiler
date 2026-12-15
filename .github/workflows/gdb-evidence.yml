@@ -54,7 +54,9 @@ jobs:
             bash -lc '
               set -e
               apt-get update -qq
-              apt-get install -y -qq ca-certificates clang cmake git lld llvm python3 qemu-system-arm qemu-system-riscv gdb-multiarch
+              apt-get install -y -qq ca-certificates clang cmake git lld llvm python3 qemu-system-aarch64 qemu-system-arm qemu-system-riscv gdb-multiarch
+              git config --global --add safe.directory /work
+              bash .github/scripts/required-tools.sh
               cmake -S . -B build -DCMAKE_C_COMPILER=clang
               cmake --build build -j "$(nproc)"
               ctest --test-dir build --output-on-failure -R "^vm.gdb.e2e$"

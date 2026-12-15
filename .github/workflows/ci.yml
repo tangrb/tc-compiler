@@ -32,7 +32,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get install -y -qq clang lld llvm qemu-system-aarch64 qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
@@ -42,10 +42,7 @@ jobs:
           echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
 
       - name: Verify required tools
-        run: |
-          for t in clang llvm-ar ld.lld qemu-system-aarch64 qemu-system-arm qemu-system-riscv32 gdb python3; do
-            if command -v "$t" >/dev/null 2>&1; then echo "OK   $t -> $(command -v "$t")"; else echo "MISS $t"; fi
-          done
+        run: bash .github/scripts/required-tools.sh
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
@@ -100,7 +97,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get install -y -qq clang lld llvm qemu-system-aarch64 qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
@@ -110,10 +107,7 @@ jobs:
           echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
 
       - name: Verify required tools
-        run: |
-          for t in clang llvm-ar ld.lld qemu-system-aarch64 qemu-system-arm qemu-system-riscv32 gdb python3; do
-            if command -v "$t" >/dev/null 2>&1; then echo "OK   $t -> $(command -v "$t")"; else echo "MISS $t"; fi
-          done
+        run: bash .github/scripts/required-tools.sh
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
@@ -155,7 +149,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get install -y -qq clang lld llvm qemu-system-aarch64 qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
@@ -165,10 +159,7 @@ jobs:
           echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
 
       - name: Verify required tools
-        run: |
-          for t in clang llvm-ar ld.lld qemu-system-aarch64 qemu-system-arm qemu-system-riscv32 gdb python3; do
-            if command -v "$t" >/dev/null 2>&1; then echo "OK   $t -> $(command -v "$t")"; else echo "MISS $t"; fi
-          done
+        run: bash .github/scripts/required-tools.sh
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
@@ -209,7 +200,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get install -y -qq clang lld llvm qemu-system-aarch64 qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"

@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -143,7 +144,7 @@ def release_layout_failures(text: str) -> list[str]:
 
 
 def ci_structure_failures(text: str) -> list[str]:
-    failures = []
+    failures = dependency_failures(text)
     for needle in (
             "test-pr:", "test-host:", "tests/tools/test_impact.py",
             "if: github.event_name == 'pull_request'",
@@ -153,6 +154,15 @@ def ci_structure_failures(text: str) -> list[str]:
             failures.append(f"CI workflow lacks {needle!r}")
     if text.count("if: github.event_name == 'push'") < 4:
         failures.append("CI full candidate jobs are not push-only")
+    return failures
+
+
+def dependency_failures(text: str) -> list[str]:
+    failures = []
+    if "qemu-system-aarch64" not in text:
+        failures.append("required qemu-system-aarch64 dependency is missing")
+    if ".github/scripts/required-tools.sh" not in text:
+        failures.append("required-tool fail-fast check is missing")
     return failures
 
 
@@ -552,6 +562,8 @@ def main() -> int:
               f"{relative}: pull_request_target is forbidden")
         check("continue-on-error: true" not in text,
               f"{relative}: fail-open step is forbidden")
+        check(not dependency_failures(text),
+              f"{relative}: dependency baseline rejected: {dependency_failures(text)}")
         actions = re.findall(r"(?m)^\s*uses:\s*(\S+)", text)
         check(bool(actions), f"{relative}: no actions found")
         for action in actions:
@@ -566,6 +578,42 @@ def main() -> int:
             check(result.returncode == 0,
                   f"{relative}: shell block {index} failed bash -n: {result.stderr}")
 
+    required_script = ROOT / ".github/scripts/required-tools.sh"
+    check(required_script.is_file(), "required-tools script is missing")
+    required_text = required_script.read_text(encoding="utf-8")
+    check('exit "$missing"' in required_text,
+          "required-tools script does not fail closed")
+    required_fixtures = (
+        "tests/fixtures/inline_asm/external_symbol_root/asm_test_root.S",
+        "tests/fixtures/inline_asm/external_symbol_allowlist/asm_test_root.S",
+        "tests/fixtures/inline_asm/external_symbol_allowlist/my_tc_x.S",
+        "tests/fixtures/inline_asm/external_symbol_allowlist/foo.tc_bar.S",
+    )
+    for fixture in required_fixtures:
+        check(fixture in required_text,
+              f"required-tools script does not check tracked fixture {fixture}")
+    missing_tool = subprocess.run(
+        ["/bin/bash", str(required_script)], cwd=ROOT,
+        env={**os.environ, "PATH": "/nonexistent"},
+        capture_output=True, text=True, timeout=30)
+    check(missing_tool.returncode != 0 and "MISS clang" in missing_tool.stderr,
+          "required-tools script did not fail fast on a missing tool")
+    with tempfile.TemporaryDirectory(prefix="required-tools-index-",
+                                     dir=ROOT / ".tmp") as temporary:
+        index = Path(temporary) / "index"
+        index_env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+        subprocess.run(["git", "read-tree", "HEAD"], cwd=ROOT, env=index_env,
+                       check=True, capture_output=True, timeout=30)
+        for fixture in required_fixtures:
+            subprocess.run(["git", "update-index", "--force-remove", fixture],
+                           cwd=ROOT, env=index_env, check=True,
+                           capture_output=True, timeout=30)
+        untracked = subprocess.run(
+            ["/bin/bash", str(required_script)], cwd=ROOT, env=index_env,
+            capture_output=True, text=True, timeout=30)
+        check(untracked.returncode != 0 and "MISS tracked" in untracked.stderr,
+              "required-tools script accepted untracked inline-asm fixtures")
+
     ci = (ROOT / WORKFLOWS[1]).read_text(encoding="utf-8")
     check(not ci_structure_failures(ci),
           f"CI layered structure baseline rejected: {ci_structure_failures(ci)}")
@@ -573,7 +621,8 @@ def main() -> int:
             ("pr-impact-bypass", ci.replace("tests/tools/test_impact.py", "true", 1)),
             ("candidate-not-push-only", ci.replace(
                 "if: github.event_name == 'push'", "if: true", 1)),
-            ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04", 1))):
+            ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04", 1)),
+            ("aarch64-qemu-missing", ci.replace("qemu-system-aarch64", ""))):
         check(mutated != ci and bool(ci_structure_failures(mutated)),
               f"CI layered mutation was not rejected: {name}")
     nightly = (ROOT / WORKFLOWS[4]).read_text(encoding="utf-8")

@@ -1114,17 +1114,23 @@ static void test_inline_asm_contract_skeleton(void) {
     CHECK_EQ_INT(parse_asm.flags, (int)(TC_ASM_VOLATILE | TC_ASM_MEMORY));
     CHECK_EQ_INT(parse_asm.line_count, 0);
     {
-        TcLineMapEntry entry;
+        TcLineMapEntry entries[4];
         TcLineMap map;
-        memset(&entry, 0, sizeof(entry));
+        size_t index;
+        memset(entries, 0, sizeof(entries));
         memset(&map, 0, sizeof(map));
-        entry.instr = &instr;
-        entry.raw_line = 3u;
-        entry.text_offset = 7u;
-        map.entries = &entry;
-        map.count = 1u;
-        CHECK(tc_linemap_find_asm_line(&map, &instr, 3u) == &entry);
-        CHECK(tc_linemap_find_asm_line(&map, &instr, 2u) == NULL);
+        for (index = 0u; index < 4u; index++) {
+            entries[index].instr = &instr;
+            entries[index].raw_line = (uint32_t)index + 1u;
+            entries[index].text_offset = index * 10u;
+        }
+        map.entries = entries;
+        map.count = 4u;
+        CHECK(tc_linemap_find_asm_line(&map, &instr, 1u) == &entries[0]);
+        CHECK(tc_linemap_find_asm_line(&map, &instr, 3u) == &entries[2]);
+        CHECK(tc_linemap_find_asm_line(&map, &instr, 4u) == &entries[3]);
+        CHECK(tc_linemap_find_asm_line(&map, &instr, 2u) == &entries[1]);
+        CHECK(tc_linemap_find_asm_line(&map, &instr, 5u) == NULL);
         CHECK(tc_linemap_find_asm_line(&map, &instr, 0u) == NULL);
         CHECK(tc_linemap_find_asm_line(NULL, &instr, 3u) == NULL);
         CHECK(tc_linemap_find_asm_line(&map, NULL, 3u) == NULL);

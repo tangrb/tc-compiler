@@ -19,6 +19,12 @@
 - M4 intrinsics/integration is complete: core read/write/writeln/trap/platform-exit lower to `TC_INTRINSIC`, write uses zero-extended `uint64` bit patterns, VM/AOT agree across four profiles, all 12 frozen intrinsic-IR subcases execute, reserved heap IDs are rejected, and top-level `br_if` EOF paths emit an explicit platform exit. Full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass; G14 PASS.
 - Fixed raw-asm diagnostic classification for statement-prefix `.5`/lone `.`, first-invalid-byte/token positioning on malformed `end` lines, and source classification of raw `.L*` object symbols, with frozen-fixture and adversarial regressions.
 
+### Release-gate hardening
+
+- Fixed POSIX declarations for strict Clang C11/Linux builds, added and tracked the inline-asm external-symbol stubs, and made CI fail immediately when required tools are missing.
+- Closed raw-asm literal-pool allowlist and mapping-symbol audit bypasses, added ELF REL addend handling, indexed raw-line/label/range/token lookups, and added scale regressions. Mapping-token scanning now distinguishes code from comments/strings to avoid false positives on legal literal pools.
+- Corrected AOT observation-cleanup error domains and mutation-kill classification; environment B0 now calibrates upward from frozen iterations against the current toolchain with complete provenance. Final validation passes full CTest 157/157, adversarial 19/19, focused ASan/UBSan 10/10 and closeout 51/51.
+
 ### Test infrastructure
 
 - CTest generates a default resource specification and uses `TC_TEST_JOBS` to bound nested parallelism; internally parallel tests request the corresponding CPU slots.

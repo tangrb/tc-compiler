@@ -389,9 +389,14 @@ static int discard_output_or_report(TcAotOutput *output) {
     return impl == TC_IMPL_OK ? 0 : report(impl, "cannot clean output reservation");
 }
 
-static int release_output(TcAotOutput *output) {
+static TcImplError release_output_impl(TcAotOutput *output) {
     output->created = 0;
-    return discard_output_or_report(output);
+    return discard_output(output);
+}
+
+static int release_output(TcAotOutput *output) {
+    TcImplError impl = release_output_impl(output);
+    return impl == TC_IMPL_OK ? 0 : report(impl, "cannot clean output reservation");
 }
 
 static size_t input_count(const TcAnalysis *analysis, size_t nextra_inputs) {
@@ -1357,9 +1362,7 @@ TcImplError tc_aot_outputs_release_observations(TcAotOutputs *outputs) {
     }
     for (i = TC_AOT_OUTPUT_DUMP; i <= TC_AOT_OUTPUT_GDB_ELF; i++) {
         TcAotOutput *output = &outputs->output[i];
-        TcImplError current =
-            output->staging_path != NULL ? discard_output(output)
-                                         : release_output(output);
+        TcImplError current = discard_output(output);
         if (impl == TC_IMPL_OK && current != TC_IMPL_OK) {
             impl = current;
         }

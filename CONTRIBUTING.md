@@ -53,6 +53,7 @@ python3 tests/run.py --build-dir .tmp/build
 ```
 
 构建依赖：Clang（严格 C11，禁用 GNU 语言扩展）、CMake 3.16+、Python 3、POSIX 2008 环境。
+完整验证前可运行 `bash .github/scripts/required-tools.sh`；它检查 LLVM/QEMU/GDB 等必需工具，并确认 inline asm 外部符号 stub 已被 git 跟踪，缺失时立即失败。
 宿主特性测试宏必须按翻译单元收窄；使用 `realpath` 时定义 `_XOPEN_SOURCE=700`。
 当前仅允许 format attribute、冻结运行时 section attribute 与目标平台受限内联汇编，溢出检查、CLZ、宽整数、
 临时文件发布与断连处理采用可移植 C11/POSIX 实现。新增编译器扩展或平台接口前，请更新

@@ -34,13 +34,10 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get install -y -qq clang lld llvm qemu-system-aarch64 qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Verify required tools
-        run: |
-          for t in clang llvm-ar ld.lld qemu-system-aarch64 qemu-system-arm qemu-system-riscv32 gdb python3; do
-            if command -v "$t" >/dev/null 2>&1; then echo "OK   $t -> $(command -v "$t")"; else echo "MISS $t"; fi
-          done
+        run: bash .github/scripts/required-tools.sh
 
       - name: Configure with sanitizers
         run: |
@@ -90,13 +87,10 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get install -y -qq clang lld llvm qemu-system-aarch64 qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Verify required tools
-        run: |
-          for t in clang llvm-ar ld.lld qemu-system-aarch64 qemu-system-arm qemu-system-riscv32 gdb python3; do
-            if command -v "$t" >/dev/null 2>&1; then echo "OK   $t -> $(command -v "$t")"; else echo "MISS $t"; fi
-          done
+        run: bash .github/scripts/required-tools.sh
 
       - name: Configure with sanitizers
         run: |

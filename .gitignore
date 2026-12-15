@@ -21,6 +21,8 @@
 !src/backend/riscv32/start.S
 !src/backend/riscv32/semi.S
 !tests/fixtures/backend_efficiency/fp_state_restore/probe.S
+!tests/fixtures/inline_asm/**/*.S
+!tests/fixtures/inline_asm/**/*.s
 
 # Python
 __pycache__/

@@ -33,7 +33,7 @@ semantic authorities.
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
   symbols and raw same-name GLOBAL UND entities.
-- The current suite registers 157 CTests (77 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 451 checks. The 0.0.50 M4 full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass.
+- The current suite registers 157 CTests (77 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 451 checks. The 0.0.50 M4 full CTest 157/157, adversarial 19/19, focused ASan/UBSan 10/10 and closeout 51/51 pass.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.
 - Test infrastructure supports `TC_TEST_JOBS`/CTest resource groups, single-process or sharded acceptance
@@ -41,9 +41,14 @@ semantic authorities.
   candidate evidence bundles, PR impact analysis, acceptance timing reports, Linux procfs/cached macOS
   libproc process snapshots, targeted incremental mutation builds and observational `TC_TEST_METRICS=1`
   counters. Harness case and cleanup deadlines are independent.
-- Performance reports validate frozen calibration, current toolchain and baseline binding. Review evidence
-  uses the shared schema with JSON/JUnit/worktree/output-identity integrity checks. Product tools resolve
-  from `TC_BUILD_DIR`; permission-negative tests drop root privileges to `nobody`.
+- Performance reports validate frozen calibration, current toolchain and baseline binding; environment B0
+  may only increase frozen iteration counts. Review evidence uses the shared schema with
+  JSON/JUnit/worktree/output-identity integrity checks. Product tools resolve from `TC_BUILD_DIR`;
+  permission-negative tests drop root privileges to `nobody`.
+- Raw-asm object audits cover literal-pool external symbols, exact mapping-symbol classification,
+  comment/string separation and ELF REL addends. Raw-line/label/range/token lookups are indexed, with
+  same-section multi-range, cross-section and scale regressions. CI checks required tools and tracked
+  inline-asm fixtures and fails immediately on omissions.
 - Release gates validate automatic/manual tag commit/tag binding, candidate/ASan acceptance bundles and
   signed evidence from the independent `GDB Evidence` workflow. They require SHA-pinned actions,
   read-only default permissions, no `pull_request_target` or fail-open steps, commit-bound evidence

@@ -2888,10 +2888,41 @@ static int asm_managed_def(const TcParseAsm *body, size_t offset, size_t end,
     return 1;
 }
 
+static size_t asm_label_hash(const char *text, size_t length) {
+    uint64_t hash = UINT64_C(1469598103934665603);
+    size_t i;
+    for (i = 0u; i < length; i++) {
+        hash ^= (uint8_t)text[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return (size_t)hash;
+}
+
+static int asm_offset_defined(const size_t *offsets, size_t count,
+                              size_t offset) {
+    size_t low = 0u;
+    size_t high = count;
+    while (low < high) {
+        size_t middle = low + (high - low) / 2u;
+        if (offsets[middle] == offset) {
+            return 1;
+        }
+        if (offsets[middle] < offset) {
+            low = middle + 1u;
+        } else {
+            high = middle;
+        }
+    }
+    return 0;
+}
+
 static void check_asm_raw(Sem *s, const TcParseAsm *body, size_t operand_count) {
     size_t label_count = 0u;
     size_t label_capacity = 0u;
     AsmLabelDef *labels = NULL;
+    size_t *definition_offsets = NULL;
+    size_t *name_slots = NULL;
+    size_t slot_capacity = 1u;
     size_t i;
     if (body->text_size == 0u) {
         return;
@@ -2949,7 +2980,24 @@ static void check_asm_raw(Sem *s, const TcParseAsm *body, size_t operand_count) 
         }
     }
     if (label_count != 0u) {
+        if (label_count > SIZE_MAX / sizeof(AsmLabelDef) ||
+            label_count > SIZE_MAX / sizeof(size_t)) {
+            s->an->impl = TC_IMPL_INTERNAL;
+            longjmp(s->an->env, 1);
+        }
+        while (slot_capacity < label_count * 2u) {
+            if (slot_capacity > SIZE_MAX / 2u) {
+                s->an->impl = TC_IMPL_INTERNAL;
+                longjmp(s->an->env, 1);
+            }
+            slot_capacity *= 2u;
+        }
         labels = (AsmLabelDef *)an_alloc(s->an, label_count * sizeof(AsmLabelDef));
+        definition_offsets = (size_t *)an_alloc(s->an,
+                                                label_count * sizeof(size_t));
+        name_slots = (size_t *)an_alloc(s->an,
+                                       slot_capacity * sizeof(size_t));
+        memset(name_slots, 0, slot_capacity * sizeof(size_t));
         label_capacity = label_count;
         label_count = 0u;
     }
@@ -2965,14 +3013,18 @@ static void check_asm_raw(Sem *s, const TcParseAsm *body, size_t operand_count) 
                 break;
             }
             if (label_count < label_capacity) {
-                size_t j;
+                size_t slot = asm_label_hash(body->text + ident_offset,
+                                             ident_len) & (slot_capacity - 1u);
                 int duplicate = 0;
-                for (j = 0u; j < label_count; j++) {
-                    if (labels[j].length == ident_len &&
-                        memcmp(labels[j].name, body->text + ident_offset, ident_len) == 0) {
+                while (name_slots[slot] != 0u) {
+                    size_t prior = name_slots[slot] - 1u;
+                    if (labels[prior].length == ident_len &&
+                        memcmp(labels[prior].name, body->text + ident_offset,
+                               ident_len) == 0) {
                         duplicate = 1;
                         break;
                     }
+                    slot = (slot + 1u) & (slot_capacity - 1u);
                 }
                 if (duplicate) {
                     sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, p));
@@ -2980,7 +3032,11 @@ static void check_asm_raw(Sem *s, const TcParseAsm *body, size_t operand_count) 
                 labels[label_count].name = body->text + ident_offset;
                 labels[label_count].length = ident_len;
                 labels[label_count].offset = p;
+                definition_offsets[label_count] = p;
                 label_count++;
+                if (!duplicate) {
+                    name_slots[slot] = label_count;
+                }
                 if (asm_reserved_ident(body->text + ident_offset, ident_len)) {
                     sem_diag_simple(s, TC_CE_ASM_SYMBOL,
                                     asm_span_at(body, ident_offset));
@@ -3029,15 +3085,7 @@ static void check_asm_raw(Sem *s, const TcParseAsm *body, size_t operand_count) 
             continue;
         }
         if (c == '@' && i + 1u < body->text_size && body->text[i + 1u] == '@') {
-            size_t definition = 0u;
-            size_t j;
-            for (j = 0u; j < label_count; j++) {
-                if (labels[j].offset == i) {
-                    definition = 1u;
-                    break;
-                }
-            }
-            if (!definition) {
+            if (!asm_offset_defined(definition_offsets, label_count, i)) {
                 size_t p = i + 2u;
                 if (p >= body->text_size ||
                     !asm_ident_start((uint8_t)body->text[p])) {
@@ -3056,11 +3104,19 @@ static void check_asm_raw(Sem *s, const TcParseAsm *body, size_t operand_count) 
                          body->text[p] == ':')) {
                         sem_diag_simple(s, TC_CE_ASM_LABEL, asm_span_at(body, i));
                     }
-                    for (j = 0u; j < label_count; j++) {
-                        if (labels[j].length == p - ident &&
-                            memcmp(labels[j].name, body->text + ident, p - ident) == 0) {
-                            found = 1;
-                            break;
+                    if (label_count != 0u) {
+                        size_t slot = asm_label_hash(body->text + ident,
+                                                     p - ident) &
+                                      (slot_capacity - 1u);
+                        while (name_slots[slot] != 0u) {
+                            size_t label_index = name_slots[slot] - 1u;
+                            if (labels[label_index].length == p - ident &&
+                                memcmp(labels[label_index].name,
+                                       body->text + ident, p - ident) == 0) {
+                                found = 1;
+                                break;
+                            }
+                            slot = (slot + 1u) & (slot_capacity - 1u);
                         }
                     }
                     if (!found) {

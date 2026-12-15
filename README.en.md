@@ -30,7 +30,9 @@ and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen. The
 The executable FD gate through M4 and G14-A–G14-H pass. Current engineering conventions also include toolchain/calibration
 binding for performance baselines, review-evidence JSON/JUnit/worktree/output-identity integrity
 validation, build-tree product-tool discovery, root-aware permission tests and deterministic LEX-fuzz
-sharding with unchanged total coverage.
+sharding with unchanged total coverage. Release gates also cover raw-asm literal-pool/mapping-symbol
+source audits, ELF REL addends, raw-line/label scale regressions, CI required-tool and tracked-fixture
+checks, and upward-only performance environment-B0 iteration calibration.
 
 The 0.0.50 standard is the sole normative authority. The intrinsics registry uses only TC core
 types, and helper calling conventions are not ABI contracts. Raw-asm directive rejection covers
@@ -262,7 +264,7 @@ publication.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
-- **G14 PASS:** 0.0.50 M4 delivers raw asm and private intrinsics; full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass. The formal release workflow has not yet been executed.
+- **G14 PASS:** 0.0.50 M4 delivers raw asm and private intrinsics; full CTest 157/157, adversarial 19/19, focused ASan/UBSan 10/10 and closeout 51/51 pass. The formal release workflow has not yet been executed.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.

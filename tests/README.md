@@ -60,7 +60,7 @@ JSON 重复键/非有限数、JUnit 重复 testcase/多结果节点、SKIP、dis
 矛盾结果计数、dirty readiness 与输出/输入别名均失败关闭。权限负向测试在 root 下通过
 `harness/privilege.py` 切换到 `nobody` 执行；缺少账户、fixture 不可遍历或降权失败均失败关闭，非 root 执行保持不变，
 `toolchain.presets` 运行 UID selftest，不以 SKIP 跳过。
-性能阶段报告在测量前校验冻结 calibration、当前工具链与基线的摘要/provenance 绑定；
+性能阶段报告在测量前校验冻结 calibration、当前工具链与基线的摘要/provenance 绑定；环境 B0 只允许在冻结迭代数之上增加迭代，以保持动态指令目标与 1% startup 上限，并用同一组迭代数比较 B0/Bf。报告绑定 stage/measurement 脚本摘要，失败时也保留完整测量报告。
 `tests/toolchain.py` 从 `TC_BUILD_DIR/src/driver` 发现 `tc`/`tc-vm`/`tc-aot`/`tc-reduce`。
 LEX fuzz 使用 `TC-FZ-LEX-0001`～`0008` 共 8 个确定性分片，每片 25 trials、统一 seed；
 适配器保持原 200 trials 随机序列，counterexample 记录全局 trial 与分片身份。
@@ -357,7 +357,7 @@ PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享�
 CTest 注册总数 157（fast 77），完整本地验证运行全部 157 项。PR 运行 fast 与受影响测试；push/tag 的 Linux 候选作业运行 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
 27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M4 完整 CTest 157/157、
-对抗 19/19、ASan/UBSan 聚焦 8/8 与 closeout 51/51 通过。
+对抗 19/19、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过。
 0.0.46 harness 880/880
 （608 编译、131 工具、133 运行、8 属性）；单元检查 frontend 688、sem 107、ct 384、
 ir 15440、vm 664、aot 175、oom 507。S9 平台套件另有 31 个固定 ARM32 用例、
