@@ -17,6 +17,7 @@
 - M3 后端完成：三后端实现 operand 分配、clobber 保存/恢复、基址恢复、raw-line 调试、来源映射对象审计、外部符号私有测试注入与失败关闭；`backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 成为真实套件，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 11/11 通过。
 
 - M4 intrinsics/集成完成：核心 read/write/writeln/trap/platform-exit 降为 `TC_INTRINSIC`，write 使用 `uint64` 零扩展位模式；VM/AOT 四 profile 一致，12 个冻结 intrinsic-IR 子用例真实执行，heap 保留 ID 拒绝，顶层 `br_if` EOF 显式生成 platform exit；完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 8/8、closeout 51/51，G14 PASS。
+- 修复 raw asm 语句前缀 `.5`/孤立点的诊断归类、`end` 异常行首个非法字节/Token 定位，以及 raw `.L*` 对象符号的来源分类，并补充冻结 fixture 与对抗回归。
 
 ### 测试基础设施
 
@@ -24,7 +25,8 @@
 - 新增统一验收 runner，支持确定性加权分片、身份绑定续跑、JUnit/JSON 证据、超时分类与失败关闭聚合。
 - CI/ASan/Release 改为核心 CTest 与 adversarial gates 分阶段执行，消除重复运行并增加显式超时与报告上传。
 - 新增验收遥测报告，输出耗时分位数和基础设施超时校准建议；语义 deadline 与性能阈值保持不变。
-- `tests/closeout.py` 支持 `--phase all|gates|static`，默认验证并复用身份匹配的 acceptance gates 证据，避免重复 adversarial；`--no-reuse-gates` 可强制重跑原始门禁。
+- `tests/closeout.py` 支持 `--phase all|gates|static`，gates 与静态检查均写入身份绑定的逐项证据并在中断后续跑；`--no-reuse-gates` 与 `--no-resume-static` 可强制重跑对应门禁。
+- 差分执行器在 QEMU 超时时终止整个进程组并回收继承管道，避免变异测试完成工作后仍卡在退出阶段。
 
 ## [0.0.49]
 

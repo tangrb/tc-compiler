@@ -372,9 +372,12 @@ def assemble_aarch64(cc: str, assembly: Path, obj: Path) -> subprocess.Completed
                 str(assembly), "-o", str(obj)])
 
 
-def audit_object(allowlist: Path, obj: Path, *allowed: str) -> subprocess.CompletedProcess:
+def audit_object(allowlist: Path, obj: Path, *allowed: str,
+                 raw_text: str | None = None) -> subprocess.CompletedProcess:
     command = [str(allowlist.resolve()), f"--audit-object={obj}"]
     command.extend(f"--allow-symbol={name}" for name in allowed)
+    if raw_text is not None:
+        command.append(f"--audit-raw-text={raw_text}")
     return run(command)
 
 
@@ -430,7 +433,8 @@ def adversarial(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> 
     checked += 1
 
     def mutated(name: str, insertion: str, expected: int,
-                *allowed: str, remove_map: bool = False) -> None:
+                *allowed: str, remove_map: bool = False,
+                raw_text: str | None = None) -> None:
         nonlocal checked
         text = base_text
         if remove_map:
@@ -444,13 +448,16 @@ def adversarial(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> 
         assembled = assemble_aarch64(cc, assembly, obj)
         require(assembled.returncode == 0,
                 f"{name}: mutation did not assemble: {assembled.stderr!r}")
-        audited = audit_object(allowlist, obj, *allowed)
+        audited = audit_object(allowlist, obj, *allowed, raw_text=raw_text)
         require(audited.returncode == expected,
                 f"{name}: expected audit exit {expected}, got {audited.returncode}: "
                 f"{audited.stderr.decode('utf-8', 'replace').strip()}")
         checked += 1
 
     mutated("raw-definition", "foo:\n", 70)
+    local_insertion = "adrp x0, :got:.Lreview_raw\n.Lreview_raw:\n nop\n"
+    mutated("raw-local-definition", local_insertion, 70,
+            raw_text=local_insertion)
     mutated("raw-absolute-definition", "foo = 1\n", 70)
     mutated("raw-section-reference", "adrp x0, .text\n", 70)
     mutated("raw-reserved-reference", "bl tc_rt_secret\n", 70)
@@ -458,6 +465,16 @@ def adversarial(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> 
     mutated("raw-disallowed-reference", "bl asm_test_root\n", 70)
     mutated("raw-weak-definition", ".weak foo\nfoo:\n", 70)
     mutated("missing-source-map", "", 71, remove_map=True)
+
+    readelf = toolchain.which("llvm-readelf") or toolchain.which("readelf")
+    local_obj = work / "adv-raw-local-definition.o"
+    local_symbols = run([readelf, "-s", str(local_obj)])
+    local_relocs = run([readelf, "-r", str(local_obj)])
+    require(local_symbols.returncode == 0 and b".Lreview_raw" in local_symbols.stdout,
+            "raw local-symbol mutation was not independently observed")
+    require(local_relocs.returncode == 0 and b".Lreview_raw" in local_relocs.stdout,
+            "raw local-symbol relocation was not independently observed")
+    checked += 2
 
     truncated = work / "adv-truncated.o"
     truncated.write_bytes(b"\x7fELF\x02\x01\x01" + b"\0" * 9)

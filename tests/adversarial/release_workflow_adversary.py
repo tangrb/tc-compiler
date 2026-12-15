@@ -20,6 +20,8 @@ WORKFLOWS = (
     ".github/workflows/release.yml",
     ".github/workflows/ci.yml",
     ".github/workflows/asan.yml",
+    ".github/workflows/gdb-evidence.yml",
+    ".github/workflows/nightly.yml",
 )
 
 
@@ -137,6 +139,32 @@ def release_layout_failures(text: str) -> list[str]:
             'TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json'):
         if expected not in section:
             failures.append(f"release layout check is not bound to {expected}")
+    return failures
+
+
+def ci_structure_failures(text: str) -> list[str]:
+    failures = []
+    for needle in (
+            "test-pr:", "test-host:", "tests/tools/test_impact.py",
+            "if: github.event_name == 'pull_request'",
+            "runs-on: macos-15", "test-core:", "test-gates:",
+            "test-closeout:", "candidate-bundle:"):
+        if needle not in text:
+            failures.append(f"CI workflow lacks {needle!r}")
+    if text.count("if: github.event_name == 'push'") < 4:
+        failures.append("CI full candidate jobs are not push-only")
+    return failures
+
+
+def nightly_structure_failures(text: str) -> list[str]:
+    failures = []
+    for needle in (
+            "schedule:", "cron:", "workflow_dispatch:",
+            "backend\\.perf", "toolchain\\.backend_efficiency_perf",
+            "conformance\\.s10_longterm", "conformance\\.s10_long_branch",
+            "s8_abi_fuzz.py", "s10_abi_fuzz.py"):
+        if needle not in text:
+            failures.append(f"nightly workflow lacks {needle!r}")
     return failures
 
 
@@ -438,11 +466,12 @@ def main() -> int:
     baseline_release_audit = release_audit_failures(release)
     check(not baseline_release_audit,
           f"release audit baseline rejected: {baseline_release_audit}")
-    mutated_gate = release.replace("--phase gates", "--phase ctest", 1)
+    mutated_gate = release.replace("tests/tools/acceptance_bundle.py verify",
+                                   "true", 1)
     gate_failures: list[str] = []
     audit.check_release_workflow(gate_failures, mutated_gate)
     check(mutated_gate != release and bool(gate_failures),
-          "release acceptance gate mutation was not rejected")
+          "release acceptance bundle mutation was not rejected")
     for name, expected in (
             ("release-audit-build-dir",
              'TC_BUILD_DIR: ${{ github.workspace }}/build'),
@@ -481,6 +510,14 @@ def main() -> int:
         ("evidence-query", release.replace(
             '--commit "$RELEASE_COMMIT" --event workflow_dispatch',
             "--event workflow_dispatch", 1)),
+        ("evidence-workflow", release.replace(
+            "--workflow gdb-evidence.yml", "--workflow ci.yml", 1)),
+        ("bundle-verify", release.replace(
+            "tests/tools/acceptance_bundle.py verify", "true", 1)),
+        ("bundle-artifact", release.replace(
+            "candidate-acceptance-bundle", "forged-candidate-bundle", 1)),
+        ("release-only-long-branch", release.replace(
+            "conformance\\.s10_long_branch", "conformance\\.s10_longterm", 1)),
         ("duplicate-audit", release.replace(
             "          python3 tests/tools/s10_release_audit.py --check \\\n",
             "          python3 tests/tools/s10_release_audit.py --check\n"
@@ -530,24 +567,45 @@ def main() -> int:
                   f"{relative}: shell block {index} failed bash -n: {result.stderr}")
 
     ci = (ROOT / WORKFLOWS[1]).read_text(encoding="utf-8")
-    baseline_collection = evidence_collection_failures(ci)
+    check(not ci_structure_failures(ci),
+          f"CI layered structure baseline rejected: {ci_structure_failures(ci)}")
+    for name, mutated in (
+            ("pr-impact-bypass", ci.replace("tests/tools/test_impact.py", "true", 1)),
+            ("candidate-not-push-only", ci.replace(
+                "if: github.event_name == 'push'", "if: true", 1)),
+            ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04", 1))):
+        check(mutated != ci and bool(ci_structure_failures(mutated)),
+              f"CI layered mutation was not rejected: {name}")
+    nightly = (ROOT / WORKFLOWS[4]).read_text(encoding="utf-8")
+    check(not nightly_structure_failures(nightly),
+          f"nightly baseline rejected: {nightly_structure_failures(nightly)}")
+    for name, mutated in (
+            ("nightly-schedule-missing", nightly.replace("schedule:", "disabled:", 1)),
+            ("nightly-performance-missing", nightly.replace("backend\\.perf", "backend\\.unit", 1))):
+        check(mutated != nightly and bool(nightly_structure_failures(mutated)),
+              f"nightly mutation was not rejected: {name}")
+    gdb = (ROOT / WORKFLOWS[3]).read_text(encoding="utf-8")
+    check("workflow_dispatch:" in gdb and "push:" not in gdb and
+          "pull_request:" not in gdb,
+          "GDB evidence workflow must be manual-only")
+    baseline_collection = evidence_collection_failures(gdb)
     check(not baseline_collection,
-          f"CI evidence collection baseline rejected: {baseline_collection}")
+          f"GDB evidence collection baseline rejected: {baseline_collection}")
     chown_line = '          sudo chown -R "$(id -u):$(id -g)" build\n'
-    mutated_collection = ci.replace(chown_line, "", 1)
-    check(mutated_collection != ci and
+    mutated_collection = gdb.replace(chown_line, "", 1)
+    check(mutated_collection != gdb and
           bool(evidence_collection_failures(mutated_collection)),
-          "CI evidence collection mutation was not rejected: build-ownership")
-    baseline_ci = evidence_audit_failures(ci)
-    check(not baseline_ci, f"CI evidence audit baseline rejected: {baseline_ci}")
+          "GDB evidence collection mutation was not rejected: build-ownership")
+    baseline_gdb = evidence_audit_failures(gdb)
+    check(not baseline_gdb, f"GDB evidence audit baseline rejected: {baseline_gdb}")
     for name, expected in (
             ("evidence-build-dir",
              'TC_BUILD_DIR: ${{ github.workspace }}/build'),
             ("evidence-manifest",
              'TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json')):
-        mutated_ci = ci.replace(expected + "\n", "", 1)
-        check(mutated_ci != ci and bool(evidence_audit_failures(mutated_ci)),
-              f"CI evidence audit mutation was not rejected: {name}")
+        mutated_gdb = gdb.replace(expected + "\n", "", 1)
+        check(mutated_gdb != gdb and bool(evidence_audit_failures(mutated_gdb)),
+              f"GDB evidence audit mutation was not rejected: {name}")
     asan = (ROOT / WORKFLOWS[2]).read_text(encoding="utf-8")
     for name, text in (("CI", ci), ("ASan", asan)):
         check('branches: [master, "tc-0.0.*"]' in text,

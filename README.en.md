@@ -347,7 +347,7 @@ docs/                 standards/, designs/, plans/, process/, gates/
 src/
   base/               assertions, version, canonical/display path context
   contract/           contract checks and zero-pass policy
-  diagnostic/         closed 80-code set, generated table and first diagnostic
+  diagnostic/         closed 87-code set, generated table and first diagnostic
   frontend/           input num lex parse module sem ct irgen
   ir/                 type instr operand block region object structs pointer_state print linemap
   runtime/            alloc io trap profile module_loader; semantics semantics_float32 format input

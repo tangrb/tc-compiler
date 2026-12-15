@@ -401,14 +401,55 @@ def main() -> int:
           "closeout --base adds the committed branch-diff gate")
     for required in ('"--gates-only"', '"--base"', '"--phase"',
                      '"--reuse-gates"', '"--no-reuse-gates"', '"--gate-shards"',
-                     'run_acceptance_gates', 'r"^adversarial\\."',
+                     '"--static-shards"', '"--resume-static"',
+                     '"--no-resume-static"', 'run_acceptance_gates',
+                     'run_acceptance_static', 'r"^adversarial\\."',
                      '["git", "diff", "--check", "HEAD"]'):
         check(required in closeout_text,
               f"closeout automation gate is wired: {required}")
-    for workflow in ("ci.yml", "asan.yml", "release.yml"):
+    acceptance_text = (ROOT / "tests" / "acceptance.py").read_text(encoding="utf-8")
+    for required in ('"--mode"', '"--weight-mode"', 'def run_single(',
+                     'def reuse_closeout_records(', 'def execute_command_items(',
+                     'def history_duration_model('):
+        check(required in acceptance_text,
+              f"acceptance scheduling/reuse is wired: {required}")
+    bundle_text = (ROOT / "tests" / "tools" / "acceptance_bundle.py").read_text(
+        encoding="utf-8")
+    for required in ("def create_bundle(", "def verify_bundle(",
+                     "def verify_attestation("):
+        check(required in bundle_text,
+              f"acceptance bundle verification is wired: {required}")
+    for schema in ("acceptance-bundle-manifest.schema.json",
+                   "acceptance-bundle-provenance.schema.json"):
+        check((ROOT / "docs" / "gates" / "schemas" / schema).is_file(),
+              f"acceptance bundle schema is missing: {schema}")
+    impact_text = (ROOT / "tests" / "tools" / "test_impact.py").read_text(
+        encoding="utf-8")
+    for required in ("def classify(", "def select(", "def selftest(",
+                     "empty change set", "failing closed to full"):
+        check(required in impact_text,
+              f"PR impact analysis is wired: {required}")
+    for workflow in ("ci.yml", "asan.yml"):
         text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
         check("Run adversarial and diff gate" in text,
               f"{workflow} runs the explicit adversarial gate")
+    release_text = (ROOT / ".github/workflows/release.yml").read_text(
+        encoding="utf-8")
+    check("Verify candidate acceptance bundles" in release_text,
+          "release workflow verifies candidate acceptance bundles")
+    check("Run release-only verification" in release_text,
+          "release workflow retains release-only verification")
+    ci_text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    for required in ("test-pr:", "test-host:", "tests/tools/test_impact.py",
+                     "if: github.event_name == 'pull_request'"):
+        check(required in ci_text,
+              f"CI layered verification is wired: {required}")
+    nightly_text = (ROOT / ".github/workflows/nightly.yml").read_text(
+        encoding="utf-8")
+    for required in ("schedule:", "backend\\.perf", "conformance\\.s10_longterm",
+                     "s8_abi_fuzz.py", "s10_abi_fuzz.py"):
+        check(required in nightly_text,
+              f"nightly verification is wired: {required}")
 
     gnu_sources = []
     default_sources = []

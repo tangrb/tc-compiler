@@ -177,8 +177,8 @@
       ],
       "stdin": "",
       "stdout": "",
-      "exit_code": 0,
-      "trap": null,
+      "exit_code": 1,
+      "trap": "TC_RE_TRAP",
       "diagnostic": null,
       "assertions": [
         "cover:ir.intrinsic_single_result",

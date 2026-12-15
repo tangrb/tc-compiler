@@ -44,11 +44,11 @@ PASS 证据。
 动态指令/ELF 测量；0.0.49 已正式发布且 G13 PASS。
 
 0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，FD–M4 与 G14 PASS。
-`fixtures/inline_asm/` 使用 schema 2，从 50 个 case、128 个真实源码/descriptor 与 sidecar 生成 manifest，覆盖 100 项结构要求并登记诊断位置样本，
+`fixtures/inline_asm/` 使用 schema 2，从 50 个 case、135 个真实源码/descriptor 与 sidecar 生成 manifest，覆盖 100 项结构要求并登记诊断位置样本，
 逐 fixture 校验契约、selector/profile、VM/intrinsic 执行模式、正向 allowlist、导入闭包、stdout/终止性与诊断位置。
 当前准入入口为 `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`toolchain.inline_asm_b0`、
 `adversarial.inline_asm_gate` 与 `adversarial.inline_asm_m0b`。`toolchain.implementation_evidence` 校验实现证据优先约束及其接线。
-M1 已将 `frontend.inline_asm` 替换为真实 SEM 矩阵（106 个冻结子用例与 20 个扩展对抗样本）；
+M1 已将 `frontend.inline_asm` 替换为真实 SEM 矩阵（113 个冻结子用例与 29 个扩展对抗样本）；
 M2 已将 `ir.asm_intrinsics` 替换为真实 IR/linemap 矩阵（51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性）。
 M3 已将 `backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、
 `determinism.s12` 与 `adversarial.inline_asm` 替换为真实后端矩阵（三 profile 执行、clobber/ABI、大偏移写回、对象审计、DWARF 与确定性）。
@@ -76,7 +76,7 @@ ctest --test-dir .tmp/build --output-on-failure \
 
 `toolchain.backend_efficiency_fp_state` 在三后端生成代码中检查 F32/F64 正常值、NaN/Inf
 helper 回退、strict trap、返回位模式、调用者 FP 状态与实际 helper 命中，并覆盖编译、链接和
-QEMU 子进程超时；对应负向变异由 `adversarial.mutation` 执行。
+QEMU 子进程超时；超时清理终止整个进程组并回收继承管道，对应负向变异由 `adversarial.mutation` 执行。
 
 `determinism.s1` 默认保持完整验证；`--phase=repeated|harness|order` 可单独运行
 重复执行、哈希种子或顺序扰动阶段，`--shard-index`/`--shard-count` 对源与用例
@@ -131,7 +131,7 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
 ```
 
-完整收尾门禁使用（默认自动执行 `git diff --check HEAD`、全套对抗测试与 51 项静态检查；指定 `--base` 时增加已提交分支差异检查）：
+完整收尾门禁使用（默认自动执行 `git diff --check HEAD`、全套对抗测试与 51 项收尾检查；指定 `--base` 时增加已提交分支差异检查）。51 项义务保持不变，其中 48 项在身份匹配时复用已完成的 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均通过 `tests/acceptance.py` 写入身份绑定的逐项证据；单次调用被中断后，使用同一命令即可复用已完成项并续跑：
 
 ```sh
 python3 tests/closeout.py --build-dir .tmp/build
@@ -139,6 +139,9 @@ python3 tests/closeout.py --build-dir .tmp/build
 python3 tests/closeout.py --build-dir .tmp/build --base "$TC_RELEASE_BASE_REF"
 # 仅运行自动化对抗/差异门禁
 python3 tests/closeout.py --build-dir .tmp/build --gates-only
+# 中断后续跑；--no-resume-static 可强制重跑全部静态检查
+python3 tests/closeout.py --build-dir .tmp/build --phase static
+python3 tests/closeout.py --build-dir .tmp/build --phase static --no-resume-static
 ```
 
 工程模型回归入口为 `cli.contract`、`project.manifest`、`project.init`、
@@ -297,29 +300,39 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 ### 分阶段验收与续跑
 
 `tests/acceptance.py` 将验收拆为 `ctest`、`gates`、`closeout` 三个阶段，按稳定 ID
-做确定性加权分片。每个分片原子写入 JSON 状态与日志/JUnit 证据，身份绑定 HEAD、
-工作区差异、构建目录、工具链清单、选择条件与分片数；`--resume` 只复用身份一致且
+做确定性加权分片。`--weight-mode auto` 优先使用报告目录中已通过项的历史最大耗时，
+无历史时回退到 CTest `TIMEOUT`；也可用 `--duration-model` 指定固定模型。
+权重只影响调度，不改变语义 deadline、PASS/FAIL 或证据复用身份。
+`--mode auto` 在新建的全量运行中使用 `single`：只调用一次 CTest，
+由 CTest 统一应用并行度和资源分组，再按加权分片生成虚拟证据；显式 `--mode sharded`
+保留分进程执行与逐分片续跑。每个分片原子写入 JSON 状态与日志/JUnit 证据，身份绑定
+HEAD、工作区差异、构建目录、工具链清单、选择条件与分片数；`--resume` 只复用身份一致且
 证据完整的通过项。真实测试超时仍然失败，不使用 `until-pass` 或 `after-timeout`
 掩盖挂死。
 
 ```sh
-# 核心 CTest：4 个分片顺序执行并自动聚合
+# 核心 CTest：默认 single 模式，一次 CTest 调用后生成 4 个虚拟分片
 python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
   --exclude '^adversarial\.' --shard-count 4 --all-shards
+
+# 需要分进程执行或逐分片续跑时显式使用 sharded
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode sharded
 
 # diff 与全套 adversarial：单独执行，避免与核心 CTest 重复
 python3 tests/acceptance.py --build-dir .tmp/build --phase gates \
   --shard-count 2 --all-shards
 
-# 51 项收尾静态检查
+# 51 项收尾义务：复用 48 项 CTest 证据，3 项独立审计并行
 python3 tests/acceptance.py --build-dir .tmp/build --phase closeout \
   --shard-count 4 --all-shards
 
-# closeout 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项静态检查
+# closeout 默认验证并复用身份匹配的 gates/收尾证据
 python3 tests/closeout.py --build-dir .tmp/build --gate-shards 2
-# 已完成 gates 时仅执行静态检查
+# 已完成 gates 时仅执行收尾检查；中断后同一命令自动续跑
 python3 tests/closeout.py --build-dir .tmp/build --phase static
-# 强制重新执行原始 adversarial/diff gates
+# 强制重跑收尾检查或原始 adversarial/diff gates
+python3 tests/closeout.py --build-dir .tmp/build --phase static --no-resume-static
 python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 # 中断后续跑未完成分片
@@ -331,8 +344,17 @@ python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance \
   --phase ctest --shard-count 4 --check
 ```
 
+CI/ASan 的 push 运行会分别生成并签名 candidate/ASan acceptance bundle。Release 使用
+`tests/tools/acceptance_bundle.py verify` 校验同一提交的 workflow、ref、内容身份、证据哈希与
+attestation，只补跑 release-only 长跳转、分支 diff 和发布审计；bundle 缺失、损坏或身份不匹配均失败关闭。
+
+PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享契约、CMake、测试基建和工作流
+变更自动升级为全量。push/tag 的完整 core/gates/closeout 在 Linux 执行，macOS 执行 fast 与
+代表性 AOT 冒烟。性能、longterm、长跳转和扩展 fuzz 由 `.github/workflows/nightly.yml` 运行，
+不进入 PR 或 Release 关键路径。
+
 CTest 注册总数 157（fast 77），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 156 项；收尾包含 2 项自动门禁与 51 项静态检查，G0–G14 全部通过。
+`conformance.s10_long_branch` 后执行 156 项；收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
 27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M4 完整 CTest 157/157、
 对抗 19/19、ASan/UBSan 聚焦 8/8 与 closeout 51/51 通过。

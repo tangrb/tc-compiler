@@ -1,0 +1,103 @@
+# GDB Evidence — manually collect signed real-GDB release evidence.
+#
+# This workflow is intentionally separate from CI so a signature request does
+# not rerun the complete Linux/macOS test matrix.
+
+name: GDB Evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      container_digest:
+        description: Pinned ubuntu:26.04 digest matching TC_GDB_CONTAINER_DIGEST repository variable
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  gdb-evidence:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Collect real GDB evidence
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          TC_CONTAINER_DIGEST: ${{ inputs.container_digest }}
+          TC_APPROVED_CONTAINER_DIGEST: ${{ vars.TC_GDB_CONTAINER_DIGEST }}
+        run: |
+          if [[ ! "$TC_CONTAINER_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "container_digest must be sha256:<64 lowercase hex>" >&2
+            exit 2
+          fi
+          if [[ ! "$TC_APPROVED_CONTAINER_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || \
+             [[ "$TC_CONTAINER_DIGEST" != "$TC_APPROVED_CONTAINER_DIGEST" ]]; then
+            echo "container_digest must match the approved TC_GDB_CONTAINER_DIGEST repository variable" >&2
+            exit 2
+          fi
+          docker run --rm \
+            -v "$PWD:/work" -w /work \
+            -e GITHUB_SHA \
+            -e TC_CONTAINER_DIGEST \
+            "ubuntu:26.04@${TC_CONTAINER_DIGEST}" \
+            bash -lc '
+              set -e
+              apt-get update -qq
+              apt-get install -y -qq ca-certificates clang cmake git lld llvm python3 qemu-system-arm qemu-system-riscv gdb-multiarch
+              cmake -S . -B build -DCMAKE_C_COMPILER=clang
+              cmake --build build -j "$(nproc)"
+              ctest --test-dir build --output-on-failure -R "^vm.gdb.e2e$"
+              python3 tests/tools/g11_evidence.py \
+                --collect build/gdb-e2e \
+                --build-dir build \
+                --container-digest "$TC_CONTAINER_DIGEST"
+            '
+          sudo chown -R "$(id -u):$(id -g)" build
+
+      - name: Attest result.json
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/gdb-e2e/result.json
+
+      - name: Attest transcript.log
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/gdb-e2e/transcript.log
+
+      - name: Verify signed evidence and release audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TC_BUILD_DIR: ${{ github.workspace }}/build
+          TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm gh
+          mkdir -p .tmp
+          sudo chown "$(id -u):$(id -g)" .tmp
+          TMPDIR="$PWD/.tmp" \
+          TC_PROJECT="$PWD/build/src/driver/tc" \
+          TC_VM="$PWD/build/src/driver/tc-vm" \
+          TC_AOT="$PWD/build/src/driver/tc-aot" \
+          TC_AOT_LINKER="$(command -v ld.lld)" \
+          python3 tests/tools/s10_release_audit.py \
+            --check \
+            --require-g11-evidence=build/gdb-e2e \
+            --g11-repo="$GITHUB_REPOSITORY"
+
+      - name: Upload GDB evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gdb-e2e-evidence
+          path: build/gdb-e2e/
+          retention-days: 30

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -43,6 +44,26 @@ toolchain.install()
 
 class CaseError(RuntimeError):
     pass
+
+
+def run_process(command: list[str], *, stdin: bytes = b"",
+                timeout: int = 120) -> subprocess.CompletedProcess:
+    process = subprocess.Popen(
+        command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, start_new_session=(os.name == "posix"))
+    try:
+        stdout, stderr = process.communicate(input=stdin, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name == "posix":
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        else:
+            process.kill()
+        process.communicate()
+        raise
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 @dataclass
@@ -206,8 +227,7 @@ def run_elf(elf: Path, stdin: bytes, diag: Path,
         "-kernel", str(elf),
     ]
     try:
-        proc = subprocess.run(argv, input=stdin, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, timeout=120)
+        proc = run_process(argv, stdin=stdin, timeout=120)
     except subprocess.TimeoutExpired as exc:
         raise CaseError(
             f"qemu timed out for {elf}; stdout={exc.stdout!r}") from exc

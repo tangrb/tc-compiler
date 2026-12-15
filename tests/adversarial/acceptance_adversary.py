@@ -11,7 +11,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "tests" / "tools"))
 import acceptance  # noqa: E402
+import acceptance_bundle  # noqa: E402
+import test_impact  # noqa: E402
 
 CHECKS = 0
 
@@ -129,7 +132,7 @@ def main() -> int:
                     "items": [failed, incomplete]}
         check(acceptance.reusable_records(previous, items, report) == {},
               "failed and incomplete records must not be reused")
-        malformed = {"items": [{"id": "alpha", "kind": "ctest",
+        malformed = {"items": [{"id": "alpha", "kind": "command",
                                 "status": acceptance.PASSED, "weight": 999,
                                 "timeout_s": None}],
                      "summary": {"passed": 1, "failed": 0, "timeout": 0,
@@ -141,6 +144,87 @@ def main() -> int:
         else:
             check(False, "state metadata mismatch must be rejected")
 
+        command_a = [sys.executable, str(ROOT / "tests/tools/example.py"),
+                     "--check", "--jobs", "4"]
+        command_b = [sys.executable, str(ROOT / "tests/tools/example.py"),
+                     "--check"]
+        command_c = [sys.executable, str(ROOT / "tests/tools/example.py"),
+                     "--check", "--profile=riscv32-baremetal"]
+        check(acceptance.python_command_key(command_a) ==
+              acceptance.python_command_key(command_b),
+              "CTest jobs must not change closeout command equivalence")
+        check(acceptance.python_command_key(command_a) !=
+              acceptance.python_command_key(command_c),
+              "profile arguments must prevent closeout evidence reuse")
+        invalid_model = root / "invalid-duration.json"
+        invalid_model.write_text(
+            '{"schema":1,"durations":{"bad":-1}}', encoding="utf-8")
+        expect_error(lambda: acceptance.load_duration_model(invalid_model),
+                     "invalid explicit duration model must be rejected")
+        corrupt_history = root / "corrupt-history" / "identity" / "ctest"
+        corrupt_history.mkdir(parents=True)
+        (corrupt_history / "shard-0-of-1.json").write_text(
+            '{"schema":1,"schema":1}', encoding="utf-8")
+        check(acceptance.history_duration_model(
+                  root / "corrupt-history", "ctest") == {},
+              "corrupt optional history must not affect timeout fallback")
+
+        reuse_report = root / "closeout-reuse-report"
+        reuse_log = reuse_report / "shared.log"
+        reuse_log.parent.mkdir(parents=True)
+        reuse_log.write_bytes(b"ok\n")
+        reuse_identity = {
+            "head": "1" * 40,
+            "worktree": "2" * 64,
+            "build_dir": str(root / "build"),
+            "toolchain_sha256": "3" * 64,
+            "cmake_cache_sha256": "4" * 64,
+            "build_artifacts_sha256": "5" * 64,
+            "base": None,
+        }
+        source_identity = dict(reuse_identity, phase="ctest", shard_count=1,
+                               test_jobs=1, selection={})
+        source_hash = acceptance.sha256_bytes(
+            acceptance.canonical_json(source_identity))
+        source_item = acceptance.Item(id="conformance.source", kind="ctest")
+        source_record = acceptance.item_record(
+            source_item, acceptance.PASSED,
+            evidence=acceptance.evidence_record(reuse_log, reuse_report))
+        acceptance.write_state(
+            acceptance.state_path(reuse_report, source_hash, "ctest", 0, 1),
+            source_identity, source_hash, "ctest", 0, 1,
+            acceptance.PASSED, [source_record])
+        closeout_item = acceptance.Item(
+            id="closeout:source", kind="command",
+            command=[sys.executable, "-c", "raise SystemExit(99)"],
+            metadata={"satisfied_by_ctest": "conformance.source"})
+        check(bool(acceptance.reuse_closeout_records(
+                      [closeout_item], reuse_identity, reuse_report)),
+              "matching CTest evidence must satisfy closeout")
+        check(not acceptance.reuse_closeout_records(
+                  [closeout_item], dict(reuse_identity, head="0" * 40),
+                  reuse_report),
+              "closeout evidence from another commit must be rejected")
+        check(bool(acceptance.reuse_closeout_records(
+                      [closeout_item], dict(reuse_identity, base="8" * 40),
+                      reuse_report)),
+              "branch-diff base must not affect CTest evidence identity")
+        source_state_path = acceptance.state_path(
+            reuse_report, source_hash, "ctest", 0, 1)
+        source_state = acceptance.load_state_any(source_state_path)
+        source_state["summary"]["passed"] = 0
+        acceptance.atomic_write_json(source_state_path, source_state)
+        check(not acceptance.reuse_closeout_records(
+                  [closeout_item], reuse_identity, reuse_report),
+              "inconsistent CTest state summary must prevent reuse")
+        acceptance.write_state(
+            source_state_path, source_identity, source_hash, "ctest", 0, 1,
+            acceptance.PASSED, [source_record])
+        reuse_log.write_bytes(b"tampered\n")
+        check(not acceptance.reuse_closeout_records(
+                  [closeout_item], reuse_identity, reuse_report),
+              "tampered CTest evidence must not satisfy closeout")
+
         state_path = acceptance.state_path(report, identity_hash, "ctest", 0, 2)
         state_path.write_text('{"schema":1,"schema":1}', encoding="utf-8")
         expect_error(lambda: acceptance.load_state(state_path, identity_hash),
@@ -150,6 +234,9 @@ def main() -> int:
         expect_error(lambda: acceptance.load_state(state_path, identity_hash),
                      "state identity mismatch must be rejected")
 
+    check(acceptance_bundle.selftest() == 0,
+          "acceptance bundle adversary selftest failed")
+    check(test_impact.selftest() == 0, "test impact adversary selftest failed")
     print(f"acceptance adversary: {CHECKS} checks passed")
     return 0
 

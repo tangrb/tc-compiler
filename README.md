@@ -50,6 +50,8 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 python3 tests/closeout.py --build-dir .tmp/build
 # 仅运行 51 项静态检查（已完成 gates 时使用）
 python3 tests/closeout.py --build-dir .tmp/build --phase static
+# 中断后使用同一命令续跑；--no-resume-static 可强制重跑静态检查
+python3 tests/closeout.py --build-dir .tmp/build --phase static --no-resume-static
 # 仅运行自动对抗/差异门禁；--no-reuse-gates 强制重新执行原始 gates
 python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 ```
@@ -315,7 +317,7 @@ docs/                 standards/、designs/、plans/、process/、gates/
 src/
   base/               断言、版本、canonical/显示路径上下文
   contract/           契约检查与零 pass 策略
-  diagnostic/         80 码闭集、生成表与首诊选择
+  diagnostic/         87 码闭集、生成表与首诊选择
   frontend/           input num lex parse module sem ct irgen
   ir/                 type instr operand block region object structs pointer_state print linemap
   runtime/            alloc io trap profile module_loader；semantics semantics_float32 format input

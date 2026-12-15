@@ -1,7 +1,7 @@
 # Traceability and structural coverage
 
 This directory implements the traceability skeleton required by the 0.0.46 test
-plan §3.6, §7.5, §8 and §10.1. It owns the closed 80-code table, generated C
+plan §3.6, §7.5, §8 and §10.1. It owns the closed 87-code table, generated C
 diagnostic table and structural coverage matrix.
 
 ## Quick start
@@ -25,7 +25,7 @@ the network and locate the repository from `__file__`.
 
 | File | Responsibility |
 | --- | --- |
-| `codes.json` | Closed 80-code table: 65 `TC_CE_*` and 15 `TC_RE_*`, generated from standard §12.3/§12.5.1 and test-plan appendix A |
+| `codes.json` | Closed 87-code table: 72 `TC_CE_*` and 15 `TC_RE_*`, generated from standard §13.3/§13.5.1 and test-plan appendix A |
 | `gen_codes.py` | Regenerate `codes.json`; `--check` detects stale output |
 | `gen_c_table.py` | Regenerate the C X-macro table and `src/diagnostic/table.c` |
 | `check_codes.py` | Validate `codes.json` against the standard and optionally a C table dump |

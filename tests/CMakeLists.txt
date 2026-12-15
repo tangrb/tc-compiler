@@ -552,7 +552,8 @@ if(TC_ENABLE_AOT_TESTS)
                      --tc-aot $<TARGET_FILE:tc-aot>
                      --tc-vm $<TARGET_FILE:tc-vm>
                      --intrinsic-driver $<TARGET_FILE:tc_intrinsic_ir_driver>
-                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-intrinsics)
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/runtime-intrinsics
+                     --jobs ${TC_TEST_JOBS})
     set_tests_properties(runtime.intrinsics PROPERTIES TIMEOUT 600)
     add_test(NAME conformance.s12_inline_asm
              COMMAND ${Python3_EXECUTABLE}
@@ -638,6 +639,7 @@ if(TC_ENABLE_AOT_TESTS)
                      --calibration ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/backend_efficiency/perf_workloads/calibration.json
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/backend-efficiency-perf
                      --output ${CMAKE_BINARY_DIR}/backend-efficiency-perf.json
+                     --jobs ${TC_TEST_JOBS}
                      --timeout 180)
     set_tests_properties(toolchain.backend_efficiency_perf PROPERTIES TIMEOUT 1800 RUN_SERIAL TRUE)
     add_test(NAME backend.execution

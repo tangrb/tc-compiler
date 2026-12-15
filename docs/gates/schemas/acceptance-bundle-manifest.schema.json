@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:acceptance-bundle-manifest:1",
+  "title": "TC candidate acceptance bundle manifest",
+  "type": "object",
+  "required": ["schema", "kind", "commit", "content_identity", "phases", "files"],
+  "properties": {
+    "schema": { "type": "integer", "const": 1 },
+    "kind": { "type": "string", "const": "tc-acceptance-bundle" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "maxLength": 40 },
+    "content_identity": { "$ref": "#/$defs/content_identity" },
+    "phases": {
+      "type": "object",
+      "required": ["ctest", "gates"],
+      "properties": {
+        "ctest": { "$ref": "#/$defs/phase" },
+        "gates": { "$ref": "#/$defs/phase" },
+        "closeout": { "$ref": "#/$defs/phase" }
+      }
+    },
+    "files": { "type": "array", "items": { "$ref": "#/$defs/file" } }
+  },
+  "$defs": {
+    "content_identity": {
+      "type": "object",
+      "required": ["head", "worktree", "toolchain_sha256", "cmake_cache_sha256", "build_artifacts_sha256"],
+      "properties": {
+        "head": { "type": "string", "pattern": "^[0-9a-f]{40}$", "maxLength": 40 },
+        "worktree": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+        "toolchain_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+        "cmake_cache_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+        "build_artifacts_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 }
+      }
+    },
+    "phase": {
+      "type": "object",
+      "required": ["shard_count", "identity_sha256", "content_identity", "summary", "records"],
+      "properties": {
+        "shard_count": { "type": "integer", "minimum": 1 },
+        "content_identity": { "$ref": "#/$defs/content_identity" },
+        "identity_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+        "summary": { "$ref": "#/$defs/summary" },
+        "records": { "type": "array", "items": { "$ref": "#/$defs/record" } }
+      }
+    },
+    "record": {
+      "type": "object",
+      "required": ["id", "kind", "status", "weight", "timeout_s", "evidence"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "enum": ["ctest", "command"] },
+        "status": { "type": "string", "enum": ["passed"] },
+        "weight": { "type": "integer", "minimum": 1 },
+        "timeout_s": {},
+        "duration_s": {},
+        "returncode": { "type": "integer" },
+        "reason": {},
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "reused_from": { "type": "object" }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["log", "log_sha256"],
+      "properties": {
+        "log": { "type": "string", "minLength": 1 },
+        "log_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+        "junit": { "type": "string", "minLength": 1 },
+        "junit_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["passed", "failed", "timeout", "incomplete", "not_run"],
+      "properties": {
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "timeout": { "type": "integer", "minimum": 0 },
+        "incomplete": { "type": "integer", "minimum": 0 },
+        "not_run": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": ["path", "sha256", "size"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+        "size": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

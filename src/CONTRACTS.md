@@ -7,11 +7,11 @@ Language legality, diagnostics and observable behavior are governed by
 governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46.md) and the
 [0.0.50 inline assembly/runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md).
 
-The 0.0.50 standard, design and development test plan are frozen for G14. FD/M0a/M0b
-are complete: contract-version-2 interfaces, diagnostic/opcode/registry tables, the
-four-profile B0 baseline and WILL_FAIL product-suite skeletons are present. Raw-asm
-parsing/lowering and intrinsic dispatch remain M1–M4 work. Private intrinsic helper
-signatures and calling conventions are implementation details, not contract-2 ABI.
+The 0.0.50 standard, design and development test plan are frozen for G14. The
+contract-version-2 interfaces, diagnostic/opcode/registry tables, four-profile B0
+baseline, raw-asm parsing/lowering, intrinsic dispatch and product suites are
+implemented. Private intrinsic helper signatures and calling conventions are
+implementation details, not contract-2 ABI.
 
 Shared infrastructure lives outside the four language layers so no phase owns it:
 `base/` (assert/version), `contract/` (freeze check and zero-pass policy) and
@@ -165,8 +165,10 @@ contract check.
   names never add the current directory to PATH. Invalid explicit overrides and
   missing configured product binaries fail closed instead of falling back to a
   different executable. `tests/run.py --exec` runs arbitrary commands in that
-  environment, and `tests/closeout.py` runs `git diff --check HEAD`, the full
-  adversarial CTest selection and the 51 static closing checks through it.
+  environment. `tests/closeout.py` runs `git diff --check HEAD`, the full
+  adversarial CTest selection and the 51 static closing checks through
+  `tests/acceptance.py`, publishing identity-bound per-item evidence so an
+  interrupted invocation can resume without rerunning completed checks.
   `tc-aot` itself continues to resolve tools from PATH so relocated release
   bundles remain relocatable.
 - Backend-efficiency stage reports validate the frozen calibration and record the
@@ -469,11 +471,11 @@ contract check.
 ## Closed-set rules
 
 - The diagnostic table is generated from `tests/traceability/codes.json`; the
-  JSON is generated from standard §12.3/§12.5.1 and the test plan's appendix A.
+  JSON is generated from standard §13.3/§13.5.1 and the test plan's appendix A.
   Neither count nor spelling may be changed by an implementation change.
 - `TC_ERR_OUT_OF_MEMORY` is not in `TcDiagCode`; it has a separate channel with
   the fixed print name `OutOfMemory` and message `memory allocation failed`.
-- No warnings and no codes outside the 80-code set. Resource limits are never a
+- No warnings and no codes outside the 87-code set. Resource limits are never a
   substitute for a language diagnostic.
 - 32-bit and 64-bit profiles are separate instances. Static results, layouts,
   consts, objects and golden values are never compared across W.

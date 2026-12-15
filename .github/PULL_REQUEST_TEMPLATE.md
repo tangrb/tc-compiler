@@ -5,9 +5,10 @@
 
 ## Test plan / 测试清单
 
-- [ ] Full verification: `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`
+- [ ] PR impact verification: `python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build`; fast and impacted tests pass
+- [ ] Release candidate / branch closeout: `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`
 - [ ] `review-tc-code` self-review completed with `src/**/*.c` and `src/**/*.h` as the primary target; findings fixed or documented
-- [ ] Full adversarial suite passes: `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`
+- [ ] Adversarial coverage passes: fast/impacted suite for PRs, full `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure` for candidates and closeout
 - [ ] New conformance cases registered under `tests/conformance/**` with traceability ids
 - [ ] Adversarial coverage added or updated under `tests/adversarial/**` for semantic, runtime, backend, toolchain, identity, ABI or release-gate changes; if no new case is needed, explain why existing coverage fully exercises the change
 - [ ] Review-evidence JSON/JUnit/worktree/output-identity integrity and root permission-negative behavior verified where affected; no SKIP is counted as a pass

@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -14,6 +16,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import xml.etree.ElementTree as ET
 
@@ -30,6 +33,8 @@ INCOMPLETE = "incomplete"
 NOT_RUN = "not_run"
 STATUSES = {PASSED, FAILED, TIMEOUT, INCOMPLETE, NOT_RUN}
 PHASES = ("ctest", "gates", "closeout")
+_ACTIVE_PROCESSES: set[subprocess.Popen] = set()
+_ACTIVE_PROCESSES_LOCK = threading.Lock()
 
 
 class AcceptanceError(RuntimeError):
@@ -194,7 +199,70 @@ def compile_filters(patterns: list[str]) -> list[re.Pattern]:
     return compiled
 
 
-def ctest_weight(properties: dict) -> int:
+def history_duration_model(report_dir: Path, phase: str) -> dict[str, float]:
+    durations: dict[str, float] = {}
+    for path in sorted(report_dir.glob(f"*/{phase}/shard-*-of-*.json")):
+        try:
+            state = load_state_any(path)
+        except AcceptanceError:
+            continue
+        if state is None or state.get("phase") != phase:
+            continue
+        for record in state.get("items", []):
+            if not isinstance(record, dict) or record.get("status") != PASSED:
+                continue
+            value = record.get("duration_s")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or \
+                    not math.isfinite(value) or value < 0:
+                continue
+            item_id = record.get("id")
+            if isinstance(item_id, str) and item_id:
+                durations[item_id] = max(durations.get(item_id, 0.0), float(value))
+    return durations
+
+
+def load_duration_model(path: Path) -> dict[str, float]:
+    def reject_constant(value: str):
+        raise ValueError(f"invalid JSON constant {value}")
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"),
+                          object_pairs_hook=reject_duplicate_keys,
+                          parse_constant=reject_constant)
+    except (OSError, ValueError) as exc:
+        raise AcceptanceError(f"cannot read duration model {path}: {exc}") from exc
+    if not isinstance(data, dict) or data.get("schema") != 1 or \
+            not isinstance(data.get("durations"), dict):
+        raise AcceptanceError(f"invalid duration model {path}")
+    durations = {}
+    for item_id, value in data["durations"].items():
+        if not isinstance(item_id, str) or not item_id or \
+                isinstance(value, bool) or not isinstance(value, (int, float)) or \
+                not math.isfinite(value) or value < 0:
+            raise AcceptanceError(f"invalid duration model entry {item_id!r}")
+        durations[item_id] = float(value)
+    return durations
+
+
+def resolve_duration_model(report_dir: Path, phase: str, mode: str,
+                           path: Path | None) -> dict[str, float]:
+    if mode == "timeout":
+        return {}
+    if path is not None:
+        return load_duration_model(path)
+    return history_duration_model(report_dir, phase)
+
+
+def duration_model_hash(model: dict[str, float]) -> str | None:
+    if not model:
+        return None
+    return sha256_bytes(canonical_json(model))
+
+
+def ctest_weight(properties: dict, item_id: str = "",
+                duration_model: dict[str, float] | None = None) -> int:
+    if duration_model is not None and item_id in duration_model:
+        return max(1, int(round(duration_model[item_id])))
     timeout = properties.get("TIMEOUT")
     if isinstance(timeout, (int, float)) and timeout > 0:
         return max(1, int(timeout))
@@ -210,7 +278,8 @@ def ctest_weight(properties: dict) -> int:
 
 def select_ctest_items(build_dir: Path, include: list[str],
                        exclude: list[str], labels: list[str],
-                       adversarial_only: bool = False) -> list[Item]:
+                       adversarial_only: bool = False,
+                       duration_model: dict[str, float] | None = None) -> list[Item]:
     include_re = compile_filters(include)
     exclude_re = compile_filters(exclude)
     selected = []
@@ -229,7 +298,7 @@ def select_ctest_items(build_dir: Path, include: list[str],
         if labels and not set(labels).intersection(test_labels):
             continue
         selected.append(Item(id=name, kind="ctest",
-                             weight=ctest_weight(properties),
+                             weight=ctest_weight(properties, name, duration_model),
                              timeout_s=properties.get("TIMEOUT"),
                              metadata={"labels": test_labels,
                                        "run_serial": properties.get("RUN_SERIAL")}))
@@ -238,7 +307,10 @@ def select_ctest_items(build_dir: Path, include: list[str],
     return sorted(selected, key=lambda item: item.id)
 
 
-def closeout_weight(command: list[str]) -> int:
+def closeout_weight(command: list[str], item_id: str = "",
+                   duration_model: dict[str, float] | None = None) -> int:
+    if duration_model is not None and item_id in duration_model:
+        return max(1, int(round(duration_model[item_id])))
     script = Path(command[1]).name if len(command) > 1 else ""
     if script == "abi_mutation_audit.py":
         return 300
@@ -256,7 +328,40 @@ def closeout_weight(command: list[str]) -> int:
     return 1
 
 
-def select_closeout_items(build_dir: Path) -> list[Item]:
+def python_command_key(command: list[str]) -> tuple[str, tuple[str, ...]] | None:
+    for index, argument in enumerate(command):
+        if argument.startswith("-") or Path(argument).suffix != ".py":
+            continue
+        script = str(Path(argument).resolve())
+        arguments = command[index + 1:]
+        normalized: list[str] = []
+        position = 0
+        while position < len(arguments):
+            argument = arguments[position]
+            if argument == "--jobs":
+                position += 2
+                continue
+            if argument.startswith("--jobs="):
+                position += 1
+                continue
+            normalized.append(argument)
+            position += 1
+        return script, tuple(normalized)
+    return None
+
+
+def ctest_command_map(build_dir: Path) -> dict[tuple[str, tuple[str, ...]], list[str]]:
+    mapping: dict[tuple[str, tuple[str, ...]], list[str]] = {}
+    for test in ctest_metadata(build_dir):
+        key = python_command_key(test.get("command", []))
+        if key is not None:
+            mapping.setdefault(key, []).append(test.get("name", ""))
+    return mapping
+
+
+def select_closeout_items(build_dir: Path,
+                          duration_model: dict[str, float] | None = None) -> list[Item]:
+    command_map = ctest_command_map(build_dir)
     items = []
     for command in closeout.commands(build_dir):
         script = Path(command[1]) if len(command) > 1 else Path("")
@@ -265,18 +370,26 @@ def select_closeout_items(build_dir: Path) -> list[Item]:
         except ValueError:
             display = script
         suffix = sha256_bytes(canonical_json(command[2:]))[:12]
-        items.append(Item(id=f"closeout:{display}:{suffix}", kind="command",
-                          weight=closeout_weight(command), command=command))
+        item_id = f"closeout:{display}:{suffix}"
+        metadata = {}
+        matches = command_map.get(python_command_key(command), [])
+        if len(matches) == 1:
+            metadata["satisfied_by_ctest"] = matches[0]
+        items.append(Item(id=item_id, kind="command",
+                          weight=closeout_weight(command, item_id, duration_model),
+                          command=command, metadata=metadata))
     return sorted(items, key=lambda item: item.id)
 
 
-def select_gate_items(build_dir: Path, base: str | None) -> list[Item]:
+def select_gate_items(build_dir: Path, base: str | None,
+                      duration_model: dict[str, float] | None = None) -> list[Item]:
     items = [Item(id="gate:diff-head", kind="command", weight=1,
                   command=["git", "diff", "--check", "HEAD"])]
     if base is not None:
         items.append(Item(id="gate:diff-base", kind="command", weight=1,
                           command=["git", "diff", "--check", f"{base}..HEAD"]))
-    items.extend(select_ctest_items(build_dir, [], [], [], adversarial_only=True))
+    items.extend(select_ctest_items(build_dir, [], [], [], adversarial_only=True,
+                                    duration_model=duration_model))
     return sorted(items, key=lambda item: item.id)
 
 
@@ -331,7 +444,7 @@ def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
     return value
 
 
-def load_state(path: Path, identity_hash: str) -> dict | None:
+def load_state_any(path: Path) -> dict | None:
     if path.is_symlink():
         raise AcceptanceError(f"state file must not be a symlink: {path}")
     if not path.is_file():
@@ -343,7 +456,18 @@ def load_state(path: Path, identity_hash: str) -> dict | None:
         raise AcceptanceError(f"cannot read state {path}: {exc}") from exc
     if not isinstance(state, dict):
         raise AcceptanceError(f"state root must be an object: {path}")
-    if state.get("schema") != SCHEMA or state.get("identity_sha256") != identity_hash:
+    identity = state.get("identity")
+    if state.get("schema") != SCHEMA or not isinstance(identity, dict):
+        raise AcceptanceError(f"invalid state schema or identity: {path}")
+    identity_hash = sha256_bytes(canonical_json(identity))
+    if state.get("identity_sha256") != identity_hash:
+        raise AcceptanceError(f"state identity mismatch: {path}")
+    return state
+
+
+def load_state(path: Path, identity_hash: str) -> dict | None:
+    state = load_state_any(path)
+    if state is not None and state.get("identity_sha256") != identity_hash:
         raise AcceptanceError(f"state identity mismatch: {path}")
     return state
 
@@ -359,7 +483,6 @@ def record_matches_item(record: object, item: Item) -> bool:
     return isinstance(record, dict) and \
         record.get("id") == item.id and \
         record.get("kind") == item.kind and \
-        record.get("weight") == item.weight and \
         record.get("timeout_s") == item.timeout_s
 
 
@@ -411,6 +534,16 @@ def acceptance_environment(build_dir: Path) -> dict[str, str]:
     return environment
 
 
+def terminate_active_processes() -> None:
+    with _ACTIVE_PROCESSES_LOCK:
+        processes = list(_ACTIVE_PROCESSES)
+    for process in processes:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
 def run_logged(command: list[str], environment: dict[str, str],
                log_path: Path) -> tuple[int, float]:
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -422,6 +555,8 @@ def run_logged(command: list[str], environment: dict[str, str],
                                        start_new_session=True)
         except OSError as exc:
             raise AcceptanceError(f"cannot execute {command[0]}: {exc}") from exc
+        with _ACTIVE_PROCESSES_LOCK:
+            _ACTIVE_PROCESSES.add(process)
         try:
             returncode = process.wait()
         except (AcceptanceInterrupted, KeyboardInterrupt):
@@ -431,6 +566,9 @@ def run_logged(command: list[str], environment: dict[str, str],
                 pass
             process.wait()
             raise
+        finally:
+            with _ACTIVE_PROCESSES_LOCK:
+                _ACTIVE_PROCESSES.discard(process)
     return returncode, time.monotonic() - started
 
 
@@ -466,6 +604,65 @@ def evidence_valid(record: dict, report_dir: Path) -> bool:
         if not path.is_file() or sha256_file(path) != expected:
             return False
     return True
+
+
+def content_identities_match(left: dict, right: dict) -> bool:
+    fields = ("head", "worktree", "build_dir", "toolchain_sha256",
+              "cmake_cache_sha256", "build_artifacts_sha256")
+    return all(left.get(field) == right.get(field) for field in fields)
+
+
+def reusable_ctest_index(identity: dict,
+                         report_dir: Path) -> dict[str, tuple[dict, str]]:
+    index: dict[str, tuple[dict, str]] = {}
+    for path in sorted(report_dir.glob("*/ctest/shard-*-of-*.json")):
+        try:
+            state = load_state_any(path)
+            if state is None or state.get("phase") != "ctest":
+                continue
+            if not content_identities_match(identity, state.get("identity", {})):
+                continue
+            state_items = state.get("items")
+            if not isinstance(state_items, list) or \
+                    state.get("summary") != state_summary(state_items):
+                continue
+        except AcceptanceError:
+            continue
+        for record in state_items:
+            if not isinstance(record, dict) or record.get("kind") != "ctest" or \
+                    record.get("status") != PASSED or \
+                    not evidence_valid(record, report_dir):
+                continue
+            ctest_id = record.get("id")
+            if isinstance(ctest_id, str) and ctest_id:
+                index.setdefault(ctest_id, (record, str(path.relative_to(report_dir))))
+    return index
+
+
+def reusable_ctest_record(ctest_id: str, identity: dict,
+                          report_dir: Path) -> tuple[dict | None, str | None]:
+    return reusable_ctest_index(identity, report_dir).get(ctest_id, (None, None))
+
+
+def reuse_closeout_records(items: list[Item], identity: dict,
+                           report_dir: Path) -> dict[str, dict]:
+    records: dict[str, dict] = {}
+    index = reusable_ctest_index(identity, report_dir)
+    for item in items:
+        ctest_id = item.metadata.get("satisfied_by_ctest")
+        if not isinstance(ctest_id, str) or not ctest_id:
+            continue
+        source_record = index.get(ctest_id)
+        if source_record is None:
+            continue
+        source, state_path = source_record
+        records[item.id] = item_record(
+            item, PASSED, duration_s=source.get("duration_s", 0.0),
+            returncode=source.get("returncode", 0), reason=None,
+            evidence=source["evidence"],
+            reused_from={"phase": "ctest", "id": ctest_id,
+                         "state": state_path})
+    return records
 
 
 def parse_junit(path: Path, expected: list[Item]) -> dict[str, dict]:
@@ -575,6 +772,33 @@ def execute_command_item(item: Item, environment: dict[str, str],
     return record
 
 
+def execute_command_items(items: list[Item], environment: dict[str, str],
+                          report_dir: Path, stem: str,
+                          jobs: int = 1) -> dict[str, dict]:
+    if not items:
+        return {}
+    if jobs <= 1 or len(items) < 2:
+        return {item.id: execute_command_item(item, environment, report_dir, stem)
+                for item in items}
+    records: dict[str, dict] = {}
+    executor = ThreadPoolExecutor(max_workers=min(jobs, len(items)))
+    futures = {
+        executor.submit(execute_command_item, item, environment, report_dir, stem): item
+        for item in items
+    }
+    try:
+        for future in as_completed(futures):
+            item = futures[future]
+            records[item.id] = future.result()
+    except BaseException:
+        terminate_active_processes()
+        executor.shutdown(wait=True, cancel_futures=True)
+        raise
+    else:
+        executor.shutdown(wait=True)
+    return records
+
+
 def write_state(path: Path, identity: dict, identity_hash: str, phase: str,
                 index: int, count: int, status: str, records: list[dict]) -> dict:
     state = {
@@ -617,6 +841,8 @@ def run_shard(shard: Shard, *, phase: str, build_dir: Path,
     records = reusable_records(previous, shard.items, report_dir)
     for item in shard.items:
         records.setdefault(item.id, item_record(item))
+    if phase == "closeout":
+        records.update(reuse_closeout_records(shard.items, identity, report_dir))
     if len(records) == len(shard.items) and all(
             record["status"] == PASSED for record in records.values()):
         write_state(path, identity, identity_hash, phase, shard.index, shard_count,
@@ -630,12 +856,15 @@ def run_shard(shard: Shard, *, phase: str, build_dir: Path,
     environment = acceptance_environment(build_dir)
     stem = f"{phase}-shard-{shard.index}-of-{shard_count}"
     try:
-        for item in shard.items:
-            if item.kind == "command" and records[item.id]["status"] != PASSED:
-                records[item.id] = execute_command_item(item, environment,
-                                                        report_dir, stem)
-                write_state(path, identity, identity_hash, phase, shard.index,
-                            shard_count, INCOMPLETE, list(records.values()))
+        pending_commands = [item for item in shard.items
+                            if item.kind == "command" and
+                            records[item.id]["status"] != PASSED]
+        if pending_commands:
+            observed = execute_command_items(pending_commands, environment,
+                                             report_dir, stem, test_jobs)
+            records.update(observed)
+            write_state(path, identity, identity_hash, phase, shard.index,
+                        shard_count, INCOMPLETE, list(records.values()))
         pending = [item for item in shard.items
                    if item.kind == "ctest" and records[item.id]["status"] != PASSED]
         if pending:
@@ -709,9 +938,11 @@ def aggregate(report_dir: Path, identity: dict, identity_hash: str, phase: str,
         elif not evidence_valid(record, report_dir):
             failures.append(f"{item_id}: invalid evidence")
     summary = state_summary(list(observed.values()))
+    reused = sum(bool(record.get("reused_from")) for record in observed.values())
     result = {"schema": SCHEMA, "identity_sha256": identity_hash,
               "phase": phase, "shard_count": shard_count,
-              "summary": summary, "failures": failures,
+              "summary": summary, "reused": reused,
+              "executed": len(observed) - reused, "failures": failures,
               "status": PASSED if not failures else FAILED}
     print(canonical_json(result).decode("utf-8"))
     return 0 if not failures else 1
@@ -729,7 +960,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         help="CTest parallel jobs (default: TC_TEST_JOBS cache value)")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--all-shards", action="store_true",
-                        help="run every shard sequentially and aggregate")
+                        help="run the complete selection and aggregate")
+    parser.add_argument("--mode", choices=("auto", "single", "sharded"),
+                        default="auto",
+                        help="execution mode (default: single for fresh all-shard runs)")
     parser.add_argument("--report-dir", default=".tmp/acceptance")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--include", action="append", default=[],
@@ -739,6 +973,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--label", action="append", default=[],
                         help="CTest label to include")
     parser.add_argument("--base", help="base revision for gates branch-diff check")
+    parser.add_argument("--weight-mode", choices=("auto", "history", "timeout"),
+                        default="auto",
+                        help="shard weight source (default: history when available)")
+    parser.add_argument("--duration-model", type=Path,
+                        help="explicit duration model JSON")
     args = parser.parse_args(argv)
     if args.shard_count < 1:
         parser.error("--shard-count must be positive")
@@ -759,20 +998,24 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error("--all-shards cannot be combined with --list")
     if args.all_shards and args.shard_index != 0:
         parser.error("--all-shards requires --shard-index 0")
+    if args.mode == "single" and args.phase != "aggregate" and \
+            not args.all_shards and not args.list:
+        parser.error("--mode single requires --all-shards")
     return args
 
 
 def select_items(args: argparse.Namespace, build_dir: Path,
-                 phase: str) -> tuple[list[Item], dict]:
+                 phase: str, duration_model: dict[str, float]) -> tuple[list[Item], dict]:
     if phase == "ctest":
         selection = {"include": args.include, "exclude": args.exclude,
                      "labels": args.label}
         return select_ctest_items(build_dir, args.include, args.exclude,
-                                  args.label), selection
+                                  args.label, duration_model=duration_model), selection
     if phase == "gates":
-        selection = {"adversarial_only": True}
-        return select_gate_items(build_dir, args.base), selection
-    return select_closeout_items(build_dir), {}
+        return select_gate_items(build_dir, args.base,
+                                 duration_model=duration_model), {
+            "adversarial_only": True}
+    return select_closeout_items(build_dir, duration_model), {}
 
 
 def resolve_base(base: str | None) -> str | None:
@@ -803,6 +1046,96 @@ def run_all_shards(shards: list[Shard], *, phase: str, build_dir: Path,
                      shard_count)
 
 
+def run_single(shards: list[Shard], *, phase: str, build_dir: Path,
+               identity: dict, identity_hash: str, shard_count: int,
+               test_jobs: int, report_dir: Path, resume: bool) -> int:
+    items = [item for shard in shards for item in shard.items]
+    records: dict[str, dict] = {}
+    if resume:
+        for shard in shards:
+            path = state_path(report_dir, identity_hash, phase,
+                              shard.index, shard_count)
+            previous = load_state(path, identity_hash)
+            records.update(reusable_records(previous, shard.items, report_dir))
+    for item in items:
+        records.setdefault(item.id, item_record(item))
+    if phase == "closeout":
+        records.update(reuse_closeout_records(items, identity, report_dir))
+    if all(records[item.id]["status"] == PASSED for item in items):
+        for shard in shards:
+            write_state(state_path(report_dir, identity_hash, phase,
+                                   shard.index, shard_count),
+                        identity, identity_hash, phase, shard.index, shard_count,
+                        PASSED, [records[item.id] for item in shard.items])
+        print(f"[acceptance] reuse {phase} single-run evidence", flush=True)
+        return aggregate(report_dir, identity, identity_hash, phase, shards,
+                         shard_count)
+
+    for shard in shards:
+        write_state(state_path(report_dir, identity_hash, phase,
+                               shard.index, shard_count),
+                    identity, identity_hash, phase, shard.index, shard_count,
+                    INCOMPLETE, [records[item.id] for item in shard.items])
+    environment = acceptance_environment(build_dir)
+    stem = f"{phase}-single"
+    try:
+        pending_commands = [item for item in items
+                            if item.kind == "command" and
+                            records[item.id]["status"] != PASSED]
+        if pending_commands:
+            records.update(execute_command_items(pending_commands, environment,
+                                                 report_dir, stem, test_jobs))
+        pending = [item for item in items
+                   if item.kind == "ctest" and
+                   records[item.id]["status"] != PASSED]
+        if pending:
+            records.update(execute_ctest_items(pending, build_dir, environment,
+                                               test_jobs, report_dir, stem))
+    except (AcceptanceInterrupted, KeyboardInterrupt):
+        for record in records.values():
+            if record["status"] != PASSED:
+                record["status"] = INCOMPLETE
+                record["reason"] = "interrupted before completion"
+        for shard in shards:
+            write_state(state_path(report_dir, identity_hash, phase,
+                                   shard.index, shard_count),
+                        identity, identity_hash, phase, shard.index, shard_count,
+                        INCOMPLETE, [records[item.id] for item in shard.items])
+        raise
+    except AcceptanceError as exc:
+        for record in records.values():
+            if record["status"] != PASSED:
+                record["status"] = FAILED
+                record["reason"] = str(exc)
+        for shard in shards:
+            write_state(state_path(report_dir, identity_hash, phase,
+                                   shard.index, shard_count),
+                        identity, identity_hash, phase, shard.index, shard_count,
+                        FAILED, [records[item.id] for item in shard.items])
+        print(f"[acceptance] {exc}", file=sys.stderr, flush=True)
+        return 1
+
+    for shard in shards:
+        shard_records = [records[item.id] for item in shard.items]
+        status = PASSED if all(record["status"] == PASSED
+                               for record in shard_records) else FAILED
+        write_state(state_path(report_dir, identity_hash, phase,
+                               shard.index, shard_count),
+                    identity, identity_hash, phase, shard.index, shard_count,
+                    status, shard_records)
+    print(f"[acceptance] {phase} single-run evidence aggregated", flush=True)
+    return aggregate(report_dir, identity, identity_hash, phase, shards,
+                     shard_count)
+
+
+def resolve_execution_mode(args: argparse.Namespace) -> str:
+    if args.mode != "auto":
+        return args.mode
+    if args.phase != "aggregate" and args.all_shards and not args.resume:
+        return "single"
+    return "sharded"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     build_dir = (ROOT / args.build_dir).resolve()
@@ -811,13 +1144,18 @@ def main(argv: list[str] | None = None) -> int:
     base = resolve_base(args.base)
     cached_jobs = cache_value(build_dir, "TC_TEST_JOBS")
     test_jobs = args.test_jobs or int(cached_jobs or "1")
-    items, selection = select_items(args, build_dir, phase)
+    model_path = (ROOT / args.duration_model).resolve() \
+        if args.duration_model is not None else None
+    duration_model = resolve_duration_model(report_dir, phase,
+                                            args.weight_mode, model_path)
+    items, selection = select_items(args, build_dir, phase, duration_model)
     shards = weighted_shards(items, args.shard_count)
     identity, identity_hash = build_identity(
         build_dir, phase, args.shard_count, test_jobs, selection, base)
     if args.list:
         listing = {"identity_sha256": identity_hash, "phase": phase,
                    "shard_count": args.shard_count,
+                   "duration_model_sha256": duration_model_hash(duration_model),
                    "shards": [{"index": shard.index,
                                "items": [item.id for item in shard.items]}
                               for shard in shards]}
@@ -829,12 +1167,14 @@ def main(argv: list[str] | None = None) -> int:
     previous = signal.signal(signal.SIGTERM, interrupt_handler)
     try:
         if args.all_shards:
-            return run_all_shards(shards, phase=phase, build_dir=build_dir,
-                                  identity=identity,
-                                  identity_hash=identity_hash,
-                                  shard_count=args.shard_count,
-                                  test_jobs=test_jobs, report_dir=report_dir,
-                                  resume=args.resume)
+            runner = run_single if resolve_execution_mode(args) == "single" \
+                else run_all_shards
+            return runner(shards, phase=phase, build_dir=build_dir,
+                          identity=identity,
+                          identity_hash=identity_hash,
+                          shard_count=args.shard_count,
+                          test_jobs=test_jobs, report_dir=report_dir,
+                          resume=args.resume)
         return run_shard(shards[args.shard_index], phase=phase,
                          build_dir=build_dir, identity=identity,
                          identity_hash=identity_hash,

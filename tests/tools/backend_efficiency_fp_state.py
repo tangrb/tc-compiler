@@ -54,6 +54,17 @@ def timeout_selftest() -> None:
         require("timed out" in str(exc), "timeout error was not reported")
     else:
         raise ProbeError("timeout selftest failed")
+    descendant = (
+        "import subprocess, sys, time; "
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+        "time.sleep(30)"
+    )
+    try:
+        engine.run_process([sys.executable, "-c", descendant], timeout=0.05)
+    except subprocess.TimeoutExpired:
+        pass
+    else:
+        raise ProbeError("process-group timeout selftest failed")
 
 
 LIB_TC = """#lib

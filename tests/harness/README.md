@@ -33,7 +33,7 @@ compiler itself; the caller supplies an adapter.
 | File | Purpose |
 | ---- | ------- |
 | `yaml_subset.py` | Appendix C YAML subset parser |
-| `diag_codes.py` | Frozen 80-code table (65 `TC_CE_*` + 15 `TC_RE_*`) |
+| `diag_codes.py` | Frozen 87-code table (72 `TC_CE_*` + 15 `TC_RE_*`) |
 | `case_schema.py` | Strict metadata validation, kind inference, hex parsing |
 | `deciders.py` | compile / run / diff / unit / platform / tool / property |
 | `runner.py` | Discovery, fork worker, case/cleanup deadlines, cached native process snapshots, environment and CLI |

@@ -1,0 +1,79 @@
+# Nightly — performance, long-scale and extended fuzz observations.
+#
+# This workflow is intentionally outside the PR and release critical paths.
+
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    env:
+      TC_TEST_JOBS: 4
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS"
+
+      - name: Build
+        run: cmake --build build -j "$(nproc)"
+
+      - name: Run nightly CTests
+        run: |
+          mkdir -p .tmp/nightly
+          ctest --test-dir build --output-on-failure \
+            -R '^(backend\.perf|toolchain\.backend_efficiency_perf|toolchain\.performance_baseline|conformance\.s10_longterm|conformance\.s10_long_branch)$' \
+            --output-log .tmp/nightly/ctest.log
+
+      - name: Run extended fuzz
+        run: |
+          mkdir -p .tmp/nightly
+          run_logged() {
+            name="$1"
+            shift
+            "$@" > ".tmp/nightly/$name.log" 2>&1 || {
+              cat ".tmp/nightly/$name.log"
+              exit 1
+            }
+          }
+          run_logged s8-abi-fuzz python3 tests/run.py --build-dir build --exec -- \
+            python3 tests/conformance/diff/s8_abi_fuzz.py --check --seeds 256
+          run_logged s8-layout-fuzz python3 tests/run.py --build-dir build --exec -- \
+            python3 tests/conformance/diff/s8_layout_fuzz.py --check --seeds 256
+          run_logged s8-mem-fuzz python3 tests/run.py --build-dir build --exec -- \
+            python3 tests/conformance/diff/s8_mem_fuzz.py --check --seeds 256
+          run_logged s8-fp-fuzz python3 tests/run.py --build-dir build --exec -- \
+            python3 tests/conformance/diff/s8_fp_fuzz.py --check --seeds 256
+          run_logged s10-abi-fuzz python3 tests/run.py --build-dir build --exec -- \
+            python3 tests/conformance/abi/s10_abi_fuzz.py --check --seeds 64 --jobs 4
+
+      - name: Upload nightly reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nightly-reports
+          path: |
+            .tmp/nightly/
+            build/backend-efficiency-bf.json
+            build/backend-efficiency-perf.json
+            build/performance-baseline.json
+          retention-days: 30
+          if-no-files-found: warn

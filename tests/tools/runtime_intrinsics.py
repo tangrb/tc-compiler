@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import json
 import re
@@ -481,13 +482,47 @@ def check_ir(tc_aot: Path, work: Path, cc: str, ld: str) -> int:
     return 2
 
 
+def check_case(case, args: argparse.Namespace, cc: str, ld: str,
+               work: Path) -> int:
+    name, text, stdin, expected_stdout, expected_exit, expected_trap = case
+    case_work = work / name
+    case_work.mkdir(parents=True, exist_ok=True)
+    source = case_work / f"{name}.tc"
+    source.write_text(text, encoding="utf-8")
+    checked = 0
+    profiles = ("aarch64-linux-user", "aarch64-baremetal",
+                "arm32-baremetal", "riscv32-baremetal")
+    for checked_mode in (False, True):
+        vm_results = {}
+        for vm_profile in ("aarch64-linux-user", "w32"):
+            vm_result = run_vm(args.tc_vm, source, stdin, checked_mode,
+                               vm_profile)
+            require(vm_result == (expected_stdout, expected_exit, expected_trap),
+                    f"{name}/{vm_profile}/{checked_mode}: {vm_result!r}")
+            vm_results[vm_profile] = vm_result
+            checked += 1
+        for profile in profiles:
+            aot_result = run_aot(args.tc_aot, source, profile, stdin,
+                                 checked_mode, case_work, cc, ld)
+            require(aot_result == (expected_stdout, expected_exit, expected_trap),
+                    f"{name}/{profile}/{checked_mode}: {aot_result!r}")
+            if profile == "aarch64-linux-user":
+                require(aot_result == vm_results["aarch64-linux-user"],
+                        f"{name}/{checked_mode}: VM/AOT divergence")
+            checked += 1
+    return checked
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tc-aot", type=Path, required=True)
     parser.add_argument("--tc-vm", type=Path, required=True)
     parser.add_argument("--intrinsic-driver", type=Path, required=True)
     parser.add_argument("--work-dir", type=Path, required=True)
+    parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     try:
         toolchain.install()
         cc = toolchain.which("clang")
@@ -562,29 +597,14 @@ def main() -> int:
                  "_ = br_if c, loop\n",
                  b"", b"", 0, None),
             ]
-            profiles = ("aarch64-linux-user", "aarch64-baremetal",
-                        "arm32-baremetal", "riscv32-baremetal")
-            for name, text, stdin, expected_stdout, expected_exit, expected_trap in cases:
-                source = work / f"{name}.tc"
-                source.write_text(text, encoding="utf-8")
-                for checked_mode in (False, True):
-                    vm_results = {}
-                    for vm_profile in ("aarch64-linux-user", "w32"):
-                        vm_result = run_vm(args.tc_vm, source, stdin, checked_mode,
-                                           vm_profile)
-                        require(vm_result == (expected_stdout, expected_exit, expected_trap),
-                                f"{name}/{vm_profile}/{checked_mode}: {vm_result!r}")
-                        vm_results[vm_profile] = vm_result
-                        checked += 1
-                    for profile in profiles:
-                        aot_result = run_aot(args.tc_aot, source, profile, stdin,
-                                             checked_mode, work, cc, ld)
-                        require(aot_result == (expected_stdout, expected_exit, expected_trap),
-                                f"{name}/{profile}/{checked_mode}: {aot_result!r}")
-                        if profile == "aarch64-linux-user":
-                            require(aot_result == vm_results["aarch64-linux-user"],
-                                    f"{name}/{checked_mode}: VM/AOT divergence")
-                        checked += 1
+            if args.jobs == 1:
+                case_results = [check_case(case, args, cc, ld, work)
+                                for case in cases]
+            else:
+                with ThreadPoolExecutor(max_workers=min(args.jobs, len(cases))) as pool:
+                    case_results = list(pool.map(
+                        lambda case: check_case(case, args, cc, ld, work), cases))
+            checked += sum(case_results)
     except (RuntimeError, OSError, ValueError, KeyError) as exc:
         print(f"runtime intrinsics: {exc}", file=sys.stderr)
         return 1

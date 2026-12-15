@@ -1,6 +1,7 @@
-# ASan — AddressSanitizer + UndefinedBehaviorSanitizer 构建与全量测试
+# ASan — AddressSanitizer + UndefinedBehaviorSanitizer verification.
 #
-# push / PR 到 master、tc-0.0.* 分支或 v* tag 触发；发现内存错误或 UB 时失败。
+# Core and adversarial jobs run independently; the workflow succeeds only when
+# both complete successfully.
 
 name: ASan
 
@@ -12,8 +13,11 @@ on:
     branches: [master, "tc-0.0.*"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  asan:
+  asan-core:
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     env:
@@ -27,10 +31,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Ubuntu 24.04's qemu 8.2 hangs before the first PL011 byte on
-      # aarch64 virt baremetal ELFs (empty uart1, all CPU/serial variants);
-      # qemu 10.2 runs the same invocation in ~0.1s. Pin 26.04, whose
-      # split packages put riscv in qemu-system-riscv.
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
@@ -53,30 +53,132 @@ jobs:
         run: cmake --build build-asan -j "$(nproc)"
 
       - name: Run core CTest shards with sanitizers
-        # Under sanitizers the 30000-instruction far-branch case multiplies
-        # its ~5 GB peak RSS past what hosted runners can host. It still runs
-        # in local full verification.
+        # The 30000-instruction far-branch case multiplies its ~5 GB peak RSS
+        # under sanitizers beyond hosted-runner capacity.
         timeout-minutes: 60
         run: |
           python3 tests/acceptance.py --build-dir build-asan --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --shard-count 4 --all-shards --test-jobs "$TC_TEST_JOBS" \
-            --report-dir .tmp/acceptance/asan
+            --report-dir .tmp/acceptance/asan-core
+
+      - name: Upload core ASan acceptance reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-asan-core
+          path: .tmp/acceptance/asan-core/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
+
+  asan-gates:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    env:
+      TC_TEST_JOBS: 2
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Verify required tools
+        run: |
+          for t in clang llvm-ar ld.lld qemu-system-aarch64 qemu-system-arm qemu-system-riscv32 gdb python3; do
+            if command -v "$t" >/dev/null 2>&1; then echo "OK   $t -> $(command -v "$t")"; else echo "MISS $t"; fi
+          done
+
+      - name: Configure with sanitizers
+        run: |
+          cmake -S . -B build-asan -DCMAKE_C_COMPILER=clang \
+            -DTC_TEST_JOBS="$TC_TEST_JOBS" \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+
+      - name: Build with sanitizers
+        run: cmake --build build-asan -j "$(nproc)"
 
       - name: Run adversarial and diff gates with sanitizers
         timeout-minutes: 35
         run: |
           python3 tests/acceptance.py --build-dir build-asan --phase gates \
             --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
-            --report-dir .tmp/acceptance/asan
+            --report-dir .tmp/acceptance/asan-gates
 
-      - name: Upload acceptance reports
+      - name: Upload gate ASan acceptance reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: acceptance-reports-asan
-          path: .tmp/acceptance/asan/
+          name: acceptance-reports-asan-gates
+          path: .tmp/acceptance/asan-gates/
           include-hidden-files: true
           retention-days: 30
           if-no-files-found: warn
+
+  asan-bundle:
+    if: github.event_name == 'push'
+    needs: [asan-core, asan-gates]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Download core ASan acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-asan-core
+          path: .tmp/acceptance/asan-core
+
+      - name: Download gate ASan acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-asan-gates
+          path: .tmp/acceptance/asan-gates
+
+      - name: Create ASan acceptance bundle
+        run: |
+          python3 tests/tools/acceptance_bundle.py create \
+            --ctest-report-dir .tmp/acceptance/asan-core \
+            --gates-report-dir .tmp/acceptance/asan-gates \
+            --output .tmp/asan-bundle \
+            --repository "$GITHUB_REPOSITORY" \
+            --workflow .github/workflows/asan.yml \
+            --run-id "$GITHUB_RUN_ID" \
+            --event "$GITHUB_EVENT_NAME" \
+            --ref "$GITHUB_REF" \
+            --runner-os Linux \
+            --runner-arch X64
+
+      - name: Attest ASan bundle manifest
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: .tmp/asan-bundle/manifest.json
+
+      - name: Attest ASan bundle provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: .tmp/asan-bundle/provenance.json
+
+      - name: Upload ASan acceptance bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: asan-acceptance-bundle
+          path: .tmp/asan-bundle/
+          retention-days: 30
+          if-no-files-found: error

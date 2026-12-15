@@ -14,6 +14,7 @@ int main(int argc, char **argv) {
     const char *symbols[64];
     size_t symbol_count = 0u;
     const char *audit_object = NULL;
+    const char *audit_raw_text = NULL;
     char *filtered[256];
     int filtered_count = 1;
     int i;
@@ -38,6 +39,8 @@ int main(int argc, char **argv) {
             symbols[symbol_count++] = name;
         } else if (strncmp(argv[i], "--audit-object=", 15u) == 0) {
             audit_object = argv[i] + 15u;
+        } else if (strncmp(argv[i], "--audit-raw-text=", 17u) == 0) {
+            audit_raw_text = argv[i] + 17u;
         } else {
             if (filtered_count >= (int)(sizeof(filtered) / sizeof(filtered[0])) - 1) {
                 return TC_EXIT_INTERNAL;
@@ -48,6 +51,7 @@ int main(int argc, char **argv) {
     filtered[filtered_count] = NULL;
     if (audit_object != NULL) {
         TcInstr instr;
+        TcInstrAux aux;
         TcBlock block;
         TcUnit unit;
         TcIR ir;
@@ -58,10 +62,17 @@ int main(int argc, char **argv) {
             return TC_EXIT_UNAVAILABLE;
         }
         memset(&instr, 0, sizeof(instr));
+        memset(&aux, 0, sizeof(aux));
         memset(&block, 0, sizeof(block));
         memset(&unit, 0, sizeof(unit));
         memset(&ir, 0, sizeof(ir));
         instr.op = TC_ASM;
+        if (audit_raw_text != NULL) {
+            aux.kind = TC_INSTR_AUX_ASM;
+            aux.u.asm_body.text = audit_raw_text;
+            aux.u.asm_body.text_size = strlen(audit_raw_text);
+            instr.aux = &aux;
+        }
         block.instrs = &instr;
         block.n = 1u;
         unit.blocks = &block;

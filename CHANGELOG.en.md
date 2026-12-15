@@ -17,6 +17,7 @@
 - M3 backends are complete: all three backends implement operand allocation, clobber save/restore, base restoration, raw-line debug information, source-mapped object audit, private external-symbol test injection and fail-closed toolchain handling. `backend.inline_asm_shape`, `backend.asm_execution`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` are real suites; full CTest 155/155, adversarial 18/18 and focused ASan/UBSan 11/11 pass.
 
 - M4 intrinsics/integration is complete: core read/write/writeln/trap/platform-exit lower to `TC_INTRINSIC`, write uses zero-extended `uint64` bit patterns, VM/AOT agree across four profiles, all 12 frozen intrinsic-IR subcases execute, reserved heap IDs are rejected, and top-level `br_if` EOF paths emit an explicit platform exit. Full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass; G14 PASS.
+- Fixed raw-asm diagnostic classification for statement-prefix `.5`/lone `.`, first-invalid-byte/token positioning on malformed `end` lines, and source classification of raw `.L*` object symbols, with frozen-fixture and adversarial regressions.
 
 ### Test infrastructure
 
@@ -24,7 +25,8 @@
 - Added a unified acceptance runner with deterministic weighted sharding, identity-bound resume, JUnit/JSON evidence, timeout classification and fail-closed aggregation.
 - CI, ASan and Release now run core CTests and adversarial gates in separate phases, removing duplicate execution and adding explicit timeouts and report uploads.
 - Added acceptance timing reports with percentiles and infrastructure-timeout calibration suggestions; semantic deadlines and performance thresholds remain unchanged.
-- `tests/closeout.py` now supports `--phase all|gates|static` and verifies/reuses identity-matching acceptance gates evidence by default to avoid duplicate adversarial execution; `--no-reuse-gates` forces the raw gates.
+- `tests/closeout.py` now supports `--phase all|gates|static`; gates and static checks publish identity-bound per-item evidence and resume after interruption. `--no-reuse-gates` and `--no-resume-static` force the corresponding gates to rerun.
+- Differential execution now terminates the whole QEMU process group and reaps inherited pipes on timeout, preventing mutation tests from hanging after their work is complete.
 
 ## [0.0.49]
 

@@ -573,11 +573,11 @@ static size_t raw_line_syntax_offset(const uint8_t *bytes, size_t start, size_t 
         }
         break;
     }
-    if (p + 1u < end && bytes[p] == '.' && is_letter(bytes[p + 1u])) {
-        if (bytes[p + 1u] != 'L') {
-            if (p < best) {
-                best = p;
-            }
+    if (p < end && bytes[p] == '.' && p < best) {
+        if (p + 1u == end || !is_letter(bytes[p + 1u])) {
+            best = p;
+        } else if (bytes[p + 1u] != 'L') {
+            best = p;
         } else {
             size_t q = p + 2u;
             while (q < end && is_ident_char(bytes[q])) {
@@ -586,7 +586,7 @@ static size_t raw_line_syntax_offset(const uint8_t *bytes, size_t start, size_t 
             while (q < end && (bytes[q] == ' ' || bytes[q] == '\t')) {
                 q++;
             }
-            if (q < end && bytes[q] == ':' && p < best) {
+            if (q < end && bytes[q] == ':') {
                 best = p;
             }
         }
@@ -1292,9 +1292,14 @@ static int lex_raw_asm(TcLexer *lx) {
         if (trim_end - trim_start >= 3u &&
             memcmp(bytes + trim_start, "end", 3u) == 0 &&
             !is_ident_char(bytes[trim_start + 3u])) {
+            size_t bad = trim_start + 3u;
+            while (bad < trim_end &&
+                   (bytes[bad] == ' ' || bytes[bad] == '\t')) {
+                bad++;
+            }
             return lex_raw_fail(lx, TC_CE_SYNTAX,
                                 body_line + (uint32_t)line_count,
-                                (uint32_t)(trim_start - content_start) + 1u);
+                                (uint32_t)(bad - content_start) + 1u);
         }
         {
             size_t bad = raw_line_syntax_offset(bytes, content_start, content_end);

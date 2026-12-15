@@ -69,7 +69,7 @@ def adversarial_cases(work: Path, tc_aot: Path) -> int:
         ("managed-colon-midline", asm_program("nop @@foo:"), "aarch64-linux-user", "TC_CE_ASM_LABEL"),
         ("dot-local-def", asm_program(".Lfoo:\nnop"), "aarch64-linux-user", "TC_CE_SYNTAX"),
         ("dot-local-ref", asm_program(".Lfoo"), "aarch64-linux-user", "TC_CE_ASM_SYMBOL"),
-        ("dot-float-invalid", asm_program(".5"), "aarch64-linux-user", "TC_CE_ASM_SYMBOL"),
+        ("dot-float-invalid", asm_program(".5"), "aarch64-linux-user", "TC_CE_SYNTAX"),
         ("dot-float-valid", asm_program("0.5"), "aarch64-linux-user", None),
         ("numeric-ref", asm_program("1f"), "aarch64-linux-user", "TC_CE_ASM_LABEL"),
         ("hex-nonref", asm_program("0x1b"), "aarch64-linux-user", None),
@@ -110,6 +110,32 @@ def adversarial_cases(work: Path, tc_aot: Path) -> int:
         else:
             require(result.returncode == 1 and expected in stderr,
                     f"{label}: expected {expected}: {stderr.strip()}")
+    position_cases = [
+        ("dot-float-prefix-position", asm_program(".5"), 5, 9, "."),
+        ("dot-isolated-prefix-position", asm_program("."), 5, 9, "."),
+        ("managed-dot-float-position", asm_program("@@L: .5"), 5, 14, "."),
+        ("numeric-dot-float-position", asm_program("1: .5"), 5, 12, "."),
+        ("end-semicolon-position", asm_program("nop").replace("    end\n", "    end;\n"), 6, 8, ";"),
+        ("end-nul-position", asm_program("nop").replace("    end\n", "    end\x00\n"), 6, 8, "\x00"),
+        ("end-block-comment-position", asm_program("nop").replace("    end\n", "    end/*x*/\n"), 6, 8, "/"),
+        ("end-extra-token-position", asm_program("nop").replace("    end\n", "    end extra\n"), 6, 9, "extra"),
+        ("end-extra-semicolon-position", asm_program("nop").replace("    end\n", "    end extra;\n"), 6, 9, "extra"),
+    ]
+    for label, text, line, column, token in position_cases:
+        source = work / f"{label}.tc"
+        source.write_text(text, encoding="utf-8")
+        result = run([str(tc_aot.resolve()), "--profile=aarch64-linux-user",
+                      "--sem-only", str(source)])
+        stderr = result.stderr.decode("utf-8", "replace")
+        require(result.returncode == 1 and "TC_CE_SYNTAX" in stderr,
+                f"{label}: expected TC_CE_SYNTAX: {stderr.strip()}")
+        match = re.search(r":(\d+):(\d+): error\[SYN\]:", stderr)
+        require(match is not None and (int(match.group(1)), int(match.group(2))) ==
+                (line, column),
+                f"{label}: diagnostic position mismatch: {stderr.strip()}")
+        lines = source.read_text(encoding="utf-8").splitlines()
+        require(lines[line - 1][column - 1:column - 1 + len(token)] == token,
+                f"{label}: diagnostic token mismatch")
     module = work / "asm.tc"
     module.write_text("#lib\npublic struct foo then\n    var x: int32\nend\n",
                       encoding="utf-8")
@@ -121,7 +147,7 @@ def adversarial_cases(work: Path, tc_aot: Path) -> int:
                   f"--include={work}", str(typed)])
     require(result.returncode == 0,
             f"asm-prefixed type compatibility failed: {result.stderr.decode('utf-8', 'replace').strip()}")
-    return len(cases) + 1
+    return len(cases) + len(position_cases) + 1
 
 
 def main() -> int:

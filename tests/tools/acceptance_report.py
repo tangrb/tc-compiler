@@ -173,6 +173,7 @@ def build_report(identity: dict, records: list[dict], failures: list[str],
                       "duration_s": record.get("duration_s"),
                       "timeout_s": record.get("timeout_s"),
                       "weight": record.get("weight"),
+                      "reused": bool(record.get("reused_from")),
                       "deadline_class": deadline_class(record["id"]),
                       "reason": record.get("reason")})
     by_class = {}

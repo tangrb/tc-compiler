@@ -8,7 +8,7 @@
 1. **唯一候选提交**：分支 CI、ASan、签名证据、tag 与 Release 必须绑定同一个最终候选提交。
 2. **先同步 master，再发布 tag**：`workflow_run` 触发的 Release 使用默认分支 `master` 上的工作流文件，
    因此 master 必须先包含最终候选提交和最终 Release workflow。
-3. **证据绑定提交与分支**：手动 CI 生成的 G11 证据必须绑定最终候选提交，签名分支必须与发布分支一致。
+3. **证据绑定提交与分支**：独立 `GDB Evidence` 工作流生成的 G11 证据必须绑定最终候选提交，签名分支必须与发布分支一致。
 4. **失败关闭**：SKIP、缺失工具、证据不完整、审计失败或资产校验失败均不得发布。
 5. **已发布 tag 不可移动**：Release 已发布后，修复必须使用新版本或 patch 版本，不得重写 tag。
 6. **未发布 tag 移动需确认**：tag 已推送但 Release 尚不存在时，修复会产生新候选提交；移动 tag 前必须确认
@@ -60,14 +60,15 @@ git push origin "tc-$VERSION"
 
 ## 4. 生成签名 G11 证据
 
-在最终候选提交上手动运行 CI：
+在最终候选提交上手动运行独立的 GDB Evidence 工作流：
 
 ```sh
-gh workflow run ci.yml --ref "tc-$VERSION" \
+gh workflow run gdb-evidence.yml --ref "tc-$VERSION" \
   -f container_digest="$(gh variable get TC_GDB_CONTAINER_DIGEST)"
 ```
 
-等待 Linux、macOS 与 `gdb-evidence` 全部成功，并确认 `gdb-e2e-evidence` artifact 存在且未过期。
+等待 `GDB Evidence` 工作流成功，并确认 `gdb-e2e-evidence` artifact 存在且未过期。
+该工作流只运行签名证据所需测试，不重跑 Linux/macOS 完整矩阵。
 证据查询必须绑定最终提交、`workflow_dispatch` 事件与成功状态；本地合成证据不能替代签名 artifact。
 
 ## 5. 快进 master
@@ -102,13 +103,18 @@ git push --force origin "v$VERSION"
 
 ## 7. 等待自动 Release
 
-tag push 会触发 tag CI 与 ASan；tag CI 成功后，`workflow_run` 会从 master 读取 Release workflow 并自动执行。
+tag push 会触发 tag CI 与 ASan，两者分别生成并签名 candidate/ASan acceptance bundle；tag CI 成功后，
+`workflow_run` 会从 master 读取 Release workflow 并自动执行。Release Gate 下载并验证同一提交的 bundle，
+只补跑 CI 未覆盖的 release-only 长跳转、分支 diff 和发布审计，不重复完整 CTest/adversarial。
+性能、longterm 与扩展 fuzz 由独立 nightly 工作流运行，只作持续观测，不替代发布门禁。
 标准流程不需要手动触发 Release。
 
 依次确认：
 
-- tag CI 的 Linux 与 macOS job 成功；
-- tag ASan 成功；
+- tag CI 的 Linux 完整 core/gates/closeout job 成功，macOS 宿主 fast/AOT 冒烟成功，candidate bundle 已生成；
+- tag ASan 成功，ASan bundle 已生成；
+- Release 的 `Verify candidate acceptance bundles` 成功；
+- Release 的 `Run release-only verification` 成功；
 - Release 的 Gate 成功；
 - Ubuntu 与 macOS 构建成功；
 - `Verify relocated release layout` 成功；

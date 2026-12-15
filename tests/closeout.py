@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Run the mandatory adversarial/diff gates and repository closeout checks."""
+"""Run resumable mandatory gates and repository closeout checks."""
 
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,7 +11,6 @@ import sys
 import toolchain
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = ROOT / ".tmp"
 
 
 def commands(build_dir: Path) -> list[list[str]]:
@@ -75,20 +73,6 @@ def commands(build_dir: Path) -> list[list[str]]:
             for path, *arguments in items]
 
 
-def run_gate(command: list[str], label: str, environment: dict[str, str]) -> int:
-    print(f"[gate] {label}: {' '.join(command)}", flush=True)
-    try:
-        result = subprocess.run(command, cwd=ROOT, env=environment, check=False)
-    except OSError as exc:
-        print(f"closeout: cannot execute {command[0]}: {exc}", file=sys.stderr)
-        return 70
-    if result.returncode != 0:
-        print(f"closeout: {label} failed with status {result.returncode}",
-              file=sys.stderr)
-        return result.returncode
-    return 0
-
-
 def automation_gates(build_dir: Path, base_commit: str | None = None) -> list[tuple[str, list[str]]]:
     gates = [
         ("git diff --check", ["git", "diff", "--check", "HEAD"]),
@@ -103,18 +87,35 @@ def automation_gates(build_dir: Path, base_commit: str | None = None) -> list[tu
 
 
 def run_acceptance_gates(build_dir: Path, base_commit: str | None,
-                         report_dir: Path, shard_count: int) -> int:
+                         report_dir: Path, shard_count: int,
+                         resume: bool = True) -> int:
     import acceptance
     arguments = [
         "--build-dir", str(build_dir),
         "--phase", "gates",
         "--shard-count", str(shard_count),
         "--all-shards",
-        "--resume",
         "--report-dir", str(report_dir),
     ]
+    if resume:
+        arguments.append("--resume")
     if base_commit is not None:
         arguments.extend(["--base", base_commit])
+    return acceptance.main(arguments)
+
+
+def run_acceptance_static(build_dir: Path, report_dir: Path, shard_count: int,
+                          resume: bool = True) -> int:
+    import acceptance
+    arguments = [
+        "--build-dir", str(build_dir),
+        "--phase", "closeout",
+        "--shard-count", str(shard_count),
+        "--all-shards",
+        "--report-dir", str(report_dir),
+    ]
+    if resume:
+        arguments.append("--resume")
     return acceptance.main(arguments)
 
 
@@ -138,8 +139,17 @@ def main(argv: list[str] | None = None) -> int:
                        help="always run the raw adversarial and diff gates")
     parser.add_argument("--gate-shards", type=int, default=2,
                         help="acceptance gates shard count (default: 2)")
+    parser.add_argument("--static-shards", type=int, default=1,
+                        help="static closeout shard count (default: 1)")
+    static_resume = parser.add_mutually_exclusive_group()
+    static_resume.add_argument("--resume-static", dest="resume_static",
+                               action="store_true", default=True,
+                               help="reuse identity-matching static evidence")
+    static_resume.add_argument("--no-resume-static", dest="resume_static",
+                               action="store_false",
+                               help="rerun all static checks")
     parser.add_argument("--acceptance-report-dir", default=".tmp/acceptance",
-                        help="acceptance evidence directory for gates reuse")
+                        help="acceptance evidence directory for gates/static reuse")
     args = parser.parse_args(argv)
     if args.list and args.gates_only:
         parser.error("--list cannot be combined with --gates-only")
@@ -147,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--gates-only cannot be combined with --phase")
     if args.gate_shards < 1:
         parser.error("--gate-shards must be positive")
+    if args.static_shards < 1:
+        parser.error("--static-shards must be positive")
     phase = "gates" if args.gates_only else args.phase
     build_dir = (ROOT / args.build_dir).resolve()
     report_dir = (ROOT / args.acceptance_report_dir).resolve()
@@ -174,39 +186,22 @@ def main(argv: list[str] | None = None) -> int:
             for command in selected:
                 print(" ".join(command))
         return 0
-    environment = toolchain.toolchain_env(build_dir)
-    environment["TMPDIR"] = str(TMP)
-    environment["LC_ALL"] = "C"
-    environment["LANG"] = "C"
-    environment["TZ"] = "UTC"
     if phase in ("all", "gates"):
-        if args.reuse_gates:
-            status = run_acceptance_gates(build_dir, base_commit, report_dir,
-                                          args.gate_shards)
-            if status != 0:
-                return status
-            print(f"closeout: acceptance gates verified "
-                  f"({args.gate_shards} shard(s))")
-        else:
-            for label, command in gates:
-                status = run_gate(command, label, environment)
-                if status != 0:
-                    return status
+        status = run_acceptance_gates(build_dir, base_commit, report_dir,
+                                      args.gate_shards,
+                                      resume=args.reuse_gates)
+        if status != 0:
+            return status
+        print(f"closeout: acceptance gates verified "
+              f"({args.gate_shards} shard(s))")
         if phase == "gates":
             print(f"closeout: {len(gates)} automation gates passed")
             return 0
-    for index, command in enumerate(selected, 1):
-        print(f"[{index}/{len(selected)}] {' '.join(command)}", flush=True)
-        try:
-            result = subprocess.run(command, cwd=ROOT, env=environment,
-                                    check=False)
-        except OSError as exc:
-            print(f"closeout: cannot execute {command[0]}: {exc}", file=sys.stderr)
-            return 70
-        if result.returncode != 0:
-            print(f"closeout: command failed with status {result.returncode}",
-                  file=sys.stderr)
-            return result.returncode
+    status = run_acceptance_static(build_dir, report_dir,
+                                   args.static_shards,
+                                   resume=args.resume_static)
+    if status != 0:
+        return status
     print(f"closeout: {len(selected)} checks passed")
     return 0
 

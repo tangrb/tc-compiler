@@ -13,8 +13,12 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "tests" / "tools"))
 import acceptance  # noqa: E402
+import acceptance_bundle  # noqa: E402
 import acceptance_report  # noqa: E402
+import closeout  # noqa: E402
+import test_impact  # noqa: E402
 
 
 def check(condition: bool, message: str) -> None:
@@ -40,9 +44,17 @@ def main() -> int:
     check([[item.id for item in shard.items] for shard in first] ==
           [[item.id for item in shard.items] for shard in second],
           "weighted sharding must be deterministic")
+    check(acceptance.ctest_weight({"TIMEOUT": 1800}, "slow",
+                                  {"slow": 12.4}) == 12,
+          "historical duration must override timeout weight")
+    check(acceptance.ctest_weight({"TIMEOUT": 1800}, "slow", {}) == 1800,
+          "timeout weight must remain the fallback")
 
     closeout_items = acceptance.select_closeout_items(build_dir)
     check(len(closeout_items) == 51, "closeout phase must contain 51 checks")
+    check(sum(bool(item.metadata.get("satisfied_by_ctest"))
+              for item in closeout_items) == 48,
+          "closeout must map 48 duplicate checks to CTest evidence")
     gate_items = acceptance.select_gate_items(build_dir, None)
     check(sum(item.kind == "ctest" for item in gate_items) == 19,
           "gates phase must contain all adversarial CTests")
@@ -52,6 +64,28 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="acceptance-test-",
                                      dir=ROOT / ".tmp") as temporary:
         root = Path(temporary)
+        model_path = root / "duration-model.json"
+        model_path.write_text(json.dumps({"schema": 1, "durations": {
+            "ir.unit": 0.2, "backend.perf": 431.9}}), encoding="utf-8")
+        check(acceptance.load_duration_model(model_path) == {
+            "ir.unit": 0.2, "backend.perf": 431.9},
+            "explicit duration model must load deterministically")
+        model_path.write_text('{"schema":1,"durations":{"bad":-1}}',
+                              encoding="utf-8")
+        try:
+            acceptance.load_duration_model(model_path)
+        except acceptance.AcceptanceError:
+            check(True, "invalid duration model must be rejected")
+        else:
+            check(False, "invalid duration model must be rejected")
+        weighted_item = acceptance.Item(id="weighted", kind="ctest", weight=1)
+        weighted_record = acceptance.item_record(
+            weighted_item, acceptance.PASSED, weight=999)
+        weighted_state = {"items": [weighted_record],
+                          "summary": acceptance.state_summary([weighted_record])}
+        check(len(acceptance.validate_state_items(
+                  weighted_state, [weighted_item])) == 1,
+              "scheduler weight changes must not invalidate test evidence")
         junit = root / "junit.xml"
         junit.write_text(
             '<testsuite tests="3" failures="1" skipped="1" disabled="0">'
@@ -231,6 +265,181 @@ def main() -> int:
         check(gate_list.returncode == 0 and
               len(gate_list.stdout.splitlines()) == 2,
               "closeout --phase gates lists the two automation gates")
+        invalid_static = subprocess.run(
+            [sys.executable, str(ROOT / "tests" / "closeout.py"),
+             "--build-dir", str(build_dir), "--phase", "static",
+             "--static-shards", "0"],
+            cwd=ROOT, check=False, capture_output=True, text=True)
+        check(invalid_static.returncode == 2,
+              "closeout rejects a zero static shard count")
+
+        reuse_report = root / "closeout-ctest-reuse"
+        reuse_log = reuse_report / "ctest-shared.log"
+        reuse_log.parent.mkdir(parents=True)
+        reuse_log.write_bytes(b"passed\n")
+        reuse_identity = {
+            "head": "a" * 40,
+            "worktree": "b" * 64,
+            "build_dir": str(build_dir),
+            "toolchain_sha256": "c" * 64,
+            "cmake_cache_sha256": "d" * 64,
+            "build_artifacts_sha256": "e" * 64,
+            "base": None,
+        }
+        ctest_identity = dict(reuse_identity, phase="ctest", shard_count=1,
+                              test_jobs=1, selection={})
+        ctest_hash = acceptance.sha256_bytes(
+            acceptance.canonical_json(ctest_identity))
+        source_item = acceptance.Item(id="conformance.fake", kind="ctest")
+        source_record = acceptance.item_record(
+            source_item, acceptance.PASSED, duration_s=1.25,
+            evidence=acceptance.evidence_record(reuse_log, reuse_report))
+        acceptance.write_state(
+            acceptance.state_path(reuse_report, ctest_hash, "ctest", 0, 1),
+            ctest_identity, ctest_hash, "ctest", 0, 1,
+            acceptance.PASSED, [source_record])
+        reuse_marker = root / "closeout-reuse-command-ran"
+        reuse_item = acceptance.Item(
+            id="closeout:fake", kind="command", weight=1,
+            command=[sys.executable, "-c",
+                     f"from pathlib import Path; Path({str(reuse_marker)!r}).write_text('bad')"],
+            metadata={"satisfied_by_ctest": "conformance.fake"})
+        reused = acceptance.reuse_closeout_records(
+            [reuse_item], reuse_identity, reuse_report)
+        check(reused.get(reuse_item.id, {}).get("status") == acceptance.PASSED and
+              reused[reuse_item.id].get("reused_from", {}).get("id") ==
+              "conformance.fake",
+              "closeout must reuse matching CTest evidence")
+        check(not reuse_marker.exists(),
+              "closeout must not execute a command satisfied by CTest evidence")
+        mismatched = acceptance.reuse_closeout_records(
+            [reuse_item], dict(reuse_identity, worktree="f" * 64), reuse_report)
+        check(not mismatched,
+              "closeout must not reuse CTest evidence with a different identity")
+        based = acceptance.reuse_closeout_records(
+            [reuse_item], dict(reuse_identity, base="9" * 40), reuse_report)
+        check(bool(based),
+              "branch-diff base must not invalidate CTest evidence reuse")
+        reuse_state_path = acceptance.state_path(
+            reuse_report, ctest_hash, "ctest", 0, 1)
+        reuse_state = json.loads(reuse_state_path.read_text(encoding="utf-8"))
+        reuse_state["summary"]["passed"] = 0
+        reuse_state_path.write_text(json.dumps(reuse_state), encoding="utf-8")
+        check(not acceptance.reuse_closeout_records(
+                  [reuse_item], reuse_identity, reuse_report),
+              "closeout must reject CTest state with an inconsistent summary")
+        acceptance.write_state(
+            reuse_state_path, ctest_identity, ctest_hash, "ctest", 0, 1,
+            acceptance.PASSED, [source_record])
+        reuse_log.write_bytes(b"tampered\n")
+        check(not acceptance.reuse_closeout_records(
+                  [reuse_item], reuse_identity, reuse_report),
+              "closeout must not reuse tampered CTest evidence")
+
+        parallel_items = [
+            acceptance.Item(id=f"closeout:parallel:{index}", kind="command",
+                            command=[sys.executable, "-c", "pass"])
+            for index in range(2)
+        ]
+        parallel_records = acceptance.execute_command_items(
+            parallel_items, acceptance.acceptance_environment(build_dir),
+            root / "closeout-parallel", "closeout-parallel", 2)
+        check(len(parallel_records) == 2 and all(
+                  record["status"] == acceptance.PASSED
+                  for record in parallel_records.values()),
+              "independent closeout commands must run in bounded parallel")
+
+        acceptance_calls = []
+        original_acceptance_main = acceptance.main
+        acceptance.main = lambda arguments: acceptance_calls.append(arguments) or 0
+        try:
+            check(closeout.run_acceptance_static(
+                      build_dir, root / "static-resume", 2, True) == 0,
+                  "resumable static closeout must run")
+            check(closeout.run_acceptance_static(
+                      build_dir, root / "static-fresh", 2, False) == 0,
+                  "fresh static closeout must run")
+        finally:
+            acceptance.main = original_acceptance_main
+        check(len(acceptance_calls) == 2 and
+              acceptance_calls[0][acceptance_calls[0].index("--phase") + 1] == "closeout" and
+              "--resume" in acceptance_calls[0] and
+              "--resume" not in acceptance_calls[1],
+              "static closeout must expose identity-bound resume control")
+
+        wiring_calls = []
+        original_gates = closeout.run_acceptance_gates
+        original_static = closeout.run_acceptance_static
+        closeout.run_acceptance_gates = lambda *args, **kwargs: wiring_calls.append(("gates", args, kwargs)) or 0
+        closeout.run_acceptance_static = lambda *args, **kwargs: wiring_calls.append(("static", args, kwargs)) or 0
+        try:
+            with redirect_stdout(io.StringIO()):
+                status = closeout.main([
+                    "--build-dir", str(build_dir), "--phase", "all",
+                    "--acceptance-report-dir", str(root / "closeout-wiring")])
+        finally:
+            closeout.run_acceptance_gates = original_gates
+            closeout.run_acceptance_static = original_static
+        check(status == 0 and [item[0] for item in wiring_calls] == ["gates", "static"],
+              "closeout all-phase must run resumable gates and static checks")
+
+        resume_items = [
+            acceptance.Item(id="closeout:resume:0", kind="command", weight=1,
+                            command=[sys.executable, "-c", "pass"]),
+            acceptance.Item(id="closeout:resume:1", kind="command", weight=1,
+                            command=[sys.executable, "-c", "pass"]),
+        ]
+        original_select_closeout = acceptance.select_closeout_items
+        acceptance.select_closeout_items = lambda build_dir, duration_model=None: resume_items
+        resume_report = root / "static-resume-evidence"
+        resume_args = ["--build-dir", str(build_dir), "--phase", "closeout",
+                       "--shard-count", "1", "--all-shards", "--resume",
+                       "--report-dir", str(resume_report)]
+        try:
+            first_resume = io.StringIO()
+            with redirect_stdout(first_resume):
+                first_status = acceptance.main(resume_args)
+            second_resume = io.StringIO()
+            with redirect_stdout(second_resume):
+                second_status = acceptance.main(resume_args)
+        finally:
+            acceptance.select_closeout_items = original_select_closeout
+        check(first_status == 0 and second_status == 0 and
+              "reuse closeout shard" in second_resume.getvalue(),
+              "static closeout evidence must be reusable after interruption")
+
+        partial_report = root / "static-partial-resume"
+        first_marker = root / "partial-first.txt"
+        second_marker = root / "partial-second.txt"
+        partial_items = [
+            acceptance.Item(
+                id="closeout:partial:0", kind="command", weight=1,
+                command=[sys.executable, "-c",
+                         f"from pathlib import Path; Path({str(first_marker)!r}).write_text('ok')"]),
+            acceptance.Item(
+                id="closeout:partial:1", kind="command", weight=1,
+                command=[sys.executable, "-c", "raise SystemExit(1)"]),
+        ]
+        acceptance.select_closeout_items = lambda build_dir, duration_model=None: partial_items
+        partial_args = ["--build-dir", str(build_dir), "--phase", "closeout",
+                        "--shard-count", "1", "--all-shards", "--resume",
+                        "--report-dir", str(partial_report)]
+        try:
+            with redirect_stdout(io.StringIO()):
+                partial_first = acceptance.main(partial_args)
+            partial_items[1].command = [
+                sys.executable, "-c",
+                f"from pathlib import Path; Path({str(second_marker)!r}).write_text('ok')"]
+            partial_second_output = io.StringIO()
+            with redirect_stdout(partial_second_output):
+                partial_second = acceptance.main(partial_args)
+        finally:
+            acceptance.select_closeout_items = original_select_closeout
+        check(partial_first == 1 and partial_second == 0 and
+              first_marker.is_file() and second_marker.is_file() and
+              "closeout:partial:0" not in partial_second_output.getvalue() and
+              "closeout:partial:1" in partial_second_output.getvalue(),
+              "partial static resume must reuse passed evidence and rerun failures")
 
     script = ROOT / "tests" / "acceptance.py"
     report_dir = ROOT / ".tmp" / "acceptance-selftest"
@@ -238,8 +447,24 @@ def main() -> int:
               "--include", r"^(ir\.unit|aot\.unit)$", "--shard-count", "2",
               "--test-jobs", test_jobs, "--report-dir", str(report_dir)]
     result = subprocess.run([*common, "--phase", "ctest", "--all-shards"],
-                            cwd=ROOT, check=False)
+                            cwd=ROOT, check=False, capture_output=True,
+                            text=True)
     check(result.returncode == 0, "acceptance all-shards run failed")
+    check(sum(line.startswith("[acceptance] ctest ") and "item(s)" in line
+              for line in result.stdout.splitlines()) == 1,
+          "fresh all-shard runs must use one CTest invocation by default")
+    sharded_report = ROOT / ".tmp" / "acceptance-selftest-sharded"
+    sharded = subprocess.run(
+        [sys.executable, str(script), "--build-dir", str(build_dir),
+         "--phase", "ctest", "--include", r"^(ir\.unit|aot\.unit)$",
+         "--shard-count", "2", "--test-jobs", test_jobs,
+         "--report-dir", str(sharded_report), "--mode", "sharded",
+         "--all-shards"], cwd=ROOT, check=False, capture_output=True,
+        text=True)
+    check(sharded.returncode == 0 and
+          sum(line.startswith("[acceptance] ctest ") and "item(s)" in line
+              for line in sharded.stdout.splitlines()) == 2,
+          "explicit sharded mode must retain separate CTest invocations")
     result = subprocess.run([*common, "--phase", "aggregate",
                              "--target-phase", "ctest"],
                             cwd=ROOT, check=False)
@@ -253,6 +478,14 @@ def main() -> int:
                               "--shard-count", "0"], cwd=ROOT, check=False,
                              capture_output=True)
     check(invalid.returncode == 2, "invalid shard count must be a usage error")
+    invalid_single = subprocess.run(
+        [sys.executable, str(script), "--phase", "ctest", "--mode", "single"],
+        cwd=ROOT, check=False, capture_output=True)
+    check(invalid_single.returncode == 2,
+          "single mode without --all-shards must be a usage error")
+    check(acceptance_bundle.selftest() == 0,
+          "acceptance bundle create/verify selftest failed")
+    check(test_impact.selftest() == 0, "test impact selftest failed")
     print("acceptance runner: positive checks passed")
     return 0
 

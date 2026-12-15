@@ -68,7 +68,7 @@ def main() -> int:
     intrinsic["source_kind"] = "tc"
     expect_gate_failure("intrinsic fixture as TC source", manifest_value=intrinsic_as_tc)
 
-    for line, expected in ((".5", "TC_CE_ASM_SYMBOL"), ("0.5", None),
+    for line, expected in ((".5", "TC_CE_SYNTAX"), ("0.5", None),
                            ("%%%0", None), ("%01", "TC_CE_ASM_OPERAND"),
                            ("1 : .incbin", "TC_CE_SYNTAX"),
                            ("$foo: .incbin", "TC_CE_ASM_SYMBOL")):

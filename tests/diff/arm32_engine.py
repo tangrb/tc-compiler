@@ -34,7 +34,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
-from diff.engine import Case, Observation, CaseError, first_difference  # noqa: E402,F401
+from diff.engine import (Case, Observation, CaseError, first_difference,  # noqa: E402,F401
+                         run_process)
 import toolchain  # noqa: E402
 
 
@@ -198,8 +199,7 @@ def run_arm32_elf(elf: Path, stdin: bytes, work: Path,
             trace.unlink()
         argv.extend(["-d", "exec", "-D", str(trace)])
     try:
-        proc = subprocess.run(argv, input=stdin, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, timeout=timeout)
+        proc = run_process(argv, stdin=stdin, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise CaseError(
             f"qemu-system-arm timed out for {elf}; "
@@ -244,8 +244,7 @@ def run_aarch64_baremetal_elf(elf: Path, stdin: bytes,
             trace.unlink()
         argv.extend(["-d", "exec", "-D", str(trace)])
     try:
-        proc = subprocess.run(argv, input=frame, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, timeout=timeout)
+        proc = run_process(argv, stdin=frame, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise CaseError(
             f"qemu-system-aarch64 timed out for {elf}; "
@@ -287,8 +286,7 @@ def run_riscv32_elf(elf: Path, stdin: bytes, work: Path,
             trace.unlink()
         argv.extend(["-d", "exec", "-D", str(trace)])
     try:
-        proc = subprocess.run(argv, input=frame, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, timeout=timeout)
+        proc = run_process(argv, stdin=frame, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise CaseError(
             f"qemu-system-riscv32 timed out for {elf}; "

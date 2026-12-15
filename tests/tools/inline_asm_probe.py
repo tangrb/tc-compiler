@@ -500,6 +500,8 @@ def raw_lexical_sample(line: str) -> str | None:
         return "TC_CE_SYNTAX"
     if re.match(r"^[ \t]*\.(?:incbin|include|section|globl|loc|macro|weak|comm|file|cfi_)\b", prefix):
         return "TC_CE_SYNTAX"
+    if re.match(r"^[ \t]*\.(?![A-Za-z])", prefix):
+        return "TC_CE_SYNTAX"
     if re.match(r"^[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*)[ \t]*:", prefix):
         return "TC_CE_ASM_LABEL"
     if re.match(r"^[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=", prefix):
@@ -535,7 +537,7 @@ def raw_lexical_sample(line: str) -> str | None:
 
 def lexical_selftest() -> int:
     samples = {
-        ".5": "TC_CE_ASM_SYMBOL", "0.5": None, ".": "TC_CE_ASM_SYMBOL",
+        ".5": "TC_CE_SYNTAX", "0.5": None, ".": "TC_CE_SYNTAX",
         "/* .incbin */": "TC_CE_SYNTAX", '/* "x" */': "TC_CE_SYNTAX",
         "1:": "TC_CE_ASM_LABEL", "1 :": "TC_CE_ASM_LABEL", "1\t:": "TC_CE_ASM_LABEL",
         "1f": "TC_CE_ASM_LABEL", "0x1b": None, "foo:": "TC_CE_ASM_LABEL",

@@ -346,6 +346,178 @@
         "conformance.s12_inline_asm"
       ],
       "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0033.09",
+      "source": "dot_float_prefix.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 1,
+      "trap": null,
+      "diagnostic": "TC_CE_SYNTAX",
+      "assertions": [
+        "行首、合法托管标签或数值标签定义后的 `.incbin`/`.include`/`.section`/`.globl`/`.loc`/`.macro` 等、语句分隔符及块注释绕过均报告 `TC_CE_SYNTAX`；数值标签覆盖 `1:`、`1 :`、`1\\t:`、多个数值标签和托管标签后数值标签；`$foo: .incbin` 等其它标签定义后的点号 directive 在 SEM 报告 `TC_CE_ASM_SYMBOL`；无符号 directive 不得依赖对象审计兜底"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0033；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-010",
+        "ASM-C-034",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "frontend.inline_asm",
+        "backend.inline_asm_shape",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0033.10",
+      "source": "isolated_dot_prefix.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 1,
+      "trap": null,
+      "diagnostic": "TC_CE_SYNTAX",
+      "assertions": [
+        "行首、合法托管标签或数值标签定义后的 `.incbin`/`.include`/`.section`/`.globl`/`.loc`/`.macro` 等、语句分隔符及块注释绕过均报告 `TC_CE_SYNTAX`；数值标签覆盖 `1:`、`1 :`、`1\\t:`、多个数值标签和托管标签后数值标签；`$foo: .incbin` 等其它标签定义后的点号 directive 在 SEM 报告 `TC_CE_ASM_SYMBOL`；无符号 directive 不得依赖对象审计兜底"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0033；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-010",
+        "ASM-C-034",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "frontend.inline_asm",
+        "backend.inline_asm_shape",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0033.11",
+      "source": "after_managed_dot_float.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 1,
+      "trap": null,
+      "diagnostic": "TC_CE_SYNTAX",
+      "assertions": [
+        "行首、合法托管标签或数值标签定义后的 `.incbin`/`.include`/`.section`/`.globl`/`.loc`/`.macro` 等、语句分隔符及块注释绕过均报告 `TC_CE_SYNTAX`；数值标签覆盖 `1:`、`1 :`、`1\\t:`、多个数值标签和托管标签后数值标签；`$foo: .incbin` 等其它标签定义后的点号 directive 在 SEM 报告 `TC_CE_ASM_SYMBOL`；无符号 directive 不得依赖对象审计兜底"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0033；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-010",
+        "ASM-C-034",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "frontend.inline_asm",
+        "backend.inline_asm_shape",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
+    },
+    {
+      "id": "TC-ASM-0033.12",
+      "source": "after_numeric_dot_float.tc",
+      "source_kind": "tc",
+      "fixture_kind": "asm-source",
+      "execution_mode": "aot",
+      "profiles": [
+        "aarch64-linux-user"
+      ],
+      "selector": "aarch64",
+      "expect_target_mismatch": false,
+      "build_modes": [
+        "release",
+        "checked"
+      ],
+      "checked": false,
+      "debug": false,
+      "optimization_levels": [
+        "O0",
+        "O2"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "exit_code": 1,
+      "trap": null,
+      "diagnostic": "TC_CE_SYNTAX",
+      "assertions": [
+        "行首、合法托管标签或数值标签定义后的 `.incbin`/`.include`/`.section`/`.globl`/`.loc`/`.macro` 等、语句分隔符及块注释绕过均报告 `TC_CE_SYNTAX`；数值标签覆盖 `1:`、`1 :`、`1\\t:`、多个数值标签和托管标签后数值标签；`$foo: .incbin` 等其它标签定义后的点号 directive 在 SEM 报告 `TC_CE_ASM_SYMBOL`；无符号 directive 不得依赖对象审计兜底"
+      ],
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0033；TC语言及编译器标准-0.0.50.md",
+      "contract_ids": [
+        "ASM-C-010",
+        "ASM-C-034",
+        "ASM-C-070"
+      ],
+      "test_ids": [
+        "frontend.inline_asm",
+        "backend.inline_asm_shape",
+        "adversarial.inline_asm",
+        "conformance.s12_inline_asm"
+      ],
+      "asm_external_symbols": []
     }
   ]
 }

@@ -104,7 +104,7 @@ jobs:
               found=1
               break
             fi
-          done < <(gh run list --workflow ci.yml \
+          done < <(gh run list --workflow gdb-evidence.yml \
             --commit "$RELEASE_COMMIT" --event workflow_dispatch \
             --status success --limit 20 --json databaseId \
             --jq '.[].databaseId')
@@ -128,41 +128,51 @@ jobs:
           cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS"
           cmake --build build -j "$(nproc)"
 
-      - name: Run release CTest shards
-        timeout-minutes: 90
+      - name: Verify candidate acceptance bundles
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 tests/acceptance.py --build-dir build --phase ctest \
-            --exclude '^adversarial\.' \
-            --shard-count 4 --all-shards --test-jobs "$TC_TEST_JOBS" \
-            --report-dir .tmp/acceptance/release
+          ci_run_id="$(gh run list --workflow ci.yml \
+            --commit "$RELEASE_COMMIT" --event push --status success \
+            --limit 20 --json databaseId,headBranch \
+            --jq '.[] | select(.headBranch == "'"$RELEASE_TAG"'") | .databaseId' \
+            | head -n 1)"
+          asan_run_id="$(gh run list --workflow asan.yml \
+            --commit "$RELEASE_COMMIT" --event push --status success \
+            --limit 20 --json databaseId,headBranch \
+            --jq '.[] | select(.headBranch == "'"$RELEASE_TAG"'") | .databaseId' \
+            | head -n 1)"
+          if [[ -z "$ci_run_id" || -z "$asan_run_id" ]]; then
+            echo "successful tag CI and ASan runs are required" >&2
+            exit 1
+          fi
+          gh run download "$ci_run_id" --name candidate-acceptance-bundle \
+            --dir .tmp/candidate-bundle
+          gh run download "$asan_run_id" --name asan-acceptance-bundle \
+            --dir .tmp/asan-bundle
+          python3 tests/tools/acceptance_bundle.py verify \
+            --bundle .tmp/candidate-bundle \
+            --repo "$GITHUB_REPOSITORY" \
+            --commit "$RELEASE_COMMIT" \
+            --workflow .github/workflows/ci.yml \
+            --event push --ref "refs/tags/$RELEASE_TAG" \
+            --require-closeout
+          python3 tests/tools/acceptance_bundle.py verify \
+            --bundle .tmp/asan-bundle \
+            --repo "$GITHUB_REPOSITORY" \
+            --commit "$RELEASE_COMMIT" \
+            --workflow .github/workflows/asan.yml \
+            --event push --ref "refs/tags/$RELEASE_TAG"
 
-      - name: Upload inline asm M0a evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: inline-asm-m0a-release
-          path: build/inline-asm-m0a.json
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Run adversarial and diff gates
-        timeout-minutes: 40
+      - name: Run release-only verification
+        timeout-minutes: 30
         env:
           RELEASE_BASE_COMMIT: ${{ steps.release.outputs.base_commit }}
         run: |
-          python3 tests/acceptance.py --build-dir build --phase gates \
-            --base "$RELEASE_BASE_COMMIT" \
-            --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
-            --report-dir .tmp/acceptance/release
-
-      - name: Upload acceptance reports
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: acceptance-reports-release
-          path: .tmp/acceptance/release/
-          include-hidden-files: true
-          retention-days: 30
-          if-no-files-found: warn
+          git diff --check "$RELEASE_BASE_COMMIT..HEAD"
+          ctest --test-dir build --output-on-failure \
+            -R '^conformance\.s10_long_branch$'
 
       - name: Run release audit
         env:

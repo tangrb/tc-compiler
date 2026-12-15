@@ -1,10 +1,7 @@
-# CI — 构建与全量测试
+# CI — pull-request feedback and full candidate verification.
 #
-# push / PR 到 master、tc-0.0.* 分支或 v* tag 触发。
-# 构建无条件要求 clang 与 llvm-ar（freestanding 目标运行时）；完整 ctest
-# 还需要 ld.lld、qemu-system-aarch64 / qemu-system-arm / qemu-system-riscv32
-# 与 gdb（T2/T3 真实调试器测试），任一缺失时 CMake 配置直接失败
-# （不得以部分能力充当通过）。
+# PRs run impact-selected tests with fail-closed full fallback. Pushes/tags run
+# the complete Linux core/adversarial/closeout matrix plus macOS host smoke.
 
 name: CI
 
@@ -14,23 +11,14 @@ on:
     tags: ["v*"]
   pull_request:
     branches: [master, "tc-0.0.*"]
-  workflow_dispatch:
-    inputs:
-      container_digest:
-        description: Pinned ubuntu:26.04 digest matching TC_GDB_CONTAINER_DIGEST repository variable
-        required: true
-        type: string
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, macos-15]
-    runs-on: ${{ matrix.os }}
+  test-core:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
     timeout-minutes: 120
     env:
-      TC_TEST_JOBS: ${{ matrix.os == 'macos-15' && '2' || '4' }}
+      TC_TEST_JOBS: 4
 
     steps:
       - name: Checkout repository
@@ -39,9 +27,7 @@ jobs:
           fetch-depth: 0
 
       # Ubuntu 24.04's qemu 8.2 hangs before the first PL011 byte on
-      # aarch64 virt baremetal ELFs (empty uart1, all CPU/serial variants);
-      # qemu 10.2 runs the same invocation in ~0.1s. Pin 26.04, whose
-      # split packages put riscv in qemu-system-riscv.
+      # aarch64 virt baremetal ELFs. Pin 26.04 for the working QEMU build.
       - name: Install dependencies (Ubuntu)
         if: runner.os == 'Linux'
         run: |
@@ -69,22 +55,15 @@ jobs:
 
       - name: Run core CTest shards
         # The 30000-instruction far-branch case peaks near 5 GB RSS during the
-        # AOT build; hosted runners are killed by macOS or lose the agent
-        # under that pressure. It still runs in local full verification.
+        # AOT build; hosted runners cannot host it. It remains in local and
+        # release-only verification.
         timeout-minutes: 50
         run: |
           python3 tests/acceptance.py --build-dir build --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --shard-count 4 --all-shards --test-jobs "$TC_TEST_JOBS" \
-            --report-dir .tmp/acceptance/ci
-
-      - name: Run adversarial and diff gates
-        timeout-minutes: 35
-        run: |
-          python3 tests/acceptance.py --build-dir build --phase gates \
-            --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
-            --report-dir .tmp/acceptance/ci
+            --report-dir .tmp/acceptance/ci-core
 
       - name: Upload inline asm M0a evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -94,21 +73,245 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      - name: Upload acceptance reports
+      - name: Upload core acceptance reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: acceptance-reports-${{ runner.os }}
-          path: .tmp/acceptance/ci/
+          name: acceptance-reports-core-${{ runner.os }}
+          path: .tmp/acceptance/ci-core/
           include-hidden-files: true
           retention-days: 30
           if-no-files-found: warn
 
-  gdb-evidence:
-    # Manual signed-evidence job for the frozen Linux toolchain.
-    if: github.event_name == 'workflow_dispatch'
+  test-gates:
+    if: github.event_name == 'push'
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 120
+    env:
+      TC_TEST_JOBS: 4
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm lld qemu gdb
+          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
+
+      - name: Verify required tools
+        run: |
+          for t in clang llvm-ar ld.lld qemu-system-aarch64 qemu-system-arm qemu-system-riscv32 gdb python3; do
+            if command -v "$t" >/dev/null 2>&1; then echo "OK   $t -> $(command -v "$t")"; else echo "MISS $t"; fi
+          done
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+
+      - name: Build
+        run: cmake --build build -j "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+
+      - name: Run adversarial and diff gates
+        timeout-minutes: 35
+        run: |
+          python3 tests/acceptance.py --build-dir build --phase gates \
+            --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
+            --report-dir .tmp/acceptance/ci-gates
+
+      - name: Upload gate acceptance reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-gates-${{ runner.os }}
+          path: .tmp/acceptance/ci-gates/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
+
+  test-closeout:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    env:
+      TC_TEST_JOBS: 4
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm lld qemu gdb
+          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
+
+      - name: Verify required tools
+        run: |
+          for t in clang llvm-ar ld.lld qemu-system-aarch64 qemu-system-arm qemu-system-riscv32 gdb python3; do
+            if command -v "$t" >/dev/null 2>&1; then echo "OK   $t -> $(command -v "$t")"; else echo "MISS $t"; fi
+          done
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+
+      - name: Build
+        run: cmake --build build -j "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+
+      - name: Run closeout audits
+        timeout-minutes: 20
+        run: |
+          python3 tests/acceptance.py --build-dir build --phase closeout \
+            --shard-count 1 --all-shards --test-jobs "$TC_TEST_JOBS" \
+            --report-dir .tmp/acceptance/ci-closeout
+
+      - name: Upload closeout acceptance reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-closeout-${{ runner.os }}
+          path: .tmp/acceptance/ci-closeout/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
+
+  test-pr:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    env:
+      TC_TEST_JOBS: 4
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+
+      - name: Build
+        run: cmake --build build -j "$(nproc)"
+
+      - name: Compute PR test impact
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 tests/tools/test_impact.py \
+            --base "$BASE_SHA" --head HEAD --build-dir build \
+            --output .tmp/test-impact.json --print-include \
+            > .tmp/test-impact.include
+          cat .tmp/test-impact.json
+
+      - name: Run PR verification
+        run: |
+          include="$(cat .tmp/test-impact.include)"
+          full="$(python3 -c 'import json; print(json.load(open(".tmp/test-impact.json"))["full"])')"
+          if [[ "$full" == "True" ]]; then
+            python3 tests/acceptance.py --build-dir build --phase ctest \
+              --exclude '^adversarial\.' \
+              --exclude '^conformance\.s10_long_branch$' \
+              --shard-count 4 --all-shards --test-jobs "$TC_TEST_JOBS" \
+              --report-dir .tmp/acceptance/pr
+            python3 tests/acceptance.py --build-dir build --phase gates \
+              --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
+              --report-dir .tmp/acceptance/pr
+            python3 tests/acceptance.py --build-dir build --phase closeout \
+              --shard-count 1 --all-shards --test-jobs "$TC_TEST_JOBS" \
+              --report-dir .tmp/acceptance/pr
+          else
+            ctest --test-dir build --output-on-failure -L '^fast$'
+            ctest --test-dir build --output-on-failure \
+              -R '^adversarial\.(semantics_oracle|diagnostics|pointer_state|filesystem|acceptance|release_workflow)$'
+            python3 tests/acceptance.py --build-dir build --phase ctest \
+              --include "$include" --exclude '^adversarial\.' \
+              --exclude '^conformance\.s10_long_branch$' \
+              --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
+              --report-dir .tmp/acceptance/pr
+          fi
+
+      - name: Upload PR impact and acceptance reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-pr
+          path: |
+            .tmp/test-impact.json
+            .tmp/acceptance/pr/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
+
+  test-host:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TC_TEST_JOBS: 2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: |
+          brew install llvm lld qemu gdb
+          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+
+      - name: Build
+        run: cmake --build build -j "$(sysctl -n hw.ncpu)"
+
+      - name: Run macOS host tests
+        run: |
+          ctest --test-dir build --output-on-failure -L '^fast$' \
+            --output-log .tmp/host-fast.log
+          ctest --test-dir build --output-on-failure \
+            -R '^(project\.paths_aot|t2\.gdb|conformance\.s7_diff|conformance\.s9_baremetal|toolchain\.debug_elf)$' \
+            --output-log .tmp/host-aot.log
+
+      - name: Upload macOS host reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-host-macOS
+          path: .tmp/host-*.log
+          retention-days: 30
+          if-no-files-found: warn
+
+  candidate-bundle:
+    if: github.event_name == 'push'
+    needs: [test-core, test-gates, test-closeout]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -117,75 +320,54 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Download core acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          fetch-depth: 0
+          name: acceptance-reports-core-Linux
+          path: .tmp/acceptance/ci-core
 
-      - name: Collect real GDB evidence
-        env:
-          TC_CONTAINER_DIGEST: ${{ inputs.container_digest }}
-          TC_APPROVED_CONTAINER_DIGEST: ${{ vars.TC_GDB_CONTAINER_DIGEST }}
+      - name: Download gate acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-gates-Linux
+          path: .tmp/acceptance/ci-gates
+
+      - name: Download closeout acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-closeout-Linux
+          path: .tmp/acceptance/ci-closeout
+
+      - name: Create candidate acceptance bundle
         run: |
-          if [[ ! "$TC_CONTAINER_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "container_digest must be sha256:<64 lowercase hex>" >&2
-            exit 2
-          fi
-          if [[ ! "$TC_APPROVED_CONTAINER_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || \
-             [[ "$TC_CONTAINER_DIGEST" != "$TC_APPROVED_CONTAINER_DIGEST" ]]; then
-            echo "container_digest must match the approved TC_GDB_CONTAINER_DIGEST repository variable" >&2
-            exit 2
-          fi
-          docker run --rm \
-            -v "$PWD:/work" -w /work \
-            -e GITHUB_SHA \
-            -e TC_CONTAINER_DIGEST \
-            "ubuntu:26.04@${TC_CONTAINER_DIGEST}" \
-            bash -lc '
-              set -e
-              apt-get update -qq
-              apt-get install -y -qq ca-certificates clang cmake git lld llvm python3 qemu-system-arm qemu-system-riscv gdb-multiarch
-              cmake -S . -B build -DCMAKE_C_COMPILER=clang
-              cmake --build build -j "$(nproc)"
-              ctest --test-dir build --output-on-failure -R "^vm.gdb.e2e$"
-              python3 tests/tools/g11_evidence.py \
-                --collect build/gdb-e2e \
-                --build-dir build \
-                --container-digest "$TC_CONTAINER_DIGEST"
-            '
-          sudo chown -R "$(id -u):$(id -g)" build
+          python3 tests/tools/acceptance_bundle.py create \
+            --ctest-report-dir .tmp/acceptance/ci-core \
+            --gates-report-dir .tmp/acceptance/ci-gates \
+            --closeout-report-dir .tmp/acceptance/ci-closeout \
+            --output .tmp/candidate-bundle \
+            --repository "$GITHUB_REPOSITORY" \
+            --workflow .github/workflows/ci.yml \
+            --run-id "$GITHUB_RUN_ID" \
+            --event "$GITHUB_EVENT_NAME" \
+            --ref "$GITHUB_REF" \
+            --runner-os Linux \
+            --runner-arch X64
 
-      - name: Attest result.json
+      - name: Attest bundle manifest
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: build/gdb-e2e/result.json
+          subject-path: .tmp/candidate-bundle/manifest.json
 
-      - name: Attest transcript.log
+      - name: Attest bundle provenance
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: build/gdb-e2e/transcript.log
+          subject-path: .tmp/candidate-bundle/provenance.json
 
-      - name: Verify signed evidence and release audit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TC_BUILD_DIR: ${{ github.workspace }}/build
-          TC_TOOLCHAIN_JSON: ${{ github.workspace }}/build/tc-toolchain.json
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm gh
-          mkdir -p .tmp
-          sudo chown "$(id -u):$(id -g)" .tmp
-          TMPDIR="$PWD/.tmp" \
-          TC_PROJECT="$PWD/build/src/driver/tc" \
-          TC_VM="$PWD/build/src/driver/tc-vm" \
-          TC_AOT="$PWD/build/src/driver/tc-aot" \
-          TC_AOT_LINKER="$(command -v ld.lld)" \
-          python3 tests/tools/s10_release_audit.py \
-            --check \
-            --require-g11-evidence=build/gdb-e2e \
-            --g11-repo="$GITHUB_REPOSITORY"
-
-      - name: Upload GDB evidence
+      - name: Upload candidate acceptance bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: gdb-e2e-evidence
-          path: build/gdb-e2e/
+          name: candidate-acceptance-bundle
+          path: .tmp/candidate-bundle/
           retention-days: 30
+          if-no-files-found: error

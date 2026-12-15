@@ -112,9 +112,10 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。CTest 通过 `TC_TEST_JOBS` 与默认资源规格
   避免嵌套并发；`tests/acceptance.py` 提供确定性分片、身份绑定续跑、JUnit/JSON 证据与聚合，
   `tests/tools/acceptance_report.py` 提供耗时分位数和基础设施超时校准建议，不改变语义 deadline 或性能阈值。
-- 自动化流程：每次实现默认评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code`
+- 测试分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；性能、longterm、长跳转和扩展 fuzz 由独立 nightly 工作流运行。
+- 自动化流程：每次实现默认评估并补齐对抗覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
-  `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项静态检查；`--phase static` 仅跑静态检查，`--no-reuse-gates` 强制重新执行原始差异/对抗门禁，CI/ASan/Release 与 PR 模板同步强制。
+  `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项收尾检查；其中 48 项复用 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均逐项保存证据，中断后可用同一命令续跑。`--phase static` 仅跑收尾检查，`--no-reuse-gates` 与 `--no-resume-static` 分别强制重跑对应门禁；`tests/acceptance.py --mode auto` 对新建全量运行使用单进程 CTest 调度并生成虚拟分片，CI/ASan/Release 与 PR 模板同步强制。
 - 版本：0.0.50 工具链/语言与契约 2 已落地；M1–M4 产品行为已实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
@@ -164,7 +165,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
    其中 `adversarial.backend_efficiency_m2`、`adversarial.backend_efficiency_m4`、
-   `adversarial.mutation` 与 `adversarial.runtime_layout` 为 slow，其余 11 项为 fast。发布工作流变更还必须通过
+   `adversarial.mutation`、`adversarial.inline_asm` 与 `adversarial.runtime_layout` 为 slow，其余 14 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
 6. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
    语义、运行时、后端、工具链、文件身份或发布门禁变更不得以 N/A 跳过。完成前必须运行
@@ -203,7 +204,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 6. **全量验证**：先执行
    `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`，
    再运行 `python3 tests/closeout.py --build-dir .tmp/build`；该命令默认验证并复用身份匹配的 acceptance gates 证据（不匹配或缺失时执行原始 gates），
-   `git diff --check HEAD` 与全套 `adversarial.*` CTest，再完成下列 51 项静态检查；已完成 gates 时可用 `--phase static`，需要强制重跑原始门禁时使用 `--no-reuse-gates`；
+   `git diff --check HEAD` 与全套 `adversarial.*` CTest，再完成下列 51 项静态检查；gates 与静态检查均支持中断后续跑，已完成 gates 时可用 `--phase static`，需要强制重跑原始门禁时使用 `--no-reuse-gates`，需要强制重跑静态检查时使用 `--no-resume-static`；
    并确认 `tests/conformance/static/*_cases.py --check`、
    `tests/conformance/runtime/s6_cases.py --check`、
    `tests/conformance/static/s6_static_cases.py --check`、

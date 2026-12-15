@@ -47,6 +47,8 @@ typedef struct {
     size_t reloc_count;
     TcAuditRange *ranges;
     size_t range_count;
+    const TcIR *ir;
+    int has_asm;
 } TcAuditObject;
 
 static int fail(char *error, size_t capacity, TcImplError impl,
@@ -422,6 +424,7 @@ static int build_ranges(TcAuditObject *object, const TcIR *ir,
             }
         }
     }
+    object->has_asm = expected != 0u;
     if (expected == 0u) {
         return TC_IMPL_OK;
     }
@@ -543,6 +546,69 @@ static int is_assembler_local(const char *name, uint8_t bind) {
            strncmp(name, ".Ltc_", 5u) != 0;
 }
 
+static int asm_ident_char(unsigned char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+           (c >= '0' && c <= '9') || c == '_';
+}
+
+static int raw_text_has_symbol(const TcAuditObject *object, const char *name) {
+    const TcIR *ir = object->ir;
+    size_t name_length = strlen(name);
+    size_t unit_index;
+    if (!object->has_asm || ir == NULL || name_length < 2u ||
+        strncmp(name, ".L", 2u) != 0) {
+        return 0;
+    }
+    for (unit_index = 0u; unit_index < ir->nunits; unit_index++) {
+        const TcUnit *unit = &ir->units[unit_index];
+        size_t block_index;
+        for (block_index = 0u; block_index < unit->nblocks; block_index++) {
+            const TcBlock *block = &unit->blocks[block_index];
+            size_t instr_index;
+            for (instr_index = 0u; instr_index < block->n; instr_index++) {
+                const TcInstr *instr = &block->instrs[instr_index];
+                const TcInstrAux *aux;
+                const char *text;
+                size_t text_size;
+                size_t i;
+                if (instr->op != TC_ASM || instr->aux == NULL ||
+                    instr->aux->kind != TC_INSTR_AUX_ASM) {
+                    continue;
+                }
+                aux = instr->aux;
+                text = aux->u.asm_body.text;
+                text_size = aux->u.asm_body.text_size;
+                if (text == NULL) {
+                    continue;
+                }
+                for (i = 0u; i < text_size; i++) {
+                    size_t start;
+                    size_t end;
+                    unsigned char previous = i == 0u ? 0u : (unsigned char)text[i - 1u];
+                    if (text[i] != '.' || asm_ident_char(previous) ||
+                        previous == '.' || previous == '$') {
+                        continue;
+                    }
+                    start = i;
+                    end = i + 1u;
+                    while (end < text_size) {
+                        unsigned char c = (unsigned char)text[end];
+                        if (!asm_ident_char(c) && c != '.' && c != '$') {
+                            break;
+                        }
+                        end++;
+                    }
+                    if (end - start == name_length &&
+                        memcmp(text + start, name, name_length) == 0) {
+                        return 1;
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 static int is_mapping_symbol(const TcAuditSymbol *symbol) {
     return symbol->bind == 0u && symbol->type == 0u &&
            symbol->shndx != 0u && symbol->name[0] == '$';
@@ -648,6 +714,11 @@ static TcImplError audit_symbols(TcAuditObject *object, char *error,
         if (symbol_range(object, symbol) == NULL) {
             continue;
         }
+        if (is_assembler_local(symbol->name, symbol->bind) &&
+            raw_text_has_symbol(object, symbol->name)) {
+            return fail(error, error_capacity, TC_IMPL_UNAVAILABLE,
+                        "raw asm defines a non-managed local symbol");
+        }
         if (is_managed_label(symbol->name) || is_assembler_local(symbol->name,
                                                                  symbol->bind) ||
             is_mapping_symbol(symbol) || symbol->type == 3u) {
@@ -694,6 +765,11 @@ static TcImplError audit_relocs(TcAuditObject *object,
             }
             continue;
         }
+        if (is_assembler_local(symbol->name, symbol->bind) &&
+            raw_text_has_symbol(object, symbol->name)) {
+            return fail(error, error_capacity, TC_IMPL_UNAVAILABLE,
+                        "raw asm references a non-managed local symbol");
+        }
         if (is_managed_label(symbol->name) ||
             is_assembler_local(symbol->name, symbol->bind) ||
             is_mapping_symbol(symbol)) {
@@ -719,6 +795,7 @@ TcImplError tc_asm_audit_object_fd(int fd, const TcIR *ir,
         return fail(error, error_capacity, TC_IMPL_INTERNAL,
                     "invalid raw asm audit input");
     }
+    object.ir = ir;
     impl = validate_allowed(allowed_symbols, allowed_count, error,
                             error_capacity);
     if (impl != TC_IMPL_OK) {

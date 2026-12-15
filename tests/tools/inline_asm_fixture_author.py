@@ -177,6 +177,7 @@ def subcase(case_id: str, index: int, source: str, content: str, *,
             profiles: tuple[str, ...] = ("aarch64-linux-user",),
             selector: str | None = "aarch64", mismatch: bool = False,
             diagnostic: str | None = None, exit_code: int = 0,
+            trap: str | None = None,
             external: list[str] | None = None, assertions: list[str] | None = None,
             checked: bool = False, debug: bool = False,
             stdin: str = "", stdout: str | None = None,
@@ -202,7 +203,7 @@ def subcase(case_id: str, index: int, source: str, content: str, *,
         "stdin": stdin,
         "stdout": stdout,
         "exit_code": exit_code,
-        "trap": None,
+        "trap": trap,
         "diagnostic": diagnostic,
         "assertions": assertions or [],
         "expectation_source": f"TC开发计划-0.0.50.md 附录 A {case_id}；TC语言及编译器标准-0.0.50.md",
@@ -246,9 +247,14 @@ def intrinsic_sub(case_id: str, index: int, source: str, intrinsic_id: str,
         },
         "expected": expected or {},
     }, ensure_ascii=False, indent=2) + "\n"
+    trap = (expected or {}).get("trap")
+    if trap is not None:
+        exit_code = 1
+    elif "exit_code" in (expected or {}):
+        exit_code = expected["exit_code"]
     return subcase(case_id, index, source, content, fixture_kind="intrinsic-ir",
                    execution_mode=execution_mode, profiles=profiles, selector=None,
-                   exit_code=exit_code)
+                   exit_code=exit_code, trap=trap)
 
 
 def asm_ir_payload(case_id: str, selector: str) -> dict:
@@ -473,6 +479,14 @@ def case_specs() -> dict[str, list[dict]]:
                 diagnostic="TC_CE_SYNTAX", exit_code=1),
         subcase("TC-ASM-0033", 8, "non_ascii.tc", program_asm("aarch64", "nop\né"),
                 diagnostic="TC_CE_SYNTAX", exit_code=1),
+        subcase("TC-ASM-0033", 9, "dot_float_prefix.tc", program_asm("aarch64", ".5"),
+                diagnostic="TC_CE_SYNTAX", exit_code=1),
+        subcase("TC-ASM-0033", 10, "isolated_dot_prefix.tc", program_asm("aarch64", "."),
+                diagnostic="TC_CE_SYNTAX", exit_code=1),
+        subcase("TC-ASM-0033", 11, "after_managed_dot_float.tc", program_asm("aarch64", "@@L: .5"),
+                diagnostic="TC_CE_SYNTAX", exit_code=1),
+        subcase("TC-ASM-0033", 12, "after_numeric_dot_float.tc", program_asm("aarch64", "1: .5"),
+                diagnostic="TC_CE_SYNTAX", exit_code=1),
     ]
     cases["TC-ASM-0034"] = [descriptor_sub("TC-ASM-0034", 1, "main.json", {
         "schema": 1, "fixture_kind": "asm-ir", "selector": "aarch64",
@@ -496,6 +510,15 @@ def case_specs() -> dict[str, list[dict]]:
                 diagnostic="TC_CE_MISSING_END", exit_code=1),
         subcase("TC-ASM-0037", 4, "end_whitespace.tc",
                 program_asm("aarch64", "nop"), stdout="0\n"),
+        subcase("TC-ASM-0037", 5, "end_semicolon.tc",
+                program_asm("aarch64", "nop").replace("    end\n", "    end;\n"),
+                diagnostic="TC_CE_SYNTAX", exit_code=1),
+        subcase("TC-ASM-0037", 6, "end_nul.tc",
+                program_asm("aarch64", "nop").replace("    end\n", "    end\x00\n"),
+                diagnostic="TC_CE_SYNTAX", exit_code=1),
+        subcase("TC-ASM-0037", 7, "end_block_comment.tc",
+                program_asm("aarch64", "nop").replace("    end\n", "    end/*x*/\n"),
+                diagnostic="TC_CE_SYNTAX", exit_code=1),
     ]
     cases["TC-ASM-0038"] = [
         subcase("TC-ASM-0038", 1, "dot_ref.tc", program_asm("aarch64", "nop\n.Lfoo"),

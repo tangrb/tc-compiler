@@ -173,7 +173,7 @@ src/
   base/         assert version, canonical/display path context (shared foundations,
                 no language semantics)
   contract/     frozen-contract check + zero-pass optimization policy
-  diagnostic/   closed 80-code set, generated table, first-diagnostic selection
+  diagnostic/   closed 87-code set, generated table, first-diagnostic selection
   frontend/     input arena num lex parse; module (discovery/IMPORT); sem (names/
                 types/conversions/layout/instruction shape/const_expr form/CFG/DI/
                 calls/safety/annotations); ct (compile-time values/cache/images);

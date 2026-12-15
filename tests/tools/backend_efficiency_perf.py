@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
 import json
@@ -514,6 +515,43 @@ def check_calibration(path: Path, args: argparse.Namespace, *,
                     f"manifest iteration mismatch for {profile}/{name}")
 
 
+def run_ordered(items, worker, jobs: int):
+    if jobs < 1:
+        raise ValueError("jobs must be positive")
+    if jobs == 1 or len(items) < 2:
+        return [worker(item) for item in items]
+    with ThreadPoolExecutor(max_workers=min(jobs, len(items))) as pool:
+        return list(pool.map(worker, items))
+
+
+def check_profile(args: argparse.Namespace, profile: str, calibration: dict,
+                  qemu_for: dict[str, str], work_root: Path) -> tuple[str, dict]:
+    print(f"check {profile}", file=sys.stderr)
+    entry = calibration["profiles"][profile]
+    results = {}
+    for name in ("empty.tc", "struct_field.tc"):
+        iterations = entry["workloads"][name]["iterations"]
+        repeats = [measure_once(args.tc_aot, qemu_for[profile], profile, name, iterations,
+                                work_root / profile / f"{name}-{index}", args.timeout)
+                   for index in range(3)]
+        counts = {item["dynamic_insns"] for item in repeats}
+        require(len(counts) == 1, f"{profile}/{name} repeated counts differ: {counts}")
+        cross = measure_once(args.tc_aot, qemu_for[profile], profile, name, iterations,
+                             work_root / "cross-root" / profile / name, args.timeout)
+        require(cross["dynamic_insns"] == repeats[0]["dynamic_insns"] and
+                cross["elf_sha256"] == repeats[0]["elf_sha256"],
+                f"{profile}/{name} cross-root result differs")
+        results[name] = {"repeats": repeats, "cross_root": cross}
+    startup = results["empty.tc"]["repeats"][0]["dynamic_insns"]
+    workload = results["struct_field.tc"]["repeats"][0]["dynamic_insns"]
+    baseline_workload = entry["workloads"]["struct_field.tc"]["dynamic_insns"]
+    require(100 * startup <= baseline_workload,
+            f"{profile} startup ratio exceeds 1% of the frozen baseline workload")
+    return profile, {"startup_ratio": startup / workload,
+                     "baseline_startup_ratio": startup / baseline_workload,
+                     "results": results}
+
+
 def check(args: argparse.Namespace) -> dict:
     check_calibration(args.calibration, args, require_toolchain=False)
     calibration = json.loads(args.calibration.read_text(encoding="utf-8"))
@@ -530,31 +568,12 @@ def check(args: argparse.Namespace) -> dict:
               },
               "profiles": {}}
     work_root = args.work_dir / "protocol-check"
-    for profile in PROFILES:
-        print(f"check {profile}", file=sys.stderr)
-        entry = calibration["profiles"][profile]
-        results = {}
-        for name in ("empty.tc", "struct_field.tc"):
-            iterations = entry["workloads"][name]["iterations"]
-            repeats = [measure_once(args.tc_aot, qemu_for[profile], profile, name, iterations,
-                                    work_root / profile / f"{name}-{index}", args.timeout)
-                       for index in range(3)]
-            counts = {item["dynamic_insns"] for item in repeats}
-            require(len(counts) == 1, f"{profile}/{name} repeated counts differ: {counts}")
-            cross = measure_once(args.tc_aot, qemu_for[profile], profile, name, iterations,
-                                 work_root / "cross-root" / profile / name, args.timeout)
-            require(cross["dynamic_insns"] == repeats[0]["dynamic_insns"] and
-                    cross["elf_sha256"] == repeats[0]["elf_sha256"],
-                    f"{profile}/{name} cross-root result differs")
-            results[name] = {"repeats": repeats, "cross_root": cross}
-        startup = results["empty.tc"]["repeats"][0]["dynamic_insns"]
-        workload = results["struct_field.tc"]["repeats"][0]["dynamic_insns"]
-        baseline_workload = entry["workloads"]["struct_field.tc"]["dynamic_insns"]
-        require(100 * startup <= baseline_workload,
-                f"{profile} startup ratio exceeds 1% of the frozen baseline workload")
-        report["profiles"][profile] = {"startup_ratio": startup / workload,
-                                       "baseline_startup_ratio": startup / baseline_workload,
-                                       "results": results}
+    results = run_ordered(
+        PROFILES,
+        lambda profile: check_profile(args, profile, calibration, qemu_for, work_root),
+        args.jobs)
+    for profile, value in results:
+        report["profiles"][profile] = value
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report
@@ -634,6 +653,7 @@ def add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument("--jobs", type=int, default=1)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -645,6 +665,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--calibration", type=Path)
     add_common(parser)
     args = parser.parse_args(argv)
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     if not args.selftest:
         for name in ("tc_aot", "clang", "llvm_ar", "lld", "gdb", "qemu_aarch64",
                      "qemu_arm", "qemu_riscv", "work_dir", "output"):
