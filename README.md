@@ -46,11 +46,13 @@ ctest --test-dir .tmp/build --output-on-failure
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
 
-# 完整收尾门禁（验证/复用 acceptance gates 证据 + 51 项静态检查）
+# PR 影响分析（共享契约、CMake、测试基建或工作流变更自动回退全量）
+python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
+# 完整收尾门禁（2 项自动门禁 + 51 项收尾检查；48 项复用 CTest 证据）
 python3 tests/closeout.py --build-dir .tmp/build
-# 仅运行 51 项静态检查（已完成 gates 时使用）
+# 仅运行 51 项收尾检查（已完成 gates 时使用）
 python3 tests/closeout.py --build-dir .tmp/build --phase static
-# 中断后使用同一命令续跑；--no-resume-static 可强制重跑静态检查
+# 中断后使用同一命令续跑；--no-resume-static 可强制重跑收尾检查
 python3 tests/closeout.py --build-dir .tmp/build --phase static --no-resume-static
 # 仅运行自动对抗/差异门禁；--no-reuse-gates 强制重新执行原始 gates
 python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
@@ -208,9 +210,10 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - VM GDBstub：断点、单步、继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin。
 - `tc.project` v1、canonical 根、有序 include 根、工程根相对显示路径与 fd 锚定模块身份。
 - `tc --init-project` 与 `tc --test` 的原子写入、回滚、私有快照、超时与有界流捕获。
-- CMake presets、统一 `tests/run.py`（含 `--exec`）、`tests/acceptance.py` 分阶段分片/续跑、
-  `tests/closeout.py` gates 证据复用、`tests/tools/acceptance_report.py` 遥测、构建树工具链清单、
-  `tc-reduce`、确定性分片与性能/规模基线。
+- CMake presets、统一 `tests/run.py`（含 `--exec`）、`tests/acceptance.py` 单进程/分片调度与历史耗时加权、
+  `tests/closeout.py` 51 项收尾义务复用、`tests/tools/acceptance_bundle.py` 候选证据打包/验证、
+  `tests/tools/test_impact.py` PR 影响分析、`tests/tools/acceptance_report.py` 遥测、构建树工具链清单、
+  `tc-reduce`、确定性分片与性能/规模基线；CI/ASan/Release 共享候选证据，nightly 独立运行性能与长规模套件。
 - 测试基建支持有界 `--jobs` 并行、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
@@ -231,16 +234,15 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- CTest 注册总数 157，其中 fast 77；收尾包含 2 项自动门禁与 51 项静态检查。
-- CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 156 项。
+- CTest 注册总数 157，其中 fast 77；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- PR 运行 fast 与受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
-- 固定 Linux CI 四种 profile 的真实 gdb 签名证据已通过发布审计。
+- 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
 - **G14 PASS**；0.0.50 M4 已交付 raw asm 与私有 intrinsics，完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 8/8 与 closeout 51/51 通过；正式发布流程尚未执行。
-- 默认开发流程自动评估并补齐对抗覆盖、运行全套对抗测试、执行 `review-tc-code` 自审；
-  审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
-  `tests/closeout.py`、CI/ASan/Release 与 PR 模板共享同一门禁。
+- 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
+- CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
   [M0 记录](docs/gates/TC-M0基线记录-0.0.48.md)、
   [M1 记录](docs/gates/TC-M1链接布局记录-0.0.48.md)、[M2 记录](docs/gates/TC-M2运行时模块记录-0.0.48.md)、

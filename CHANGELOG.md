@@ -9,10 +9,10 @@
 - 收敛 intrinsics registry 为 TC 核心类型（`ptr<uint8>`/`usize`/`void`），helper 调用方式仅作实现细节；新增 `TC_CE_ASM_SYMBOL`，加固标签、语句分隔符和块注释后的 directive 边界，并将对象符号审计改为按 raw asm/编译器来源区分。
 - 标准内部完成去重与着重标记清理，明确标准相对设计、实现约定和测试计划的唯一规范效力。
 - 明确 raw asm 浮点字面量必须使用 `0.5` 形式，孤立 `.` 与 `.5` 均按点号符号候选拒绝；外部符号 descriptor 名称不得重复。
-- FD 可执行门禁与 M0a 工具链检查通过：schema 2 manifest 从 50 个 case、128 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；fixture loader 校验语义期望、诊断位置、导入闭包与外部符号 stub，M0a probe 消费 8 个 toolchain descriptor，修复 `$d` GLOBAL UND 分类并独立观察 RISC-V PASS/FAIL。M0a 报告固化 commit、工具版本与产物摘要并由 CI 上传。
+- FD 可执行门禁与 M0a 工具链检查通过：schema 2 manifest 从 50 个 case、135 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；fixture loader 校验语义期望、诊断位置、导入闭包与外部符号 stub，M0a probe 消费 8 个 toolchain descriptor，修复 `$d` GLOBAL UND 分类并独立观察 RISC-V PASS/FAIL。M0a 报告固化 commit、工具版本与产物摘要并由 CI 上传。
 - M0b 完成：落地 `TcParseAsm`、`TcInstrAux`、`TcAsmOperand`、`TcIntrinsicId`、linemap raw-line 接口、53 opcode/87 诊断/10 项 registry 表与四 profile 可复现 B0；8 个产品套件以 WILL_FAIL 骨架注册，旧实现按预期失败且不改变既有接受集或 lowering。
 - 扩大 M0b 对抗审查：新增 `adversarial.inline_asm_m0b`，覆盖 B0 身份/报告/基线/M0a 漂移、WILL_FAIL 唯一注册、sidecar 身份与旧实现预期失败原因；完整 CTest 155/155、对抗 18/18、closeout 51/51 通过。
-- M1 前端完成：实现 raw asm 扫描、上下文关键字、目标/VM/安全/CT 检查、operand/clobber/label/symbol/effect SEM、7 个 asm 诊断、raw-line span 与 DI 检查；`frontend.inline_asm` 覆盖 106 个冻结子用例及 20 个扩展对抗样本，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 5/5 通过。
+- M1 前端完成：实现 raw asm 扫描、上下文关键字、目标/VM/安全/CT 检查、operand/clobber/label/symbol/effect SEM、7 个 asm 诊断、raw-line span 与 DI 检查；`frontend.inline_asm` 覆盖 113 个冻结子用例及 29 个扩展对抗样本，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 5/5 通过。
 - M2 IR/行表完成：实现 `TC_ASM` lowering、aux/operand/object ID、字段子对象、托管标签、`imm` 64 位规范化、IR 冻结/校验、确定性打印与多 raw-line linemap；`ir.asm_intrinsics` 覆盖 51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 4/4 通过。
 - M3 后端完成：三后端实现 operand 分配、clobber 保存/恢复、基址恢复、raw-line 调试、来源映射对象审计、外部符号私有测试注入与失败关闭；`backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 成为真实套件，完整 CTest 155/155、对抗 18/18、ASan/UBSan 聚焦 11/11 通过。
 
@@ -22,10 +22,13 @@
 ### 测试基础设施
 
 - CTest 生成默认资源规格并通过 `TC_TEST_JOBS` 限制嵌套并发；内部并行测试按实际槽位运行。
-- 新增统一验收 runner，支持确定性加权分片、身份绑定续跑、JUnit/JSON 证据、超时分类与失败关闭聚合。
-- CI/ASan/Release 改为核心 CTest 与 adversarial gates 分阶段执行，消除重复运行并增加显式超时与报告上传。
+- 统一验收 runner 支持单进程 CTest 调度、显式分片、历史耗时加权、身份绑定续跑、JUnit/JSON 证据、超时分类与失败关闭聚合。
+- `tests/closeout.py` 保留 51 项收尾义务，其中 48 项复用身份匹配的 CTest 证据，3 项独立审计有界并行；支持 `--phase all|gates|static` 与中断续跑。
+- CI 改为 PR 影响分析、Linux 完整候选矩阵与 macOS 宿主冒烟；新增独立 `GDB Evidence` 签名工作流，不再为签名重跑完整 CI。
+- CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。
+- 新增 PR 影响分析器与 nightly 工作流；共享契约、CMake、测试基建和工作流变更自动回退全量，性能、longterm、长跳转与扩展 fuzz 不进入 PR/Release 关键路径。
+- `toolchain.backend_efficiency_perf` 与 `runtime.intrinsics` 改为有界并行；`backend.perf` 的 profile 并行因无收益回退。
 - 新增验收遥测报告，输出耗时分位数和基础设施超时校准建议；语义 deadline 与性能阈值保持不变。
-- `tests/closeout.py` 支持 `--phase all|gates|static`，gates 与静态检查均写入身份绑定的逐项证据并在中断后续跑；`--no-reuse-gates` 与 `--no-resume-static` 可强制重跑对应门禁。
 - 差分执行器在 QEMU 超时时终止整个进程组并回收继承管道，避免变异测试完成工作后仍卡在退出阶段。
 
 ## [0.0.49]

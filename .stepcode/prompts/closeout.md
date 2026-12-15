@@ -17,10 +17,10 @@ argument-hint: "[scope or constraints]"
 6. 按 `/skill:review-tc-code` 审查本次 diff，并执行
    [实现证据优先约束](../constraints/implementation-evidence.md)：不得把文档、manifest、生成器或计数检查
    当作实现证据；逐项确认真实产物、可执行消费者、负向变异与独立观察。先评估并补齐
-   `tests/adversarial/` 覆盖，再运行全套
+   `tests/adversarial/` 覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套
    `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`。发现问题后修复并重跑。
 7. 按 `AGENTS.md` 执行完整验证；`python3 tests/closeout.py --build-dir .tmp/build` 默认自动执行
-   `git diff --check HEAD`、全套对抗测试与 51 项静态检查。若用户明确限制验证范围，准确记录未运行项，
+   `git diff --check HEAD`、全套对抗测试与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。若用户明确限制验证范围，准确记录未运行项，
    不得声称全量通过。
 8. 不提交构建产物、覆盖率数据或临时文件。不要自动提交、推送或改写 Git 历史，除非用户明确要求。
 

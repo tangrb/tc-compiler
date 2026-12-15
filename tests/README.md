@@ -100,10 +100,11 @@ QEMU 子进程超时；超时清理终止整个进程组并回收继承管道，
 对抗套件共 19 个 CTest：14 个 fast，`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm` 与
 `adversarial.runtime_layout` 为 slow；当前必须杀死 27 个关键
-源码/证据变异和 44 个 M1–M4 链接布局变异。每次实现默认评估并
-补齐对抗覆盖、运行全套对抗测试并完成 `review-tc-code` 自审；审查以 `src/**/*.c` 与
-`src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。CI/ASan/Release 与 PR 模板
-共享同一门禁。`UBScan` 不是当前仓库配置的工作流；UBSan 已包含在 `ASan` 工作流中。
+源码/证据变异和 44 个 M1–M4 链接布局变异。每次实现默认评估并补齐对抗覆盖：PR 运行
+fast/受影响对抗，候选与分支收尾运行全套对抗测试并完成 `review-tc-code` 自审；审查以
+`src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
+CI/ASan/Release 与 PR 模板按 PR、候选、发布层级共享同一门禁。`UBScan` 不是当前仓库配置的工作流；
+UBSan 已包含在 `ASan` 工作流中。
 
 运行：
 
@@ -139,7 +140,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 python3 tests/closeout.py --build-dir .tmp/build --base "$TC_RELEASE_BASE_REF"
 # 仅运行自动化对抗/差异门禁
 python3 tests/closeout.py --build-dir .tmp/build --gates-only
-# 中断后续跑；--no-resume-static 可强制重跑全部静态检查
+# 中断后续跑；--no-resume-static 可强制重跑全部收尾检查
 python3 tests/closeout.py --build-dir .tmp/build --phase static
 python3 tests/closeout.py --build-dir .tmp/build --phase static --no-resume-static
 ```
@@ -353,8 +354,7 @@ PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享�
 代表性 AOT 冒烟。性能、longterm、长跳转和扩展 fuzz 由 `.github/workflows/nightly.yml` 运行，
 不进入 PR 或 Release 关键路径。
 
-CTest 注册总数 157（fast 77），CI 预设排除资源密集的
-`conformance.s10_long_branch` 后执行 156 项；收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过。
+CTest 注册总数 157（fast 77），完整本地验证运行全部 157 项。PR 运行 fast 与受影响测试；push/tag 的 Linux 候选作业运行 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
 27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M4 完整 CTest 157/157、
 对抗 19/19、ASan/UBSan 聚焦 8/8 与 closeout 51/51 通过。

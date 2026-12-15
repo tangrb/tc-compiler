@@ -36,6 +36,7 @@ configuration, not a full gate run.
 | Goal | Command |
 | --- | --- |
 | Fast regression | `ctest --test-dir .tmp/build -L '^fast$' --output-on-failure` |
+| PR impact selection | `python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build` |
 | One entry by name | `ctest --test-dir .tmp/build -R '^frontend\.unit$' --output-on-failure` |
 | Related entries | `ctest --test-dir .tmp/build -R '^(frontend|sem|ct|ir)\.unit$' --output-on-failure` |
 | Project and path behavior | `ctest --test-dir .tmp/build -R '^project\.' --output-on-failure` |
@@ -106,7 +107,8 @@ undocumented pass/fail threshold.
 ## Closeout
 
 For phase or branch closeout, follow the fixed checklist in
-[AGENTS.md](../../../AGENTS.md) or invoke `/closeout`. The complete unsharded
-suite, the full adversarial suite and all listed closing checks are required
-before claiming closeout. `tests/closeout.py` runs the adversarial and diff gates
-automatically; use `--gates-only` when only those automation gates are needed.
+[AGENTS.md](../../../AGENTS.md) or invoke `/closeout`. PRs may use
+`tests/tools/test_impact.py` for fast/impacted feedback; candidates and closeout
+require the complete suite, full adversarial suite and all 51 closing checks.
+`tests/closeout.py` reuses 48 identity-matching CTest records and runs three
+independent audits in parallel; use `--gates-only` for only the automation gates.

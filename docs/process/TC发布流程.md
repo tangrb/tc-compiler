@@ -42,13 +42,17 @@ CANDIDATE="$(git rev-parse HEAD)"
 ```sh
 cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
-ctest --test-dir .tmp/build --output-on-failure
-ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --shard-count 4 --all-shards --report-dir .tmp/acceptance/release-local
+python3 tests/closeout.py --build-dir .tmp/build --base "$BASE_TAG" \
+  --acceptance-report-dir .tmp/acceptance/release-local
 python3 tests/tools/s10_release_audit.py --check
 python3 tests/adversarial/release_workflow_adversary.py
-python3 tests/closeout.py --build-dir .tmp/build --base "$BASE_TAG"
 git diff --check "$BASE_TAG..HEAD"
 ```
+
+`acceptance.py` 一次调用 CTest 并生成虚拟分片；`closeout.py` 复用 48 项 CTest 证据，只补跑
+3 项独立审计，避免完整 CTest 后再次运行全套 adversarial。
 
 ## 3. 推送候选分支并等待 CI
 

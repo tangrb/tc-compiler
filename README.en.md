@@ -50,9 +50,11 @@ ctest --test-dir .tmp/build --output-on-failure
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
 
-# Complete closeout gates (verify/reuse acceptance gates evidence + 51 static checks)
+# PR impact analysis (shared contracts, CMake, test infrastructure or workflows select the full suite)
+python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
+# Complete closeout gates (2 automation gates + 51 closing checks; 48 reuse CTest evidence)
 python3 tests/closeout.py --build-dir .tmp/build
-# Run only the 51 static checks after gates have completed
+# Run only the 51 closing checks after gates have completed
 python3 tests/closeout.py --build-dir .tmp/build --phase static
 # Run only the automation gates; --no-reuse-gates forces the raw gates
 python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
@@ -225,9 +227,12 @@ publication.
   fd-anchored module identity.
 - Atomic initialization, rollback, private snapshots, timeouts and bounded stream capture for
   `tc --init-project` and `tc --test`.
-- CMake presets, unified `tests/run.py` (including `--exec`), `tests/acceptance.py` phased
-  sharding/resume, `tests/closeout.py` gate-evidence reuse, `tests/tools/acceptance_report.py`
-  telemetry, build-tree toolchain manifests, `tc-reduce`, deterministic shards and performance/scale baselines.
+- CMake presets, unified `tests/run.py` (including `--exec`), `tests/acceptance.py` single-process/
+  sharded scheduling with historical timing weights, `tests/closeout.py` 51-obligation reuse,
+  `tests/tools/acceptance_bundle.py` candidate evidence packaging/verification,
+  `tests/tools/test_impact.py` PR impact analysis, `tests/tools/acceptance_report.py` telemetry,
+  build-tree toolchain manifests, `tc-reduce`, deterministic shards and performance/scale baselines.
+  CI/ASan/Release share candidate evidence, while nightly runs performance and long-scale suites independently.
 - Test infrastructure supports bounded `--jobs` parallelism, Linux procfs/cached macOS libproc
   process snapshots, targeted incremental mutation builds, and observational `TC_TEST_METRICS=1`
   timing/subprocess counters. Harness case/cleanup deadlines are independent, process/watcher
@@ -252,19 +257,22 @@ publication.
 
 ### Verification status
 
-- 157 registered CTests, including 77 fast tests; closeout runs 2 automation gates and 51 static checks.
-- The CI preset runs 156 tests after excluding the resource-heavy `conformance.s10_long_branch`.
+- 157 registered CTests, including 77 fast tests; closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- PRs run fast and impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
-- Fixed Linux CI real-gdb signed evidence across all four profiles passed the release audit.
+- The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
 - **G14 PASS:** 0.0.50 M4 delivers raw asm and private intrinsics; full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass. The formal release workflow has not yet been executed.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
-- The default development flow assesses adversarial coverage, runs the full adversarial suite and
-  completes a `review-tc-code` self-review with `src/**/*.c` and `src/**/*.h` implementation code
-  as the primary target; Python files are supporting test, evidence and toolchain code.
-  `tests/closeout.py`, CI/ASan/Release and the PR template share the same gates.
+- The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial
+  tests, while candidates and branch closeout run the full adversarial suite and a
+  `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python
+  files are supporting test, evidence and toolchain code.
+- CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. Release verifies the
+  same-commit bundles and runs only release-only long-branch, branch-diff and release-audit checks.
+  The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
   the [M0 record](docs/gates/TC-M0基线记录-0.0.48.md), the
   [M1 record](docs/gates/TC-M1链接布局记录-0.0.48.md), the

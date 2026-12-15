@@ -29,17 +29,16 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - 0.0.50 registry 只使用 TC 核心类型，helper 调用方式非 ABI；directive 边界覆盖标签、语句
   分隔符和块注释，全部点号符号候选（包括 section symbol）被拒绝，对象符号审计覆盖
   `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND 分类。
-- 当前注册 157 项 CTest（fast 77）；收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 156 项；`vm.gdb.protocol` 为 451 checks。0.0.50 M4 完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 8/8、closeout 51/51 通过。
+- 当前注册 157 项 CTest（fast 77）；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。`vm.gdb.protocol` 为 451 checks。0.0.50 M4 完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 8/8、closeout 51/51 通过。
 - 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键
   源码/证据变异与 44 个布局变异全部杀死。
-- 测试基建支持 `TC_TEST_JOBS`/CTest 资源分组、`tests/acceptance.py` 确定性分片/身份绑定续跑、
-  closeout gates 证据复用、`tests/tools/acceptance_report.py` 遥测、Linux procfs/缓存 macOS libproc
+- 测试基建支持 `TC_TEST_JOBS`/CTest 资源分组、`tests/acceptance.py` 单进程/分片调度与历史耗时加权、
+  身份绑定续跑、closeout 48/51 证据复用、`tests/tools/acceptance_bundle.py` 候选证据打包/验证、
+  `tests/tools/test_impact.py` PR 影响分析、`tests/tools/acceptance_report.py` 遥测、Linux procfs/缓存 macOS libproc
   进程快照、mutation 定向增量构建与 `TC_TEST_METRICS=1` 观测性耗时/子进程计数；harness case/清理 deadline 分离。
 - 性能报告校验冻结 calibration、当前工具链与基线绑定；审查证据按统一 schema 校验 JSON/JUnit/
   worktree/输出身份完整性；产品工具从 `TC_BUILD_DIR` 发现；root 权限负向测试切换到 `nobody`。
-- 发布门禁校验自动/手动 tag 的 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、
-  禁止 `pull_request_target` 与失败开放步骤、证据查询绑定 commit 与候选目录限定清理。
+- 发布门禁校验自动/手动 tag 的 commit/tag、candidate/ASan acceptance bundle 与独立 `GDB Evidence` 签名证据，并强制 action SHA 固定、默认只读权限、禁止 `pull_request_target` 与失败开放步骤、证据查询绑定 commit 与候选目录限定清理。Release 只补跑 release-only 长跳转、分支 diff 与发布审计；nightly 独立运行性能、longterm 与扩展 fuzz。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与
   [tests/README](../../tests/README.md)。
 
@@ -55,6 +54,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | 0.0.50 M2 | `ir.asm_intrinsics` |
 | 0.0.50 M3 | `backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12`、`adversarial.inline_asm` |
 | 0.0.50 M4 | `runtime.intrinsics`、VM/AOT intrinsic-IR 差分、符号/依赖审计 |
+| 0.0.50 验收基建 | `tests/acceptance.py`、`tests/closeout.py`、`tests/tools/acceptance_bundle.py`、`tests/tools/test_impact.py`、CI/ASan/GDB Evidence/nightly 工作流 |
 
 0.0.50 产品入口均已实现为真实套件，G14 PASS。各阶段结论、复现命令与当前限制见
 [0.0.48 记录](TC-G12门禁报告-0.0.48.md)、[0.0.49 记录](TC-G13门禁报告-0.0.49.md)与

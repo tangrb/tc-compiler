@@ -165,11 +165,15 @@ contract check.
   names never add the current directory to PATH. Invalid explicit overrides and
   missing configured product binaries fail closed instead of falling back to a
   different executable. `tests/run.py --exec` runs arbitrary commands in that
-  environment. `tests/closeout.py` runs `git diff --check HEAD`, the full
-  adversarial CTest selection and the 51 static closing checks through
-  `tests/acceptance.py`, publishing identity-bound per-item evidence so an
-  interrupted invocation can resume without rerunning completed checks.
-  `tc-aot` itself continues to resolve tools from PATH so relocated release
+  environment. `tests/acceptance.py` runs one CTest process with virtual shards by
+  default, or explicit process shards for resume; historical durations affect
+  scheduling only. `tests/closeout.py` keeps 51 closing obligations, reuses 48
+  identity-matching CTest records and runs three independent audits in parallel.
+  Gates and closing checks publish per-item evidence so interrupted invocations
+  resume without rerunning completed work. `tests/tools/test_impact.py` selects
+  conservative PR coverage and fails closed to the full suite for shared
+  contracts, CMake, test infrastructure or workflows. `tc-aot` itself continues
+  to resolve tools from PATH so relocated release
   bundles remain relocatable.
 - Backend-efficiency stage reports validate the frozen calibration and record the
   current toolchain identity before measurement. B0 must be bound to the exact
@@ -376,7 +380,7 @@ contract check.
   per-case assertion counts. Verification rejects SKIP, transcript/result mismatch,
   artifact digest mismatch, and provenance whose source commit differs from the
   evidence. Both `result.json` and `transcript.log` must be attested by the fixed
-  `.github/workflows/ci.yml` signer workflow; ordinary release audits do not require
+  `.github/workflows/gdb-evidence.yml` signer workflow; ordinary release audits do not require
   the artifact unless `--require-g11-evidence` is supplied.
 - The release workflow validates a `v*` tag and its full commit SHA, then exports
   that pair as gate outputs. Build and publish must consume those outputs rather
@@ -391,6 +395,12 @@ contract check.
   Evidence run queries must bind the audited commit, manual-dispatch event and
   successful status. Candidate cleanup is limited to the `mktemp` directory.
   `adversarial.release_workflow` and `release.s10_audit` enforce these controls.
+- CI and ASan push runs produce signed candidate/ASan acceptance bundles. Release
+  verifies the same commit, workflow, event, ref, content identity, evidence hashes
+  and attestations before running only release-only long-branch, branch-diff and
+  release-audit checks. Missing, corrupted or mismatched bundles fail closed.
+  Performance, long-term and extended fuzz suites run in the independent nightly
+  workflow and do not replace release gates.
 - Automatic Release is triggered by `workflow_run` and reads the workflow file
   from the default branch. The final candidate commit and Release workflow must
   therefore be fast-forwarded to `master` before the release tag is pushed.

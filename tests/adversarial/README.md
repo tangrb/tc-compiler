@@ -28,20 +28,21 @@ Every implementation follows this sequence without a separate reminder:
 1. Assess the changed contracts and add or update focused negative cases under
    `tests/adversarial/`; semantic, runtime, backend, toolchain, identity, ABI and
    release-gate changes cannot be marked N/A.
-2. Run the complete adversarial suite:
+2. Run fast/impacted adversarial tests for PRs and the complete adversarial suite
+   for candidates and branch closeout:
    `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`.
 3. Perform the `review-tc-code` diff review with `src/**/*.c` and `src/**/*.h`
    implementation code as the primary target; Python files are supporting test,
    evidence and toolchain code unless explicitly changed. Fix findings and rerun
    affected gates.
-4. Run `python3 tests/closeout.py --build-dir .tmp/build`; it verifies and reuses
-   identity-matching acceptance gates evidence when present, otherwise runs
-   `git diff --check HEAD` and the full adversarial suite, then executes the 51
-   static checks. Use `--phase static` after gates or `--no-reuse-gates` to force
-   the raw gates.
+4. Run `python3 tests/closeout.py --build-dir .tmp/build` for candidates and branch
+   closeout. It verifies and reuses identity-matching acceptance evidence, runs
+   `git diff --check HEAD` and the full adversarial suite when required, and keeps
+   51 closing obligations: 48 reuse CTest evidence and three independent audits run
+   in parallel. Use `--phase static` after gates or `--no-reuse-gates` for raw paths.
 
 CI, ASan, Release and the pull-request template expose the same adversarial and
-review gates.
+review obligations at PR, candidate and release layers.
 
 ## Entry points
 

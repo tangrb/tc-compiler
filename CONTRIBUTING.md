@@ -73,6 +73,8 @@ python3 tests/run.py --build-dir .tmp/build
 ```sh
 # 快速回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+# PR 影响分析（基础设施或共享契约变更自动回退全量）
+python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
 # 对抗测试（14 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # harness 高负载压力回归
@@ -86,23 +88,25 @@ python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
 # 使用 CMake 配置的工具链环境执行手工脚本
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
-# 完整收尾门禁（2 项自动门禁 + 51 项静态检查）
+# 完整收尾门禁（2 项自动门禁 + 51 项收尾检查；48 项复用 CTest 证据）
 python3 tests/closeout.py --build-dir .tmp/build
 ```
 
-每次实现默认评估并补齐 `tests/adversarial/` 覆盖，运行全套对抗测试并完成
-`review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为
-测试、证据与工具链支撑。阶段结束后自动执行 `tests/closeout.py` 的差异/对抗门禁与 51 项
-静态检查；该命令默认复用身份匹配的 acceptance gates 证据，避免重复 adversarial。CI/ASan/Release 与 PR 模板暴露同一门禁。
+每次实现默认评估并补齐 `tests/adversarial/` 覆盖：PR 运行 fast/受影响对抗，候选与分支收尾
+运行全套对抗测试并完成 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，
+Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执行 `tests/closeout.py` 的差异/对抗门禁
+与 51 项收尾检查；该命令默认复用身份匹配的 acceptance gates 证据，48 项重复 CTest 检查不再次执行，
+3 项独立审计有界并行。CI/ASan/Release 与 PR 模板按 PR、候选、发布层级暴露同一套门禁义务。
 
 子目录 README 按“用途与范围 → 快速开始 → 结构与入口 → 契约与规则 → 验证与证据 → 参考”
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 157 项（fast 77），收尾包含 2 项自动门禁与 51 项静态检查，G0–G14 全部通过，0.0.49 已正式发布；
-CI 预设排除资源密集的 `conformance.s10_long_branch` 后运行 156 项。发布工作流变更必须保持自动/手动 tag 的
-commit/tag 与签名证据门禁、action SHA 固定、默认只读权限、禁止 `pull_request_target`
-和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
+当前注册 157 项（fast 77），收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过，0.0.49 已正式发布。
+PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；
+`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。发布工作流变更必须保持自动/手动 tag 的
+commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止
+`pull_request_target` 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要
 `clang`、`llvm-ar`、`llvm-nm`、`ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与
 `qemu-system-riscv32`；P4a 另需 `llvm-dwarfdump`，T2/T3 另需 `gdb`。完整依赖与
@@ -114,7 +118,7 @@ AOT 差分/工具链测试需要
 
 - 分支 CI、ASan、签名 G11 证据、tag 与 Release 绑定同一个最终候选提交；
 - 自动 Release 的 `workflow_run` 使用 `master` 上的工作流，因此必须先将 `master` 快进到最终候选提交；
-- 手动 CI 生成的签名证据必须绑定最终提交和发布分支；
+- 独立 `GDB Evidence` 工作流生成的签名证据必须绑定最终提交和发布分支；
 - tag CI/ASan、Release Gate、双平台构建、布局验证与 Publish 全部成功后才能关闭门禁；
 - 已发布 tag 不得移动；未发布 tag 的移动必须取得明确确认。
 
@@ -133,6 +137,6 @@ AOT 差分/工具链测试需要
 2. 做最小必要改动；避免无关格式化。
 3. 检查文档内部链接与 `§` 引用。
 4. 用户可见变更更新 [CHANGELOG.md](CHANGELOG.md) / [CHANGELOG.en.md](CHANGELOG.en.md)。
-5. 评估并补齐对抗覆盖，运行全套对抗测试，完成 `review-tc-code` 自审。
-6. 阶段/分支收尾按 [AGENTS.md](AGENTS.md) 的“收尾工作”清理文档；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项静态检查。
+5. 评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，完成 `review-tc-code` 自审。
+6. 阶段/分支收尾按 [AGENTS.md](AGENTS.md) 的“收尾工作”清理文档；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项收尾检查。
 7. Agent 协作使用 [StepCode 项目资源](.stepcode/README.md) 中的技能与 `/closeout` 提示词；项目规则仍以 [AGENTS.md](AGENTS.md) 为准。

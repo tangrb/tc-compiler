@@ -1154,7 +1154,7 @@ RSP 的 `g`/`p` 寄存器编号由 `target.xml` 定义；`regnum` 只是 RSP 编
   字段缺失、SKIP、超时或失败均不构成 PASS。
 - G11 审计运行
   `tests/tools/s10_release_audit.py --check --require-g11-evidence=<artifact-dir>`，并用
-  `gh attestation verify <artifact>` 校验签名、仓库与 `.github/workflows/ci.yml` 固定作业身份；
+  `gh attestation verify <artifact>` 校验签名、仓库与 `.github/workflows/gdb-evidence.yml` 固定作业身份；
   subject digest 必须匹配 artifact 字节，自报字段与 provenance 不一致也失败。普通本地
   `--check` 不要求该 artifact。
 - 发布工作流对自动与手动 tag 发布使用同一门禁：校验 `v*` tag、完整 commit SHA 和
@@ -1194,8 +1194,8 @@ PASS 证据。
 | S1 确定性阶段/分片反馈与性能观测（不改变语言契约） | `determinism.s1_runner`、`toolchain.performance_baseline` |
 | 独立 Oracle、文件身份、运行时模块、harness 与发布门禁对抗验证 | `adversarial.semantics_oracle`、`adversarial.diagnostics`、`adversarial.pointer_state`、`adversarial.filesystem`、`adversarial.release_workflow`、`adversarial.runtime_size`、`adversarial.runtime_layout`、`adversarial.harness_timeout`、`adversarial.mutation` |
 
-当前注册 119 项 CTest（fast 58）；CI 预设排除资源密集的
-`conformance.s10_long_branch` 后运行 118 项。S8 生成式套件每个 family 运行 64 seeds，
+0.0.47 阶段注册 119 项 CTest（fast 58），当时 CI 预设排除资源密集的
+`conformance.s10_long_branch` 后运行 118 项；当前规模见[门禁状态](../gates/README.md)。S8 生成式套件每个 family 运行 64 seeds，
 S10 ABI fuzz 运行 32 seeds。`UBScan` 不是仓库工作流；UBSan 已包含在 `ASan` 工作流中。
 标签集合固定为 `unit`、`conformance`、`determinism`、`toolchain`、`aot`、`slow`、`fast`；每个测试至少一个
 标签，`fast` 与 `slow` 互斥。`fast` 不依赖 gdb/qemu/clang/lld，且不含 scale/longterm/slow
@@ -1204,12 +1204,12 @@ S10 ABI fuzz 运行 32 seeds。`UBScan` 不是仓库工作流；UBSan 已包含�
 ### 7.2 0.0.47 退出标准
 
 - T0–T6 与工程模型 P0–P5 全部完成，G11 PASS，`docs/gates/README.md` 更新。P4b 必须
-  有 §6.10 固定 Linux CI 作业产生的真实 gdb PASS artifact；本地跳过不计为完成。
+  有 §6.10 固定 Linux 签名作业产生的真实 gdb PASS artifact；本地跳过不计为完成。
 - G11 证据按 §6.10 验收；证据缺失、SKIP、字段不完整、签名或来源校验失败均不构成 PASS。
 - 新增测试全部进入 `ctest`，`fast` 子集在 CI 上通过；既有 `ctest`、golden、确定性、
   `docs.cleanup` 与发布审计零回归。语言差分仍只比较 stdout、首个 trap 与退出状态。
-- 当前注册 119 项 CTest（fast 58）；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 118 项。S8 fuzz 每个 family 64 seeds，
+- 0.0.47 退出时注册 119 项 CTest（fast 58），当时 CI 预设排除资源密集的
+  `conformance.s10_long_branch` 后运行 118 项；当前规模见[门禁状态](../gates/README.md)。S8 fuzz 每个 family 64 seeds，
   S10 ABI fuzz 32 seeds；`adversarial.mutation` 的 9 个关键变异与
   `adversarial.runtime_layout` 的 39 个 M1–M3 变异与
   `adversarial.harness_timeout` 的 deadline/清理/进程身份检查必须全部通过；`harness.selftest_stress` 必须通过。

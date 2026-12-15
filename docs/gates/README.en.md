@@ -33,21 +33,22 @@ semantic authorities.
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
   symbols and raw same-name GLOBAL UND entities.
-- The current suite registers 157 CTests (77 fast); closeout runs 2 automation gates and 51 static checks.
-  The CI preset runs 156 tests after excluding the resource-heavy `conformance.s10_long_branch`;
-  `vm.gdb.protocol` has 451 checks. The 0.0.50 M4 full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass.
+- The current suite registers 157 CTests (77 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 451 checks. The 0.0.50 M4 full CTest 157/157, adversarial 19/19, focused ASan/UBSan 8/8 and closeout 51/51 pass.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.
-- Test infrastructure supports `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding
-  and identity-bound resume, closeout gate-evidence reuse, acceptance timing reports, Linux procfs/cached
-  macOS libproc process snapshots, targeted incremental mutation builds and observational
-  `TC_TEST_METRICS=1` counters. Harness case and cleanup deadlines are independent.
+- Test infrastructure supports `TC_TEST_JOBS`/CTest resource groups, single-process or sharded acceptance
+  scheduling with historical timing weights, identity-bound resume, 48-of-51 closeout evidence reuse,
+  candidate evidence bundles, PR impact analysis, acceptance timing reports, Linux procfs/cached macOS
+  libproc process snapshots, targeted incremental mutation builds and observational `TC_TEST_METRICS=1`
+  counters. Harness case and cleanup deadlines are independent.
 - Performance reports validate frozen calibration, current toolchain and baseline binding. Review evidence
   uses the shared schema with JSON/JUnit/worktree/output-identity integrity checks. Product tools resolve
   from `TC_BUILD_DIR`; permission-negative tests drop root privileges to `nobody`.
-- Release gates validate automatic/manual tag commit/tag binding and signed evidence, and require
-  SHA-pinned actions, read-only default permissions, no `pull_request_target` or fail-open steps,
-  commit-bound evidence queries and identity-scoped candidate cleanup.
+- Release gates validate automatic/manual tag commit/tag binding, candidate/ASan acceptance bundles and
+  signed evidence from the independent `GDB Evidence` workflow. They require SHA-pinned actions,
+  read-only default permissions, no `pull_request_target` or fail-open steps, commit-bound evidence
+  queries and identity-scoped candidate cleanup. Release runs only release-only long-branch,
+  branch-diff and release-audit checks; nightly independently runs performance, long-term and extended fuzz.
 - Current capabilities, implementation boundaries and reproduction commands are in the
   [README](../../README.md), [AGENTS](../../AGENTS.md) and [tests/README](../../tests/README.md).
 
@@ -63,6 +64,7 @@ semantic authorities.
 | 0.0.50 M2 | `ir.asm_intrinsics` |
 | 0.0.50 M3 | `backend.inline_asm_shape`, `backend.asm_execution`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 | 0.0.50 M4 | `runtime.intrinsics`, VM/AOT intrinsic-IR differential, symbol/dependency audits |
+| 0.0.50 acceptance infrastructure | `tests/acceptance.py`, `tests/closeout.py`, `tests/tools/acceptance_bundle.py`, `tests/tools/test_impact.py`, CI/ASan/GDB Evidence/nightly workflows |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the

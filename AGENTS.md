@@ -94,7 +94,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `ASan` 工作流中。合成 `tc_ir_pc` 使用
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
-  §6.10 固定 Linux CI 真实签名 artifact 已通过发布审计。
+  §6.10 独立 `GDB Evidence` 工作流的真实签名 artifact 已通过发布审计。
 - 0.0.48 已交付运行时模块化、4 KiB/GC/根集合、`D+1` 帧表、双 arena、真实分配器对齐与 S11
   产物/确定性门禁；`tests/closeout.py --base` 提供分支提交差异空白门禁。
 - 0.0.49 已交付字段/复制、帧/调用、三后端浮点快速路径与 `--opt-report`；完整 CTest 141/141、
@@ -121,8 +121,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G14 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD–M4 与 G14-A–G14-H PASS，正式发布流程尚未执行。
-  已注册 CTest 总数 157（fast 77），收尾包含 2 项自动门禁与 51 项静态检查；CI 预设排除资源密集的
-  `conformance.s10_long_branch` 后运行 156 项。对抗套件 19/19 通过，见 `docs/gates/README.md`。
+  已注册 CTest 总数 157（fast 77），收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+  PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件 19/19 通过，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -168,12 +168,11 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `adversarial.mutation`、`adversarial.inline_asm` 与 `adversarial.runtime_layout` 为 slow，其余 14 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
 6. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
-   语义、运行时、后端、工具链、文件身份或发布门禁变更不得以 N/A 跳过。完成前必须运行
-   `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`，按
-   `/skill:review-tc-code` 审查本次 diff 并修复发现的问题。阶段实现提示词完成后自动执行
-   全套对抗测试、自审与 `tests/closeout.py` 的 `git diff --check`，无需用户再次输入
-   `/closeout` 或其它提醒。
-7. **提交信息**：`docs(0.0.49): ...` 或 `chore(0.0.49): ...`。
+   语义、运行时、后端、工具链、文件身份或发布门禁变更不得以 N/A 跳过。PR 运行 fast/受影响对抗，
+   候选与分支收尾运行 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`，并按
+   `/skill:review-tc-code` 审查本次 diff。候选/收尾自动执行全套对抗、自审与
+   `tests/closeout.py` 的 `git diff --check`，无需用户再次输入 `/closeout` 或其它提醒。
+7. **提交信息**：`docs(0.0.50): ...` 或 `chore(0.0.50): ...`。
 8. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
 9. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
@@ -204,7 +203,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 6. **全量验证**：先执行
    `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`，
    再运行 `python3 tests/closeout.py --build-dir .tmp/build`；该命令默认验证并复用身份匹配的 acceptance gates 证据（不匹配或缺失时执行原始 gates），
-   `git diff --check HEAD` 与全套 `adversarial.*` CTest，再完成下列 51 项静态检查；gates 与静态检查均支持中断后续跑，已完成 gates 时可用 `--phase static`，需要强制重跑原始门禁时使用 `--no-reuse-gates`，需要强制重跑静态检查时使用 `--no-resume-static`；
+   `git diff --check HEAD` 与全套 `adversarial.*` CTest，再完成下列 51 项收尾检查；gates 与收尾检查均支持中断后续跑，已完成 gates 时可用 `--phase static`，需要强制重跑原始门禁时使用 `--no-reuse-gates`，需要强制重跑收尾检查时使用 `--no-resume-static`；
    并确认 `tests/conformance/static/*_cases.py --check`、
    `tests/conformance/runtime/s6_cases.py --check`、
    `tests/conformance/static/s6_static_cases.py --check`、

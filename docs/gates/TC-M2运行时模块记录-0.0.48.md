@@ -21,8 +21,8 @@
 | 对抗验证 | 75 项失败关闭检查、35 个 M1/M2 负向变异全部杀死 | `adversarial.runtime_layout` |
 | 流程自动化 | 对抗覆盖评估、全套对抗测试、`review-tc-code` 与 closeout 门禁默认执行 | `AGENTS.md`、`tests/closeout.py`、CI/ASan/Release |
 
-结构报告为 `.tmp/runtime-layout/runtime-layout.json`（schema 1、`kind: "M2"`）。当前 CTest
-当前注册 121 项（fast 59）；收尾包含 2 项自动门禁与 51 项静态检查。
+结构报告为 `.tmp/runtime-layout/runtime-layout.json`（schema 1、`kind: "M2"`）。该阶段 CTest
+该阶段注册 121 项（fast 59），收尾包含 2 项自动门禁与 51 项检查；当前规模见[门禁状态](README.md)。
 
 ## 复现
 

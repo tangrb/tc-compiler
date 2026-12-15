@@ -84,6 +84,8 @@ closed instead of skipping. Common commands:
 ```sh
 # Fast regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+# PR impact analysis (infrastructure or shared-contract changes select the full suite)
+python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
 # Adversarial tests (fourteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Harness concurrent stress regression
@@ -97,28 +99,25 @@ python3 tests/determinism/s1_determinism.py .tmp/build/src/driver/tc-vm \
 # Run a direct script with the CMake-configured toolchain environment
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
-# Complete closeout gates (2 automation gates + 51 static checks)
+# Complete closeout gates (2 automation gates + 51 closing checks; 48 reuse CTest evidence)
 python3 tests/closeout.py --build-dir .tmp/build
 ```
 
-Every implementation assesses and updates `tests/adversarial/` coverage, runs the full
-adversarial suite and completes a `review-tc-code` self-review. Review primarily targets
-the C/H implementation under `src/**/*.c` and `src/**/*.h`; Python files are supporting
-test, evidence and toolchain code unless explicitly changed. At stage completion,
-`tests/closeout.py` automatically runs the diff/adversarial gates and 51 static checks
-without another reminder, reusing identity-matching acceptance gates evidence by default.
-CI/ASan/Release and the PR template expose the same gates.
+Every implementation assesses and updates `tests/adversarial/` coverage. PRs run fast/impacted
+adversarial tests; candidates and branch closeout run the full adversarial suite and a
+`review-tc-code` self-review. Review primarily targets C/H implementation under `src/**/*.c`
+and `src/**/*.h`; Python files are supporting test, evidence and toolchain code. Candidate/closeout
+runs the diff/adversarial gates and 51 closing checks automatically, reusing identity-matching
+acceptance evidence: 48 duplicate CTest checks are not rerun and three independent audits run in
+parallel. CI/ASan/Release and the PR template expose the same obligations at their respective layers.
 
 Subdirectory READMEs follow “purpose and scope → quick start → layout and entry points →
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 157 registered tests (77 fast), 2 automation gates and 51 static closing checks; G0–G14 PASS and 0.0.49 is released.
-The CI preset runs 156 tests after excluding the resource-heavy `conformance.s10_long_branch`.
-Release-workflow changes must preserve the automatic/manual tag commit/tag and
-signed-evidence gates, SHA-pinned actions, read-only default permissions, and bans on
-`pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow`
-and `release.s10_audit`.
+There are 157 registered tests (77 fast), 2 automation gates and 51 closing checks; G0–G14 PASS and 0.0.49 is released.
+PRs run fast/impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
+Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,
 `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32`; P4a also needs
 `llvm-dwarfdump`, and T2/T3 need `gdb`. Full dependencies and the
@@ -130,7 +129,7 @@ Formal releases must follow the [TC release process](docs/process/TC发布流程
 
 - Branch CI, ASan, signed G11 evidence, tag and Release bind the same final candidate commit.
 - Automatic Release uses the workflow on `master` through `workflow_run`, so `master` must be fast-forwarded to the final candidate before tagging.
-- Manually dispatched CI evidence must bind the final commit and release branch.
+- Evidence from the independent `GDB Evidence` workflow must bind the final commit and release branch.
 - Tag CI/ASan, Release Gate, both platform builds, layout verification and Publish must all succeed before closing the gate.
 - Published tags must not move; moving an unpublished tag requires explicit confirmation.
 
@@ -149,6 +148,6 @@ Please search existing issues and documents first. Include:
 2. Keep the change minimal; avoid unrelated formatting.
 3. Check internal links and `§` references.
 4. Update [CHANGELOG.md](CHANGELOG.md) / [CHANGELOG.en.md](CHANGELOG.en.md) for user-visible changes.
-5. Assess and update adversarial coverage, run the full adversarial suite, and complete the `review-tc-code` self-review.
-6. For a stage/branch wrap-up, follow the "wrap-up" checklist in [AGENTS.md](AGENTS.md); `tests/closeout.py` runs the diff/adversarial gates and 51 static checks automatically.
+5. Assess and update adversarial coverage: run fast/impacted adversarial tests for PRs, the full suite for candidates and branch closeout, and complete the `review-tc-code` self-review.
+6. For a stage/branch wrap-up, follow the "wrap-up" checklist in [AGENTS.md](AGENTS.md); `tests/closeout.py` runs the diff/adversarial gates and 51 closing checks automatically.
 7. For agent-assisted work, use the skills and `/closeout` prompt indexed in [StepCode project resources](.stepcode/README.md); [AGENTS.md](AGENTS.md) remains the project rule source.
