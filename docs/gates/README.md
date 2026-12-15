@@ -23,9 +23,9 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 
 ## 当前结论
 
-- G0–G14 全部通过；0.0.49 已正式发布。0.0.50 标准、设计与开发测试计划已冻结，FD–M4 与 G14-A–G14-H PASS；正式发布流程尚未执行。
+- G0–G14 全部通过；0.0.49 已正式发布。0.0.50 标准、设计与开发测试计划已冻结，G14-A–G14-H PASS 且分支收尾完成；正式发布流程尚未执行。
 - 0.0.50 规定 AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有
-  intrinsics 边界；schema 2 manifest 从 50 个 case、135 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；M1–M4 已将 `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 实现为真实套件。
+  intrinsics 边界；schema 2 manifest 从 50 个 case、135 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；`frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 均为真实产品套件。
 - 0.0.50 registry 只使用 TC 核心类型，helper 调用方式非 ABI；directive 边界覆盖标签、语句
   分隔符和块注释，全部点号符号候选（包括 section symbol）被拒绝，对象符号审计覆盖
   `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND 分类。
@@ -51,10 +51,8 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | 0.0.48 | `toolchain.runtime_size_fixtures`、`toolchain.size_baseline`、`toolchain.runtime_layout`、`toolchain.arena_prototype`、`runtime.unit`、`runtime.allocator`、`conformance.s11_artifact`、`conformance.s11_runtime_alloc`、`determinism.s11` |
 | 0.0.49 | `toolchain.backend_efficiency_*`、`backend.opt_facts`、`backend.frame_analysis`、`backend.report`、`backend.execution`、`backend.asm_shape`、`backend.frame_abi`、`backend.float_fuzz`、`backend.report_cli`、`backend.perf` |
 | 0.0.50 准入/M0b | `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`toolchain.inline_asm_b0`、`adversarial.inline_asm_gate`、`adversarial.inline_asm_m0b` |
-| 0.0.50 M1 | `frontend.inline_asm` |
-| 0.0.50 M2 | `ir.asm_intrinsics` |
-| 0.0.50 M3 | `backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12`、`adversarial.inline_asm` |
-| 0.0.50 M4 | `runtime.intrinsics`、VM/AOT intrinsic-IR 差分、符号/依赖审计 |
+| 0.0.50 产品 | `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、`determinism.s12`、`adversarial.inline_asm` |
+| 0.0.50 发布加固 | `adversarial.release_workflow`、`adversarial.backend_efficiency_m0a`、`conformance.abi_reverse`、`tests/tools/abi_mutation_audit.py`、CI 必需工具与 fixture tracked 检查 |
 | 0.0.50 验收基建 | `tests/acceptance.py`、`tests/closeout.py`、`tests/tools/acceptance_bundle.py`、`tests/tools/test_impact.py`、CI/ASan/GDB Evidence/nightly 工作流 |
 
 0.0.50 产品入口均已实现为真实套件，G14 PASS。各阶段结论、复现命令与当前限制见

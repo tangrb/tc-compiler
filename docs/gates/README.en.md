@@ -26,9 +26,9 @@ semantic authorities.
 ## Current conclusion
 
 - G0–G14 PASS and 0.0.49 is released. The 0.0.50 standard, design and development test plan are frozen;
-  the executable FD gate through M4 and G14-A–G14-H pass. The formal release workflow has not yet been executed.
+  G14-A–G14-H pass and branch closeout is complete. The formal release workflow has not yet been executed.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
-  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 135 real source/descriptor files with sidecars and covers 100 structural requirements. M1–M4 implement `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` as real suites.
+  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 135 real source/descriptor files with sidecars and covers 100 structural requirements. `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` are real product suites.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
@@ -65,10 +65,8 @@ semantic authorities.
 | 0.0.48 | `toolchain.runtime_size_fixtures`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `toolchain.arena_prototype`, `runtime.unit`, `runtime.allocator`, `conformance.s11_artifact`, `conformance.s11_runtime_alloc`, `determinism.s11` |
 | 0.0.49 | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
 | 0.0.50 admission/M0b | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `adversarial.inline_asm_gate`, `adversarial.inline_asm_m0b` |
-| 0.0.50 M1 | `frontend.inline_asm` |
-| 0.0.50 M2 | `ir.asm_intrinsics` |
-| 0.0.50 M3 | `backend.inline_asm_shape`, `backend.asm_execution`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
-| 0.0.50 M4 | `runtime.intrinsics`, VM/AOT intrinsic-IR differential, symbol/dependency audits |
+| 0.0.50 product | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
+| 0.0.50 release hardening | `adversarial.release_workflow`, `adversarial.backend_efficiency_m0a`, `conformance.abi_reverse`, `tests/tools/abi_mutation_audit.py`, CI required-tool and tracked-fixture checks |
 | 0.0.50 acceptance infrastructure | `tests/acceptance.py`, `tests/closeout.py`, `tests/tools/acceptance_bundle.py`, `tests/tools/test_impact.py`, CI/ASan/GDB Evidence/nightly workflows |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.

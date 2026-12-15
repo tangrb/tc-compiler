@@ -48,11 +48,9 @@ PASS 证据。
 逐 fixture 校验契约、selector/profile、VM/intrinsic 执行模式、正向 allowlist、导入闭包、stdout/终止性与诊断位置。
 当前准入入口为 `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`toolchain.inline_asm_b0`、
 `adversarial.inline_asm_gate` 与 `adversarial.inline_asm_m0b`。`toolchain.implementation_evidence` 校验实现证据优先约束及其接线。
-M1 已将 `frontend.inline_asm` 替换为真实 SEM 矩阵（113 个冻结子用例与 29 个扩展对抗样本）；
-M2 已将 `ir.asm_intrinsics` 替换为真实 IR/linemap 矩阵（51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性）。
-M3 已将 `backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、
-`determinism.s12` 与 `adversarial.inline_asm` 替换为真实后端矩阵（三 profile 执行、clobber/ABI、大偏移写回、对象审计、DWARF 与确定性）。
-M4 已将 `runtime.intrinsics` 替换为真实 VM/AOT 矩阵：12 个冻结 intrinsic-IR 子用例、四 profile、checked/O2、损坏/缺失/错配/非零扩展负向测试；write 使用 `uint64` 零扩展位模式，顶层 `br_if` EOF 显式生成 platform exit。
+`frontend.inline_asm` 覆盖 113 个冻结子用例与 32 个扩展对抗样本；`ir.asm_intrinsics` 覆盖 51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性。
+`backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 覆盖三 profile 执行、clobber/ABI、大偏移写回、literal pool/mapping symbol/跨 section 对象审计、DWARF 与确定性。
+`runtime.intrinsics` 覆盖 12 个冻结 intrinsic-IR 子用例、四 profile、checked/O2、损坏/缺失/错配/非零扩展负向测试；write 使用 `uint64` 零扩展位模式，顶层 `br_if` EOF 显式生成 platform exit。
 
 审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，
@@ -356,8 +354,8 @@ PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享�
 
 CTest 注册总数 157（fast 77），完整本地验证运行全部 157 项。PR 运行 fast 与受影响测试；push/tag 的 Linux 候选作业运行 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
-27 个关键源码/证据变异与 44 个 M1–M4 布局变异全部杀死。0.0.50 M4 完整 CTest 157/157、
-对抗 19/19、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过。
+27 个关键源码/证据变异与 44 个布局变异全部杀死。0.0.50 完整 CTest 157/157、
+对抗 19/19、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过，分支收尾完成。
 0.0.46 harness 880/880
 （608 编译、131 工具、133 运行、8 属性）；单元检查 frontend 688、sem 107、ct 384、
 ir 15440、vm 664、aot 175、oom 507。S9 平台套件另有 31 个固定 ARM32 用例、

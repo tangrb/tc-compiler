@@ -76,22 +76,18 @@ The current suite covers:
 - 14 diagnostic priority/position cases;
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
-- 224 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
-- 49 M0 tool fail-closed checks;
-- 20 M0a backend-efficiency manifest/Trace/ELF/report fail-closed checks;
-- 21 M0b inline-asm gate negatives, 20 B0 identity/report/baseline/M0a negatives, 0 remaining expected old-failure modes, 8 WILL_FAIL registration checks and 1 sidecar-identity negative;
-- 113 frozen M1 frontend subcases plus 29 expanded frontend adversarial samples, including diagnostic positions, contextual-keyword compatibility, reserved managed labels, placeholder overflow, clobber canonicalization and DI;
-- 51 valid M2 IR fixtures plus field-subobject, signed-immediate, 256-label scale, invalid-aux and determinism checks;
-- M3 three-backend execution, clobber/ABI, large-offset writeback, object-audit mutations, private allowlist validation, debug/non-debug code identity and cross-root determinism;
-- 6 M0b fixture-assertion/B0-report fail-closed checks;
-- 8 M1 assembly/fixture/B1-report fail-closed checks;
-- 82 M2 B2-evidence, four-profile depth-`D` trap-priority and nested checked-frame checks;
-- 9 M3 floating-point/B3-report fail-closed checks;
-- 49 M4 Bf-evidence/report-contract/CLI-publication/determinism checks;
-- 118 M1–M4 link-layout/module/runtime-buffer/final-size fail-closed checks;
+- 233 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
+- 49 tool fail-closed checks and 20 backend-efficiency manifest/Trace/ELF/report checks;
+- 21 inline-asm gate negatives, 20 B0 identity/report/baseline negatives, 8 registration checks and 1 sidecar-identity negative;
+- 113 frozen raw-asm frontend subcases plus 32 expanded samples covering diagnostic positions, contextual keywords, managed-label duplicate/forward references, placeholders, clobbers and DI;
+- 51 valid raw-asm IR fixtures plus field-subobject, signed-immediate, 256-label scale, invalid-aux and determinism checks;
+- three-backend execution, clobber/ABI, large-offset writeback, private allowlist, debug/non-debug code identity and cross-root determinism;
+- literal-pool external-symbol, mapping-symbol, comment/string, same-section multi-range, cross-section and out-of-range relocation negatives;
+- B0/B1/B2/B3/Bf evidence, four-profile depth-`D` trap priority, nested checked frames, floating-point state and report/CLI publication failure closure;
+- 118 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 21 harness deadline/cleanup/process-identity/libproc fail-closed checks;
 - 22 acceptance state/evidence, bundle and impact-analysis fail-closed checks;
-- 27 critical source/evidence mutants and 44 M1–M4 layout mutants, all of which must be killed;
+- 27 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for

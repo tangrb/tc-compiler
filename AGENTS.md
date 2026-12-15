@@ -16,8 +16,8 @@ RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 快速路径，ARM32 F64 保持软件实现，G13 PASS 并已正式发布。正式发布流程见
 `docs/process/TC发布流程.md`。
 0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，规定 AOT-only
-raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。FD–M4 与
-G14-A–G14-H 已通过；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
+raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。G14-A–G14-H
+已通过且分支收尾完成；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
 raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按来源区分。
 
 ## StepCode 项目资源
@@ -117,12 +117,12 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项收尾检查；其中 48 项复用 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均逐项保存证据，中断后可用同一命令续跑。`--phase static` 仅跑收尾检查，`--no-reuse-gates` 与 `--no-resume-static` 分别强制重跑对应门禁；`tests/acceptance.py --mode auto` 对新建全量运行使用单进程 CTest 调度并生成虚拟分片，CI/ASan/Release 与 PR 模板同步强制。
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
-- 0.0.50 当前验证：完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 10/10、closeout 51/51 通过；三轮扩大覆盖面对抗性审查已完成。
-- 版本：0.0.50 工具链/语言与契约 2 已落地；M1–M4 产品行为已实现。工具链版本不参与语言契约检查。
+- 0.0.50 当前验证：完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 10/10、closeout 51/51 通过；分支收尾完成。
+- 版本：0.0.50 工具链/语言与契约 2 已落地；产品行为已实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G14 PASS；0.0.48 M0–M4 PASS、M5 本地收尾完成并已正式发布；0.0.50 FD–M4 与 G14-A–G14-H PASS，正式发布流程尚未执行。
+- 门禁：G0–G14 PASS；0.0.48 已正式发布；0.0.50 G14-A–G14-H PASS 且分支收尾完成，正式发布流程尚未执行。
   已注册 CTest 总数 157（fast 77），收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
   PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件 19/19 通过，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。

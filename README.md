@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.50` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径；0.0.50 AOT-only raw asm 与私有运行时 intrinsics |
 | 门禁 | G0–G14 全部通过 |
-| 当前阶段 | 0.0.50 M4 与 G14 已完成，正式发布流程尚未执行 |
+| 当前阶段 | 0.0.50 开发、G14 与分支收尾已完成，正式发布流程尚未执行 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -23,7 +23,7 @@ S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用
 0.0.50 的[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
 [开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，规定 AOT-only raw asm、52 个源码 opcode、
-53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；FD–M4 与 G14-A–G14-H 已通过。当前工程约定还包括性能
+53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；G14-A–G14-H 已通过且分支收尾完成。当前工程约定还包括性能
 基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
 产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。发布门禁还覆盖
 raw asm literal pool/mapping symbol 来源审计、ELF REL addend、raw-line/label 规模回归、CI
@@ -219,7 +219,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 测试基建支持有界 `--jobs` 并行、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
-- 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、M0–M4 工具/模块/运行时缓冲失败关闭、
+- 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、工具/模块/运行时缓冲失败关闭、
   harness deadline/清理/进程身份检查、44 个布局变异与 27 个关键源码/证据变异测试。
 - 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
   与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
@@ -242,7 +242,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
-- **G14 PASS**；0.0.50 M4 已交付 raw asm 与私有 intrinsics，完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过；正式发布流程尚未执行。
+- **G14 PASS**；0.0.50 已交付 raw asm 与私有 intrinsics，完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过，分支收尾完成；正式发布流程尚未执行。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
@@ -274,7 +274,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 ## 契约与限制
 
 - **32/64 位均为目标**；`usize`/`isize` 为平台字长类型，`ptr<T>`/`fnptr` 宽度为 `usize`。
-- **诊断码闭集**：0.0.50 表已落地为 87 个（72 个 `TC_CE_*` + 15 个 `TC_RE_*`）；7 个 asm 专用诊断已在 M1 前端发射。
+- **诊断码闭集**：0.0.50 表已落地为 87 个（72 个 `TC_CE_*` + 15 个 `TC_RE_*`）；7 个 asm 专用诊断已由前端发射。
 - 当前保持零 pass；可选 SSA/regalloc/内联优化未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口为 `tc`/`tc-vm`/`tc-aot`。
 - 实现级错误统一映射：`OK`→0、`USAGE`→2、`IO/UNAVAILABLE/OOM`→70、`INTERNAL`→71。

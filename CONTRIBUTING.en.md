@@ -5,7 +5,7 @@ are PASS: the 0.0.46 clean-sheet baseline, 0.0.47 toolchain/project model, 0.0.4
 and 0.0.49 backend efficiency work are delivered. The current development branch is **`tc-0.0.50`**.
 Its [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen; FD–M4 and G14 pass, and the formal release workflow has not yet been executed.
+and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen; G14 passes and branch closeout is complete, and the formal release workflow has not yet been executed.
 Later version order is defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
@@ -42,7 +42,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Latest released branch: `tc-0.0.49` with G13 complete. Current development branch: `tc-0.0.50`; its standard, design and test plan are frozen, FD–M4 and G14 pass, and the formal release has not yet been executed.
+- Latest released branch: `tc-0.0.49` with G13 complete. Current development branch: `tc-0.0.50`; its standard, design and test plan are frozen, G14 passes and branch closeout is complete, and the formal release has not yet been executed.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
@@ -118,7 +118,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 157 registered tests (77 fast), 2 automation gates and 51 closing checks; G0–G14 PASS and 0.0.49 is released.
+There are 157 registered tests (77 fast), 2 automation gates and 51 closing checks; G0–G14 PASS, 0.0.49 is released and 0.0.50 branch closeout is complete.
 PRs run fast/impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,
