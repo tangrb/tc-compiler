@@ -192,6 +192,12 @@ void tc_riscv32_load_bits_native(TcRiscv32Emitter *emitter, unsigned base_reg,
 void tc_riscv32_store_bits_native(TcRiscv32Emitter *emitter, unsigned base_reg,
                                   uint64_t offset, unsigned bytes,
                                   unsigned src_reg);
+void tc_riscv32_load_bytes_from_address(TcRiscv32Emitter *emitter,
+                                        unsigned address_reg, unsigned bytes,
+                                        unsigned dst_reg, unsigned scratch_reg);
+void tc_riscv32_store_bytes_to_address(TcRiscv32Emitter *emitter,
+                                       unsigned address_reg, unsigned bytes,
+                                       unsigned src_reg, unsigned scratch_reg);
 void tc_riscv32_trap(TcRiscv32Emitter *emitter, const TcSpan *span,
                      TcErrorKind kind);
 
@@ -202,6 +208,9 @@ const TcType *tc_riscv32_value_type(TcRiscv32Emitter *emitter,
                                     const TcOperand *operand);
 void tc_riscv32_operand_address(TcRiscv32Emitter *emitter,
                                 const TcOperand *operand, unsigned dst_reg);
+void tc_riscv32_operand_location(TcRiscv32Emitter *emitter,
+                                 const TcOperand *operand,
+                                 unsigned *base_reg, uint64_t *offset);
 void tc_riscv32_load_operand64(TcRiscv32Emitter *emitter,
                                const TcOperand *operand, unsigned dst_lo,
                                unsigned dst_hi);

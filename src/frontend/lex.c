@@ -1192,8 +1192,7 @@ static int lex_ident(TcLexer *lx) {
             start + len + 2u < lx->size && lx->bytes[start + len] == '.' &&
             is_ident_start(lx->bytes[start + len + 1u]) &&
             lx->out->count != 0u &&
-            lx->out->tokens[lx->out->count - 1u].kind == TC_TOK_EQ &&
-            lx->out->tokens[lx->out->count - 1u].span.line == line) {
+            lx->out->tokens[lx->out->count - 1u].kind == TC_TOK_EQ) {
             lx->asm_candidate = 1;
             lx->asm_candidate_span = token.span;
         }

@@ -1009,7 +1009,6 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
     TcSpan base_span = type->span;
     TcMember *member = NULL;
     TcMember *import = NULL;
-    uint32_t target_module = s->module_index;
     int same_module = 1;
     int qualified = 0;
     if (strcmp(type->base, "Self") == 0) {
@@ -1029,10 +1028,9 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
             if (import->import_target == TC_MODULE_NO_TARGET) {
                 return NULL;
             }
-            target_module = import->import_target;
             same_module = 0;
             qualified = 1;
-            member = find_member_in(s->an, target_module, member_name);
+            member = find_member_in(s->an, import->import_target, member_name);
         } else if (member_name != NULL) {
             /* `x.T`: the first name is not an imported module.  A known value
              * or module name in a type position is a type mismatch. */
@@ -2687,7 +2685,7 @@ static TcSpan asm_span_at(const TcParseAsm *body, size_t offset) {
         size_t end = i + 1u < body->line_count
                          ? body->line_spans[i + 1u].text_offset
                          : body->text_size;
-        if (offset <= end || i + 1u == body->line_count) {
+        if (offset < end || i + 1u == body->line_count) {
             span = body->line_spans[i].span;
             span.column += (uint32_t)(offset - start);
             return span;
@@ -4292,7 +4290,7 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     for (i = 0; i < nbody; i++) {
         TcLocal local;
         const char *name = NULL;
-        TcSpan span = body[i].span;
+        TcSpan span;
         TcLocalKind kind;
         size_t j;
         if (body[i].kind == TC_STMT_VAR) {

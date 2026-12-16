@@ -61,7 +61,7 @@ def asm_program(body: str, clauses: str = "in(x: reg)",
             f"        {body}\n    end\n    _ = writeln int32, y\nend\n")
 
 
-def adversarial_cases(work: Path, tc_aot: Path) -> int:
+def adversarial_cases(work: Path, tc_aot: Path, tc_vm: Path) -> int:
     cases = [
         ("reserved-managed-def", asm_program("@@tc_foo:\nnop"), "aarch64-linux-user", "TC_CE_ASM_SYMBOL"),
         ("leading-zero-clobber", asm_program("nop", "clobber(x01)"), "aarch64-linux-user", "TC_CE_ASM_CLOBBER"),
@@ -96,6 +96,14 @@ def adversarial_cases(work: Path, tc_aot: Path) -> int:
         "_ = writeln int32, clobber\n",
         encoding="utf-8")
     cases.append(("context-keywords", None, "aarch64-linux-user", None))
+    continuation = work / "asm-header-continuation.tc"
+    continuation.write_text(
+        "#program\nunsafe then\n"
+        "    var y: int32 = \\\n        asm.aarch64 then\n"
+        "        mov %0, #1\n    end\n"
+        "    _ = writeln int32, y\nend\n", encoding="utf-8")
+    cases.append(("asm-header-continuation", continuation.read_text(encoding="utf-8"),
+                  "aarch64-linux-user", None))
     diag = ("#program\nvar flag: bool = read bool\n"
             "_ = br_if flag, Ldecl\nvar y: int32 = copy int32, 5\n"
             "label Ldecl:\nunsafe then\n"
@@ -113,6 +121,10 @@ def adversarial_cases(work: Path, tc_aot: Path) -> int:
         else:
             require(result.returncode == 1 and expected in stderr,
                     f"{label}: expected {expected}: {stderr.strip()}")
+    vm_continuation = run([str(tc_vm.resolve()), "--sem-only", str(continuation)])
+    vm_stderr = vm_continuation.stderr.decode("utf-8", "replace")
+    require(vm_continuation.returncode == 1 and "TC_CE_ASM_VM" in vm_stderr,
+            f"asm-header-continuation/vm: expected TC_CE_ASM_VM: {vm_stderr.strip()}")
     position_cases = [
         ("dot-float-prefix-position", asm_program(".5"), 5, 9, "."),
         ("dot-isolated-prefix-position", asm_program("."), 5, 9, "."),
@@ -139,6 +151,15 @@ def adversarial_cases(work: Path, tc_aot: Path) -> int:
         lines = source.read_text(encoding="utf-8").splitlines()
         require(lines[line - 1][column - 1:column - 1 + len(token)] == token,
                 f"{label}: diagnostic token mismatch")
+    line_start = work / "raw-line-start-position.tc"
+    line_start.write_text(asm_program("nop\n        %x"), encoding="utf-8")
+    result = run([str(tc_aot.resolve()), "--profile=aarch64-linux-user",
+                  "--sem-only", str(line_start)])
+    stderr = result.stderr.decode("utf-8", "replace")
+    match = re.search(r":(\d+):(\d+): error\[SEM\]:", stderr)
+    require(result.returncode == 1 and "TC_CE_ASM_OPERAND" in stderr and
+            match is not None and (int(match.group(1)), int(match.group(2))) == (6, 9),
+            f"raw-line-start diagnostic position changed: {stderr.strip()}")
     duplicate = work / "duplicate-managed-position.tc"
     duplicate.write_text(
         asm_program("@@L:\n        nop\n        @@L:\n        nop"), encoding="utf-8")
@@ -160,7 +181,7 @@ def adversarial_cases(work: Path, tc_aot: Path) -> int:
                   f"--include={work}", str(typed)])
     require(result.returncode == 0,
             f"asm-prefixed type compatibility failed: {result.stderr.decode('utf-8', 'replace').strip()}")
-    return len(cases) + len(position_cases) + 1
+    return len(cases) + len(position_cases) + 3
 
 
 def main() -> int:
@@ -204,7 +225,7 @@ def main() -> int:
                         if sample is not None and sample["source"] == f"{case['directory']}{sub['source']}":
                             check_position(sample, source, stderr)
                     checked += 1
-            adversarial = adversarial_cases(work, args.tc_aot)
+            adversarial = adversarial_cases(work, args.tc_aot, args.tc_vm)
     except (RuntimeError, OSError, ValueError, KeyError) as exc:
         print(f"inline-asm frontend: {exc}", file=sys.stderr)
         return 1

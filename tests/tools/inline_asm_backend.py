@@ -123,6 +123,39 @@ def shape(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> dict:
             "RISC-V32 multi-output allocation is not lowest-distinct")
     checked += 3
 
+    unaligned_input = work / "riscv-unaligned-input.tc"
+    unaligned_input.write_text(
+        "#program\nstruct S then\nvar a: int8 @padding(0)\nvar b: int32\nend\n"
+        "var s: S = make S, 0, 11\nunsafe then\n"
+        "    var y: int32 = asm.riscv32 in(s.b: reg) then\n"
+        "        mv %0, %1\n    end\n"
+        "    _ = writeln int32, y\nend\n", encoding="utf-8")
+    unaligned_input_asm = work / "riscv-unaligned-input.s"
+    require(build(tc_aot, unaligned_input, work, "riscv32-baremetal",
+                  unaligned_input_asm, "asm", cc, ld).returncode == 0,
+            "RISC-V32 unaligned input assembly build failed")
+    unaligned_input_text = unaligned_input_asm.read_text(encoding="utf-8")
+    require("lbu" in unaligned_input_text and
+            "lw t1, 0(a0)" not in unaligned_input_text,
+            "RISC-V32 unaligned asm input used a native word load")
+    checked += 1
+
+    unaligned_output = work / "riscv-unaligned-output.tc"
+    unaligned_output.write_text(
+        "#program\nstruct S then\nvar a: int8 @padding(0)\nvar b: int32\nend\n"
+        "var s: S = make S, 0, 0\nunsafe then\n"
+        "    _ = asm.riscv32 out(s.b: reg) then\n"
+        "        li %0, 22\n    end\n"
+        "    _ = writeln int32, s.b\nend\n", encoding="utf-8")
+    unaligned_output_asm = work / "riscv-unaligned-output.s"
+    require(build(tc_aot, unaligned_output, work, "riscv32-baremetal",
+                  unaligned_output_asm, "asm", cc, ld).returncode == 0,
+            "RISC-V32 unaligned output assembly build failed")
+    unaligned_output_text = unaligned_output_asm.read_text(encoding="utf-8")
+    require("sw t0, 0(a0)" not in unaligned_output_text,
+            "RISC-V32 unaligned asm output used a native word store")
+    checked += 1
+
     caller = emitted("clobber_caller_saved", "aarch64-linux-user", "TC-ASM-0007.01")
     require("add w10, w11, #1" in caller,
             "caller-saved clobber was not removed before allocation")
@@ -312,6 +345,43 @@ def execute(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> dict
             f"RISC-V32 large-offset writeback clobbered an operand: {rv_obs.stdout!r}")
     checked += 1
 
+    rv_input_padding = "".join(
+        f"var pad{i}: int32 = copy int32, 0\n" for i in range(512))
+    rv_input_source = work / "large-offset-riscv32-input.tc"
+    rv_input_source.write_text(
+        "#program\n" + rv_input_padding +
+        "var a: int32 = copy int32, 11\nunsafe then\n"
+        "    var y: int32 = asm.riscv32 in(a: reg) then\n"
+        "        nop\n    end\n"
+        "    _ = writeln int32, y\nend\n", encoding="utf-8")
+    rv_input_elf = work / "large-offset-riscv32-input.elf"
+    require(build(tc_aot, rv_input_source, work, "riscv32-baremetal",
+                  rv_input_elf, "elf", cc, ld).returncode == 0,
+            "RISC-V32 large-offset input build failed")
+    rv_input_obs = arm32_engine.run_riscv32_elf(rv_input_elf, b"", work)
+    require(rv_input_obs.stdout == b"0\n" and rv_input_obs.exit == 0,
+            f"RISC-V32 large-offset input clobbered a pure output: {rv_input_obs.stdout!r}")
+    checked += 1
+
+    rv_unaligned_source = work / "riscv-unaligned-operands.tc"
+    rv_unaligned_source.write_text(
+        "#program\nstruct S then\nvar a: int8 @padding(0)\nvar b: int32\nend\n"
+        "var s: S = make S, 0, 11\nunsafe then\n"
+        "    var y: int32 = asm.riscv32 in(s.b: reg) then\n"
+        "        mv %0, %1\n    end\n"
+        "    _ = asm.riscv32 out(s.b: reg) then\n"
+        "        li %0, 22\n    end\n"
+        "    _ = writeln int32, y\n    _ = writeln int32, s.b\nend\n",
+        encoding="utf-8")
+    rv_unaligned_elf = work / "riscv-unaligned-operands.elf"
+    require(build(tc_aot, rv_unaligned_source, work, "riscv32-baremetal",
+                  rv_unaligned_elf, "elf", cc, ld).returncode == 0,
+            "RISC-V32 unaligned operand build failed")
+    rv_unaligned_obs = arm32_engine.run_riscv32_elf(rv_unaligned_elf, b"", work)
+    require(rv_unaligned_obs.stdout == b"11\n22\n" and rv_unaligned_obs.exit == 0,
+            f"RISC-V32 unaligned operand result mismatch: {rv_unaligned_obs.stdout!r}")
+    checked += 1
+
     for target, profile, instruction in (
             ("aarch64", "aarch64-linux-user", "ldr x0, =0x12345678"),
             ("arm32", "arm32-baremetal", "ldr r0, =0x12345678")):
@@ -450,6 +520,23 @@ def audit_object(allowlist: Path, obj: Path, *allowed: str,
 def adversarial(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> dict:
     checked = 0
     readelf = toolchain.which("llvm-readelf") or toolchain.which("readelf")
+    rv_padding = "".join(
+        f"var pad{i}: int32 = copy int32, 0\n" for i in range(512))
+    rv_source = work / "adv-riscv-large-offset-input.tc"
+    rv_source.write_text(
+        "#program\n" + rv_padding +
+        "var a: int32 = copy int32, 11\nunsafe then\n"
+        "    var y: int32 = asm.riscv32 in(a: reg) then\n"
+        "        nop\n    end\n"
+        "    _ = writeln int32, y\nend\n", encoding="utf-8")
+    rv_elf = work / "adv-riscv-large-offset-input.elf"
+    require(build(tc_aot, rv_source, work, "riscv32-baremetal", rv_elf,
+                  "elf", cc, ld).returncode == 0,
+            "adversarial RISC-V32 large-offset input build failed")
+    rv_obs = arm32_engine.run_riscv32_elf(rv_elf, b"", work)
+    require(rv_obs.stdout == b"0\n" and rv_obs.exit == 0,
+            f"adversarial RISC-V32 input clobbered a pure output: {rv_obs.stdout!r}")
+    checked += 1
     for name in ("TC-ASM-0025.01", "TC-ASM-0046.02"):
         case_dir, sub = next((d, s) for d, s in load_cases() if s["id"] == name)
         source = fixtures.materialize_source(case_dir, sub, work)

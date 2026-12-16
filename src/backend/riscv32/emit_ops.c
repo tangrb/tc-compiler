@@ -1507,15 +1507,34 @@ static void asm_load_operand(TcRiscv32Emitter *emitter,
                                   (uint32_t)operand->src.konst.bits);
         return;
     }
-    tc_riscv32_operand_address(emitter, &operand->src, 10u);
     {
         int ok = 0;
         uint64_t size = tc_riscv32_type_size(emitter->ir, operand->type, &ok);
+        uint64_t offset;
+        unsigned base_reg;
         if (!ok) {
             tc_riscv32_error(emitter, "asm operand has an incomplete type");
             return;
         }
-        tc_riscv32_load_bits_native(emitter, 10u, 0u, (unsigned)size, reg);
+        tc_riscv32_operand_location(emitter, &operand->src, &base_reg, &offset);
+        if (offset == 0u) {
+            tc_riscv32_write(emitter, "  mv a0, %s\n",
+                             tc_riscv32_reg_name(base_reg));
+        } else if (offset <= 2047u) {
+            tc_riscv32_write(emitter, "  addi a0, %s, %llu\n",
+                             tc_riscv32_reg_name(base_reg),
+                             (unsigned long long)offset);
+        } else {
+            tc_riscv32_move_immediate(emitter, 11u, (uint32_t)offset);
+            tc_riscv32_write(emitter, "  add a0, %s, a1\n",
+                             tc_riscv32_reg_name(base_reg));
+        }
+        if (offset % (unsigned)size == 0u) {
+            tc_riscv32_load_bits_native(emitter, 10u, 0u, (unsigned)size, reg);
+        } else {
+            tc_riscv32_load_bytes_from_address(emitter, 10u, (unsigned)size,
+                                               reg, 11u);
+        }
     }
 }
 
@@ -1543,15 +1562,24 @@ static void asm_store_object(TcRiscv32Emitter *emitter, uint32_t object_id,
         tc_riscv32_error(emitter, "asm output has an incomplete type");
         return;
     }
-    if (object->offset > 2047u) {
-        tc_riscv32_move_immediate(emitter, 10u, (uint32_t)object->offset);
-        tc_riscv32_write(emitter, "  add a0, %s, a0\n",
+    if (object->offset == 0u) {
+        tc_riscv32_write(emitter, "  mv a0, %s\n",
                          tc_riscv32_reg_name(base));
-        base = 10u;
+    } else if (object->offset <= 2047u) {
+        tc_riscv32_write(emitter, "  addi a0, %s, %llu\n",
+                         tc_riscv32_reg_name(base),
+                         (unsigned long long)object->offset);
+    } else {
+        tc_riscv32_move_immediate(emitter, 11u, (uint32_t)object->offset);
+        tc_riscv32_write(emitter, "  add a0, %s, a1\n",
+                         tc_riscv32_reg_name(base));
     }
-    tc_riscv32_store_bits_native(emitter, base,
-                                 object->offset > 2047u ? 0u : object->offset,
-                                 (unsigned)size, reg);
+    if (object->offset % (unsigned)size == 0u) {
+        tc_riscv32_store_bits_native(emitter, 10u, 0u, (unsigned)size, reg);
+    } else {
+        tc_riscv32_store_bytes_to_address(emitter, 10u, (unsigned)size,
+                                          reg, 11u);
+    }
 }
 
 static void emit_asm(TcRiscv32Emitter *emitter, const TcInstr *instr) {

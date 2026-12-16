@@ -79,9 +79,9 @@ The current suite covers:
 - 233 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 tool fail-closed checks and 20 backend-efficiency manifest/Trace/ELF/report checks;
 - 21 inline-asm gate negatives, 20 B0 identity/report/baseline negatives, 8 registration checks and 1 sidecar-identity negative;
-- 113 frozen raw-asm frontend subcases plus 32 expanded samples covering diagnostic positions, contextual keywords, managed-label duplicate/forward references, placeholders, clobbers and DI;
+- 113 frozen raw-asm frontend subcases plus 35 expanded samples covering diagnostic positions, contextual keywords, managed-label duplicate/forward references, placeholders, clobbers, DI and asm-header continuation;
 - 51 valid raw-asm IR fixtures plus field-subobject, signed-immediate, 256-label scale, invalid-aux and determinism checks;
-- three-backend execution, clobber/ABI, large-offset writeback, private allowlist, debug/non-debug code identity and cross-root determinism;
+- three-backend execution, clobber/ABI, large-offset input/writeback, unaligned RISC-V operands, private allowlist, debug/non-debug code identity and cross-root determinism;
 - literal-pool external-symbol, mapping-symbol, comment/string, same-section multi-range, cross-section and out-of-range relocation negatives;
 - B0/B1/B2/B3/Bf evidence, four-profile depth-`D` trap priority, nested checked frames, floating-point state and report/CLI publication failure closure;
 - 118 link-layout/module/runtime-buffer/final-size fail-closed checks;

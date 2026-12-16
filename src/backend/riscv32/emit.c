@@ -433,6 +433,56 @@ void tc_riscv32_store_bits(TcRiscv32Emitter *emitter, unsigned base_reg,
     }
 }
 
+void tc_riscv32_load_bytes_from_address(TcRiscv32Emitter *emitter,
+                                        unsigned address_reg, unsigned bytes,
+                                        unsigned dst_reg, unsigned scratch_reg) {
+    unsigned i;
+    if (bytes == 0u || bytes > 4u || address_reg == dst_reg ||
+        address_reg == scratch_reg || dst_reg == scratch_reg) {
+        tc_riscv32_error(emitter, "invalid byte-load register set");
+        return;
+    }
+    tc_riscv32_write(emitter, "  lbu %s, 0(%s)\n",
+                     tc_riscv32_reg_name(dst_reg),
+                     tc_riscv32_reg_name(address_reg));
+    for (i = 1u; i < bytes; i++) {
+        tc_riscv32_write(emitter, "  lbu %s, %u(%s)\n",
+                         tc_riscv32_reg_name(scratch_reg), i,
+                         tc_riscv32_reg_name(address_reg));
+        tc_riscv32_write(emitter, "  slli %s, %s, %u\n",
+                         tc_riscv32_reg_name(scratch_reg),
+                         tc_riscv32_reg_name(scratch_reg), 8u * i);
+        tc_riscv32_write(emitter, "  or %s, %s, %s\n",
+                         tc_riscv32_reg_name(dst_reg),
+                         tc_riscv32_reg_name(dst_reg),
+                         tc_riscv32_reg_name(scratch_reg));
+    }
+}
+
+void tc_riscv32_store_bytes_to_address(TcRiscv32Emitter *emitter,
+                                       unsigned address_reg, unsigned bytes,
+                                       unsigned src_reg, unsigned scratch_reg) {
+    unsigned i;
+    if (bytes == 0u || bytes > 4u || address_reg == src_reg ||
+        address_reg == scratch_reg || src_reg == scratch_reg) {
+        tc_riscv32_error(emitter, "invalid byte-store register set");
+        return;
+    }
+    tc_riscv32_write(emitter, "  mv %s, %s\n",
+                     tc_riscv32_reg_name(scratch_reg),
+                     tc_riscv32_reg_name(src_reg));
+    for (i = 0u; i < bytes; i++) {
+        tc_riscv32_write(emitter, "  sb %s, %u(%s)\n",
+                         tc_riscv32_reg_name(scratch_reg), i,
+                         tc_riscv32_reg_name(address_reg));
+        if (i + 1u < bytes) {
+            tc_riscv32_write(emitter, "  srli %s, %s, 8\n",
+                             tc_riscv32_reg_name(scratch_reg),
+                             tc_riscv32_reg_name(scratch_reg));
+        }
+    }
+}
+
 void tc_riscv32_load_bits_native(TcRiscv32Emitter *emitter, unsigned base_reg,
                                 uint64_t offset, unsigned bytes,
                                 unsigned dst_reg) {
@@ -640,9 +690,9 @@ void tc_riscv32_operand_address(TcRiscv32Emitter *emitter,
                      (int)operand->kind);
 }
 
-static void riscv32_operand_location(TcRiscv32Emitter *emitter,
-                                     const TcOperand *operand,
-                                     unsigned *base_reg, uint64_t *offset) {
+void tc_riscv32_operand_location(TcRiscv32Emitter *emitter,
+                                 const TcOperand *operand,
+                                 unsigned *base_reg, uint64_t *offset) {
     const TcRiscv32Slot *slot;
     const TcType *base;
     size_t i;
@@ -699,7 +749,7 @@ void tc_riscv32_load_operand32(TcRiscv32Emitter *emitter,
         unsigned bytes = width == 0 ? 4u : (width >= 32u ? 4u : width / 8u);
         unsigned base_reg;
         uint64_t offset;
-        riscv32_operand_location(emitter, operand, &base_reg, &offset);
+        tc_riscv32_operand_location(emitter, operand, &base_reg, &offset);
         if (offset % bytes == 0) {
             tc_riscv32_load_bits_native(emitter, base_reg, offset, bytes,
                                         dst_reg);
@@ -725,7 +775,7 @@ static void riscv32_load_operand_high32(TcRiscv32Emitter *emitter,
     {
         unsigned base_reg;
         uint64_t offset;
-        riscv32_operand_location(emitter, operand, &base_reg, &offset);
+        tc_riscv32_operand_location(emitter, operand, &base_reg, &offset);
         offset += 4u;
         if (offset % 4u == 0) {
             tc_riscv32_load_bits_native(emitter, base_reg, offset, 4u, dst_reg);
@@ -754,7 +804,7 @@ void tc_riscv32_load_operand64(TcRiscv32Emitter *emitter,
     {
         unsigned base_reg;
         uint64_t offset;
-        riscv32_operand_location(emitter, operand, &base_reg, &offset);
+        tc_riscv32_operand_location(emitter, operand, &base_reg, &offset);
         if (width > 32u) {
             if (offset % 4u == 0) {
                 tc_riscv32_load_bits_native(emitter, base_reg, offset, 4u,
@@ -804,7 +854,7 @@ static void store_at_operand(TcRiscv32Emitter *emitter,
     unsigned bytes;
     unsigned base_reg;
     uint64_t offset;
-    riscv32_operand_location(emitter, operand, &base_reg, &offset);
+    tc_riscv32_operand_location(emitter, operand, &base_reg, &offset);
     if (width > 32u) {
         if (offset % 4u == 0) {
             tc_riscv32_store_bits_native(emitter, base_reg, offset, 4u,
