@@ -173,7 +173,12 @@ def selftest() -> int:
         raise AssertionError("documentation-only impact mapping is invalid")
     if not infrastructure["full"] or not unknown["full"] or not empty["full"]:
         raise AssertionError("impact analysis must fail closed to full")
-    names = ctest_names((ROOT / ".tmp/build").resolve())
+    names = [
+        "frontend.unit", "sem.unit", "conformance.s9_arm32",
+        "conformance.s10_riscv32", "docs.cleanup", "release.s10_audit",
+        "toolchain.presets", "adversarial.acceptance",
+        "adversarial.release_workflow",
+    ]
     selected = select(names, frontend)
     if selected["full"] or selected["selected_count"] == 0 or \
             "frontend.unit" not in selected["selected"]:
