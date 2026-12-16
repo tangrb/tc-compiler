@@ -50,7 +50,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq clang lld llvm gh \
-            qemu-system-aarch64 qemu-system-arm qemu-system-riscv gdb-multiarch
+            qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Verify required tools
         run: bash .github/scripts/required-tools.sh

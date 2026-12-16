@@ -159,8 +159,13 @@ def ci_structure_failures(text: str) -> list[str]:
 
 def dependency_failures(text: str) -> list[str]:
     failures = []
-    if "qemu-system-aarch64" not in text:
-        failures.append("required qemu-system-aarch64 dependency is missing")
+    if "qemu-system-arm" not in text:
+        failures.append("required qemu-system-arm dependency is missing")
+    if "qemu-system-riscv" not in text:
+        failures.append("required qemu-system-riscv dependency is missing")
+    for block in shell_blocks(text):
+        if "apt-get install" in block and "qemu-system-aarch64" in block:
+            failures.append("invalid Ubuntu qemu-system-aarch64 package")
     if ".github/scripts/required-tools.sh" not in text:
         failures.append("required-tool fail-fast check is missing")
     return failures
@@ -622,7 +627,9 @@ def main() -> int:
             ("candidate-not-push-only", ci.replace(
                 "if: github.event_name == 'push'", "if: true", 1)),
             ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04", 1)),
-            ("aarch64-qemu-missing", ci.replace("qemu-system-aarch64", ""))):
+            ("arm-qemu-missing", ci.replace("qemu-system-arm", "")),
+            ("invalid-aarch64-package", ci.replace(
+                "qemu-system-arm", "qemu-system-arm qemu-system-aarch64", 1))):
         check(mutated != ci and bool(ci_structure_failures(mutated)),
               f"CI layered mutation was not rejected: {name}")
     nightly = (ROOT / WORKFLOWS[4]).read_text(encoding="utf-8")

@@ -76,7 +76,7 @@ The current suite covers:
 - 14 diagnostic priority/position cases;
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
-- 233 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
+- 234 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 tool fail-closed checks and 20 backend-efficiency manifest/Trace/ELF/report checks;
 - 21 inline-asm gate negatives, 20 B0 identity/report/baseline negatives, 8 registration checks and 1 sidecar-identity negative;
 - 113 frozen raw-asm frontend subcases plus 35 expanded samples covering diagnostic positions, contextual keywords, managed-label duplicate/forward references, placeholders, clobbers, DI and asm-header continuation;
