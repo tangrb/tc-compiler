@@ -337,6 +337,10 @@ contract check.
 - Raw-line lookup uses the contiguous per-instruction line-map entries. Managed
   label duplicate/reference lookup and backend label replacement use hash
   indexes, preserving source-order diagnostics and deterministic symbol suffixes.
+- `TC_ASM` validation rejects unknown effect flags, embedded NULs, duplicate
+  output object IDs, duplicate managed-label names/suffixes and non-canonical
+  `imm_value` encodings. IR dumps print the asm header once followed by numbered
+  raw lines.
 - Observation-output cleanup returns `TcImplError`; conversion to a process exit
   status happens only at the CLI boundary. Cleanup I/O therefore remains 70 and
   is never reinterpreted as an invalid internal status.
@@ -418,7 +422,9 @@ contract check.
 - CI and ASan push runs produce signed candidate/ASan acceptance bundles. Release
   verifies the same commit, workflow, event, ref, content identity, evidence hashes
   and attestations before running only release-only long-branch, branch-diff and
-  release-audit checks. Missing, corrupted or mismatched bundles fail closed.
+  release-audit checks. Bundle verification requires the audited build directory
+  and compares each phase's records with the complete CTest, gate or closeout item
+  set. Missing, corrupted, incomplete or mismatched bundles fail closed.
   Performance, long-term and extended fuzz suites run in the independent nightly
   workflow and do not replace release gates.
 - Automatic Release is triggered by `workflow_run` and reads the workflow file

@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "diagnostic/diagnostic.h"
 #include "ir/operand.h"
 #include "ir/span.h"
 #include "ir/type.h"
@@ -77,6 +78,9 @@ typedef struct {
     uint32_t def_line;         /* raw line index; UINT32_MAX if undefined */
     uint32_t first_ref_line;   /* raw line index; UINT32_MAX if unused */
 } TcAsmLabel;
+
+TcImplError tc_asm_validate_labels(const TcAsmLabel *labels, size_t count,
+                                   const TcAllocator *alloc);
 
 typedef struct {
     TcSpan span;

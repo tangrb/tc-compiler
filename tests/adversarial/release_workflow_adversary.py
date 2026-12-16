@@ -529,6 +529,8 @@ def main() -> int:
             "--workflow gdb-evidence.yml", "--workflow ci.yml", 1)),
         ("bundle-verify", release.replace(
             "tests/tools/acceptance_bundle.py verify", "true", 1)),
+        ("bundle-build-dir", release.replace(
+            "            --build-dir build \\\n", "", 1)),
         ("bundle-artifact", release.replace(
             "candidate-acceptance-bundle", "forged-candidate-bundle", 1)),
         ("release-only-long-branch", release.replace(

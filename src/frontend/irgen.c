@@ -2906,7 +2906,18 @@ static int validate_intrinsic_types(const TcIR *ir, const TcUnit *unit,
     return 1;
 }
 
-static int validate_final_ir(const TcIR *ir) {
+static int asm_target_matches_profile(const TcIR *ir, TcAsmTarget target) {
+    const char *name = ir->profile->target->name;
+    if (target == TC_ASM_AARCH64) {
+        return strstr(name, "aarch64") != NULL;
+    }
+    if (target == TC_ASM_ARM32) {
+        return strstr(name, "arm32") != NULL;
+    }
+    return strstr(name, "riscv32") != NULL;
+}
+
+static int validate_final_ir(TcAnalysis *an, const TcIR *ir) {
     size_t u;
     for (u = 0u; u < ir->nunits; u++) {
         const TcUnit *unit = &ir->units[u];
@@ -2917,12 +2928,26 @@ static int validate_final_ir(const TcIR *ir) {
             for (i = 0u; i < block->n; i++) {
                 const TcInstr *instr = &block->instrs[i];
                 size_t j;
-                if (!tc_instr_validate(instr) ||
+                if (!tc_instr_validate_word_size(
+                        instr, ir->profile->addr_width) ||
                     !validate_intrinsic_types(ir, unit, instr)) {
                     return 0;
                 }
                 if (instr->op != TC_ASM) {
                     continue;
+                }
+                if (!asm_target_matches_profile(
+                        ir, instr->aux->u.asm_body.target)) {
+                    return 0;
+                }
+                {
+                    TcImplError label_impl = tc_asm_validate_labels(
+                        instr->aux->u.asm_body.labels,
+                        instr->aux->u.asm_body.label_count, an->arena.alloc);
+                    if (label_impl != TC_IMPL_OK) {
+                        an->impl = label_impl;
+                        return 0;
+                    }
                 }
                 for (j = 0u; j < instr->aux->u.asm_body.operand_count; j++) {
                     const TcAsmOperand *operand = &instr->aux->u.asm_body.operands[j];
@@ -2993,8 +3018,10 @@ int tc_ir_build(TcAnalysis *an) {
     b.ir->nconsts = b.nconsts;
     b.ir->units = b.units;
     b.ir->nunits = b.nunits;
-    if (!validate_final_ir(b.ir)) {
-        an->impl = TC_IMPL_INTERNAL;
+    if (!validate_final_ir(an, b.ir)) {
+        if (an->impl == TC_IMPL_OK) {
+            an->impl = TC_IMPL_INTERNAL;
+        }
         return -1;
     }
     an->ir = b.ir;

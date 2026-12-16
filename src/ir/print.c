@@ -173,23 +173,20 @@ static void print_init(FILE *out, const TcInitImage *init) {
     }
 }
 
-static void print_asm_text(FILE *out, const char *text, size_t size) {
+static void print_asm_raw_lines(FILE *out, const TcInstrAux *aux) {
     size_t i;
-    fputc('"', out);
-    for (i = 0u; i < size; i++) {
-        unsigned char c = (unsigned char)text[i];
-        if (c == '\n') {
-            fputs("\\n", out);
-        } else if (c == '\t') {
-            fputs("\\t", out);
-        } else if (c == '"' || c == '\\') {
-            fputc('\\', out);
-            fputc(c, out);
-        } else {
-            fputc(c, out);
+    for (i = 0u; i < aux->u.asm_body.line_count; i++) {
+        size_t start = aux->u.asm_body.line_spans[i].text_offset;
+        size_t end = i + 1u < aux->u.asm_body.line_count
+                         ? aux->u.asm_body.line_spans[i + 1u].text_offset
+                         : aux->u.asm_body.text_size;
+        if (end > start && aux->u.asm_body.text[end - 1u] == '\n') {
+            end--;
         }
+        fprintf(out, "      raw_line %u: ", (unsigned)i + 1u);
+        fwrite(aux->u.asm_body.text + start, 1u, end - start, out);
+        fputc('\n', out);
     }
-    fputc('"', out);
 }
 
 static void print_asm_instruction(FILE *out, const TcIR *ir,
@@ -254,9 +251,8 @@ static void print_asm_instruction(FILE *out, const TcIR *ir,
                 aux->u.asm_body.line_spans[i].span.column,
                 aux->u.asm_body.line_spans[i].text_offset);
     }
-    fputs("] text=", out);
-    print_asm_text(out, aux->u.asm_body.text, aux->u.asm_body.text_size);
-    fprintf(out, " @%u:%u", instr->span.line, instr->span.column);
+    fprintf(out, "] @%u:%u\n", instr->span.line, instr->span.column);
+    print_asm_raw_lines(out, aux);
 }
 
 static void print_intrinsic_instruction(FILE *out, const TcIR *ir,

@@ -1400,6 +1400,7 @@ static void test_huge_padding_is_bounded(void) {
 
 static void test_inline_asm_ir_contract(void) {
     TcTypeTable *types = tc_type_table_create(tc_allocator_libc());
+    const TcType *i8;
     const TcType *i32;
     const TcType *u32;
     const TcType *u64;
@@ -1408,7 +1409,8 @@ static void test_inline_asm_ir_contract(void) {
     TcAsmOperand operands[2];
     TcAsmLineSpan line;
     TcAsmClobber clobber;
-    uint32_t output_objects[1] = {0u};
+    TcAsmLabel labels[2];
+    uint32_t output_objects[2] = {0u, 0u};
     TcArg args[4];
     TcInstr instr;
     char name[64];
@@ -1416,15 +1418,18 @@ static void test_inline_asm_ir_contract(void) {
     if (types == NULL) {
         return;
     }
+    i8 = tc_type_scalar(types, TC_TY_I8);
     i32 = tc_type_scalar(types, TC_TY_I32);
     u32 = tc_type_scalar(types, TC_TY_U32);
     u64 = tc_type_scalar(types, TC_TY_U64);
     void_type = tc_type_scalar(types, TC_TY_VOID);
-    CHECK(i32 != NULL && u32 != NULL && u64 != NULL && void_type != NULL);
+    CHECK(i8 != NULL && i32 != NULL && u32 != NULL && u64 != NULL &&
+          void_type != NULL);
     memset(&aux, 0, sizeof(aux));
     memset(operands, 0, sizeof(operands));
     memset(&line, 0, sizeof(line));
     memset(&clobber, 0, sizeof(clobber));
+    memset(labels, 0, sizeof(labels));
     memset(args, 0, sizeof(args));
     memset(&instr, 0, sizeof(instr));
     aux.kind = TC_INSTR_AUX_ASM;
@@ -1462,6 +1467,51 @@ static void test_inline_asm_ir_contract(void) {
     instr.aux = &aux;
     CHECK(tc_instr_validate(&instr));
     CHECK(strcmp(tc_ir_instr_name(&instr, name, sizeof(name)), "asm.aarch64") == 0);
+    aux.u.asm_body.flags = 0x80000000u;
+    CHECK(!tc_instr_validate_word_size(&instr, 64u));
+    aux.u.asm_body.flags = 0u;
+    operands[1].dir = TC_ASM_OPERAND_OUTPUT;
+    operands[1].src.kind = TC_OP_DISCARD;
+    operands[1].object_id = 0u;
+    aux.u.asm_body.output_object_count = 2u;
+    CHECK(!tc_instr_validate_word_size(&instr, 64u));
+    operands[1].dir = TC_ASM_OPERAND_INPUT;
+    operands[1].src.kind = TC_OP_VREG;
+    operands[1].object_id = TC_ASM_NO_OBJECT;
+    aux.u.asm_body.output_object_count = 1u;
+    operands[1].cls = TC_ASM_OPERAND_IMM;
+    operands[1].type = NULL;
+    operands[1].imm_type = i8;
+    operands[1].imm_value = 0x100u;
+    operands[1].src.kind = TC_OP_DISCARD;
+    CHECK(!tc_instr_validate_word_size(&instr, 64u));
+    operands[1].imm_value = UINT64_MAX;
+    CHECK(tc_instr_validate_word_size(&instr, 64u));
+    operands[1].cls = TC_ASM_OPERAND_REG;
+    operands[1].type = i32;
+    operands[1].imm_type = NULL;
+    operands[1].imm_value = 0u;
+    operands[1].src.kind = TC_OP_VREG;
+    labels[0].name = "L";
+    labels[0].symbol_suffix = 1u;
+    labels[0].def_line = 1u;
+    labels[0].first_ref_line = UINT32_MAX;
+    labels[1] = labels[0];
+    aux.u.asm_body.labels = labels;
+    aux.u.asm_body.label_count = 2u;
+    CHECK(!tc_instr_validate_word_size(&instr, 64u));
+    CHECK(tc_asm_validate_labels(labels, 2u, tc_allocator_libc()) ==
+          TC_IMPL_INTERNAL);
+    labels[1].name = "M";
+    CHECK(!tc_instr_validate_word_size(&instr, 64u));
+    CHECK(tc_asm_validate_labels(labels, 2u, tc_allocator_libc()) ==
+          TC_IMPL_INTERNAL);
+    labels[1].symbol_suffix = 2u;
+    CHECK(tc_instr_validate_word_size(&instr, 64u));
+    CHECK(tc_asm_validate_labels(labels, 2u, tc_allocator_libc()) ==
+          TC_IMPL_OK);
+    aux.u.asm_body.labels = NULL;
+    aux.u.asm_body.label_count = 0u;
     aux.u.asm_body.output_object_count = 0u;
     CHECK(!tc_instr_validate(&instr));
     aux.u.asm_body.output_object_count = 1u;

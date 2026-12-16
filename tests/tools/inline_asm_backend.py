@@ -223,6 +223,31 @@ def shape(tc_aot: Path, allowlist: Path, work: Path, cc: str, ld: str) -> dict:
     require(locations >= 100000, "100k raw-line debug locations were not emitted")
     checked += 1
 
+    write_scale = work / "intrinsic-write-scale.tc"
+    write_scale.write_text(
+        "#program\n" + "_ = writeln int32, 1\n" * 20000,
+        encoding="utf-8")
+    write_scale_output = work / "intrinsic-write-scale.s"
+    require(build(tc_aot, write_scale, work, "aarch64-linux-user",
+                  write_scale_output, "asm", cc, ld).returncode == 0,
+            "20k intrinsic-write assembly build failed")
+    require(write_scale_output.read_text(encoding="utf-8").count(
+                "tc_rt_write_int") >= 20000,
+            "20k intrinsic-write output is incomplete")
+    checked += 1
+
+    asm_block_scale = work / "empty-asm-block-scale.tc"
+    asm_block_scale.write_text(
+        "#program\nunsafe then\n" +
+        "    _ = asm.aarch64 then\n    end\n" * 20000 + "end\n",
+        encoding="utf-8")
+    asm_block_scale_output = work / "empty-asm-block-scale.o"
+    require(build(tc_aot, asm_block_scale, work, "aarch64-linux-user",
+                  asm_block_scale_output, "obj", cc, ld).returncode == 0 and
+            asm_block_scale_output.is_file(),
+            "20k empty-asm-block object build failed")
+    checked += 1
+
     label_scale = work / "managed-label-scale.tc"
     label_scale.write_text(
         "#program\nunsafe then\n    _ = asm.aarch64 then\n" +

@@ -611,36 +611,38 @@ static TcParseAsmOperand parse_asm_operand(TcParser *p,
     return operand;
 }
 
-static void parse_asm_clause(TcParser *p, TcParseAsm *body, TcToken *keyword) {
+typedef struct {
+    TcVec clause_kinds;
+    TcVec clause_spans;
+    TcVec clause_empty;
+    TcVec effect_flags;
+    TcVec effect_spans;
+    TcVec operands;
+    TcVec clobbers;
+} AsmHeaderBuild;
+
+static void parse_asm_clause(TcParser *p, AsmHeaderBuild *build,
+                             TcToken *keyword) {
     int kind = asm_clause_kind(keyword->text);
-    TcVec *operands = &(TcVec){0};
-    TcVec *clobbers = &(TcVec){0};
-    (void)kind;
+    size_t clause_number = build->clause_kinds.count + 1u;
+    int store_clause = clause_number <= 5u;
+    int store_items = clause_number <= 4u;
+    size_t clause_index = 0u;
+    size_t operand_start = build->operands.count;
+    size_t clobber_start = build->clobbers.count;
     advance(p);
     expect(p, TC_TOK_LPAREN);
-    {
-        TcParseAsmClauseKind *kinds = (TcParseAsmClauseKind *)tc_arena_alloc(
-            p->arena, (body->clause_count + 1u) * sizeof(TcParseAsmClauseKind));
-        TcSpan *spans = (TcSpan *)tc_arena_alloc(
-            p->arena, (body->clause_count + 1u) * sizeof(TcSpan));
-        int *empty = (int *)tc_arena_alloc(
-            p->arena, (body->clause_count + 1u) * sizeof(int));
-        if (kinds == NULL || spans == NULL || empty == NULL) {
-            parse_oom(p);
+    if (store_clause) {
+        TcParseAsmClauseKind clause_kind = (TcParseAsmClauseKind)kind;
+        vec_push(p, &build->clause_kinds, &clause_kind,
+                 sizeof(clause_kind));
+        vec_push(p, &build->clause_spans, &keyword->span,
+                 sizeof(keyword->span));
+        {
+            int empty = 1;
+            vec_push(p, &build->clause_empty, &empty, sizeof(empty));
         }
-        if (body->clause_count != 0u) {
-            memcpy(kinds, body->clause_kinds,
-                   body->clause_count * sizeof(TcParseAsmClauseKind));
-            memcpy(spans, body->clause_spans, body->clause_count * sizeof(TcSpan));
-            memcpy(empty, body->clause_empty, body->clause_count * sizeof(int));
-        }
-        kinds[body->clause_count] = (TcParseAsmClauseKind)kind;
-        spans[body->clause_count] = keyword->span;
-        empty[body->clause_count] = 1;
-        body->clause_kinds = kinds;
-        body->clause_spans = spans;
-        body->clause_empty = empty;
-        body->clause_count++;
+        clause_index = build->clause_kinds.count - 1u;
     }
     if (peek(p)->kind != TC_TOK_RPAREN) {
         for (;;) {
@@ -650,7 +652,10 @@ static void parse_asm_clause(TcParser *p, TcParseAsm *body, TcToken *keyword) {
                 memset(&clobber, 0, sizeof(clobber));
                 clobber.name = name->text;
                 clobber.span = name->span;
-                vec_push(p, clobbers, &clobber, sizeof(clobber));
+                if (store_items) {
+                    vec_push(p, &build->clobbers, &clobber,
+                             sizeof(clobber));
+                }
             } else {
                 TcAsmOperandDirection dir =
                     kind == TC_PASM_CLAUSE_OUT
@@ -659,7 +664,10 @@ static void parse_asm_clause(TcParser *p, TcParseAsm *body, TcToken *keyword) {
                               ? TC_ASM_OPERAND_INOUT
                               : TC_ASM_OPERAND_INPUT;
                 TcParseAsmOperand operand = parse_asm_operand(p, dir, keyword->span);
-                vec_push(p, operands, &operand, sizeof(operand));
+                if (store_items) {
+                    vec_push(p, &build->operands, &operand,
+                             sizeof(operand));
+                }
             }
             if (peek(p)->kind == TC_TOK_COMMA) {
                 advance(p);
@@ -672,37 +680,10 @@ static void parse_asm_clause(TcParser *p, TcParseAsm *body, TcToken *keyword) {
         }
     }
     expect(p, TC_TOK_RPAREN);
-    body->clause_empty[body->clause_count - 1u] =
-        operands->count == 0u && clobbers->count == 0u;
-    if (operands->count != 0u) {
-        TcParseAsmOperand *fresh = (TcParseAsmOperand *)tc_arena_alloc(
-            p->arena, (body->operand_count + operands->count) * sizeof(TcParseAsmOperand));
-        if (fresh == NULL) {
-            parse_oom(p);
-        }
-        if (body->operand_count != 0u) {
-            memcpy(fresh, body->operands,
-                   body->operand_count * sizeof(TcParseAsmOperand));
-        }
-        memcpy(fresh + body->operand_count, operands->items,
-               operands->count * sizeof(TcParseAsmOperand));
-        body->operands = fresh;
-        body->operand_count += operands->count;
-    }
-    if (clobbers->count != 0u) {
-        TcParseAsmClobber *fresh = (TcParseAsmClobber *)tc_arena_alloc(
-            p->arena, (body->clobber_count + clobbers->count) * sizeof(TcParseAsmClobber));
-        if (fresh == NULL) {
-            parse_oom(p);
-        }
-        if (body->clobber_count != 0u) {
-            memcpy(fresh, body->clobbers,
-                   body->clobber_count * sizeof(TcParseAsmClobber));
-        }
-        memcpy(fresh + body->clobber_count, clobbers->items,
-               clobbers->count * sizeof(TcParseAsmClobber));
-        body->clobbers = fresh;
-        body->clobber_count += clobbers->count;
+    if (store_clause) {
+        ((int *)build->clause_empty.items)[clause_index] =
+            build->operands.count == operand_start &&
+            build->clobbers.count == clobber_start;
     }
 }
 
@@ -712,6 +693,7 @@ static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
     if (body == NULL) {
         parse_oom(p);
     }
+    AsmHeaderBuild build = {0};
     memset(body, 0, sizeof(*body));
     body->span = keyword->span;
     expect(p, TC_TOK_DOT);
@@ -735,25 +717,10 @@ static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
             flag = 0u;
         }
         body->flags |= flag;
-        {
-            uint32_t *flags = (uint32_t *)tc_arena_alloc(
-                p->arena, (body->effect_count + 1u) * sizeof(uint32_t));
-            TcSpan *spans = (TcSpan *)tc_arena_alloc(
-                p->arena, (body->effect_count + 1u) * sizeof(TcSpan));
-            if (flags == NULL || spans == NULL) {
-                parse_oom(p);
-            }
-            if (body->effect_count != 0u) {
-                memcpy(flags, body->effect_flags,
-                       body->effect_count * sizeof(uint32_t));
-                memcpy(spans, body->effect_spans,
-                       body->effect_count * sizeof(TcSpan));
-            }
-            flags[body->effect_count] = flag;
-            spans[body->effect_count] = dot->span;
-            body->effect_flags = flags;
-            body->effect_spans = spans;
-            body->effect_count++;
+        if (build.effect_flags.count < 3u) {
+            vec_push(p, &build.effect_flags, &flag, sizeof(flag));
+            vec_push(p, &build.effect_spans, &dot->span,
+                     sizeof(dot->span));
         }
     }
     while (peek(p)->kind != TC_TOK_THEN) {
@@ -762,8 +729,19 @@ static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
             peek2(p)->kind != TC_TOK_LPAREN) {
             parse_fail(p, TC_CE_SYNTAX, clause);
         }
-        parse_asm_clause(p, body, clause);
+        parse_asm_clause(p, &build, clause);
     }
+    body->clause_kinds = (TcParseAsmClauseKind *)build.clause_kinds.items;
+    body->clause_count = build.clause_kinds.count;
+    body->clause_spans = (TcSpan *)build.clause_spans.items;
+    body->clause_empty = (int *)build.clause_empty.items;
+    body->effect_flags = (uint32_t *)build.effect_flags.items;
+    body->effect_count = build.effect_flags.count;
+    body->effect_spans = (TcSpan *)build.effect_spans.items;
+    body->operands = (TcParseAsmOperand *)build.operands.items;
+    body->operand_count = build.operands.count;
+    body->clobbers = (TcParseAsmClobber *)build.clobbers.items;
+    body->clobber_count = build.clobbers.count;
     expect(p, TC_TOK_THEN);
     expect_nl(p);
     {

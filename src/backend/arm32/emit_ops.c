@@ -1187,9 +1187,10 @@ static void emit_intrinsic(TcArm32Emitter *emitter, const TcInstr *instr) {
             tc_arm32_internal_error(emitter, "intrinsic write tag type mismatch");
             return;
         }
-        if (tc_be_intrinsic_bits_folded_source(
+        if (tc_be_intrinsic_bits_folded_source_at(
                 emitter->ir, emitter->unit, emitter->profile->addr_width,
-                instr, &folded_source)) {
+                emitter->current_block, emitter->current_instr,
+                &folded_source)) {
             value_args[0].value = *folded_source;
             value_args[0].name = NULL;
         } else {
@@ -1232,10 +1233,11 @@ static void emit_intrinsic(TcArm32Emitter *emitter, const TcInstr *instr) {
         }
         break;
     case TC_INTR_RT_PLATFORM_TRAP: {
-        TcSpan span;
+        TcSpan span = {0};
         span.file = instr->args[3].name;
         span.line = (uint32_t)instr->args[1].value.konst.bits;
         span.column = (uint32_t)instr->args[2].value.konst.bits;
+        span.invalid_byte_offset = TC_SPAN_NO_INVALID_BYTE;
         tc_arm32_trap(emitter, &span,
                       (TcErrorKind)(uint32_t)instr->args[0].value.konst.bits);
         break;
@@ -1330,9 +1332,21 @@ static void emit_asm(TcArm32Emitter *emitter, const TcInstr *instr) {
         return;
     }
     count = aux->u.asm_body.operand_count;
-    if (!tc_instr_validate(instr)) {
+    if (!tc_instr_validate_word_size(instr, emitter->profile->addr_width)) {
         tc_arm32_internal_error(emitter, "invalid TC_ASM instruction");
         return;
+    }
+    {
+        TcImplError label_impl = tc_asm_validate_labels(
+            aux->u.asm_body.labels, aux->u.asm_body.label_count, emitter->alloc);
+        if (label_impl != TC_IMPL_OK) {
+            if (label_impl == TC_IMPL_OOM) {
+                tc_arm32_oom(emitter, "out of memory");
+            } else {
+                tc_arm32_internal_error(emitter, "invalid TC_ASM labels");
+            }
+            return;
+        }
     }
     if (count != 0u) {
         regs = (uint32_t *)emitter->alloc->alloc(

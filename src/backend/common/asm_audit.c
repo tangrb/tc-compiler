@@ -459,9 +459,15 @@ static int compare_audit_ranges(const void *left, const void *right) {
 static int build_ranges(TcAuditObject *object, const TcIR *ir,
                         char *error, size_t error_capacity) {
     size_t expected = 0u;
+    size_t map_count;
     size_t u;
     uint16_t map_section = UINT16_MAX;
     size_t map_relocs = 0u;
+    uint64_t pair_size = object->wide ? 16u : 8u;
+    uint64_t word_size = object->wide ? 8u : 4u;
+    const TcAuditReloc **map_by_offset = NULL;
+    const char *invalid = NULL;
+    TcImplError impl = TC_IMPL_INTERNAL;
     for (u = 0u; u < ir->nunits; u++) {
         size_t b;
         for (b = 0u; b < ir->units[u].nblocks; b++) {
@@ -477,6 +483,11 @@ static int build_ranges(TcAuditObject *object, const TcIR *ir,
     if (expected == 0u) {
         return TC_IMPL_OK;
     }
+    if (expected > SIZE_MAX / 2u || expected > UINT64_MAX / pair_size) {
+        return fail(error, error_capacity, TC_IMPL_INTERNAL,
+                    "raw asm source mapping is too large");
+    }
+    map_count = expected * 2u;
     for (u = 0u; u < object->section_count; u++) {
         const char *name = section_name(object, (uint16_t)u);
         if (name != NULL && strcmp(name, ".tc_asm_sources") == 0) {
@@ -491,8 +502,7 @@ static int build_ranges(TcAuditObject *object, const TcIR *ir,
         return fail(error, error_capacity, TC_IMPL_INTERNAL,
                     "raw asm source mapping section is missing");
     }
-    if (section_size(object, map_section) !=
-        expected * (object->wide ? 16u : 8u)) {
+    if (section_size(object, map_section) != (uint64_t)expected * pair_size) {
         return fail(error, error_capacity, TC_IMPL_INTERNAL,
                     "raw asm source mapping section has the wrong size");
     }
@@ -501,77 +511,82 @@ static int build_ranges(TcAuditObject *object, const TcIR *ir,
             map_relocs++;
         }
     }
-    if (map_relocs != expected * 2u) {
+    if (map_relocs != map_count) {
         return fail(error, error_capacity, TC_IMPL_INTERNAL,
                     "raw asm source mapping is incomplete");
     }
+    if (map_count > SIZE_MAX / sizeof(*map_by_offset) ||
+        expected > SIZE_MAX / sizeof(*object->ranges)) {
+        return fail(error, error_capacity, TC_IMPL_INTERNAL,
+                    "raw asm source mapping is too large");
+    }
+    map_by_offset = (const TcAuditReloc **)calloc(map_count,
+                                                 sizeof(*map_by_offset));
     object->ranges = (TcAuditRange *)calloc(expected, sizeof(TcAuditRange));
-    if (object->ranges == NULL) {
+    if (map_by_offset == NULL || object->ranges == NULL) {
+        free(map_by_offset);
+        free(object->ranges);
+        object->ranges = NULL;
         return fail(error, error_capacity, TC_IMPL_OOM,
                     "out of memory auditing raw asm ranges");
     }
-    for (u = 0u; u < expected; u++) {
-        uint64_t pair_size = object->wide ? 16u : 8u;
-        uint64_t word_size = object->wide ? 8u : 4u;
-        uint64_t start_offset = u * pair_size;
-        const TcAuditReloc *start = NULL;
-        const TcAuditReloc *end = NULL;
-        size_t j;
-        for (j = 0u; j < object->reloc_count; j++) {
-            const TcAuditReloc *reloc = &object->relocs[j];
-            if (reloc->target_section != map_section) {
-                continue;
-            }
-            if (reloc->offset == start_offset) {
-                start = reloc;
-            } else if (reloc->offset == start_offset + word_size) {
-                end = reloc;
-            }
+    for (u = 0u; u < object->reloc_count; u++) {
+        const TcAuditReloc *reloc = &object->relocs[u];
+        size_t index;
+        if (reloc->target_section != map_section) {
+            continue;
         }
+        if (reloc->offset % word_size != 0u ||
+            reloc->offset / word_size >= (uint64_t)map_count) {
+            invalid = "raw asm source mapping is invalid";
+            goto fail;
+        }
+        index = (size_t)(reloc->offset / word_size);
+        if (map_by_offset[index] != NULL) {
+            invalid = "raw asm source mapping is invalid";
+            goto fail;
+        }
+        map_by_offset[index] = reloc;
+    }
+    for (u = 0u; u < expected; u++) {
+        const TcAuditReloc *start = map_by_offset[u * 2u];
+        const TcAuditReloc *end = map_by_offset[u * 2u + 1u];
+        const TcAuditSymbol *start_symbol;
+        const TcAuditSymbol *end_symbol;
         if (start == NULL || end == NULL ||
             start->symbol >= object->symbol_count ||
             end->symbol >= object->symbol_count) {
-            free(object->ranges);
-            object->ranges = NULL;
-            return fail(error, error_capacity, TC_IMPL_INTERNAL,
-                        "raw asm source mapping is incomplete");
+            invalid = "raw asm source mapping is incomplete";
+            goto fail;
         }
-        {
-            const TcAuditSymbol *start_symbol = &object->symbols[start->symbol];
-            const TcAuditSymbol *end_symbol = &object->symbols[end->symbol];
-            if (start_symbol->shndx == 0u ||
-                start_symbol->shndx != end_symbol->shndx ||
-                start->addend < 0 || end->addend < 0) {
-                free(object->ranges);
-                object->ranges = NULL;
-                return fail(error, error_capacity, TC_IMPL_INTERNAL,
-                            "raw asm source mapping is invalid");
-            }
-            if (start_symbol->type == 3u && end_symbol->type == 3u) {
-                object->ranges[u].start = (uint64_t)start->addend;
-                object->ranges[u].end = (uint64_t)end->addend;
-            } else if (strncmp(start_symbol->name, ".Ltc_asm_", 9u) == 0 &&
-                       strstr(start_symbol->name, "_raw_start") != NULL &&
-                       strncmp(end_symbol->name, ".Ltc_asm_", 9u) == 0 &&
-                       strstr(end_symbol->name, "_raw_end") != NULL) {
-                object->ranges[u].start = start_symbol->value +
-                                          (uint64_t)start->addend;
-                object->ranges[u].end = end_symbol->value +
-                                        (uint64_t)end->addend;
-            } else {
-                free(object->ranges);
-                object->ranges = NULL;
-                return fail(error, error_capacity, TC_IMPL_INTERNAL,
-                            "raw asm source mapping is invalid");
-            }
-            if (object->ranges[u].start > object->ranges[u].end) {
-                free(object->ranges);
-                object->ranges = NULL;
-                return fail(error, error_capacity, TC_IMPL_INTERNAL,
-                            "raw asm source mapping is invalid");
-            }
-            object->ranges[u].section = start_symbol->shndx;
+        start_symbol = &object->symbols[start->symbol];
+        end_symbol = &object->symbols[end->symbol];
+        if (start_symbol->shndx == 0u ||
+            start_symbol->shndx != end_symbol->shndx ||
+            start->addend < 0 || end->addend < 0) {
+            invalid = "raw asm source mapping is invalid";
+            goto fail;
         }
+        if (start_symbol->type == 3u && end_symbol->type == 3u) {
+            object->ranges[u].start = (uint64_t)start->addend;
+            object->ranges[u].end = (uint64_t)end->addend;
+        } else if (strncmp(start_symbol->name, ".Ltc_asm_", 9u) == 0 &&
+                   strstr(start_symbol->name, "_raw_start") != NULL &&
+                   strncmp(end_symbol->name, ".Ltc_asm_", 9u) == 0 &&
+                   strstr(end_symbol->name, "_raw_end") != NULL) {
+            object->ranges[u].start = start_symbol->value +
+                                      (uint64_t)start->addend;
+            object->ranges[u].end = end_symbol->value +
+                                    (uint64_t)end->addend;
+        } else {
+            invalid = "raw asm source mapping is invalid";
+            goto fail;
+        }
+        if (object->ranges[u].start > object->ranges[u].end) {
+            invalid = "raw asm source mapping is invalid";
+            goto fail;
+        }
+        object->ranges[u].section = start_symbol->shndx;
     }
     object->range_count = expected;
     if (expected > 1u) {
@@ -581,14 +596,19 @@ static int build_ranges(TcAuditObject *object, const TcIR *ir,
     for (u = 1u; u < expected; u++) {
         if (object->ranges[u - 1u].section == object->ranges[u].section &&
             object->ranges[u].start < object->ranges[u - 1u].end) {
-            free(object->ranges);
-            object->ranges = NULL;
-            object->range_count = 0u;
-            return fail(error, error_capacity, TC_IMPL_INTERNAL,
-                        "raw asm source ranges overlap or are out of order");
+            invalid = "raw asm source ranges overlap or are out of order";
+            goto fail;
         }
     }
+    free(map_by_offset);
     return TC_IMPL_OK;
+
+fail:
+    free(map_by_offset);
+    free(object->ranges);
+    object->ranges = NULL;
+    object->range_count = 0u;
+    return fail(error, error_capacity, impl, invalid);
 }
 
 static int is_managed_label(const char *name) {

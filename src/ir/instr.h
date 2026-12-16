@@ -113,5 +113,6 @@ int tc_instr_has_result(const TcInstr *instr);
 int tc_instr_is_terminator(const TcInstr *instr);
 int tc_instr_lhs_is_valid(const TcInstr *instr);
 int tc_instr_validate(const TcInstr *instr);
+int tc_instr_validate_word_size(const TcInstr *instr, unsigned word_size);
 
 #endif /* TC_IR_INSTR_H */

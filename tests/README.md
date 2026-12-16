@@ -344,8 +344,9 @@ python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance \
 ```
 
 CI/ASan 的 push 运行会分别生成并签名 candidate/ASan acceptance bundle。Release 使用
-`tests/tools/acceptance_bundle.py verify` 校验同一提交的 workflow、ref、内容身份、证据哈希与
-attestation，只补跑 release-only 长跳转、分支 diff 和发布审计；bundle 缺失、损坏或身份不匹配均失败关闭。
+`tests/tools/acceptance_bundle.py verify --build-dir <build>` 校验同一提交的 workflow、ref、内容身份、
+证据哈希、完整 CTest/gates/closeout 记录集合与 attestation，只补跑 release-only 长跳转、分支 diff 和
+发布审计；bundle 缺失、损坏、记录缺项或身份不匹配均失败关闭。
 
 PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享契约、CMake、测试基建和工作流
 变更自动升级为全量。push/tag 的完整 core/gates/closeout 在 Linux 执行，macOS 执行 fast 与

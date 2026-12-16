@@ -12,6 +12,7 @@
  */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "frontend/input.h"
@@ -1331,6 +1332,65 @@ static void test_field_annotation_shape(void) {
                 TC_STAGE_SYN, TC_CE_SYNTAX, 3, 28, "bare field annotation");
 }
 
+static char *make_repeated_asm_header(size_t count, int effects) {
+    static const char prefix[] = "#program\nunsafe then\n    _ = asm.aarch64";
+    static const char clause[] = " out() ";
+    static const char effect[] = ".memory";
+    static const char suffix[] = " then\n    end\nend\n";
+    const char *item = effects ? effect : clause;
+    size_t item_size = effects ? sizeof(effect) - 1u : sizeof(clause) - 1u;
+    size_t size = sizeof(prefix) - 1u + count * item_size + sizeof(suffix);
+    char *source = (char *)malloc(size);
+    size_t offset = 0;
+    size_t i;
+    if (source == NULL) {
+        return NULL;
+    }
+    memcpy(source + offset, prefix, sizeof(prefix) - 1u);
+    offset += sizeof(prefix) - 1u;
+    for (i = 0u; i < count; i++) {
+        memcpy(source + offset, item, item_size);
+        offset += item_size;
+    }
+    memcpy(source + offset, suffix, sizeof(suffix));
+    return source;
+}
+
+static void test_asm_header_growth(void) {
+    size_t count = 2048u;
+    int effects;
+    for (effects = 0; effects <= 1; effects++) {
+        char *source = make_repeated_asm_header(count, effects);
+        TcParseModule *module = NULL;
+        TcFrontendDiag diag;
+        TcImplError impl = TC_IMPL_OK;
+        int rc;
+        CHECK(source != NULL);
+        if (source == NULL) {
+            continue;
+        }
+        rc = tc_parse_source("test.tc", (const uint8_t *)source, strlen(source),
+                             &module, &diag, &impl);
+        CHECK_EQ(rc, 0);
+        CHECK(module != NULL);
+        if (module != NULL) {
+            CHECK(module->nbody >= 3u);
+            if (module->nbody >= 3u) {
+                const TcParseAsm *body = module->body[1].instr.asm_body;
+                CHECK(body != NULL);
+                if (body != NULL) {
+                    size_t expected = effects ? 3u : 5u;
+                    CHECK_EQ(effects ? body->effect_count : body->clause_count,
+                             expected);
+                }
+            }
+            CHECK(module->arena.total < 2u * 1024u * 1024u);
+            tc_parse_module_destroy(module);
+        }
+        free(source);
+    }
+}
+
 int main(void) {
     test_num();
     test_lex_tokens();
@@ -1351,6 +1411,7 @@ int main(void) {
     test_determinism();
     test_accept_forms();
     test_field_annotation_shape();
+    test_asm_header_growth();
     if (failures != 0) {
         printf("front-end unit: %d failure(s) in %d checks\n", failures, checks);
         return 1;

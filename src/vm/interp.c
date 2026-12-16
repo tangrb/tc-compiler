@@ -415,7 +415,7 @@ static int do_intrinsic(TcVm *vm, TcVmFrame *frame, const TcInstr *instr) {
         }
         return 1;
     case TC_INTR_RT_PLATFORM_TRAP: {
-        TcSpan span;
+        TcSpan span = {0};
         if (!intrinsic_const_u32(instr, 0u, &code) ||
             !intrinsic_const_u32(instr, 1u, &line) ||
             !intrinsic_const_u32(instr, 2u, &column) ||
@@ -425,6 +425,7 @@ static int do_intrinsic(TcVm *vm, TcVmFrame *frame, const TcInstr *instr) {
         span.file = instr->args[3].name;
         span.line = line;
         span.column = column;
+        span.invalid_byte_offset = TC_SPAN_NO_INVALID_BYTE;
         return tc_vm_trap(vm, &span, (TcErrorKind)code);
     }
     default:

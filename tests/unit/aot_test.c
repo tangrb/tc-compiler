@@ -957,8 +957,9 @@ static void test_intrinsic_bits_fold(void) {
                                        conversion - unit->blocks[0].instrs,
                                        &source));
     CHECK(source == &conversion->args[0].value);
-    CHECK(tc_be_intrinsic_bits_folded_source(ir, unit, profile.addr_width,
-                                             write, &source));
+    CHECK(tc_be_intrinsic_bits_folded_source_at(
+              ir, unit, profile.addr_width, 0u,
+              (size_t)(write - unit->blocks[0].instrs), &source));
     write->args[0].value.konst.bits = (uint64_t)TC_TY_I32;
     CHECK(!tc_be_intrinsic_bits_fold_at(ir, unit, profile.addr_width, 0u,
                                         conversion - unit->blocks[0].instrs,

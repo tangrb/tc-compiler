@@ -66,6 +66,12 @@ def main() -> int:
                 text, linemap = build(args.tc_aot, FIXTURES / relative, profile, work, label)
                 for needle in needles:
                     require(needle in text, f"{label}: missing IR detail {needle}")
+                require('text="' not in text,
+                        f"{label}: raw body was escaped instead of printed by line")
+                if label == "multiline":
+                    require(all(f"raw_line {index}:" in text
+                                for index in range(1, raw_lines + 1)),
+                            "multiline raw body lacks numbered raw lines")
                 entries = [entry for entry in linemap["entries"] if "raw_line" in entry]
                 require(len(entries) == raw_lines,
                         f"{label}: expected {raw_lines} raw-line entries, got {len(entries)}")

@@ -9,9 +9,8 @@
 int tc_be_intrinsic_bits_fold_at(const TcIR *ir, const TcUnit *unit,
                                  unsigned word_size, size_t block,
                                  size_t index, const TcOperand **source);
-int tc_be_intrinsic_bits_folded_source(const TcIR *ir, const TcUnit *unit,
-                                       unsigned word_size,
-                                       const TcInstr *write,
-                                       const TcOperand **source);
+int tc_be_intrinsic_bits_folded_source_at(const TcIR *ir, const TcUnit *unit,
+                                          unsigned word_size, size_t block,
+                                          size_t index, const TcOperand **source);
 
 #endif /* TC_BACKEND_COMMON_INTRINSIC_BITS_H */

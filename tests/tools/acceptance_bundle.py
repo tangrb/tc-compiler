@@ -27,6 +27,7 @@ PROVENANCE_SCHEMA = ROOT / "docs/gates/schemas/acceptance-bundle-provenance.sche
 PHASES = ("ctest", "gates", "closeout")
 CONTENT_FIELDS = ("head", "worktree", "toolchain_sha256",
                   "cmake_cache_sha256", "build_artifacts_sha256")
+CTEST_EXCLUDES = (r"^adversarial\.", r"^conformance\.s10_long_branch$")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 REPOSITORY_RE = re.compile(r"[^/\s]+/[^/\s]+\Z")
 
@@ -307,6 +308,19 @@ def verify_attestation(path: Path, *, repo: str, workflow: str, ref: str,
     raise BundleError(f"attestation subject digest mismatch for {path.name}")
 
 
+def expected_phase_ids(build_dir: Path, phase: str) -> list[str]:
+    if phase == "ctest":
+        items = acceptance.select_ctest_items(
+            build_dir, [], list(CTEST_EXCLUDES), [])
+    elif phase == "gates":
+        items = acceptance.select_gate_items(build_dir, None)
+    elif phase == "closeout":
+        items = acceptance.select_closeout_items(build_dir)
+    else:
+        raise BundleError(f"unknown acceptance phase {phase!r}")
+    return [item.id for item in items]
+
+
 def verify_bundle(args: argparse.Namespace) -> dict:
     require_repository(args.repo)
     require_commit(args.commit)
@@ -325,6 +339,15 @@ def verify_bundle(args: argparse.Namespace) -> dict:
     if identity["head"] != args.commit:
         raise BundleError("bundle content identity does not match the audited commit")
     verify_files(bundle, manifest)
+    expected_ids = getattr(args, "expected_ids", None)
+    if expected_ids is None:
+        build_dir = getattr(args, "build_dir", None)
+        if build_dir is None:
+            raise BundleError("a build directory is required to verify completeness")
+        expected_ids = {
+            phase: expected_phase_ids(Path(build_dir), phase)
+            for phase in PHASES
+        }
     for phase in PHASES:
         if phase not in manifest["phases"]:
             if phase == "closeout" and not getattr(args, "require_closeout", False):
@@ -336,6 +359,13 @@ def verify_bundle(args: argparse.Namespace) -> dict:
         records = value["records"]
         if not records or len({record["id"] for record in records}) != len(records):
             raise BundleError(f"{phase}: empty or duplicate bundle records")
+        expected = expected_ids.get(phase)
+        if not isinstance(expected, list) or not expected:
+            raise BundleError(f"{phase}: missing expected acceptance item set")
+        observed_ids = {record["id"] for record in records}
+        if len(expected) != len(set(expected)) or observed_ids != set(expected):
+            raise BundleError(
+                f"{phase}: bundle records do not match the complete acceptance item set")
         summary = acceptance.state_summary(records)
         if summary != value["summary"] or summary[acceptance.PASSED] != len(records):
             raise BundleError(f"{phase}: bundle summary is not fully passing")
@@ -356,14 +386,16 @@ def verify_bundle(args: argparse.Namespace) -> dict:
 
 
 def fake_phase(report_dir: Path, phase: str, identity: dict,
-               item_id: str, kind: str) -> None:
+               item_id: str, kind: str, *extra_ids: str) -> None:
     report_dir.mkdir(parents=True, exist_ok=True)
     log = report_dir / f"{phase}.log"
     log.write_bytes(b"passed\n")
-    item = acceptance.Item(id=item_id, kind=kind)
-    record = acceptance.item_record(
-        item, acceptance.PASSED, duration_s=0.1,
-        evidence=acceptance.evidence_record(log, report_dir))
+    records = []
+    for current_id in (item_id, *extra_ids):
+        item = acceptance.Item(id=current_id, kind=kind)
+        records.append(acceptance.item_record(
+            item, acceptance.PASSED, duration_s=0.1,
+            evidence=acceptance.evidence_record(log, report_dir)))
     phase_identity = dict(identity, phase=phase, shard_count=1,
                           test_jobs=1, selection={})
     identity_hash = acceptance.sha256_bytes(
@@ -371,7 +403,7 @@ def fake_phase(report_dir: Path, phase: str, identity: dict,
     acceptance.write_state(
         acceptance.state_path(report_dir, identity_hash, phase, 0, 1),
         phase_identity, identity_hash, phase, 0, 1,
-        acceptance.PASSED, [record])
+        acceptance.PASSED, records)
 
 
 def selftest() -> int:
@@ -390,7 +422,7 @@ def selftest() -> int:
         }
         reports = {phase: root / phase for phase in PHASES}
         fake_phase(reports["ctest"], "ctest", identity,
-                   "conformance.fake", "ctest")
+                   "conformance.fake", "ctest", "conformance.fake2")
         fake_phase(reports["gates"], "gates", identity,
                    "adversarial.fake", "ctest")
         fake_phase(reports["closeout"], "closeout", identity,
@@ -407,7 +439,12 @@ def selftest() -> int:
         verify_args = argparse.Namespace(
             bundle=output, repo="owner/repo", commit="a" * 40,
             workflow=".github/workflows/ci.yml", event="push",
-            ref="refs/tags/v0.0.50", no_attestation=True)
+            ref="refs/tags/v0.0.50", no_attestation=True,
+            expected_ids={
+                "ctest": ["conformance.fake", "conformance.fake2"],
+                "gates": ["adversarial.fake"],
+                "closeout": ["closeout:fake"],
+            })
         verify_bundle(verify_args)
 
         def expect_failure(function, message: str) -> None:
@@ -433,6 +470,14 @@ def selftest() -> int:
         write_json(manifest_path, changed)
         expect_failure(lambda: verify_bundle(verify_args),
                        "inconsistent bundle summary was accepted")
+        manifest_path.write_bytes(original_manifest)
+        changed = json.loads(original_manifest)
+        changed["phases"]["ctest"]["records"].pop()
+        changed["phases"]["ctest"]["summary"] = acceptance.state_summary(
+            changed["phases"]["ctest"]["records"])
+        write_json(manifest_path, changed)
+        expect_failure(lambda: verify_bundle(verify_args),
+                       "incomplete bundle record set was accepted")
         manifest_path.write_bytes(original_manifest)
         extra = output / "extra.txt"
         extra.write_text("unexpected", encoding="utf-8")
@@ -520,6 +565,7 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--runner-arch", required=True)
     verify = commands.add_parser("verify")
     verify.add_argument("--bundle", type=Path, required=True)
+    verify.add_argument("--build-dir", type=Path, required=True)
     verify.add_argument("--repo", required=True)
     verify.add_argument("--commit", required=True)
     verify.add_argument("--workflow", required=True)

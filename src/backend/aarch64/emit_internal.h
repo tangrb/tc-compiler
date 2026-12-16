@@ -64,6 +64,8 @@ typedef struct TcA64Emitter {
     const TcUnit *unit;
     size_t unit_index;
     size_t instr_index;
+    size_t current_block;
+    size_t current_instr;
     TcA64Slot *slots;
     size_t slot_count;
     uint64_t frame_size;

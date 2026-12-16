@@ -83,6 +83,10 @@ def adversarial_cases(work: Path, tc_aot: Path, tc_vm: Path) -> int:
         ("duplicate-managed-label-ref", asm_program("@@L:\n        nop\n        @@L:\n        b @@L"), "aarch64-linux-user", "TC_CE_ASM_LABEL"),
         ("managed-forward-ref", asm_program("b @@L\n        @@L:\n        nop"), "aarch64-linux-user", None),
         ("riscv-cc", asm_program("nop", "clobber(cc)", "riscv32"), "riscv32-baremetal", "TC_CE_ASM_CLOBBER"),
+        ("repeated-empty-clauses", asm_program("nop", " ".join(["out()"] * 4096)),
+         "aarch64-linux-user", "TC_CE_ASM_OPERAND"),
+        ("repeated-effects", asm_program("nop", selector="aarch64" + ".memory" * 4096),
+         "aarch64-linux-user", "TC_CE_ASM_EFFECT"),
     ]
     context = work / "context-keywords.tc"
     context.write_text(

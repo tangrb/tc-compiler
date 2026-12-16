@@ -156,6 +156,25 @@ static int asm_imm_type_valid(const TcType *type) {
     return type != NULL && tc_type_is_integer(type);
 }
 
+static int asm_imm_value_valid(const TcAsmOperand *operand, unsigned word_size) {
+    unsigned width = tc_type_bits(operand->imm_type, word_size);
+    uint64_t mask;
+    uint64_t low;
+    if (width == 0u) {
+        return 0;
+    }
+    if (width >= 64u) {
+        return 1;
+    }
+    mask = (UINT64_C(1) << width) - 1u;
+    low = operand->imm_value & mask;
+    if (tc_type_is_signed_integer(operand->imm_type) &&
+        (low & (UINT64_C(1) << (width - 1u))) != 0u) {
+        return operand->imm_value == (low | ~mask);
+    }
+    return operand->imm_value == low;
+}
+
 static uint32_t asm_expected_clobber_reg(TcAsmTarget target, const char *name) {
     static const char *const riscv_names[] = {
         "t0", "t1", "t2", "t3", "t4", "t5", "t6",
@@ -192,9 +211,12 @@ static int intrinsic_field_operand_valid(const TcOperand *operand) {
            operand->field.fields != NULL;
 }
 
-int tc_instr_validate(const TcInstr *instr) {
+int tc_instr_validate_word_size(const TcInstr *instr, unsigned word_size) {
     size_t i;
     size_t outputs = 0u;
+    if (word_size != 32u && word_size != 64u) {
+        return 0;
+    }
     if (instr == NULL || (unsigned)instr->op >= (unsigned)TC_OPCODE_COUNT) {
         return 0;
     }
@@ -294,6 +316,15 @@ int tc_instr_validate(const TcInstr *instr) {
     if ((unsigned)instr->aux->u.asm_body.target >= (unsigned)TC_ASM_RISCV32 + 1u) {
         return 0;
     }
+    if ((instr->aux->u.asm_body.flags &
+         ~(uint32_t)(TC_ASM_VOLATILE | TC_ASM_MEMORY)) != 0u) {
+        return 0;
+    }
+    if (instr->aux->u.asm_body.text_size != 0u &&
+        memchr(instr->aux->u.asm_body.text, '\0',
+               instr->aux->u.asm_body.text_size) != NULL) {
+        return 0;
+    }
     if ((instr->aux->u.asm_body.text_size != 0u &&
          (instr->aux->u.asm_body.text == NULL ||
           instr->aux->u.asm_body.line_count == 0u)) ||
@@ -327,6 +358,7 @@ int tc_instr_validate(const TcInstr *instr) {
             }
         } else if (operand->type != NULL ||
                    !asm_imm_type_valid(operand->imm_type) ||
+                   !asm_imm_value_valid(operand, word_size) ||
                    operand->src.kind != TC_OP_DISCARD) {
             return 0;
         }
@@ -363,6 +395,15 @@ int tc_instr_validate(const TcInstr *instr) {
                         operand->object_id) {
                     return 0;
                 }
+            }
+        }
+    }
+    for (i = 0u; i < instr->aux->u.asm_body.output_object_count; i++) {
+        size_t j;
+        for (j = 0u; j < i; j++) {
+            if (instr->aux->u.asm_body.output_objects[i] ==
+                instr->aux->u.asm_body.output_objects[j]) {
+                return 0;
             }
         }
     }
@@ -403,6 +444,21 @@ int tc_instr_validate(const TcInstr *instr) {
             return 0;
         }
     }
+    if (instr->aux->u.asm_body.label_count <= 16u) {
+        for (i = 0u; i < instr->aux->u.asm_body.label_count; i++) {
+            size_t j;
+            for (j = 0u; j < i; j++) {
+                const TcAsmLabel *prior =
+                    &instr->aux->u.asm_body.labels[j];
+                if (strcmp(prior->name,
+                           instr->aux->u.asm_body.labels[i].name) == 0 ||
+                    prior->symbol_suffix ==
+                        instr->aux->u.asm_body.labels[i].symbol_suffix) {
+                    return 0;
+                }
+            }
+        }
+    }
     {
         size_t offset = 0u;
         for (i = 0u; i < instr->aux->u.asm_body.line_count; i++) {
@@ -424,4 +480,8 @@ int tc_instr_validate(const TcInstr *instr) {
         }
     }
     return 1;
+}
+
+int tc_instr_validate(const TcInstr *instr) {
+    return tc_instr_validate_word_size(instr, 64u);
 }

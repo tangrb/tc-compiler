@@ -2036,6 +2036,8 @@ static void emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit,
             tc_riscv32_write(emitter, ".L%zu_block%zu:\n", unit_index, b);
             for (i = 0; i < unit->blocks[b].n; i++) {
                 emitter->instr_index = instr_cursor++;
+                emitter->current_block = b;
+                emitter->current_instr = i;
                 if (tc_be_intrinsic_bits_fold_at(
                         emitter->ir, unit, emitter->profile->addr_width, b, i,
                         NULL)) {

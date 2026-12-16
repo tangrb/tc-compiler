@@ -139,27 +139,13 @@ int tc_be_intrinsic_bits_fold_at(const TcIR *ir, const TcUnit *unit,
     return 1;
 }
 
-int tc_be_intrinsic_bits_folded_source(const TcIR *ir, const TcUnit *unit,
-                                       unsigned word_size,
-                                       const TcInstr *write,
-                                       const TcOperand **source) {
-    size_t block;
-    if (ir == NULL || unit == NULL || write == NULL) {
+int tc_be_intrinsic_bits_folded_source_at(const TcIR *ir, const TcUnit *unit,
+                                          unsigned word_size, size_t block,
+                                          size_t index, const TcOperand **source) {
+    if (ir == NULL || unit == NULL || block >= unit->nblocks ||
+        index >= unit->blocks[block].n || index == 0u) {
         return 0;
     }
-    for (block = 0u; block < unit->nblocks; block++) {
-        const TcBlock *current = &unit->blocks[block];
-        size_t i;
-        for (i = 0u; i < current->n; i++) {
-            if (&current->instrs[i] != write) {
-                continue;
-            }
-            if (i == 0u) {
-                return 0;
-            }
-            return tc_be_intrinsic_bits_fold_at(ir, unit, word_size, block,
-                                                i - 1u, source);
-        }
-    }
-    return 0;
+    return tc_be_intrinsic_bits_fold_at(ir, unit, word_size, block, index - 1u,
+                                        source);
 }

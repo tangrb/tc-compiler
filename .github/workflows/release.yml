@@ -156,6 +156,7 @@ jobs:
             --dir .tmp/asan-bundle
           python3 tests/tools/acceptance_bundle.py verify \
             --bundle .tmp/candidate-bundle \
+            --build-dir build \
             --repo "$GITHUB_REPOSITORY" \
             --commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/ci.yml \
@@ -163,6 +164,7 @@ jobs:
             --require-closeout
           python3 tests/tools/acceptance_bundle.py verify \
             --bundle .tmp/asan-bundle \
+            --build-dir build \
             --repo "$GITHUB_REPOSITORY" \
             --commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/asan.yml \

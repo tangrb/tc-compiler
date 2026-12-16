@@ -178,6 +178,7 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "github.event.workflow_run.conclusion == 'success'",
             "startsWith(github.event.workflow_run.head_branch, 'v')",
             "tests/tools/acceptance_bundle.py verify",
+            "--build-dir build",
             "candidate-acceptance-bundle",
             "asan-acceptance-bundle",
             "--require-closeout",
@@ -193,6 +194,8 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
         failures.append(f"{CASE_ID}: release must reuse candidate bundles, not rerun full phases")
     if workflow.count("tests/tools/acceptance_bundle.py verify") != 2:
         failures.append(f"{CASE_ID}: release must verify both candidate and ASan bundles")
+    if workflow.count("--build-dir build") != 2:
+        failures.append(f"{CASE_ID}: bundle verification must bind the audited build")
     require_pattern(
         r"gh run list --workflow gdb-evidence\.yml\s+\\\s*"
         r"--commit \"\$RELEASE_COMMIT\" --event workflow_dispatch\s+\\\s*"
@@ -816,6 +819,9 @@ def selftest() -> int:
         (".github/workflows/release.yml",
          lambda text: text.replace("tests/tools/acceptance_bundle.py verify",
                                    "true", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("            --build-dir build \\\n", "", 1),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace("candidate-acceptance-bundle",
