@@ -51,6 +51,7 @@ PASS 证据。
 `frontend.inline_asm` 覆盖 113 个冻结子用例与 32 个扩展对抗样本；`ir.asm_intrinsics` 覆盖 51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性。
 `backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 覆盖三 profile 执行、clobber/ABI、大偏移写回、literal pool/mapping symbol/跨 section 对象审计、DWARF 与确定性。
 `runtime.intrinsics` 覆盖 12 个冻结 intrinsic-IR 子用例、四 profile、checked/O2、损坏/缺失/错配/非零扩展负向测试；write 使用 `uint64` 零扩展位模式，顶层 `br_if` EOF 显式生成 platform exit。
+`adversarial.security_hardening` 覆盖巨型布局失败关闭、导入/诊断预算、100k 成员与 20k 标签线性查重、二进制侧车上限和 GDB 同用户访问；对应实现契约见 `src/CONTRACTS.md`。
 
 审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，

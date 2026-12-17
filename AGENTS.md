@@ -117,6 +117,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项收尾检查；其中 48 项复用 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均逐项保存证据，中断后可用同一命令续跑。`--phase static` 仅跑收尾检查，`--no-reuse-gates` 与 `--no-resume-static` 分别强制重跑对应门禁；`tests/acceptance.py --mode auto` 对新建全量运行使用单进程 CTest 调度并生成虚拟分片，CI/ASan/Release 与 PR 模板同步强制。
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
+- 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；GDB 仅接受同 UID/GID 对端。
 - 0.0.50 当前验证：完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 10/10、closeout 51/51 通过；分支收尾完成。
 - 版本：0.0.50 工具链/语言与契约 2 已落地；产品行为已实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
@@ -131,9 +132,10 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 实现级退出码只由 `tc_impl_error_exit` 映射：OK→0、USAGE→2、IO/UNAVAILABLE/OOM→70、
   INTERNAL→71；源/输出 IO、能力不可用与实际 OOM 不得映射为 71。
 - 文档化实现上限：单源文件 4 MiB、单 Token 16 KiB（源码与运行时输入）、
-  CT 常量镜像 64 MiB、类型/块嵌套 256 层；
-  超出是 `tc_error_internal`（退出 71），不是语言诊断。AOT 还检查
-  `frame_total*(D+1) <= stack_size`（VM 宿主帧不受此限），ARM32 代码窗口
+  CT 常量镜像 64 MiB、类型/块嵌套 256 层、导入闭包 8192 个模块/256 层深度、
+  诊断 4096 条；超出是 `tc_error_internal`（退出 71），不是语言诊断。
+  `tc --test` 的 `stdout.bin`/`stdin.bin` 各最多 64 MiB，超出为用法错误（退出 2）。
+  AOT 还检查 `frame_total*(D+1) <= stack_size`（VM 宿主帧不受此限），ARM32 代码窗口
   1 MiB；单函数 30000 指令有 far-branch 回归，更大规模受宿主/工具链资源影响，
   不纳入门禁。
 
@@ -167,7 +169,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
    其中 `adversarial.backend_efficiency_m2`、`adversarial.backend_efficiency_m4`、
-   `adversarial.mutation`、`adversarial.inline_asm` 与 `adversarial.runtime_layout` 为 slow，其余 14 项为 fast。发布工作流变更还必须通过
+   `adversarial.mutation`、`adversarial.inline_asm` 与 `adversarial.runtime_layout` 为 slow，其余 15 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
 6. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
    语义、运行时、后端、工具链、文件身份或发布门禁变更不得以 N/A 跳过。PR 运行 fast/受影响对抗，

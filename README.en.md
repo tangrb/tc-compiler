@@ -73,7 +73,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (fourteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
+# Adversarial tests (fifteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Focused 0.0.49 backend-efficiency gates
@@ -194,6 +194,9 @@ the artifact path.
 - W-aware runtime semantics for integers, floats, conversions, exact formatting and input.
 - Reference VM with five regions, objects/field sub-objects, pointer states, all 51 opcodes,
   calls/`D`, I/O, mandatory traps, commit semantics and checked-build checks.
+- Layout, frame, temporary and argument-copy arithmetic is non-wrapping, and VM field
+  accesses enforce object ranges. Import closure, diagnostic count, duplicate-name checks
+  and binary test sidecars have explicit resource budgets.
 - Isolated 32/64 profiles; the VM executes `aarch64-linux-user`, `aarch64-baremetal`,
   `arm32-baremetal`, `riscv32-baremetal` and `w32`.
 
@@ -313,8 +316,10 @@ Dependencies, milestones, risks and exit conditions are defined in the
   `tc`/`tc-vm`/`tc-aot`.
 - Implementation errors share one mapping: `OK`→0, `USAGE`→2, `IO/UNAVAILABLE/OOM`→70,
   `INTERNAL`→71.
-- Documented limits: 4 MiB source, 16 KiB token, 64 MiB CT constant image and 256 type/block nesting
-  levels; exceeding them is an implementation error (exit 71), not a language diagnostic.
+- Documented limits: 4 MiB source, 16 KiB token, 64 MiB CT constant image, 256 type/block nesting
+  levels, 8192 modules, 256 import depth and 4096 diagnostics. Exceeding them is an
+  implementation error (exit 71), not a language diagnostic.
+- `tc --test` caps each `stdout.bin`/`stdin.bin` at 64 MiB; exceeding the cap is a usage error (exit 2).
 - AOT additionally enforces `frame_total*(D+1) <= stack_size`; the ARM32 code window is 1 MiB.
 - Target selection, ABI, region bases, runtime seams and test conventions are in
   [src/CONTRACTS.md](src/CONTRACTS.md) and [tests/README.md](tests/README.md).

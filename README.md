@@ -184,6 +184,8 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 - W 相关运行时语义核：整数、浮点、转换、精确格式化与输入。
 - 参考 VM：五区、对象与字段子对象、指针状态、全部 51 个 opcode、调用/`D`、I/O、
   必选 trap、提交语义与 checked 检查。
+- 布局、帧、临时区和参数拷贝使用不回绕运算；VM 字段访问执行对象区间检查。
+  导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式资源预算。
 - 32/64 档案隔离；VM 可执行 `aarch64-linux-user`、`aarch64-baremetal`、
   `arm32-baremetal`、`riscv32-baremetal` 与 `w32`。
 
@@ -280,7 +282,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口为 `tc`/`tc-vm`/`tc-aot`。
 - 实现级错误统一映射：`OK`→0、`USAGE`→2、`IO/UNAVAILABLE/OOM`→70、`INTERNAL`→71。
 - 实现上限：单源文件 4 MiB、单 Token 16 KiB、CT 常量镜像 64 MiB、类型/块嵌套 256 层；
-  超出为实现错误（退出 71），不是语言诊断。
+  导入闭包最多 8192 个模块、256 层深度，诊断最多 4096 条；超出为实现错误（退出 71），不是语言诊断。
+- `tc --test` 的 `stdout.bin`/`stdin.bin` 各最多 64 MiB，超出为用法错误（退出 2）。
 - AOT 额外检查 `frame_total*(D+1) <= stack_size`；ARM32 代码窗口为 1 MiB。
 - 目标选择、ABI、区基址、运行时缝与测试口径见
   [src/CONTRACTS.md](src/CONTRACTS.md) 与 [tests/README.md](tests/README.md)。

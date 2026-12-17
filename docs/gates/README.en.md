@@ -33,6 +33,9 @@ semantic authorities.
   rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
   (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
   symbols and raw same-name GLOBAL UND entities.
+- 0.0.50 implementation hardening covers non-wrapping layout/frame/argument-copy arithmetic,
+  VM field ranges, import/diagnostic budgets, linear duplicate checks, binary sidecar limits
+  and same-user GDB access through `adversarial.security_hardening`.
 - The current suite registers 158 CTests (78 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 451 checks. The 0.0.50 M4 full CTest 158/158, adversarial 20/20, focused ASan/UBSan 10/10 and closeout 51/51 pass.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.
@@ -67,6 +70,7 @@ semantic authorities.
 | 0.0.50 admission/M0b | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `adversarial.inline_asm_gate`, `adversarial.inline_asm_m0b` |
 | 0.0.50 product | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 | 0.0.50 release hardening | `adversarial.release_workflow`, `adversarial.backend_efficiency_m0a`, `conformance.abi_reverse`, `tests/tools/abi_mutation_audit.py`, CI required-tool and tracked-fixture checks |
+| 0.0.50 implementation security | `adversarial.security_hardening`, `vm.gdb.protocol`, `project.test_runner`, `src/CONTRACTS.md` |
 | 0.0.50 acceptance infrastructure | `tests/acceptance.py`, `tests/closeout.py`, `tests/tools/acceptance_bundle.py`, `tests/tools/test_impact.py`, CI/ASan/GDB Evidence/nightly workflows |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.

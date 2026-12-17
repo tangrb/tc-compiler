@@ -642,9 +642,9 @@ diagnostic:
 
 | Area | Files | Facts |
 | --- | --- | --- |
-| Module discovery | `frontend/module.h`, `module.c` | root must be `#program`; import DFS in source order; importer directory then include roots in order; bound parent-directory identity plus actual final entry name is the instance key; `module_order` fixed before IMPORT/SEM; `#program` import target is parsed but not recursed |
+| Module discovery | `frontend/module.h`, `module.c` | root must be `#program`; iterative depth-first import traversal in source order; importer directory then include roots in order; bound parent-directory identity plus actual final entry name is the instance key; identity hash table and geometric module/frame growth; `module_order` fixed before IMPORT/SEM; `#program` import target is parsed but not recursed; 8192-module and 256-depth budgets are implementation errors |
 | IMPORT | `frontend/module.c`, `sem.c` | the five `TC_CE_IMPORT_*` codes report in the IMPORT stage; duplicate/circular priority; import names occupy the module namespace; imported private access; diamond reuse keeps one instance |
-| Names/members | `frontend/sem.h`, `sem.c` | value/type/label namespaces; module `Self`/`m`; bare value member is `FUNCTION_SCOPE_ACCESS`; struct name in value position is `TYPE_MISMATCH`; duplicate member/parameter/local diagnostics; public/private and `PRIVATE_TYPE` positions |
+| Names/members | `frontend/sem.h`, `sem.c` | value/type/label namespaces; module `Self`/`m`; bare value member is `FUNCTION_SCOPE_ACCESS`; struct name in value position is `TYPE_MISMATCH`; duplicate member/parameter/local diagnostics use hash indexes while preserving source-order related positions; public/private and `PRIVATE_TYPE` positions |
 | Types/literals | `frontend/sem.c` | one interned type table per Analyze, scalar singletons, `ptr`/`fnptr` interning, nominal structs; `isize`/`usize` independent of fixed-width types; literal category/suffix/sign/range per W |
 | Conversions | `frontend/sem.c` | category matrix before width for `bitcast`; `trunc` only narrows; `cast` is numeric/bool only; W-dependent widths |
 | Layout/`sizeof` facts | `frontend/sem.c`, `ir/structs.h` | fields are compact, `@padding(N)` adds N bytes, no implicit alignment or tail padding; sum overflow in W-bit `usize` is SEM `LAYOUT_OVERFLOW`; types never cache layout |
@@ -693,8 +693,11 @@ implementation error; allocation failure follows the common OOM path.
 - If positional and named call arguments or make fields are mixed and the
   argument/field set would otherwise be complete, `ARGUMENT_ORDER`/`FIELD_ORDER`
   is reported at the first *named* argument/field.
-- Module layout/type definitions use a dependency-first DFS postorder over the
-  import DAG; diagnostics still use `module_order`.
+- Module layout/type definitions use an iterative dependency-first DFS postorder over the
+  import DAG; diagnostics still use `module_order`. Module identity lookup, duplicate
+  member/field/label/local checks and reverse topological ordering use hash tables or a
+  deterministic min-heap rather than quadratic scans. The 4096-diagnostic budget is an
+  implementation error, not a language diagnostic.
 - `Self.S` is not type syntax (`Self` is a keyword, not `IDENT`); type
   parameters do not accept `Self.*`. Qualified imported type names use
   `m.S`.

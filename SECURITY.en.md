@@ -40,6 +40,16 @@ Please include:
 - documented fail-fast/diagnostic behavior;
 - issues requiring an already-compromised host.
 
+## Current security boundaries
+
+- The compiler rejects oversized source, import closures and diagnostics using documented
+  limits; layout, frame, temporary and argument-copy arithmetic is non-wrapping.
+- VM field accesses enforce object ranges, and each binary test sidecar is capped at 64 MiB.
+- GDB serves only same-UID/GID local peers: loopback TCP with `SO_PEERCRED` on Linux and a
+  private Unix socket with `getpeereid` on macOS.
+- See [`src/CONTRACTS.md`](src/CONTRACTS.md) for implementation contracts and
+  `adversarial.security_hardening` for regression coverage.
+
 ## Public channels
 
 Public Issues, PRs, and Discussions must not include exploit details before a fix.

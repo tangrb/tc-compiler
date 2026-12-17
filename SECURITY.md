@@ -40,6 +40,13 @@
 - 已明确 fail-fast/诊断的行为；
 - 需要已攻陷宿主才能利用的问题。
 
+## 当前安全边界
+
+- 编译器按文档化上限拒绝超量源码、导入闭包和诊断；布局、帧、临时区及参数拷贝使用不回绕运算。
+- VM 字段访问执行对象区间检查；二进制测试侧车各最多 64 MiB。
+- GDB 仅服务本机同 UID/GID 对端：Linux 使用回环 TCP 与 `SO_PEERCRED`，macOS 使用私有 Unix socket 与 `getpeereid`。
+- 详细实现契约见 [`src/CONTRACTS.md`](src/CONTRACTS.md)，回归入口为 `adversarial.security_hardening`。
+
 ## 公开渠道
 
 修复前，公开 Issue、PR 与 Discussion 不得包含可利用细节。

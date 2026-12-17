@@ -89,7 +89,7 @@ closed instead of skipping. Common commands:
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 # PR impact analysis (infrastructure or shared-contract changes select the full suite)
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
-# Adversarial tests (fourteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
+# Adversarial tests (fifteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Harness concurrent stress regression
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure

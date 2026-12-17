@@ -269,6 +269,10 @@ IR from parse IR + SEM + CT).  `ir/`, `runtime/`, `vm/`, `backend/` and
   temporary and argument-copy arithmetic is checked before VM access or artifact
   publication. Exceeding them returns `tc_error_internal` (exit 71); it is never a
   language diagnostic.
+- Module loading is iterative with hash-indexed identities and geometric growth;
+  duplicate member/field/label/local checks preserve source-order diagnostics without
+  quadratic scans. `tc --test` caps each binary sidecar at 64 MiB, and GDB accepts only
+  same-UID/GID peers on Linux TCP or macOS Unix sockets.
 - Do not reintroduce a C host public library, embedding API, host ABI, or
   AOT embed mode.
 - Both 32-bit and 64-bit targets are in scope. `usize`/`isize` are platform-word
