@@ -12,6 +12,7 @@
 
 #include <string.h>
 
+#include "base/checked.h"
 #include "runtime/semantics.h"
 
 /* ------------------------------------------------------------------------- */
@@ -186,6 +187,8 @@ static int frame_index_for_address(TcVm *vm, uint64_t address,
 static uint8_t *storage_host(TcVm *vm, uint64_t address, uint64_t size,
                              int *ok) {
     TcRegionKind region;
+    uint64_t offset;
+    uint64_t available;
     *ok = 0;
     if (!region_of_address(vm, address, &region)) {
         return NULL;
@@ -195,26 +198,29 @@ static uint8_t *storage_host(TcVm *vm, uint64_t address, uint64_t size,
         if (!frame_index_for_address(vm, address, &index)) {
             return NULL;
         }
-        if (address - vm->frames[index].base + size >
-            (uint64_t)vm->frames[index].mem_size) {
+        offset = address - vm->frames[index].base;
+        available = (uint64_t)vm->frames[index].mem_size;
+        if (offset > available || size > available - offset) {
             return NULL;
         }
         *ok = 1;
-        return vm->frames[index].mem + (address - vm->frames[index].base);
+        return vm->frames[index].mem + (size_t)offset;
     }
     if (region == TC_REG_STATIC) {
-        if (address - vm->static_base + size > vm->static_size) {
+        offset = address - vm->static_base;
+        if (offset > vm->static_size || size > vm->static_size - offset) {
             return NULL;
         }
         *ok = 1;
-        return vm->static_mem + (address - vm->static_base);
+        return vm->static_mem + (size_t)offset;
     }
     if (region == TC_REG_DEVICE) {
-        if (address - vm->device_base + size > vm->device_size) {
+        offset = address - vm->device_base;
+        if (offset > vm->device_size || size > vm->device_size - offset) {
             return NULL;
         }
         *ok = 1;
-        return vm->device_mem + (address - vm->device_base);
+        return vm->device_mem + (size_t)offset;
     }
     return NULL;
 }
@@ -269,13 +275,12 @@ static int add_field_objects(TcVm *vm, uint64_t start, const TcType *type,
         uint32_t index;
         int ok = 0;
         uint64_t size = tc_vm_type_size(vm, field->type, &ok);
-        if (!ok) {
+        if (!ok || !tc_checked_add_u64(start, field->offset, &child.start)) {
             return tc_vm_impl(vm, TC_IMPL_INTERNAL);
         }
         memset(&child, 0, sizeof(child));
         child.ir_object = UINT32_MAX;
         child.region = region;
-        child.start = start + field->offset;
         child.size = size;
         child.type = field->type;
         child.writable = writable;
@@ -312,12 +317,17 @@ static TcVmObject *find_object(TcVm *vm, uint64_t address,
     }
     for (i = 0; i < vm->nobjects; i++) {
         TcVmObject *object = &vm->objects[i];
-        int live = address >= object->start &&
-                   address - object->start < object->size;
-        int one_past = allow_one_past && object->size != 0 &&
-                       address == object->start + object->size;
+        int live;
+        int one_past;
         int type_match;
         int better;
+        if (object->size > UINT64_MAX - object->start) {
+            continue;
+        }
+        live = address >= object->start &&
+              address - object->start < object->size;
+        one_past = allow_one_past && object->size != 0 &&
+                   address == object->start + object->size;
         if (!live && !one_past) {
             continue;
         }
@@ -374,6 +384,9 @@ static TcVmObject *find_access_object(TcVm *vm, uint64_t address,
         int one_past;
         int type_match;
         int better;
+        if (object->size > UINT64_MAX - object->start) {
+            continue;
+        }
         if (address < object->start) {
             continue;
         }
@@ -423,6 +436,9 @@ static int ptr_arith_in_bounds(TcVm *vm, uint64_t pointer, uint64_t result,
         TcVmObject *object = &vm->objects[i];
         int live;
         int one_past;
+        if (object->size > UINT64_MAX - object->start) {
+            continue;
+        }
         if (pointer < object->start) {
             continue;
         }
@@ -678,6 +694,9 @@ static int host_read_value(TcVm *vm, const uint8_t *host, const TcType *type,
         out->bits = 0;
         return 1;
     }
+    if (size == 0 || size > 8u) {
+        return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+    }
     out->ptr = NULL;
     if (type->tag == TC_TY_BOOL) {
         out->bits = tc_sem_bool_from_byte(host[0]);
@@ -696,13 +715,16 @@ int tc_vm_write_host_value(TcVm *vm, uint8_t *host, const TcType *type,
         return tc_vm_impl(vm, TC_IMPL_INTERNAL);
     }
     if (type->tag == TC_TY_STRUCT) {
-        if (value->ptr == NULL) {
+        if (value->ptr == NULL || size > SIZE_MAX) {
             return tc_vm_impl(vm, TC_IMPL_INTERNAL);
         }
         if (size != 0) {
             memmove(host, value->ptr, (size_t)size);
         }
         return 1;
+    }
+    if (size == 0 || size > 8u) {
+        return tc_vm_impl(vm, TC_IMPL_INTERNAL);
     }
     if (type->tag == TC_TY_BOOL) {
         host[0] = value->bits != 0 ? 1u : 0u;
@@ -725,6 +747,10 @@ static const TcType *field_storage(TcVm *vm, TcVmFrame *frame,
     uint8_t *host;
     uint8_t *base_host = NULL;
     uint64_t base_address = 0;
+    uint64_t base_size = 0;
+    uint64_t offset = 0;
+    uint64_t size;
+    int has_base_object = 0;
     size_t i;
     int ok = 0;
 
@@ -734,18 +760,24 @@ static const TcType *field_storage(TcVm *vm, TcVmFrame *frame,
     }
     type = frame->unit->vreg_types[operand->field.base];
     if (frame->vreg_obj[operand->field.base] != UINT32_MAX) {
-        base_address = vm->objects[frame->vreg_obj[operand->field.base]].start;
+        TcVmObject *object = &vm->objects[frame->vreg_obj[operand->field.base]];
+        base_address = object->start;
+        base_size = object->size;
+        has_base_object = 1;
         base_host = storage_host(vm, base_address, 0, &ok);
         if (!ok) {
             return NULL;
         }
     } else {
         base_host = frame->regs[operand->field.base].ptr;
+        base_size = tc_vm_type_size(vm, type, &ok);
+        if (!ok) {
+            return NULL;
+        }
     }
-    if (base_host == NULL) {
+    if (base_host == NULL || base_size > SIZE_MAX) {
         return NULL;
     }
-    host = base_host;
     for (i = 0; i < operand->field.nfields; i++) {
         const TcStructDef *def = struct_def_for(vm, type);
         const TcField *field;
@@ -753,17 +785,24 @@ static const TcType *field_storage(TcVm *vm, TcVmFrame *frame,
             return NULL;
         }
         field = &def->fields[operand->field.fields[i]];
-        host += field->offset;
+        if (!tc_checked_add_u64(offset, field->offset, &offset)) {
+            return NULL;
+        }
         type = field->type;
     }
+    size = tc_vm_type_size(vm, type, &ok);
+    if (!ok || offset > base_size || size > base_size - offset) {
+        return NULL;
+    }
+    host = base_host + (size_t)offset;
     if (out_host != NULL) {
         *out_host = host;
     }
     if (out_addr != NULL) {
-        if (base_address == 0) {
+        if (!has_base_object) {
             *out_addr = 0;
-        } else {
-            *out_addr = base_address + (uint64_t)(host - base_host);
+        } else if (!tc_checked_add_u64(base_address, offset, out_addr)) {
+            return NULL;
         }
     }
     return type;
@@ -1258,11 +1297,8 @@ int tc_vm_func_from_address(const TcVm *vm, uint64_t address,
 /* Frames.                                                                   */
 /* ------------------------------------------------------------------------- */
 
-static uint64_t align_up_u64(uint64_t value, uint64_t alignment) {
-    if (alignment == 0) {
-        return value;
-    }
-    return (value + alignment - 1u) / alignment * alignment;
+static int align_up_u64(uint64_t value, uint64_t alignment, uint64_t *out) {
+    return tc_checked_align_up_u64(value, alignment, out);
 }
 
 static int grow_frames(TcVm *vm) {
@@ -1290,6 +1326,8 @@ int tc_vm_push_frame(TcVm *vm, const TcUnit *unit, uint32_t func_id,
     TcVmFrame *frame;
     uint64_t alignment = vm->profile->target->stack_align;
     uint64_t base;
+    uint64_t frame_end;
+    uint64_t absolute_base;
     uint32_t *top_indices = NULL;
     size_t i;
 
@@ -1307,12 +1345,15 @@ int tc_vm_push_frame(TcVm *vm, const TcUnit *unit, uint32_t func_id,
         return tc_vm_impl(vm, TC_IMPL_INTERNAL);
     }
     info = &vm->units[unit_index];
-    base = align_up_u64(vm->frame_top, alignment);
-    if (base + info->frame_size > (uint64_t)vm->profile->stack_size ||
-        base + info->frame_size > vm->frame_region_size) {
+    if (info->frame_size > SIZE_MAX || info->temp_size > SIZE_MAX ||
+        !align_up_u64(vm->frame_top, alignment, &base) ||
+        !tc_checked_add_u64(base, info->frame_size, &frame_end) ||
+        frame_end > (uint64_t)vm->profile->stack_size ||
+        frame_end > vm->frame_region_size ||
+        !tc_checked_add_u64(base, vm->profile->region[TC_REG_FRAME].base,
+                            &absolute_base)) {
         return tc_vm_impl(vm, TC_IMPL_INTERNAL);
     }
-    base += vm->profile->region[TC_REG_FRAME].base;
     if (!grow_frames(vm)) {
         return 0;
     }
@@ -1322,14 +1363,20 @@ int tc_vm_push_frame(TcVm *vm, const TcUnit *unit, uint32_t func_id,
     frame->unit = unit;
     frame->info = info;
     frame->func_id = func_id;
-    frame->base = base;
+    frame->base = absolute_base;
     frame->mem_size = info->frame_size == 0 ? 1u : (size_t)info->frame_size;
     frame->mem = (uint8_t *)tc_vm_calloc(vm, frame->mem_size, 1u);
     frame->temps_size = info->temp_size == 0 ? 1u : (size_t)info->temp_size;
     frame->temps = (uint8_t *)tc_vm_calloc(vm, frame->temps_size, 1u);
     frame->defined_size = (size_t)info->frame_size;
     if (vm->profile->checked_build && frame->defined_size != 0) {
-        size_t bitmap = (frame->defined_size + 7u) / 8u;
+        uint64_t bitmap64;
+        size_t bitmap;
+        if (!tc_checked_add_u64(frame->defined_size, 7u, &bitmap64)) {
+            tc_vm_impl(vm, TC_IMPL_INTERNAL);
+            goto fail;
+        }
+        bitmap = (size_t)(bitmap64 / 8u);
         frame->defined = (uint8_t *)tc_vm_calloc(vm, bitmap, 1u);
     }
     frame->regs = (TcVmValue *)tc_vm_calloc(
@@ -1364,7 +1411,10 @@ int tc_vm_push_frame(TcVm *vm, const TcUnit *unit, uint32_t func_id,
         memset(&clone, 0, sizeof(clone));
         clone.ir_object = ir_id;
         clone.region = TC_REG_FRAME;
-        clone.start = base + object->offset;
+        if (!tc_checked_add_u64(absolute_base, object->offset, &clone.start)) {
+            tc_vm_impl(vm, TC_IMPL_INTERNAL);
+            goto fail;
+        }
         clone.size = object->size;
         clone.type = object->type;
         clone.writable = object->writable;
@@ -1413,8 +1463,7 @@ int tc_vm_push_frame(TcVm *vm, const TcUnit *unit, uint32_t func_id,
     }
     tc_vm_free(vm, top_indices);
     frame->valid = 1;
-    vm->frame_top = base + info->frame_size -
-                    vm->profile->region[TC_REG_FRAME].base;
+    vm->frame_top = frame_end;
     if (vm->stats != NULL && vm->frame_top > vm->stats->region_peak[TC_REG_FRAME]) {
         vm->stats->region_peak[TC_REG_FRAME] = vm->frame_top;
     }
@@ -1517,7 +1566,12 @@ static int build_unit_infos(TcVm *vm) {
                 if (type->tag == TC_TY_STRUCT) {
                     int ok = 0;
                     uint64_t size;
-                    temp_size = (size_t)align_up_u64(temp_size, 8u);
+                    uint64_t aligned;
+                    if (!align_up_u64(temp_size, 8u, &aligned) ||
+                        aligned > SIZE_MAX) {
+                        return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+                    }
+                    temp_size = (size_t)aligned;
                     info->temp_off[v] = temp_size;
                     size = tc_vm_type_size(vm, type, &ok);
                     if (!ok || size > SIZE_MAX - temp_size) {
@@ -1572,7 +1626,14 @@ static int build_unit_infos(TcVm *vm) {
                 return tc_vm_impl(vm, TC_IMPL_INTERNAL);
             }
         }
-        info->frame_size = align_up_u64(max_end, alignment);
+        {
+            uint64_t frame_size;
+            if (!align_up_u64(max_end, alignment, &frame_size) ||
+                frame_size > SIZE_MAX) {
+                return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+            }
+            info->frame_size = (size_t)frame_size;
+        }
         info->temp_size = temp_size;
     }
     if (vm->ir->nfuncs != 0) {
@@ -1612,13 +1673,21 @@ static int build_static_storage(TcVm *vm) {
             max_end = object->offset + object->size;
         }
     }
-    vm->static_size = max_end == 0 ? 1u : max_end;
-    vm->static_mem = (uint8_t *)tc_vm_calloc(vm, (size_t)vm->static_size, 1u);
+    if (max_end > SIZE_MAX) {
+        return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+    }
+    vm->static_size = max_end == 0 ? 1u : (size_t)max_end;
+    vm->static_mem = (uint8_t *)tc_vm_calloc(vm, vm->static_size, 1u);
     if (vm->static_mem == NULL) {
         return 0;
     }
     if (vm->profile->checked_build) {
-        size_t bitmap = (size_t)((vm->static_size + 7u) / 8u);
+        uint64_t bitmap64;
+        size_t bitmap;
+        if (!tc_checked_add_u64(vm->static_size, 7u, &bitmap64)) {
+            return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+        }
+        bitmap = (size_t)(bitmap64 / 8u);
         vm->static_defined = (uint8_t *)tc_vm_calloc(vm, bitmap, 1u);
         if (vm->static_defined == NULL) {
             return 0;
@@ -1634,7 +1703,10 @@ static int build_static_storage(TcVm *vm) {
         memset(&clone, 0, sizeof(clone));
         clone.ir_object = (uint32_t)i;
         clone.region = TC_REG_STATIC;
-        clone.start = vm->static_base + object->offset;
+        if (!tc_checked_add_u64(vm->static_base, object->offset,
+                                &clone.start)) {
+            return tc_vm_impl(vm, TC_IMPL_INTERNAL);
+        }
         clone.size = object->size;
         clone.type = object->type;
         clone.writable = object->writable;

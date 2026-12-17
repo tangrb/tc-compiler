@@ -39,6 +39,7 @@ FIXED_LABELS = {
     "adversarial.diagnostics": {"conformance", "fast"},
     "adversarial.pointer_state": {"conformance", "fast"},
     "adversarial.filesystem": {"toolchain", "fast"},
+    "adversarial.security_hardening": {"toolchain", "fast"},
     "adversarial.release_workflow": {"toolchain", "fast"},
     "adversarial.runtime_size": {"toolchain", "fast"},
     "adversarial.mutation": {"toolchain", "slow"},
@@ -62,8 +63,8 @@ FIXED_LABELS = {
     "adversarial.inline_asm": {"toolchain", "aot", "slow"},
     "toolchain.implementation_evidence": {"toolchain", "fast"},
 }
-TOTAL_CTESTS = 157
-FAST_CTESTS = 77
+TOTAL_CTESTS = 158
+FAST_CTESTS = 78
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "harness.selftest_stress",
@@ -495,8 +496,8 @@ def main() -> int:
                 if attribute == "section" and relative in section_attribute_sources:
                     continue
                 non_format_attributes.append(f"{relative}: {attribute}")
-    check(gnu_sources == ["src/driver/aot_driver.c"],
-          "GNU feature exposure is limited to the Linux executable-path fallback")
+    check(gnu_sources == ["src/driver/aot_driver.c", "src/vm/gdb.c"],
+          "GNU feature exposure is limited to the Linux executable-path fallback and SO_PEERCRED")
     check(default_sources == [],
           "translation units do not enable the broad glibc default feature set")
     check(forbidden_sources == [],

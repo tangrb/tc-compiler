@@ -25,8 +25,24 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint64_t align_up(uint64_t value, uint64_t align) {
-    return (value + align - 1u) & ~(align - 1u);
+#include "base/checked.h"
+
+static int riscv32_plan_add(TcRiscv32Emitter *emitter, uint64_t left,
+                            uint64_t right, uint64_t *out) {
+    if (!tc_checked_add_u64(left, right, out)) {
+        tc_riscv32_error(emitter, "argument stack size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int riscv32_plan_align(TcRiscv32Emitter *emitter, uint64_t value,
+                              uint64_t alignment, uint64_t *out) {
+    if (!tc_checked_align_up_u64(value, alignment, out)) {
+        tc_riscv32_error(emitter, "argument stack size overflow");
+        return 0;
+    }
+    return 1;
 }
 
 static void plan_one(TcRiscv32Emitter *emitter, const TcType *type,
@@ -55,7 +71,9 @@ static void plan_one(TcRiscv32Emitter *emitter, const TcType *type,
             } else {
                 slot->kind = TC_RISCV32_ARG_STACK;
                 slot->stack_offset = *nsaa;
-                *nsaa += 4u;
+                if (!riscv32_plan_add(emitter, *nsaa, 4u, nsaa)) {
+                    return;
+                }
             }
             return;
         }
@@ -82,19 +100,26 @@ static void plan_one(TcRiscv32Emitter *emitter, const TcType *type,
             slot->stack_words = 1u;
             slot->stack_byte_offset = 4u;
             slot->stack_offset = *nsaa;
-            *nsaa += 4u;
+            if (!riscv32_plan_add(emitter, *nsaa, 4u, nsaa)) {
+                return;
+            }
             *ncrn = 8u;
             return;
         }
         /* TC structs are byte-packed (standard §3.7); the base RISC-V
          * convention gives by-value aggregates a four-byte stack slot. */
         align = 4u;
-        *nsaa = align_up(*nsaa, align);
+        if (!riscv32_plan_align(emitter, *nsaa, align, nsaa)) {
+            return;
+        }
         slot->kind = TC_RISCV32_ARG_STACK;
         slot->stack_offset = *nsaa;
         slot->stack_words = words;
         slot->stack_byte_offset = 0;
-        *nsaa += (uint64_t)words * 4u;
+        if (!riscv32_plan_add(emitter, *nsaa, (uint64_t)words * 4u,
+                              nsaa)) {
+            return;
+        }
         return;
     }
     if (width > 32u) {
@@ -111,14 +136,20 @@ static void plan_one(TcRiscv32Emitter *emitter, const TcType *type,
             slot->reg = 7u;
             slot->split64 = 1;
             slot->stack_offset = *nsaa;
-            *nsaa += 4u;
+            if (!riscv32_plan_add(emitter, *nsaa, 4u, nsaa)) {
+                return;
+            }
             *ncrn = 8u;
             return;
         }
-        *nsaa = align_up(*nsaa, 8u);
+        if (!riscv32_plan_align(emitter, *nsaa, 8u, nsaa)) {
+            return;
+        }
         slot->kind = TC_RISCV32_ARG_STACK;
         slot->stack_offset = *nsaa;
-        *nsaa += 8u;
+        if (!riscv32_plan_add(emitter, *nsaa, 8u, nsaa)) {
+            return;
+        }
         return;
     }
     slot->words = 1;
@@ -130,7 +161,9 @@ static void plan_one(TcRiscv32Emitter *emitter, const TcType *type,
     }
     slot->kind = TC_RISCV32_ARG_STACK;
     slot->stack_offset = *nsaa;
-    *nsaa += 4u;
+    if (!riscv32_plan_add(emitter, *nsaa, 4u, nsaa)) {
+        return;
+    }
 }
 
 void tc_riscv32_plan_arguments(TcRiscv32Emitter *emitter,
@@ -158,7 +191,9 @@ void tc_riscv32_plan_arguments(TcRiscv32Emitter *emitter,
         }
     }
     out->stack_bytes = nsaa;
-    out->outgoing_size = align_up(nsaa, 16u);
+    if (!riscv32_plan_align(emitter, nsaa, 16u, &out->outgoing_size)) {
+        return;
+    }
 }
 
 void tc_riscv32_plan_return(TcRiscv32Emitter *emitter, const TcType *ret,

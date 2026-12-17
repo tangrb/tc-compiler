@@ -30,6 +30,13 @@
  * implementation-level error, never a language diagnostic. */
 #define TC_FRONTEND_MAX_NESTING 256u
 
+/* Import closure and diagnostic budgets.  They bound host stack, descriptor
+ * and memory use for untrusted projects and are implementation errors when
+ * exceeded, never language diagnostics. */
+#define TC_FRONTEND_MAX_MODULES 8192u
+#define TC_FRONTEND_MAX_IMPORT_DEPTH 256u
+#define TC_FRONTEND_MAX_DIAGNOSTICS 4096u
+
 typedef struct TcArenaBlock TcArenaBlock;
 
 typedef struct {

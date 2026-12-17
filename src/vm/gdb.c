@@ -2,6 +2,9 @@
 #define _DARWIN_C_SOURCE
 #else
 #define _POSIX_C_SOURCE 200809L
+#if defined(__linux__)
+#define _GNU_SOURCE
+#endif
 #endif
 
 #include "vm/gdb.h"
@@ -10,6 +13,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <signal.h>
@@ -21,6 +25,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 #include "base/fd.h"
@@ -70,6 +75,9 @@ typedef struct TcGdbSession {
     TcGdbJournal *journal;
     int listener;
     int client;
+    int listener_unix;
+    char socket_dir[PATH_MAX];
+    char socket_path[PATH_MAX];
     int no_ack;
     int extended;
     int connected;
@@ -2356,6 +2364,27 @@ static unsigned debug_boundary(void *ctx, TcVm *vm, uint32_t frame_index,
     return flags;
 }
 
+static int gdb_peer_allowed(int fd) {
+#if defined(__APPLE__)
+    uid_t uid;
+    gid_t gid;
+    if (getpeereid(fd, &uid, &gid) != 0) {
+        return 0;
+    }
+    return uid == geteuid() && gid == getegid();
+#elif defined(__linux__)
+    struct ucred credential;
+    socklen_t length = sizeof(credential);
+    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &credential, &length) != 0) {
+        return 0;
+    }
+    return credential.uid == geteuid() && credential.gid == getegid();
+#else
+    (void)fd;
+    return 0;
+#endif
+}
+
 static int accept_client(TcGdbSession *session) {
     while (!session->exiting) {
         if (tc_gdb_host_interrupt) {
@@ -2364,6 +2393,11 @@ static int accept_client(TcGdbSession *session) {
         }
         session->client = tc_fd_relocate(accept(session->listener, NULL, NULL));
         if (session->client >= 0) {
+            if (!gdb_peer_allowed(session->client)) {
+                (void)close(session->client);
+                session->client = -1;
+                continue;
+            }
             session->connected = 1;
             session->closing = 0;
             session->no_ack = 0;
@@ -2424,6 +2458,68 @@ static int run_free(TcGdbSession *session) {
 }
 
 static int open_listener(TcGdbSession *session, unsigned requested) {
+#if defined(__APPLE__)
+    struct sockaddr_un address;
+    const char *tmp = getenv("TMPDIR");
+    int length;
+    (void)requested;
+    session->listener_unix = 1;
+    if (tmp == NULL || *tmp == '\0') {
+        tmp = "/tmp";
+    }
+    length = snprintf(session->socket_dir, sizeof(session->socket_dir),
+                      "%s/tc-gdb-XXXXXX", tmp);
+    if (length < 0 || (size_t)length + sizeof("/rsp.sock") >
+                          sizeof(address.sun_path)) {
+        tmp = "/tmp";
+        length = snprintf(session->socket_dir, sizeof(session->socket_dir),
+                          "%s/tc-gdb-XXXXXX", tmp);
+    }
+    if (length < 0 || (size_t)length >= sizeof(session->socket_dir) ||
+        (size_t)length + sizeof("/rsp.sock") > sizeof(address.sun_path)) {
+        session->listener_unix = 0;
+        errno = ENAMETOOLONG;
+        return 0;
+    }
+    if (mkdtemp(session->socket_dir) == NULL) {
+        session->listener_unix = 0;
+        return 0;
+    }
+    length = snprintf(session->socket_path, sizeof(session->socket_path),
+                      "%s/rsp.sock", session->socket_dir);
+    if (length < 0 || (size_t)length >= sizeof(session->socket_path)) {
+        (void)rmdir(session->socket_dir);
+        session->socket_dir[0] = '\0';
+        session->listener_unix = 0;
+        errno = ENAMETOOLONG;
+        return 0;
+    }
+    session->listener = tc_fd_relocate(socket(AF_UNIX, SOCK_STREAM, 0));
+    if (session->listener < 0) {
+        (void)rmdir(session->socket_dir);
+        session->socket_dir[0] = '\0';
+        session->listener_unix = 0;
+        return 0;
+    }
+    memset(&address, 0, sizeof(address));
+    address.sun_family = AF_UNIX;
+    memcpy(address.sun_path, session->socket_path,
+           strlen(session->socket_path) + 1u);
+    if (bind(session->listener, (struct sockaddr *)&address,
+             sizeof(address)) != 0 ||
+        listen(session->listener, 1) != 0) {
+        (void)close(session->listener);
+        session->listener = -1;
+        (void)unlink(session->socket_path);
+        (void)rmdir(session->socket_dir);
+        session->socket_dir[0] = '\0';
+        session->socket_path[0] = '\0';
+        session->listener_unix = 0;
+        return 0;
+    }
+    session->port = 0;
+    return 1;
+#else
     struct sockaddr_in address;
     socklen_t length = sizeof(address);
     int yes = 1;
@@ -2445,6 +2541,23 @@ static int open_listener(TcGdbSession *session, unsigned requested) {
     }
     session->port = ntohs(address.sin_port);
     return 1;
+#endif
+}
+
+static void close_listener(TcGdbSession *session) {
+    if (session->listener >= 0) {
+        (void)close(session->listener);
+        session->listener = -1;
+    }
+#if defined(__APPLE__)
+    if (session->listener_unix) {
+        (void)unlink(session->socket_path);
+        (void)rmdir(session->socket_dir);
+        session->socket_path[0] = '\0';
+        session->socket_dir[0] = '\0';
+        session->listener_unix = 0;
+    }
+#endif
 }
 
 static void init_stats(TcGdbSession *session, TcVmStats *stats) {
@@ -2559,7 +2672,11 @@ TcVmStatus tc_vm_run_gdb(const TcIR *ir, const TcPlatformProfile *profile,
         goto done;
     }
     listener_ready = 1;
+#if defined(__APPLE__)
+    fprintf(stderr, "tc-vm: gdbstub on unix:%s\n", session.socket_path);
+#else
     fprintf(stderr, "tc-vm: gdbstub on 127.0.0.1:%" PRIu64 "\n", session.port);
+#endif
     if (fflush(stderr) != 0) {
         vm.impl = TC_IMPL_IO;
         goto done;
@@ -2655,9 +2772,7 @@ done:
     if (initialized) {
         tc_vm_teardown(&vm);
     }
-    if (session.listener >= 0) {
-        close(session.listener);
-    }
+    close_listener(&session);
     if (session.client >= 0) {
         close(session.client);
     }

@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "base/checked.h"
 #include "backend/common/asm_emit.h"
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
@@ -748,6 +749,37 @@ static int unit_returns_indirect(TcA64RetPlan *plan) {
     return plan->kind == TC_A64_RET_INDIRECT;
 }
 
+static int a64_checked_add(TcA64Emitter *emitter, uint64_t left, uint64_t right,
+                           uint64_t *out) {
+    if (!tc_checked_add_u64(left, right, out)) {
+        tc_a64_error(emitter, "frame size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int a64_checked_align(TcA64Emitter *emitter, uint64_t value,
+                             uint64_t alignment, uint64_t *out) {
+    if (!tc_checked_align_up_u64(value, alignment, out)) {
+        tc_a64_error(emitter, "frame size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int a64_reserve(TcA64Emitter *emitter, uint64_t *cursor,
+                       uint64_t alignment, uint64_t size,
+                       uint64_t *out_offset) {
+    uint64_t offset;
+    if (!a64_checked_align(emitter, *cursor, alignment, &offset)) {
+        return 0;
+    }
+    if (out_offset != NULL) {
+        *out_offset = offset;
+    }
+    return a64_checked_add(emitter, offset, size, cursor);
+}
+
 static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
     uint64_t cursor = 0;
     uint64_t frame_objects = 0;
@@ -806,9 +838,14 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
             if (object->region == TC_REG_STATIC) {
                 emitter->slots[v].kind = TC_A64_SLOT_STATIC;
             } else if (object->region == TC_REG_FRAME) {
+                uint64_t end;
                 emitter->slots[v].kind = TC_A64_SLOT_FRAME;
-                if (object->offset + object->size > emitter->frame_object_end) {
-                    emitter->frame_object_end = object->offset + object->size;
+                if (!a64_checked_add(emitter, object->offset, object->size,
+                                     &end)) {
+                    return 0;
+                }
+                if (end > emitter->frame_object_end) {
+                    emitter->frame_object_end = end;
                 }
                 frame_objects++;
             } else {
@@ -832,17 +869,21 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
         emitter->slots[v].size = size;
         emitter->slots[v].type = type;
     }
-    cursor = (emitter->frame_object_end + 7u) & ~UINT64_C(7);
+    if (!a64_checked_align(emitter, emitter->frame_object_end, 8u, &cursor)) {
+        return 0;
+    }
     for (v = 0; v < unit->nvregs; v++) {
         if (emitter->slots[v].kind != TC_A64_SLOT_TEMP) {
             continue;
         }
-        cursor = (cursor + 7u) & ~UINT64_C(7);
-        emitter->slots[v].offset = cursor;
-        cursor += emitter->slots[v].size;
+        if (!a64_reserve(emitter, &cursor, 8u, emitter->slots[v].size,
+                         &emitter->slots[v].offset)) {
+            return 0;
+        }
     }
-    emitter->scratch_offset = (cursor + 7u) & ~UINT64_C(7);
-    cursor = emitter->scratch_offset + 16u;
+    if (!a64_reserve(emitter, &cursor, 8u, 16u, &emitter->scratch_offset)) {
+        return 0;
+    }
     emitter->scratch_buffer_size = 0;
     emitter->scratch_buffer_offset = 0;
     for (b = 0; b < unit->nblocks; b++) {
@@ -888,8 +929,11 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
         }
     }
     if (emitter->scratch_buffer_size != 0) {
-        emitter->scratch_buffer_offset = (cursor + 7u) & ~UINT64_C(7);
-        cursor = emitter->scratch_buffer_offset + emitter->scratch_buffer_size;
+        if (!a64_reserve(emitter, &cursor, 8u,
+                         emitter->scratch_buffer_size,
+                         &emitter->scratch_buffer_offset)) {
+            return 0;
+        }
     }
     emitter->sret_offset = 0;
     {
@@ -901,14 +945,18 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
         }
         tc_a64_plan_return(emitter, ret_type, &ret);
         if (unit_returns_indirect(&ret)) {
-            emitter->sret_offset = (cursor + 7u) & ~UINT64_C(7);
-            cursor = emitter->sret_offset + 8u;
+            if (!a64_reserve(emitter, &cursor, 8u, 8u,
+                             &emitter->sret_offset)) {
+                return 0;
+            }
         }
     }
     emitter->read_scratch_offset = 0;
     if (emitter->unit_has_read) {
-        emitter->read_scratch_offset = (cursor + 7u) & ~UINT64_C(7);
-        cursor = emitter->read_scratch_offset + 8u;
+        if (!a64_reserve(emitter, &cursor, 8u, 8u,
+                         &emitter->read_scratch_offset)) {
+            return 0;
+        }
     }
     emitter->unit_has_float = 0;
     for (b = 0; b < unit->nblocks; b++) {
@@ -927,18 +975,27 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
     }
     emitter->float_state_offset = 0;
     if (emitter->unit_has_float) {
-        emitter->float_state_offset = (cursor + 7u) & ~UINT64_C(7);
-        cursor = emitter->float_state_offset + 16u;
+        if (!a64_reserve(emitter, &cursor, 8u, 16u,
+                         &emitter->float_state_offset)) {
+            return 0;
+        }
     }
     emitter->shadow_offset = 0;
     emitter->shadow_size = 0;
     if (emitter->profile->checked_build) {
-        emitter->shadow_size = (emitter->frame_object_end + 7u) / 8u;
+        uint64_t shadow_bits;
+        if (!a64_checked_add(emitter, emitter->frame_object_end, 7u,
+                             &shadow_bits)) {
+            return 0;
+        }
+        emitter->shadow_size = shadow_bits / 8u;
         if (emitter->shadow_size == 0) {
             emitter->shadow_size = 1;
         }
-        emitter->shadow_offset = (cursor + 7u) & ~UINT64_C(7);
-        cursor = emitter->shadow_offset + emitter->shadow_size;
+        if (!a64_reserve(emitter, &cursor, 8u, emitter->shadow_size,
+                         &emitter->shadow_offset)) {
+            return 0;
+        }
     }
     emitter->frame_desc_count = 0;
     for (v = 0; v < unit->nvregs; v++) {
@@ -1099,22 +1156,25 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
             }
         }
     }
-    cursor = (cursor + 15u) & ~UINT64_C(15);
+    if (!a64_checked_align(emitter, cursor, 16u, &cursor)) {
+        return 0;
+    }
     {
         uint64_t stack_limit = emitter->profile->stack_size;
         uint64_t depth = emitter->profile->depth_D != 0
                              ? emitter->profile->depth_D
                              : 1u;
+        uint64_t worst;
+        uint64_t total;
         if (stack_limit == 0) {
             stack_limit = emitter->profile->region[TC_REG_FRAME].size;
         }
-        uint64_t worst;
-        if (asm_save_size > UINT64_MAX - cursor ||
-            emitter->max_outgoing > UINT64_MAX - cursor - asm_save_size) {
-            tc_a64_error(emitter, "frame size overflow");
+        if (!a64_checked_add(emitter, cursor, emitter->max_outgoing,
+                             &worst) ||
+            !a64_checked_add(emitter, worst, asm_save_size, &worst)) {
             return 0;
         }
-        worst = cursor + emitter->max_outgoing + asm_save_size;
+        total = worst;
         if (worst == 0) {
             worst = 16;
         }
@@ -1126,10 +1186,7 @@ static int build_layout(TcA64Emitter *emitter, const TcUnit *unit) {
                          (unsigned long long)cursor);
             return 0;
         }
-    }
-    emitter->frame_size = cursor;
-    {
-        uint64_t total = cursor + emitter->max_outgoing + asm_save_size;
+        emitter->frame_size = cursor;
         if (total > emitter->frame_max) {
             emitter->frame_max = total;
         }

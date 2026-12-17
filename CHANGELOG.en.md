@@ -8,10 +8,11 @@
 - Implemented the raw-asm frontend, IR/line maps, three-backend lowering, private external-symbol allowlists, source-attributed pre-link object audits, literal-pool/mapping-symbol/ELF REL addend handling, raw-line debug information and determinism.
 - Implemented private read/write/writeln/trap/platform-exit intrinsics, four-profile VM/AOT parity, zero-extended `uint64` write bit patterns, reserved heap-ID rejection and explicit top-level conditional exit.
 - Hardened release gates: strict Clang C11/POSIX builds, tracked inline-asm fixture checks, fail-fast CI tool checks, indexed raw-line/label/range/token lookups with scale regressions, observation-cleanup error domains, mutation-kill classification and upward-only performance environment-B0 calibration.
+- Hardened implementation boundaries: non-wrapping layout/frame/argument-copy arithmetic, VM field-range checks, import and diagnostic budgets, linear duplicate detection, binary test-sidecar limits, and same-user GDB peer-credential authentication.
 
 ### Validation
 
-- Full CTest 157/157, adversarial 19/19, focused ASan/UBSan 10/10 and closeout 51/51 pass; clean-checkout builds and fixture validation pass.
+- Full CTest 158/158, adversarial 20/20, focused ASan/UBSan 10/10 and closeout 51/51 pass; clean-checkout builds and fixture validation pass.
 - G14 PASS and the 0.0.50 branch closeout is complete; the formal release workflow has not yet been executed.
 
 ### Test infrastructure

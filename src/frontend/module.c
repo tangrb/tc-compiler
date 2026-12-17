@@ -24,6 +24,14 @@
 #define TC_IMPORT_IO (-2)
 
 typedef struct {
+    uint32_t id;
+    int parent_fd;
+    size_t next_import;
+    uint32_t *seen_imports; /* import index + 1; zero is empty */
+    size_t seen_cap;
+} TcLoadFrame;
+
+typedef struct {
     TcArena *arena;
     TcModuleGraph *graph;
     const char *const *roots;
@@ -33,10 +41,19 @@ typedef struct {
     TcSpan *stack_via; /* import edge that entered this stack entry */
     size_t nstack;
     size_t capstack;
+    TcLoadFrame *frames;
+    size_t nframes;
+    size_t capframes;
+    uint32_t *identity_slots; /* module id + 1; zero is empty */
+    size_t identity_cap;
+    size_t capmodules;
     int failed;
 } TcLoader;
 
 static const TcAllocator *module_alloc(void) { return tc_allocator_libc(); }
+
+static void loader_oom(TcLoader *loader);
+static void loader_internal(TcLoader *loader);
 
 static char *join_import_path(const char *dir, const char *name) {
     size_t name_len = strlen(name);
@@ -699,24 +716,107 @@ static TcModuleInfo *graph_module(TcModuleGraph *graph, uint32_t id) {
     return &graph->modules[id];
 }
 
-static int graph_push_module(TcModuleGraph *graph, const TcModuleInfo *info,
-                             uint32_t *out_id) {
+static uint64_t identity_hash(const char *text) {
+    uint64_t hash = UINT64_C(1469598103934665603);
+    const unsigned char *at = (const unsigned char *)text;
+    while (*at != 0u) {
+        hash ^= (uint64_t)*at++;
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+static int identity_rehash(TcLoader *loader, size_t capacity) {
     const TcAllocator *alloc = module_alloc();
-    TcModuleInfo *fresh = (TcModuleInfo *)alloc->realloc(
-        alloc->ctx, graph->modules,
-        (graph->nmodules + 1u) * sizeof(TcModuleInfo));
-    if (fresh == NULL) {
+    uint32_t *slots;
+    size_t i;
+    if (capacity == 0u || capacity > SIZE_MAX / sizeof(uint32_t)) {
+        loader_internal(loader);
         return 0;
     }
-    graph->modules = fresh;
-    fresh[graph->nmodules] = *info;
+    slots = (uint32_t *)alloc->alloc(alloc->ctx,
+                                     capacity * sizeof(uint32_t));
+    if (slots == NULL) {
+        loader_oom(loader);
+        return 0;
+    }
+    memset(slots, 0, capacity * sizeof(uint32_t));
+    for (i = 0; i < loader->graph->nmodules; i++) {
+        size_t slot = (size_t)(identity_hash(loader->graph->modules[i].identity) &
+                               (capacity - 1u));
+        while (slots[slot] != 0u) {
+            slot = (slot + 1u) & (capacity - 1u);
+        }
+        slots[slot] = (uint32_t)i + 1u;
+    }
+    alloc->free(alloc->ctx, loader->identity_slots);
+    loader->identity_slots = slots;
+    loader->identity_cap = capacity;
+    return 1;
+}
+
+static int identity_insert(TcLoader *loader, uint32_t id) {
+    const char *identity = loader->graph->modules[id].identity;
+    size_t slot;
+    if (loader->identity_cap == 0u) {
+        if (!identity_rehash(loader, 64u)) {
+            return 0;
+        }
+    } else if ((loader->graph->nmodules + 1u) * 10u >
+               loader->identity_cap * 7u) {
+        if (loader->identity_cap > SIZE_MAX / 2u ||
+            !identity_rehash(loader, loader->identity_cap * 2u)) {
+            if (loader->graph->impl == TC_IMPL_OK) {
+                loader_internal(loader);
+            }
+            return 0;
+        }
+    }
+    slot = (size_t)(identity_hash(identity) & (loader->identity_cap - 1u));
+    while (loader->identity_slots[slot] != 0u) {
+        slot = (slot + 1u) & (loader->identity_cap - 1u);
+    }
+    loader->identity_slots[slot] = id + 1u;
+    return 1;
+}
+
+static int graph_push_module(TcLoader *loader, const TcModuleInfo *info,
+                             uint32_t *out_id) {
+    const TcAllocator *alloc = module_alloc();
+    TcModuleGraph *graph = loader->graph;
+    if (graph->nmodules >= TC_FRONTEND_MAX_MODULES) {
+        loader_internal(loader);
+        return 0;
+    }
+    if (graph->nmodules == loader->capmodules) {
+        size_t cap = loader->capmodules == 0 ? 16u : loader->capmodules * 2u;
+        TcModuleInfo *fresh;
+        if (cap < loader->capmodules || cap > SIZE_MAX / sizeof(TcModuleInfo)) {
+            loader_internal(loader);
+            return 0;
+        }
+        fresh = (TcModuleInfo *)alloc->realloc(
+            alloc->ctx, graph->modules, cap * sizeof(TcModuleInfo));
+        if (fresh == NULL) {
+            loader_oom(loader);
+            return 0;
+        }
+        graph->modules = fresh;
+        loader->capmodules = cap;
+    }
+    graph->modules[graph->nmodules] = *info;
     *out_id = (uint32_t)graph->nmodules;
+    if (!identity_insert(loader, *out_id)) {
+        return 0;
+    }
     graph->nmodules++;
     return 1;
 }
 
 static void loader_oom(TcLoader *loader) {
-    loader->graph->impl = TC_IMPL_OOM;
+    if (loader->graph->impl == TC_IMPL_OK) {
+        loader->graph->impl = TC_IMPL_OOM;
+    }
     loader->failed = 1;
 }
 
@@ -727,11 +827,26 @@ static void loader_internal(TcLoader *loader) {
 
 static int stack_push(TcLoader *loader, uint32_t id, TcSpan via) {
     const TcAllocator *alloc = module_alloc();
+    if (loader->nstack >= TC_FRONTEND_MAX_IMPORT_DEPTH) {
+        loader_internal(loader);
+        return 0;
+    }
     if (loader->nstack == loader->capstack) {
-        size_t cap = loader->capstack == 0 ? 16u : loader->capstack * 2u;
-        uint32_t *ids = (uint32_t *)alloc->realloc(
-            alloc->ctx, loader->stack, cap * sizeof(uint32_t));
+        size_t cap;
+        uint32_t *ids;
         TcSpan *spans;
+        if (loader->capstack > SIZE_MAX / 2u) {
+            loader_internal(loader);
+            return 0;
+        }
+        cap = loader->capstack == 0 ? 16u : loader->capstack * 2u;
+        if (cap > SIZE_MAX / sizeof(uint32_t) ||
+            cap > SIZE_MAX / sizeof(TcSpan)) {
+            loader_internal(loader);
+            return 0;
+        }
+        ids = (uint32_t *)alloc->realloc(
+            alloc->ctx, loader->stack, cap * sizeof(uint32_t));
         if (ids == NULL) {
             loader_oom(loader);
             return 0;
@@ -769,14 +884,20 @@ static int stack_index_of(const TcLoader *loader, uint32_t id, size_t *index) {
     return 0;
 }
 
-static int find_module_identity(const TcModuleGraph *graph, const char *identity,
+static int find_module_identity(const TcLoader *loader, const char *identity,
                                 uint32_t *out_id) {
-    size_t i;
-    for (i = 0; i < graph->nmodules; i++) {
-        if (strcmp(graph->modules[i].identity, identity) == 0) {
-            *out_id = (uint32_t)i;
+    size_t slot;
+    if (loader->identity_cap == 0u) {
+        return 0;
+    }
+    slot = (size_t)(identity_hash(identity) & (loader->identity_cap - 1u));
+    while (loader->identity_slots[slot] != 0u) {
+        uint32_t id = loader->identity_slots[slot] - 1u;
+        if (strcmp(loader->graph->modules[id].identity, identity) == 0) {
+            *out_id = id;
             return 1;
         }
+        slot = (slot + 1u) & (loader->identity_cap - 1u);
     }
     return 0;
 }
@@ -957,6 +1078,11 @@ static void import_diag(TcLoader *loader, uint32_t importer, TcDiagCode code,
         diag.related.line = related.line;
         diag.related.column = related.column;
     }
+    if (tc_diag_buffer_count(loader->graph->import_diags) >=
+        TC_FRONTEND_MAX_DIAGNOSTICS) {
+        loader_internal(loader);
+        return;
+    }
     if (tc_diag_buffer_push(loader->graph->import_diags, &diag) != TC_IMPL_OK) {
         loader_oom(loader);
     }
@@ -990,27 +1116,13 @@ static void cycle_diag(TcLoader *loader, uint32_t importer,
     import_diag(loader, best_module, TC_CE_CIRCULAR_IMPORT, best, 1, related);
 }
 
-static int load_module(TcLoader *loader, const char *path, const char *identity,
-                       int parent_fd, int fd, int is_root, TcSpan via,
-                       uint32_t *out_id);
+static int load_module_one(TcLoader *loader, const char *path,
+                           const char *identity, int fd, int is_root,
+                           uint32_t *out_id);
 
-static int record_duplicate(TcLoader *loader, uint32_t id, size_t index,
-                            uint32_t target, const TcParseImport *edge) {
-    TcModuleInfo *module = graph_module(loader->graph, id);
-    size_t j;
-    for (j = 0; j < index; j++) {
-        if (module->import_targets[j] == target) {
-            import_diag(loader, id, TC_CE_DUPLICATE_IMPORT, edge->name_span, 1,
-                        module->parse->imports[j].name_span);
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static int load_module(TcLoader *loader, const char *path, const char *identity,
-                       int parent_fd, int fd, int is_root, TcSpan via,
-                       uint32_t *out_id) {
+static int load_module_one(TcLoader *loader, const char *path,
+                           const char *identity, int fd, int is_root,
+                           uint32_t *out_id) {
     TcModuleGraph *graph = loader->graph;
     TcModuleInfo info;
     TcModuleInfo *module;
@@ -1021,7 +1133,7 @@ static int load_module(TcLoader *loader, const char *path, const char *identity,
     char *display_owned;
     const TcPathFile *path_file;
     size_t i;
-    if (find_module_identity(graph, identity, &existing)) {
+    if (find_module_identity(loader, identity, &existing)) {
         (void)close(fd);
         *out_id = existing;
         return 1;
@@ -1073,7 +1185,7 @@ static int load_module(TcLoader *loader, const char *path, const char *identity,
         return 0;
     }
     info.parse = parse;
-    if (!graph_push_module(graph, &info, &id)) {
+    if (!graph_push_module(loader, &info, &id)) {
         tc_parse_module_destroy(parse);
         loader_oom(loader);
         return 0;
@@ -1096,21 +1208,165 @@ static int load_module(TcLoader *loader, const char *path, const char *identity,
          * discovered (standard §4.11.1 step 3); IMPORT reports NOT_LIB. */
         return 1;
     }
-    if (!stack_push(loader, id, via)) {
+    return 1;
+}
+
+static int frame_push(TcLoader *loader, uint32_t id, int parent_fd) {
+    const TcAllocator *alloc = module_alloc();
+    TcLoadFrame *frame;
+    if (parent_fd < 0) {
+        loader_internal(loader);
         return 0;
     }
-    for (i = 0; i < parse->nimports; i++) {
-        const TcParseImport *edge = &parse->imports[i];
+    if (loader->nframes == loader->capframes) {
+        size_t cap;
+        TcLoadFrame *fresh;
+        if (loader->capframes > SIZE_MAX / 2u) {
+            loader_internal(loader);
+            return 0;
+        }
+        cap = loader->capframes == 0 ? 16u : loader->capframes * 2u;
+        if (cap > SIZE_MAX / sizeof(TcLoadFrame)) {
+            loader_internal(loader);
+            return 0;
+        }
+        fresh = (TcLoadFrame *)alloc->realloc(
+            alloc->ctx, loader->frames, cap * sizeof(TcLoadFrame));
+        if (fresh == NULL) {
+            loader_oom(loader);
+            return 0;
+        }
+        loader->frames = fresh;
+        loader->capframes = cap;
+    }
+    frame = &loader->frames[loader->nframes++];
+    frame->id = id;
+    frame->parent_fd = parent_fd;
+    frame->next_import = 0;
+    frame->seen_imports = NULL;
+    frame->seen_cap = 0;
+    return 1;
+}
+
+static void frame_pop(TcLoader *loader) {
+    if (loader->nframes != 0) {
+        TcLoadFrame *frame = &loader->frames[--loader->nframes];
+        (void)close(frame->parent_fd);
+        frame->parent_fd = -1;
+        module_alloc()->free(module_alloc()->ctx, frame->seen_imports);
+        frame->seen_imports = NULL;
+        frame->seen_cap = 0;
+    }
+}
+
+static size_t seen_import_slot(uint32_t target, size_t capacity) {
+    return ((size_t)target * UINT32_C(2654435761)) & (capacity - 1u);
+}
+
+static int seen_imports_grow(TcLoader *loader, TcLoadFrame *frame,
+                             const TcModuleInfo *module) {
+    const TcAllocator *alloc = module_alloc();
+    size_t capacity = frame->seen_cap == 0 ? 16u : frame->seen_cap * 2u;
+    uint32_t *slots;
+    size_t i;
+    if (capacity < frame->seen_cap || capacity > SIZE_MAX / sizeof(uint32_t)) {
+        loader_internal(loader);
+        return 0;
+    }
+    slots = (uint32_t *)alloc->alloc(alloc->ctx,
+                                     capacity * sizeof(uint32_t));
+    if (slots == NULL) {
+        loader_oom(loader);
+        return 0;
+    }
+    memset(slots, 0, capacity * sizeof(uint32_t));
+    for (i = 0; i < frame->seen_cap; i++) {
+        uint32_t value = frame->seen_imports[i];
+        if (value != 0u) {
+            uint32_t target = module->import_targets[value - 1u];
+            size_t slot = seen_import_slot(target, capacity);
+            while (slots[slot] != 0u) {
+                slot = (slot + 1u) & (capacity - 1u);
+            }
+            slots[slot] = value;
+        }
+    }
+    alloc->free(alloc->ctx, frame->seen_imports);
+    frame->seen_imports = slots;
+    frame->seen_cap = capacity;
+    return 1;
+}
+
+static void record_duplicate(TcLoader *loader, TcLoadFrame *frame,
+                             size_t index, uint32_t target,
+                             const TcParseImport *edge) {
+    TcModuleInfo *module = graph_module(loader->graph, frame->id);
+    size_t slot;
+    if (frame->seen_cap == 0u ||
+        index + 1u > frame->seen_cap - frame->seen_cap / 4u) {
+        if (!seen_imports_grow(loader, frame, module)) {
+            return;
+        }
+    }
+    slot = seen_import_slot(target, frame->seen_cap);
+    while (frame->seen_imports[slot] != 0u) {
+        uint32_t previous = frame->seen_imports[slot] - 1u;
+        if (module->import_targets[previous] == target) {
+            import_diag(loader, frame->id, TC_CE_DUPLICATE_IMPORT,
+                        edge->name_span, 1,
+                        module->parse->imports[previous].name_span);
+            return;
+        }
+        slot = (slot + 1u) & (frame->seen_cap - 1u);
+    }
+    frame->seen_imports[slot] = (uint32_t)index + 1u;
+}
+
+static int load_module_graph(TcLoader *loader, const char *path,
+                             const char *identity, int parent_fd, int fd) {
+    TcModuleGraph *graph = loader->graph;
+    uint32_t root_id;
+    int root_parent_fd;
+    if (!load_module_one(loader, path, identity, fd, 1, &root_id)) {
+        return 0;
+    }
+    root_parent_fd = tc_fd_relocate(dup(parent_fd));
+    if (root_parent_fd < 0) {
+        graph->impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+        loader->failed = 1;
+        return 0;
+    }
+    if (!stack_push(loader, root_id, (TcSpan){0}) ||
+        !frame_push(loader, root_id, root_parent_fd)) {
+        (void)close(root_parent_fd);
+        return 0;
+    }
+    while (loader->nframes != 0 && !loader->failed) {
+        size_t frame_index = loader->nframes - 1u;
+        TcLoadFrame *frame = &loader->frames[frame_index];
+        uint32_t importer_id = frame->id;
+        TcModuleInfo *module = graph_module(graph, importer_id);
+        size_t i;
+        const TcParseImport *edge;
         const char *resolved = NULL;
         const char *resolved_identity = NULL;
         const char *failed_candidate = NULL;
         int resolved_fd = -1;
         int resolved_parent_fd = -1;
         uint32_t target = TC_MODULE_NO_TARGET;
-        int status = tc_module_resolve_import_at_fd(
-            &graph->arena, parent_fd, module->path, edge->name, loader->roots,
-            loader->root_fds, loader->nroots, &resolved_fd, &resolved,
-            &resolved_identity, &failed_candidate, &resolved_parent_fd);
+        int status;
+        if (frame->next_import >= module->nimports) {
+            frame_pop(loader);
+            stack_pop(loader);
+            continue;
+        }
+        i = frame->next_import++;
+        edge = &module->parse->imports[i];
+        status = tc_module_resolve_import_at_fd(
+            &graph->arena, frame->parent_fd, module->path, edge->name,
+            loader->roots, loader->root_fds, loader->nroots, &resolved_fd,
+            &resolved, &resolved_identity, &failed_candidate,
+            &resolved_parent_fd);
         if (status == -2) {
             const char *failure = failed_candidate != NULL
                                       ? failed_candidate
@@ -1144,40 +1400,52 @@ static int load_module(TcLoader *loader, const char *path, const char *identity,
             break;
         }
         if (status == 0) {
-            import_diag(loader, id, TC_CE_IMPORT_NOT_FOUND, edge->name_span, 0,
-                        edge->name_span);
+            import_diag(loader, importer_id, TC_CE_IMPORT_NOT_FOUND,
+                        edge->name_span, 0, edge->name_span);
             continue;
         }
-        if (find_module_identity(graph, resolved_identity, &target)) {
+        if (find_module_identity(loader, resolved_identity, &target)) {
             size_t stack_pos = 0;
             (void)close(resolved_fd);
             if (stack_index_of(loader, target, &stack_pos)) {
-                if (resolved_parent_fd >= 0) {
-                    (void)close(resolved_parent_fd);
-                }
-                cycle_diag(loader, id, edge, target);
+                (void)close(resolved_parent_fd);
+                cycle_diag(loader, importer_id, edge, target);
                 continue;
             }
-        } else if (!load_module(loader, resolved, resolved_identity,
-                                resolved_parent_fd, resolved_fd, 0,
-                                edge->name_span, &target)) {
-            if (resolved_parent_fd >= 0) {
-                (void)close(resolved_parent_fd);
-            }
-            break;
-        }
-        if (resolved_parent_fd >= 0) {
             (void)close(resolved_parent_fd);
+        } else {
+            if (!load_module_one(loader, resolved, resolved_identity,
+                                 resolved_fd, 0, &target)) {
+                (void)close(resolved_parent_fd);
+                break;
+            }
+            if (graph_module(graph, target)->parse->is_program) {
+                (void)close(resolved_parent_fd);
+            } else {
+                if (!stack_push(loader, target, edge->name_span)) {
+                    (void)close(resolved_parent_fd);
+                    break;
+                }
+                if (!frame_push(loader, target, resolved_parent_fd)) {
+                    stack_pop(loader);
+                    (void)close(resolved_parent_fd);
+                    break;
+                }
+                resolved_parent_fd = -1;
+            }
         }
-        module = graph_module(graph, id);
+        module = graph_module(graph, importer_id);
         module->import_targets[i] = target;
-        record_duplicate(loader, id, i, target, edge);
+        record_duplicate(loader, &loader->frames[frame_index], i, target, edge);
         if (graph_module(graph, target)->parse->is_program) {
-            import_diag(loader, id, TC_CE_IMPORT_NOT_LIB, edge->name_span, 0,
-                        edge->name_span);
+            import_diag(loader, importer_id, TC_CE_IMPORT_NOT_LIB,
+                        edge->name_span, 0, edge->name_span);
         }
     }
-    stack_pop(loader);
+    while (loader->nframes != 0) {
+        frame_pop(loader);
+    }
+    loader->nstack = 0;
     return loader->failed ? 0 : 1;
 }
 
@@ -1189,7 +1457,6 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
     TcModuleGraph *graph =
         (TcModuleGraph *)alloc->alloc(alloc->ctx, sizeof(TcModuleGraph));
     TcLoader loader;
-    uint32_t root_id = 0;
     char *root_bound = NULL;
     char *root_identity = NULL;
     int root_fd = -1;
@@ -1255,8 +1522,8 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
         if (load_fd < 0) {
             graph->impl = errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
         } else {
-            (void)load_module(&loader, root_bound, root_identity, parent_fd,
-                              load_fd, 1, (TcSpan){0}, &root_id);
+            (void)load_module_graph(&loader, root_bound, root_identity,
+                                    parent_fd, load_fd);
             load_fd = -1;
         }
     }
@@ -1277,6 +1544,8 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
     free(root_identity);
     alloc->free(alloc->ctx, loader.stack);
     alloc->free(alloc->ctx, loader.stack_via);
+    alloc->free(alloc->ctx, loader.frames);
+    alloc->free(alloc->ctx, loader.identity_slots);
     return graph;
 }
 

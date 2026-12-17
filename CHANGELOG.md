@@ -8,10 +8,11 @@
 - 实现 raw asm 前端、IR/行表、三后端 lowering、外部符号私有允许集合、按来源区分的链接前对象审计、literal pool/mapping symbol/ELF REL addend 处理，以及 raw-line 调试与确定性。
 - 实现私有 read/write/writeln/trap/platform-exit intrinsics、VM/AOT 四 profile 一致、`uint64` 零扩展 write 位模式、heap 保留 ID 拒绝与顶层条件出口。
 - 加固发布门禁：严格 Clang C11/POSIX 构建、inline asm fixture tracked 检查、CI 必需工具失败关闭、raw-line/label/range/token 索引化与规模回归、observation cleanup 错误域、mutation kill 分类和性能环境 B0 向上迭代校准。
+- 加固实现安全边界：布局/帧/参数拷贝不回绕运算、VM 字段区间检查、导入与诊断预算、线性查重、二进制测试侧车上限，以及 GDB 同用户 peer credential 校验。
 
 ### 验证
 
-- 完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 10/10、closeout 51/51 通过；干净检出构建与 fixture 校验通过。
+- 完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 10/10、closeout 51/51 通过；干净检出构建与 fixture 校验通过。
 - G14 PASS，0.0.50 分支收尾完成；正式发布流程尚未执行。
 
 ### 测试基础设施

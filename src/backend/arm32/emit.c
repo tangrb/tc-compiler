@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "base/checked.h"
 #include "backend/common/asm_emit.h"
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
@@ -1098,6 +1099,37 @@ static uint64_t arm32_unit_saved_mask(TcArm32Emitter *emitter,
     return mask;
 }
 
+static int arm32_checked_add(TcArm32Emitter *emitter, uint64_t left,
+                             uint64_t right, uint64_t *out) {
+    if (!tc_checked_add_u64(left, right, out)) {
+        tc_arm32_error(emitter, "frame size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int arm32_checked_align(TcArm32Emitter *emitter, uint64_t value,
+                               uint64_t alignment, uint64_t *out) {
+    if (!tc_checked_align_up_u64(value, alignment, out)) {
+        tc_arm32_error(emitter, "frame size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int arm32_reserve(TcArm32Emitter *emitter, uint64_t *cursor,
+                         uint64_t alignment, uint64_t size,
+                         uint64_t *out_offset) {
+    uint64_t offset;
+    if (!arm32_checked_align(emitter, *cursor, alignment, &offset)) {
+        return 0;
+    }
+    if (out_offset != NULL) {
+        *out_offset = offset;
+    }
+    return arm32_checked_add(emitter, offset, size, cursor);
+}
+
 static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
     uint64_t cursor = 0;
     uint64_t frame_objects = 0;
@@ -1157,9 +1189,14 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
             if (object->region == TC_REG_STATIC) {
                 emitter->slots[v].kind = TC_ARM32_SLOT_STATIC;
             } else if (object->region == TC_REG_FRAME) {
+                uint64_t end;
                 emitter->slots[v].kind = TC_ARM32_SLOT_FRAME;
-                if (object->offset + object->size > emitter->frame_object_end) {
-                    emitter->frame_object_end = object->offset + object->size;
+                if (!arm32_checked_add(emitter, object->offset, object->size,
+                                       &end)) {
+                    return 0;
+                }
+                if (end > emitter->frame_object_end) {
+                    emitter->frame_object_end = end;
                 }
                 frame_objects++;
             } else {
@@ -1183,17 +1220,22 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
         emitter->slots[v].size = size;
         emitter->slots[v].type = type;
     }
-    cursor = (emitter->frame_object_end + 7u) & ~UINT64_C(7);
+    if (!arm32_checked_align(emitter, emitter->frame_object_end, 8u,
+                             &cursor)) {
+        return 0;
+    }
     for (v = 0; v < unit->nvregs; v++) {
         if (emitter->slots[v].kind != TC_ARM32_SLOT_TEMP) {
             continue;
         }
-        cursor = (cursor + 7u) & ~UINT64_C(7);
-        emitter->slots[v].offset = cursor;
-        cursor += emitter->slots[v].size;
+        if (!arm32_reserve(emitter, &cursor, 8u, emitter->slots[v].size,
+                           &emitter->slots[v].offset)) {
+            return 0;
+        }
     }
-    emitter->scratch_offset = (cursor + 7u) & ~UINT64_C(7);
-    cursor = emitter->scratch_offset + 8u;
+    if (!arm32_reserve(emitter, &cursor, 8u, 8u, &emitter->scratch_offset)) {
+        return 0;
+    }
     emitter->scratch_buffer_size = 0;
     emitter->scratch_buffer_offset = 0;
     for (b = 0; b < unit->nblocks; b++) {
@@ -1234,8 +1276,11 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
         }
     }
     if (emitter->scratch_buffer_size != 0) {
-        emitter->scratch_buffer_offset = (cursor + 7u) & ~UINT64_C(7);
-        cursor = emitter->scratch_buffer_offset + emitter->scratch_buffer_size;
+        if (!arm32_reserve(emitter, &cursor, 8u,
+                           emitter->scratch_buffer_size,
+                           &emitter->scratch_buffer_offset)) {
+            return 0;
+        }
     }
     emitter->sret_offset = 0;
     {
@@ -1247,14 +1292,18 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
         }
         tc_arm32_plan_return(emitter, ret_type, &ret);
         if (ret.kind == TC_ARM32_RET_INDIRECT) {
-            emitter->sret_offset = (cursor + 3u) & ~UINT64_C(3);
-            cursor = emitter->sret_offset + 4u;
+            if (!arm32_reserve(emitter, &cursor, 4u, 4u,
+                               &emitter->sret_offset)) {
+                return 0;
+            }
         }
     }
     emitter->read_scratch_offset = 0;
     if (emitter->unit_has_read) {
-        emitter->read_scratch_offset = (cursor + 7u) & ~UINT64_C(7);
-        cursor = emitter->read_scratch_offset + 8u;
+        if (!arm32_reserve(emitter, &cursor, 8u, 8u,
+                           &emitter->read_scratch_offset)) {
+            return 0;
+        }
     }
     emitter->unit_has_float = 0;
     for (b = 0; b < unit->nblocks; b++) {
@@ -1273,18 +1322,27 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
     }
     emitter->float_state_offset = 0;
     if (emitter->unit_has_float) {
-        emitter->float_state_offset = (cursor + 3u) & ~UINT64_C(3);
-        cursor = emitter->float_state_offset + 4u;
+        if (!arm32_reserve(emitter, &cursor, 4u, 4u,
+                           &emitter->float_state_offset)) {
+            return 0;
+        }
     }
     emitter->shadow_offset = 0;
     emitter->shadow_size = 0;
     if (emitter->profile->checked_build) {
-        emitter->shadow_size = (emitter->frame_object_end + 7u) / 8u;
+        uint64_t shadow_bits;
+        if (!arm32_checked_add(emitter, emitter->frame_object_end, 7u,
+                               &shadow_bits)) {
+            return 0;
+        }
+        emitter->shadow_size = shadow_bits / 8u;
         if (emitter->shadow_size == 0) {
             emitter->shadow_size = 1;
         }
-        emitter->shadow_offset = (cursor + 7u) & ~UINT64_C(7);
-        cursor = emitter->shadow_offset + emitter->shadow_size;
+        if (!arm32_reserve(emitter, &cursor, 8u, emitter->shadow_size,
+                           &emitter->shadow_offset)) {
+            return 0;
+        }
     }
     emitter->frame_desc_count = 0;
     for (v = 0; v < unit->nvregs; v++) {
@@ -1414,7 +1472,9 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
             }
         }
     }
-    cursor = (cursor + 7u) & ~UINT64_C(7);
+    if (!arm32_checked_align(emitter, cursor, 8u, &cursor)) {
+        return 0;
+    }
     {
         uint64_t stack_limit = emitter->profile->stack_size;
         uint64_t depth = emitter->profile->depth_D != 0
@@ -1424,12 +1484,11 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
         if (stack_limit == 0) {
             stack_limit = emitter->profile->region[TC_REG_FRAME].size;
         }
-        if (asm_save_size > UINT64_MAX - cursor ||
-            emitter->outgoing_size > UINT64_MAX - cursor - asm_save_size) {
-            tc_arm32_error(emitter, "frame size overflow");
+        if (!arm32_checked_add(emitter, cursor, emitter->outgoing_size,
+                               &worst) ||
+            !arm32_checked_add(emitter, worst, asm_save_size, &worst)) {
             return 0;
         }
-        worst = cursor + emitter->outgoing_size + asm_save_size;
         if (worst == 0) {
             worst = 8;
         }
@@ -1444,15 +1503,21 @@ static int build_layout(TcArm32Emitter *emitter, const TcUnit *unit) {
     }
     emitter->frame_size = cursor;
     emitter->saved_mask = arm32_unit_saved_mask(emitter, unit);
-    emitter->incoming_stack_offset = arm32_saved_bytes(emitter) +
-        arm32_frame_padding(emitter) + emitter->frame_size;
+    if (!arm32_checked_add(emitter, arm32_saved_bytes(emitter),
+                           arm32_frame_padding(emitter),
+                           &emitter->incoming_stack_offset) ||
+        !arm32_checked_add(emitter, emitter->incoming_stack_offset,
+                           emitter->frame_size,
+                           &emitter->incoming_stack_offset)) {
+        return 0;
+    }
     {
-        uint64_t total = arm32_saved_bytes(emitter) + frame_total(emitter);
-        if (asm_save_size > UINT64_MAX - total) {
-            tc_arm32_error(emitter, "frame size overflow");
+        uint64_t total;
+        if (!arm32_checked_add(emitter, arm32_saved_bytes(emitter),
+                               frame_total(emitter), &total) ||
+            !arm32_checked_add(emitter, total, asm_save_size, &total)) {
             return 0;
         }
-        total += asm_save_size;
         if (total > emitter->frame_max) {
             emitter->frame_max = total;
         }

@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "base/checked.h"
 #include "frontend/ct.h"
 #include "ir/intrinsic.h"
 #include "runtime/trap.h"
@@ -180,12 +181,48 @@ static TcUnit *add_unit(IrBuild *b) {
 /* Static layout: import-DAG reverse topological order, module source order.  */
 /* ------------------------------------------------------------------------- */
 
+static void order_heap_push(size_t *heap, size_t *count, size_t value) {
+    size_t at = (*count)++;
+    while (at != 0) {
+        size_t parent = (at - 1u) / 2u;
+        if (heap[parent] <= value) {
+            break;
+        }
+        heap[at] = heap[parent];
+        at = parent;
+    }
+    heap[at] = value;
+}
+
+static size_t order_heap_pop(size_t *heap, size_t *count) {
+    size_t result = heap[0];
+    size_t value = heap[--(*count)];
+    size_t at = 0;
+    while (at * 2u + 1u < *count) {
+        size_t child = at * 2u + 1u;
+        if (child + 1u < *count && heap[child + 1u] < heap[child]) {
+            child++;
+        }
+        if (value <= heap[child]) {
+            break;
+        }
+        heap[at] = heap[child];
+        at = child;
+    }
+    if (*count != 0) {
+        heap[at] = value;
+    }
+    return result;
+}
+
 static size_t *reverse_module_order(IrBuild *b) {
     TcAnalysis *an = b->an;
     size_t n = an->nmodules;
     size_t *order = (size_t *)ir_alloc(an, (n == 0 ? 1u : n) * sizeof(size_t));
     uint8_t *done = (uint8_t *)ir_alloc(an, n == 0 ? 1u : n);
     size_t *indeg = (size_t *)ir_alloc(an, (n == 0 ? 1u : n) * sizeof(size_t));
+    size_t *heap = (size_t *)ir_alloc(an, (n == 0 ? 1u : n) * sizeof(size_t));
+    size_t heap_count = 0;
     size_t produced = 0;
     size_t i;
     memset(done, 0, n == 0 ? 1u : n);
@@ -204,45 +241,47 @@ static size_t *reverse_module_order(IrBuild *b) {
             }
         }
     }
-    while (produced < n) {
-        size_t pick = SIZE_MAX;
-        for (i = 0; i < n; i++) {
-            if (!done[i] && indeg[i] == 0) {
-                pick = i;
-                break;
-            }
+    for (i = 0; i < n; i++) {
+        if (indeg[i] == 0) {
+            order_heap_push(heap, &heap_count, i);
         }
-        if (pick == SIZE_MAX) {
-            /* A cycle would have been diagnosed in IMPORT; keep determinism. */
-            for (i = 0; i < n; i++) {
-                if (!done[i]) {
-                    pick = i;
-                    break;
-                }
-            }
-        }
+    }
+    while (heap_count != 0) {
+        size_t pick = order_heap_pop(heap, &heap_count);
+        TcModuleInfo *info;
+        size_t k;
         done[pick] = 1;
         order[produced++] = pick;
-        {
-            TcModuleInfo *info = an->modules[pick].info;
-            size_t k;
-            for (k = 0; k < info->nimports; k++) {
-                uint32_t target = info->import_targets[k];
-                if (target != TC_MODULE_NO_TARGET && target < n &&
-                    !done[target] && indeg[target] != 0) {
-                    indeg[target]--;
+        info = an->modules[pick].info;
+        for (k = 0; k < info->nimports; k++) {
+            uint32_t target = info->import_targets[k];
+            if (target != TC_MODULE_NO_TARGET && target < n && !done[target] &&
+                indeg[target] != 0) {
+                indeg[target]--;
+                if (indeg[target] == 0) {
+                    order_heap_push(heap, &heap_count, target);
                 }
+            }
+        }
+    }
+    if (produced < n) {
+        /* A cycle would have been diagnosed in IMPORT; keep determinism. */
+        for (i = 0; i < n; i++) {
+            if (!done[i]) {
+                order[produced++] = i;
             }
         }
     }
     return order;
 }
 
-static uint64_t align_up(uint64_t value, uint64_t alignment) {
-    if (alignment == 0) {
-        return value;
+static int align_up(TcAnalysis *an, uint64_t value, uint64_t alignment,
+                    uint64_t *out) {
+    if (!tc_checked_align_up_u64(value, alignment, out)) {
+        an->impl = TC_IMPL_INTERNAL;
+        return 0;
     }
-    return (value + alignment - 1u) / alignment * alignment;
+    return 1;
 }
 
 static void build_static_objects(IrBuild *b) {
@@ -305,7 +344,9 @@ static void build_static_objects(IrBuild *b) {
                 memset(&object, 0, sizeof(object));
                 object.module = module;
                 object.region = TC_REG_STATIC;
-                offset = align_up(offset, pointer_align);
+                if (!align_up(an, offset, pointer_align, &offset)) {
+                    return;
+                }
                 object.offset = offset;
                 object.size = size;
                 object.type = type;
@@ -314,7 +355,12 @@ static void build_static_objects(IrBuild *b) {
                 object.writable = 1;
                 object.parent = TC_OBJECT_NO_PARENT;
                 b->prog_vars[i] = add_object(b, object);
-                offset += size;
+                if (!tc_checked_add_u64(offset, size, &offset)) {
+                    if (an->impl == TC_IMPL_OK) {
+                        an->impl = TC_IMPL_INTERNAL;
+                    }
+                    return;
+                }
             }
         } else {
             size_t i;
@@ -353,7 +399,9 @@ static void build_static_objects(IrBuild *b) {
                 memset(&object, 0, sizeof(object));
                 object.module = module;
                 object.region = TC_REG_STATIC;
-                offset = align_up(offset, pointer_align);
+                if (!align_up(an, offset, pointer_align, &offset)) {
+                    return;
+                }
                 object.offset = offset;
                 object.size = size;
                 object.type = member->type;
@@ -362,7 +410,12 @@ static void build_static_objects(IrBuild *b) {
                 object.writable = 1;
                 object.parent = TC_OBJECT_NO_PARENT;
                 add_static_object(b, module, i, add_object(b, object));
-                offset += size;
+                if (!tc_checked_add_u64(offset, size, &offset)) {
+                    if (an->impl == TC_IMPL_OK) {
+                        an->impl = TC_IMPL_INTERNAL;
+                    }
+                    return;
+                }
             }
         }
     }
@@ -2389,22 +2442,24 @@ static uint32_t frame_object(IrBuild *b, const TcType *type, int writable,
     int ok = 0;
     uint64_t size = tc_sem_type_size(b->an, type, &ok);
     uint64_t align = b->an->W / 8u;
-    if (!ok) {
-        b->an->impl = TC_IMPL_INTERNAL;
+    uint64_t object_offset;
+    if (!ok || !align_up(b->an, *offset, align, &object_offset) ||
+        !tc_checked_add_u64(object_offset, size, offset)) {
+        if (b->an->impl == TC_IMPL_OK) {
+            b->an->impl = TC_IMPL_INTERNAL;
+        }
         return UINT32_MAX;
     }
     memset(&object, 0, sizeof(object));
     object.module = TC_OBJECT_NO_MODULE;
     object.region = TC_REG_FRAME;
-    *offset = align_up(*offset, align);
-    object.offset = *offset;
+    object.offset = object_offset;
     object.size = size;
     object.type = type;
     object.lifetime = TC_LIFE_FRAME;
     object.init = NULL;
     object.writable = writable;
     object.parent = TC_OBJECT_NO_PARENT;
-    *offset += size;
     return add_object(b, object);
 }
 

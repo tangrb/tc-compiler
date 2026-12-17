@@ -53,18 +53,22 @@ def _decode_payload(raw: bytes) -> bytes:
 
 
 class GdbClient:
-    def __init__(self, port: int, host: str = "127.0.0.1", timeout: float = 5.0):
+    def __init__(self, port: int | None, host: str = "127.0.0.1",
+                 timeout: float = 5.0, path: str | None = None):
         if timeout <= 0:
             raise ValueError("timeout must be positive")
+        if path is None and port is None:
+            raise ValueError("port or Unix socket path is required")
         self.host = host
         self.port = port
+        self.path = path
         self.timeout = timeout
         self._socket: socket.socket | None = None
         self._buffer = bytearray()
         self._ack = True
 
     def _endpoint(self) -> str:
-        return f"{self.host}:{self.port}"
+        return self.path if self.path is not None else f"{self.host}:{self.port}"
 
     def _connected_socket(self) -> socket.socket:
         if self._socket is None:
@@ -75,9 +79,14 @@ class GdbClient:
         if self._socket is not None:
             return
         try:
-            connection = socket.create_connection(
-                (self.host, self.port), timeout=self.timeout)
-            connection.settimeout(self.timeout)
+            if self.path is not None:
+                connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                connection.settimeout(self.timeout)
+                connection.connect(self.path)
+            else:
+                connection = socket.create_connection(
+                    (self.host, self.port), timeout=self.timeout)
+                connection.settimeout(self.timeout)
         except OSError as error:
             raise GdbClientError(
                 f"could not connect to {self._endpoint()}: {error}") from error
@@ -174,7 +183,12 @@ class GdbClient:
                 last_error = str(error)
                 self._send_ack(b"-")
                 continue
-            self._send_ack(b"+")
+            try:
+                self._send_ack(b"+")
+            except GdbClientError:
+                # Terminal replies such as vKill may be followed immediately by
+                # socket close; the complete packet is still valid.
+                pass
             return payload
         raise GdbProtocolError(
             f"discarded three invalid packets from {self._endpoint()}: {last_error}")

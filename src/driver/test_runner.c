@@ -1220,6 +1220,20 @@ static int bind_private_snapshot(const char *path, int writer_fd,
     return 1;
 }
 
+static TcImplError snapshot_limit_error(uint64_t limit) {
+    return limit == TC_TEST_MAX_MAIN ? TC_IMPL_INTERNAL : TC_IMPL_USAGE;
+}
+
+static const char *snapshot_limit_message(uint64_t limit) {
+    if (limit == TC_TEST_MAX_MAIN) {
+        return "source exceeds 4 MiB";
+    }
+    if (limit == TC_TEST_MAX_STREAM_BYTES) {
+        return "sidecar exceeds 64 MiB";
+    }
+    return "sidecar exceeds 4 KiB";
+}
+
 static int snapshot_from_fd(TcSnapshot *snapshot, int source_fd,
                             uint64_t limit, TcImplError mutation_error,
                             TcTestRunner *runner) {
@@ -1240,11 +1254,8 @@ static int snapshot_from_fd(TcSnapshot *snapshot, int source_fd,
         return runner_fail(runner, TC_IMPL_IO, "input is not a regular file");
     }
     if (limit != UINT64_MAX && (uint64_t)before.st_size > limit) {
-        return runner_fail(runner, limit == TC_TEST_MAX_MAIN
-                                       ? TC_IMPL_INTERNAL : TC_IMPL_USAGE,
-                           limit == TC_TEST_MAX_MAIN
-                               ? "source exceeds 4 MiB"
-                               : "sidecar exceeds 4 KiB");
+        return runner_fail(runner, snapshot_limit_error(limit),
+                           snapshot_limit_message(limit));
     }
     if (!private_temp_path(path)) {
         return runner_fail(runner, TC_IMPL_IO,
@@ -1291,12 +1302,8 @@ static int snapshot_from_fd(TcSnapshot *snapshot, int source_fd,
         if (limit != UINT64_MAX && total > limit) {
             (void)close(readonly_fd);
             (void)close(fd);
-            return runner_fail(runner, limit == TC_TEST_MAX_MAIN
-                                           ? TC_IMPL_INTERNAL
-                                           : TC_IMPL_USAGE,
-                               limit == TC_TEST_MAX_MAIN
-                                   ? "source exceeds 4 MiB"
-                                   : "sidecar exceeds 4 KiB");
+            return runner_fail(runner, snapshot_limit_error(limit),
+                               snapshot_limit_message(limit));
         }
         hash = hash_bytes(hash, buffer, (size_t)got);
         if (!write_all_fd(fd, buffer, (size_t)got)) {
@@ -2551,7 +2558,8 @@ static int open_sidecar(TcTestRunner *runner, const TcTestCase *test,
         return 0;
     }
     if (!snapshot_from_fd(snapshot, fd,
-                          index < 2u ? UINT64_MAX : TC_TEST_MAX_TEXT,
+                          index < 2u ? TC_TEST_MAX_STREAM_BYTES
+                                     : TC_TEST_MAX_TEXT,
                           TC_IMPL_IO, runner)) {
         (void)close(fd);
         return 0;

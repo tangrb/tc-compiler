@@ -93,9 +93,9 @@ QEMU 子进程超时；超时清理终止整个进程组并回收继承管道，
 | Tools | `tools/` | L6 | CLI/观测/诊断/调试/发布审计入口；`toolchain.presets` 与 `toolchain.reduce`；`toolchain.performance_baseline`；0.0.48 规模/布局/arena/S11 入口；0.0.49 `toolchain.backend_efficiency_*` 与 `backend.*` 报告、帧分析、执行、ABI、浮点和性能入口 |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；S11 四 profile asm/ELF/flat 重复、跨根逐字节一致与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、规范/设计/计划/门禁记录不依赖外部 Release/CI/Issue 作为语义或验证权威、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
-| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、发布工作流与审查证据 JSON/JUnit/worktree/输出身份完整性负向变异、harness deadline/清理/进程身份、工具失败关闭、后端效率证据与报告失败关闭、四 profile 深度 `D` trap 优先级、链接布局、S11 门禁、运行时缓冲失败关闭、目标内部错误/OOM 分离及 44 个布局变异、27 个关键源码/证据变异；见 [adversarial/README.md](adversarial/README.md) |
+| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、布局/资源预算/侧车上限/GDB 同用户访问、发布工作流与审查证据 JSON/JUnit/worktree/输出身份完整性负向变异、harness deadline/清理/进程身份、工具失败关闭、后端效率证据与报告失败关闭、四 profile 深度 `D` trap 优先级、链接布局、S11 门禁、运行时缓冲失败关闭、目标内部错误/OOM 分离及 44 个布局变异、27 个关键源码/证据变异；见 [adversarial/README.md](adversarial/README.md) |
 
-对抗套件共 19 个 CTest：14 个 fast，`adversarial.backend_efficiency_m2`、
+对抗套件共 20 个 CTest：15 个 fast，`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm` 与
 `adversarial.runtime_layout` 为 slow；当前必须杀死 27 个关键
 源码/证据变异和 44 个 M1–M4 链接布局变异。每次实现默认评估并补齐对抗覆盖：PR 运行
@@ -353,10 +353,10 @@ PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享�
 代表性 AOT 冒烟。性能、longterm、长跳转和扩展 fuzz 由 `.github/workflows/nightly.yml` 运行，
 不进入 PR 或 Release 关键路径。
 
-CTest 注册总数 157（fast 77），完整本地验证运行全部 157 项。PR 运行 fast 与受影响测试；push/tag 的 Linux 候选作业运行 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过。
+CTest 注册总数 158（fast 78），完整本地验证运行全部 158 项。PR 运行 fast 与受影响测试；push/tag 的 Linux 候选作业运行 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
-27 个关键源码/证据变异与 44 个布局变异全部杀死。0.0.50 完整 CTest 157/157、
-对抗 19/19、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过，分支收尾完成。
+27 个关键源码/证据变异与 44 个布局变异全部杀死。0.0.50 完整 CTest 158/158、
+对抗 20/20、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过，分支收尾完成。
 0.0.46 harness 880/880
 （608 编译、131 工具、133 运行、8 属性）；单元检查 frontend 688、sem 107、ct 384、
 ir 15440、vm 664、aot 175、oom 507。S9 平台套件另有 31 个固定 ARM32 用例、

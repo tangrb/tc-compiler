@@ -71,7 +71,9 @@ line map for JSON v3, synthetic VM addresses, `.loc`, source comments and the
 DWARF v4 CU. Its evidence entry points are `t2.debug` and the real
 qemu-gdbstub/gdb smoke `t2.gdb`. T3 adds the private VM GDB stub
 (`vm/gdb.c`, `gdb_rsp.c`, `gdb_journal.c`): `tc-vm --gdb[=<port>]` defaults to
-port 0 and binds loopback only, with mandatory `--gdb-stdout-journal=<dir>`.
+port 0. Linux uses loopback TCP with `SO_PEERCRED` same-user authentication;
+macOS uses a Unix socket in a private `0700` directory with `getpeereid`
+same-user authentication. `--gdb-stdout-journal=<dir>` is mandatory.
 It exposes synthetic IR addresses and `target.xml`/memory map, supports
 breakpoints/step/continue, monitor and extended restart, and provides an atomic
 stdout journal plus resumable stdin. Writes are rejected by default;
@@ -108,8 +110,8 @@ records compilation, artifact size, VM/QEMU execution and child-process RSS
 high-water marks without imposing timing or memory thresholds; its CTest entry is
 `toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
 `tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 157
-registered CTests (77 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs use impact selection, push/tag candidates use the full Linux matrix plus macOS host smoke, and nightly runs performance/long-scale suites. G0–G14 PASS. Compiler and
+[docs/gates/README.md](../docs/gates/README.md).  The current suite has 158
+registered CTests (78 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs use impact selection, push/tag candidates use the full Linux matrix plus macOS host smoke, and nightly runs performance/long-scale suites. G0–G14 PASS. Compiler and
 observation output guards protect
 stdio, project inputs, explicit outputs and reservations before publishing diagnostics
 or artifacts.
@@ -263,7 +265,9 @@ IR from parse IR + SEM + CT).  `ir/`, `runtime/`, `vm/`, `backend/` and
   `analysis->ir`.  After the type table freeze, only read-only type lookups are
   allowed (`tc_type_*_find`), never interning.
 - Documented limits: 4 MiB source, 16 KiB token (source and runtime input), 64 MiB CT constant image, 256 type/block nesting
-  levels.  Exceeding them returns `tc_error_internal` (exit 71); it is never a
+  levels, 8192 modules, 256 import depth and 4096 diagnostics. Layout, frame,
+  temporary and argument-copy arithmetic is checked before VM access or artifact
+  publication. Exceeding them returns `tc_error_internal` (exit 71); it is never a
   language diagnostic.
 - Do not reintroduce a C host public library, embedding API, host ABI, or
   AOT embed mode.

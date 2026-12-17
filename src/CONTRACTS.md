@@ -96,12 +96,12 @@ contract check.
   to the translation units that need them: use `_POSIX_C_SOURCE=200809L` for
   POSIX interfaces (including `mkdtemp`), `_XOPEN_SOURCE=700` where `realpath`
   is used, `_DARWIN_C_SOURCE` for macOS interfaces, and `_GNU_SOURCE` on Linux
-  only for the `getauxval(AT_EXECFN)` fallback. Linux `/proc`, macOS
-  `F_GETPATH`/`_NSGetExecutablePath`, `/dev/fd`, macOS `st_gen`, and `flock` are
-  platform-specific interfaces, not portable C or POSIX promises. `flock` is
-  retained for the GDB journal because POSIX record locks are process-associated
-  and do not provide the required open-file-description exclusion between
-  descriptors in one process.
+  only for the `getauxval(AT_EXECFN)` fallback and `SO_PEERCRED`. Linux `/proc`,
+  macOS `F_GETPATH`/`_NSGetExecutablePath`, `/dev/fd`, macOS `st_gen`, `flock`,
+  macOS `getpeereid`, and Linux `SO_PEERCRED` are platform-specific interfaces,
+  not portable C or POSIX promises. `flock` is retained for the GDB journal
+  because POSIX record locks are process-associated and do not provide the
+  required open-file-description exclusion between descriptors in one process.
 - AOT compilation creates a per-invocation `0700` workspace with `mkdtemp`.
   Assembly, object and image entries use fixed basenames and directory-fd-relative
   `openat` with `O_CREAT|O_EXCL|O_NOFOLLOW`; external tools receive file
@@ -373,10 +373,15 @@ contract check.
   complete image is built before the preflighted output is truncated. Unsupported
   target machines and allocation failures map to 70; invalid synthetic ranges and
   representability limits map to 71.
-- VM `--gdb[=<port>]` defaults to port 0 and binds loopback only;
-  `--gdb-stdout-journal=<dir>` is mandatory. The private listener runs before each
-  instruction and mirrors program stdout to an atomic journal while keeping
-  resumable stdin available to the debugger.
+- VM `--gdb[=<port>]` defaults to port 0. Linux binds loopback TCP and
+  authenticates accepted peers with `SO_PEERCRED`; macOS uses a Unix domain
+  socket in a private `0700` directory and authenticates peers with
+  `getpeereid`. Accepted peers must have the same effective UID and GID as the
+  stub process; other local users are rejected before RSP processing. macOS
+  rejects nonzero `--gdb=<port>` values. `--gdb-stdout-journal=<dir>` is
+  mandatory. The private listener runs before each instruction and mirrors
+  program stdout to an atomic journal while keeping resumable stdin available
+  to the debugger.
 - The GDB view uses the shared synthetic IR addresses and profile register width;
   `target.xml` and the memory map describe only that private view. Memory writes
   are rejected by default; `--gdb-allow-write` enables only restricted writes.
@@ -460,11 +465,12 @@ contract check.
   `/proc/self/fd`; platforms whose fd-link open preserves the writer access mode
   bind it before unlinking the private path. Recursive imports are not snapshotted.
 - Sidecars are validated strictly as `stdout.bin`, `stdin.bin`, `trap`, `exit`.
-  Main input is capped at 4 MiB (71); text sidecars at 4 KiB (2). Worker stdin is
-  always a private snapshot or immediate EOF. stdout is compared exactly and
-  streamed to a private capture that retains at most 1 MiB (differences beyond
-  it report the retained window as unavailable); stderr keeps its first 64 KiB
-  plus total size.
+  Main input is capped at 4 MiB (71); `stdout.bin` and `stdin.bin` are each
+  capped at 64 MiB before private snapshot creation (2); text sidecars are
+  capped at 4 KiB (2). Worker stdin is always a private snapshot or immediate
+  EOF. stdout is compared exactly and streamed to a private capture that
+  retains at most 1 MiB (differences beyond it report the retained window as
+  unavailable); stderr keeps its first 64 KiB plus total size.
   Timeout starts at the worker boundary, uses a saturated monotonic deadline,
   kills only an unreaped worker, discards stdout and retains stderr.
 - Original fd0/fd1/fd2 identities are recorded before internal descriptors are
@@ -604,7 +610,10 @@ The LEX/SYN pipeline lives under `src/frontend/`:
 | Area | Files | Facts |
 | --- | --- | --- |
 | Input/arena/limits | `frontend/input.h`, `input.c` | source read is an API error on failure; documented limits (4 MiB source, 16 KiB token for source and runtime input
-(identifier/annotation/float), 64 MiB CT constant image, 256 nesting) are implementation errors, never language codes; arena-owned parse lifetime |
+(identifier/annotation/float), 64 MiB CT constant image, 256 nesting, 8192 modules,
+256 import depth, 4096 diagnostics) are implementation errors, never language codes;
+layout/frame/argument-copy arithmetic is checked and overflow is an implementation
+error before VM access or artifact publication; arena-owned parse lifetime |
 | Exact literals | `frontend/num.h`, `num.c` | decimal -> binary32/64 with roundTiesToEven using integer arithmetic only; reports rounded-to-zero / rounded-to-infinity for `TC_CE_LITERAL_LEX_RANGE` |
 | LEX | `frontend/lex.h`, `lex.c` | UTF-8 decode, BOM/U+0000/non-ASCII rejection, `///` comments, `\` continuation, longest-match tokens, mnemonics/suffixes, annotations, DISCARD, INT/FLOAT values, token spans |
 | SYN | `frontend/parse.h`, `parse.c` | EBNF §14; flat one-op-per-line parse IR; source names and type syntax retained for SEM; `TcFieldRef`-shaped paths; named args; `switch` targets; spans and end positions; all six SYN-specific codes plus `TC_CE_SYNTAX` |
@@ -852,10 +861,12 @@ implementation error; allocation failure follows the common OOM path.
   base `0x20000000` size `0x100000` with `TC_DEV_REJECT`, D=256.  All use
   `TcExitPolicy` normal 0 / first-trap 1.  Frame storage is host-backed in the
   VM; the AOT target additionally enforces the target stack budget
-  (`frame_total * (D+1) <= stack_size`) before emission.  A program with a
-  large static frame footprint can therefore execute on the host-backed VM and
-  be rejected by AOT with the implementation error (exit 71); this is an
-  implementation resource boundary, not language behavior.  The reset entry
+  (`frame_total * (D+1) <= stack_size`) before emission.  Frame, temporary,
+  static and argument-copy layout arithmetic uses checked unsigned operations;
+  any overflow is an implementation error before artifact publication.  A
+  program with a large static frame footprint can therefore execute on the
+  host-backed VM and be rejected by AOT with the implementation error (exit 71);
+  this is an implementation resource boundary, not language behavior.  The reset entry
   zeroes `__bss_start..__bss_end` before `tc_main`, so ELF and flat images both
   start with zero runtime state.  The trap/exit record buffer is 8192 bytes so
   practical source paths retain the `TC-EXIT` line.  A 900005-byte static object measures 900016 bytes on AArch64 and

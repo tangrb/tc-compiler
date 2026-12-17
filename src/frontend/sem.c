@@ -91,6 +91,29 @@ static char *an_strdup(TcAnalysis *an, const char *text) {
     return p;
 }
 
+static void sem_push_diag(TcAnalysis *an, const TcDiagnostic *diag) {
+    if (tc_diag_buffer_count(an->diags) >= TC_FRONTEND_MAX_DIAGNOSTICS) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    if (tc_diag_buffer_push(an->diags, diag) != TC_IMPL_OK) {
+        an->impl = TC_IMPL_OOM;
+        longjmp(an->env, 1);
+    }
+}
+
+static void sem_push_import_diag(TcAnalysis *an, const TcDiagnostic *diag) {
+    if (tc_diag_buffer_count(an->graph->import_diags) >=
+        TC_FRONTEND_MAX_DIAGNOSTICS) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    if (tc_diag_buffer_push(an->graph->import_diags, diag) != TC_IMPL_OK) {
+        an->impl = TC_IMPL_OOM;
+        longjmp(an->env, 1);
+    }
+}
+
 static void sem_diag(Sem *s, TcDiagCode code, TcSpan span, const TcSpan *related,
                      TcDiagOrigin origin, TcDiagSite site, TcDiagPhase phase,
                      uint32_t site_id) {
@@ -114,10 +137,7 @@ static void sem_diag(Sem *s, TcDiagCode code, TcSpan span, const TcSpan *related
         diag.related.line = related->line;
         diag.related.column = related->column;
     }
-    if (tc_diag_buffer_push(s->an->diags, &diag) != TC_IMPL_OK) {
-        s->an->impl = TC_IMPL_OOM;
-        longjmp(s->an->env, 1);
-    }
+    sem_push_diag(s->an, &diag);
 }
 
 static void sem_diag_simple(Sem *s, TcDiagCode code, TcSpan span) {
@@ -419,6 +439,86 @@ static int span_before(TcSpan a, TcSpan b) {
     return a.column < b.column;
 }
 
+typedef struct {
+    const char **names;
+    size_t *values;
+    size_t cap;
+    size_t count;
+} SemNameMap;
+
+static uint64_t sem_name_hash(const char *text) {
+    uint64_t hash = UINT64_C(1469598103934665603);
+    const unsigned char *at = (const unsigned char *)text;
+    while (*at != 0u) {
+        hash ^= (uint64_t)*at++;
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+static void sem_name_map_grow(TcAnalysis *an, SemNameMap *map) {
+    size_t cap = map->cap == 0 ? 16u : map->cap * 2u;
+    const char **names;
+    size_t *values;
+    size_t i;
+    if (cap < map->cap || cap > SIZE_MAX / sizeof(const char *) ||
+        cap > SIZE_MAX / sizeof(size_t)) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    names = (const char **)an_alloc(an, cap * sizeof(const char *));
+    values = (size_t *)an_alloc(an, cap * sizeof(size_t));
+    for (i = 0; i < map->cap; i++) {
+        if (map->names[i] != NULL) {
+            size_t slot = (size_t)(sem_name_hash(map->names[i]) & (cap - 1u));
+            while (names[slot] != NULL) {
+                slot = (slot + 1u) & (cap - 1u);
+            }
+            names[slot] = map->names[i];
+            values[slot] = map->values[i];
+        }
+    }
+    map->names = names;
+    map->values = values;
+    map->cap = cap;
+}
+
+static int sem_name_map_find(const SemNameMap *map, const char *name,
+                             size_t *out_value) {
+    size_t slot;
+    if (map->cap == 0u) {
+        return 0;
+    }
+    slot = (size_t)(sem_name_hash(name) & (map->cap - 1u));
+    while (map->names[slot] != NULL) {
+        if (strcmp(map->names[slot], name) == 0) {
+            *out_value = map->values[slot];
+            return 1;
+        }
+        slot = (slot + 1u) & (map->cap - 1u);
+    }
+    return 0;
+}
+
+static void sem_name_map_insert(TcAnalysis *an, SemNameMap *map,
+                                const char *name, size_t value) {
+    size_t slot;
+    if (map->cap == 0u || map->count + 1u > map->cap - map->cap / 4u) {
+        sem_name_map_grow(an, map);
+    }
+    slot = (size_t)(sem_name_hash(name) & (map->cap - 1u));
+    while (map->names[slot] != NULL) {
+        if (strcmp(map->names[slot], name) == 0) {
+            map->values[slot] = value;
+            return;
+        }
+        slot = (slot + 1u) & (map->cap - 1u);
+    }
+    map->names[slot] = name;
+    map->values[slot] = value;
+    map->count++;
+}
+
 static void build_members(TcAnalysis *an) {
     size_t mi;
     for (mi = 0; mi < an->nmodules; mi++) {
@@ -496,30 +596,31 @@ static void check_duplicate_members(TcAnalysis *an) {
     for (mi = 0; mi < an->nmodules; mi++) {
         TcModuleSem *module = &an->modules[mi];
         Sem s;
+        SemNameMap first;
         size_t j;
         memset(&s, 0, sizeof(s));
+        memset(&first, 0, sizeof(first));
         s.an = an;
         s.module_index = (uint32_t)mi;
         s.module = module;
         for (j = 0; j < module->nmembers; j++) {
-            size_t i;
-            TcMember *later = &module->members[j];
-            TcMember *first = NULL;
-            for (i = 0; i < module->nmembers; i++) {
-                TcMember *other = &module->members[i];
-                if (i == j || strcmp(other->name, later->name) != 0) {
-                    continue;
+            size_t index = 0;
+            TcMember *member = &module->members[j];
+            if (sem_name_map_find(&first, member->name, &index)) {
+                if (span_before(member->span, module->members[index].span)) {
+                    sem_name_map_insert(an, &first, member->name, j);
                 }
-                if (!span_before(other->span, later->span)) {
-                    continue;
-                }
-                if (first == NULL || span_before(other->span, first->span)) {
-                    first = other;
-                }
+            } else {
+                sem_name_map_insert(an, &first, member->name, j);
             }
-            if (first != NULL) {
-                sem_diag_related(&s, TC_CE_DUPLICATE_MEMBER, later->span,
-                                 first->span);
+        }
+        for (j = 0; j < module->nmembers; j++) {
+            size_t index = 0;
+            TcMember *member = &module->members[j];
+            if (sem_name_map_find(&first, member->name, &index) && index != j &&
+                span_before(module->members[index].span, member->span)) {
+                sem_diag_related(&s, TC_CE_DUPLICATE_MEMBER, member->span,
+                                 module->members[index].span);
             }
         }
     }
@@ -582,11 +683,7 @@ static void check_import_name_conflicts(TcAnalysis *an) {
                     diag.related.file = parse->imports[j].name_span.file;
                     diag.related.line = parse->imports[j].name_span.line;
                     diag.related.column = parse->imports[j].name_span.column;
-                    if (tc_diag_buffer_push(an->graph->import_diags, &diag) !=
-                        TC_IMPL_OK) {
-                        an->impl = TC_IMPL_OOM;
-                        longjmp(an->env, 1);
-                    }
+                    sem_push_import_diag(an, &diag);
                     emitted = 1;
                 }
             }
@@ -607,11 +704,7 @@ static void check_import_name_conflicts(TcAnalysis *an) {
                     diag.related.file = m->span.file;
                     diag.related.line = m->span.line;
                     diag.related.column = m->span.column;
-                    if (tc_diag_buffer_push(an->graph->import_diags, &diag) !=
-                        TC_IMPL_OK) {
-                        an->impl = TC_IMPL_OOM;
-                        longjmp(an->env, 1);
-                    }
+                    sem_push_import_diag(an, &diag);
                     emitted = 1;
                 }
             }
@@ -629,11 +722,7 @@ static void check_import_name_conflicts(TcAnalysis *an) {
                     diag.related.file = local_span.file;
                     diag.related.line = local_span.line;
                     diag.related.column = local_span.column;
-                    if (tc_diag_buffer_push(an->graph->import_diags, &diag) !=
-                        TC_IMPL_OK) {
-                        an->impl = TC_IMPL_OOM;
-                        longjmp(an->env, 1);
-                    }
+                    sem_push_import_diag(an, &diag);
                     emitted = 1;
                 }
             }
@@ -653,11 +742,7 @@ static void check_import_name_conflicts(TcAnalysis *an) {
                     diag.related.file = local_span.file;
                     diag.related.line = local_span.line;
                     diag.related.column = local_span.column;
-                    if (tc_diag_buffer_push(an->graph->import_diags, &diag) !=
-                        TC_IMPL_OK) {
-                        an->impl = TC_IMPL_OOM;
-                        longjmp(an->env, 1);
-                    }
+                    sem_push_import_diag(an, &diag);
                 }
             }
         }
@@ -1231,23 +1316,6 @@ static int layout_add(TcAnalysis *an, uint64_t *total, uint64_t add) {
     return 1;
 }
 
-static void layout_order_visit(TcAnalysis *an, uint32_t module,
-                              unsigned char *visited, uint32_t *order,
-                              size_t *norder) {
-    size_t i;
-    if (module >= an->nmodules || visited[module]) {
-        return;
-    }
-    visited[module] = 1;
-    for (i = 0; i < an->modules[module].info->nimports; i++) {
-        uint32_t target = an->modules[module].info->import_targets[i];
-        if (target != TC_MODULE_NO_TARGET) {
-            layout_order_visit(an, target, visited, order, norder);
-        }
-    }
-    order[(*norder)++] = module;
-}
-
 /* Dependency-first module order: a DFS postorder puts every imported module
  * before its importers, including diamond cross-edges.  Diagnostics still use
  * module_order; this order only fixes layout/type-definition visits. */
@@ -1256,11 +1324,39 @@ static uint32_t *layout_order(TcAnalysis *an, size_t *nout) {
         an, an->nmodules == 0 ? 1u : an->nmodules);
     uint32_t *order = (uint32_t *)an_alloc(
         an, (an->nmodules == 0 ? 1u : an->nmodules) * sizeof(uint32_t));
+    uint32_t *stack = (uint32_t *)an_alloc(
+        an, (an->nmodules == 0 ? 1u : an->nmodules) * sizeof(uint32_t));
+    size_t *next = (size_t *)an_alloc(
+        an, (an->nmodules == 0 ? 1u : an->nmodules) * sizeof(size_t));
     size_t norder = 0;
     size_t i;
     memset(visited, 0, an->nmodules == 0 ? 1u : an->nmodules);
     for (i = 0; i < an->nmodules; i++) {
-        layout_order_visit(an, (uint32_t)i, visited, order, &norder);
+        size_t top = 0;
+        if (visited[i]) {
+            continue;
+        }
+        visited[i] = 1;
+        stack[top] = (uint32_t)i;
+        next[top] = 0;
+        top++;
+        while (top != 0) {
+            uint32_t module = stack[top - 1u];
+            TcModuleInfo *info = an->modules[module].info;
+            if (next[top - 1u] < info->nimports) {
+                uint32_t target = info->import_targets[next[top - 1u]++];
+                if (target != TC_MODULE_NO_TARGET && target < an->nmodules &&
+                    !visited[target]) {
+                    visited[target] = 1;
+                    stack[top] = target;
+                    next[top] = 0;
+                    top++;
+                }
+            } else {
+                order[norder++] = module;
+                top--;
+            }
+        }
     }
     *nout = norder;
     return order;
@@ -1283,9 +1379,11 @@ static void resolve_structs(TcAnalysis *an) {
         TcStructDef *def = slot->def;
         Sem s;
         size_t i;
+        SemNameMap first_fields;
         uint64_t total = 0;
         int overflow = 0;
         memset(&s, 0, sizeof(s));
+        memset(&first_fields, 0, sizeof(first_fields));
         s.an = an;
         s.module_index = slot->module;
         s.module = &an->modules[slot->module];
@@ -1306,20 +1404,19 @@ static void resolve_structs(TcAnalysis *an) {
         }
         for (i = 0; i < structure->nfields; i++) {
             const TcParseField *field = &structure->fields[i];
-            size_t j;
+            size_t first_index;
             TypeCtx ctx;
             const TcType *field_type;
             uint64_t padding = 0;
             int padding_ok;
             def->fields[i].name = an_strdup(an, field->name);
             def->fields[i].readonly = field->readonly;
-            for (j = 0; j < i; j++) {
-                if (strcmp(structure->fields[j].name, field->name) == 0) {
-                    sem_diag_related(&s, TC_CE_DUPLICATE_FIELD,
-                                     field->name_span,
-                                     structure->fields[j].name_span);
-                    break;
-                }
+            if (sem_name_map_find(&first_fields, field->name, &first_index)) {
+                sem_diag_related(&s, TC_CE_DUPLICATE_FIELD,
+                                 field->name_span,
+                                 structure->fields[first_index].name_span);
+            } else {
+                sem_name_map_insert(an, &first_fields, field->name, i);
             }
             if (field->has_padding &&
                 strcmp(field->padding.name, "padding") != 0) {
@@ -4238,8 +4335,12 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     size_t i;
     size_t cap = (func == NULL ? 0 : func->nparams) + nbody + 1u;
     size_t nlabels = 0;
+    SemNameMap first_labels;
+    SemNameMap first_locals;
     s->locals = (TcLocal *)an_alloc(s->an, cap * sizeof(TcLocal));
     s->nlocals = 0;
+    memset(&first_labels, 0, sizeof(first_labels));
+    memset(&first_locals, 0, sizeof(first_locals));
     for (i = 0; i < nbody; i++) {
         if (body[i].kind == TC_STMT_LABEL) {
             nlabels++;
@@ -4251,16 +4352,18 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
         s->an, (nlabels == 0 ? 1u : nlabels) * sizeof(TcSpan));
     s->nlabels = 0;
     for (i = 0; i < nbody; i++) {
-        size_t j;
+        size_t first_index;
         if (body[i].kind != TC_STMT_LABEL) {
             continue;
         }
-        for (j = 0; j < s->nlabels; j++) {
-            if (strcmp(s->labels[j], body[i].label.name) == 0) {
-                sem_diag_related(s, TC_CE_DUPLICATE_LABEL,
-                                 body[i].label.name_span, s->label_spans[j]);
-                break;
-            }
+        if (sem_name_map_find(&first_labels, body[i].label.name,
+                              &first_index)) {
+            sem_diag_related(s, TC_CE_DUPLICATE_LABEL,
+                             body[i].label.name_span,
+                             s->label_spans[first_index]);
+        } else {
+            sem_name_map_insert(s->an, &first_labels, body[i].label.name,
+                                s->nlabels);
         }
         s->labels[s->nlabels] = body[i].label.name;
         s->label_spans[s->nlabels] = body[i].label.name_span;
@@ -4269,20 +4372,19 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     if (func != NULL && sig != NULL) {
         for (i = 0; i < func->nparams; i++) {
             TcLocal local;
-            size_t j;
+            size_t first_index;
             memset(&local, 0, sizeof(local));
             local.name = func->params[i].name;
             local.span = func->params[i].name_span;
             local.kind = TC_LOC_PARAM;
             local.type = sig->params[i].type;
             local.visible_from = -1;
-            for (j = 0; j < i; j++) {
-                if (strcmp(func->params[j].name, func->params[i].name) == 0) {
-                    sem_diag_related(s, TC_CE_DUPLICATE_PARAMETER,
-                                     func->params[i].name_span,
-                                     func->params[j].name_span);
-                    break;
-                }
+            if (sem_name_map_find(&first_locals, local.name, &first_index)) {
+                sem_diag_related(s, TC_CE_DUPLICATE_PARAMETER,
+                                 local.span, s->locals[first_index].span);
+            } else {
+                sem_name_map_insert(s->an, &first_locals, local.name,
+                                    s->nlocals);
             }
             add_local(s, local);
         }
@@ -4292,7 +4394,7 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
         const char *name = NULL;
         TcSpan span;
         TcLocalKind kind;
-        size_t j;
+        size_t first_index;
         if (body[i].kind == TC_STMT_VAR) {
             name = body[i].var.name;
             span = body[i].var.name_span;
@@ -4304,12 +4406,11 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
         } else {
             continue;
         }
-        for (j = 0; j < s->nlocals; j++) {
-            if (strcmp(s->locals[j].name, name) == 0) {
-                sem_diag_related(s, TC_CE_DUPLICATE_NAME, span,
-                                 s->locals[j].span);
-                break;
-            }
+        if (sem_name_map_find(&first_locals, name, &first_index)) {
+            sem_diag_related(s, TC_CE_DUPLICATE_NAME, span,
+                             s->locals[first_index].span);
+        } else {
+            sem_name_map_insert(s->an, &first_locals, name, s->nlocals);
         }
         memset(&local, 0, sizeof(local));
         local.name = name;

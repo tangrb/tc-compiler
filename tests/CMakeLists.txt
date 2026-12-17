@@ -180,6 +180,10 @@ add_test(NAME adversarial.filesystem
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/filesystem_adversary.py
                  $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>)
+add_test(NAME adversarial.security_hardening
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/security_hardening.py
+                 $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot> $<TARGET_FILE:tc>)
 add_test(NAME adversarial.release_workflow
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/release_workflow_adversary.py)
@@ -225,6 +229,7 @@ set_tests_properties(adversarial.semantics_oracle adversarial.diagnostics
                      adversarial.pointer_state adversarial.filesystem
                      adversarial.release_workflow adversarial.runtime_size
                      PROPERTIES TIMEOUT 180)
+set_tests_properties(adversarial.security_hardening PROPERTIES TIMEOUT 300)
 set_tests_properties(adversarial.mutation PROPERTIES TIMEOUT 1800)
 add_test(NAME project.manifest
          COMMAND ${Python3_EXECUTABLE}
@@ -1135,7 +1140,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4|acceptance)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|security_hardening|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4|acceptance)$")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^backend\\.(opt_facts|frame_analysis|report)$")
         list(APPEND tc_labels unit)

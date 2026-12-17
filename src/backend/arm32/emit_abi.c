@@ -25,6 +25,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "base/checked.h"
+
+static int arm32_plan_add(TcArm32Emitter *emitter, uint64_t left,
+                          uint64_t right, uint64_t *out) {
+    if (!tc_checked_add_u64(left, right, out)) {
+        tc_arm32_error(emitter, "argument stack size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int arm32_plan_align(TcArm32Emitter *emitter, uint64_t value,
+                            uint64_t alignment, uint64_t *out) {
+    if (!tc_checked_align_up_u64(value, alignment, out)) {
+        tc_arm32_error(emitter, "argument stack size overflow");
+        return 0;
+    }
+    return 1;
+}
+
 static void plan_one(TcArm32Emitter *emitter, const TcType *type,
                      unsigned *ncrn, uint64_t *nsaa, TcArm32ArgSlot *slot) {
     int ok = 0;
@@ -80,21 +100,24 @@ static void plan_one(TcArm32Emitter *emitter, const TcType *type,
             slot->stack_byte_offset = (uint64_t)reg_words * 4u;
             slot->stack_offset = *nsaa;
             *ncrn = 4u;
-            *nsaa += (uint64_t)slot->stack_words * 4u;
+            if (!arm32_plan_add(emitter, *nsaa,
+                                (uint64_t)slot->stack_words * 4u, nsaa)) {
+                return;
+            }
             return;
         }
     }
     /* Rules C.6-C.8: the whole argument goes to the stack. */
-    if (is64) {
-        *nsaa = (*nsaa + 7u) & ~UINT64_C(7);
-    } else {
-        *nsaa = (*nsaa + 3u) & ~UINT64_C(3);
+    if (!arm32_plan_align(emitter, *nsaa, is64 ? 8u : 4u, nsaa)) {
+        return;
     }
     slot->kind = TC_ARM32_ARG_STACK;
     slot->stack_offset = *nsaa;
     slot->stack_words = words;
     slot->stack_byte_offset = 0;
-    *nsaa += (uint64_t)words * 4u;
+    if (!arm32_plan_add(emitter, *nsaa, (uint64_t)words * 4u, nsaa)) {
+        return;
+    }
 }
 
 void tc_arm32_plan_arguments(TcArm32Emitter *emitter,
@@ -121,7 +144,9 @@ void tc_arm32_plan_arguments(TcArm32Emitter *emitter,
         }
     }
     out->stack_bytes = nsaa;
-    out->outgoing_size = (nsaa + 7u) & ~UINT64_C(7);
+    if (!arm32_plan_align(emitter, nsaa, 8u, &out->outgoing_size)) {
+        return;
+    }
 }
 
 void tc_arm32_plan_return(TcArm32Emitter *emitter, const TcType *ret,

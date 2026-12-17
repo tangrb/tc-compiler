@@ -61,12 +61,13 @@ def main() -> int:
                 ("maintenance packet s\n"
                  "maintenance flush register-cache\n")
                 if architecture in ("arm", "riscv:rv32") else "stepi\n")
+            target = stub.socket_path if stub.socket_path else f"127.0.0.1:{stub.port}"
             commands.write_text(
                 "set pagination off\nset confirm off\n"
                 f"file {elf}\n"
                 f"set architecture {architecture}\n"
                 f"{arm_mode}"
-                f"target remote 127.0.0.1:{stub.port}\n"
+                f"target remote {target}\n"
                 # Unmapped synthetic addresses are read-only in GDB; the stub implements Z0.
                 f"mem {base:#x} {base + 4 * (len(entries) + 1):#x} rw\n"
                 "printf \"INITIAL_PC=0x%lx\\n\", $pc\n"

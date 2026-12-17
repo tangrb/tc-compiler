@@ -29,7 +29,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - 0.0.50 registry 只使用 TC 核心类型，helper 调用方式非 ABI；directive 边界覆盖标签、语句
   分隔符和块注释，全部点号符号候选（包括 section symbol）被拒绝，对象符号审计覆盖
   `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND 分类。
-- 当前注册 157 项 CTest（fast 77）；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。`vm.gdb.protocol` 为 451 checks。0.0.50 M4 完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 10/10、closeout 51/51 通过。
+- 当前注册 158 项 CTest（fast 78）；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。`vm.gdb.protocol` 为 451 checks。0.0.50 M4 完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 10/10、closeout 51/51 通过。
 - 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键
   源码/证据变异与 44 个布局变异全部杀死。
 - 测试基建支持 `TC_TEST_JOBS`/CTest 资源分组、`tests/acceptance.py` 单进程/分片调度与历史耗时加权、

@@ -17,6 +17,40 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "base/checked.h"
+
+static int a64_plan_add(TcA64Emitter *emitter, uint64_t left, uint64_t right,
+                        uint64_t *out) {
+    if (!tc_checked_add_u64(left, right, out)) {
+        tc_a64_error(emitter, "argument stack size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int a64_plan_align(TcA64Emitter *emitter, uint64_t value,
+                          uint64_t alignment, uint64_t *out) {
+    if (!tc_checked_align_up_u64(value, alignment, out)) {
+        tc_a64_error(emitter, "argument stack size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int a64_plan_stack(TcA64Emitter *emitter, uint64_t *nsaa,
+                          uint64_t size, uint64_t alignment,
+                          uint64_t *out_offset) {
+    uint64_t offset;
+    uint64_t rounded;
+    if (!a64_plan_align(emitter, *nsaa, alignment, &offset) ||
+        !a64_plan_align(emitter, size, alignment, &rounded) ||
+        !a64_plan_add(emitter, offset, rounded, nsaa)) {
+        return 0;
+    }
+    *out_offset = offset;
+    return 1;
+}
+
 /* Recursively flatten a struct into HFA members.  `base` is the member's
  * absolute offset in the aggregate and `cursor` is the end of the previously
  * flattened member, so gaps make the aggregate non-homogeneous. */
@@ -37,8 +71,10 @@ static int flatten_hfa(const TcIR *ir, const TcType *type, uint64_t base,
         if (*out_count >= 4) {
             return 0;
         }
+        if (!tc_checked_add_u64(*cursor, is32 ? 4u : 8u, cursor)) {
+            return 0;
+        }
         (*out_count)++;
-        *cursor += is32 ? 4u : 8u;
         return 1;
     }
     if (type->tag != TC_TY_STRUCT) {
@@ -54,15 +90,17 @@ static int flatten_hfa(const TcIR *ir, const TcType *type, uint64_t base,
             const TcField *field = &def->fields[i];
             int ok = 0;
             uint64_t field_size;
-            if (field->offset != local) {
+            uint64_t field_offset;
+            if (field->offset != local || field->offset > UINT64_MAX - base) {
                 return 0;
             }
-            if (!flatten_hfa(ir, field->type, base + field->offset, cursor,
+            field_offset = base + field->offset;
+            if (!flatten_hfa(ir, field->type, field_offset, cursor,
                              out_is32, out_count)) {
                 return 0;
             }
             field_size = tc_a64_type_size(ir, field->type, &ok);
-            if (!ok) {
+            if (!ok || field_size > UINT64_MAX - local) {
                 return 0;
             }
             local += field_size;
@@ -130,10 +168,11 @@ void tc_a64_plan_arguments(TcA64Emitter *emitter, const TcType **param_types,
                 slot->size = bytes;
             } else {
                 nsrn = 8u;
-                nsaa = (nsaa + 7u) & ~UINT64_C(7);
+                if (!a64_plan_stack(emitter, &nsaa, bytes, 8u,
+                                    &slot->stack_offset)) {
+                    return;
+                }
                 slot->kind = TC_A64_LOC_STACK;
-                slot->stack_offset = nsaa;
-                nsaa += (bytes + 7u) & ~UINT64_C(7);
             }
             continue;
         }
@@ -149,10 +188,11 @@ void tc_a64_plan_arguments(TcA64Emitter *emitter, const TcType **param_types,
                     continue;
                 }
                 nsrn = 8u;
-                nsaa = (nsaa + 7u) & ~UINT64_C(7);
+                if (!a64_plan_stack(emitter, &nsaa, size, 8u,
+                                    &slot->stack_offset)) {
+                    return;
+                }
                 slot->kind = TC_A64_LOC_STACK;
-                slot->stack_offset = nsaa;
-                nsaa += (size + 7u) & ~UINT64_C(7);
                 continue;
             }
             if (size <= 16u) {
@@ -164,10 +204,11 @@ void tc_a64_plan_arguments(TcA64Emitter *emitter, const TcType **param_types,
                     continue;
                 }
                 ngrn = 8u;
-                nsaa = (nsaa + 7u) & ~UINT64_C(7);
+                if (!a64_plan_stack(emitter, &nsaa, size, 8u,
+                                    &slot->stack_offset)) {
+                    return;
+                }
                 slot->kind = TC_A64_LOC_STACK;
-                slot->stack_offset = nsaa;
-                nsaa += (size + 7u) & ~UINT64_C(7);
                 continue;
             }
             /* AAPCS64 B.4: a composite larger than 16 bytes is replaced by
@@ -179,10 +220,11 @@ void tc_a64_plan_arguments(TcA64Emitter *emitter, const TcType **param_types,
                 slot->kind = TC_A64_LOC_XREG;
                 slot->index = ngrn++;
             } else {
-                nsaa = (nsaa + 7u) & ~UINT64_C(7);
+                if (!a64_plan_stack(emitter, &nsaa, 8u, 8u,
+                                    &slot->stack_offset)) {
+                    return;
+                }
                 slot->kind = TC_A64_LOC_STACK;
-                slot->stack_offset = nsaa;
-                nsaa += 8u;
             }
             continue;
         }
@@ -190,10 +232,11 @@ void tc_a64_plan_arguments(TcA64Emitter *emitter, const TcType **param_types,
             slot->kind = TC_A64_LOC_XREG;
             slot->index = ngrn++;
         } else {
-            nsaa = (nsaa + 7u) & ~UINT64_C(7);
+            if (!a64_plan_stack(emitter, &nsaa, size == 0 ? 8u : size, 8u,
+                                &slot->stack_offset)) {
+                return;
+            }
             slot->kind = TC_A64_LOC_STACK;
-            slot->stack_offset = nsaa;
-            nsaa += ((size == 0 ? 8u : size) + 7u) & ~UINT64_C(7);
         }
     }
     {
@@ -203,11 +246,14 @@ void tc_a64_plan_arguments(TcA64Emitter *emitter, const TcType **param_types,
             if (!slot->indirect) {
                 continue;
             }
-            copies = (copies + 7u) & ~UINT64_C(7);
-            slot->copy_offset = copies;
-            copies += slot->size;
+            if (!a64_plan_stack(emitter, &copies, slot->size, 8u,
+                                &slot->copy_offset)) {
+                return;
+            }
         }
-        out->stack_bytes = (copies + 15u) & ~UINT64_C(15);
+        if (!a64_plan_align(emitter, copies, 16u, &out->stack_bytes)) {
+            return;
+        }
     }
 }
 

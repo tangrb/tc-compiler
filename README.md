@@ -70,7 +70,7 @@ python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# 对抗测试（14 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
+# 对抗测试（15 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # 0.0.49 后端执行效率聚焦门禁
@@ -157,8 +157,9 @@ tc-aot --profile=aarch64-baremetal --emit=elf --output=program.elf program.tc
 - `--checked` 增加 UB 访问检查，不改变必选 trap。
 - `--opt=O0|O2` 当前为零 pass 基线，语义一致。
 - `--trace=ir,call,mem,io,trap` 支持 text/jsonl、limit 与独立输出。
-- `--gdb[=<port>]` 启动仅 loopback 的 GDBstub，必须同时给出
-  `--gdb-stdout-journal=<dir>`；默认只读，`--gdb-allow-write` 开放受限写入。
+- `--gdb[=<port>]` 启动本机 GDBstub：Linux 使用带 `SO_PEERCRED` 同用户校验的回环 TCP，
+  macOS 使用 `0700` 私有目录内带 `getpeereid` 同用户校验的 Unix socket；必须同时给出
+  `--gdb-stdout-journal=<dir>`。默认只读，`--gdb-allow-write` 开放受限写入。
 
 ### 原生后端 `tc-aot`
 
@@ -236,13 +237,13 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- CTest 注册总数 157，其中 fast 77；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- CTest 注册总数 158，其中 fast 78；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
 - PR 运行 fast 与受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
-- **G14 PASS**；0.0.50 已交付 raw asm 与私有 intrinsics，完整 CTest 157/157、对抗 19/19、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过，分支收尾完成；正式发布流程尚未执行。
+- **G14 PASS**；0.0.50 已交付 raw asm 与私有 intrinsics，完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过，分支收尾完成；正式发布流程尚未执行。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、

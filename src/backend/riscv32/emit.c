@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "base/checked.h"
 #include "backend/common/asm_emit.h"
 #include "backend/common/debug_emit.h"
 #include "backend/common/frame_analysis.h"
@@ -1135,8 +1136,35 @@ void tc_riscv32_function_signature(TcRiscv32Emitter *emitter,
     tc_riscv32_error(emitter, "instruction is not a call");
 }
 
-static uint64_t align_up(uint64_t value, uint64_t align) {
-    return (value + align - 1u) & ~(align - 1u);
+static int riscv32_checked_add(TcRiscv32Emitter *emitter, uint64_t left,
+                               uint64_t right, uint64_t *out) {
+    if (!tc_checked_add_u64(left, right, out)) {
+        tc_riscv32_error(emitter, "frame size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int riscv32_checked_align(TcRiscv32Emitter *emitter, uint64_t value,
+                                 uint64_t alignment, uint64_t *out) {
+    if (!tc_checked_align_up_u64(value, alignment, out)) {
+        tc_riscv32_error(emitter, "frame size overflow");
+        return 0;
+    }
+    return 1;
+}
+
+static int riscv32_reserve(TcRiscv32Emitter *emitter, uint64_t *cursor,
+                           uint64_t alignment, uint64_t size,
+                           uint64_t *out_offset) {
+    uint64_t offset;
+    if (!riscv32_checked_align(emitter, *cursor, alignment, &offset)) {
+        return 0;
+    }
+    if (out_offset != NULL) {
+        *out_offset = offset;
+    }
+    return riscv32_checked_add(emitter, offset, size, cursor);
 }
 
 /* Total bytes of by-reference composite arguments for one call. */
@@ -1147,12 +1175,18 @@ static uint64_t call_ref_copy_size(TcRiscv32Emitter *emitter,
     for (i = 0; i < count; ++i) {
         int ok = 0;
         uint64_t size;
+        uint64_t offset;
+        uint64_t rounded;
         if (params[i] == NULL || params[i]->tag != TC_TY_STRUCT) {
             continue;
         }
         size = tc_riscv32_type_size(emitter->ir, params[i], &ok);
         if (ok && size > 8u) {
-            total = align_up(total, 8u) + align_up(size, 8u);
+            if (!riscv32_checked_align(emitter, total, 8u, &offset) ||
+                !riscv32_checked_align(emitter, size, 8u, &rounded) ||
+                !riscv32_checked_add(emitter, offset, rounded, &total)) {
+                return 0;
+            }
         }
     }
     return total;
@@ -1217,10 +1251,14 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
             if (object->region == TC_REG_STATIC) {
                 emitter->slots[v].kind = TC_RISCV32_SLOT_STATIC;
             } else if (object->region == TC_REG_FRAME) {
+                uint64_t end;
                 emitter->slots[v].kind = TC_RISCV32_SLOT_FRAME;
-                if (object->offset + object->size >
-                    emitter->frame_object_end) {
-                    emitter->frame_object_end = object->offset + object->size;
+                if (!riscv32_checked_add(emitter, object->offset,
+                                          object->size, &end)) {
+                    return 0;
+                }
+                if (end > emitter->frame_object_end) {
+                    emitter->frame_object_end = end;
                 }
             } else {
                 tc_riscv32_error(emitter,
@@ -1243,17 +1281,23 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
         emitter->slots[v].size = size;
         emitter->slots[v].type = type;
     }
-    cursor = align_up(emitter->frame_object_end, 8u);
+    if (!riscv32_checked_align(emitter, emitter->frame_object_end, 8u,
+                               &cursor)) {
+        return 0;
+    }
     for (v = 0; v < unit->nvregs; v++) {
         if (emitter->slots[v].kind != TC_RISCV32_SLOT_TEMP) {
             continue;
         }
-        cursor = align_up(cursor, 8u);
-        emitter->slots[v].offset = cursor;
-        cursor += emitter->slots[v].size;
+        if (!riscv32_reserve(emitter, &cursor, 8u, emitter->slots[v].size,
+                             &emitter->slots[v].offset)) {
+            return 0;
+        }
     }
-    emitter->scratch_offset = align_up(cursor, 8u);
-    cursor = emitter->scratch_offset + 8u;
+    if (!riscv32_reserve(emitter, &cursor, 8u, 8u,
+                         &emitter->scratch_offset)) {
+        return 0;
+    }
     emitter->scratch_buffer_size = 0;
     emitter->scratch_buffer_offset = 0;
     emitter->call_area_size = 0;
@@ -1301,9 +1345,11 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
         }
     }
     if (emitter->scratch_buffer_size != 0) {
-        emitter->scratch_buffer_offset = align_up(cursor, 8u);
-        cursor = emitter->scratch_buffer_offset +
-                 emitter->scratch_buffer_size;
+        if (!riscv32_reserve(emitter, &cursor, 8u,
+                             emitter->scratch_buffer_size,
+                             &emitter->scratch_buffer_offset)) {
+            return 0;
+        }
     }
     emitter->call_area_offset = 0;
     for (b = 0; b < unit->nblocks; b++) {
@@ -1325,6 +1371,9 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
                 }
                 needed = call_ref_copy_size(emitter, params, nparams);
                 emitter->alloc->free(emitter->alloc->ctx, params);
+                if (emitter->failed) {
+                    return 0;
+                }
             }
             if (needed > emitter->call_area_size) {
                 emitter->call_area_size = needed;
@@ -1332,8 +1381,10 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
         }
     }
     if (emitter->call_area_size != 0) {
-        emitter->call_area_offset = align_up(cursor, 8u);
-        cursor = emitter->call_area_offset + emitter->call_area_size;
+        if (!riscv32_reserve(emitter, &cursor, 8u, emitter->call_area_size,
+                             &emitter->call_area_offset)) {
+            return 0;
+        }
     }
     emitter->sret_offset = 0;
     {
@@ -1345,14 +1396,18 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
         }
         tc_riscv32_plan_return(emitter, ret_type, &ret);
         if (ret.kind == TC_RISCV32_RET_INDIRECT) {
-            emitter->sret_offset = align_up(cursor, 4u);
-            cursor = emitter->sret_offset + 4u;
+            if (!riscv32_reserve(emitter, &cursor, 4u, 4u,
+                                 &emitter->sret_offset)) {
+                return 0;
+            }
         }
     }
     emitter->read_scratch_offset = 0;
     if (emitter->unit_has_read) {
-        emitter->read_scratch_offset = align_up(cursor, 8u);
-        cursor = emitter->read_scratch_offset + 8u;
+        if (!riscv32_reserve(emitter, &cursor, 8u, 8u,
+                             &emitter->read_scratch_offset)) {
+            return 0;
+        }
     }
     emitter->unit_has_float = 0;
     for (b = 0; b < unit->nblocks; b++) {
@@ -1371,18 +1426,27 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
     }
     emitter->float_state_offset = 0;
     if (emitter->unit_has_float) {
-        emitter->float_state_offset = align_up(cursor, 4u);
-        cursor = emitter->float_state_offset + 8u;
+        if (!riscv32_reserve(emitter, &cursor, 4u, 8u,
+                             &emitter->float_state_offset)) {
+            return 0;
+        }
     }
     emitter->shadow_offset = 0;
     emitter->shadow_size = 0;
     if (emitter->profile->checked_build) {
-        emitter->shadow_size = (emitter->frame_object_end + 7u) / 8u;
+        uint64_t shadow_bits;
+        if (!riscv32_checked_add(emitter, emitter->frame_object_end, 7u,
+                                 &shadow_bits)) {
+            return 0;
+        }
+        emitter->shadow_size = shadow_bits / 8u;
         if (emitter->shadow_size == 0) {
             emitter->shadow_size = 1;
         }
-        emitter->shadow_offset = align_up(cursor, 8u);
-        cursor = emitter->shadow_offset + emitter->shadow_size;
+        if (!riscv32_reserve(emitter, &cursor, 8u, emitter->shadow_size,
+                             &emitter->shadow_offset)) {
+            return 0;
+        }
     }
     emitter->frame_desc_count = 0;
     for (v = 0; v < unit->nvregs; v++) {
@@ -1512,12 +1576,28 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
             }
         }
     }
-    emitter->outgoing_size = align_up(emitter->outgoing_size, 16u);
-    cursor = align_up(cursor, 8u);
+    if (!riscv32_checked_align(emitter, emitter->outgoing_size, 16u,
+                               &emitter->outgoing_size) ||
+        !riscv32_checked_align(emitter, cursor, 8u, &cursor)) {
+        return 0;
+    }
     emitter->frame_size = cursor;
-    emitter->frame_total = align_up(
-        TC_RISCV32_SAVED_AREA + emitter->frame_size + emitter->outgoing_size,
-        16u);
+    {
+        uint64_t total;
+        if (!riscv32_checked_add(emitter, TC_RISCV32_SAVED_AREA,
+                                 emitter->frame_size, &total) ||
+            !riscv32_checked_add(emitter, total, emitter->outgoing_size,
+                                 &total) ||
+            !riscv32_checked_align(emitter, total, 16u,
+                                   &emitter->frame_total)) {
+            return 0;
+        }
+    }
+    if (emitter->frame_total <
+        emitter->outgoing_size + TC_RISCV32_SAVED_AREA) {
+        tc_riscv32_error(emitter, "frame size overflow");
+        return 0;
+    }
     emitter->incoming_stack_offset =
         emitter->frame_total - emitter->outgoing_size -
         TC_RISCV32_SAVED_AREA;
@@ -1527,11 +1607,10 @@ static int build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit) {
                              ? emitter->profile->depth_D
                              : 1u;
         uint64_t worst;
-        if (asm_save_size > UINT64_MAX - emitter->frame_total) {
-            tc_riscv32_error(emitter, "frame size overflow");
+        if (!riscv32_checked_add(emitter, emitter->frame_total, asm_save_size,
+                                 &worst)) {
             return 0;
         }
-        worst = emitter->frame_total + asm_save_size;
         if (worst > emitter->frame_max) {
             emitter->frame_max = worst;
         }

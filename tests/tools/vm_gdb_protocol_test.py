@@ -86,15 +86,21 @@ class Stub:
             library = LIBRARY
         if library is not None:
             write(root / "lib.tc", library)
-        if ephemeral:
+        self.socket_path = None
+        if sys.platform == "darwin":
             self.port = 0
+            args = [tool, f"--profile={profile}", "--gdb",
+                    f"--gdb-stdout-journal={self.journal}"]
         else:
-            with socket.socket() as reservation:
-                reservation.bind(("127.0.0.1", 0))
-                self.port = reservation.getsockname()[1]
-        args = [tool, f"--profile={profile}",
-                "--gdb" if ephemeral else f"--gdb={self.port}",
-                f"--gdb-stdout-journal={self.journal}"]
+            if ephemeral:
+                self.port = 0
+            else:
+                with socket.socket() as reservation:
+                    reservation.bind(("127.0.0.1", 0))
+                    self.port = reservation.getsockname()[1]
+            args = [tool, f"--profile={profile}",
+                    "--gdb" if ephemeral else f"--gdb={self.port}",
+                    f"--gdb-stdout-journal={self.journal}"]
         if allow_write:
             args.append("--gdb-allow-write")
         args.append("main.tc")
@@ -122,17 +128,27 @@ class Stub:
             for key, _ in selector.select(0.2):
                 banner.extend(os.read(key.fd, 4096))
         selector.close()
-        match = re.search(rb"gdbstub on 127\.0\.0\.1:([0-9]+)\n", banner)
-        check(match is not None, f"invalid stub banner: {banner!r}")
-        if ephemeral:
-            check(int(match.group(1)) > 0, "ephemeral listener was not assigned a port")
-            self.port = int(match.group(1))
+        tcp_match = re.search(rb"gdbstub on 127\.0\.0\.1:([0-9]+)\n", banner)
+        unix_match = re.search(rb"gdbstub on unix:([^\n]+)\n", banner)
+        if unix_match is not None:
+            self.socket_path = os.fsdecode(unix_match.group(1))
+            check(Path(self.socket_path).is_absolute(),
+                  f"Unix listener path is not absolute: {self.socket_path!r}")
+            match = unix_match
         else:
-            check(int(match.group(1)) == self.port, "stub banner port mismatch")
+            check(tcp_match is not None, f"invalid stub banner: {banner!r}")
+            match = tcp_match
+            if ephemeral:
+                check(int(match.group(1)) > 0,
+                      "ephemeral listener was not assigned a port")
+                self.port = int(match.group(1))
+            else:
+                check(int(match.group(1)) == self.port,
+                      "stub banner port mismatch")
         self.banner_extra = bytes(banner[match.end():])
 
     def client(self) -> GdbClient:
-        client = GdbClient(self.port)
+        client = GdbClient(self.port, path=self.socket_path)
         client.connect()
         return client
 
@@ -438,10 +454,14 @@ def detached(tool: str, base: Path) -> None:
         stub.process.wait(timeout=10)
         check(stub.process.returncode == 0 and stub.stdout() == b"8\n",
               "detach continued freely and exited")
-        with socket.socket() as attempt:
+        with socket.socket(socket.AF_UNIX if stub.socket_path else socket.AF_INET,
+                           socket.SOCK_STREAM) as attempt:
             attempt.settimeout(0.2)
-            check(attempt.connect_ex(("127.0.0.1", stub.port)) != 0,
-                  "detached stub kept listening")
+            if stub.socket_path:
+                stopped = attempt.connect_ex(stub.socket_path) != 0
+            else:
+                stopped = attempt.connect_ex(("127.0.0.1", stub.port)) != 0
+            check(stopped, "detached stub kept listening")
     finally:
         stub.close()
 
@@ -455,7 +475,7 @@ def stdio_descriptors(tool: str, base: Path) -> None:
         check(0 not in descriptors, "listener or client reused closed stdin")
         check(1 in descriptors and 2 in descriptors, "stdout/stderr identities were not retained")
         check(any(kind.startswith("socket") or
-                  kind.startswith(("IPv4", "IPv6"))
+                  kind.startswith(("IPv4", "IPv6", "unix"))
                   for fd, kind in descriptors.items() if fd >= 3),
               f"internal sockets were not relocated above stdio: {descriptors!r}")
         check(c.send_packet(b"qC") == b"QC1", "relocated listener accepted a client")

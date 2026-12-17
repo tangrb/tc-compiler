@@ -14,6 +14,8 @@ typedef enum {
     TC_TEST_RESOLVE_OOM
 } TcTestResolveStatus;
 
+#define TC_TEST_MAX_STREAM_BYTES (64u * 1024u * 1024u)
+
 TcTestResolveStatus tc_test_runner_resolve_beneath(int anchor_fd,
                                                    int boundary_fd,
                                                    const char *path,
