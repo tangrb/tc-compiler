@@ -223,7 +223,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、工具/模块/运行时缓冲失败关闭、
-  harness deadline/清理/进程身份检查、44 个布局变异与 27 个关键源码/证据变异测试。
+  harness deadline/清理/进程身份检查、44 个布局变异与 29 个关键源码/证据变异测试。
 - 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
   与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
 - `tests/closeout.py --base <revision>` 增加分支提交差异的 `git diff --check` 门禁；对抗审查证据使用
@@ -245,7 +245,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
-- **G14 PASS**；0.0.50 已交付 raw asm 与私有 intrinsics，完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过，分支收尾完成；正式发布流程尚未执行。
+- **G14 PASS**；0.0.50 已交付 raw asm 与私有 intrinsics，完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12 与 closeout 51/51 通过，分支收尾完成；正式发布流程尚未执行。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、

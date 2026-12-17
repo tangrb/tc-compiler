@@ -377,7 +377,10 @@ contract check.
   authenticates accepted peers with `SO_PEERCRED`; macOS uses a Unix domain
   socket in a private `0700` directory and authenticates peers with
   `getpeereid`. Accepted peers must have the same effective UID and GID as the
-  stub process; other local users are rejected before RSP processing. macOS
+  stub process; other local users are rejected before RSP processing. The
+  private `vm/gdb_peer.c` decision rejects invalid `uid=-1`/`gid=-1` values and
+  every credential-system-call failure. Hosts that cannot provide a credible
+  peer credential fail closed and cannot serve GDB clients. macOS
   rejects nonzero `--gdb=<port>` values. `--gdb-stdout-journal=<dir>` is
   mandatory. The private listener runs before each instruction and mirrors
   program stdout to an atomic journal while keeping resumable stdin available
@@ -547,6 +550,9 @@ contract check.
   arithmetic and contains no double-register FPU instruction, so the soft-float
   requirement does not depend on the target FPU.  The semantic core still owns
   overflow/underflow classification.
+  Integer `add` with a zero constant is a non-trapping identity and is lowered
+  by loading and storing the other operand without a scalar-helper call; all
+  other integer operations continue to use the shared semantic core.
   Code starts above the M-profile vector page (`0x00001000`), the static
   region at `0x00100000`, the stack at `0x00300000`-`0x00400000` (`D=32`) and
   the injected stdin image at `0x20000000`; CMSDK UART0 at `0x40004000` is the

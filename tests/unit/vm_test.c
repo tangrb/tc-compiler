@@ -23,6 +23,7 @@
 #include "runtime/format.h"
 #include "runtime/input.h"
 #include "runtime/semantics.h"
+#include "vm/gdb_peer.h"
 #include "vm/internal.h"
 #include "vm/vm.h"
 
@@ -1345,6 +1346,17 @@ static void test_program_w32_w64(Harness *h) {
                 TC_EK_ADDR_UNAVAILABLE, 5);
 }
 
+static void test_gdb_peer_credentials(void) {
+    uid_t uid = geteuid();
+    gid_t gid = getegid();
+    CHECK(tc_gdb_peer_ids_allowed(uid, gid, uid, gid));
+    CHECK(!tc_gdb_peer_ids_allowed(uid == 0 ? 1 : 0, gid, uid, gid));
+    CHECK(!tc_gdb_peer_ids_allowed(uid, gid == 0 ? 1 : 0, uid, gid));
+    CHECK(!tc_gdb_peer_ids_allowed((uid_t)-1, gid, uid, gid));
+    CHECK(!tc_gdb_peer_ids_allowed(uid, (gid_t)-1, uid, gid));
+    CHECK(!tc_gdb_peer_allowed(-1));
+}
+
 int main(void) {
     TcTypeTable *types = tc_type_table_create(tc_allocator_libc());
     Harness h;
@@ -1357,6 +1369,7 @@ int main(void) {
     test_conversions(types);
     test_formatting(types);
     test_input(types);
+    test_gdb_peer_credentials();
 
     CHECK(harness_init(&h, 64, TC_DEV_REJECT, 0, 0));
     test_program_arithmetic_and_io(&h);

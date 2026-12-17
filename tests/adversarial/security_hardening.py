@@ -10,6 +10,7 @@ import pwd
 import selectors
 import socket
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 TMP_ROOT = ROOT / ".tmp"
 sys.path.insert(0, str(ROOT / "tests" / "tools"))
-from vm_gdb_client import GdbClient  # noqa: E402
+from vm_gdb_client import GdbClient, GdbClientError  # noqa: E402
 
 HUGE_LIB = """#lib
 public struct S then
@@ -169,53 +170,138 @@ def start_stub(root: Path, vm: str) -> tuple[subprocess.Popen, int | None, str |
     raise AssertionError(f"invalid gdb stub banner: {banner!r}")
 
 
-def check_gdb_access(base: Path, vm: str, check) -> None:
-    root = base / "gdb-access"
+def stop_stub(process: subprocess.Popen) -> None:
+    if process.poll() is None:
+        process.kill()
+        process.wait(timeout=5)
+
+
+def check_cross_user_result(stdout: bytes, expected_peer: bytes, check,
+                            returncode: int = 0, stderr: bytes = b"") -> None:
+    lines = stdout.splitlines()
+    check(bool(lines) and lines[0] == expected_peer,
+          f"cross-user child did not prove dropped identity: rc={returncode} "
+          f"stdout={stdout!r} stderr={stderr!r}")
+    check(b"CONNECTED" in lines,
+          f"cross-user child could not reach the peer check: rc={returncode} "
+          f"stdout={stdout!r} stderr={stderr!r}")
+    if b"CONNECTED" in lines:
+        response = stdout.split(b"CONNECTED", 1)[1].lstrip(b"\r\n")
+        check(response == b"",
+              f"cross-user gdb client received a protocol response: "
+              f"stdout={stdout!r} stderr={stderr!r}")
+
+
+def check_cross_user_classifier(check) -> None:
+    expected = b"PEER 65534 65534"
+
+    def failures(stdout: bytes) -> list[str]:
+        found: list[str] = []
+
+        def capture(condition: bool, message: str) -> None:
+            if not condition:
+                found.append(message)
+
+        check_cross_user_result(stdout, expected, capture)
+        return found
+
+    check(not failures(expected + b"\nCONNECTED\n"),
+          "cross-user classifier rejected a valid rejection result")
+    check(bool(failures(b"CONNECTED\n")),
+          "cross-user classifier accepted a missing dropped-identity proof")
+    check(bool(failures(b"PEER 0 0\nCONNECTED\n")),
+          "cross-user classifier accepted a wrong peer identity")
+    check(bool(failures(expected + b"\n")),
+          "cross-user classifier accepted a child that never connected")
+    check(bool(failures(expected + b"\nCONNECTED\n2b")),
+          "cross-user classifier accepted an acknowledgement")
+    check(bool(failures(expected + b"\nCONNECTED\n2d")),
+          "cross-user classifier accepted a negative acknowledgement")
+
+
+def check_gdb_same_user(base: Path, vm: str, check) -> None:
+    root = base / "gdb-same-user"
     process, port, socket_path = start_stub(root, vm)
+    client = GdbClient(port, path=socket_path)
     try:
         if socket_path is not None:
             parent_mode = stat.S_IMODE(Path(socket_path).parent.stat().st_mode)
             check(parent_mode == 0o700,
                   f"macOS gdb socket directory is private: mode={parent_mode:o}")
-        client = GdbClient(port, path=socket_path)
         client.connect()
         check(client.send_packet(b"qSupported").startswith(b"PacketSize="),
               "same-user gdb client is accepted")
+    finally:
         client.close()
+        stop_stub(process)
 
-        if os.geteuid() == 0:
-            account = pwd.getpwnam("nobody")
-            endpoint = socket_path if socket_path is not None else f"127.0.0.1:{port}"
-            family = socket.AF_UNIX if socket_path is not None else socket.AF_INET
-            payload = b"qSupported"
-            frame = b"$" + payload + b"#" + f"{sum(payload) & 0xff:02x}".encode()
-            code = (
-                "import socket,sys;"
-                "s=socket.socket(int(sys.argv[1]),socket.SOCK_STREAM);"
-                "s.settimeout(2);s.connect(sys.argv[2]);"
-                "s.sendall(bytes.fromhex(sys.argv[3]));"
-                "data=s.recv(1);sys.stdout.write(data.hex())"
-            )
-            def drop_privileges() -> None:
-                os.setgroups([])
-                os.setgid(account.pw_gid)
-                os.setuid(account.pw_uid)
-            result = subprocess.run(
-                [sys.executable, "-c", code, str(int(family)), endpoint,
-                 frame.hex()], cwd="/tmp", capture_output=True, timeout=10,
-                preexec_fn=drop_privileges)
-            check(result.returncode != 0 or result.stdout != b"2b",
-                  f"cross-user gdb client is rejected: rc={result.returncode} "
-                  f"stdout={result.stdout!r} stderr={result.stderr!r}")
 
-        if sys.platform == "darwin":
-            journal = root / "journal"
-            result = run([vm, "--gdb=1234",
-                          f"--gdb-stdout-journal={journal}", "main.tc"], root)
-            check(result.returncode == 2,
-                  f"macOS rejects explicit gdb TCP port: rc={result.returncode}")
-
+def check_gdb_cross_user(base: Path, vm: str, check, require: bool) -> None:
+    if os.geteuid() != 0:
+        print("GDB cross-user: NOT_RUN (requires root; privileged CI must run "
+              "--require-cross-user)")
+        if require:
+            check(False, "cross-user gdb rejection requires root")
+        return
+    root = base / "gdb-cross-user"
+    process, port, socket_path = start_stub(root, vm)
+    original_socket_mode = None
+    original_directory_modes: dict[Path, int] = {}
+    try:
+        account = pwd.getpwnam("nobody")
+        check(account.pw_uid != 0 and account.pw_gid != 0,
+              "nobody account must not retain root identity")
+        if socket_path is not None:
+            original_socket_mode = stat.S_IMODE(Path(socket_path).stat().st_mode)
+            for directory in (base, root, Path(socket_path).parent):
+                if directory not in original_directory_modes:
+                    original_directory_modes[directory] = stat.S_IMODE(
+                        directory.stat().st_mode)
+                    os.chmod(directory, 0o711)
+            os.chmod(socket_path, 0o777)
+        endpoint = socket_path if socket_path is not None else f"127.0.0.1:{port}"
+        family = socket.AF_UNIX if socket_path is not None else socket.AF_INET
+        payload = b"qSupported"
+        frame = b"$" + payload + b"#" + f"{sum(payload) & 0xff:02x}".encode()
+        code = (
+            "import os,socket,sys;"
+            "os.setgroups([]);os.setgid(int(sys.argv[3]));os.setuid(int(sys.argv[4]));"
+            "print('PEER',os.geteuid(),os.getegid(),flush=True);"
+            "s=socket.socket(int(sys.argv[1]),socket.SOCK_STREAM);"
+            "s.settimeout(2);s.connect(sys.argv[2]);"
+            "print('CONNECTED',flush=True);"
+            "s.sendall(bytes.fromhex(sys.argv[5]));"
+            "data=s.recv(1);sys.stdout.write(data.hex())"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", code, str(int(family)), endpoint,
+             str(account.pw_gid), str(account.pw_uid), frame.hex()],
+            cwd="/tmp", capture_output=True, timeout=10)
+        expected_peer = f"PEER {account.pw_uid} {account.pw_gid}".encode()
+        check_cross_user_result(result.stdout, expected_peer, check,
+                                result.returncode, result.stderr)
         client = GdbClient(port, path=socket_path)
+        try:
+            client.connect()
+            check(client.send_packet(b"qSupported").startswith(b"PacketSize="),
+                  "same-user gdb client remains accepted after cross-user rejection")
+        finally:
+            client.close()
+    finally:
+        if socket_path is not None:
+            if original_socket_mode is not None and Path(socket_path).exists():
+                os.chmod(socket_path, original_socket_mode)
+            for directory, mode in reversed(list(original_directory_modes.items())):
+                if directory.exists():
+                    os.chmod(directory, mode)
+        stop_stub(process)
+
+
+def check_gdb_exit(base: Path, vm: str, check) -> None:
+    root = base / "gdb-exit"
+    process, port, socket_path = start_stub(root, vm)
+    client = GdbClient(port, path=socket_path)
+    try:
         client.connect()
         check(client.send_packet(b"D") == b"OK", "same-user gdb client detaches")
         client.close()
@@ -225,14 +311,49 @@ def check_gdb_access(base: Path, vm: str, check) -> None:
         if socket_path is not None:
             check(not Path(socket_path).exists(),
                   "gdb Unix socket is removed on exit")
+        if sys.platform == "darwin":
+            journal = root / "journal"
+            result = run([vm, "--gdb=1234",
+                          f"--gdb-stdout-journal={journal}", "main.tc"], root)
+            check(result.returncode == 2,
+                  f"macOS rejects explicit gdb TCP port: rc={result.returncode}")
     finally:
-        if process.poll() is None:
-            process.kill()
-            process.wait(timeout=5)
+        client.close()
+        stop_stub(process)
+
+
+def check_gdb_access(base: Path, vm: str, check, require_cross_user: bool) -> None:
+    if sys.platform.startswith("linux"):
+        try:
+            left, right = socket.socketpair()
+            with left, right:
+                credential = left.getsockopt(
+                    socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+                pid, uid, gid = struct.unpack("3i", credential)
+                check(pid > 0 and uid >= 0 and gid >= 0,
+                      "GDB infrastructure blocked: SO_PEERCRED returned "
+                      f"pid={pid} uid={uid} gid={gid}")
+                if pid <= 0 or uid < 0 or gid < 0:
+                    return
+        except (OSError, AttributeError) as error:
+            check(False, f"GDB infrastructure blocked: SO_PEERCRED failed: {error}")
+            return
+    for name, function in (
+            ("same-user", lambda: check_gdb_same_user(base, vm, check)),
+            ("cross-user", lambda: check_gdb_cross_user(
+                base, vm, check, require_cross_user)),
+            ("detach/exit", lambda: check_gdb_exit(base, vm, check))):
+        try:
+            function()
+        except (AssertionError, GdbClientError, OSError, subprocess.SubprocessError,
+                KeyError) as error:
+            check(False, f"GDB {name} infrastructure/behavior failure: {error}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--gdb-peer-only", action="store_true")
+    parser.add_argument("--require-cross-user", action="store_true")
     parser.add_argument("tc_vm")
     parser.add_argument("tc_aot")
     parser.add_argument("tc")
@@ -252,12 +373,14 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="adversarial-security-", dir=TMP_ROOT) as temporary:
         base = Path(temporary)
-        check_huge_layout(base, vm, aot, check)
-        check_import_budget(base, vm, check)
-        check_diagnostic_budget(base, vm, check)
-        check_linear_names(base, vm, check)
-        check_sidecar_limit(base, tc, check)
-        check_gdb_access(base, vm, check)
+        check_cross_user_classifier(check)
+        if not args.gdb_peer_only:
+            check_huge_layout(base, vm, aot, check)
+            check_import_budget(base, vm, check)
+            check_diagnostic_budget(base, vm, check)
+            check_linear_names(base, vm, check)
+            check_sidecar_limit(base, tc, check)
+        check_gdb_access(base, vm, check, args.require_cross_user)
 
     if failures:
         for failure in failures:

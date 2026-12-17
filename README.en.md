@@ -245,7 +245,7 @@ publication.
   joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
   negative mutations, tool/module/runtime-buffer failure closure, harness deadline/cleanup/
-  process-identity checks, 44 layout mutants and 27 critical source/evidence mutants.
+  process-identity checks, 44 layout mutants and 29 critical source/evidence mutants.
 - The real runtime allocator aligns headers and payloads to 16 bytes; `runtime.allocator` covers
   alignment, splitting, reuse, realloc and capacity boundaries, while
   `conformance.s11_runtime_alloc` covers four-profile 16 KiB float tokens and mixed reads.
@@ -264,11 +264,11 @@ publication.
 ### Verification status
 
 - 158 registered CTests, including 78 fast tests; closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
-- PRs run fast and impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
+- PRs run fast and impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
-- **G14 PASS:** 0.0.50 delivers raw asm and private intrinsics; full CTest 158/158, adversarial 20/20, focused ASan/UBSan 10/10 and closeout 51/51 pass, and branch closeout is complete. The formal release workflow has not yet been executed.
+- **G14 PASS:** 0.0.50 delivers raw asm and private intrinsics; full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass, and branch closeout is complete. The formal release workflow has not yet been executed.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.

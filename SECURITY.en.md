@@ -47,6 +47,8 @@ Please include:
 - VM field accesses enforce object ranges, and each binary test sidecar is capped at 64 MiB.
 - GDB serves only same-UID/GID local peers: loopback TCP with `SO_PEERCRED` on Linux and a
   private Unix socket with `getpeereid` on macOS.
+- Kernels or sandboxes that cannot provide credible peer credentials fail closed; cross-user
+  rejection is exercised by the privileged `test-gdb-peer` test job.
 - See [`src/CONTRACTS.md`](src/CONTRACTS.md) for implementation contracts and
   `adversarial.security_hardening` for regression coverage.
 

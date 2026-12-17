@@ -115,6 +115,22 @@ MUTANTS = [
         "test": ["{build}/tests/tc_aot_test"],
     },
     {
+        "name": "arm32-add-zero-identity",
+        "file": "src/backend/arm32/emit_ops.c",
+        "old": "return operand->kind == TC_OP_CONST && operand->konst.bits == 0u;",
+        "new": "return operand->kind == TC_OP_CONST && operand->konst.bits == 1u;",
+        "target": "tc_aot_test",
+        "test": ["{build}/tests/tc_aot_test"],
+    },
+    {
+        "name": "gdb-peer-identity-check",
+        "file": "src/vm/gdb_peer.c",
+        "old": "return peer_uid == effective_uid && peer_gid == effective_gid;",
+        "new": "return 1;",
+        "target": "tc_vm_test",
+        "test": ["{build}/tests/tc_vm_test"],
+    },
+    {
         "name": "output-identity-check",
         "file": "src/driver/aot_driver.c",
         "old": "static int same_identity(const struct stat *left, const struct stat *right) {\n"

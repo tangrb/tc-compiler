@@ -619,6 +619,53 @@ static void test_arm32_emitter(void) {
     free(second);
 }
 
+static void test_arm32_add_identity(void) {
+    Fixture fixture;
+    TcArm32EmitStatus status = TC_ARM32_EMIT_INTERNAL;
+    char error_message[256];
+    char *text;
+    const char *cursor;
+    size_t helper_calls = 0u;
+    if (!make_fixture(
+            &fixture,
+            "#program\n"
+            "var a: int8 = copy int8, -7\n"
+            "var b: int16 = copy int16, -300\n"
+            "var c: int32 = copy int32, -70000\n"
+            "var d: int64 = copy int64, -5000000000\n"
+            "var e: uint32 = copy uint32, 7\n"
+            "var a0: int8 = add int8, a, 0\n"
+            "var b0: int16 = add int16, 0, b\n"
+            "var c0: int32 = add int32, c, 0\n"
+            "var d0: int64 = add int64, 0, d\n"
+            "var e0: uint32 = add uint32, e, 0\n"
+            "var non_identity: int32 = add int32, c, 1\n"
+            "_ = writeln int8, a0\n"
+            "_ = writeln int16, b0\n"
+            "_ = writeln int32, c0\n"
+            "_ = writeln int64, d0\n"
+            "_ = writeln uint32, e0\n"
+            "_ = writeln int32, non_identity\n",
+            "#lib\n")) {
+        CHECK(0);
+        return;
+    }
+    text = emit_arm32_fixture(&fixture, &status, error_message,
+                              sizeof(error_message));
+    free_fixture(&fixture);
+    CHECK(text != NULL);
+    CHECK(status == TC_ARM32_EMIT_OK);
+    if (text != NULL) {
+        cursor = text;
+        while ((cursor = strstr(cursor, "bl tc_arm32_int_binop")) != NULL) {
+            helper_calls++;
+            cursor += strlen("bl tc_arm32_int_binop");
+        }
+        CHECK(helper_calls == 1u);
+        free(text);
+    }
+}
+
 static void test_deterministic(void) {
     Fixture fixture;
     TcAArch64EmitStatus status1 = TC_AARCH64_EMIT_INTERNAL;
@@ -1060,6 +1107,7 @@ int main(void) {
     test_static_initializer();
     test_abi_descriptor_match();
     test_arm32_emitter();
+    test_arm32_add_identity();
     test_deterministic();
     test_inline_asm_backend_rejects_invalid_ir();
     test_intrinsic_backend_rejects_type_mismatch();

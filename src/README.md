@@ -70,7 +70,7 @@ output; its evidence entry point is `t1.observe`. T2 exposes VM/AOT
 line map for JSON v3, synthetic VM addresses, `.loc`, source comments and the
 DWARF v4 CU. Its evidence entry points are `t2.debug` and the real
 qemu-gdbstub/gdb smoke `t2.gdb`. T3 adds the private VM GDB stub
-(`vm/gdb.c`, `gdb_rsp.c`, `gdb_journal.c`): `tc-vm --gdb[=<port>]` defaults to
+(`vm/gdb.c`, `gdb_peer.c`, `gdb_rsp.c`, `gdb_journal.c`): `tc-vm --gdb[=<port>]` defaults to
 port 0. Linux uses loopback TCP with `SO_PEERCRED` same-user authentication;
 macOS uses a Unix socket in a private `0700` directory with `getpeereid`
 same-user authentication. `--gdb-stdout-journal=<dir>` is mandatory.
@@ -163,7 +163,7 @@ rejection and explicit top-level conditional exit. All product suites are real p
 filesystem identity and output-publication attacks, ELF/fixture/archive failure
 closure, link-layout/module/runtime-buffer failure closure and 44 layout mutants,
 harness deadline/cleanup/process-identity checks, negative release-workflow and
-review-evidence schema/JUnit-integrity mutations, and 27 critical source/evidence mutants
+review-evidence schema/JUnit-integrity mutations, and 29 critical source/evidence mutants
 covering diagnostic ordering, signed overflow, NULL-trap handling, invalid-width rejection,
 missing frame/object facts, NULL optimization-report profiles, the AArch64 composite
 threshold, output identity, release auditing and three-backend
@@ -190,7 +190,7 @@ src/
                 semantics (W-aware integer/float/conversion core);
                 semantics_float32 (binary32-only target module);
                 format (exact §11.2 scalar rendering); input (§11.3 tokens)
-  vm/           vm.h interp memory observe debug_elf gdb gdb_rsp gdb_journal
+  vm/           vm.h interp memory observe debug_elf gdb gdb_peer gdb_rsp gdb_journal
                 (regions/objects/pointer state/all opcodes, deterministic
                 tracing/statistics/trap context, private GDB stub/stdout journal)
   backend/      common (target-neutral freestanding core/memory/input/scalar/I/O modules, ABI data,

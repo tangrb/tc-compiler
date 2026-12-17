@@ -100,6 +100,50 @@ def check_asm(profile: str, fields: str, copy: str, memmove: str) -> None:
     check("tc_rt_memmove" in memmove, f"{profile}: memmove no longer uses helper")
 
 
+ADD_IDENTITY_SOURCE = """#program
+var a: int8 = copy int8, -7
+var b: int16 = copy int16, -300
+var c: int32 = copy int32, -70000
+var d: int64 = copy int64, -5000000000
+var e: uint32 = copy uint32, 7
+var a0: int8 = add int8, a, 0
+var b0: int16 = add int16, 0, b
+var c0: int32 = add int32, c, 0
+var d0: int64 = add int64, 0, d
+var e0: uint32 = add uint32, e, 0
+var non_identity: int32 = add int32, c, 1
+_ = writeln int8, a0
+_ = writeln int16, b0
+_ = writeln int32, c0
+_ = writeln int64, d0
+_ = writeln uint32, e0
+_ = writeln int32, non_identity
+"""
+
+
+def check_arm32_add_identity(tc_aot: Path, qemu: str, root: Path) -> None:
+    source_root = root / "add-identity"
+    source_root.mkdir(parents=True, exist_ok=True)
+    source = source_root / "root.tc"
+    source.write_text(ADD_IDENTITY_SOURCE, encoding="ascii")
+    assembly = build(tc_aot, "arm32-baremetal", source, "asm", source_root).read_text()
+    check(assembly.count("bl tc_arm32_int_binop") == 1,
+          "arm32: add-zero identities did not collapse to one non-identity helper call")
+    expected = b"-7\n-300\n-70000\n-5000000000\n7\n-69999\n"
+    for checked in (False, True):
+        work = source_root / ("checked" if checked else "release")
+        image = build(tc_aot, "arm32-baremetal", source, "elf", work, checked)
+        command, input_bytes, record = perf.qemu_command(qemu, image, "arm32-baremetal", work)
+        result = run(command, work, input_bytes=input_bytes)
+        check(result.stdout == expected,
+              f"arm32: add identity {'checked' if checked else 'release'} stdout "
+              f"{result.stdout!r} != {expected!r}")
+        text = record.read_text(encoding="utf-8", errors="replace") if record is not None \
+            else result.stderr.decode("utf-8", "replace")
+        check("TC-EXIT 0 none" in text,
+              f"arm32: add identity missing normal exit: {text[:300]}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", required=True)
@@ -124,6 +168,8 @@ def main() -> int:
             memmove = build(args.tc_aot, profile,
                             FIXTURES / "memmove_fallback/root.tc", "asm", root).read_text()
             check_asm(profile, fields, copy, memmove)
+            if profile == "arm32-baremetal":
+                check_arm32_add_identity(args.tc_aot, qemu_for[profile], root)
             executions = (
                 ("TC-BE-0001", "struct_fields", False, 0),
                 ("TC-BE-0002", "struct_unaligned", False, 0),

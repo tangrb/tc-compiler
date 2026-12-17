@@ -2,9 +2,6 @@
 #define _DARWIN_C_SOURCE
 #else
 #define _POSIX_C_SOURCE 200809L
-#if defined(__linux__)
-#define _GNU_SOURCE
-#endif
 #endif
 
 #include "vm/gdb.h"
@@ -35,6 +32,7 @@
 #include "runtime/semantics.h"
 #include "vm/debug_elf.h"
 #include "vm/gdb_journal.h"
+#include "vm/gdb_peer.h"
 #include "vm/gdb_rsp.h"
 #include "vm/internal.h"
 
@@ -2364,27 +2362,6 @@ static unsigned debug_boundary(void *ctx, TcVm *vm, uint32_t frame_index,
     return flags;
 }
 
-static int gdb_peer_allowed(int fd) {
-#if defined(__APPLE__)
-    uid_t uid;
-    gid_t gid;
-    if (getpeereid(fd, &uid, &gid) != 0) {
-        return 0;
-    }
-    return uid == geteuid() && gid == getegid();
-#elif defined(__linux__)
-    struct ucred credential;
-    socklen_t length = sizeof(credential);
-    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &credential, &length) != 0) {
-        return 0;
-    }
-    return credential.uid == geteuid() && credential.gid == getegid();
-#else
-    (void)fd;
-    return 0;
-#endif
-}
-
 static int accept_client(TcGdbSession *session) {
     while (!session->exiting) {
         if (tc_gdb_host_interrupt) {
@@ -2393,7 +2370,7 @@ static int accept_client(TcGdbSession *session) {
         }
         session->client = tc_fd_relocate(accept(session->listener, NULL, NULL));
         if (session->client >= 0) {
-            if (!gdb_peer_allowed(session->client)) {
+            if (!tc_gdb_peer_allowed(session->client)) {
                 (void)close(session->client);
                 session->client = -1;
                 continue;

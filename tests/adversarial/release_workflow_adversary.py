@@ -149,7 +149,11 @@ def ci_structure_failures(text: str) -> list[str]:
             "test-pr:", "test-host:", "tests/tools/test_impact.py",
             "if: github.event_name == 'pull_request'",
             "runs-on: macos-15", "test-core:", "test-gates:",
-            "test-closeout:", "candidate-bundle:"):
+            "test-closeout:", "test-gdb-peer:", "--require-cross-user",
+            "needs: [test-core, test-gates, test-gdb-peer, test-closeout]",
+            "candidate-bundle:",
+            "test-gdb-peer:\n    if: github.event_name == 'push'",
+            "candidate-bundle:\n    if: github.event_name == 'push'"):
         if needle not in text:
             failures.append(f"CI workflow lacks {needle!r}")
     if text.count("if: github.event_name == 'push'") < 4:
@@ -627,8 +631,17 @@ def main() -> int:
     for name, mutated in (
             ("pr-impact-bypass", ci.replace("tests/tools/test_impact.py", "true", 1)),
             ("candidate-not-push-only", ci.replace(
-                "if: github.event_name == 'push'", "if: true", 1)),
+                "candidate-bundle:\n    if: github.event_name == 'push'",
+                "candidate-bundle:\n    if: true", 1)),
+            ("gdb-peer-not-push-only", ci.replace(
+                "test-gdb-peer:\n    if: github.event_name == 'push'",
+                "test-gdb-peer:\n    if: true", 1)),
             ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04", 1)),
+            ("gdb-peer-gate-missing", ci.replace("test-gdb-peer:", "test-gdb-peer-disabled:", 1)),
+            ("gdb-peer-not-required", ci.replace("--require-cross-user", "", 1)),
+            ("gdb-peer-not-candidate-dependency", ci.replace(
+                "needs: [test-core, test-gates, test-gdb-peer, test-closeout]",
+                "needs: [test-core, test-gates, test-closeout]", 1)),
             ("arm-qemu-missing", ci.replace("qemu-system-arm", "")),
             ("invalid-aarch64-package", ci.replace(
                 "qemu-system-arm", "qemu-system-arm qemu-system-aarch64", 1))):

@@ -496,8 +496,8 @@ def main() -> int:
                 if attribute == "section" and relative in section_attribute_sources:
                     continue
                 non_format_attributes.append(f"{relative}: {attribute}")
-    check(gnu_sources == ["src/driver/aot_driver.c", "src/vm/gdb.c"],
-          "GNU feature exposure is limited to the Linux executable-path fallback and SO_PEERCRED")
+    check(gnu_sources == ["src/driver/aot_driver.c", "src/vm/gdb_peer.c"],
+          "GNU feature exposure is limited to the Linux executable-path fallback and GDB peer credentials")
     check(default_sources == [],
           "translation units do not enable the broad glibc default feature set")
     check(forbidden_sources == [],

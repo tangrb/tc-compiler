@@ -1,7 +1,8 @@
 # CI — pull-request feedback and full candidate verification.
 #
 # PRs run impact-selected tests with fail-closed full fallback. Pushes/tags run
-# the complete Linux core/adversarial/closeout matrix plus macOS host smoke.
+# the complete Linux core/adversarial/closeout matrix plus macOS host smoke and
+# the privileged cross-user GDB peer gate.
 
 name: CI
 
@@ -129,6 +130,48 @@ jobs:
           name: acceptance-reports-gates-${{ runner.os }}
           path: .tmp/acceptance/ci-gates/
           include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
+
+  test-gdb-peer:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      TC_TEST_JOBS: 4
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Verify required tools
+        run: bash .github/scripts/required-tools.sh
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS"
+
+      - name: Build
+        run: cmake --build build --target tc tc-vm tc-aot -j "$(nproc)"
+
+      - name: Run privileged GDB peer rejection
+        run: |
+          set -o pipefail
+          sudo -n python3 tests/adversarial/security_hardening.py \
+            --gdb-peer-only --require-cross-user \
+            build/src/driver/tc-vm build/src/driver/tc-aot build/src/driver/tc \
+            2>&1 | tee .tmp/gdb-peer.log
+
+      - name: Upload GDB peer evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gdb-peer-evidence
+          path: .tmp/gdb-peer.log
           retention-days: 30
           if-no-files-found: warn
 
@@ -300,7 +343,7 @@ jobs:
 
   candidate-bundle:
     if: github.event_name == 'push'
-    needs: [test-core, test-gates, test-closeout]
+    needs: [test-core, test-gates, test-gdb-peer, test-closeout]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:

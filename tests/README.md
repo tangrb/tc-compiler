@@ -51,7 +51,7 @@ PASS 证据。
 `frontend.inline_asm` 覆盖 113 个冻结子用例与 32 个扩展对抗样本；`ir.asm_intrinsics` 覆盖 51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性。
 `backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 覆盖三 profile 执行、clobber/ABI、大偏移写回、literal pool/mapping symbol/跨 section 对象审计、DWARF 与确定性。
 `runtime.intrinsics` 覆盖 12 个冻结 intrinsic-IR 子用例、四 profile、checked/O2、损坏/缺失/错配/非零扩展负向测试；write 使用 `uint64` 零扩展位模式，顶层 `br_if` EOF 显式生成 platform exit。
-`adversarial.security_hardening` 覆盖巨型布局失败关闭、导入/诊断预算、100k 成员与 20k 标签线性查重、二进制侧车上限和 GDB 同用户访问；对应实现契约见 `src/CONTRACTS.md`。
+`adversarial.security_hardening` 覆盖巨型布局失败关闭、导入/诊断预算、100k 成员与 20k 标签线性查重、二进制侧车上限和 GDB 同用户/跨用户访问；对应实现契约见 `src/CONTRACTS.md`。跨用户负向检查在普通非 root CTest 中明确记为 `NOT_RUN`，并由 CI 的 `test-gdb-peer` 特权作业通过 `--require-cross-user` 强制执行；子进程必须先证明已降权且连接已到达 peer 校验，连接失败或降权失败不计为拒绝证据。
 
 审查证据由 `tools/review_evidence_collect.py` 按统一 schema
 采集，支持 CTest JUnit、构建树工具链清单和产物哈希；身份强制绑定当前 origin/branch/HEAD，
@@ -94,11 +94,11 @@ QEMU 子进程超时；超时清理终止整个进程组并回收继承管道，
 | Tools | `tools/` | L6 | CLI/观测/诊断/调试/发布审计入口；`toolchain.presets` 与 `toolchain.reduce`；`toolchain.performance_baseline`；0.0.48 规模/布局/arena/S11 入口；0.0.49 `toolchain.backend_efficiency_*` 与 `backend.*` 报告、帧分析、执行、ABI、浮点和性能入口 |
 | Determinism | `determinism/` | L7 | 重复运行、哈希种子/顺序扰动、逐字节一致的 harness JSON（S1/S2-S3/S4/S5/S6）；S7/S8/S9/S10 零 pass/ELF 构建/执行稳定性与 checked/release 分离；S11 四 profile asm/ELF/flat 重复、跨根逐字节一致与 checked/release 分离；T6 三架构调试 asm/obj/elf/flat 重复与跨根字节一致性 |
 | Docs | `tools/docs_cleanup_check.py` | — | 文档收尾门禁：无过程/历史叙事、规范/设计/计划/门禁记录不依赖外部 Release/CI/Issue 作为语义或验证权威、门禁记录简短、changelog 版本不重复；校验 StepCode 技能元数据与相对链接 |
-| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、布局/资源预算/侧车上限/GDB 同用户访问、发布工作流与审查证据 JSON/JUnit/worktree/输出身份完整性负向变异、harness deadline/清理/进程身份、工具失败关闭、后端效率证据与报告失败关闭、四 profile 深度 `D` trap 优先级、链接布局、S11 门禁、运行时缓冲失败关闭、目标内部错误/OOM 分离及 44 个布局变异、27 个关键源码/证据变异；见 [adversarial/README.md](adversarial/README.md) |
+| Adversarial | `adversarial/` | L0–L6 | 独立整数/浮点与输入 Oracle、诊断优先级与位置、指针状态矩阵、文件身份/输出发布、布局/资源预算/侧车上限/GDB 同用户与跨用户访问、发布工作流与审查证据 JSON/JUnit/worktree/输出身份完整性负向变异、harness deadline/清理/进程身份、工具失败关闭、后端效率证据与报告失败关闭、四 profile 深度 `D` trap 优先级、链接布局、S11 门禁、运行时缓冲失败关闭、目标内部错误/OOM 分离及 44 个布局变异、29 个关键源码/证据变异；见 [adversarial/README.md](adversarial/README.md) |
 
 对抗套件共 20 个 CTest：15 个 fast，`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm` 与
-`adversarial.runtime_layout` 为 slow；当前必须杀死 27 个关键
+`adversarial.runtime_layout` 为 slow；当前必须杀死 29 个关键
 源码/证据变异和 44 个 M1–M4 链接布局变异。每次实现默认评估并补齐对抗覆盖：PR 运行
 fast/受影响对抗，候选与分支收尾运行全套对抗测试并完成 `review-tc-code` 自审；审查以
 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
@@ -354,13 +354,13 @@ PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享�
 代表性 AOT 冒烟。性能、longterm、长跳转和扩展 fuzz 由 `.github/workflows/nightly.yml` 运行，
 不进入 PR 或 Release 关键路径。
 
-CTest 注册总数 158（fast 78），完整本地验证运行全部 158 项。PR 运行 fast 与受影响测试；push/tag 的 Linux 候选作业运行 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过。
+CTest 注册总数 158（fast 78），完整本地验证运行全部 158 项。PR 运行 fast 与受影响测试；push/tag 的 Linux 候选作业运行 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过。
 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；
 27 个关键源码/证据变异与 44 个布局变异全部杀死。0.0.50 完整 CTest 158/158、
-对抗 20/20、ASan/UBSan 聚焦 10/10 与 closeout 51/51 通过，分支收尾完成。
+对抗 20/20、ASan/UBSan 聚焦 12/12 与 closeout 51/51 通过，分支收尾完成。
 0.0.46 harness 880/880
 （608 编译、131 工具、133 运行、8 属性）；单元检查 frontend 688、sem 107、ct 384、
-ir 15440、vm 664、aot 175、oom 507。S9 平台套件另有 31 个固定 ARM32 用例、
+ir 15440、vm 670、aot 181、oom 507。S9 平台套件另有 31 个固定 ARM32 用例、
 306 个 S6/S8 语料、14 个 AAPCS32 互操作用例、33 个 AAPCS64 互操作用例、
 19 个反向 ABI 用例与 1072×2 个静态源一致性检查；S10 另有 31 个固定 RISC-V
 用例、306 个同档案语料、32 个 C 调用者用例、14 个反向 ABI 用例、1072 个 RISC-V

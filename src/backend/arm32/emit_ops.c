@@ -4,7 +4,8 @@
  * are emitted natively.  Scalar arithmetic, comparisons, conversions,
  * floating point, memory/object checks, pointer helpers and I/O call the
  * shared runtime core, so the reference VM and the 32-bit backend execute one
- * implementation of the standard's exact rules.  Values are read from and
+ * implementation of the standard's exact rules.  Non-trapping add-zero
+ * identities only move the other operand.  Values are read from and
  * written to stack slots; helpers preserve r4-r11, including the r9 locals
  * base and r10 static base.
  */
@@ -59,7 +60,33 @@ static int is_compare_opcode(TcOpcode op) {
 /* Scalar helpers.                                                           */
 /* ------------------------------------------------------------------------- */
 
+static int operand_is_zero_constant(const TcOperand *operand) {
+    return operand->kind == TC_OP_CONST && operand->konst.bits == 0u;
+}
+
+static int emit_int_add_identity(TcArm32Emitter *emitter, const TcInstr *instr) {
+    const TcOperand *source;
+    if (instr->op != TC_ADD || !tc_type_is_integer(instr->type)) {
+        return 0;
+    }
+    if (operand_is_zero_constant(&instr->args[0].value)) {
+        source = &instr->args[1].value;
+    } else if (operand_is_zero_constant(&instr->args[1].value)) {
+        source = &instr->args[0].value;
+    } else {
+        return 0;
+    }
+    if (instr->dst.kind != TC_OP_DISCARD) {
+        tc_arm32_load_operand64(emitter, source, 0u, 1u);
+        tc_arm32_store_result64(emitter, instr, 0u, 1u);
+    }
+    return 1;
+}
+
 static void emit_int_binop(TcArm32Emitter *emitter, const TcInstr *instr) {
+    if (emit_int_add_identity(emitter, instr)) {
+        return;
+    }
     tc_arm32_arg_immediate(emitter, 0u, (uint32_t)instr->op);
     tc_arm32_arg_immediate(emitter, 1u, (uint32_t)instr->mode);
     tc_arm32_arg_immediate(emitter, 2u, (uint32_t)instr->type->tag);

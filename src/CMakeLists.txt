@@ -63,6 +63,7 @@ add_library(tc_core STATIC
     vm/observe.c
     vm/debug_elf.c
     vm/gdb.c
+    vm/gdb_peer.c
     vm/gdb_journal.c
     vm/gdb_rsp.c
     # Project model.
