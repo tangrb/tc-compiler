@@ -73,7 +73,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   最小 DWARF v4 CU 与发布前 stdio/输入/输出身份保护；VM/AOT `--dump-ir`、
   VM `--trace=ir,call,mem,io,trap`、VM/AOT `--stats`、结构化 trap 上下文与确定性观测；
   VM/AOT `--dump-linemap[=<path>]`、公开 `tc-aot --debug` 与 qemu/gdb 源级断点/单步；
-  `tc-vm --gdb[=<port>]`（Linux 回环 TCP + `SO_PEERCRED`，macOS 私有 Unix socket + `getpeereid`）、强制 `--gdb-stdout-journal=<dir>`、
+  `tc-vm --gdb[=<port>]`（Linux/macOS 私有 Unix socket，Linux `SO_PEERCRED`、macOS `getpeereid`）、强制 `--gdb-stdout-journal=<dir>`、
   合成 IR 地址、`target.xml`、断点/单步/继续、monitor、extended restart、可恢复 stdin 与受限写入；
   `tc-vm --gdb-elf-out=<path>` 的私有调试 ELF writer，支持 AArch64、ARM32 与
   RISC-V32 档案并经四种 profile 的真实 gdb 验证；诊断 JSONL、CMake presets、固定标签、

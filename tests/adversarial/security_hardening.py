@@ -341,12 +341,12 @@ def check_gdb_exit(base: Path, vm: str, check) -> None:
         if socket_path is not None:
             check(not Path(socket_path).exists(),
                   "gdb Unix socket is removed on exit")
-        if sys.platform == "darwin":
+        if sys.platform == "darwin" or sys.platform.startswith("linux"):
             journal = root / "journal"
             result = run([vm, "--gdb=1234",
                           f"--gdb-stdout-journal={journal}", "main.tc"], root)
             check(result.returncode == 2,
-                  f"macOS rejects explicit gdb TCP port: rc={result.returncode}")
+                  f"Unix-socket host rejects explicit gdb port: rc={result.returncode}")
     finally:
         client.close()
         stop_stub(process)

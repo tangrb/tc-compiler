@@ -373,18 +373,17 @@ contract check.
   complete image is built before the preflighted output is truncated. Unsupported
   target machines and allocation failures map to 70; invalid synthetic ranges and
   representability limits map to 71.
-- VM `--gdb[=<port>]` defaults to port 0. Linux binds loopback TCP and
-  authenticates accepted peers with `SO_PEERCRED`; macOS uses a Unix domain
-  socket in a private `0700` directory and authenticates peers with
-  `getpeereid`. Accepted peers must have the same effective UID and GID as the
+- VM `--gdb[=<port>]` uses a Unix domain socket in a private `0700` directory on
+  Linux and macOS. Linux authenticates accepted peers with `SO_PEERCRED`; macOS
+  uses `getpeereid`. Only `--gdb` or `--gdb=0` is accepted; nonzero ports are a
+  usage error. Accepted peers must have the same effective UID and GID as the
   stub process; other local users are rejected before RSP processing. The
   private `vm/gdb_peer.c` decision rejects invalid `uid=-1`/`gid=-1` values and
   every credential-system-call failure. Hosts that cannot provide a credible
-  peer credential fail closed and cannot serve GDB clients. macOS
-  rejects nonzero `--gdb=<port>` values. `--gdb-stdout-journal=<dir>` is
-  mandatory. The private listener runs before each instruction and mirrors
-  program stdout to an atomic journal while keeping resumable stdin available
-  to the debugger.
+  peer credential fail closed and cannot serve GDB clients.
+  `--gdb-stdout-journal=<dir>` is mandatory. The private listener runs before each
+  instruction and mirrors program stdout to an atomic journal while keeping
+  resumable stdin available to the debugger.
 - The GDB view uses the shared synthetic IR addresses and profile register width;
   `target.xml` and the memory map describe only that private view. Memory writes
   are rejected by default; `--gdb-allow-write` enables only restricted writes.

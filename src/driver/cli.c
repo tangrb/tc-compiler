@@ -187,8 +187,8 @@ int tc_cli_print_usage(FILE *stream, const char *tool_name) {
             "  --trace-limit=<n>   maximum trace data records (0 = unlimited)\n"
             "  --stats             emit runtime or static statistics\n"
             "  --stats-out=<path>  statistics destination (default stderr)\n"
-            "  --gdb[=<port>]      serve the VM GDB RSP stub (TCP on Linux;\n"
-            "                      private Unix socket on macOS)\n"
+            "  --gdb[=<port>]      serve the VM GDB RSP stub (private Unix socket\n"
+            "                      on Linux and macOS; nonzero ports are rejected)\n"
             "  --gdb-stdout-journal=<dir>  atomic stdout journal (required with --gdb)\n"
             "  --gdb-allow-write   allow debugger PC and frame/static/heap writes\n"
             "  --gdb-elf-out=<path>  write VM symbols and DWARF v4 line information\n"
@@ -701,10 +701,10 @@ TcCliParseResult tc_cli_parse(int argc, char **argv, TcCliOptions *options,
                     "%s: --gdb requires execution rather than a partial check\n",
                     tool_name);
     }
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(__linux__)
     if (options->gdb && options->gdb_port != 0u) {
         parse_error(options,
-                    "%s: --gdb=<port> is not supported on macOS; use --gdb\n",
+                    "%s: --gdb=<port> is not supported on this host; use --gdb\n",
                     tool_name);
     }
 #endif

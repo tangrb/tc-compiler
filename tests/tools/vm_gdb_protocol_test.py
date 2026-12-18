@@ -74,8 +74,8 @@ class Stub:
     def __init__(self, tool: str, root: Path, source: str = SOURCE,
                  *, profile: str = "aarch64-linux-user",
                  allow_write: bool = False, limit: int | None = None,
-                 ephemeral: bool = False, stdin=subprocess.DEVNULL,
-                 close_stdin: bool = False, library: str | None = None):
+                 stdin=subprocess.DEVNULL, close_stdin: bool = False,
+                 library: str | None = None):
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         self.journal = root / "journal"
@@ -87,20 +87,9 @@ class Stub:
         if library is not None:
             write(root / "lib.tc", library)
         self.socket_path = None
-        if sys.platform == "darwin":
-            self.port = 0
-            args = [tool, f"--profile={profile}", "--gdb",
-                    f"--gdb-stdout-journal={self.journal}"]
-        else:
-            if ephemeral:
-                self.port = 0
-            else:
-                with socket.socket() as reservation:
-                    reservation.bind(("127.0.0.1", 0))
-                    self.port = reservation.getsockname()[1]
-            args = [tool, f"--profile={profile}",
-                    "--gdb" if ephemeral else f"--gdb={self.port}",
-                    f"--gdb-stdout-journal={self.journal}"]
+        self.port = 0
+        args = [tool, f"--profile={profile}", "--gdb",
+                f"--gdb-stdout-journal={self.journal}"]
         if allow_write:
             args.append("--gdb-allow-write")
         args.append("main.tc")
@@ -128,23 +117,13 @@ class Stub:
             for key, _ in selector.select(0.2):
                 banner.extend(os.read(key.fd, 4096))
         selector.close()
-        tcp_match = re.search(rb"gdbstub on 127\.0\.0\.1:([0-9]+)\n", banner)
         unix_match = re.search(rb"gdbstub on unix:([^\n]+)\n", banner)
+        check(unix_match is not None, f"invalid stub banner: {banner!r}")
+        match = unix_match
         if unix_match is not None:
             self.socket_path = os.fsdecode(unix_match.group(1))
             check(Path(self.socket_path).is_absolute(),
                   f"Unix listener path is not absolute: {self.socket_path!r}")
-            match = unix_match
-        else:
-            check(tcp_match is not None, f"invalid stub banner: {banner!r}")
-            match = tcp_match
-            if ephemeral:
-                check(int(match.group(1)) > 0,
-                      "ephemeral listener was not assigned a port")
-                self.port = int(match.group(1))
-            else:
-                check(int(match.group(1)) == self.port,
-                      "stub banner port mismatch")
         self.banner_extra = bytes(banner[match.end():])
 
     def client(self) -> GdbClient:
@@ -454,13 +433,9 @@ def detached(tool: str, base: Path) -> None:
         stub.process.wait(timeout=10)
         check(stub.process.returncode == 0 and stub.stdout() == b"8\n",
               "detach continued freely and exited")
-        with socket.socket(socket.AF_UNIX if stub.socket_path else socket.AF_INET,
-                           socket.SOCK_STREAM) as attempt:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as attempt:
             attempt.settimeout(0.2)
-            if stub.socket_path:
-                stopped = attempt.connect_ex(stub.socket_path) != 0
-            else:
-                stopped = attempt.connect_ex(("127.0.0.1", stub.port)) != 0
+            stopped = attempt.connect_ex(stub.socket_path) != 0
             check(stopped, "detached stub kept listening")
     finally:
         stub.close()
@@ -812,6 +787,7 @@ def cli_errors(tool: str, base: Path) -> None:
         (["--gdb=", "main.tc"], 2),
         (["--gdb=65536", "main.tc"], 2),
         (["--gdb=12x", "main.tc"], 2),
+        (["--gdb=1234", "main.tc"], 2),
         (["--gdb-stdout-journal=journal", "main.tc"], 2),
         (["--gdb-allow-write", "main.tc"], 2),
         (["--gdb", "main.tc"], 70),
@@ -823,7 +799,7 @@ def cli_errors(tool: str, base: Path) -> None:
                                 capture_output=True, timeout=30)
         check(result.returncode == expected,
               f"CLI {args!r}: {result.returncode}, expected {expected}")
-    stub = Stub(tool, base / "cli-ephemeral", ephemeral=True)
+    stub = Stub(tool, base / "cli-default")
     try:
         c = stub.client()
         check(c.send_packet(b"D") == b"OK", "default port session detach")

@@ -157,9 +157,9 @@ tc-aot --profile=aarch64-baremetal --emit=elf --output=program.elf program.tc
 - `--checked` 增加 UB 访问检查，不改变必选 trap。
 - `--opt=O0|O2` 当前为零 pass 基线，语义一致。
 - `--trace=ir,call,mem,io,trap` 支持 text/jsonl、limit 与独立输出。
-- `--gdb[=<port>]` 启动本机 GDBstub：Linux 使用带 `SO_PEERCRED` 同用户校验的回环 TCP，
-  macOS 使用 `0700` 私有目录内带 `getpeereid` 同用户校验的 Unix socket；必须同时给出
-  `--gdb-stdout-journal=<dir>`。默认只读，`--gdb-allow-write` 开放受限写入。
+- `--gdb[=<port>]` 启动本机 GDBstub：Linux 和 macOS 均使用 `0700` 私有目录内的 Unix socket，
+  Linux 通过 `SO_PEERCRED`、macOS 通过 `getpeereid` 执行同用户校验；非零端口为用法错误。
+  必须同时给出 `--gdb-stdout-journal=<dir>`。默认只读，`--gdb-allow-write` 开放受限写入。
 
 ### 原生后端 `tc-aot`
 

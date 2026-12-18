@@ -44,7 +44,7 @@
 
 - 编译器按文档化上限拒绝超量源码、导入闭包和诊断；布局、帧、临时区及参数拷贝使用不回绕运算。
 - VM 字段访问执行对象区间检查；二进制测试侧车各最多 64 MiB。
-- GDB 仅服务本机同 UID/GID 对端：Linux 使用回环 TCP 与 `SO_PEERCRED`，macOS 使用私有 Unix socket 与 `getpeereid`。
+- GDB 仅服务本机同 UID/GID 对端：Linux 和 macOS 均使用私有 Unix socket，分别通过 `SO_PEERCRED` 与 `getpeereid` 校验。
 - 无法获取可信 peer credential 的内核或沙箱失败关闭，不提供 GDB 服务；跨用户拒绝由 `test-gdb-peer` 特权测试作业执行。
 - 详细实现契约见 [`src/CONTRACTS.md`](src/CONTRACTS.md)，回归入口为 `adversarial.security_hardening`。
 

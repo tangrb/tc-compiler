@@ -773,18 +773,18 @@ JSONL 不使用 `#` 控制行，头、截断与尾以带 `type` 的对象表达�
 
 ### 6.1 会话模型
 
-- 开关：`--gdb[=<port>]`，缺省端口 0（由系统分配）。端口只接受 `--gdb=<port>` 形式，
-  `<port>` 只含 ASCII 十进制数字、取值 0–65535；空值、符号/空格、越界或溢出 → 2。
-  Linux 只绑定 `127.0.0.1`，不提供远程监听；macOS 使用 `TMPDIR` 下 `0700`
-  私有目录中的 Unix domain socket，`--gdb=<非零端口>` 为用法错误 2。端口不是独立位置参数。
+- 开关：`--gdb[=<port>]`。`<port>` 只接受 `--gdb=<port>` 形式，只含 ASCII 十进制数字、
+  取值 0–65535；空值、符号/空格、越界或溢出 → 2。Linux 和 macOS 都使用 `TMPDIR` 下
+  `0700` 私有目录中的 Unix domain socket，不监听 TCP；`--gdb` 与 `--gdb=0` 等价，
+  `--gdb=<非零端口>` 为用法错误 2。端口不是独立位置参数。
 - stub 在首指令前等待连接；未连接时程序不推进。等待连接、停止或重连期间宿主 Ctrl-C
   都终止整个 stub，不设调试器空闲超时。`--gdb-stdout-journal` 必须在首指令前完成目录绑定、
   独占锁与提交探针；缺期刊或预检失败均为 70，不直接使用普通 stdout。
-- 会话信息写到 stderr：Linux 固定为 `tc-vm: gdbstub on 127.0.0.1:<port>`，macOS 固定为
-  `tc-vm: gdbstub on unix:<path>`；位于编译期诊断/dump 之后、trace 之前，编译失败不打印。
-  它不属于 trace/诊断/统计流，动态端口或私有路径不参与确定性逐字节比较；与 JSONL/JSON
+- 会话信息写到 stderr：Linux 和 macOS 固定为 `tc-vm: gdbstub on unix:<path>`；位于编译期
+  诊断/dump 之后、trace 之前，编译失败不打印。
+  它不属于 trace/诊断/统计流，私有路径不参与确定性逐字节比较；与 JSONL/JSON
   同用时解析器须跳过该行或用显式 sink 分流。
-- Linux 端口占用/绑定失败为 70；macOS 私有目录或 socket 创建/绑定失败为 70；参数非法或用于
+- Linux/macOS 私有目录或 socket 创建/绑定失败为 70；参数非法或用于
   `tc-aot` 为 2。RSP 不占用程序 stdin；逻辑 stdout 按 §6.3 写入期刊，字节与顺序不变。
   monitor 与调试 ELF 路径按 §5.9 根相对。
 - 非终止态断连或连续三次校验和失败按 running EOF/半关的可恢复中断处理：完成当前指令
@@ -1138,9 +1138,9 @@ RSP 的 `g`/`p` 寄存器编号由 `target.xml` 定义；`regnum` 只是 RSP 编
 - stub 不得把宿主地址泄漏为目标观察值；程序可见地址按目标字长 W 呈现，合成调试地址
   按 §6.2 的当前档案 W 调试视图呈现（W=64/W=32 各自区间），两者不得混用。
 - 单步与断点检查在必选 trap 之前完成；trap 本身仍按 §12.5.2 提交语义执行。
-- 威胁模型：只服务本机开发者，单客户端。Linux 接受的回环 TCP 对端必须与 stub 进程具有
-  相同有效 UID/GID（`SO_PEERCRED`）；macOS 接受私有 `0700` 目录内 Unix socket 的同用户
-  对端（`getpeereid`）。其他本地用户在 RSP 处理前被拒绝。不支持远程调试，文档不得把它
+- 威胁模型：只服务本机开发者，单客户端。Linux 和 macOS 接受的私有 `0700` 目录内 Unix socket
+  对端必须与 stub 进程具有相同有效 UID/GID；Linux 使用 `SO_PEERCRED`，macOS 使用
+  `getpeereid`。其他本地用户在 RSP 处理前被拒绝。不支持远程调试，文档不得把它
   描述成可远程使用的调试服务。
 
 ### 6.10 测试与证据

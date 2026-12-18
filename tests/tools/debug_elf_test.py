@@ -9,7 +9,6 @@ import re
 import resource
 import select
 import signal
-import socket
 import struct
 import subprocess
 import sys
@@ -435,14 +434,7 @@ def gdb_check(vm: str, gdb: str, cwd: Path) -> None:
         check(result.returncode == 0, f"gdb fixture ELF generation: {profile}")
         if result.returncode != 0:
             continue
-        if sys.platform == "darwin":
-            port = 0
-            gdb_arg = "--gdb"
-        else:
-            with socket.socket() as sock:
-                sock.bind(("127.0.0.1", 0))
-                port = sock.getsockname()[1]
-            gdb_arg = f"--gdb={port}"
+        gdb_arg = "--gdb"
         journal = cwd / f"journal-{profile}"
         journal.mkdir()
         runtime_elf = cwd / f"runtime-{profile}.elf"
@@ -453,31 +445,20 @@ def gdb_check(vm: str, gdb: str, cwd: Path) -> None:
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 env=environment())
         try:
-            if sys.platform == "darwin":
-                banner = bytearray()
-                deadline = time.monotonic() + 5
-                while b"\n" not in banner:
-                    if proc.poll() is not None:
-                        break
-                    check(time.monotonic() < deadline,
-                          f"gdb stub did not report its Unix listener: {profile}")
-                    ready, _, _ = select.select([proc.stderr], [], [], 0.2)
-                    if ready:
-                        banner.extend(os.read(proc.stderr.fileno(), 4096))
-                match = re.search(rb"gdbstub on unix:([^\n]+)\n", banner)
-                check(match is not None,
-                      f"invalid gdb stub banner: {banner!r}")
-                target = os.fsdecode(match.group(1)) if match is not None else ""
-            else:
-                target = f"127.0.0.1:{port}"
-                for _ in range(100):
-                    if proc.poll() is not None:
-                        break
-                    try:
-                        with socket.create_connection(("127.0.0.1", port), 0.05):
-                            break
-                    except OSError:
-                        time.sleep(0.02)
+            banner = bytearray()
+            deadline = time.monotonic() + 5
+            while b"\n" not in banner:
+                if proc.poll() is not None:
+                    break
+                check(time.monotonic() < deadline,
+                      f"gdb stub did not report its Unix listener: {profile}")
+                ready, _, _ = select.select([proc.stderr], [], [], 0.2)
+                if ready:
+                    banner.extend(os.read(proc.stderr.fileno(), 4096))
+            match = re.search(rb"gdbstub on unix:([^\n]+)\n", banner)
+            check(match is not None,
+                  f"invalid gdb stub banner: {banner!r}")
+            target = os.fsdecode(match.group(1)) if match is not None else ""
             commands = [
                 gdb, "-q", "-nx", "-batch", "-ex", "set pagination off",
                 "-ex", "set tcp connect-timeout 3", "-ex", f"file {elf}",

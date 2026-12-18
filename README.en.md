@@ -162,9 +162,9 @@ the first `TC_RE_*` trap exits 1.
 - `--checked` adds UB access checks without changing mandatory traps.
 - `--opt=O0|O2` is currently a zero-pass baseline with identical semantics.
 - `--trace=ir,call,mem,io,trap` supports text/jsonl, limits and a separate output destination.
-- `--gdb[=<port>]` starts a local GDBstub: Linux uses loopback TCP with `SO_PEERCRED`
-  same-user authentication, while macOS uses a Unix socket in a private `0700` directory
-  with `getpeereid` same-user authentication. It requires `--gdb-stdout-journal=<dir>`,
+- `--gdb[=<port>]` starts a local GDBstub: Linux and macOS use a Unix socket in a private
+  `0700` directory, with `SO_PEERCRED` on Linux and `getpeereid` on macOS for same-user
+  authentication. Nonzero ports are usage errors. It requires `--gdb-stdout-journal=<dir>`,
   is read-only by default, and `--gdb-allow-write` enables restricted writes.
 
 ### Native backend `tc-aot`

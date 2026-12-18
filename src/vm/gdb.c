@@ -2435,7 +2435,7 @@ static int run_free(TcGdbSession *session) {
 }
 
 static int open_listener(TcGdbSession *session, unsigned requested) {
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(__linux__)
     struct sockaddr_un address;
     const char *tmp = getenv("TMPDIR");
     int length;
@@ -2526,7 +2526,7 @@ static void close_listener(TcGdbSession *session) {
         (void)close(session->listener);
         session->listener = -1;
     }
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(__linux__)
     if (session->listener_unix) {
         (void)unlink(session->socket_path);
         (void)rmdir(session->socket_dir);
@@ -2649,7 +2649,7 @@ TcVmStatus tc_vm_run_gdb(const TcIR *ir, const TcPlatformProfile *profile,
         goto done;
     }
     listener_ready = 1;
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(__linux__)
     fprintf(stderr, "tc-vm: gdbstub on unix:%s\n", session.socket_path);
 #else
     fprintf(stderr, "tc-vm: gdbstub on 127.0.0.1:%" PRIu64 "\n", session.port);
