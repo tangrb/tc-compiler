@@ -48,7 +48,7 @@ PASS 证据。
 逐 fixture 校验契约、selector/profile、VM/intrinsic 执行模式、正向 allowlist、导入闭包、stdout/终止性与诊断位置。
 当前准入入口为 `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`toolchain.inline_asm_b0`、
 `adversarial.inline_asm_gate` 与 `adversarial.inline_asm_m0b`。`toolchain.implementation_evidence` 校验实现证据优先约束及其接线。
-`frontend.inline_asm` 覆盖 113 个冻结子用例与 32 个扩展对抗样本；`ir.asm_intrinsics` 覆盖 51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性。
+`frontend.inline_asm` 覆盖 113 个冻结子用例与 37 个扩展对抗样本；`ir.asm_intrinsics` 覆盖 51 个有效 fixture、字段输出、负立即数、256 标签规模与确定性。
 `backend.inline_asm_shape`、`backend.asm_execution`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 覆盖三 profile 执行、clobber/ABI、大偏移写回、literal pool/mapping symbol/跨 section 对象审计、DWARF 与确定性。
 `runtime.intrinsics` 覆盖 12 个冻结 intrinsic-IR 子用例、四 profile、checked/O2、损坏/缺失/错配/非零扩展负向测试；write 使用 `uint64` 零扩展位模式，顶层 `br_if` EOF 显式生成 platform exit。
 `adversarial.security_hardening` 覆盖巨型布局失败关闭、导入/诊断预算、100k 成员与 20k 标签线性查重、二进制侧车上限和 GDB 同用户/跨用户访问；对应实现契约见 `src/CONTRACTS.md`。跨用户负向检查在普通非 root CTest 中明确记为 `NOT_RUN`，并由 CI 的 `test-gdb-peer` 特权作业通过 `--require-cross-user` 强制执行；子进程必须先证明已降权且连接已到达 peer 校验，连接失败或降权失败不计为拒绝证据。

@@ -7,7 +7,7 @@
 - 冻结 0.0.50 标准、设计与开发测试计划：AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有运行时 intrinsics 边界。
 - 实现 raw asm 前端、IR/行表、三后端 lowering、外部符号私有允许集合、按来源区分的链接前对象审计、literal pool/mapping symbol/ELF REL addend 处理，以及 raw-line 调试与确定性。
 - 实现私有 read/write/writeln/trap/platform-exit intrinsics、VM/AOT 四 profile 一致、`uint64` 零扩展 write 位模式、heap 保留 ID 拒绝与顶层条件出口。
-- 加固发布门禁：严格 Clang C11/POSIX 构建、inline asm fixture tracked 检查、CI 必需工具失败关闭、raw-line/label/range/token 索引化与规模回归、observation cleanup 错误域、mutation kill 分类和性能环境 B0 向上迭代校准。
+- 加固发布门禁：严格 Clang C11/POSIX 构建、inline asm fixture tracked 检查、CI 必需工具失败关闭、raw-line/label/range/token 索引化与规模回归、observation cleanup 错误域、mutation kill 分类和性能环境 B0 向上迭代校准；发布流程先快进 master 再生成签名 G11 证据，并审计流程顺序、当前标准链接与测试计数。
 - 加固实现安全边界：布局/帧/参数拷贝不回绕运算、VM 字段区间检查、导入与诊断预算、线性查重、二进制测试侧车上限，以及 GDB 同用户 peer credential 校验。
 - ARM32 对非陷阱的 add-zero 恒等操作直接搬运值，消除字段热点中的标量 helper 调用；GDB 增加私有 peer 判定模块、降权身份自证和 CI 特权跨用户拒绝门禁。
 - 修复 `tc --test` 空 `tests/` 目录对空名称数组调用 `qsort` 的未定义行为并增加回归；同步 GDB Unix socket 文档与 CLI help。

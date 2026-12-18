@@ -4,7 +4,7 @@
 Checks the release surface of the 0.0.50 toolchain with frozen 0.0.50
 language contracts:
 
-  * closed diagnostic set (65 TC_CE_* + 15 TC_RE_*), no extra codes;
+  * closed diagnostic set (72 TC_CE_* + 15 TC_RE_*), no extra codes;
   * private tc_core static library, no install/export rule, hidden symbols;
   * exactly three private tool entry points (tc, tc-vm, tc-aot), no C host
     public library or embedding API;
@@ -592,6 +592,36 @@ def check_docs(failures: list[str]) -> None:
             if needle in text:
                 failures.append(
                     f"{CASE_ID}: {relative} still says {needle!r}")
+    process = read("docs/process/TC发布流程.md")
+    if "TC语言及编译器标准-0.0.50.md" not in process:
+        failures.append(f"{CASE_ID}: release process does not cite the 0.0.50 standard")
+    if "TC语言及编译器标准-0.0.46.md" in process:
+        failures.append(f"{CASE_ID}: release process still cites the 0.0.46 standard")
+    release_steps = re.findall(
+        r"(?m)^## (\d+)\. (快进 master|生成签名 G11 证据|创建并推送发布 tag)$",
+        process)
+    if release_steps != [
+            ("4", "快进 master"),
+            ("5", "生成签名 G11 证据"),
+            ("6", "创建并推送发布 tag")]:
+        failures.append(
+            f"{CASE_ID}: release process must fast-forward master before signed evidence and tag")
+    frontend_cases = re.search(
+        r"113 个冻结子用例与 (\d+) 个扩展对抗样本", read("tests/README.md"))
+    if frontend_cases is None or frontend_cases.group(1) != "37":
+        failures.append(f"{CASE_ID}: tests/README.md has a stale inline-asm sample count")
+    adversarial_cases = re.search(
+        r"113 frozen raw-asm frontend subcases plus (\d+) expanded samples",
+        read("tests/adversarial/README.md"))
+    if adversarial_cases is None or adversarial_cases.group(1) != "37":
+        failures.append(
+            f"{CASE_ID}: adversarial/README.md has a stale inline-asm sample count")
+    workflow_checks = re.search(
+        r"(\d+) release-workflow structure/mutation/shell",
+        read("tests/adversarial/README.md"))
+    if workflow_checks is None or workflow_checks.group(1) != "243":
+        failures.append(
+            f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
     gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
     if not gate.is_file():
         failures.append(f"{CASE_ID}: missing G10 gate record")
@@ -865,6 +895,24 @@ def selftest() -> int:
          check_docs),
         ("tests/README.md",
          lambda text: text.replace("t2.debug", "missing-t2-debug"),
+         check_docs),
+        ("docs/process/TC发布流程.md",
+         lambda text: text.replace("TC语言及编译器标准-0.0.50.md",
+                                   "TC语言及编译器标准-0.0.46.md"),
+         check_docs),
+        ("docs/process/TC发布流程.md",
+         lambda text: text.replace("## 4. 快进 master", "## 5. 快进 master", 1)
+         .replace("## 5. 生成签名 G11 证据", "## 4. 生成签名 G11 证据", 1),
+         check_docs),
+        ("tests/README.md",
+         lambda text: text.replace("37 个扩展对抗样本", "32 个扩展对抗样本", 1),
+         check_docs),
+        ("tests/adversarial/README.md",
+         lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
+         check_docs),
+        ("tests/adversarial/README.md",
+         lambda text: text.replace("243 release-workflow structure/mutation/shell",
+                                   "234 release-workflow structure/mutation/shell", 1),
          check_docs),
     )
     for target, replacement, checker in mutations:
