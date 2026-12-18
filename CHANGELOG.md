@@ -23,6 +23,7 @@
 - CTest 生成默认资源规格并通过 `TC_TEST_JOBS` 限制嵌套并发；内部并行测试按实际槽位运行。
 - 统一验收 runner 支持单进程 CTest 调度、显式分片、历史耗时加权、身份绑定续跑、JUnit/JSON 证据、超时分类与失败关闭聚合。
 - `tests/closeout.py` 保留 51 项收尾义务，其中 48 项复用身份匹配的 CTest 证据，3 项独立审计有界并行；支持 `--phase all|gates|static` 与中断续跑。
+- 修复 macOS 高并发下 CLI PTY 测试过早关闭 slave 导致漏读 stdout 的竞态，并增加 64 并发 `tc --help` 回归。
 - CI 使用 PR 影响分析、Linux 完整候选矩阵与 macOS 宿主冒烟；独立 `GDB Evidence` 工作流生成签名证据，CI/ASan 为 push/tag 生成 candidate/ASan acceptance bundle。
 - nightly 独立运行性能、longterm、长跳转与扩展 fuzz；验收遥测只报告观测，不改变语义 deadline 或性能阈值。
 

@@ -23,6 +23,7 @@
 - CTest generates a default resource specification and uses `TC_TEST_JOBS` to bound nested parallelism; internally parallel tests request the corresponding CPU slots.
 - The unified acceptance runner supports single-process CTest scheduling, explicit shards, historical timing weights, identity-bound resume, JUnit/JSON evidence, timeout classification and fail-closed aggregation.
 - `tests/closeout.py` keeps 51 closing obligations: 48 reuse identity-matching CTest evidence and three independent audits run in parallel. It supports `--phase all|gates|static` and interruption-safe resume.
+- Fixed a macOS concurrency race in the CLI PTY helper that closed the slave before stdout was drained, and added a 64-way concurrent `tc --help` regression.
 - CI uses PR impact analysis, a full Linux candidate matrix and macOS host smoke tests. The independent `GDB Evidence` workflow produces signed evidence, and CI/ASan produce candidate/ASan acceptance bundles for pushes/tags.
 - nightly independently runs performance, long-term, long-branch and extended fuzz suites; acceptance telemetry remains observational and does not change semantic deadlines or performance thresholds.
 

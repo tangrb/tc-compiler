@@ -16,12 +16,16 @@ Implementation errors are never language diagnostics.
 
 from __future__ import annotations
 
+import errno
 import os
 import pty
+import select
 import shlex
 import subprocess
 import sys
 import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 FAILS = 0
@@ -71,19 +75,36 @@ def run_on_pty(tool: str, args: list[str], cwd: Path) -> tuple[int, bytes]:
     process = subprocess.Popen(
         [tool, *args], cwd=cwd, stdin=slave, stdout=slave, stderr=slave,
         close_fds=True, env=test_environment())
-    os.close(slave)
     chunks: list[bytes] = []
+    deadline = time.monotonic() + 20
+    quiet_reads = 0
     try:
+        # Keep the parent's slave descriptor open. On macOS the last close can
+        # report EOF before all pending terminal output has been drained.
         while True:
-            try:
-                chunk = os.read(master, 4096)
-            except OSError:
-                break
-            if not chunk:
-                break
-            chunks.append(chunk)
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"PTY command timed out: {tool} {args}")
+            readable, _, _ = select.select([master], [], [], 0.05)
+            if readable:
+                try:
+                    chunk = os.read(master, 4096)
+                except OSError as error:
+                    if error.errno == errno.EINTR:
+                        continue
+                    raise
+                if chunk:
+                    chunks.append(chunk)
+                    quiet_reads = 0
+                    continue
+            if process.poll() is not None:
+                quiet_reads += 1
+                if quiet_reads >= 3:
+                    break
+            else:
+                quiet_reads = 0
         process.wait(timeout=20)
     finally:
+        os.close(slave)
         os.close(master)
         if process.poll() is None:
             process.kill()
@@ -298,6 +319,17 @@ def main() -> int:
         code, terminal = run_on_pty(project_tool, ["--help"], project_cwd)
         check(code == 0 and b"usage:" in terminal,
               f"tc --help works on a pty: exit={code}; output={terminal!r}")
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            pty_results = list(pool.map(
+                lambda _: run_on_pty(project_tool, ["--help"], project_cwd),
+                range(64)))
+        pty_failures = [
+            (index, code, len(output))
+            for index, (code, output) in enumerate(pty_results)
+            if code != 0 or b"usage:" not in output
+        ]
+        check(not pty_failures,
+              f"concurrent tc --help on a pty: failures={pty_failures[:3]}")
         unreadable = cwd / "unreadable-project"
         (unreadable / "tests").mkdir(parents=True)
         (unreadable / "tests").chmod(0)
