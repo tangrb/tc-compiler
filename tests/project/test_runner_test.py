@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import socket
 import signal
 import subprocess
 import sys
@@ -816,6 +817,65 @@ def invalid_utf8_and_cli(tool: str, base: Path) -> None:
               "invalid UTF-8 entry name precedes header")
 
 
+def tests_root_and_entry_types(tool: str, base: Path) -> None:
+    root = project(base / "root-missing")
+    result = run(tool, root)
+    check_clean(tool, root, result, (
+        b'project "runner-test" (aarch64-linux-user)\n0 tests\n'))
+    result = run(tool, root, ["case"])
+    check(result.returncode == 2 and result.stdout == b"",
+          "missing tests root with a filter is unknown")
+
+    root = project(base / "root-empty")
+    (root / "tests").mkdir(parents=True)
+    result = run(tool, root)
+    check_clean(tool, root, result, (
+        b'project "runner-test" (aarch64-linux-user)\n0 tests\n'))
+
+    for kind in ("file", "fifo", "socket", "symlink"):
+        root = project(base / f"root-{kind}")
+        tests = root / "tests"
+        if kind == "file":
+            tests.write_text("not a directory", encoding="utf-8")
+        elif kind == "fifo":
+            os.mkfifo(tests)
+        elif kind == "socket":
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                server.bind(str(tests))
+        else:
+            target = base / f"root-{kind}-target"
+            target.mkdir()
+            tests.symlink_to(target, target_is_directory=True)
+        result = run(tool, root)
+        check(result.returncode == 2 and result.stdout == b"",
+              f"tests root {kind} is a usage error: {result.returncode}; "
+              f"stdout={result.stdout!r}; stderr={result.stderr!r}")
+        result = run(tool, root, ["case"])
+        check(result.returncode == 2 and result.stdout == b"",
+              f"tests root {kind} with a filter is a usage error")
+
+    for kind in ("file", "fifo", "socket"):
+        root = project(base / f"entry-{kind}")
+        (root / "tests").mkdir(parents=True)
+        entry = root / "tests" / "case"
+        if kind == "file":
+            entry.write_text("not a directory", encoding="utf-8")
+        elif kind == "fifo":
+            os.mkfifo(entry)
+        else:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                server.bind(str(entry))
+        result = run(tool, root)
+        check(result.returncode == 2 and result.stdout == b"" and
+              b"test entry is not a real directory" in result.stderr,
+              f"test entry {kind} is a usage error: {result.returncode}; "
+              f"stdout={result.stdout!r}; stderr={result.stderr!r}")
+        result = run(tool, root, ["case"])
+        check(result.returncode == 2 and result.stdout == b"" and
+              b"unknown test name" in result.stderr,
+              f"test entry {kind} with a filter is unknown")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
@@ -829,6 +889,7 @@ def main() -> int:
         discovery_and_modes(tool, base)
         relative_imports(tool, base)
         hardened_boundaries(tool, base)
+        tests_root_and_entry_types(tool, base)
         limits_and_capture(tool, base)
         output_aliases(tool, base)
         sidecar_replacement_race(tool, base)

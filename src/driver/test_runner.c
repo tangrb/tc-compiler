@@ -1455,6 +1455,10 @@ static int validate_one(TcTestRunner *runner, const char *name,
                            "cannot inspect test entry");
     }
     direct_is_link = S_ISLNK(dir_stat.st_mode);
+    if (!direct_is_link && !S_ISDIR(dir_stat.st_mode)) {
+        return runner_fail(runner, TC_IMPL_USAGE,
+                           "test entry is not a real directory");
+    }
     resolved = resolve_beneath(runner->tests_fd, runner->tests_fd, name,
                                &dir_fd, &missing);
     if (resolved == TC_RESOLVE_OOM) {
@@ -1950,32 +1954,38 @@ static int prepare_runner(TcTestRunner *runner, const char *const *filters,
         return 0;
     }
     found = fstatat(runner->root_fd, "tests", &st, AT_SYMLINK_NOFOLLOW) == 0;
-    if (found && S_ISLNK(st.st_mode)) {
-        return runner_fail(runner, TC_IMPL_USAGE,
-                           "tests must be a real directory");
-    }
-    if (!found && !missing_errno(errno)) {
+    if (found) {
+        if (!S_ISDIR(st.st_mode)) {
+            return runner_fail(runner, TC_IMPL_USAGE,
+                               "tests must be a real directory");
+        }
+    } else if (!missing_errno(errno)) {
         return runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
                                                    : TC_IMPL_IO,
                            "cannot inspect tests directory");
     }
-    runner->tests_fd = tc_fd_openat(runner->root_fd, "tests",
-                              O_RDONLY | O_DIRECTORY | O_NONBLOCK |
-                                  O_CLOEXEC | O_NOFOLLOW);
-    if (runner->tests_fd < 0) {
-        if (missing_errno(errno)) {
-            if (nfilters != 0u) {
-                return runner_fail(runner, TC_IMPL_USAGE,
-                                   "unknown test name");
-            }
-        } else {
+    if (found) {
+        struct stat opened;
+        runner->tests_fd = tc_fd_openat(runner->root_fd, "tests",
+                                  O_RDONLY | O_DIRECTORY | O_NONBLOCK |
+                                      O_CLOEXEC | O_NOFOLLOW);
+        if (runner->tests_fd < 0) {
             return runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
                                                        : TC_IMPL_IO,
                                "cannot open tests directory");
         }
-    } else if (fstat(runner->tests_fd, &st) != 0 ||
-               !add_identity(runner, &st)) {
-        return runner_fail(runner, TC_IMPL_IO, "cannot inspect tests directory");
+        if (fstat(runner->tests_fd, &opened) != 0 ||
+            !same_identity(&st, &opened) ||
+            !add_identity(runner, &opened)) {
+            return runner_fail(runner, TC_IMPL_IO,
+                               "cannot inspect tests directory");
+        }
+    } else {
+        runner->tests_fd = -1;
+        if (nfilters != 0u) {
+            return runner_fail(runner, TC_IMPL_USAGE,
+                               "unknown test name");
+        }
     }
     if (tc_path_context_create(runner->manifest->root, &runner->paths) !=
         TC_IMPL_OK) {

@@ -463,6 +463,11 @@ contract check.
   set is valid, reports `0 tests`, and skips sorting when fewer than two names
   are selected. Discovery, test-directory, main and sidecar resolution stay anchored
   to bound directory fds; absolute or intermediate beneath escapes are usage errors.
+  A missing tests root is a valid empty test set. An existing tests root that is
+  not a real directory, including symlink, regular file, FIFO or socket, is a
+  usage error. Named non-directory, non-symlink entries are usage errors before
+  resolution. A tests root replaced between inspection and open fails closed as
+  host I/O.
   Main and sidecar fingerprints are rechecked before use, then copied to unlinked private
   snapshots with a separate read-only descriptor. Linux binds the reader through
   `/proc/self/fd`; platforms whose fd-link open preserves the writer access mode

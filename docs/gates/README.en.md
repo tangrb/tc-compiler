@@ -36,7 +36,8 @@ semantic authorities.
 - 0.0.50 implementation hardening covers non-wrapping layout/frame/argument-copy arithmetic,
   VM field ranges, import/diagnostic budgets, linear duplicate checks, binary sidecar limits
   and same-user/cross-user GDB access through `adversarial.security_hardening`; an empty
-  `tests/` directory safely reports `0 tests` through `project.test_runner`.
+  `tests/` directory safely reports `0 tests`, non-directory roots and socket entries are
+  usage errors, and root replacement races fail closed through `project.test_runner`.
 - The current suite registers 158 CTests (78 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 451 checks. The 0.0.50 M4 full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass; 29 critical source/evidence mutants and 44 layout mutants are killed.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.

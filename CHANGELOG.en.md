@@ -11,6 +11,7 @@
 - Hardened implementation boundaries: non-wrapping layout/frame/argument-copy arithmetic, VM field-range checks, import and diagnostic budgets, linear duplicate detection, binary test-sidecar limits, and same-user GDB peer-credential authentication.
 - ARM32 lowers non-trapping add-zero identities by moving the value directly, removing scalar-helper calls from field hotspots; GDB gains a private peer-decision module, dropped-identity self-checks and a privileged CI cross-user rejection gate.
 - Fixed undefined behavior in `tc --test` when an empty `tests/` directory passed a null name array to `qsort`, added a regression, and synchronized GDB Unix-socket documentation and CLI help.
+- `tc --test` now rejects non-directory `tests` roots and socket entries instead of silently running zero tests; replacement between root inspection and open fails closed.
 
 ### Validation
 

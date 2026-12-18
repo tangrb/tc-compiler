@@ -308,11 +308,13 @@ tc --init-project [--] project_name
 - 发现与验证分两阶段：先只枚举 `tests` 直接目录项并收集入口名，按筛选规则得到选中集后
   统一按测试名字节序排序（选中集为空或仅一项时不执行排序），再逐个验证入口与 fd 身份边界；首个错误即停止，不依赖 `readdir`
   顺序。只发现一层 `tests/*/main.tc`，测试输入可跟随 `tests` 树内 symlink；写路径仍按
-  §5 不跟随、不写穿。`tests` 必须是工程根内真实目录（symlink → 2）；`tests/<name>`、
-  `main.tc` 与全部侧车必须由 fd 身份判定分别位于 `tests` 树与所属测试目录内，不得用
-  canonical 字符串前缀替代。`tests` 的 ENOENT/ENOTDIR 视为无测试目录，其它错误或枚举
-  失败为 70；条目存在但不是真实目录为 2。`tests/<name>` 越界一律为 2（即使 `main.tc`
-  不存在），dangling symlink 或解析后非目录为 2，ELOOP 等解析错误为 70；普通目录缺少
+  §5 不跟随、不写穿。`tests` 必须是工程根内真实目录；已存在的 symlink、普通文件、FIFO
+  或 Unix socket 等非目录条目均为用法错误 2。根 `tests` 缺失时，未过滤运行报告 `0 tests`，
+  带过滤运行返回 unknown test name 2；其它检查错误为 70。`fstatat` 确认真实目录后，
+  `open`/`fstat` 失败或身份变化一律失败关闭为 70。`tests/<name>`、`main.tc` 与全部侧车
+  必须由 fd 身份判定分别位于 `tests` 树与所属测试目录内，不得用 canonical 字符串前缀替代。
+  命名项已存在且非 symlink、非真实目录时为 2；`tests/<name>` 越界一律为 2（即使
+  `main.tc` 不存在），dangling symlink 或解析后非目录为 2，ELOOP 等解析错误为 70；普通目录缺少
   `main.tc` 则跳过。报告只使用根内入口路径，不打印外部目标绝对路径。
 - 所有只读测试路径的 symlink 解析采用 beneath 语义：从已绑定锚点逐分量展开相对 symlink，
   任何中间分量（包括 symlink 目标与 `..`）一旦离开允许目录即拒绝，不因后续分量返回界内而

@@ -29,7 +29,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - 0.0.50 registry 只使用 TC 核心类型，helper 调用方式非 ABI；directive 边界覆盖标签、语句
   分隔符和块注释，全部点号符号候选（包括 section symbol）被拒绝，对象符号审计覆盖
   `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND 分类。
-- 0.0.50 实现安全边界覆盖布局/帧/参数拷贝不回绕、VM 字段区间、导入与诊断预算、线性查重、二进制侧车上限和 GDB 同用户/跨用户访问；空 `tests/` 目录安全报告 `0 tests`。入口为 `adversarial.security_hardening` 与 `project.test_runner`。
+- 0.0.50 实现安全边界覆盖布局/帧/参数拷贝不回绕、VM 字段区间、导入与诊断预算、线性查重、二进制侧车上限和 GDB 同用户/跨用户访问；空 `tests/` 目录安全报告 `0 tests`，非目录根与 socket 命名项返回 2，根路径竞态失败关闭。入口为 `adversarial.security_hardening` 与 `project.test_runner`。
 - 当前注册 158 项 CTest（fast 78）；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。`vm.gdb.protocol` 为 451 checks。0.0.50 M4 完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12、closeout 51/51 通过。
 - 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键
   源码/证据变异与 44 个布局变异全部杀死。

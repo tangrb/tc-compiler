@@ -137,6 +137,36 @@ def check_sidecar_limit(base: Path, tc: str, check) -> None:
           f"stderr={result.stderr!r}")
 
 
+def check_test_runner_types(base: Path, tc: str, check) -> None:
+    root = base / "test-runner-types"
+    write(root / "tc.project", 'tc-project 1\nname = "security-runner"\n')
+    (root / "src").mkdir(parents=True)
+    for kind in ("file", "fifo", "socket"):
+        tests = root / "tests"
+        if tests.exists() or tests.is_symlink():
+            tests.unlink()
+        if kind == "file":
+            tests.write_text("not a directory", encoding="ascii")
+        elif kind == "fifo":
+            os.mkfifo(tests)
+        else:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                server.bind(str(tests))
+        result = run([tc, "--test"], root)
+        check(result.returncode == 2 and result.stdout == b"",
+              f"tests root {kind} failed open: rc={result.returncode} "
+              f"stdout={result.stdout!r} stderr={result.stderr!r}")
+    tests.unlink()
+    (root / "tests").mkdir()
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+        server.bind(str(root / "tests" / "case"))
+    result = run([tc, "--test"], root)
+    check(result.returncode == 2 and result.stdout == b"" and
+          b"test entry is not a real directory" in result.stderr,
+          f"socket test entry was not a usage error: rc={result.returncode} "
+          f"stdout={result.stdout!r} stderr={result.stderr!r}")
+
+
 def start_stub(root: Path, vm: str) -> tuple[subprocess.Popen, int | None, str | None]:
     write(root / "tc.project", 'tc-project 1\nname = "security-gdb"\n')
     write(root / "main.tc", SIMPLE)
@@ -411,6 +441,7 @@ def main() -> int:
             check_diagnostic_budget(base, vm, check)
             check_linear_names(base, vm, check)
             check_sidecar_limit(base, tc, check)
+            check_test_runner_types(base, tc, check)
         check_gdb_access(base, vm, check, args.require_cross_user)
 
     if failures:
