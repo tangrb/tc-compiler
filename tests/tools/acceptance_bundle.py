@@ -309,6 +309,7 @@ def verify_attestation(path: Path, *, repo: str, workflow: str, ref: str,
 
 
 def expected_phase_ids(build_dir: Path, phase: str) -> list[str]:
+    build_dir = Path(build_dir).resolve()
     if phase == "ctest":
         items = acceptance.select_ctest_items(
             build_dir, [], list(CTEST_EXCLUDES), [])
@@ -503,6 +504,11 @@ def selftest() -> int:
         expect_failure(lambda: verify_bundle(argparse.Namespace(
             **{**vars(asan_verify), "require_closeout": True})),
             "candidate bundle without closeout was accepted")
+
+        with mock.patch.object(acceptance, "select_closeout_items",
+                               return_value=[]) as selected:
+            expected_phase_ids(Path("relative-build"), "closeout")
+            selected.assert_called_once_with(Path("relative-build").resolve())
 
         original_which = shutil.which
 
