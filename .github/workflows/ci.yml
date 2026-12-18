@@ -160,11 +160,17 @@ jobs:
 
       - name: Run privileged GDB peer rejection
         run: |
-          set -o pipefail
-          sudo -n python3 tests/adversarial/security_hardening.py \
-            --gdb-peer-only --require-cross-user \
-            build/src/driver/tc-vm build/src/driver/tc-aot build/src/driver/tc \
-            2>&1 | tee .tmp/gdb-peer.log
+          mkdir -p .tmp
+          if sudo -n python3 tests/adversarial/security_hardening.py \
+              --gdb-peer-only --require-cross-user \
+              build/src/driver/tc-vm build/src/driver/tc-aot build/src/driver/tc \
+              > .tmp/gdb-peer.log 2>&1; then
+            status=0
+          else
+            status=$?
+          fi
+          cat .tmp/gdb-peer.log
+          exit "$status"
 
       - name: Upload GDB peer evidence
         if: always()
@@ -172,8 +178,9 @@ jobs:
         with:
           name: gdb-peer-evidence
           path: .tmp/gdb-peer.log
+          include-hidden-files: true
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
 
   test-closeout:
     if: github.event_name == 'push'

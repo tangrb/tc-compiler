@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import pwd
@@ -236,6 +237,32 @@ def check_gdb_same_user(base: Path, vm: str, check) -> None:
         stop_stub(process)
 
 
+def encode_gdb_endpoint(socket_path: str | None, port: int | None) -> tuple[int, str]:
+    if socket_path is not None:
+        return socket.AF_UNIX, json.dumps(
+            {"path": socket_path}, separators=(",", ":"))
+    if port is None:
+        raise ValueError("TCP GDB endpoint requires a port")
+    return socket.AF_INET, json.dumps(
+        {"host": "127.0.0.1", "port": port}, separators=(",", ":"))
+
+
+def check_gdb_endpoint_encoding(check) -> None:
+    family, endpoint = encode_gdb_endpoint("/tmp/gdb.sock", None)
+    check(family == socket.AF_UNIX and json.loads(endpoint) == {"path": "/tmp/gdb.sock"},
+          "Unix GDB endpoint encoding is invalid")
+    family, endpoint = encode_gdb_endpoint(None, 12345)
+    check(family == socket.AF_INET and
+          json.loads(endpoint) == {"host": "127.0.0.1", "port": 12345},
+          "TCP GDB endpoint encoding is invalid")
+    try:
+        encode_gdb_endpoint(None, None)
+    except ValueError:
+        pass
+    else:
+        check(False, "TCP GDB endpoint accepted a missing port")
+
+
 def check_gdb_cross_user(base: Path, vm: str, check, require: bool) -> None:
     if os.geteuid() != 0:
         print("GDB cross-user: NOT_RUN (requires root; privileged CI must run "
@@ -259,16 +286,19 @@ def check_gdb_cross_user(base: Path, vm: str, check, require: bool) -> None:
                         directory.stat().st_mode)
                     os.chmod(directory, 0o711)
             os.chmod(socket_path, 0o777)
-        endpoint = socket_path if socket_path is not None else f"127.0.0.1:{port}"
-        family = socket.AF_UNIX if socket_path is not None else socket.AF_INET
+        family, endpoint = encode_gdb_endpoint(socket_path, port)
         payload = b"qSupported"
         frame = b"$" + payload + b"#" + f"{sum(payload) & 0xff:02x}".encode()
         code = (
-            "import os,socket,sys;"
+            "import json,os,socket,sys;"
             "os.setgroups([]);os.setgid(int(sys.argv[3]));os.setuid(int(sys.argv[4]));"
             "print('PEER',os.geteuid(),os.getegid(),flush=True);"
+            "endpoint=json.loads(sys.argv[2]);"
             "s=socket.socket(int(sys.argv[1]),socket.SOCK_STREAM);"
-            "s.settimeout(2);s.connect(sys.argv[2]);"
+            "s.settimeout(2);"
+            "target=endpoint['path'] if int(sys.argv[1]) == socket.AF_UNIX "
+            "else (endpoint['host'],endpoint['port']);"
+            "s.connect(target);"
             "print('CONNECTED',flush=True);"
             "s.sendall(bytes.fromhex(sys.argv[5]));"
             "data=s.recv(1);sys.stdout.write(data.hex())"
@@ -373,6 +403,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="adversarial-security-", dir=TMP_ROOT) as temporary:
         base = Path(temporary)
+        check_gdb_endpoint_encoding(check)
         check_cross_user_classifier(check)
         if not args.gdb_peer_only:
             check_huge_layout(base, vm, aot, check)
