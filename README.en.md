@@ -151,7 +151,8 @@ program, and a normal `tc-aot` invocation generates a target artifact.
 - `tc --init-project [--] <name>` creates the full template in the canonical current directory,
   creates only missing targets, and supports identity preflight and failure rollback.
 - `tc --test [--test-timeout=<seconds>] [--] [test_name...]` runs `tests/*/main.tc` inside the
-  project root in name-byte order and reports pass/fail; an omitted or zero timeout has no deadline.
+  project root in name-byte order and reports pass/fail; an empty `tests/` directory reports
+  `0 tests`; an omitted or zero timeout has no deadline.
 
 ### Reference VM `tc-vm`
 
@@ -162,9 +163,10 @@ the first `TC_RE_*` trap exits 1.
 - `--checked` adds UB access checks without changing mandatory traps.
 - `--opt=O0|O2` is currently a zero-pass baseline with identical semantics.
 - `--trace=ir,call,mem,io,trap` supports text/jsonl, limits and a separate output destination.
-- `--gdb[=<port>]` starts a local GDBstub: Linux and macOS use a Unix socket in a private
-  `0700` directory, with `SO_PEERCRED` on Linux and `getpeereid` on macOS for same-user
-  authentication. Nonzero ports are usage errors. It requires `--gdb-stdout-journal=<dir>`,
+- `--gdb` (with `--gdb=0` still accepted) starts a local GDBstub: Linux and macOS use a
+  Unix socket in a private `0700` directory, with `SO_PEERCRED` on Linux and `getpeereid`
+  on macOS for same-user authentication. Nonzero ports are usage errors. It requires
+  `--gdb-stdout-journal=<dir>`,
   is read-only by default, and `--gdb-allow-write` enables restricted writes.
 
 ### Native backend `tc-aot`

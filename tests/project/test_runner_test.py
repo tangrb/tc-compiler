@@ -467,6 +467,12 @@ def hardened_boundaries(tool: str, base: Path) -> None:
     check_clean(tool, root, result, (
         b'project "runner-test" (aarch64-linux-user)\n0 tests\n'))
 
+    root = project(base / "empty-tests")
+    (root / "tests").mkdir(parents=True)
+    result = run(tool, root)
+    check_clean(tool, root, result, (
+        b'project "runner-test" (aarch64-linux-user)\n0 tests\n'))
+
     root = project(base / "closed-stdin")
     test(root, "case")
 

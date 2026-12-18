@@ -459,10 +459,11 @@ contract check.
   no environment setting is provided. Version-controlled test sources remain
   under `tests/`; neither `build/` nor `.tmp/` is committed.
 - `tc --test` discovers only `tests/*/main.tc`, validates every filter and entry
-  name before execution, and sorts selected tests by name bytes. Discovery,
-  test-directory, main and sidecar resolution stay anchored to bound directory
-  fds; absolute or intermediate beneath escapes are usage errors. Main and
-  sidecar fingerprints are rechecked before use, then copied to unlinked private
+  name before execution, and sorts selected tests by name bytes. An empty test
+  set is valid, reports `0 tests`, and skips sorting when fewer than two names
+  are selected. Discovery, test-directory, main and sidecar resolution stay anchored
+  to bound directory fds; absolute or intermediate beneath escapes are usage errors.
+  Main and sidecar fingerprints are rechecked before use, then copied to unlinked private
   snapshots with a separate read-only descriptor. Linux binds the reader through
   `/proc/self/fd`; platforms whose fd-link open preserves the writer access mode
   bind it before unlinking the private path. Recursive imports are not snapshotted.

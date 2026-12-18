@@ -70,9 +70,10 @@ output; its evidence entry point is `t1.observe`. T2 exposes VM/AOT
 line map for JSON v3, synthetic VM addresses, `.loc`, source comments and the
 DWARF v4 CU. Its evidence entry points are `t2.debug` and the real
 qemu-gdbstub/gdb smoke `t2.gdb`. T3 adds the private VM GDB stub
-(`vm/gdb.c`, `gdb_peer.c`, `gdb_rsp.c`, `gdb_journal.c`): `tc-vm --gdb[=<port>]` uses a
-Unix socket in a private `0700` directory on Linux and macOS. Linux authenticates peers
-with `SO_PEERCRED`; macOS uses `getpeereid`. Nonzero ports are rejected.
+(`vm/gdb.c`, `gdb_peer.c`, `gdb_rsp.c`, `gdb_journal.c`): `tc-vm --gdb` uses a Unix
+socket in a private `0700` directory on Linux and macOS; `--gdb=0` remains accepted.
+Linux authenticates peers with `SO_PEERCRED`; macOS uses `getpeereid`. Nonzero ports
+are rejected.
 `--gdb-stdout-journal=<dir>` is mandatory.
 It exposes synthetic IR addresses and `target.xml`/memory map, supports
 breakpoints/step/continue, monitor and extended restart, and provides an atomic

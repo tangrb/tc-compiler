@@ -10,6 +10,7 @@
 - Hardened release gates: strict Clang C11/POSIX builds, tracked inline-asm fixture checks, fail-fast CI tool checks, indexed raw-line/label/range/token lookups with scale regressions, observation-cleanup error domains, mutation-kill classification and upward-only performance environment-B0 calibration.
 - Hardened implementation boundaries: non-wrapping layout/frame/argument-copy arithmetic, VM field-range checks, import and diagnostic budgets, linear duplicate detection, binary test-sidecar limits, and same-user GDB peer-credential authentication.
 - ARM32 lowers non-trapping add-zero identities by moving the value directly, removing scalar-helper calls from field hotspots; GDB gains a private peer-decision module, dropped-identity self-checks and a privileged CI cross-user rejection gate.
+- Fixed undefined behavior in `tc --test` when an empty `tests/` directory passed a null name array to `qsort`, added a regression, and synchronized GDB Unix-socket documentation and CLI help.
 
 ### Validation
 

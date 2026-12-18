@@ -1731,7 +1731,9 @@ static int discover_tests(TcTestRunner *runner) {
         }
     }
     free_names(known_names, known_count);
-    qsort(names, count, sizeof(*names), compare_name_pointers);
+    if (count > 1u) {
+        qsort(names, count, sizeof(*names), compare_name_pointers);
+    }
     runner->tests = (TcTestCase *)calloc(count == 0u ? 1u : count,
                                          sizeof(*runner->tests));
     runner->selected_names = (char **)calloc(count == 0u ? 1u : count,

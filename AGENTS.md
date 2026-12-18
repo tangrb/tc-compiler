@@ -7,7 +7,7 @@
 当前私有入口为 `tc`/`tc-vm`/`tc-aot`；`tc --init-project` 已实现完整模板、原子写入、
 回滚与身份检查；`tc --test` 已实现一层发现/筛选、fd 锚定 beneath 解析、严格侧车、
 私有只读快照、fork worker、超时、有界流捕获（实际 stdout 至多 1 MiB，完整比较不变）、
-结构化结果、报告与退出映射。
+  结构化结果、报告与退出映射；空 `tests/` 目录安全报告 `0 tests`。
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 后续 0.0.48–0.0.56 开发顺序见 `docs/plans/TC开发目标规划-0.0.48-0.0.56.md`；
 RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
@@ -73,7 +73,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   最小 DWARF v4 CU 与发布前 stdio/输入/输出身份保护；VM/AOT `--dump-ir`、
   VM `--trace=ir,call,mem,io,trap`、VM/AOT `--stats`、结构化 trap 上下文与确定性观测；
   VM/AOT `--dump-linemap[=<path>]`、公开 `tc-aot --debug` 与 qemu/gdb 源级断点/单步；
-  `tc-vm --gdb[=<port>]`（Linux/macOS 私有 Unix socket，Linux `SO_PEERCRED`、macOS `getpeereid`）、强制 `--gdb-stdout-journal=<dir>`、
+  `tc-vm --gdb`（兼容 `--gdb=0`；Linux/macOS 私有 Unix socket，Linux `SO_PEERCRED`、macOS `getpeereid`）、强制 `--gdb-stdout-journal=<dir>`、
   合成 IR 地址、`target.xml`、断点/单步/继续、monitor、extended restart、可恢复 stdin 与受限写入；
   `tc-vm --gdb-elf-out=<path>` 的私有调试 ELF writer，支持 AArch64、ARM32 与
   RISC-V32 档案并经四种 profile 的真实 gdb 验证；诊断 JSONL、CMake presets、固定标签、

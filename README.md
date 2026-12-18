@@ -147,7 +147,8 @@ tc-aot --profile=aarch64-baremetal --emit=elf --output=program.elf program.tc
 - `tc --init-project [--] <name>`：在当前 canonical 目录生成完整模板，仅创建缺失目标，
   支持身份预检与失败回滚。
 - `tc --test [--test-timeout=<seconds>] [--] [test_name...]`：在工程根内执行
-  `tests/*/main.tc`，按名称字节序串行运行并报告通过/失败；缺省或 `0` 超时不设期限。
+  `tests/*/main.tc`，按名称字节序串行运行并报告通过/失败；空 `tests/` 目录报告
+  `0 tests`；缺省或 `0` 超时不设期限。
 
 ### 参考 VM `tc-vm`
 
@@ -157,7 +158,7 @@ tc-aot --profile=aarch64-baremetal --emit=elf --output=program.elf program.tc
 - `--checked` 增加 UB 访问检查，不改变必选 trap。
 - `--opt=O0|O2` 当前为零 pass 基线，语义一致。
 - `--trace=ir,call,mem,io,trap` 支持 text/jsonl、limit 与独立输出。
-- `--gdb[=<port>]` 启动本机 GDBstub：Linux 和 macOS 均使用 `0700` 私有目录内的 Unix socket，
+- `--gdb`（兼容 `--gdb=0`）启动本机 GDBstub：Linux 和 macOS 均使用 `0700` 私有目录内的 Unix socket，
   Linux 通过 `SO_PEERCRED`、macOS 通过 `getpeereid` 执行同用户校验；非零端口为用法错误。
   必须同时给出 `--gdb-stdout-journal=<dir>`。默认只读，`--gdb-allow-write` 开放受限写入。
 

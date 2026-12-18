@@ -270,7 +270,7 @@ AOT `.loc`、trace `span`、VM 调试 ELF 与 `--dump-linemap` 必须调用同�
 | `--diag-format=text\|json` | ✓ | ✓ | 诊断输出格式 |
 | `--debug` | 拒绝（2） | ✓ | 目标代码调试信息；VM 用 `--gdb-elf-out` |
 | `--dump-linemap[=<path>]` | ✓ | ✓ | 共享行表导出（§5.10） |
-| `--gdb[=<port>]` | ✓ | 拒绝（2） | VM 调试会话；stdout 必须由 `--gdb-stdout-journal` 适配，否则首指令前 70 |
+| `--gdb[=<port>]` | ✓ | 拒绝（2） | VM 调试会话；Linux/macOS 使用私有 Unix socket，非零端口拒绝；stdout 必须由 `--gdb-stdout-journal` 适配，否则首指令前 70 |
 | `--gdb-stdout-journal=<dir>` | ✓ | 拒绝（2） | 调试 stdout 原子期刊；必须伴随 `--gdb`（§6.3） |
 | `--gdb-elf-out=<path>` | ✓ | 拒绝（2） | 可选 VM 调试 ELF（内部 writer；`w32` 70，见 §6.8） |
 | `--gdb-allow-write` | ✓ | 拒绝（2） | 默认禁写 |
@@ -1172,7 +1172,7 @@ RSP 的 `g`/`p` 寄存器编号由 `target.xml` 定义；`regnum` 只是 RSP 编
   `release.s10_audit` 对这些约束做负向变异验证。
 
 最小使用方式为 `tc-vm --gdb --gdb-stdout-journal=<dir> demo.tc`，再从另一终端以
-`gdb -q` 执行 `file <debug-elf>` 与 `target remote 127.0.0.1:<port>`；restart 使用
+`gdb -q` 执行 `file <debug-elf>` 与 `target remote <unix-socket-path>`；restart 使用
 `target extended-remote`。stdout 由 `tests/tools/vm_gdb_stdout_adapter.py` 按序号读取已提交
 记录；普通 shell 管道或终端不能替代期刊。
 
