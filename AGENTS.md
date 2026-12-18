@@ -17,7 +17,7 @@ RTOS/中断/并发规划至 0.0.53–0.0.54，C 互操作规划至 0.0.55。
 `docs/process/TC发布流程.md`。
 0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，规定 AOT-only
 raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界。G14-A–G14-H
-已通过且分支收尾完成；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
+已通过且分支收尾完成，v0.0.50 已正式发布；标准是唯一规范权威，intrinsics registry 只使用 TC 核心类型，helper 调用方式非 ABI。
 raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符号审计按来源区分。
 
 ## StepCode 项目资源
@@ -39,8 +39,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 
 ## 当前事实
 
-- 当前已交付语言标准：`docs/standards/TC语言及编译器标准-0.0.46.md`（0.0.49 基线唯一权威）。
-- 0.0.50 语言增量：`docs/standards/TC语言及编译器标准-0.0.50.md`（已冻结，适用于 G14 实现）。
+- 当前已交付语言标准：`docs/standards/TC语言及编译器标准-0.0.50.md`（v0.0.50 已正式发布）。
+- clean-sheet 实现基线：`docs/standards/TC语言及编译器标准-0.0.46.md`；0.0.50 为其语言增量。
 - 原生编译器目标设计：`docs/designs/TC原生编译器设计说明书-0.0.46.md`。
 - 已实现：契约、LEX/SYN 与扁平 parse IR、IMPORT、名称/类型/转换/布局、静态指令形状检查、
   const_expr 形态、CFG/可达性/DI、缺返回、调用顺序/安全、安全上下文与注解矩阵、CT 求值
@@ -118,12 +118,12 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项收尾检查；其中 48 项复用 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均逐项保存证据，中断后可用同一命令续跑。`--phase static` 仅跑收尾检查，`--no-reuse-gates` 与 `--no-resume-static` 分别强制重跑对应门禁；`tests/acceptance.py --mode auto` 对新建全量运行使用单进程 CTest 调度并生成虚拟分片，CI/ASan/Release 与 PR 模板同步强制。
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
-- 0.0.50 当前验证：完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12、closeout 51/51 通过；分支收尾完成。
+- 0.0.50 当前验证：完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12、closeout 51/51 通过；分支收尾完成，v0.0.50 已正式发布。
 - 版本：0.0.50 工具链/语言与契约 2 已落地；产品行为已实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
-- 门禁：G0–G14 PASS；0.0.48 已正式发布；0.0.50 G14-A–G14-H PASS 且分支收尾完成，正式发布流程尚未执行。
+- 门禁：G0–G14 PASS；0.0.48、0.0.49、0.0.50 均已正式发布。
   已注册 CTest 总数 158（fast 78），收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
   PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件 20/20 通过，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。

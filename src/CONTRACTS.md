@@ -1077,7 +1077,7 @@ Current implementation status:
 | 0.0.49 M0a manifest/report/FP/performance evidence tooling | implemented as host-side test tooling; no product lowering pass |
 | 0.0.49 M0b target_caps/opt_facts/frame_analysis/opt_report | implemented as host-only tc_core modules; consumed by lowering and `--opt-report` |
 | 0.0.49 backend efficiency design and development test plan | frozen; M0a–M4 complete; Bf passed; G13 PASS; released |
-| 0.0.50 raw asm and private intrinsics | raw-asm frontend/SEM, `TC_ASM` IR/linemap, three-backend lowering, source-mapped object audit, private external-symbol allowlists, core intrinsic lowering, VM/AOT parity, reserved heap rejection and explicit top-level conditional exit implemented; product suites are real passing suites; G14 PASS and branch closeout complete |
+| 0.0.50 raw asm and private intrinsics | raw-asm frontend/SEM, `TC_ASM` IR/linemap, three-backend lowering, source-mapped object audit, private external-symbol allowlists, core intrinsic lowering, VM/AOT parity, reserved heap rejection and explicit top-level conditional exit implemented; product suites are real passing suites; G14 PASS, branch closeout complete and released |
 | 0.0.50 release-gate hardening | strict C11/POSIX declarations, literal-pool/mapping-symbol/ELF REL addend audit, indexed raw-line/label/range/token lookups, scale regressions, CI required-tool/tracked-fixture checks, observation-cleanup error domains, mutation-kill classification and upward-only environment-B0 calibration implemented |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 

@@ -16,7 +16,7 @@
 ### 验证
 
 - 完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12、closeout 51/51 通过；干净检出构建与 fixture 校验通过。
-- G14 PASS，0.0.50 分支收尾完成；正式发布流程尚未执行。
+- G14 PASS，0.0.50 分支收尾完成；[v0.0.50](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.50) 已正式发布。
 
 ### 测试基础设施
 

@@ -16,7 +16,7 @@
 ### Validation
 
 - Full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass; clean-checkout builds and fixture validation pass.
-- G14 PASS and the 0.0.50 branch closeout is complete; the formal release workflow has not yet been executed.
+- G14 PASS and the 0.0.50 branch closeout is complete; [v0.0.50](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.50) is released.
 
 ### Test infrastructure
 
