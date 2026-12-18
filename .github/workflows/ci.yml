@@ -64,7 +64,7 @@ jobs:
             --report-dir .tmp/acceptance/ci-core
 
       - name: Upload inline asm M0a evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: inline-asm-m0a-${{ runner.os }}
           path: build/inline-asm-m0a.json
@@ -73,7 +73,7 @@ jobs:
 
       - name: Upload core acceptance reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-core-${{ runner.os }}
           path: .tmp/acceptance/ci-core/
@@ -125,7 +125,7 @@ jobs:
 
       - name: Upload gate acceptance reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-gates-${{ runner.os }}
           path: .tmp/acceptance/ci-gates/
@@ -174,7 +174,7 @@ jobs:
 
       - name: Upload GDB peer evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gdb-peer-evidence
           path: .tmp/gdb-peer.log
@@ -226,7 +226,7 @@ jobs:
 
       - name: Upload closeout acceptance reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-closeout-${{ runner.os }}
           path: .tmp/acceptance/ci-closeout/
@@ -297,7 +297,7 @@ jobs:
 
       - name: Upload PR impact and acceptance reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-pr
           path: |
@@ -341,7 +341,7 @@ jobs:
 
       - name: Upload macOS host reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-host-macOS
           path: .tmp/host-*.log
@@ -406,7 +406,7 @@ jobs:
           subject-path: .tmp/candidate-bundle/provenance.json
 
       - name: Upload candidate acceptance bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-acceptance-bundle
           path: .tmp/candidate-bundle/
