@@ -21,7 +21,7 @@ four-profile 4 KiB alignment, runtime modularization, section GC, `D+1` frames, 
 artifact/determinism gates. Version 0.0.49 delivers field/small-struct copy, frame/call and floating-point
 fast paths, with ARM32 F64 remaining software-implemented. Both releases closed G12 and G13 respectively.
 Later version order is defined in the
-[TC Development Goal Plan 0.0.51–0.0.59](docs/plans/TC开发目标规划-0.0.51-0.0.59.md).
+[TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md).
 
 The 0.0.50 [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
@@ -299,25 +299,26 @@ publication.
 
 ## Development roadmap
 
-| Version | Theme |
-| ------- | ----- |
-| 0.0.48 | Bare-metal size reduction and runtime modularization |
-| 0.0.49 | Backend efficiency: structs, stack frames/calls, AArch64/ARM32 F32 and RISC-V32 F/D fast paths |
-| 0.0.50 | Inline assembly and hidden runtime intrinsics |
-| 0.0.51 | Release orchestration and release-safety hardening |
-| 0.0.52 | Compiler front-end memory and compile-time performance |
-| 0.0.53 | Manual dynamic-memory standard library (`alloc`/`free`) |
-| 0.0.54 | I/O standard-library migration and core I/O deprecation |
-| 0.0.55 | Bare-metal platform and interrupt semantics |
-| 0.0.56 | Concurrency and scheduling |
-| 0.0.57 | TC↔C interoperability |
-| 0.0.58 | VM/AOT Prepared Core and execution infrastructure |
-| 0.0.59 | regalloc, SSA and inlining pipeline |
+| Version | Theme | Gate |
+| ------- | ----- | ---- |
+| 0.0.48 | Bare-metal size reduction and runtime modularization | G12 |
+| 0.0.49 | Backend efficiency: structs, stack frames/calls, AArch64/ARM32 F32 and RISC-V32 F/D fast paths | G13 |
+| 0.0.50 | Inline assembly and hidden runtime intrinsics | G14 |
+| 0.0.51 | Release orchestration, gate tags and release-safety hardening | G15 |
+| 0.0.52 | Compiler front-end memory and compile-time performance | G16a/G16b |
+| 0.0.53 | SLI, type descriptors, metadata region, generational objects and typed allocator | G17 |
+| 0.0.54 | Frame-local scratch and fixed-depth Region Allocator | G18 |
+| 0.0.55 | G19a caller-buffer I/O and G19b Region formatting | G19a/G19b |
+| 0.0.56 | ISR event queue, safe-point dispatch and deterministic interrupts | G20 |
+| 0.0.57 | TaskDesc, schedule table, RAM manifest and static tasks | G21 |
+| 0.0.58 | Continuous target manifest and private link-boundary freeze | G22 |
+| 0.0.59 | G23a execution facts and G23b VM run-state pooling | G23a/G23b |
+| 0.0.60 | Deterministic TAC optimizer | G24 |
 
-Version 0.0.51 completes release orchestration and gates; 0.0.52 concentrates front-end memory optimization before the dynamic-memory standard library.
+Each required gate produces an immutable rollback tag: single gates use `gate-vX.Y.Z`, and subgates use `gate-vX.Y.Z-g<gate>`. A conditional subgate that is not started records an explicit N/A decision. Formal Releases are batched into the R0–R4 release trains and verify that every required gate tag is an ancestor of the final candidate commit. G19a does not depend on G18, G24 depends only on G23a, and G23b does not enter the product path unless its prototype proves a benefit. Later designs must satisfy the A1–A10 admission constraints. Fixed-buffer and string standard libraries, core arrays, core strings/literals, source-level C FFI, general concurrency and SSA/regalloc/inlining stay outside the mainline.
 
 Dependencies, milestones, risks and exit conditions are defined in the
-[TC Development Goal Plan 0.0.51–0.0.59](docs/plans/TC开发目标规划-0.0.51-0.0.59.md).
+[TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md).
 
 ## Contracts and limits
 
@@ -354,7 +355,7 @@ from `PATH`.
 | [TC Development Test Plan 0.0.46](docs/plans/TC开发测试计划-0.0.46.md) | Stages, gates, coverage and traceability |
 | [TC Development and Debugging Toolchain 0.0.47](docs/designs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
 | [TC Project Model 0.0.47](docs/designs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, init/test, root anchor and path rules |
-| [TC Development Goal Plan 0.0.51–0.0.59](docs/plans/TC开发目标规划-0.0.51-0.0.59.md) | Version goals, milestones, dependencies, risks and acceptance gates |
+| [TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md) | Version goals, milestones, dependencies, risks and acceptance gates |
 | [TC Development Test Plan 0.0.48](docs/plans/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
 | [TC Runtime Modularization Design 0.0.48](docs/designs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
 | [TC Backend Efficiency Design 0.0.49](docs/designs/TC后端执行效率设计-0.0.49.md) | Field/copy, frame/call, floating-point, report and backend-capability contracts |
@@ -362,7 +363,7 @@ from `PATH`.
 | [TC Inline Assembly and Runtime Intrinsics Design 0.0.50](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | Raw asm, IR, backends, line maps and private intrinsics |
 | [TC Development Test Plan 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
 | [TC Front-end Memory Optimization Design 0.0.52](docs/designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
-| [TC Development Test Plan 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5, memory baselines, focused tests, adversarial coverage and G16 gate |
+| [TC Development Test Plan 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5, memory baselines, focused tests, adversarial coverage and G16a/G16b gates |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
 | [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |

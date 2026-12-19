@@ -145,7 +145,10 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.48 | Runtime modularization, four-profile 4 KiB alignment, section GC, explicit roots, `D+1` frames, dual arenas, 16 KiB tokens, real-allocator alignment and S11 artifact/determinism gates | `toolchain.runtime_size_*`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `runtime.allocator`, `conformance.s11_*`, `determinism.s11` |
 | 0.0.49 | Field/small-struct access, conservative frame analysis, call fast paths, native AArch64 F32/F64, ARM32 F32, RISC-V32 F/D and `tc-aot --opt-report` | `backend.opt_facts`, `backend.frame_analysis`, `backend.execution`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
 | 0.0.50 | AOT-only raw asm, 53 internal opcodes, 87 diagnostics, private intrinsics, three-backend lowering, raw-line debug data, source-attributed object audits and four-profile VM/AOT parity | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` |
-| 0.0.51 | Release orchestration: candidate bundles depend on the macOS host job, Release waits for tag CI/ASan with a bounded timeout, and duplicate releases are rejected | `adversarial.release_workflow`, `release.s10_audit` |
+
+The 0.0.51 release-orchestration changes are present on the development branch and
+covered by `adversarial.release_workflow` and `release.s10_audit`; G15 and the
+formal release are still pending.
 
 The 0.0.50 intrinsics registry uses only TC core types; helper calling conventions are implementation
 details, not ABI contracts. Raw-asm directive boundaries cover labels, statement separators and block

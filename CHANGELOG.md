@@ -5,8 +5,8 @@
 ### 开发中
 
 - 完善自动发布依赖：Release gate 有界等待 tag CI 与 ASan 均成功，candidate bundle 依赖 macOS host，并拒绝重复发布已正式发布的 Release。
-- 重排后续路线：0.0.52 集中交付前端内存优化，0.0.53 起顺延标准库、RTOS、C 互操作，0.0.58 建设 Prepared Core，0.0.59 引入完整优化管线。
-- 提炼并入库 0.0.52 前端内存优化详细设计与开发测试计划草案，待 M0 冻结测量口径和正式门槛。
+- 重建 0.0.51–0.0.60 路线与阶段文档：引入 G16a/G16b、G19a/G19b、G23a/G23b 子阶段，gate tag 与 R0–R4 发布列车；0.0.53 建立 SLI、私有类型描述符、metadata 区、代际对象和 typed allocator，0.0.56 采用 ISR 事件队列与安全点分发，0.0.57 引入 TaskDesc/schedule table/RAM manifest，0.0.59 拆分执行事实层与 VM 运行态。
+- 补齐 0.0.51–0.0.60 详细设计、开发测试计划和验收标准；固定缓冲区标准库、字符串标准库、核心数组、核心字符串/字面量、源码级 C FFI、通用并发及 SSA/regalloc/inline 不在主线。
 
 ## [0.0.50]
 

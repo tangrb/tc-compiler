@@ -5,8 +5,8 @@
 ### In development
 
 - Hardened release orchestration: the Release gate waits for successful tag CI and ASan runs with a bounded timeout, candidate bundles depend on the macOS host job, and already-published releases are rejected before rebuild or asset replacement.
-- Replanned later releases: 0.0.52 delivers front-end memory optimization, 0.0.53 starts the shifted standard-library/RTOS/FFI sequence, 0.0.58 adds Prepared Core, and 0.0.59 introduces the full optimization pipeline.
-- Added draft 0.0.52 front-end memory optimization design and development test plan; measurement rules and formal thresholds remain subject to M0 freeze.
+- Rebuilt the 0.0.51–0.0.60 roadmap and stage documents with G16a/G16b, G19a/G19b and G23a/G23b subphases, gate tags and the R0–R4 release trains. Version 0.0.53 establishes SLI, private type descriptors, a metadata region, generational objects and a typed allocator; 0.0.56 uses an ISR event queue with safe-point dispatch; 0.0.57 adds TaskDesc/schedule table/RAM manifest; 0.0.59 separates execution facts from VM run-state work.
+- Added detailed designs, development test plans and acceptance criteria for 0.0.51–0.0.60. Fixed-buffer and string standard libraries, core arrays, core strings/literals, source-level C FFI, general concurrency and SSA/regalloc/inlining stay outside the mainline.
 
 ## [0.0.50]
 

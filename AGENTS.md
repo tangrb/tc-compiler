@@ -9,8 +9,13 @@
 私有只读快照、fork worker、超时、有界流捕获（实际 stdout 至多 1 MiB，完整比较不变）、
   结构化结果、报告与退出映射；空 `tests/` 目录安全报告 `0 tests`。
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
-后续 0.0.51–0.0.59 开发顺序见 `docs/plans/TC开发目标规划-0.0.51-0.0.59.md`；
-0.0.52 为前端内存优化，RTOS/中断/并发规划至 0.0.55–0.0.56，C 互操作规划至 0.0.57。
+后续 0.0.51–0.0.60 开发顺序见 `docs/plans/TC开发目标规划-0.0.51-0.0.60.md`；
+每个必需 gate 生成不可变回滚 tag：单 gate 使用 `gate-vX.Y.Z`，子 gate 使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时记录显式 N/A。正式 Release 按 R0–R4 列车批量执行，并验证所有 gate tag 为最终候选提交的祖先。0.0.52 分为
+G16a/G16b；0.0.53 建立 SLI、私有类型描述符、metadata 区和代际对象；0.0.54 建设固定深度 Region；
+0.0.55 分为 G19a 调用方缓冲 I/O 与 G19b Region 格式化；0.0.56–0.0.57 仅保留确定性中断与静态任务；
+0.0.58 冻结私有目标边界；0.0.59 分为 G23a 执行事实层与 G23b VM 运行态，G24 只依赖 G23a。
+固定缓冲区标准库、字符串标准库、核心数组、核心字符串/字面量、源码级 C FFI、通用并发及
+SSA/regalloc/inline 不在主线。
 0.0.48 已交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与 S11
 产物/确定性门禁，G12 PASS 并已正式发布。0.0.49 已交付字段/小结构体复制、帧/调用与浮点
 快速路径，ARM32 F64 保持软件实现，G13 PASS 并已正式发布。正式发布流程见
@@ -282,7 +287,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 阶段 / 覆盖 / 门禁要求 | `docs/plans/TC开发测试计划-0.0.46.md` |
 | 0.0.47 工具链范围 / 契约 / 里程碑 | `docs/designs/TC开发调试工具链-0.0.47.md` |
 | 0.0.47 工程模型 / tc / 测试布局 | `docs/designs/TC工程模型-0.0.47.md` |
-| 0.0.51–0.0.59 开发目标 / 里程碑 / 验收 | `docs/plans/TC开发目标规划-0.0.51-0.0.59.md` |
+| 0.0.51–0.0.60 开发目标 / 子阶段 / 发布列车 / 验收 | `docs/plans/TC开发目标规划-0.0.51-0.0.60.md` |
+| 0.0.51–0.0.60 共同契约 / schema / 资源模型 | `docs/designs/TC阶段共同契约-0.0.51-0.0.60.md` |
 | 0.0.48 开发测试计划 / G12 门禁 | `docs/plans/TC开发计划-0.0.48.md` |
 | 0.0.48 运行时模块化详细设计 | `docs/designs/TC运行时模块化设计-0.0.48.md` |
 | 0.0.49 后端执行效率详细设计 | `docs/designs/TC后端执行效率设计-0.0.49.md` |
@@ -291,7 +297,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.50 内联汇编 / intrinsics 详细设计 | `docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md` |
 | 0.0.50 开发测试计划 / G14 门禁 | `docs/plans/TC开发计划-0.0.50.md` |
 | 0.0.52 前端内存优化详细设计 | `docs/designs/TC前端内存优化设计-0.0.52.md` |
-| 0.0.52 开发测试计划 / G16 门禁 | `docs/plans/TC开发计划-0.0.52.md` |
+| 0.0.52 开发测试计划 / G16a/G16b 门禁 | `docs/plans/TC开发计划-0.0.52.md` |
+| 0.0.53–0.0.60 详细设计 / 开发测试计划 | `docs/designs/` 与 `docs/plans/` 中对应版本文件；统一索引见路线图 §0 |
 | 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/TC-M4集成对抗记录-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
 | 正式发布 / master 快进 / tag / Release | `docs/process/TC发布流程.md` |
 | 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |

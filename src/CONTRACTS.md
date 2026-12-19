@@ -1041,7 +1041,7 @@ implementation error; allocation failure follows the common OOM path.
   `TC_RE_ADDR_UNAVAILABLE`.  The allocator seam stays private.  The 0.0.53 plan is
   manual typed `alloc`/`free`; it does not introduce GC, reference counting,
   finalizers or automatic reclamation.  See the
-  [0.0.51–0.0.59 development goal plan](../docs/plans/TC开发目标规划-0.0.51-0.0.59.md).
+   [0.0.51–0.0.60 development goal plan](../docs/plans/TC开发目标规划-0.0.51-0.0.60.md).
 - Strict `and`/`or` evaluation is auditable only through emitted assembly: the
   VM evaluates both operand loads unconditionally, and TC operands are pure
   (§1 forbids nested expressions), so differential execution cannot observe a

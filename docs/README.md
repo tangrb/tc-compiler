@@ -40,17 +40,42 @@ English: [README.en.md](README.en.md)。
 | [TC 后端执行效率设计 0.0.49](designs/TC后端执行效率设计-0.0.49.md) | 访问事实、帧/调用、浮点、报告与后端能力 |
 | [TC 内联汇编与运行时 Intrinsics 设计 0.0.50](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | raw asm、诊断、IR、后端、行表与私有 intrinsics |
 | [TC 前端内存优化设计 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | 前端生命周期、容器、parse、DI、retained index、IR 所有权与遥测 |
+| [TC 阶段共同契约 0.0.51–0.0.60](designs/TC阶段共同契约-0.0.51-0.0.60.md) | 跨阶段不变量、SLI、能力矩阵、确定性事件、资源记账、验收矩阵与 M0 冻结清单 |
+
+#### 0.0.51–0.0.60 阶段详细设计
+
+| 版本 | 详细设计 |
+| --- | --- |
+| 0.0.51 | [TC 发布编排详细设计 0.0.51](designs/TC发布编排详细设计-0.0.51.md) |
+| 0.0.52 | [TC 前端内存优化设计 0.0.52](designs/TC前端内存优化设计-0.0.52.md) |
+| 0.0.53 | [TC 动态内存与宿主对象详细设计 0.0.53](designs/TC动态内存与宿主对象详细设计-0.0.53.md) |
+| 0.0.54 | [TC 帧内 Region 详细设计 0.0.54](designs/TC帧内Region详细设计-0.0.54.md) |
+| 0.0.55 | [TC 标准库 I/O 详细设计 0.0.55](designs/TC标准库IO详细设计-0.0.55.md) |
+| 0.0.56 | [TC 确定性中断运行时详细设计 0.0.56](designs/TC确定性中断运行时详细设计-0.0.56.md) |
+| 0.0.57 | [TC 静态任务与调度详细设计 0.0.57](designs/TC静态任务与调度详细设计-0.0.57.md) |
+| 0.0.58 | [TC AOT 目标边界详细设计 0.0.58](designs/TC-AOT目标边界详细设计-0.0.58.md) |
+| 0.0.59 | [TC 执行事实层详细设计 0.0.59](designs/TC执行事实层详细设计-0.0.59.md) |
+| 0.0.60 | [TC TAC 优化器详细设计 0.0.60](designs/TC-TAC优化器详细设计-0.0.60.md) |
 
 ### 开发目标与测试计划
 
 | 文档 | 用途 |
 | --- | --- |
 | [TC 开发测试计划 0.0.46](plans/TC开发测试计划-0.0.46.md) | S0–S10 阶段、门禁、覆盖与可追溯性 |
-| [TC 开发目标规划 0.0.51–0.0.59](plans/TC开发目标规划-0.0.51-0.0.59.md) | 后续版本目标、里程碑、依赖、风险与验收门槛 |
+| [TC 开发目标规划 0.0.51–0.0.60](plans/TC开发目标规划-0.0.51-0.0.60.md) | 产品结果、子阶段、gate、依赖、发布列车与统一验收 |
 | [TC 开发计划 0.0.48](plans/TC开发计划-0.0.48.md) | 0.0.48 开发测试计划与 G12 门禁 |
 | [TC 开发计划 0.0.49](plans/TC开发计划-0.0.49.md) | M0a–M4、性能口径、测试体系与 G13 门禁 |
 | [TC 开发计划 0.0.50](plans/TC开发计划-0.0.50.md) | M0a–M4、四 profile 能力、测试体系与 G14 门禁 |
-| [TC 开发计划 0.0.52](plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、专项测试、对抗与 G16 门禁 |
+| [TC 开发计划 0.0.51](plans/TC开发计划-0.0.51.md) | 发布身份、gate tag、R0 列车与 G15 验收 |
+| [TC 开发计划 0.0.52](plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、双阈值性能、G16a/G16b 验收 |
+| [TC 开发计划 0.0.53](plans/TC开发计划-0.0.53.md) | SLI、类型描述符、metadata 区、代际对象、typed allocator 与 G17 验收 |
+| [TC 开发计划 0.0.54](plans/TC开发计划-0.0.54.md) | Region、固定 mark 深度、SLI 逃逸、预算与 G18 验收 |
+| [TC 开发计划 0.0.55](plans/TC开发计划-0.0.55.md) | G19a 调用方缓冲 I/O、G19b Region 格式化与兼容性验收 |
+| [TC 开发计划 0.0.56](plans/TC开发计划-0.0.56.md) | ISR 事件队列、安全点分发、录制/回放与 G20 验收 |
+| [TC 开发计划 0.0.57](plans/TC开发计划-0.0.57.md) | TaskDesc、schedule table、RAM manifest、通道与 G21 验收 |
+| [TC 开发计划 0.0.58](plans/TC开发计划-0.0.58.md) | 持续目标 manifest、独立产物解码与 G22 验收 |
+| [TC 开发计划 0.0.59](plans/TC开发计划-0.0.59.md) | G23a 执行事实层、G23b VM 运行态与独立 go/no-go |
+| [TC 开发计划 0.0.60](plans/TC开发计划-0.0.60.md) | 首批 TAC pass、分析失效、源观察映射与 G24 验收 |
 
 0.0.50 规划入口为 `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、
 `backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、

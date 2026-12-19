@@ -5,7 +5,7 @@
 
 ## 1. 发布原则
 
-1. **唯一候选提交**：分支 CI、ASan、签名证据、tag 与 Release 必须绑定同一个最终候选提交。
+1. **唯一正式 Release 候选提交**：正式 Release 的分支 CI、ASan、签名证据、Release tag 与 Release 必须绑定同一个最终候选提交；各 gate tag 绑定各自 gate 的通过提交。
 2. **先同步 master，再生成签名证据与发布 tag**：`workflow_dispatch` 要求 `GDB Evidence` 工作流位于默认
    分支，`workflow_run` 触发的 Release 也使用默认分支 `master` 上的工作流文件，因此 master 必须先包含
    最终候选提交以及最终的 `GDB Evidence`/Release workflow。
@@ -13,22 +13,32 @@
 3. **证据绑定提交与分支**：独立 `GDB Evidence` 工作流生成的 G11 证据必须绑定最终候选提交，签名分支必须与发布分支一致。
 4. **失败关闭**：SKIP、缺失工具、证据不完整、审计失败或资产校验失败均不得发布。
 5. **已发布 tag 不可移动**：Release 已发布后，修复必须使用新版本或 patch 版本，不得重写 tag。
-6. **未发布 tag 移动需确认**：tag 已推送但 Release 尚不存在时，修复会产生新候选提交；移动 tag 前必须确认
-   没有已发布 Release 或下游依赖。
+6. **未发布 Release tag 移动需确认**：Release tag 已推送但 Release 尚不存在时，修复会产生新候选提交；
+   移动 Release tag 前必须确认没有已发布 Release 或下游依赖。gate tag 始终不可移动。
 7. **发布记录不是语义证据**：GitHub Release、CI、Issue 与在线页面只用于发布溯源；语言、设计、
    测试和门禁结论以仓库内部文档与可复现验证为准。
+8. **Gate tag 与 Release 列车分离**：单 gate 生成不可变 `gate-vX.Y.Z` 回滚 tag，子 gate 生成
+    `gate-vX.Y.Z-g<gate>` tag；正式 Release 在 R0–R4 列车终点生成 `vX.Y.Z` tag。Release gate
+    验证所有必需 gate tag 均为最终候选提交的祖先且证据链完整；条件子 gate 未启动时以显式 N/A 决策记录替代。R0 单 gate 可同提交。
 
 ## 2. 发布前检查
 
-发布分支约定为 `tc-X.Y.Z`，发布 tag 约定为 `vX.Y.Z`。命令中使用以下变量：
+发布分支约定为 `tc-X.Y.Z`，单 gate tag 约定为 `gate-vX.Y.Z`，子 gate tag 约定为
+`gate-vX.Y.Z-g<gate>`，正式 Release tag 约定为 `vX.Y.Z`。
+R0 只包含 G15，因此 gate 版本与 Release 版本相同；后续列车使用列车终点版本作为 Release 版本。
+命令中使用以下变量：
 
 ```sh
-VERSION=0.0.51
-BRANCH="tc-$VERSION"
-TAG="v$VERSION"
+GATE_VERSION=0.0.51
+RELEASE_VERSION=0.0.51
+BRANCH="tc-$RELEASE_VERSION"
+GATE_TAG="gate-v$GATE_VERSION"
+TAG="v$RELEASE_VERSION"
 BASE_TAG=v0.0.50
 CANDIDATE="$(git rev-parse HEAD)"
 ```
+
+子 gate 示例使用 `GATE_TAG="gate-v0.0.52-g16a"`；同一版本的 G16a/G16b 必须使用不同 tag。
 
 开始前确认：
 
@@ -40,6 +50,7 @@ CANDIDATE="$(git rev-parse HEAD)"
   `TC_TOOLCHAIN_JSON`，且 `adversarial.release_workflow` 覆盖这些绑定。
 - candidate bundle 必须依赖 macOS `test-host`；Release gate 必须包含 CI/ASan 有界等待与重复发布保护，
    `adversarial.release_workflow` 必须覆盖这些依赖。
+- 列车内所有必需 gate tag 均存在、不可变、绑定各自 gate 通过提交，且为 `CANDIDATE` 的祖先；条件子 gate 未启动时具有显式 N/A 决策记录；R1–R4 的 Release workflow 扩展必须在列车开始前完成。
 
 本地完整验证：
 
@@ -61,7 +72,7 @@ git diff --check "$BASE_TAG..HEAD"
 ## 3. 推送候选分支并等待 CI
 
 ```sh
-git push origin "tc-$VERSION"
+git push origin "$BRANCH"
 ```
 
 等待分支 CI 与 ASan 全部成功。普通 push 不会生成签名证据，因为 `gdb-evidence` 仅限手动触发。
@@ -87,7 +98,7 @@ workflow。随后按第 5 节在候选分支上生成签名证据。
 手动运行独立工作流；`--ref` 选择候选分支的提交，工作流定义来自默认分支：
 
 ```sh
-gh workflow run gdb-evidence.yml --ref "tc-$VERSION" \
+gh workflow run gdb-evidence.yml --ref "$BRANCH" \
   -f container_digest="$(gh variable get TC_GDB_CONTAINER_DIGEST)"
 ```
 
@@ -97,27 +108,44 @@ gh workflow run gdb-evidence.yml --ref "tc-$VERSION" \
 
 ## 6. 创建并推送发布 tag
 
-使用 annotated tag：
+### 6.1 Gate tag
+
+每个必需 gate 关闭时，在该 gate 的通过提交上创建 annotated gate tag。条件子 gate 未启动时生成显式 N/A
+决策记录，不创建能力 gate tag。正式 Release 阶段只验证既有 gate tag 或 N/A 记录，不得使用最终
+`CANDIDATE` 重写早期 gate tag：
 
 ```sh
-git tag -a "v$VERSION" -m "TC $VERSION release" "$CANDIDATE"
-git push origin "v$VERSION"
+GATE_COMMIT="$CANDIDATE"  # R0；后续 gate 使用各自的通过提交
+git tag -a "$GATE_TAG" -m "TC $GATE_VERSION gate" "$GATE_COMMIT"
+git push origin "$GATE_TAG"
 ```
 
-若 tag 已存在但 Release 尚未发布，必须先取得明确确认，才能执行：
+R0 中 `GATE_COMMIT` 等于 `CANDIDATE`；后续列车中每个必需 gate 使用各自的 `GATE_COMMIT`。Gate tag 不可移动，
+后续 gate tag 可以是早期 gate tag 的后代，但不得移动或重写早期 tag。
+
+### 6.2 Release tag
+
+列车终点创建 annotated Release tag：
 
 ```sh
-git tag -f -a "v$VERSION" -m "TC $VERSION release" "$CANDIDATE"
-git push --force origin "v$VERSION"
+git tag -a "$TAG" -m "TC $RELEASE_VERSION release" "$CANDIDATE"
+git push origin "$TAG"
+```
+
+若 Release tag 已存在但 Release 尚未发布，必须先取得明确确认，才能执行：
+
+```sh
+git tag -f -a "$TAG" -m "TC $RELEASE_VERSION release" "$CANDIDATE"
+git push --force origin "$TAG"
 ```
 
 ## 7. 等待自动 Release
 
-tag push 会触发 tag CI 与 ASan。candidate bundle 必须等 macOS `test-host` 成功后生成；tag CI 成功后，
+Release tag push 会触发 tag CI 与 ASan。candidate bundle 必须等 macOS `test-host` 成功后生成；tag CI 成功后，
 `workflow_run` 会从 master 读取 Release workflow 并自动执行。Release gate 先有界等待 tag CI 与 tag ASan
-均成功，再下载并验证同一提交的 candidate/ASan bundle，只补跑 CI 未覆盖的 release-only 长跳转、分支 diff
-和发布审计，不重复完整 CTest/adversarial。CI/ASan 任一失败、取消或等待超时均失败关闭；已正式发布的
-Release 不得重复构建或覆盖资产。
+均成功；`GateEvidenceReady` 状态验证列车内所有必需 gate tag 均为最终候选提交的祖先且证据链完整、条件子 gate 具有显式 N/A 决策记录，然后下载并验证最终候选提交的 candidate/ASan bundle，只补跑
+CI 未覆盖的 release-only 长跳转、分支 diff 和发布审计，不重复完整 CTest/adversarial。CI/ASan 任一失败、
+取消或等待超时均失败关闭；已正式发布的 Release 不得重复构建或覆盖资产。
 性能、longterm 与扩展 fuzz 由独立 nightly 工作流运行，只作持续观测，不替代发布门禁。
 标准流程不需要手动触发 Release。
 
@@ -125,6 +153,7 @@ Release 不得重复构建或覆盖资产。
 
 - tag CI 的 Linux 完整 core/gates/closeout job 成功，macOS 宿主 fast/AOT 冒烟成功，candidate bundle 已生成；
 - tag ASan 成功，ASan bundle 已生成；
+- 列车内所有必需 gate tag 均为最终候选提交的祖先且证据完整；条件子 gate 未启动时具有显式 N/A 决策记录；
 - Release 的 `Wait for tag CI and ASan` 成功；
 - Release 的 `Verify candidate acceptance bundles` 成功；
 - Release 的 `Run release-only verification` 成功；
@@ -134,12 +163,12 @@ Release 不得重复构建或覆盖资产。
 - Publish 成功。
 
 若自动 Release 已失败但尚未发布，修复后必须生成新的候选提交，重新快进 master 并生成签名证据，并按第 6 节
-处理未发布 tag。手动 dispatch Release 仅作为恢复手段，且必须选择 tag ref。
+处理未发布 tag。已关闭的 gate tag 不移动；修复生成新 gate tag。手动 dispatch Release 仅作为恢复手段，且必须选择 tag ref。
 
 ## 8. 发布验收
 
 ```sh
-gh release view "v$VERSION" \
+gh release view "$TAG" \
   --json tagName,isDraft,isPrerelease,publishedAt,url,assets
 gh run list --workflow Release --limit 5
 ```
@@ -148,16 +177,25 @@ gh run list --workflow Release --limit 5
 
 - Release 不是 draft 或 prerelease；
 - Linux 与 macOS 资产都存在且状态为 `uploaded`；
-- tag、master 与最终候选提交一致；
+- Release tag、master 与最终候选提交一致；所有必需 gate tag 为最终候选提交的祖先且证据链完整，条件子 gate 具有显式 N/A 决策记录；
 - Release workflow 的 Gate、双平台构建与 Publish 全部成功。
 
 ## 9. 关闭门禁与同步文档
 
-发布成功后：
+每个必需 gate 关闭时：
 
-- 将对应 G 门禁记录更新为 PASS，记录内部测试入口与复现命令；Release run 只作发布溯源；
+- 将对应 gate/子 gate 记录更新为 PASS，记录内部测试入口和复现命令；
+- 生成不可变 gate tag、证据 bundle 和回滚说明。
+
+条件子 gate 未启动时：
+
+- 将对应记录标记为 N/A，说明未启动原因和不计入交付能力；
+- 生成显式 N/A 决策记录，不创建能力 gate tag。
+
+正式 Release 成功后：
+
 - 同步 README、AGENTS、CONTRIBUTING、CHANGELOG、文档地图与测试 README；
-- 提交发布后的文档同步；不要移动已发布 tag；
+- 提交发布后的文档同步；不要移动已发布 gate tag 或 Release tag；
 - 确认 `git status` 干净，`build/`、`.tmp/` 与生成物未入库。
 
 ## 10. 失败分类

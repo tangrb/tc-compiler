@@ -12,7 +12,7 @@
 - 语言语义的权威来源为 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md)；
   本文与标准同步修订，FD 与 M0a 核对标准与本文一致性。
 - 本文规定内联汇编的源码语法、前端检查、IR、后端发射、行表/DWARF、私有 intrinsics 与
-  失败关闭契约；不规定 0.0.53 的动态内存标准库 API。
+  失败关闭契约；不规定 0.0.53 的宿主对象与标准库运行时 API。
 - 内联汇编适用于 `aarch64-linux-user`、`aarch64-baremetal`、`arm32-baremetal` 与
   `riscv32-baremetal` 四个 AOT profile。W32/W64 VM 保留既有静态与运行时回归，但明确拒绝
   内联汇编。
@@ -101,7 +101,7 @@ raw body 禁止 directive、数据定义、点号符号候选定义与引用、�
 - 不支持 asm 改变 TC 控制流、跨 asm 块跳转、读取编译器保留寄存器、修改浮点控制/状态寄存器
   或破坏栈对齐后继续执行。
 - 不支持 VM 内联汇编，也不为 VM 提供 asm 解释器。
-- 不删除或弃用既有 `read`/`write`/`writeln` opcode；I/O 标准库迁移仍属于 0.0.54。
+- 不删除或弃用既有 `read`/`write`/`writeln` opcode；I/O 标准库与核心共存仍属于 0.0.55。
 - 不改变平台内存映射、区基址、设备策略、复位入口、BSS 清零顺序或固定锚点。
 
 ## 3. 版本与兼容性模型
@@ -950,9 +950,9 @@ fixture 目录与 case id 由 [TC 开发计划 0.0.50](../plans/TC开发计划-0
 
 - 0.0.53 在 typed 堆语义冻结后绑定 `TC_INTR_RT_HEAP_ALLOC`/`TC_INTR_RT_HEAP_FREE`，继续
   使用私有 IR registry，不公开 C ABI。
-- 0.0.54 I/O 标准库通过 intrinsics 访问格式化、输入和平台能力；核心 I/O opcode 的 deprecated
-  与兼容层策略不在 0.0.50 实现。
-- 0.0.55 中断与平台能力可新增私有 platform intrinsics，但必须保持 registry 版本化、VM/AOT
+- 0.0.55 I/O 标准库通过 intrinsics 访问格式化、输入和平台能力；核心 I/O opcode 继续共存，
+  不增加 deprecated、legacy 模式或删除策略。
+- 0.0.56 中断与平台能力可新增私有 platform intrinsics，但必须保持 registry 版本化、VM/AOT
   能力矩阵和失败关闭，不得借 intrinsics 公开宿主符号。
-- 0.0.57 C 互操作必须在内联汇编、intrinsics、RTOS 与 ABI 稳定后另行冻结；0.0.50 的 raw asm
+- 0.0.58 只冻结私有目标边界与链接契约；源码级 C FFI 和公共 C ABI 不在主线，0.0.50 的 raw asm
   不构成公开 FFI 或 C ABI 承诺。
