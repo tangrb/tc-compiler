@@ -4,7 +4,7 @@
 
 - **PASS**：M0b 的宿主能力/事实/帧分析/报告接口、fixture 验证与四 profile B0 已落地。
 - 新增模块只加入宿主编译器 `tc_core`，不进入目标运行时，也未被三后端 lowering 消费；既有生成指令保持不变。
-- 报告 DTO、23 个 reason code、固定字段顺序与 JSON 序列化已实现；产品 `--opt-report` CLI 接线尚未实施。
+- 报告 DTO、23 个 reason code、固定字段顺序与 JSON 序列化已实现；产品 `--opt-report` CLI 接线在 M0b 阶段尚未实施，最终状态见 G13 记录。
 - B0 使用 M0a calibration 的固定迭代数；calibration 原始环境保留在 `calibration_environment`，当前 provenance 记录 M0b 宿主文件。
 
 ## 证据入口

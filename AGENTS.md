@@ -39,16 +39,21 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 
 ## 当前事实
 
+### 版本与权威文档
+
 - 当前已交付语言标准：`docs/standards/TC语言及编译器标准-0.0.50.md`（v0.0.50 已正式发布）。
 - clean-sheet 实现基线：`docs/standards/TC语言及编译器标准-0.0.46.md`；0.0.50 为其语言增量。
 - 原生编译器目标设计：`docs/designs/TC原生编译器设计说明书-0.0.46.md`。
+
+### 编译器与运行时
+
 - 已实现：契约、LEX/SYN 与扁平 parse IR、IMPORT、名称/类型/转换/布局、静态指令形状检查、
   const_expr 形态、CFG/可达性/DI、缺返回、调用顺序/安全、安全上下文与注解矩阵、CT 求值
   （按需求值/缓存、静态初值；与 VM 共用 `runtime/semantics.c`）、IR 最终化/冻结与打印、
   IR 指令数组几何扩容（冻结 `TcBlock` 布局不变）、W 相关运行时语义核、§11.2 精确格式化、§11.3 输入、参考 VM（五区/对象与字段子对象、
-  指针状态、全部 51 个 opcode、调用/`D`、I/O、必选 trap、提交语义、checked 越界/悬垂/
+  指针状态、51 个基础源码 opcode 与私有 intrinsics（raw asm 为 AOT-only）、调用/`D`、I/O、必选 trap、提交语义、checked 越界/悬垂/
   未初始化检测）、32/64 档案；W=64 AArch64 全量后端（整数/位/比较/浮点/转换、指针/
-  内存/struct、全部 51 个 opcode、AAPCS64 复合/HFA/大复合按引用/大 struct 间接返回、`fnptr`/
+  内存/struct、全部 51 个基础 opcode、AOT-only raw asm 与私有 intrinsics lowering、AAPCS64 复合/HFA/大复合按引用/大 struct 间接返回、`fnptr`/
   `call_indirect`、多尺寸与未对齐访问、checked build、复位入口/区基址/静态 `.data`/
   ELF/禁用 ICF）；freestanding 目标运行时核与平台缝（对象表/指针状态/必选定检/checked
   shadow、确定性 I/O、分配器、trap/退出）；`aarch64-baremetal` 平台实例（PL011
@@ -56,7 +61,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `arm32-baremetal`（Cortex-M7 MPS2 AN500、AAPCS32/ILP32 softfp、独立 ARM32 后端、
   int64/float64 辅助、未对齐访问、四设备策略、`qemu-system-arm`）；第二个 32 位目标
   `riscv32-baremetal`（RV32IMAFDC、ILP32 soft-float ABI、独立 RISC-V 32 后端、
-  全部 51 个 opcode、64 位除法辅助、NS16550A UART0 stdout/stdin、semihosting
+  全部 51 个基础 opcode、AOT-only raw asm 与私有 intrinsics lowering、64 位除法辅助、NS16550A UART0 stdout/stdin、semihosting
   退出记录、SiFive test finisher、`qemu-system-riscv32` virt）；`tc-aot`
   `--emit=asm|obj|elf|flat`、clang/lld/qemu 驱动、全量 VM↔AOT 差分/ABI/一致性/产物/
   确定性套件、C caller/TC caller 双向 AAPCS64/AAPCS32/RISC-V ILP32 互操作、
@@ -80,7 +85,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   统一 `tests/run.py`（含 `--exec`）、`tests/closeout.py`、构建树 `tc-toolchain.json`
   与 `tests/toolchain.py` 工具链解析、`tc-reduce` 及三架构调试产物重复/跨根确定性。证据入口为
   `t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、`gdb_rsp.unit`、
-  `vm.gdb.protocol`（451 checks）、`vm.gdb.semantics`、`vm.gdb.e2e`、
+  `vm.gdb.protocol`（452 checks）、`vm.gdb.semantics`、`vm.gdb.e2e`、
   `toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、`toolchain.diag_json`、
   `toolchain.presets`、`toolchain.reduce` 与 `release.t6_repro`。AOT 临时工作区
   创建/身份校验/清理由 `driver/aot_workspace.c` 私有模块负责；S1 确定性 runner
@@ -95,6 +100,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
   §6.10 独立 `GDB Evidence` 工作流的真实签名 artifact 已通过发布审计。
+
+### 版本交付状态
+
 - 0.0.48 已交付运行时模块化、4 KiB/GC/根集合、`D+1` 帧表、双 arena、真实分配器对齐与 S11
   产物/确定性门禁；`tests/closeout.py --base` 提供分支提交差异空白门禁。
 - 0.0.49 已交付字段/复制、帧/调用、三后端浮点快速路径与 `--opt-report`；完整 CTest 141/141、
@@ -105,6 +113,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   commit/SHA 精确长度与 JUnit 汇总/testcase/结果节点一致性，拒绝 SKIP、disabled、空/嵌套/仅计数
   和隐藏失败报告；测试工具从 `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`，
   缺少账户或不可遍历 fixture 均失败关闭；property 支持确定性分片，`lex_random` 保持原随机序列并报告全局 trial。
+
+### 测试与自动化
+
 - 测试基建：harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，保留 `ps` 回退；
   case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭；`harness.selftest_stress`
   与 `adversarial.harness_timeout` 覆盖高负载时序、PID 复用与快照失败。harness、determinism、
@@ -116,10 +127,16 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 自动化流程：每次实现默认评估并补齐对抗覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
   `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项收尾检查；其中 48 项复用 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均逐项保存证据，中断后可用同一命令续跑。`--phase static` 仅跑收尾检查，`--no-reuse-gates` 与 `--no-resume-static` 分别强制重跑对应门禁；`tests/acceptance.py --mode auto` 对新建全量运行使用单进程 CTest 调度并生成虚拟分片，CI/ASan/Release 与 PR 模板同步强制。
+
+### 发布加固与当前开发
+
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.50 当前验证：完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12、closeout 51/51 通过；分支收尾完成，v0.0.50 已正式发布。
 - 0.0.51 开发分支已创建，当前完善自动发布流程：Release gate 等待 tag CI/ASan，candidate bundle 依赖 macOS host，并增加重复发布保护。
+
+### 实现边界与门禁
+
 - 版本：0.0.50 工具链/语言与契约 2 已落地；产品行为已实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
@@ -177,7 +194,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    候选与分支收尾运行 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`，并按
    `/skill:review-tc-code` 审查本次 diff。候选/收尾自动执行全套对抗、自审与
    `tests/closeout.py` 的 `git diff --check`，无需用户再次输入 `/closeout` 或其它提醒。
-7. **提交信息**：`docs(0.0.50): ...` 或 `chore(0.0.50): ...`。
+7. **提交信息**：`docs(0.0.51): ...` 或 `chore(0.0.51): ...`。
 8. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
 9. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
@@ -250,7 +267,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `tests/golden/validate.py`、
    `tests/golden/run.py .tmp/build/src/driver/tc-vm`、`tests/traceability/coverage.py --check`
    与 `tests/tools/docs_cleanup_check.py` 均通过。
-7. **提交与洁净**：以 `docs(0.0.49): ...` 提交清理结果；确认 `git status` 干净，
+7. **提交与洁净**：以 `docs(0.0.51): ...` 提交清理结果；确认 `git status` 干净，
    `build/`、`.tmp/` 与生成物未入库。
 
 `docs.cleanup`（`tests/tools/docs_cleanup_check.py`）是上述清理的固定门禁：
@@ -260,7 +277,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 
 | 需求 | 位置 |
 | ---- | ---- |
-| 语言语义 / 诊断 / 平台档案 | 0.0.50 使用 `docs/standards/TC语言及编译器标准-0.0.50.md`；已交付 0.0.49 基线见 `docs/standards/TC语言及编译器标准-0.0.46.md` |
+| 语言语义 / 诊断 / 平台档案 | 0.0.50 使用 `docs/standards/TC语言及编译器标准-0.0.50.md`；clean-sheet 实现基线见 `docs/standards/TC语言及编译器标准-0.0.46.md` |
 | IR / 运行时 / 后端 / 路线图 | `docs/designs/TC原生编译器设计说明书-0.0.46.md` |
 | 阶段 / 覆盖 / 门禁要求 | `docs/plans/TC开发测试计划-0.0.46.md` |
 | 0.0.47 工具链范围 / 契约 / 里程碑 | `docs/designs/TC开发调试工具链-0.0.47.md` |

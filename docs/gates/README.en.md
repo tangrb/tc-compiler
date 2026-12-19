@@ -27,6 +27,7 @@ semantic authorities.
 
 - G0–G14 PASS. The 0.0.50 standard, design and development test plan are frozen; G14-A–G14-H pass,
   branch closeout is complete and v0.0.50 is released.
+- Version 0.0.51 is in development, with release-orchestration hardening: candidate bundles depend on the macOS host job, the Release gate waits for tag CI/ASan with a bounded timeout, and duplicate releases are rejected.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
   the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 135 real source/descriptor files with sidecars and covers 100 structural requirements. `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` are real product suites.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
@@ -35,10 +36,10 @@ semantic authorities.
   symbols and raw same-name GLOBAL UND entities.
 - 0.0.50 implementation hardening covers non-wrapping layout/frame/argument-copy arithmetic,
   VM field ranges, import/diagnostic budgets, linear duplicate checks, binary sidecar limits
-  and same-user/cross-user GDB access through `adversarial.security_hardening`; an empty
+  and same-UID/GID and cross-user GDB access through `adversarial.security_hardening`; an empty
   `tests/` directory safely reports `0 tests`, non-directory roots and socket entries are
   usage errors, and root replacement races fail closed through `project.test_runner`.
-- The current suite registers 158 CTests (78 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 451 checks. The 0.0.50 M4 full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass; 29 critical source/evidence mutants and 44 layout mutants are killed.
+- The current suite registers 158 CTests (78 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 452 checks. The 0.0.50 M4 full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass; 29 critical source/evidence mutants and 44 layout mutants are killed.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.
 - Test infrastructure supports `TC_TEST_JOBS`/CTest resource groups, single-process or sharded acceptance
@@ -57,7 +58,9 @@ semantic authorities.
 - Release gates validate automatic/manual tag commit/tag binding, candidate/ASan acceptance bundles and
   signed evidence from the independent `GDB Evidence` workflow. They require SHA-pinned actions,
   read-only default permissions, no `pull_request_target` or fail-open steps, commit-bound evidence
-  queries and identity-scoped candidate cleanup. Release runs only release-only long-branch,
+  queries and identity-scoped candidate cleanup. Version 0.0.51 also requires candidate bundles to
+  depend on the macOS host job, a bounded wait for successful tag CI and ASan runs, and duplicate-release
+  protection. Release runs only release-only long-branch,
   branch-diff and release-audit checks; nightly independently runs performance, long-term and extended fuzz.
 - Current capabilities, implementation boundaries and reproduction commands are in the
   [README](../../README.md), [AGENTS](../../AGENTS.md) and [tests/README](../../tests/README.md).
@@ -74,6 +77,7 @@ semantic authorities.
 | 0.0.50 release hardening | `adversarial.release_workflow`, `adversarial.backend_efficiency_m0a`, `conformance.abi_reverse`, `tests/tools/abi_mutation_audit.py`, CI required-tool and tracked-fixture checks |
 | 0.0.50 implementation security | `adversarial.security_hardening`, `vm.gdb.protocol`, `project.test_runner`, `src/CONTRACTS.md` |
 | 0.0.50 acceptance infrastructure | `tests/acceptance.py`, `tests/closeout.py`, `tests/tools/acceptance_bundle.py`, `tests/tools/test_impact.py`, CI/ASan/GDB Evidence/nightly workflows |
+| 0.0.51 release orchestration (in development) | `adversarial.release_workflow`, `release.s10_audit`, macOS `test-host` dependency, bounded tag CI/ASan wait and duplicate-release protection |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the

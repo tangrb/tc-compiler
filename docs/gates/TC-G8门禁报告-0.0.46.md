@@ -24,7 +24,7 @@ AAPCS64 复合/HFA/大复合按引用/大 struct 间接返回、`fnptr`/`call_in
 | checked 与必选 trap | `conformance.s8_checked`；越界、悬空、one-past、未初始化、合法访问与 trap 分离 |
 | 一致性与产物 | `conformance.s8_consistency`、`conformance.s8_artifact`；§13.4 八项、freestanding/符号审计、禁用 ICF |
 | 发射形态与确定性 | `aot.unit`、`determinism.s8`；O0/O2、重复 `.s`/ELF/执行一致 |
-| 覆盖与码集 | `tests/traceability/coverage.py --check`；规范码集保持 80 |
+| 覆盖与码集 | `tests/traceability/coverage.py --check`；G8 基线为 80 码，当前 0.0.50 码集为 87 |
 
 ## 复现命令
 

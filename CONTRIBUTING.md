@@ -121,6 +121,7 @@ AOT 差分/工具链测试需要
 - 分支 CI、ASan、签名 G11 证据、tag 与 Release 绑定同一个最终候选提交；
 - 自动 Release 的 `workflow_run` 使用 `master` 上的工作流，因此必须先将 `master` 快进到最终候选提交；
 - 独立 `GDB Evidence` 工作流生成的签名证据必须绑定最终提交和发布分支；
+- candidate bundle 必须依赖 macOS `test-host`；Release gate 必须有界等待 tag CI/ASan 均成功，并拒绝重复发布；
 - tag CI/ASan、Release Gate、双平台构建、布局验证与 Publish 全部成功后才能关闭门禁；
 - 已发布 tag 不得移动；未发布 tag 的移动必须取得明确确认。
 

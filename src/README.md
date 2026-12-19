@@ -1,321 +1,272 @@
 # Compiler and toolchain implementation layout
 
-This directory is the **target module layout** from
+This directory implements the target module layout from
 [TC Native Compiler Design 0.0.46](../docs/designs/TC原生编译器设计说明书-0.0.46.md) §14.
-Implemented: the private `tc_core` library, the `tc`/`tc-vm`/`tc-aot` entry points,
-the frozen headers, the `frontend/` reader/lexer/parser/module-loader/analyzer
-(LEX/SYN, IMPORT, names, types, conversions, layout, static instruction checks,
-const_expr form, CFG/reachability/DI, missing returns, call ordering/safety,
-safety contexts and annotations), the CT evaluator (const/static-var/const-local
-values, demand order/cache, static initializer images), IR finalization
-(`TcIR`/`TcUnit`/`TcBlock`/`TcInstr`, objects, consts, named arguments), the
-deterministic IR text dump, the W-aware runtime semantic core (integer/float
-arithmetic, conversions, exact deterministic scalar formatting, standard input
-tokens) and the reference VM (regions, objects/sub-objects, pointer states, all
-51 opcodes, calls/`D`, I/O, mandatory traps, commit semantics, checked-build
-bounds/dangling/uninitialized detection).  The full W=64 AArch64 backend emits
-deterministic assembly for all value types and opcodes, implements the AAPCS64
-argument/return surface (composites, HFA, large by-reference composites and indirect returns, `fnptr`/
-`call_indirect`), the object-table driven memory helpers (mandatory and
-checked-build traps), reset entry/region layout/static `.data` and drives
-clang/lld to an ELF or flat image with ICF disabled.  The reset entry clears
-BSS before `tc_main`, and far conditional/switch/return transfers use a local
-skip plus an unconditional transfer (RISC-V uses the auipc/jalr sequence).  The
-freestanding runtime is a target-neutral core with platform seams: `aarch64-baremetal` uses PL011 UART0
-for program stdout and framed stdin, PL011 UART1 for the exit record and PSCI
-shutdown (no semihosting), while `arm32-baremetal` is an independent Cortex-M7
-backend with the base AAPCS32/ILP32 softfp classifier, 32-bit word-size
-semantics, int64 helpers and software binary64, qemu-system-arm execution and
-a semihosting exit record; binary32 uses FPv5-D.  `riscv32-baremetal` is an
-independent RV32IMAFDC/ILP32 soft-float backend with an NS16550A UART0
-stdout/stdin seam, a semihosting exit record, the SiFive test finisher and
-qemu-system-riscv32 virt execution; its runtime adds the RV32 compiler-runtime
-64-bit divide/remainder helpers.  All four device policies, checked build, generated ABI fuzz,
-implementation-limit/scale/far-branch regressions, ELF/symbol audits and 32/64
-profile isolation are tested.  Frozen contract
-ownership is indexed in [CONTRACTS.md](CONTRACTS.md).
+Current product capabilities are summarized in the [root README](../README.md); frozen
+contracts and private implementation conventions live in [CONTRACTS.md](CONTRACTS.md).
 
 ## Reading guide
 
-- Current implementation status and test counts are summarized near the end of this file.
-- The directory tree below describes module ownership and target boundaries.
-- Frozen contracts and private implementation conventions live in
-  [CONTRACTS.md](CONTRACTS.md).
-- Test entry points, labels and reproduction commands live in
-  [tests/README.md](../tests/README.md).
+| Question | Section |
+| --- | --- |
+| Where does a module belong? | [Module layout](#module-layout) |
+| What does each implementation area own? | [Implementation areas](#implementation-areas) |
+| Which version delivered a capability? | [Delivered capabilities by version](#delivered-capabilities-by-version) |
+| Which tests provide evidence? | [Validation and evidence](#validation-and-evidence) |
+| What rules must a change follow? | [Rules](#rules) |
 
-The 0.0.47 toolchain implements split language/toolchain versions, three private
-entry points, one implementation-error exit mapping, project initialization,
-compiler path consumption and the project test runner. `tc --init-project`
-generates the complete template in the canonical current directory with pre-write
-identity checks and rollback. `project/manifest.c` provides the private
-`tc.project` v1 parser and nearest-ancestor root-discovery APIs.
-`project/paths.c` and `base/path.c` bind the canonical source, ordered
-manifest/CLI include roots, manifest default profile and project-root-relative
-display paths into `tc-vm` and `tc-aot`; diagnostics, IR metadata, VM traps and
-AOT source strings consume those display paths. Module identity uses bound parent
-directories and actual entry names, and root/import sources are parsed from their
-bound descriptors with nonblocking bounded reads. `driver/test_runner.c` implements
-one-level discovery/filtering, fd-anchored beneath resolution, strict sidecars,
-private read-only snapshots, serial fork workers, timeouts, bounded stream
-capture (at most 1 MiB of actual stdout, with full-stream comparison),
-structured results, reports and exit mapping. P4a adds the shared deterministic
-line map, private AOT `.file`/`.asciz`/`.loc` and source-comment emission, and a
-minimal DWARF v4 CU with clang-generated `.debug_line`. T1 adds VM/AOT
-`--dump-ir[=<path>]`, VM `--trace=ir,call,mem,io,trap` with text/jsonl encoding,
-limits and output selection, VM/AOT `--stats` with output selection, structured trap
-context, explicit output identity/reservation guards and deterministic observation
-output; its evidence entry point is `t1.observe`. T2 exposes VM/AOT
-`--dump-linemap[=<path>]` and public `tc-aot --debug`, reusing one final-IR
-line map for JSON v3, synthetic VM addresses, `.loc`, source comments and the
-DWARF v4 CU. Its evidence entry points are `t2.debug` and the real
-qemu-gdbstub/gdb smoke `t2.gdb`. T3 adds the private VM GDB stub
-(`vm/gdb.c`, `gdb_peer.c`, `gdb_rsp.c`, `gdb_journal.c`): `tc-vm --gdb` uses a Unix
-socket in a private `0700` directory on Linux and macOS; `--gdb=0` remains accepted.
-Linux authenticates peers with `SO_PEERCRED`; macOS uses `getpeereid`. Nonzero ports
-are rejected.
-`--gdb-stdout-journal=<dir>` is mandatory.
-It exposes synthetic IR addresses and `target.xml`/memory map, supports
-breakpoints/step/continue, monitor and extended restart, and provides an atomic
-stdout journal plus resumable stdin. Writes are rejected by default;
-`--gdb-allow-write` enables restricted writes. Evidence entry points are
-`gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol` (451 checks),
-`vm.gdb.semantics` and `vm.gdb.e2e`; none of these debugger tests are fast.
-P4b adds `vm/debug_elf.c`, a private ELF/DWARF writer for
-`tc-vm --gdb-elf-out=<path>`. It reuses the shared line map and synthetic addresses,
-emits source function symbols and DWARF v4 lines without external tools, and covers
-AArch64, ARM32 and RISC-V32 profiles. Its evidence entry point is
-`toolchain.debug_elf`. T4 adds diagnostic JSONL. T5 adds CMake presets, fixed
-CTest labels, the unified `tests/run.py` entry point and the authenticated
-`tests/tools/tc_reduce.py` reducer. T6 verifies root-relative debug paths and
-`DW_AT_comp_dir=.` together with repeatable, root-independent debug artifacts.
-`driver/aot_workspace.c` owns private temporary-directory/file creation,
-identity-checked cleanup and workspace lifetime; `driver/aot_driver.c` keeps tool
-execution and artifact publication. The S1 determinism runner supports phase
-selection, deterministic sharding and progress output, with
-`determinism.s1_runner` covering that interface. CMake also writes a build-tree
-`tc-toolchain.json`; `tests/toolchain.py` shares the selected tools between CTest
-and direct scripts, `tests/run.py --exec` runs ad-hoc commands in that environment,
-and `tests/acceptance.py` provides single-process or sharded scheduling, historical timing weights,
-identity-bound resume and JSON/JUnit evidence. `tests/closeout.py` keeps 51 closing obligations while
-reusing 48 identity-matching CTest records and running three independent audits in parallel;
-`--phase static` and `--no-reuse-gates` retain focused and raw paths, and `--base <revision>` checks
-the committed branch diff. `tests/tools/acceptance_bundle.py` packages and verifies candidate evidence,
-`tests/tools/test_impact.py` selects conservative PR coverage with full-suite fallback, and
-`tests/tools/acceptance_report.py` reports timing percentiles without changing semantic deadlines.
-CI/ASan share signed candidate bundles with Release; nightly runs performance and long-scale suites.
-Raw-asm object auditing covers source-attributed literal pools, exact mapping symbols and ELF
-REL/RELA addends; raw-line, managed-label, range and raw-token lookups are indexed.
-`tests/tools/performance_baseline.py`
-records compilation, artifact size, VM/QEMU execution and child-process RSS
-high-water marks without imposing timing or memory thresholds; its CTest entry is
-`toolchain.performance_baseline`. Evidence validation and release-audit integration are available through
-`tests/tools/g11_evidence.py`; current gate status is in
-[docs/gates/README.md](../docs/gates/README.md).  The current suite has 158
-registered CTests (78 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs use impact selection, push/tag candidates use the full Linux matrix plus macOS host smoke, and nightly runs performance/long-scale suites. G0–G14 PASS. Compiler and
-observation output guards protect
-stdio, project inputs, explicit outputs and reservations before publishing diagnostics
-or artifacts.
-
-The test harness reads process relationships through Linux procfs or cached macOS
-libproc bindings, with a `ps` fallback, and supports bounded `--jobs` case workers.
-Case and cleanup deadlines are independent; process/watcher joins are bounded and
-cleanup failure fails closed. Determinism, size/layout, S9/S10 and ABI-fuzz scripts
-expose ordered `--jobs` parallelism; `harness.selftest_stress` and
-`adversarial.harness_timeout` cover high-load timing and process identity.
-Mutation audits reuse private build trees and force targeted object/binary rebuilds,
-then verify that the mutant artifact changed. `TC_TEST_METRICS=1` enables optional
-observational timing/subprocess counters for size/layout tools; time and RSS remain
-non-threshold measurements.
-
-The 0.0.48 runtime modularization design is frozen and delivered: four-profile 4 KiB alignment,
-section GC, explicit roots, runtime modules, type-specific helpers, `D+1` frames, dual arenas,
-16 KiB tokens, real-allocator alignment and S11 artifact/determinism gates. G12 is PASS and 0.0.48
-is released; see the [development test plan](../docs/plans/TC开发计划-0.0.48.md) and
-[runtime modularization design](../docs/designs/TC运行时模块化设计-0.0.48.md).
-`tests/tools/runtime_size_baseline.py` provides independent ELF/section/BSS and archive-closure
-inspection, while `tests/tools/arena_capacity_check.py` builds the host-only dual-allocator prototype
-under `.tmp/`.
-
-The 0.0.49 [backend efficiency design](../docs/designs/TC后端执行效率设计-0.0.49.md) and
-[development test plan](../docs/plans/TC开发计划-0.0.49.md) are frozen and delivered: four-profile
-field/small-struct access, conservative frame analysis, call fast paths, native AArch64 F32/F64,
-ARM32 F32 and RISC-V32 F/D arithmetic/comparison, and `tc-aot --opt-report[=<path>]`. ARM32 F64
-remains software-implemented. Generated-code FP-state tests cover normal values, NaN/Inf fallback,
-strict traps, return bits, caller state, helper hits and timeouts. G13 is PASS and 0.0.49 is released.
-Backend-efficiency reports validate the frozen calibration, current toolchain and baseline binding;
-review evidence uses the shared schema with JSON/JUnit/worktree/output-identity integrity checks;
-product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop to `nobody`; LEX fuzz uses
-8×25 deterministic shards while preserving the original 200-trial sequence.
-
-The 0.0.50 [language standard](../docs/standards/TC语言及编译器标准-0.0.50.md),
-[inline assembly and runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-and [development test plan](../docs/plans/TC开发计划-0.0.50.md) are frozen. G14 passes and branch closeout
-is complete; the standard is normative, the intrinsics registry uses only TC core types and helper calling
-conventions are implementation details. The implementation includes private `TcParseAsm`/`TcInstrAux`/
-`TcAsmOperand`/`TcIntrinsicId` interfaces, 53-opcode/87-diagnostic/10-entry registry tables, raw-line
-linemap fields, raw-asm frontend and SEM, `TC_ASM` lowering, managed labels, deterministic printing,
-three-backend allocation and clobber/base preservation, raw-line debug emission, source-mapped
-relocatable-object audit, private external-symbol test injection, fail-closed assembler/linker handling,
-core read/write/writeln/trap/platform-exit intrinsic lowering, four-profile VM/AOT parity, reserved-heap-ID
-rejection and explicit top-level conditional exit. All product suites are real passing suites.
-
-`tests/adversarial/` adds independent arithmetic/diagnostic/pointer oracles,
-filesystem identity and output-publication attacks, ELF/fixture/archive failure
-closure, link-layout/module/runtime-buffer failure closure and 44 layout mutants,
-harness deadline/cleanup/process-identity checks, negative release-workflow and
-review-evidence schema/JUnit-integrity mutations, and 29 critical source/evidence mutants
-covering diagnostic ordering, signed overflow, NULL-trap handling, invalid-width rejection,
-missing frame/object facts, NULL optimization-report profiles, the AArch64 composite
-threshold, output identity, release auditing and three-backend
-FP-state save/restore. The
-release workflow requires SHA-pinned actions, read-only default permissions,
-no `pull_request_target` or fail-open steps, commit-bound evidence queries and
-identity-scoped candidate cleanup. `UBScan` is not a repository workflow;
-UBSan is part of the `ASan` workflow.
+## Module layout
 
 ```text
 src/
-  base/         assert version, canonical/display path context (shared foundations,
-                no language semantics)
-  contract/     frozen-contract check + zero-pass optimization policy
+  base/         assertions, version, canonical/display path context
+  contract/     frozen-contract checks and zero-pass policy
   diagnostic/   closed 87-code set, generated table, first-diagnostic selection
-  frontend/     input arena num lex parse; module (discovery/IMPORT); sem (names/
-                types/conversions/layout/instruction shape/const_expr form/CFG/DI/
-                calls/safety/annotations); ct (compile-time values/cache/images);
-                irgen (final IR materialization)
-  ir/           type type_width instr block operand span region object address
-                structs pointer_state print linemap (deterministic IR text dump
-                and shared source line map)
-  runtime/      alloc io trap profile module_loader (platform seams);
-                semantics (W-aware integer/float/conversion core);
-                semantics_float32 (binary32-only target module);
-                format (exact §11.2 scalar rendering); input (§11.3 tokens)
-  vm/           vm.h interp memory observe debug_elf gdb gdb_peer gdb_rsp gdb_journal
-                (regions/objects/pointer state/all opcodes, deterministic
-                tracing/statistics/trap context, private GDB stub/stdout journal)
-  backend/      common (target-neutral freestanding core/memory/input/scalar/I/O modules, ABI data,
-                toolchain mapping, emission statistics); aarch64 (emitter/AAPCS64 classifier,
-                semihosting + PL011/PSCI platform instances, linker script);
-                arm32 (independent Cortex-M7 emitter/AAPCS32 classifier, ARM
-                EABI helpers, MPS2 platform, linker script); riscv32
-                (independent RV32IMAFDC emitter/ILP32 classifier, compiler
-                runtime helpers, QEMU virt platform, linker script)
-  driver/       tc tc-vm tc-aot + shared CLI/profile selection, observation output,
-                AOT driver, private AOT workspace lifecycle and project test runner
-  project/      name validation, tc.project v1 parser/root discovery, compiler path
-                binding/profile/include consumption, atomic init
+  frontend/     input arena num lex parse module sem ct irgen
+  ir/           type type_width instr operand block span region object address
+                structs pointer_state asm intrinsic print linemap
+  runtime/      alloc io trap profile module_loader rt_config rt_memory rt_status wide
+                semantics semantics_float32 format input
+  vm/           interpreter, memory, observation, GDBstub and debug ELF
+  backend/
+    common/     target-neutral freestanding runtime, ABI/frame/opt-report/asm-audit
+    aarch64/    AArch64 emitter, AAPCS64 classifier, semihosting/PL011/PSCI platforms
+    arm32/      Cortex-M7 emitter, AAPCS32 classifier, ARM EABI helpers, MPS2 platform
+    riscv32/    RV32IMAFDC emitter, ILP32 classifier, compiler runtime, QEMU virt platform
+  driver/       tc/tc-vm/tc-aot, profile selection, AOT driver, workspace, test runner
+  project/      name validation, tc.project v1, root discovery, path binding, atomic init
 ```
 
-`base/`, `contract/` and `diagnostic/` are shared **infrastructure**, not
-language pipeline stages: their facts are consumed by every phase (and by the
-runtime trap seam), so they must not be buried inside `frontend/`.  `frontend/`
-owns the LEX/SYN/IMPORT/SEM/CT pipeline plus IR finalization: `input`
-(arena/source/decode), `num` (exact decimal -> binary32/64), `lex`
-(tokens/spans/LEX diagnostics), `parse` (EBNF + flat name-carrying parse IR),
-`module` (discovery/IMPORT), `sem` (names/types/conversions/layout/instruction
-shape, per-unit CFG/DI, call checks, safety contexts and annotation validation),
-`ct` (CT values, demand order/cache, initializer images) and `irgen` (final flat
-IR from parse IR + SEM + CT).  `ir/`, `runtime/`, `vm/`, `backend/` and
-`driver/` follow design §14.
+### Pipeline and ownership
+
+- `base/`, `contract/` and `diagnostic/` are shared infrastructure, not language pipeline stages.
+- `frontend/` owns LEX/SYN/IMPORT/SEM/CT and IR finalization: source decoding, exact numeric
+  conversion, parsing, module discovery, semantic analysis, CT values/cache/images and final IR.
+- `ir/` owns representation, frozen instruction shapes, raw-asm/intrinsic auxiliary data,
+  deterministic printing and the shared source line map.
+- `runtime/` owns the shared semantic core, deterministic formatting/input, profiles and runtime seams.
+- `vm/` owns reference execution, memory/object state, observation, GDB RSP and debug ELF output.
+- `backend/` owns target lowering, ABI classifiers, platform instances and freestanding runtime policy.
+- `driver/` owns CLI/profile selection, tool execution, artifact publication and project test running.
+- `project/` owns project metadata, root/path identity and atomic initialization.
+
+## Implementation areas
+
+### Compiler frontend and IR
+
+- The frontend implements UTF-8 input, exact decimal literals, comments/continuations, longest-match
+  lexing, keywords/mnemonics/suffixes/annotations, EBNF parsing and flat name-carrying parse IR.
+- SEM implements module members/namespaces/visibility, type identity and freeze, W-dependent literal
+  typing, conversion/layout/instruction-shape matrices, CFG/reachability/DI, returns, call ordering,
+  safety contexts and annotation validation.
+- CT evaluates `const`/`static var`/local constants on demand with success/failure caching and static
+  initializer images. It shares the runtime semantic core with the VM and AOT targets.
+- IR finalization materializes `TcIR`/`TcUnit`/`TcBlock`/`TcInstr`, objects, constants and named
+  arguments. Instruction arrays use arena-backed geometric growth while preserving the frozen
+  `TcBlock` layout; retained `TcInstr *` pointers are invalidated by growth.
+- The 0.0.50 IR adds `TC_ASM` and private `TC_INTRINSIC`, typed auxiliary data, raw-line spans,
+  managed labels, deterministic printing and source-mapped relocatable-object audit support.
+  The private parser/IR interfaces are `TcParseAsm`, `TcInstrAux`, `TcAsmOperand` and `TcIntrinsicId`.
+
+### Runtime and reference VM
+
+- The shared runtime core implements strict/wrap integer arithmetic, division/modulo/shift
+  boundaries, binary32/64 arithmetic and conversions, exact `mod`, exception priority and exact
+  underflow. `runtime/wide.c` provides portable 128-bit comparisons without `__int128`.
+- Deterministic scalar I/O provides six-significant-digit `%g` rendering, target integer/bool text,
+  complete-token input parsing and EOF/short-read/error states.
+- The reference VM implements five regions, runtime objects and field sub-objects, pointer states,
+  frames/`D`, all 51 base source opcodes plus private intrinsics, mandatory traps, commit semantics
+  and checked-build bounds/dangling/uninitialized detection. Raw asm is AOT-only.
+- Built-in profiles cover `aarch64-linux-user`, `aarch64-baremetal`, `arm32-baremetal`,
+  `riscv32-baremetal` and the W32 static profile. `usize`/`isize`, `sizeof`, `bitcast`, `trunc`,
+  layout and diagnostics are W-dependent where specified.
+
+### AOT backends and platform instances
+
+| Target | ABI and word size | Platform/runtime seam |
+| --- | --- | --- |
+| AArch64 | AAPCS64, W=64 | qemu-system-aarch64 semihosting or bare-metal PL011/PSCI |
+| ARM32 | AAPCS32/ILP32 softfp, W=32 | Cortex-M7 MPS2 AN500, FPv5-D F32, software F64 |
+| RISC-V32 | RV32IMAFDC/ILP32 soft-float, W=32 | QEMU virt, NS16550A UART0, semihosting exit, SiFive finisher |
+
+- All three backends cover the 51 base source opcodes, AOT-only raw asm and private-intrinsic lowering.
+- AArch64 implements AAPCS64 composites, HFAs, large by-reference composites, indirect returns,
+  `fnptr`/`call_indirect`, multi-size/unaligned access, reset/region/static-data layout and ICF-disabled
+  ELF/flat output. The reset entry clears BSS before `tc_main`; far transfers use a local skip plus
+  an unconditional transfer.
+- ARM32 provides int64/float64 helpers, unaligned access, four device policies and a 1 MiB code window.
+- RISC-V32 provides 64-bit divide/remainder helpers, UART framed stdin/stdout and auipc/jalr far jumps.
+- Target backends share the freestanding runtime core, not lowering: each target keeps its own
+  emitter, ABI classifier, startup code and linker script.
+
+### Driver, project and debugging tools
+
+- `tc`, `tc-vm` and `tc-aot` are the only product entry points and link the private static `tc_core`.
+- `tc --init-project` creates the complete project template with identity preflight, atomic writes
+  and rollback. `tc --test` provides one-level discovery/filtering, fd-anchored path resolution,
+  strict sidecars, private read-only snapshots, fork workers, timeouts, bounded stream capture,
+  structured results, reports and exit mapping.
+- Project paths keep canonical identity separate from display text. `tc.project` v1, ordered include
+  roots, default profiles and project-root-relative display paths are consumed by both compiler drivers.
+- `project/manifest.c`, `project/paths.c` and `base/path.c` own manifest/root discovery and path
+  binding; `driver/test_runner.c` owns project test discovery and execution.
+- Observation includes IR/linemap dumps, VM traces, statistics, structured trap context, diagnostic
+  JSONL and output identity/reservation guards.
+- Source-level debugging includes shared JSON v3 line maps, AOT `.loc`/source comments/minimal DWARF v4,
+  VM synthetic addresses, a private GDBstub and a private debug ELF writer for AArch64/ARM32/RISC-V32.
+  AOT emission uses `.file`/`.asciz`/`.loc` and clang-generated `.debug_line`; static data uses `.data`.
+- `vm/gdb.c`, `gdb_peer.c`, `gdb_rsp.c` and `gdb_journal.c` implement the GDBstub; `vm/debug_elf.c`
+  writes the private debug ELF. GDB uses a `0700` private Unix socket, `SO_PEERCRED` on Linux,
+  `getpeereid` on macOS, same-UID/GID peer authentication, `target.xml`, mandatory stdout journals,
+  restricted writes, breakpoints/step/continue, monitor, extended restart and resumable stdin.
+- CMake writes a build-tree `tc-toolchain.json`; `tests/toolchain.py` and `tests/run.py --exec` share
+  the selected toolchain between CTest and direct scripts. Release `tc-aot` still resolves external
+  tools from PATH so bundles remain relocatable.
+
+### Command-line surface
+
+| Area | Switches |
+| --- | --- |
+| Partial checks | `--syntax-only`, `--sem-only`, `--static-only` |
+| Observation | `--dump-ir[=<path>]`, `--dump-linemap[=<path>]`, `--stats`, `--stats-out=<path>`, `--trace=ir,call,mem,io,trap`, `--trace-out=<path>`, `--trace-format=text|jsonl`, `--trace-limit=<n>`, `--diag-format=text|json` |
+| AOT artifacts | `--emit=asm|obj|elf|flat`, `--output=<path>`, `--debug`, `--opt-report[=<path>]`, `--device=reject|read|readwrite|volatile`, `--runtime=<path>`, `--linker-script=<path>`, `--keep-temps` |
+| VM debugger | `--gdb`, compatible `--gdb=0`, mandatory `--gdb-stdout-journal=<dir>`, `--gdb-allow-write`, `--gdb-elf-out=<path>` |
+
+Partial checks never claim a valid program. A normal `tc-vm` invocation executes the reference VM;
+a normal `tc-aot` invocation emits target assembly. `tc_impl_error_exit` is the only private
+implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERNAL→71.
+
+## Delivered capabilities by version
+
+| Version | Delivered implementation scope | Primary evidence |
+| --- | --- | --- |
+| 0.0.47 | Split language/toolchain versions, three CLI contracts, project model/test runner, observation, diagnostics JSONL, line maps, GDBstub/debug ELF, presets/reducer and reproducible release gates | `cli.contract`, `project.*`, `t1.observe`, `t2.*`, `vm.gdb.*`, `toolchain.debug_elf`, `toolchain.g11_evidence` |
+| 0.0.48 | Runtime modularization, four-profile 4 KiB alignment, section GC, explicit roots, `D+1` frames, dual arenas, 16 KiB tokens, real-allocator alignment and S11 artifact/determinism gates | `toolchain.runtime_size_*`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `runtime.allocator`, `conformance.s11_*`, `determinism.s11` |
+| 0.0.49 | Field/small-struct access, conservative frame analysis, call fast paths, native AArch64 F32/F64, ARM32 F32, RISC-V32 F/D and `tc-aot --opt-report` | `backend.opt_facts`, `backend.frame_analysis`, `backend.execution`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
+| 0.0.50 | AOT-only raw asm, 53 internal opcodes, 87 diagnostics, private intrinsics, three-backend lowering, raw-line debug data, source-attributed object audits and four-profile VM/AOT parity | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` |
+| 0.0.51 | Release orchestration: candidate bundles depend on the macOS host job, Release waits for tag CI/ASan with a bounded timeout, and duplicate releases are rejected | `adversarial.release_workflow`, `release.s10_audit` |
+
+The 0.0.50 intrinsics registry uses only TC core types; helper calling conventions are implementation
+details, not ABI contracts. Raw-asm directive boundaries cover labels, statement separators and block
+comments, and object-symbol audits distinguish raw-asm and compiler origins.
+
+## Validation and evidence
+
+### Current suite
+
+- The repository registers 158 CTests, including 78 fast tests.
+- Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
+  and three independent audits run in parallel.
+- G0–G14 are PASS; 0.0.48, 0.0.49 and 0.0.50 are released.
+- `vm.gdb.protocol` currently runs 452 checks.
+
+### Evidence entry points
+
+| Area | Entry points |
+| --- | --- |
+| Core units | `contract.unit`, `frontend.unit`, `sem.unit`, `ct.unit`, `ir.unit`, `runtime.unit`, `runtime.allocator`, `vm.unit`, `aot.unit`, `oom.unit` |
+| Observation/debugging | `t1.observe`, `t2.debug`, `t2.gdb`, `t2.gdb.arm32`, `t2.gdb.riscv32`, `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol`, `vm.gdb.semantics`, `vm.gdb.e2e`, `toolchain.debug_elf` |
+| Toolchain/release | `toolchain.presets`, `toolchain.reduce`, `toolchain.g11_evidence`, `toolchain.diag_json`, `release.t6_repro`, `release.s10_audit` |
+| Runtime size/layout | `toolchain.runtime_size_fixtures`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `toolchain.arena_prototype`, `conformance.s11_artifact`, `conformance.s11_runtime_alloc`, `determinism.s11` |
+| Backend efficiency | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
+| Inline asm/intrinsics | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
+
+### Harness, determinism and performance
+
+- The harness reads process relationships through Linux procfs or cached macOS libproc bindings,
+  with a `ps` fallback. Case and cleanup deadlines are independent; process/watcher joins are bounded
+  and cleanup failure fails closed.
+  `harness.selftest_stress` and `adversarial.harness_timeout` cover high-load timing, PID reuse and
+  snapshot failure.
+- Harness, determinism, size/layout, S9/S10 and ABI-fuzz scripts support ordered bounded `--jobs`
+  parallelism. Mutation audits use targeted incremental builds and verify that the mutant artifact changed.
+- `TC_TEST_METRICS=1` enables observational timing/subprocess counters. Time and RSS are not gate thresholds.
+- `tests/acceptance.py` provides deterministic sharding, identity-bound resume and JSON/JUnit evidence.
+  `tests/closeout.py` reuses matching gates/closeout evidence and supports interruption-safe resume.
+- `tests/tools/performance_baseline.py` records compilation, artifact size, VM/QEMU execution and
+  child-process RSS high-water marks without imposing timing or memory thresholds.
+- `tests/tools/runtime_size_baseline.py` and `tests/tools/arena_capacity_check.py` provide the
+  independent size/dependency and host allocator probes. `tests/tools/g11_evidence.py`,
+  `tests/tools/acceptance_bundle.py`, `tests/tools/acceptance_report.py` and
+  `tests/tools/test_impact.py` provide release evidence, bundle verification, telemetry and PR selection.
+  `tests/tools/tc_reduce.py` backs `toolchain.reduce`; `toolchain.performance_baseline` is the CTest entry.
+- Product tools resolve from `TC_BUILD_DIR`; permission-negative tests drop root privileges to `nobody`.
+  Closeout supports `--base <revision>`, `--phase static` and `--no-reuse-gates` for focused, resumed
+  or raw gate runs. S1 sharding is covered by `determinism.s1_runner`.
+- Adversarial coverage includes independent arithmetic/diagnostic/pointer oracles, filesystem identity
+  attacks, release-workflow and evidence-integrity negatives, 44 layout mutants and 29 critical
+  source/evidence mutants.
+- Release gates require SHA-pinned actions, read-only default permissions, no `pull_request_target`
+  or fail-open steps, commit-bound evidence queries and identity-scoped candidate cleanup.
+  `UBScan` is not a repository workflow; UBSan is part of the `ASan` workflow.
 
 ## Rules
 
-- Source comments explain the code itself, cite the standard/design where
-  useful, or state a self-contained fact.  Do not cite stage numbers, gate
-  records, the test plan or audit findings in implementation comments;
-  test-case ids belong to tests and the coverage matrix.
-- Keep the target-independent core (`frontend`, `ir`, `runtime`, `vm`) separate
-  from target-specific backends (`backend/<target>`). AArch64 is the 64-bit
-  target; Cortex-M7 `arm32-baremetal` and RISC-V `riscv32-baremetal` are the
-  two implemented 32-bit targets.
-- The private build target `tc_core` contains the compiler, IR, runtime, and VM
-  implementation. It is not installed and exposes no public API/ABI.
-- Each source file has one module owner: `base/` + `contract/` are frozen
-  infrastructure; `diagnostic/` owns the single diagnostic fact source;
-  `ir/` owns representation; `runtime/` owns platform seams/profiles;
-  `driver/` owns only CLI parsing and tool policy; `project/` owns project
-  metadata/root discovery and initialization. Do not create a second
-  table, profile instance or diagnostic code set in another directory.
-- `tc`, `tc-vm` and `tc-aot` are the only tool entry points. `tc` does not compile
-  or run user programs itself. Its `--init-project` operation creates missing project
-  targets with pre-write identity checks and rollback; `--test` discovers and runs
-  project tests with strict sidecars, private read-only snapshots, fork workers,
-  timeout/bounded stream capture, structured results, reports and exit mapping.
-  `--syntax-only`, `--sem-only` and `--static-only` are partial checks:
-  exit 0 never claims a
-  valid program.  A normal `tc-vm` invocation executes the finalized program on
-  the reference VM.  A normal `tc-aot` invocation emits target assembly
-  (AArch64, ARM32 or RISC-V 32);
-  `--emit=asm|obj|elf|flat` assembles/links with the bundled freestanding target
-  runtime.
-  Capabilities outside the bound platform instance fail explicitly with exit 70
-  and publish no wrong artifact. `tc_impl_error_exit` is the only private
-  implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70,
-  INTERNAL→71.
-- Parse IR (`frontend/parse.h`) is intentionally not the frozen final IR:
-  source names/type syntax stay until SEM, and field paths keep the
-  `TcFieldRef` shape.  SEM resolves and validates them and owns the frozen type
-  table; `frontend/irgen.c` materializes `TcInstr`/`TcIR` from the frozen facts
-  and CT results.  Final-IR instruction arrays use arena-backed geometric growth
-  (initial capacity 8). A private per-block capacity sidecar preserves the frozen
-  `TcBlock` layout; `TcBlock.n` remains the logical count, and growth invalidates
-  retained `TcInstr *`. Do not add source names to the frozen
-  `TcOperand`/`TcInstr`.
-- CT runs only after SEM is clean.  It owns `analysis->ct`; IR finalization owns
-  `analysis->ir`.  After the type table freeze, only read-only type lookups are
-  allowed (`tc_type_*_find`), never interning.
-- Documented limits: 4 MiB source, 16 KiB token (source and runtime input), 64 MiB CT constant image, 256 type/block nesting
-  levels, 8192 modules, 256 import depth and 4096 diagnostics. Layout, frame,
-  temporary and argument-copy arithmetic is checked before VM access or artifact
-  publication. Exceeding them returns `tc_error_internal` (exit 71); it is never a
-  language diagnostic.
-- Module loading is iterative with hash-indexed identities and geometric growth;
-  duplicate member/field/label/local checks preserve source-order diagnostics without
-  quadratic scans. `tc --test` caps each binary sidecar at 64 MiB, and GDB accepts only
-  same-UID/GID peers on Linux and macOS private Unix sockets.
-- Do not reintroduce a C host public library, embedding API, host ABI, or
-  AOT embed mode.
-- Both 32-bit and 64-bit targets are in scope. `usize`/`isize` are platform-word
-  types; `sizeof`, `bitcast`, `trunc`, layout, and diagnostics must handle both.
-  The VM executes the `aarch64-linux-user`, `aarch64-baremetal`,
-  `arm32-baremetal`, `riscv32-baremetal` and `w32` profiles; the bare-metal
-  profiles have both a reference VM profile and a native backend.
-- The AArch64 backend consumes the same frozen `TcIR` as the VM and never
-  re-parses the source or rewrites the type table.  It keeps object offsets
-  identical to the VM for the in-region layout; absolute region bases are a
-  platform/loader instance choice.  Values are allocated on the stack with a
-  fixed temporary-register set (no regalloc); unsupported IR is rejected before
-  any bytes are emitted.
-- The runtime semantic core is shared with CT and all AOT targets: one
-  implementation of strict integer/float rounding, exception priority and
-  conversions.  `CT` maps a runtime trap kind to the corresponding
-  `TC_CE_CONST_*` code; it does not keep a second arithmetic implementation.
-  The exact 128-bit comparisons use `runtime/wide.c` so the core builds without
-  `__int128` on the 32-bit target.
-- Host code uses strict C11 and POSIX 2008. Feature-test macros are local to each
-  translation unit; `realpath` users define `_XOPEN_SOURCE=700`, and Linux
-  `_GNU_SOURCE` is limited to `getauxval(AT_EXECFN)`. Checked arithmetic, bit length,
-  signed shifts, wide comparisons and temporary-file publication use portable
-  C11/POSIX code. Compiler extensions are limited to format attributes and
-  target-seam inline assembly; see
-  [CONTRACTS.md](CONTRACTS.md#implementation-language-and-host-boundary).
-- VM frame storage is host-backed but addressed in the profile's frame region.
-  The built-in profiles reserve a frame region and `stack_size` for the default
-  `D` (512/256/32/64).  AOT additionally enforces
-  `frame_total*(D+1) <= stack_size` before emission, so a large frame may run on
-  the VM but is rejected by AOT with the implementation error (exit 71) and no
-  artifact; this is an implementation resource boundary, not a language
-  diagnostic.  ARM32's 1 MiB code window rejects oversized functions at link
-  time; a 30000-instruction far-branch regression is covered, but larger single
-  functions depend on host/toolchain resources.
-- `driver/aot_workspace.c` owns private AOT temporary-directory and file
-  lifecycle, including identity-checked cleanup; `aot_driver.c` owns tool
-  execution and artifact publication.
-- Target backends share the freestanding runtime core, not target lowering:
-  AArch64, ARM32 and RISC-V 32 keep separate emitters, ABI classifiers and
-  startup/linker scripts.  Platform seam files own the console/termination policy; the core
-  owns object checks, device-policy mapping and deterministic I/O.
+### Module boundaries
 
-Implementation starts from the 0.0.46 standard and design document; historical
-code exists only in git tags.
+- Keep target-independent `frontend/`, `ir/`, `runtime/` and `vm/` separate from target-specific backends.
+- Each source file has one owner. Do not create a second diagnostic table, profile instance or opcode set.
+- The private `tc_core` target is not installed and exposes no public API/ABI. Do not reintroduce a C
+  host public library, embedding API, host ABI or AOT embed mode.
+- Source comments explain code, cite standard/design clauses or state self-contained facts. Do not
+  cite stage numbers, gate records, test plans or audit findings; test-case ids belong to tests.
+
+### IR and CT
+
+- Parse IR is not frozen final IR. SEM resolves source names/type syntax and field paths, owns the
+  frozen type table and passes frozen facts plus CT results to `frontend/irgen.c`.
+- `frontend/parse.h` keeps the parse-only `TcFieldRef` shape; SEM replaces it with final IR field paths.
+- Do not add source names to frozen `TcOperand`/`TcInstr`. Final-IR growth invalidates retained
+  instruction pointers; `TcBlock.n` remains the logical count.
+- CT runs only after SEM is clean. It owns `analysis->ct`; IR finalization owns `analysis->ir`.
+  After type-table freeze, only read-only `tc_type_*_find` lookups are allowed, never interning.
+
+### Runtime and targets
+
+- The runtime semantic core is shared with CT and all AOT targets. CT maps runtime trap kinds to
+  `TC_CE_CONST_*`; it does not keep a second arithmetic implementation.
+- The AArch64 backend consumes the same frozen `TcIR` as the VM and never re-parses source or
+  rewrites the type table. In-region object offsets match the VM; absolute region bases are a
+  platform/loader choice.
+- Values are allocated on the stack with a fixed temporary-register set. Unsupported IR is rejected
+  before any bytes are emitted.
+- Both 32-bit and 64-bit targets are in scope. Word-size-sensitive semantics, layout, constants and
+  diagnostics must handle both profiles explicitly.
+
+### Host and toolchain
+
+- Host code uses strict C11 and POSIX 2008. Feature-test macros are translation-unit local;
+  `realpath` users define `_XOPEN_SOURCE=700`, and Linux `_GNU_SOURCE` is limited to
+  `getauxval(AT_EXECFN)`.
+- Checked arithmetic, bit length, signed shifts, wide comparisons and temporary-file publication
+  use portable C11/POSIX code. Compiler extensions are limited to format attributes, frozen runtime
+  section attributes and target-seam inline assembly.
+- `driver/aot_workspace.c` owns private AOT temporary-directory/file lifecycle and identity-checked
+  cleanup; `aot_driver.c` owns tool execution and artifact publication.
+- Platform seam files own console/termination policy; the shared runtime core owns object checks,
+  device-policy mapping and deterministic I/O.
+
+### Resource and safety limits
+
+- Documented limits are 4 MiB source, 16 KiB token, 64 MiB CT constant image, 256 type/block nesting
+  levels, 8192 modules, 256 import depth and 4096 diagnostics. Exceeding them returns
+  `tc_error_internal` (exit 71), never a language diagnostic.
+- Layout, frame, temporary and argument-copy arithmetic is checked before VM access or artifact publication.
+- `tc --test` caps each binary sidecar at 64 MiB. GDB accepts only same-UID/GID peers on Linux and
+  macOS private Unix sockets.
+- VM frame storage is host-backed but addressed in the profile frame region. AOT additionally
+  enforces `frame_total*(D+1) <= stack_size`; ARM32 has a 1 MiB code window. A 30000-instruction
+  far-branch regression is covered, while larger functions depend on host/toolchain resources.
+- Synthetic `tc_ir_pc` is a 64-bit `uint64`; architecture `pc` remains `code_ptr` (64-bit AArch64,
+  32-bit ARM32/RISC-V32). ARM/RISC-V Z0 kind=2 is accepted; ARM clients need
+  `set arm force-mode thumb`.
+
+## References
+
+- [Current capabilities](../README.md)
+- [Frozen contracts and implementation conventions](CONTRACTS.md)
+- [Test index and reproduction commands](../tests/README.md)
+- [Gate status](../docs/gates/README.md)
+- [0.0.46 native compiler design](../docs/designs/TC原生编译器设计说明书-0.0.46.md)
+- [0.0.50 language standard](../docs/standards/TC语言及编译器标准-0.0.50.md)

@@ -199,7 +199,7 @@ M0a 只验证上述已冻结规则。失败时停止并修订测量方案；M0a 
 | `backend.frame_abi` | 递归、sret、callee-saved、C/TC ABI、调试 | `conformance`, `aot`, `slow` |
 | `backend.perf` | 固定 workload、阶段报告、dynamic insns 与体积门槛 | `toolchain`, `aot`, `slow` |
 | `backend.report` | 报告契约、确定性、reason code、负向输入 | `unit`, `toolchain`, `fast` |
-| `adversarial.backend_efficiency` | 错误宽度/布局/帧/浮点/报告/性能失败关闭 | `toolchain`, `aot`, `slow` |
+| `adversarial.backend_efficiency_m0a` / `m0b` / `m1` / `m2` / `m3` / `m4` | 错误宽度/布局/帧/浮点/报告/性能失败关闭 | `toolchain`；`m2`/`m4` 另有 `aot`, `slow` |
 
 新增测试必须注册到 CMake/CTest，并使用上述稳定名称。标签只能使用现有 preset 白名单，
 不新增 `backend` 标签；`fast` 与 `slow` 互斥。实现时同步更新固定标签、测试计数、CI/ASan/

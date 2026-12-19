@@ -19,12 +19,12 @@ stdout/分帧 stdin、UART1 退出记录、PSCI SYSTEM_OFF、无 semihosting）�
 | 项 | 证据 |
 | ---- | ---- |
 | freestanding 与 AArch64 baremetal | `conformance.s9_baremetal`；ELF/区/符号、无 libc/动态依赖/INTERP、UART、trap、设备矩阵与 ELF/flat |
-| ARM32 语义与语料 | `conformance.s9_arm32`；curated 29、S6/S8 corpus 305，全部 VM↔AOT 一致 |
+| ARM32 语义与语料 | `conformance.s9_arm32`；curated 31、S6/S8 corpus 306，全部 VM↔AOT 一致 |
 | AAPCS32 独立 C caller | `conformance.s9_arm32_interop`；C-caller 14 |
 | 双向 ABI | `reverse_interop_cases.py`；reverse ABI 总数 19，其中 ARM32 9 |
 | 静态一致与档案隔离 | `conformance.s9_static_parity`；静态源 1072，按档案比较；`conformance.s9_profiles` |
 | 辅助函数与软浮点 | `s9_softfloat_audit.py`、`s9_capacity_report.py`；ARM32 int64/float64、未对齐访问与区预算 |
-| 确定性与覆盖 | `determinism.s9`、`tests/traceability/coverage.py --check`；码集保持 80 |
+| 确定性与覆盖 | `determinism.s9`、`tests/traceability/coverage.py --check`；G9 基线为 80 码，当前 0.0.50 码集为 87 |
 
 ## 复现命令
 

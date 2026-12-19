@@ -52,8 +52,8 @@ review obligations at PR, candidate and release layers.
 | `adversarial.diagnostics` | `diagnostic_adversary.py` | First-diagnostic priority and exact positions | `conformance`, `fast` |
 | `adversarial.pointer_state` | `pointer_state_adversary.py` | Null/live/one-past/dangling permission matrix | `conformance`, `fast` |
 | `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs and stdio mixing | `toolchain`, `fast` |
-| `adversarial.security_hardening` | `security_hardening.py` | Huge-layout fail-closed behavior, import/diagnostic budgets, linear name checks, binary sidecar limit, test-runner root/entry type fail-closed behavior, same-user GDB access and privileged cross-user rejection | `toolchain`, `fast` |
-| `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
+| `adversarial.security_hardening` | `security_hardening.py` | Huge-layout fail-closed behavior, import/diagnostic budgets, linear name checks, binary sidecar limit, test-runner root/entry type fail-closed behavior, same-UID/GID GDB access and privileged cross-user rejection | `toolchain`, `fast` |
+| `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, bounded tag CI/ASan wait, macOS host dependency, duplicate-release protection, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.inline_asm_gate` | `inline_asm_gate_adversary.py` | 0.0.50 fixture contract/selector/profile/execution-mode/allowlist semantics, descriptor, diagnostic-position, stdout/termination and coverage failure closure | `toolchain`, `fast` |
 | `adversarial.inline_asm_m0b` | `inline_asm_m0b_adversary.py` | M0b B0 identity/report/baseline drift, CTest WILL_FAIL registration, sidecar identity and expected old-implementation failure reasons | `toolchain`, `fast` |
@@ -78,7 +78,7 @@ The current suite covers:
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
 - security-hardening checks covering layout overflow, import/diagnostic budgets, 100k-member/20k-label scale, binary sidecars, test-runner root/entry types and GDB peer access;
-- 249 release-workflow structure/mutation/shell, review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
+- 249 release-workflow structure/mutation/shell checks, including tag CI/ASan waiting, macOS host dependency and duplicate-release protection, plus review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 tool fail-closed checks and 20 backend-efficiency manifest/Trace/ELF/report checks;
 - 21 inline-asm gate negatives, 20 B0 identity/report/baseline negatives, 8 registration checks and 1 sidecar-identity negative;
 - 113 frozen raw-asm frontend subcases plus 37 expanded samples covering diagnostic positions, contextual keywords, managed-label duplicate/forward references, placeholders, clobbers, DI and asm-header continuation;

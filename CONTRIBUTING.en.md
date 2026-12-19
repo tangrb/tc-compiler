@@ -134,6 +134,7 @@ Formal releases must follow the [TC release process](docs/process/TC发布流程
 - Branch CI, ASan, signed G11 evidence, tag and Release bind the same final candidate commit.
 - Automatic Release uses the workflow on `master` through `workflow_run`, so `master` must be fast-forwarded to the final candidate before tagging.
 - Evidence from the independent `GDB Evidence` workflow must bind the final commit and release branch.
+- Candidate bundles must depend on the macOS `test-host` job; the Release gate must wait for successful tag CI and ASan runs with a bounded timeout and reject duplicate releases.
 - Tag CI/ASan, Release Gate, both platform builds, layout verification and Publish must all succeed before closing the gate.
 - Published tags must not move; moving an unpublished tag requires explicit confirmation.
 

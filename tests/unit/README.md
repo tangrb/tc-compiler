@@ -1,5 +1,9 @@
 # Unit tests
 
+Section references beginning with `§12` below are to the frozen 0.0.46 baseline.
+The current 0.0.50 standard moves diagnostics and positions to `§13.3`/`§13.5.1`
+and adds the raw-asm/private-intrinsics suites indexed in [tests/README.md](../README.md).
+
 ## Quick start
 
 ```sh
@@ -75,7 +79,7 @@ specific contract assertions; they are not conformance `.tc` cases.
 ### L1 front-end tests (`tc_frontend_test`)
 
 `tc_frontend_test` calls the private `frontend/` interfaces directly.  It is
-registered as `frontend.unit` and currently runs 688 checks.
+registered as `frontend.unit` and currently runs 702 checks.
 
 | Case ID | C function | Pins |
 | --- | --- | --- |
@@ -102,7 +106,7 @@ registered as `frontend.unit` and currently runs 688 checks.
 ### L1 SEM tests (`tc_sem_test`)
 
 `tc_sem_test` calls the private `frontend/sem.h` interface directly.  It
-currently runs 102 checks.
+currently runs 107 checks.
 
 | Case ID | C function | Pins |
 | --- | --- | --- |
@@ -116,7 +120,7 @@ currently runs 102 checks.
 ### L1 CT tests (`tc_ct_test`)
 
 `tc_ct_test` evaluates spec-derived CT vectors through `tc_analyze` and reads
-the CT value table directly.  It currently runs 370 checks.  Expectations come
+the CT value table directly.  It currently runs 384 checks.  Expectations come
 from the standard (integer strict/mode matrix, IEEE strict arithmetic and
 exception priority, exact `mod`, `cast`/`trunc`/`bitcast`, `sizeof`/layout and
 the 32/64 matrix), never from compiler output.
@@ -131,7 +135,7 @@ the 32/64 matrix), never from compiler output.
 ### L1/L2 VM tests (`tc_vm_test`)
 
 `tc_vm_test` links the private runtime/VM interfaces and also analyzes complete
-programs with an in-memory I/O harness.  It currently runs 514 checks.
+programs with an in-memory I/O harness.  It currently runs 670 checks.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |
@@ -145,15 +149,15 @@ programs with an in-memory I/O harness.  It currently runs 514 checks.
 ### L1 IR tests (`tc_ir_test`)
 
 `tc_ir_test` analyzes small multi-module programs and inspects the finalized
-`TcIR` directly.  It currently runs 7308 checks.
+`TcIR` directly.  It currently runs 15450 checks.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |
-| `TC-UNIT-IR-0001` | `test_ir_shape` | design §3/§12.11: `module_order` modules, struct layout/ids, `TcIR.consts` (scalar bits, aggregate image, no static var), static/frame objects and init images, function module ids/signatures/flags/bodies, `br_if` keeps both edges, named `make` field, field operand paths, span retention, const inlining |
-| `TC-UNIT-IR-0002` | `test_ir_control_flow` | design §3.3/§12.11: `switch` target block ids, unique CFG edges, `trap` terminal, unreachable block retained with no predecessors |
+| `TC-UNIT-IR-0001` | `test_ir_shape` | design §3/§12 item 11: `module_order` modules, struct layout/ids, `TcIR.consts` (scalar bits, aggregate image, no static var), static/frame objects and init images, function module ids/signatures/flags/bodies, `br_if` keeps both edges, named `make` field, field operand paths, span retention, const inlining |
+| `TC-UNIT-IR-0002` | `test_ir_control_flow` | design §3.3/§12 item 11: `switch` target block ids, unique CFG edges, `trap` terminal, unreachable block retained with no predecessors |
 | `TC-UNIT-IR-0003` | `test_ir_aggregate_const` | design §3.1/§3.4: aggregate const image bytes; use-site synthetic `make` for nested const structs; `const` owns no object |
 | `TC-UNIT-IR-0004` | `test_ir_word_sizes` | standard §13.2.1/§13.2.2 and design §2.2: per-profile struct size, static object size/alignment, `sizeof isize/ptr/fnptr` const values in 32/64 |
-| `TC-UNIT-IR-0005` | `test_ir_forms` | design §12.11: field lvalue, `addr` on frame and static fields, `funcaddr`/`call`/`call_indirect` operands and named call argument, `sizeof` type parameter, static field object mapping |
+| `TC-UNIT-IR-0005` | `test_ir_forms` | design §12 item 11: field lvalue, `addr` on frame and static fields, `funcaddr`/`call`/`call_indirect` operands and named call argument, `sizeof` type parameter, static field object mapping |
 | `TC-UNIT-IR-0006` | `test_ir_print` | deterministic textual dump: exact golden text, 1-based spans, repeated print is identical |
 | `TC-UNIT-IR-0007` | `test_ir_sem_only` | a SEM-only analysis has no finalized `TcIR` |
 | `TC-UNIT-IR-0008` | `test_ir_static_layout` | standard §13.3: static objects use import-DAG reverse topological order (importers first, `module_order` ties), module source order, W/8 alignment and one object per module instance in a diamond |
@@ -169,7 +173,7 @@ instruction arrays grow.
 ### L1 AArch64 backend tests (`tc_aot_test`)
 
 `tc_aot_test` analyzes small programs, emits assembly to memory and inspects the
-lowering shape.  It currently runs 82 checks and needs no qemu/linker.
+lowering shape.  It currently runs 181 checks and needs no qemu/linker.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |
@@ -185,4 +189,5 @@ lowering shape.  It currently runs 82 checks and needs no qemu/linker.
 - [Testing guide](../README.md)
 - [Traceability and case-id rules](../traceability/README.md)
 - [0.0.46 language standard](../../docs/standards/TC语言及编译器标准-0.0.46.md)
+- [0.0.50 language standard](../../docs/standards/TC语言及编译器标准-0.0.50.md)
 - [Native compiler design](../../docs/designs/TC原生编译器设计说明书-0.0.46.md)

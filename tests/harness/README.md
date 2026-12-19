@@ -1,9 +1,9 @@
-# TC 0.0.46 test harness
+# TC test harness
 
-Dependency-free Python 3 harness for TC case metadata, the seven deciders from
-the test plan section 3.4, hard timeouts, output capture and fail-closed
-reporting.  Standard library only.  The harness never invokes a compiler and
-never uses the network; an adapter supplied by the caller provides compiler,
+Dependency-free Python 3 harness for the 0.0.46 baseline and 0.0.50 increments:
+TC case metadata, the seven deciders from test plan section 3.4, hard timeouts,
+output capture and fail-closed reporting. Standard library only. The harness never
+invokes a compiler and never uses the network; an adapter supplied by the caller provides compiler,
 VM, tool or generator behaviour.
 
 ## Quick start

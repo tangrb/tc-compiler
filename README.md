@@ -159,7 +159,7 @@ tc-aot --profile=aarch64-baremetal --emit=elf --output=program.elf program.tc
 - `--opt=O0|O2` 当前为零 pass 基线，语义一致。
 - `--trace=ir,call,mem,io,trap` 支持 text/jsonl、limit 与独立输出。
 - `--gdb`（兼容 `--gdb=0`）启动本机 GDBstub：Linux 和 macOS 均使用 `0700` 私有目录内的 Unix socket，
-  Linux 通过 `SO_PEERCRED`、macOS 通过 `getpeereid` 执行同用户校验；非零端口为用法错误。
+  Linux 通过 `SO_PEERCRED`、macOS 通过 `getpeereid` 执行同 UID/GID 校验；非零端口为用法错误。
   必须同时给出 `--gdb-stdout-journal=<dir>`。默认只读，`--gdb-allow-write` 开放受限写入。
 
 ### 原生后端 `tc-aot`
@@ -183,7 +183,8 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 - CT 按需求值、缓存、严格错误映射与静态初值。
 - 扁平 IR 最终化、冻结、确定性打印与几何扩容。
 - W 相关运行时语义核：整数、浮点、转换、精确格式化与输入。
-- 参考 VM：五区、对象与字段子对象、指针状态、全部 51 个 opcode、调用/`D`、I/O、
+- 参考 VM：五区、对象与字段子对象、指针状态、51 个基础源码 opcode 与私有 intrinsics
+  （raw asm 为 AOT-only）、调用/`D`、I/O、
   必选 trap、提交语义与 checked 检查。
 - 布局、帧、临时区和参数拷贝使用不回绕运算；VM 字段访问执行对象区间检查。
   导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式资源预算。
@@ -199,7 +200,8 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 | `arm32-baremetal` | Cortex-M7 / AAPCS32 ILP32 softfp | MPS2 AN500、semihosting stdout、CMSDK UART0 退出记录 |
 | `riscv32-baremetal` | RV32IMAFDC / ILP32 soft-float ABI | QEMU virt、NS16550A UART0、semihosting 退出记录、SiFive finisher |
 
-三个原生后端均覆盖全部 51 个 opcode，支持 checked build、多尺寸与未对齐访问、静态区、
+三个原生后端均覆盖全部 51 个基础源码 opcode 与 AOT-only raw asm，并支持私有 intrinsics lowering；
+均支持 checked build、多尺寸与未对齐访问、静态区、
 复位入口、BSS 清零、ELF/flat 产物与远距离分支。ABI 规则与范围限制见
 [ABI 规则矩阵](tests/conformance/abi/README.md)。
 
@@ -236,7 +238,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
   发现产品二进制，严格校验 manifest、构建树/清单根一致性与显式工具覆盖；root 权限负向测试
   切换到 `nobody`；LEX fuzz 使用 8×25 确定性分片并报告全局 trial。
 - 自动/手动 tag 发布统一校验 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、
-  禁止 `pull_request_target` 与失败开放步骤。
+  禁止 `pull_request_target` 与失败开放步骤。0.0.51 发布编排还要求 candidate bundle 依赖 macOS host、
+  Release gate 有界等待 tag CI/ASan 均成功，并拒绝重复发布已正式发布的 Release。
 
 ### 验证状态
 
@@ -272,6 +275,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | 0.0.55 | TC↔C 互操作 |
 | 0.0.56 | regalloc、SSA 与内联优化管线 |
 
+0.0.51 先完善发布编排与门禁，再按规划推进动态内存标准库。
+
 完整依赖、里程碑、风险与退出条件见
 [TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)。
 
@@ -299,7 +304,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 | 文档 | 内容 |
 | ---- | ---- |
-| [TC 语言及编译器标准 0.0.46](docs/standards/TC语言及编译器标准-0.0.46.md) | 已交付 0.0.49 基线的语言语义、诊断、编译器实现要求与平台档案 |
+| [TC 语言及编译器标准 0.0.46](docs/standards/TC语言及编译器标准-0.0.46.md) | clean-sheet 实现基线的语言语义、诊断、编译器实现要求与平台档案 |
 | [TC 语言及编译器标准 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 语言增量与 G14 实现的规范权威 |
 | [TC 原生编译器设计说明书 0.0.46](docs/designs/TC原生编译器设计说明书-0.0.46.md) | 扁平 TAC IR、运行时、平台档案、后端与分期路线 |
 | [TC 开发测试计划 0.0.46](docs/plans/TC开发测试计划-0.0.46.md) | 阶段、门禁、覆盖与可追溯性 |
@@ -328,14 +333,16 @@ src/
   contract/           契约检查与零 pass 策略
   diagnostic/         87 码闭集、生成表与首诊选择
   frontend/           input num lex parse module sem ct irgen
-  ir/                 type instr operand block region object structs pointer_state print linemap
-  runtime/            alloc io trap profile module_loader；semantics semantics_float32 format input
+  ir/                 type type_width instr operand block span region object address structs
+                      pointer_state asm intrinsic print linemap
+  runtime/            alloc io trap profile module_loader rt_config rt_memory rt_status wide；
+                      semantics semantics_float32 format input
   vm/                 解释器、内存、观测、GDBstub 与调试 ELF
-  backend/common      目标无关 freestanding 运行时模块与 target 描述
+  backend/common      目标无关 freestanding 运行时、ABI/帧/优化报告/asm 审计与 target 描述
   backend/aarch64     AArch64 后端与 semihosting/PL011 平台实例
   backend/arm32       Cortex-M7 后端与 MPS2 平台实例
   backend/riscv32     RISC-V32 后端与 QEMU virt 平台实例
-  driver/             tc/tc-vm/tc-aot、AOT 驱动、临时工作区与测试 runner
+  driver/             tc/tc-vm/tc-aot、profile 选择、AOT 驱动、临时工作区与测试 runner
   project/            名称校验、manifest/根发现、路径绑定与原子初始化
 tests/                单元、一致性、差分/ABI/平台、harness、golden、确定性、adversarial
 ```

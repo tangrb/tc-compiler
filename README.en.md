@@ -58,6 +58,8 @@ python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tm
 python3 tests/closeout.py --build-dir .tmp/build
 # Run only the 51 closing checks after gates have completed
 python3 tests/closeout.py --build-dir .tmp/build --phase static
+# Resume after interruption; --no-resume-static forces every closing check to rerun
+python3 tests/closeout.py --build-dir .tmp/build --phase static --no-resume-static
 # Run only the automation gates; --no-reuse-gates forces the raw gates
 python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 ```
@@ -165,7 +167,7 @@ the first `TC_RE_*` trap exits 1.
 - `--trace=ir,call,mem,io,trap` supports text/jsonl, limits and a separate output destination.
 - `--gdb` (with `--gdb=0` still accepted) starts a local GDBstub: Linux and macOS use a
   Unix socket in a private `0700` directory, with `SO_PEERCRED` on Linux and `getpeereid`
-  on macOS for same-user authentication. Nonzero ports are usage errors. It requires
+  on macOS for same-UID/GID authentication. Nonzero ports are usage errors. It requires
   `--gdb-stdout-journal=<dir>`,
   is read-only by default, and `--gdb-allow-write` enables restricted writes.
 
@@ -194,7 +196,8 @@ the artifact path.
 - Demand-driven CT evaluation, caching, strict error mapping and static initializers.
 - Flat IR finalization, freezing, deterministic printing and geometric growth.
 - W-aware runtime semantics for integers, floats, conversions, exact formatting and input.
-- Reference VM with five regions, objects/field sub-objects, pointer states, all 51 opcodes,
+- Reference VM with five regions, objects/field sub-objects, pointer states, all 51 base source
+  opcodes and private intrinsics (raw asm is AOT-only),
   calls/`D`, I/O, mandatory traps, commit semantics and checked-build checks.
 - Layout, frame, temporary and argument-copy arithmetic is non-wrapping, and VM field
   accesses enforce object ranges. Import closure, diagnostic count, duplicate-name checks
@@ -211,7 +214,8 @@ the artifact path.
 | `arm32-baremetal` | Cortex-M7 / AAPCS32 ILP32 softfp | MPS2 AN500, semihosting stdout, CMSDK UART0 exit record |
 | `riscv32-baremetal` | RV32IMAFDC / ILP32 soft-float ABI | QEMU virt, NS16550A UART0, semihosting exit record, SiFive finisher |
 
-All three native backends cover all 51 opcodes and support checked builds, multi-size and unaligned
+All three native backends cover all 51 base source opcodes and AOT-only raw asm, with
+private-intrinsic lowering. They support checked builds, multi-size and unaligned
 accesses, static data, reset entry, BSS clearing, ELF/flat artifacts and far branches. ABI rules and
 scope limits are in the [ABI rule matrix](tests/conformance/abi/README.md).
 
@@ -257,11 +261,13 @@ publication.
   Validation enforces RFC3339 timestamps, exact commit/SHA lengths, unique JSON keys, finite numbers,
   result-count invariants, JUnit summary/testcase/result-node consistency, a clean worktree and output
   identity, rejecting SKIP, disabled, empty, nested, count-only and hidden-failure reports.
-- product tools resolve from `TC_BUILD_DIR` with strict manifest, build/manifest root-consistency
+- Product tools resolve from `TC_BUILD_DIR` with strict manifest, build/manifest root-consistency
   and explicit-override checks, permission-negative tests drop to `nobody`, and LEX fuzz uses
   8×25 deterministic shards with global trial reporting.
 - Automatic and manual tag releases share commit/tag and signed-evidence gates, SHA-pinned actions,
-  read-only default permissions, and bans on `pull_request_target` and fail-open steps.
+  read-only default permissions, and bans on `pull_request_target` and fail-open steps. The 0.0.51
+  release orchestration also requires candidate bundles to depend on the macOS host job, a bounded
+  wait for successful tag CI and ASan runs, and rejection of already-published releases.
 
 ### Verification status
 
@@ -273,7 +279,7 @@ publication.
 - **G14 PASS:** 0.0.50 delivers raw asm and private intrinsics; full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass, branch closeout is complete and v0.0.50 is released.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
-  runtime gates. The [v0.0.48 Release](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.48) completed Gate, both platform builds and Publish successfully.
+  runtime gates, and the release is published.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial
   tests, while candidates and branch closeout run the full adversarial suite and a
   `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python
@@ -304,6 +310,8 @@ publication.
 | 0.0.54 | Concurrency and scheduling |
 | 0.0.55 | TC↔C interoperability |
 | 0.0.56 | regalloc, SSA and inlining pipeline |
+
+Version 0.0.51 first hardens release orchestration and gates, then advances the manual dynamic-memory standard library.
 
 Dependencies, milestones, risks and exit conditions are defined in the
 [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md).
@@ -338,7 +346,7 @@ from `PATH`.
 
 | Document | Purpose |
 | -------- | ------- |
-| [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) | Authority for 0.0.50 implementation; the delivered 0.0.49 baseline remains 0.0.46 |
+| [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) | Authority for 0.0.50 implementation; 0.0.46 remains the clean-sheet baseline |
 | [TC Native Compiler Design 0.0.46](docs/designs/TC原生编译器设计说明书-0.0.46.md) | Flat TAC IR, runtime, platform profiles, backend and phasing |
 | [TC Development Test Plan 0.0.46](docs/plans/TC开发测试计划-0.0.46.md) | Stages, gates, coverage and traceability |
 | [TC Development and Debugging Toolchain 0.0.47](docs/designs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
@@ -367,14 +375,16 @@ src/
   contract/           contract checks and zero-pass policy
   diagnostic/         closed 87-code set, generated table and first diagnostic
   frontend/           input num lex parse module sem ct irgen
-  ir/                 type instr operand block region object structs pointer_state print linemap
-  runtime/            alloc io trap profile module_loader; semantics semantics_float32 format input
+  ir/                 type type_width instr operand block span region object address structs
+                       pointer_state asm intrinsic print linemap
+  runtime/            alloc io trap profile module_loader rt_config rt_memory rt_status wide;
+                       semantics semantics_float32 format input
   vm/                 interpreter, memory, observation, GDBstub and debug ELF
-  backend/common      target-neutral freestanding runtime modules and target description
+  backend/common      target-neutral freestanding runtime, ABI/frame/opt-report/asm-audit modules and target description
   backend/aarch64     AArch64 backend and semihosting/PL011 platform instances
   backend/arm32       Cortex-M7 backend and MPS2 platform instance
   backend/riscv32     RISC-V32 backend and QEMU virt platform instance
-  driver/             tc/tc-vm/tc-aot, AOT driver, temporary workspace and test runner
+  driver/             tc/tc-vm/tc-aot, profile selection, AOT driver, temporary workspace and test runner
   project/            name validation, manifest/root discovery, path binding and atomic init
 tests/                unit, conformance, differential/ABI/platform, harness, golden,
                       determinism and adversarial suites

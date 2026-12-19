@@ -3,7 +3,7 @@
 本目录存放 TC-Compiler 的 StepCode 项目技能与提示词。项目规则以根目录
 [AGENTS.md](../AGENTS.md) 为准；0.0.50 实现的语言语义、诊断与平台档案以
 [TC 语言及编译器标准 0.0.50](../docs/standards/TC语言及编译器标准-0.0.50.md) 为唯一权威，
-已交付 0.0.49 基线见 [TC 语言及编译器标准 0.0.46](../docs/standards/TC语言及编译器标准-0.0.46.md)。
+clean-sheet 实现基线见 [TC 语言及编译器标准 0.0.46](../docs/standards/TC语言及编译器标准-0.0.46.md)。
 
 ## 技能
 

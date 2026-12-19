@@ -1,5 +1,9 @@
 # Conformance suites
 
+The S1–S10 section references below use the frozen 0.0.46 baseline. The current
+0.0.50 standard moves diagnostics and positions to `§13.3`/`§13.5.1`; S11/S12
+extend the suite without changing those baseline expectations.
+
 This tree holds the LEX/SYN, IMPORT and SEM static conformance cases and the
 positive acceptance/property gates.  Every case is derived from the standard,
 never backfilled from compiler output.
@@ -144,6 +148,16 @@ pass or a failure.
   `platform/s10_long_branch.py` builds a 30000-instruction function and checks
   the auipc/jalr far-branch lowering.  `tests/tools/s10_release_audit.py` checks the
   release surface.
+- S11 runtime modularization: `tools/s11_artifact_cases.py` and
+  `tools/s11_runtime_alloc.py` cover four-profile artifact/section/BSS audits,
+  real-allocator alignment, 16 KiB float tokens and mixed reads; the companion
+  entries are `conformance.s11_artifact`, `conformance.s11_runtime_alloc` and
+  `determinism.s11`.
+- S12 inline assembly and private intrinsics: `tests/tools/inline_asm_backend.py`
+  provides the conformance mode registered as `conformance.s12_inline_asm`, with
+  `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`,
+  `backend.asm_execution`, `runtime.intrinsics` and `determinism.s12` covering
+  the full product path. Fixtures live in `tests/fixtures/inline_asm/`.
 
 ## Directory layout
 
@@ -173,6 +187,7 @@ tests/conformance/
   platform/           S9 bare-metal/ARM32 and S10 RISC-V platform cases
   longterm/           S10 standard/boundary/differential/fuzz/platform corpus
   tools/              S7/S8/S9/S10 artifact/toolchain and static-parity checks
+  tools/s11_*         S11 artifact and runtime-allocator gates
   static/fuzz/        L7 property case (random bytes; no crash/hang)
 ```
 
@@ -241,5 +256,6 @@ Positive tool cases use `TC-TOOL-SYN-NNNN`; the property case uses
 
 - [0.0.46 test plan](../../docs/plans/TC开发测试计划-0.0.46.md)
 - [0.0.46 language standard](../../docs/standards/TC语言及编译器标准-0.0.46.md)
+- [0.0.50 language standard](../../docs/standards/TC语言及编译器标准-0.0.50.md)
 - [Harness guide](../harness/README.md)
 - [Testing guide](../README.md)

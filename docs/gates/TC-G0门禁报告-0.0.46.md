@@ -15,7 +15,7 @@
 | 项 | 证据 |
 | ---- | ---- |
 | 类型/IR/对象/档案契约 | `src/ir/`、`src/runtime/`、[CONTRACTS](../../src/CONTRACTS.md)；L0 `TC-L0-TYPE-0001`、`TC-L0-IR-0001`、`TC-L0-OBJ-0001` |
-| 80 码闭集与首诊 | `src/diagnostic/`；`trace.codes`、`trace.gen_c_table`、`trace.harness_codes` |
+| 诊断闭集与首诊 | `src/diagnostic/`；`trace.codes`、`trace.gen_c_table`、`trace.harness_codes`（G0 基线 80 码，当前 0.0.50 为 87 码） |
 | 零 pass 与私有构建 | `src/contract/optimizer.*`；三入口只链接私有 `tc_core`，无公共 ABI |
 | 测试基建 | `tests/harness/`、`tests/traceability/`、`tests/golden/`；失败关闭自测 |
 | 当前规模 | CTest 注册总数为 158（fast 78），2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行） |

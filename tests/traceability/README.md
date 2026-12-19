@@ -1,8 +1,9 @@
 # Traceability and structural coverage
 
 This directory implements the traceability skeleton required by the 0.0.46 test
-plan §3.6, §7.5, §8 and §10.1. It owns the closed 87-code table, generated C
-diagnostic table and structural coverage matrix.
+plan §3.6, §7.5, §8 and §10.1, extended by the 0.0.50 development test plan.
+It owns the closed 87-code table, generated C diagnostic table and structural
+coverage matrix.
 
 ## Quick start
 

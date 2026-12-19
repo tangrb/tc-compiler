@@ -29,8 +29,8 @@ Chinese: [README.md](README.md)。
 
 | Document | Purpose |
 | --- | --- |
-| [TC Language and Compiler Specification 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | Delivered 0.0.49 baseline: syntax, semantics, diagnostics, compiler requirements and platform profiles (80 codes) |
-| [TC Language and Compiler Specification 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | Frozen 0.0.50: AOT inline assembly, 52 source opcodes, 87 diagnostics and private intrinsics boundary |
+| [TC Language and Compiler Specification 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | Clean-sheet baseline: syntax, semantics, diagnostics, compiler requirements and platform profiles (80 codes) |
+| [TC Language and Compiler Specification 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | Frozen and released 0.0.50: AOT inline assembly, 52 source opcodes, 87 diagnostics and private intrinsics boundary |
 
 ### Detailed designs
 
