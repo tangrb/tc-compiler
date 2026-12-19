@@ -1,4 +1,4 @@
-# Gate status (0.0.46–0.0.50)
+# Gate status (0.0.46–0.0.51)
 
 This directory keeps only current gate conclusions and reproducible evidence entry points.
 Round-by-round audits, fix logs, historical commits and environment snapshots remain in git history.
@@ -22,12 +22,13 @@ semantic authorities.
 | G12 | 0.0.48 bare-metal size reduction and runtime modularization | **PASS** | [G12](TC-G12门禁报告-0.0.48.md) |
 | G13 | 0.0.49 backend execution efficiency | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
 | G14 | 0.0.50 inline assembly and private intrinsics | **PASS** | [Gate report](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
+| G15 | 0.0.51 release orchestration and safety | **PASS (local)** | [Gate report](TC-G15门禁报告-0.0.51.md), [Development test plan](../plans/TC开发计划-0.0.51.md), [Detailed design](../designs/TC发布编排详细设计-0.0.51.md) |
 
 ## Current conclusion
 
 - G0–G14 PASS. The 0.0.50 standard, design and development test plan are frozen; G14-A–G14-H pass,
   branch closeout is complete and v0.0.50 is released.
-- Version 0.0.51 is in development, with release-orchestration hardening: candidate bundles depend on the macOS host job, the Release gate waits for tag CI/ASan with a bounded timeout, and duplicate releases are rejected.
+- Version 0.0.51 is a release candidate: the toolchain version is 0.0.51 and the local G15 release gate passes. Candidate bundles depend on the macOS host job; the Release gate validates annotated gate tags, queries Releases directly by tag, permits draft recovery only through manual dispatch, waits for tag CI/ASan with a bounded timeout, and rejects duplicate publication. The formal Release remains pending.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
   the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 135 real source/descriptor files with sidecars and covers 100 structural requirements. `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` are real product suites.
 - The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
@@ -77,12 +78,13 @@ semantic authorities.
 | 0.0.50 release hardening | `adversarial.release_workflow`, `adversarial.backend_efficiency_m0a`, `conformance.abi_reverse`, `tests/tools/abi_mutation_audit.py`, CI required-tool and tracked-fixture checks |
 | 0.0.50 implementation security | `adversarial.security_hardening`, `vm.gdb.protocol`, `project.test_runner`, `src/CONTRACTS.md` |
 | 0.0.50 acceptance infrastructure | `tests/acceptance.py`, `tests/closeout.py`, `tests/tools/acceptance_bundle.py`, `tests/tools/test_impact.py`, CI/ASan/GDB Evidence/nightly workflows |
-| 0.0.51 release orchestration (in development) | `adversarial.release_workflow`, `release.s10_audit`, macOS `test-host` dependency, bounded tag CI/ASan wait and duplicate-release protection |
+| 0.0.51 release orchestration | `adversarial.release_workflow`, `release.s10_audit`, macOS `test-host` dependency, annotated gate-tag identity/ancestry, direct Release lookup, manual draft recovery, bounded tag CI/ASan wait and duplicate-release protection |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the
 [0.0.48 record](TC-G12门禁报告-0.0.48.md), [0.0.49 record](TC-G13门禁报告-0.0.49.md) and
-[0.0.50 admission record](TC-G14门禁报告-0.0.50.md).
+[0.0.50 admission record](TC-G14门禁报告-0.0.50.md); the 0.0.51 local release-gate
+conclusion is in the [G15 record](TC-G15门禁报告-0.0.51.md).
 
 ## Adversarial review evidence
 

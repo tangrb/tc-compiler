@@ -1,6 +1,6 @@
 # TC frozen contracts and toolchain governance
 
-**Language status: frozen at 0.0.50. Toolchain version: 0.0.50.** This file is the
+**Language status: frozen at 0.0.50. Toolchain version: 0.0.51.** This file is the
 index for frozen language contracts and current private implementation conventions.
 Language legality, diagnostics and observable behavior are governed by
 [the 0.0.50 standard](../docs/standards/TC语言及编译器标准-0.0.50.md); architecture is
@@ -58,7 +58,7 @@ contract check.
 ## Toolchain governance
 
 - `TC_LANGUAGE_VERSION` is `0.0.50`, `TC_CONTRACT_VERSION` is `2`, and
-  `TC_TOOLCHAIN_VERSION` is `0.0.50`. Version output identifies both versions and
+  `TC_TOOLCHAIN_VERSION` is `0.0.51`. Version output identifies both versions and
   the tool role; the three exact lines are asserted by the CLI and release tests.
 - `tc_impl_error_exit()` in `driver/cli.c` is the only private implementation-error
   mapping: `TC_IMPL_OK`→0, `TC_IMPL_USAGE`→2, `TC_IMPL_IO`→70,

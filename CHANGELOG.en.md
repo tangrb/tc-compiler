@@ -2,9 +2,12 @@
 
 ## [0.0.51]
 
-### In development
+### Release candidate
 
 - Hardened release orchestration: the Release gate waits for successful tag CI and ASan runs with a bounded timeout, candidate bundles depend on the macOS host job, and already-published releases are rejected before rebuild or asset replacement.
+- The Release gate validates annotated gate tags, requires the gate commit to equal and be an ancestor of the final candidate, queries Releases directly by tag, and permits draft recovery only through manual dispatch.
+- Bumped the toolchain version to 0.0.51, pointed SIGNER_REF at `tc-0.0.51`, and updated the release audit to validate the current version, G15 record and frozen status.
+- ASan options now come from a shared platform-aware script: Linux enables leak detection, macOS disables it automatically, and unsupported platforms fail closed.
 - Rebuilt the 0.0.51–0.0.60 roadmap and stage documents with G16a/G16b, G19a/G19b and G23a/G23b subphases, gate tags and the R0–R4 release trains. Version 0.0.53 establishes SLI, private type descriptors, a metadata region, generational objects and a typed allocator; 0.0.56 uses an ISR event queue with safe-point dispatch; 0.0.57 adds TaskDesc/schedule table/RAM manifest; 0.0.59 separates execution facts from VM run-state work.
 - Added detailed designs, development test plans and acceptance criteria for 0.0.51–0.0.60. Fixed-buffer and string standard libraries, core arrays, core strings/literals, source-level C FFI, general concurrency and SSA/regalloc/inlining stay outside the mainline.
 

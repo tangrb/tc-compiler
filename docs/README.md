@@ -96,6 +96,7 @@ English: [README.en.md](README.en.md)。
 | [G12 门禁报告](gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论、内部验证入口与当前限制 |
 | [G13 门禁报告](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
 | [G14 门禁报告](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 结论、证据入口与当前限制 |
+| [G15 门禁报告](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 发布编排/G15 本地结论、证据入口与当前限制 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [候选验收 bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | candidate/ASan bundle 的内容身份、阶段汇总、证据与文件哈希 |
 | [候选验收 bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | bundle 的仓库、工作流、run、event、ref、时间与 runner 身份 |
@@ -108,7 +109,7 @@ English: [README.en.md](README.en.md)。
 [tests/README.md](../tests/README.md)，门禁结论见 [门禁状态](gates/README.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
-- 当前工具链与语言版本为 0.0.50，契约版本为 2；G0–G14 全部通过，v0.0.50 已正式发布。
+- 当前工具链版本为 0.0.51，语言版本为 0.0.50，契约版本为 2；G0–G14 全部通过，G15 本地发布门禁通过，v0.0.50 已正式发布，v0.0.51 正式 Release 待执行。
 - 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。
 - 实现安全边界与资源预算见 [`src/CONTRACTS.md`](../src/CONTRACTS.md)，回归入口为 `adversarial.security_hardening`。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。

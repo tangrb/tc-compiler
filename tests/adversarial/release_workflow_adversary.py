@@ -571,6 +571,34 @@ def main() -> int:
         ("duplicate-release-guard", release.replace(
             "Release $RELEASE_TAG is already published",
             "replacing existing release", 1)),
+        ("gate-tag-derivation", release.replace(
+            'gate_tag="gate-v${release_version%%[-+]*}"',
+            'gate_tag="gate-v0.0.50"', 1)),
+        ("gate-tag-fetch", release.replace(
+            '"+refs/tags/$gate_tag:refs/tags/$gate_tag"',
+            '"+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"', 1)),
+        ("gate-tag-annotated", release.replace(
+            'if [[ "$(git cat-file -t "refs/tags/$gate_tag")" != "tag" ]]; then',
+            "if false; then", 1)),
+        ("gate-tag-commit", release.replace(
+            'if [[ "$gate_commit" != "$RELEASE_COMMIT" ]]; then',
+            "if false; then", 1)),
+        ("gate-tag-ancestor", release.replace(
+            'if ! git merge-base --is-ancestor "$gate_commit" "$RELEASE_COMMIT"; then',
+            "if false; then", 1)),
+        ("release-direct-query", release.replace(
+            'gh release view "$RELEASE_TAG"',
+            "gh release list --limit 100", 1)),
+        ("release-query-fail-open", release.replace(
+            'elif [[ "$release_state" == *"release not found"* ]]; then\n'
+            '            release_state=""\n'
+            '          else\n'
+            '            echo "$release_state" >&2\n'
+            '            exit 1',
+            'else\n            release_state=""', 1)),
+        ("draft-auto-recovery", release.replace(
+            'if [[ "$release_state" == "true" && "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then',
+            "if false; then", 1)),
     )
     for name, mutated in mutations:
         found: list[str] = []

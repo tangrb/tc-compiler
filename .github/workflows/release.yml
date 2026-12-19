@@ -79,10 +79,41 @@ jobs:
             echo "release tag does not point at the audited commit" >&2
             exit 1
           fi
-          release_state="$(gh release list --limit 100 --json tagName,isDraft \
-            --jq '.[] | select(.tagName == "'"$RELEASE_TAG"'") | .isDraft')"
+          release_version="${RELEASE_TAG#v}"
+          gate_tag="gate-v${release_version%%[-+]*}"
+          if ! git fetch --no-tags origin \
+              "+refs/tags/$gate_tag:refs/tags/$gate_tag"; then
+            echo "required gate tag $gate_tag is missing" >&2
+            exit 1
+          fi
+          if [[ "$(git cat-file -t "refs/tags/$gate_tag")" != "tag" ]]; then
+            echo "gate tag $gate_tag must be annotated" >&2
+            exit 1
+          fi
+          gate_commit="$(git rev-list -n 1 "$gate_tag^{commit}")"
+          if [[ "$gate_commit" != "$RELEASE_COMMIT" ]]; then
+            echo "R0 gate tag $gate_tag must point at the release candidate" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$gate_commit" "$RELEASE_COMMIT"; then
+            echo "gate tag $gate_tag is not an ancestor of the release candidate" >&2
+            exit 1
+          fi
+          if release_state="$(gh release view "$RELEASE_TAG" \
+              --json isDraft --jq '.isDraft' 2>&1)"; then
+            :
+          elif [[ "$release_state" == *"release not found"* ]]; then
+            release_state=""
+          else
+            echo "$release_state" >&2
+            exit 1
+          fi
           if [[ "$release_state" == "false" ]]; then
             echo "Release $RELEASE_TAG is already published" >&2
+            exit 1
+          fi
+          if [[ "$release_state" == "true" && "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
+            echo "draft Release $RELEASE_TAG requires manual recovery" >&2
             exit 1
           fi
           previous_tag=""

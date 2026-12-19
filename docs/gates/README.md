@@ -1,4 +1,4 @@
-# 门禁状态（0.0.46–0.0.50）
+# 门禁状态（0.0.46–0.0.51）
 
 本目录只保留当前门禁结论与可复现证据入口。逐轮审计、修复过程、历史 commit 与环境快照保留在
 git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源，不作为门禁或语义权威。
@@ -20,11 +20,12 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | G12 | 0.0.48 裸机瘦身与运行时模块化 | **PASS** | [G12](TC-G12门禁报告-0.0.48.md) |
 | G13 | 0.0.49 后端执行效率 | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
 | G14 | 0.0.50 内联汇编与私有 intrinsics | **PASS** | [门禁报告](TC-G14门禁报告-0.0.50.md)、[开发测试计划](../plans/TC开发计划-0.0.50.md)、[详细设计](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
+| G15 | 0.0.51 发布编排与发布安全 | **PASS（本地）** | [门禁报告](TC-G15门禁报告-0.0.51.md)、[开发测试计划](../plans/TC开发计划-0.0.51.md)、[详细设计](../designs/TC发布编排详细设计-0.0.51.md) |
 
 ## 当前结论
 
 - G0–G14 全部通过；0.0.50 标准、设计与开发测试计划已冻结，G14-A–G14-H PASS 且分支收尾完成，v0.0.50 已正式发布。
-- 0.0.51 开发中，当前完善发布编排：candidate bundle 依赖 macOS host，Release gate 有界等待 tag CI/ASan，并增加重复发布保护。
+- 0.0.51 为发布候选：工具链版本已升级为 0.0.51，G15 本地发布门禁通过；candidate bundle 依赖 macOS host，Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、有界等待 tag CI/ASan，并拒绝重复发布。正式 Release 待执行。
 - 0.0.50 规定 AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有
   intrinsics 边界；schema 2 manifest 从 50 个 case、135 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；`frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 均为真实产品套件。
 - 0.0.50 registry 只使用 TC 核心类型，helper 调用方式非 ABI；directive 边界覆盖标签、语句
@@ -57,11 +58,12 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | 0.0.50 发布加固 | `adversarial.release_workflow`、`adversarial.backend_efficiency_m0a`、`conformance.abi_reverse`、`tests/tools/abi_mutation_audit.py`、CI 必需工具与 fixture tracked 检查 |
 | 0.0.50 实现安全 | `adversarial.security_hardening`、`vm.gdb.protocol`、`project.test_runner`、`src/CONTRACTS.md` |
 | 0.0.50 验收基建 | `tests/acceptance.py`、`tests/closeout.py`、`tests/tools/acceptance_bundle.py`、`tests/tools/test_impact.py`、CI/ASan/GDB Evidence/nightly 工作流 |
-| 0.0.51 开发中发布编排 | `adversarial.release_workflow`、`release.s10_audit`、macOS `test-host` 依赖、tag CI/ASan 有界等待与重复发布保护 |
+| 0.0.51 发布编排 | `adversarial.release_workflow`、`release.s10_audit`、macOS `test-host` 依赖、annotated gate tag 身份/祖先校验、直接 Release 查询、draft 手动恢复、tag CI/ASan 有界等待与重复发布保护 |
 
 0.0.50 产品入口均已实现为真实套件，G14 PASS，v0.0.50 已正式发布。各阶段结论、复现命令与当前限制见
 [0.0.48 记录](TC-G12门禁报告-0.0.48.md)、[0.0.49 记录](TC-G13门禁报告-0.0.49.md)与
-[0.0.50 准入记录](TC-G14门禁报告-0.0.50.md)。
+[0.0.50 准入记录](TC-G14门禁报告-0.0.50.md)；0.0.51 本地发布门禁结论见
+[G15 记录](TC-G15门禁报告-0.0.51.md)。
 
 ## 对抗审查证据
 

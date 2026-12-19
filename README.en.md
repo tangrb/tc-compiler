@@ -10,10 +10,10 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | ---- | -------------- |
 | Language version | `0.0.50` |
 | Contract version | `2` |
-| Toolchain version | `0.0.50` |
+| Toolchain version | `0.0.51` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths; 0.0.50 AOT-only raw asm and private runtime intrinsics |
-| Gates | G0–G14 PASS |
-| Current stage | 0.0.50 is released; 0.0.51 is in development |
+| Gates | G0–G14 PASS; G15 local release gate PASS |
+| Current stage | 0.0.51 release candidate; formal Release pending |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -277,6 +277,7 @@ publication.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
 - **G14 PASS:** 0.0.50 delivers raw asm and private intrinsics; full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass, branch closeout is complete and v0.0.50 is released.
+- **G15 local release gate PASS:** the 0.0.51 release candidate validates annotated gate tags, direct Release lookup, manual-only draft recovery, bounded tag CI/ASan waiting and duplicate-publication protection; the formal Release remains pending.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates, and the release is published.
@@ -295,7 +296,8 @@ publication.
   [M4 record](docs/gates/TC-M4集成对抗记录-0.0.48.md), the
   [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md), the
   [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md), the
-  [G14 record](docs/gates/TC-G14门禁报告-0.0.50.md) and [tests/README.md](tests/README.md).
+  [G14 record](docs/gates/TC-G14门禁报告-0.0.50.md),
+  [G15 record](docs/gates/TC-G15门禁报告-0.0.51.md) and [tests/README.md](tests/README.md).
 
 ## Development roadmap
 
@@ -367,7 +369,8 @@ from `PATH`.
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
 | [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |
-| [Gate status](docs/gates/README.en.md) | G0–G14 conclusions and evidence entry points |
+| [G15 gate record](docs/gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration and local gate conclusion |
+| [Gate status](docs/gates/README.en.md) | G0–G15 conclusions and evidence entry points |
 | [Adversarial testing and review plan](docs/process/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

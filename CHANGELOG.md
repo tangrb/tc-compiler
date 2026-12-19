@@ -2,9 +2,12 @@
 
 ## [0.0.51]
 
-### 开发中
+### 发布候选
 
 - 完善自动发布依赖：Release gate 有界等待 tag CI 与 ASan 均成功，candidate bundle 依赖 macOS host，并拒绝重复发布已正式发布的 Release。
+- Release gate 校验 annotated gate tag、gate commit 与最终候选一致且为候选祖先；Release 按 tag 直接查询，draft 仅允许手动 dispatch 恢复。
+- 工具链版本升级为 0.0.51，SIGNER_REF 指向 `tc-0.0.51`；发布审计同步校验当前版本、G15 记录与冻结状态。
+- ASan 选项由共享脚本按平台选择：Linux 启用 leak detection，macOS 自动关闭，其他平台失败关闭。
 - 重建 0.0.51–0.0.60 路线与阶段文档：引入 G16a/G16b、G19a/G19b、G23a/G23b 子阶段，gate tag 与 R0–R4 发布列车；0.0.53 建立 SLI、私有类型描述符、metadata 区、代际对象和 typed allocator，0.0.56 采用 ISR 事件队列与安全点分发，0.0.57 引入 TaskDesc/schedule table/RAM manifest，0.0.59 拆分执行事实层与 VM 运行态。
 - 补齐 0.0.51–0.0.60 详细设计、开发测试计划和验收标准；固定缓冲区标准库、字符串标准库、核心数组、核心字符串/字面量、源码级 C FFI、通用并发及 SSA/regalloc/inline 不在主线。
 

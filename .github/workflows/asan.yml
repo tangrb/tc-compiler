@@ -22,7 +22,6 @@ jobs:
     timeout-minutes: 120
     env:
       TC_TEST_JOBS: 2
-      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
 
     steps:
@@ -30,6 +29,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+
+      - name: Configure ASan options
+        run: echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: |
@@ -75,7 +77,6 @@ jobs:
     timeout-minutes: 120
     env:
       TC_TEST_JOBS: 2
-      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
 
     steps:
@@ -83,6 +84,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+
+      - name: Configure ASan options
+        run: echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: |

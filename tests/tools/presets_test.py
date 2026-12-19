@@ -434,6 +434,44 @@ def main() -> int:
         text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
         check("Run adversarial and diff gate" in text,
               f"{workflow} runs the explicit adversarial gate")
+    asan_text = (ROOT / ".github/workflows/asan.yml").read_text(encoding="utf-8")
+    check(".github/scripts/asan-options.sh" in asan_text,
+          "ASan workflow selects platform options through the shared script")
+    check("ASAN_OPTIONS: detect_leaks=1" not in asan_text,
+          "ASan workflow does not hard-code Linux leak detection")
+    asan_options = ROOT / ".github/scripts/asan-options.sh"
+    check(asan_options.is_file(), "shared ASan options script exists")
+    if asan_options.is_file():
+        with tempfile.TemporaryDirectory(prefix="asan-options-",
+                                         dir=ROOT / ".tmp") as temporary:
+            fake_bin = Path(temporary)
+            fake_uname = fake_bin / "uname"
+            for platform, expected in (
+                    ("Darwin", "detect_leaks=0:halt_on_error=1\n"),
+                    ("Linux", "detect_leaks=1:halt_on_error=1\n")):
+                fake_uname.write_text(
+                    f"#!/bin/sh\nprintf '%s\\n' '{platform}'\n", encoding="utf-8")
+                fake_uname.chmod(0o755)
+                environment = dict(os.environ)
+                environment["PATH"] = str(fake_bin) + os.pathsep + environment.get("PATH", "")
+                result = subprocess.run(
+                    ["sh", str(asan_options)], cwd=ROOT, env=environment,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+                check(result.returncode == 0 and
+                      result.stdout.decode("utf-8", "replace") == expected and
+                      not result.stderr,
+                      f"ASan options select the expected {platform} policy")
+            fake_uname.write_text("#!/bin/sh\nprintf '%s\\n' 'FreeBSD'\n",
+                                  encoding="utf-8")
+            fake_uname.chmod(0o755)
+            environment = dict(os.environ)
+            environment["PATH"] = str(fake_bin) + os.pathsep + environment.get("PATH", "")
+            unsupported = subprocess.run(
+                ["sh", str(asan_options)], cwd=ROOT, env=environment,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+            check(unsupported.returncode != 0 and
+                  b"unsupported ASan platform" in unsupported.stderr,
+                  "ASan options fail closed on unsupported platforms")
     release_text = (ROOT / ".github/workflows/release.yml").read_text(
         encoding="utf-8")
     check("Verify candidate acceptance bundles" in release_text,

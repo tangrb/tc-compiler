@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S10 release audit (test plan S10 / design §12/§14/§15).
 
-Checks the release surface of the 0.0.50 toolchain with frozen 0.0.50
+Checks the release surface of the 0.0.51 toolchain with frozen 0.0.50
 language contracts:
 
   * closed diagnostic set (72 TC_CE_* + 15 TC_RE_*), no extra codes;
@@ -194,9 +194,20 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             'if [[ "$ci_state" == "completed:success" && "$asan_state" == "completed:success" ]]; then',
             'if [[ "$asan_state" == completed:* && "$asan_state" != "completed:success" ]]; then',
             "Release $RELEASE_TAG is already published",
-            'gh release list --limit 100 --json tagName,isDraft',
+            'gh release view "$RELEASE_TAG"',
+            "--json isDraft --jq '.isDraft'",
+            'elif [[ "$release_state" == *"release not found"* ]]; then',
+            'echo "$release_state" >&2',
+            'gate_tag="gate-v${release_version%%[-+]*}"',
+            '"+refs/tags/$gate_tag:refs/tags/$gate_tag"',
+            'if [[ "$(git cat-file -t "refs/tags/$gate_tag")" != "tag" ]]; then',
+            'if [[ "$gate_commit" != "$RELEASE_COMMIT" ]]; then',
+            'if ! git merge-base --is-ancestor "$gate_commit" "$RELEASE_COMMIT"; then',
+            'if [[ "$release_state" == "true" && "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then',
             'gh run download "$run_id" --name gdb-e2e-evidence'):
         require(needle, f"release workflow lacks gate {needle!r}")
+    if "gh release list --limit 100" in workflow:
+        failures.append(f"{CASE_ID}: release lookup must bind the tag directly")
     if "--phase ctest" in workflow or "--phase gates" in workflow:
         failures.append(f"{CASE_ID}: release must reuse candidate bundles, not rerun full phases")
     if workflow.count("tests/tools/acceptance_bundle.py verify") != 2:
@@ -266,11 +277,12 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
     if not 0 <= wait_step < bundle_step:
         failures.append(
             f"{CASE_ID}: release does not wait for tag CI and ASan before bundle verification")
+    gate_check = workflow.find('gate_tag="gate-v${release_version%%[-+]*}"')
     duplicate_check = workflow.find("Release $RELEASE_TAG is already published")
     evidence_directory = workflow.find("mkdir -p build")
-    if not 0 <= duplicate_check < evidence_directory:
+    if not 0 <= gate_check < duplicate_check < evidence_directory:
         failures.append(
-            f"{CASE_ID}: duplicate published Release is not rejected before evidence collection")
+            f"{CASE_ID}: gate tag or duplicate Release is not rejected before evidence collection")
     require_pattern(
         r"s10_release_audit\.py\s+--check\s*\\\s*\n\s*"
         r"--require-g11-evidence=build/gdb-e2e",
@@ -536,9 +548,9 @@ def check_artifacts(failures: list[str]) -> None:
     finally:
         shutil.rmtree(directory, ignore_errors=True)
     versions = {
-        "tc": ("TC_PROJECT", "tc 0.0.50 (language 0.0.50; project tool)\n"),
-        "tc-vm": ("TC_VM", "tc-vm 0.0.50 (language 0.0.50; reference VM)\n"),
-        "tc-aot": ("TC_AOT", "tc-aot 0.0.50 (language 0.0.50; native AOT)\n"),
+        "tc": ("TC_PROJECT", "tc 0.0.51 (language 0.0.50; project tool)\n"),
+        "tc-vm": ("TC_VM", "tc-vm 0.0.51 (language 0.0.50; reference VM)\n"),
+        "tc-aot": ("TC_AOT", "tc-aot 0.0.51 (language 0.0.50; native AOT)\n"),
     }
     for name, (env, expected) in versions.items():
         proc = subprocess.run([tool(name, env), "--version"],
@@ -640,27 +652,41 @@ def check_docs(failures: list[str]) -> None:
     workflow_checks = re.search(
         r"(\d+) release-workflow structure/mutation/shell",
         read("tests/adversarial/README.md"))
-    if workflow_checks is None or workflow_checks.group(1) != "249":
+    if workflow_checks is None or workflow_checks.group(1) != "257":
         failures.append(
             f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
     gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
     if not gate.is_file():
         failures.append(f"{CASE_ID}: missing G10 gate record")
+    g15 = ROOT / "docs/gates/TC-G15门禁报告-0.0.51.md"
+    if not g15.is_file():
+        failures.append(f"{CASE_ID}: missing G15 gate record")
+    for relative in ("docs/plans/TC开发计划-0.0.51.md",
+                     "docs/designs/TC发布编排详细设计-0.0.51.md"):
+        if "重建版草案" in read(relative):
+            failures.append(f"{CASE_ID}: {relative} is still a draft")
+    if 'SIGNER_REF = "refs/heads/tc-0.0.51"' not in read("tests/tools/g11_evidence.py"):
+        failures.append(f"{CASE_ID}: G11 signer ref is not the 0.0.51 release branch")
+    if "| 工具链版本 | `0.0.51` |" not in read("README.md"):
+        failures.append(f"{CASE_ID}: README.md has a stale toolchain version")
+    if "| Toolchain version | `0.0.51` |" not in read("README.en.md"):
+        failures.append(f"{CASE_ID}: README.en.md has a stale toolchain version")
     version_h = read("src/base/version.h")
     if '#define TC_LANGUAGE_VERSION "0.0.50"' not in version_h:
         failures.append(f"{CASE_ID}: language version is not 0.0.50")
-    if '#define TC_TOOLCHAIN_VERSION "0.0.50"' not in version_h:
-        failures.append(f"{CASE_ID}: toolchain version is not 0.0.50")
-    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.50(?:\s|\))",
+    if '#define TC_TOOLCHAIN_VERSION "0.0.51"' not in version_h:
+        failures.append(f"{CASE_ID}: toolchain version is not 0.0.51")
+    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.51(?:\s|\))",
                      read("CMakeLists.txt")):
-        failures.append(f"{CASE_ID}: CMake project version is not 0.0.50")
+        failures.append(f"{CASE_ID}: CMake project version is not 0.0.51")
     for changelog in ("CHANGELOG.md", "CHANGELOG.en.md"):
         text = read(changelog)
         if "0.0.50" not in text:
             failures.append(f"{CASE_ID}: {changelog} lacks the language version")
-        if len(re.findall(r"(?m)^## \[0\.0\.50\](?:\s|$)", text)) != 1:
-            failures.append(
-                f"{CASE_ID}: {changelog} lacks one exact 0.0.50 heading")
+        for version in ("0.0.50", "0.0.51"):
+            if len(re.findall(rf"(?m)^## \[{re.escape(version)}\](?:\s|$)", text)) != 1:
+                failures.append(
+                    f"{CASE_ID}: {changelog} lacks one exact {version} heading")
         headings = re.findall(r"(?m)^#{1,3} .*?(\d+\.\d+\.\d+)", text)
         duplicates = {item for item in headings if headings.count(item) > 1}
         if duplicates:
@@ -897,7 +923,22 @@ def selftest() -> int:
                                    "name: forged-evidence", 1),
          check_release_surface),
         ("CMakeLists.txt",
-         lambda text: text.replace("VERSION 0.0.50", "VERSION 0.0.500"),
+         lambda text: text.replace("VERSION 0.0.51", "VERSION 0.0.510"),
+         check_docs),
+        ("src/base/version.h",
+         lambda text: text.replace('TC_TOOLCHAIN_VERSION "0.0.51"',
+                                   'TC_TOOLCHAIN_VERSION "0.0.50"', 1),
+         check_docs),
+        ("tests/tools/g11_evidence.py",
+         lambda text: text.replace('SIGNER_REF = "refs/heads/tc-0.0.51"',
+                                   'SIGNER_REF = "refs/heads/tc-0.0.50"', 1),
+         check_docs),
+        ("README.md",
+         lambda text: text.replace("| 工具链版本 | `0.0.51` |",
+                                   "| 工具链版本 | `0.0.50` |", 1),
+         check_docs),
+        ("docs/plans/TC开发计划-0.0.51.md",
+         lambda text: text.replace("文档状态：已冻结", "文档状态：重建版草案", 1),
          check_docs),
         ("CHANGELOG.md",
          lambda text: text.replace("## [0.0.50]", "### [0.0.50]"),
@@ -928,6 +969,46 @@ def selftest() -> int:
          lambda text: text.replace("Release $RELEASE_TAG is already published",
                                    "replacing existing release", 1),
          check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace('gate_tag="gate-v${release_version%%[-+]*}"',
+                                   'gate_tag="gate-v0.0.50"', 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace('"+refs/tags/$gate_tag:refs/tags/$gate_tag"',
+                                   '"+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"', 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             'if [[ "$(git cat-file -t "refs/tags/$gate_tag")" != "tag" ]]; then',
+             "if false; then", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace('if [[ "$gate_commit" != "$RELEASE_COMMIT" ]]; then',
+                                   "if false; then", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             'if ! git merge-base --is-ancestor "$gate_commit" "$RELEASE_COMMIT"; then',
+             "if false; then", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace('gh release view "$RELEASE_TAG"',
+                                   "gh release list --limit 100", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             'elif [[ "$release_state" == *"release not found"* ]]; then\n'
+             '            release_state=""\n'
+             '          else\n'
+             '            echo "$release_state" >&2\n'
+             '            exit 1',
+             'else\n            release_state=""', 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             'if [[ "$release_state" == "true" && "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then',
+             "if false; then", 1),
+         check_release_surface),
         (".github/workflows/ci.yml",
          lambda text: text.replace(
              "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]",
@@ -948,8 +1029,8 @@ def selftest() -> int:
          lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
          check_docs),
         ("tests/adversarial/README.md",
-         lambda text: text.replace("249 release-workflow structure/mutation/shell",
-                                   "234 release-workflow structure/mutation/shell", 1),
+         lambda text: text.replace("257 release-workflow structure/mutation/shell",
+                                   "246 release-workflow structure/mutation/shell", 1),
          check_docs),
     )
     for target, replacement, checker in mutations:

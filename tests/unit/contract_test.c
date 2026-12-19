@@ -54,7 +54,7 @@ static void test_contract_and_code_table(void) {
     CHECK(tc_contract_check() == NULL);
     CHECK(tc_diag_contract_violation() == NULL);
     CHECK(strcmp(TC_LANGUAGE_VERSION, "0.0.50") == 0);
-    CHECK(strcmp(TC_TOOLCHAIN_VERSION, "0.0.50") == 0);
+    CHECK(strcmp(TC_TOOLCHAIN_VERSION, "0.0.51") == 0);
     CHECK_EQ_INT(TC_CONTRACT_VERSION, 2);
     CHECK_EQ_INT(87, TC_DIAG_CODE_COUNT);
     CHECK_EQ_INT(72, TC_DIAG_CE_COUNT);
