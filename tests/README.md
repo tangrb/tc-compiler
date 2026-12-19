@@ -43,7 +43,7 @@ PASS 证据。
 `backend.perf`，覆盖字段/复制、帧/调用、四 profile 浮点 fuzz、`--opt-report`、FP 状态和
 动态指令/ELF 测量；0.0.49 已正式发布且 G13 PASS。
 
-0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，FD–M4 与 G14 PASS。
+0.0.50 的语言标准、内联汇编与运行时 intrinsics 设计、开发测试计划已冻结，FD–M4 与 G14 PASS，v0.0.50 已正式发布。
 `fixtures/inline_asm/` 使用 schema 2，从 50 个 case、135 个真实源码/descriptor 与 sidecar 生成 manifest，覆盖 100 项结构要求并登记诊断位置样本，
 逐 fixture 校验契约、selector/profile、VM/intrinsic 执行模式、正向 allowlist、导入闭包、stdout/终止性与诊断位置。
 当前准入入口为 `toolchain.inline_asm_fd`、`toolchain.inline_asm_m0a`、`toolchain.inline_asm_b0`、

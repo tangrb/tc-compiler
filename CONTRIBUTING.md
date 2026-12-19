@@ -1,13 +1,14 @@
 # 贡献指南
 
-感谢关注 TC-Compiler。最新正式发布分支为 **`tc-0.0.49`**，G0–G13 全部通过：0.0.46 clean-sheet
-基线、0.0.47 工具链与工程模型、0.0.48 运行时模块化和 0.0.49 后端执行效率均已交付。当前开发分支为
-**`tc-0.0.50`**，其[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
+感谢关注 TC-Compiler。最新正式发布分支为 **`tc-0.0.50`**，G0–G14 全部通过：0.0.46 clean-sheet
+基线、0.0.47 工具链与工程模型、0.0.48 运行时模块化、0.0.49 后端执行效率和 0.0.50 内联汇编与私有
+intrinsics 均已交付。其[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
-[开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，正式发布流程尚未执行。后续版本顺序见
+[开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。后续版本顺序见
 [TC 开发目标规划 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
+当前开发分支为 **`tc-0.0.51`**，先完善自动发布流程与发布门禁。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -15,7 +16,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 当前可贡献内容
 
-- 0.0.50 内联汇编与隐藏 runtime intrinsics 的 G14 回归、证据与发布准备。
+- 已发布 0.0.50 内联汇编与隐藏 runtime intrinsics 的回归、证据与文档一致性维护。
 - 已发布 0.0.49 的回归、证据与文档一致性维护。
 - 发布流程与 Release 门禁维护。
 - 0.0.50 标准、设计与测试计划的一致性维护，以及已交付 0.0.46 标准的勘误、歧义澄清、诊断/平台档案修订。
@@ -39,7 +40,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 最新正式发布分支：`tc-0.0.49`，G13 PASS；当前开发分支：`tc-0.0.50`，规范、设计与测试计划已冻结，G14 PASS 且分支收尾完成，正式发布尚未执行。
+- 最新正式发布分支：`tc-0.0.50`，G14 PASS；当前开发分支：`tc-0.0.51`。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -103,7 +104,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 158 项（fast 78），收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过；0.0.49 已正式发布，0.0.50 分支收尾完成。
+当前注册 158 项（fast 78），收尾包含 2 项自动门禁与 51 项收尾检查，G0–G14 全部通过；0.0.50 已正式发布。
 PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；
 `conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。发布工作流变更必须保持自动/手动 tag 的
 commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止

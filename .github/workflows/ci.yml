@@ -350,7 +350,7 @@ jobs:
 
   candidate-bundle:
     if: github.event_name == 'push'
-    needs: [test-core, test-gates, test-gdb-peer, test-closeout]
+    needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:

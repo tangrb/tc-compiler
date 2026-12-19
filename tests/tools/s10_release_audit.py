@@ -188,6 +188,13 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "      - name: Run release audit\n"
             "        env:\n"
             "          GH_TOKEN: ${{ github.token }}",
+            "      - name: Wait for tag CI and ASan\n",
+            "deadline=$((SECONDS + 7200))",
+            "timed out waiting for tag CI and ASan",
+            'if [[ "$ci_state" == "completed:success" && "$asan_state" == "completed:success" ]]; then',
+            'if [[ "$asan_state" == completed:* && "$asan_state" != "completed:success" ]]; then',
+            "Release $RELEASE_TAG is already published",
+            'gh release list --limit 100 --json tagName,isDraft',
             'gh run download "$run_id" --name gdb-e2e-evidence'):
         require(needle, f"release workflow lacks gate {needle!r}")
     if "--phase ctest" in workflow or "--phase gates" in workflow:
@@ -254,6 +261,16 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
     output_write = workflow.find("printf 'commit=%s\\ntag=%s\\n'")
     if not 0 <= evidence_check < evidence_publish < output_write:
         failures.append(f"{CASE_ID}: gate outputs are written before evidence validation")
+    wait_step = workflow.find("- name: Wait for tag CI and ASan")
+    bundle_step = workflow.find("- name: Verify candidate acceptance bundles")
+    if not 0 <= wait_step < bundle_step:
+        failures.append(
+            f"{CASE_ID}: release does not wait for tag CI and ASan before bundle verification")
+    duplicate_check = workflow.find("Release $RELEASE_TAG is already published")
+    evidence_directory = workflow.find("mkdir -p build")
+    if not 0 <= duplicate_check < evidence_directory:
+        failures.append(
+            f"{CASE_ID}: duplicate published Release is not rejected before evidence collection")
     require_pattern(
         r"s10_release_audit\.py\s+--check\s*\\\s*\n\s*"
         r"--require-g11-evidence=build/gdb-e2e",
@@ -417,6 +434,10 @@ def check_release_surface(failures: list[str]) -> None:
     workflow = read(".github/workflows/release.yml")
     check_release_workflow(failures, workflow)
     check_gdb_workflow(failures)
+    ci_workflow = read(".github/workflows/ci.yml")
+    if "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]" not in ci_workflow:
+        failures.append(
+            f"{CASE_ID}: candidate bundle does not depend on the macOS host job")
     for name in ("tc", "tc-vm", "tc-aot"):
         if f"add_executable({name} " not in driver:
             failures.append(f"{CASE_ID}: missing CLI entry point {name}")
@@ -619,7 +640,7 @@ def check_docs(failures: list[str]) -> None:
     workflow_checks = re.search(
         r"(\d+) release-workflow structure/mutation/shell",
         read("tests/adversarial/README.md"))
-    if workflow_checks is None or workflow_checks.group(1) != "243":
+    if workflow_checks is None or workflow_checks.group(1) != "249":
         failures.append(
             f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
     gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
@@ -896,6 +917,22 @@ def selftest() -> int:
         ("tests/README.md",
          lambda text: text.replace("t2.debug", "missing-t2-debug"),
          check_docs),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("      - name: Wait for tag CI and ASan\n", "", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("deadline=$((SECONDS + 7200))",
+                                   "deadline=$((SECONDS + 0))", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("Release $RELEASE_TAG is already published",
+                                   "replacing existing release", 1),
+         check_release_surface),
+        (".github/workflows/ci.yml",
+         lambda text: text.replace(
+             "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]",
+             "needs: [test-core, test-gates, test-gdb-peer, test-closeout]", 1),
+         check_release_surface),
         ("docs/process/TC发布流程.md",
          lambda text: text.replace("TC语言及编译器标准-0.0.50.md",
                                    "TC语言及编译器标准-0.0.46.md"),
@@ -911,7 +948,7 @@ def selftest() -> int:
          lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
          check_docs),
         ("tests/adversarial/README.md",
-         lambda text: text.replace("243 release-workflow structure/mutation/shell",
+         lambda text: text.replace("249 release-workflow structure/mutation/shell",
                                    "234 release-workflow structure/mutation/shell", 1),
          check_docs),
     )

@@ -150,7 +150,7 @@ def ci_structure_failures(text: str) -> list[str]:
             "if: github.event_name == 'pull_request'",
             "runs-on: macos-15", "test-core:", "test-gates:",
             "test-closeout:", "test-gdb-peer:", "--require-cross-user",
-            "needs: [test-core, test-gates, test-gdb-peer, test-closeout]",
+            "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]",
             "candidate-bundle:",
             "test-gdb-peer:\n    if: github.event_name == 'push'",
             "candidate-bundle:\n    if: github.event_name == 'push'"):
@@ -561,6 +561,16 @@ def main() -> int:
         ("publish-without-build", release.replace(
             "    needs: [gate, build]\n",
             "    needs: [gate]\n", 1)),
+        ("asan-wait-removed", release.replace(
+            "      - name: Wait for tag CI and ASan\n", "", 1)),
+        ("asan-wait-timeout", release.replace(
+            "deadline=$((SECONDS + 7200))", "deadline=$((SECONDS + 0))", 1)),
+        ("asan-wait-fail-open", release.replace(
+            'if [[ "$asan_state" == completed:* && "$asan_state" != "completed:success" ]]; then',
+            "if false; then", 1)),
+        ("duplicate-release-guard", release.replace(
+            "Release $RELEASE_TAG is already published",
+            "replacing existing release", 1)),
     )
     for name, mutated in mutations:
         found: list[str] = []
@@ -640,8 +650,11 @@ def main() -> int:
             ("gdb-peer-gate-missing", ci.replace("test-gdb-peer:", "test-gdb-peer-disabled:", 1)),
             ("gdb-peer-not-required", ci.replace("--require-cross-user", "", 1)),
             ("gdb-peer-not-candidate-dependency", ci.replace(
-                "needs: [test-core, test-gates, test-gdb-peer, test-closeout]",
-                "needs: [test-core, test-gates, test-closeout]", 1)),
+                 "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]",
+                 "needs: [test-core, test-gates, test-host, test-closeout]", 1)),
+             ("host-not-candidate-dependency", ci.replace(
+                 "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]",
+                 "needs: [test-core, test-gates, test-gdb-peer, test-closeout]", 1)),
             ("arm-qemu-missing", ci.replace("qemu-system-arm", "")),
             ("invalid-aarch64-package", ci.replace(
                 "qemu-system-arm", "qemu-system-arm qemu-system-aarch64", 1))):

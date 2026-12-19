@@ -9,6 +9,7 @@
 2. **先同步 master，再生成签名证据与发布 tag**：`workflow_dispatch` 要求 `GDB Evidence` 工作流位于默认
    分支，`workflow_run` 触发的 Release 也使用默认分支 `master` 上的工作流文件，因此 master 必须先包含
    最终候选提交以及最终的 `GDB Evidence`/Release workflow。
+   Release gate 必须等待 tag CI 与 tag ASan 均成功，任一失败、取消或超时均失败关闭。
 3. **证据绑定提交与分支**：独立 `GDB Evidence` 工作流生成的 G11 证据必须绑定最终候选提交，签名分支必须与发布分支一致。
 4. **失败关闭**：SKIP、缺失工具、证据不完整、审计失败或资产校验失败均不得发布。
 5. **已发布 tag 不可移动**：Release 已发布后，修复必须使用新版本或 patch 版本，不得重写 tag。
@@ -22,10 +23,10 @@
 发布分支约定为 `tc-X.Y.Z`，发布 tag 约定为 `vX.Y.Z`。命令中使用以下变量：
 
 ```sh
-VERSION=0.0.50
+VERSION=0.0.51
 BRANCH="tc-$VERSION"
 TAG="v$VERSION"
-BASE_TAG=v0.0.49
+BASE_TAG=v0.0.50
 CANDIDATE="$(git rev-parse HEAD)"
 ```
 
@@ -37,6 +38,8 @@ CANDIDATE="$(git rev-parse HEAD)"
 - 工作区干净，没有未提交或未跟踪的发布相关文件；
 - Release workflow 中所有调用 `toolchain.install()` 的步骤都显式绑定 `TC_BUILD_DIR` 与
   `TC_TOOLCHAIN_JSON`，且 `adversarial.release_workflow` 覆盖这些绑定。
+- candidate bundle 必须依赖 macOS `test-host`；Release gate 必须包含 CI/ASan 有界等待与重复发布保护，
+   `adversarial.release_workflow` 必须覆盖这些依赖。
 
 本地完整验证：
 
@@ -110,9 +113,11 @@ git push --force origin "v$VERSION"
 
 ## 7. 等待自动 Release
 
-tag push 会触发 tag CI 与 ASan，两者分别生成并签名 candidate/ASan acceptance bundle；tag CI 成功后，
-`workflow_run` 会从 master 读取 Release workflow 并自动执行。Release Gate 下载并验证同一提交的 bundle，
-只补跑 CI 未覆盖的 release-only 长跳转、分支 diff 和发布审计，不重复完整 CTest/adversarial。
+tag push 会触发 tag CI 与 ASan。candidate bundle 必须等 macOS `test-host` 成功后生成；tag CI 成功后，
+`workflow_run` 会从 master 读取 Release workflow 并自动执行。Release gate 先有界等待 tag CI 与 tag ASan
+均成功，再下载并验证同一提交的 candidate/ASan bundle，只补跑 CI 未覆盖的 release-only 长跳转、分支 diff
+和发布审计，不重复完整 CTest/adversarial。CI/ASan 任一失败、取消或等待超时均失败关闭；已正式发布的
+Release 不得重复构建或覆盖资产。
 性能、longterm 与扩展 fuzz 由独立 nightly 工作流运行，只作持续观测，不替代发布门禁。
 标准流程不需要手动触发 Release。
 
@@ -120,6 +125,7 @@ tag push 会触发 tag CI 与 ASan，两者分别生成并签名 candidate/ASan 
 
 - tag CI 的 Linux 完整 core/gates/closeout job 成功，macOS 宿主 fast/AOT 冒烟成功，candidate bundle 已生成；
 - tag ASan 成功，ASan bundle 已生成；
+- Release 的 `Wait for tag CI and ASan` 成功；
 - Release 的 `Verify candidate acceptance bundles` 成功；
 - Release 的 `Run release-only verification` 成功；
 - Release 的 Gate 成功；

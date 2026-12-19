@@ -1,4 +1,4 @@
-# Release — v* tag 的 CI 成功后，经全量测试、发布审计与 G11 证据门禁构建发布
+# Release — v* tag 的 CI 成功后，等待 ASan 并经发布审计与 G11 证据门禁构建发布
 #
 # 产物按平台前缀命名（tc-linux-x86_64 等），避免跨平台资产重名导致
 # release 资产元数据更新失败。resources/ 必须与三个入口保持相对布局。
@@ -79,6 +79,12 @@ jobs:
             echo "release tag does not point at the audited commit" >&2
             exit 1
           fi
+          release_state="$(gh release list --limit 100 --json tagName,isDraft \
+            --jq '.[] | select(.tagName == "'"$RELEASE_TAG"'") | .isDraft')"
+          if [[ "$release_state" == "false" ]]; then
+            echo "Release $RELEASE_TAG is already published" >&2
+            exit 1
+          fi
           previous_tag=""
           while read -r tag; do
             if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -125,6 +131,40 @@ jobs:
           printf 'commit=%s\ntag=%s\n' "$RELEASE_COMMIT" "$RELEASE_TAG" \
             >> "$GITHUB_OUTPUT"
           printf 'base_commit=%s\n' "$base_commit" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for tag CI and ASan
+        timeout-minutes: 125
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 7200))
+          while true; do
+            ci_state="$(gh run list --workflow ci.yml \
+              --commit "$RELEASE_COMMIT" --event push --limit 20 \
+              --json headBranch,status,conclusion \
+              --jq '[.[] | select(.headBranch == "'"$RELEASE_TAG"'")][0] | if . == null then "" else (.status + ":" + (.conclusion // "")) end')"
+            asan_state="$(gh run list --workflow asan.yml \
+              --commit "$RELEASE_COMMIT" --event push --limit 20 \
+              --json headBranch,status,conclusion \
+              --jq '[.[] | select(.headBranch == "'"$RELEASE_TAG"'")][0] | if . == null then "" else (.status + ":" + (.conclusion // "")) end')"
+            if [[ "$ci_state" == "completed:success" && "$asan_state" == "completed:success" ]]; then
+              echo "tag CI and ASan succeeded"
+              exit 0
+            fi
+            if [[ "$ci_state" == completed:* && "$ci_state" != "completed:success" ]]; then
+              echo "tag CI concluded ${ci_state#completed:}" >&2
+              exit 1
+            fi
+            if [[ "$asan_state" == completed:* && "$asan_state" != "completed:success" ]]; then
+              echo "tag ASan concluded ${asan_state#completed:}" >&2
+              exit 1
+            fi
+            if (( SECONDS >= deadline )); then
+              echo "timed out waiting for tag CI and ASan" >&2
+              exit 1
+            fi
+            sleep 30
+          done
 
       - name: Configure and build audited commit
         run: |

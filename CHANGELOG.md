@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.51]
+
+### 开发中
+
+- 完善自动发布依赖：Release gate 有界等待 tag CI 与 ASan 均成功，candidate bundle 依赖 macOS host，并拒绝重复发布已正式发布的 Release。
+
 ## [0.0.50]
 
 ### 交付
@@ -16,7 +22,7 @@
 ### 验证
 
 - 完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12、closeout 51/51 通过；干净检出构建与 fixture 校验通过。
-- G14 PASS，0.0.50 分支收尾完成；正式发布流程尚未执行。
+- G14 PASS，0.0.50 分支收尾完成；[v0.0.50](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.50) 已正式发布。
 
 ### 测试基础设施
 
