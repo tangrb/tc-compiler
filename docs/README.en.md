@@ -111,7 +111,7 @@ Current capabilities, verification scope and limits are maintained in
 [gate status](gates/README.en.md). This page is navigation only and does not duplicate
 capability lists or test counts.
 
-- Current toolchain version is 0.0.51, language version is 0.0.50 and contract version is 2; G0–G14 PASS, G15 passes locally, v0.0.50 is released and the v0.0.51 formal Release remains pending.
+- Current toolchain version is 0.0.51, language version is 0.0.50 and contract version is 2; G0–G15 PASS and both v0.0.50 and v0.0.51 are released.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),
   [inline assembly/runtime intrinsics design](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
   and [development test plan](plans/TC开发计划-0.0.50.md) are frozen; G14 PASS, branch closeout is complete and v0.0.50 is released.

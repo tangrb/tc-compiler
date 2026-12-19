@@ -423,13 +423,13 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 ## 当前验证状态
 
 - CTest 注册总数 158（fast 78），完整本地验证运行全部 158 项。
-- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G14 全部通过，G15 本地发布门禁通过。
+- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过。
 - 0.0.46 harness 880/880（608 编译、131 工具、133 运行、8 属性）。
 - 单元检查：frontend 702、SEM 107、CT 384、IR 15450、VM 670、AOT 181、OOM 507。
 - 0.0.49：完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140、closeout 51/51；27 个关键
   源码/证据变异与 44 个布局变异全部杀死。
 - 0.0.50：完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12、closeout 51/51；分支收尾完成。
-- 0.0.51：发布候选；完整 CTest 158/158、对抗 20/20、closeout 51/51、发布工作流对抗 257 项通过；正式 Release 待执行。
+- 0.0.51：完整 CTest 158/158、对抗 20/20、ASan core 137/137、ASan gates 21/21、closeout 51/51、发布工作流对抗 257 项通过；G15 PASS，v0.0.51 已正式发布。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

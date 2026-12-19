@@ -2,7 +2,7 @@
 
 ## [0.0.51]
 
-### Release candidate
+### Delivery
 
 - Hardened release orchestration: the Release gate waits for successful tag CI and ASan runs with a bounded timeout, candidate bundles depend on the macOS host job, and already-published releases are rejected before rebuild or asset replacement.
 - The Release gate validates annotated gate tags, requires the gate commit to equal and be an ancestor of the final candidate, queries Releases directly by tag, and permits draft recovery only through manual dispatch.
@@ -10,6 +10,11 @@
 - ASan options now come from a shared platform-aware script: Linux enables leak detection, macOS disables it automatically, and unsupported platforms fail closed.
 - Rebuilt the 0.0.51–0.0.60 roadmap and stage documents with G16a/G16b, G19a/G19b and G23a/G23b subphases, gate tags and the R0–R4 release trains. Version 0.0.53 establishes SLI, private type descriptors, a metadata region, generational objects and a typed allocator; 0.0.56 uses an ISR event queue with safe-point dispatch; 0.0.57 adds TaskDesc/schedule table/RAM manifest; 0.0.59 separates execution facts from VM run-state work.
 - Added detailed designs, development test plans and acceptance criteria for 0.0.51–0.0.60. Fixed-buffer and string standard libraries, core arrays, core strings/literals, source-level C FFI, general concurrency and SSA/regalloc/inlining stay outside the mainline.
+
+### Verification
+
+- Full CTest 158/158, adversarial 20/20, ASan core 137/137, ASan gates 21/21, closeout 51/51 and 257 release-workflow adversarial checks pass.
+- G15 PASS; branch CI/ASan, signed G11 evidence, the Release gate, both platform builds and Publish all succeeded. [v0.0.51](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.51) is released.
 
 ## [0.0.50]
 

@@ -10,9 +10,9 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 语言版本 | `0.0.50` |
 | 契约版本 | `2` |
 | 工具链版本 | `0.0.51` |
-| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径；0.0.50 AOT-only raw asm 与私有运行时 intrinsics |
-| 门禁 | G0–G14 全部通过；G15 本地发布门禁通过 |
-| 当前阶段 | 0.0.51 发布候选；正式 Release 待执行 |
+| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固 |
+| 门禁 | G0–G15 全部通过 |
+| 当前阶段 | v0.0.51 已正式发布 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -250,7 +250,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
 - **G14 PASS**；0.0.50 已交付 raw asm 与私有 intrinsics，完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12 与 closeout 51/51 通过，分支收尾完成；v0.0.50 已正式发布。
-- **G15 本地发布门禁 PASS**；0.0.51 发布候选校验 annotated gate tag、直接 Release 查询、draft 手动恢复、tag CI/ASan 有界等待与重复发布保护；正式 Release 待执行。
+- **G15 PASS**；0.0.51 已交付发布编排与发布安全加固，校验 annotated gate tag、直接 Release 查询、draft 手动恢复、tag CI/ASan 有界等待与重复发布保护；[v0.0.51](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.51) 已正式发布。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
