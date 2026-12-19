@@ -39,16 +39,18 @@ English: [README.en.md](README.en.md)。
 | [TC 运行时模块化设计 0.0.48](designs/TC运行时模块化设计-0.0.48.md) | 模块、私有 API、构建/链接、arena 与错误模型 |
 | [TC 后端执行效率设计 0.0.49](designs/TC后端执行效率设计-0.0.49.md) | 访问事实、帧/调用、浮点、报告与后端能力 |
 | [TC 内联汇编与运行时 Intrinsics 设计 0.0.50](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | raw asm、诊断、IR、后端、行表与私有 intrinsics |
+| [TC 前端内存优化设计 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | 前端生命周期、容器、parse、DI、retained index、IR 所有权与遥测 |
 
 ### 开发目标与测试计划
 
 | 文档 | 用途 |
 | --- | --- |
 | [TC 开发测试计划 0.0.46](plans/TC开发测试计划-0.0.46.md) | S0–S10 阶段、门禁、覆盖与可追溯性 |
-| [TC 开发目标规划 0.0.48–0.0.56](plans/TC开发目标规划-0.0.48-0.0.56.md) | 后续版本目标、里程碑、依赖、风险与验收门槛 |
+| [TC 开发目标规划 0.0.51–0.0.59](plans/TC开发目标规划-0.0.51-0.0.59.md) | 后续版本目标、里程碑、依赖、风险与验收门槛 |
 | [TC 开发计划 0.0.48](plans/TC开发计划-0.0.48.md) | 0.0.48 开发测试计划与 G12 门禁 |
 | [TC 开发计划 0.0.49](plans/TC开发计划-0.0.49.md) | M0a–M4、性能口径、测试体系与 G13 门禁 |
 | [TC 开发计划 0.0.50](plans/TC开发计划-0.0.50.md) | M0a–M4、四 profile 能力、测试体系与 G14 门禁 |
+| [TC 开发计划 0.0.52](plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、专项测试、对抗与 G16 门禁 |
 
 0.0.50 规划入口为 `frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、
 `backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、

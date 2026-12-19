@@ -42,16 +42,18 @@ Chinese: [README.md](README.md)。
 | [TC Runtime Modularization Design 0.0.48](designs/TC运行时模块化设计-0.0.48.md) | Modules, private APIs, build/link, arenas and error model |
 | [TC Backend Efficiency Design 0.0.49](designs/TC后端执行效率设计-0.0.49.md) | Access facts, frames/calls, floating point, reports and backend capabilities |
 | [TC Inline Assembly and Runtime Intrinsics Design 0.0.50](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | Raw asm, diagnostics, IR, backends, line maps and private intrinsics |
+| [TC Front-end Memory Optimization Design 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
 
 ### Development goals and test plans
 
 | Document | Purpose |
 | --- | --- |
 | [TC Development Test Plan 0.0.46](plans/TC开发测试计划-0.0.46.md) | S0–S10 stages, gates, coverage and traceability |
-| [TC Development Goal Plan 0.0.48–0.0.56](plans/TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
+| [TC Development Goal Plan 0.0.51–0.0.59](plans/TC开发目标规划-0.0.51-0.0.59.md) | Version goals, milestones, dependencies, risks and acceptance gates |
 | [TC Development Test Plan 0.0.48](plans/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
 | [TC Development Test Plan 0.0.49](plans/TC开发计划-0.0.49.md) | M0a–M4, performance criteria, test system and G13 gate |
 | [TC Development Test Plan 0.0.50](plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
+| [TC Development Test Plan 0.0.52](plans/TC开发计划-0.0.52.md) | M0–M5, memory baselines, focused tests, adversarial coverage and G16 gate |
 
 ### Process and review
 

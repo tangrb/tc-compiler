@@ -7,7 +7,7 @@ Its [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
 and [development test plan](docs/plans/TC开发计划-0.0.50.md) are frozen; G14 passes, branch closeout is complete and v0.0.50 is released.
 Later version order is defined in the
-[TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md). Delivered
+[TC Development Goal Plan 0.0.51–0.0.59](docs/plans/TC开发目标规划-0.0.51-0.0.59.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
 The current development branch is **`tc-0.0.51`**, starting with release-workflow and gate hardening.
@@ -38,7 +38,7 @@ Language/semantic/diagnostic changes must first update the corresponding standar
 The delivered 0.0.47 scope follows the two 0.0.47 designs. The 0.0.48
 [development test plan](docs/plans/TC开发计划-0.0.48.md) and
 [runtime modularization design](docs/designs/TC运行时模块化设计-0.0.48.md) are frozen; later versions
-follow the [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md).
+follow the [TC Development Goal Plan 0.0.51–0.0.59](docs/plans/TC开发目标规划-0.0.51-0.0.59.md).
 Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits

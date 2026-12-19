@@ -21,7 +21,7 @@ four-profile 4 KiB alignment, runtime modularization, section GC, `D+1` frames, 
 artifact/determinism gates. Version 0.0.49 delivers field/small-struct copy, frame/call and floating-point
 fast paths, with ARM32 F64 remaining software-implemented. Both releases closed G12 and G13 respectively.
 Later version order is defined in the
-[TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md).
+[TC Development Goal Plan 0.0.51–0.0.59](docs/plans/TC开发目标规划-0.0.51-0.0.59.md).
 
 The 0.0.50 [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
@@ -304,17 +304,20 @@ publication.
 | 0.0.48 | Bare-metal size reduction and runtime modularization |
 | 0.0.49 | Backend efficiency: structs, stack frames/calls, AArch64/ARM32 F32 and RISC-V32 F/D fast paths |
 | 0.0.50 | Inline assembly and hidden runtime intrinsics |
-| 0.0.51 | Manual dynamic-memory standard library (`alloc`/`free`) |
-| 0.0.52 | I/O standard-library migration and core I/O deprecation |
-| 0.0.53 | Bare-metal platform and interrupt semantics |
-| 0.0.54 | Concurrency and scheduling |
-| 0.0.55 | TC↔C interoperability |
-| 0.0.56 | regalloc, SSA and inlining pipeline |
+| 0.0.51 | Release orchestration and release-safety hardening |
+| 0.0.52 | Compiler front-end memory and compile-time performance |
+| 0.0.53 | Manual dynamic-memory standard library (`alloc`/`free`) |
+| 0.0.54 | I/O standard-library migration and core I/O deprecation |
+| 0.0.55 | Bare-metal platform and interrupt semantics |
+| 0.0.56 | Concurrency and scheduling |
+| 0.0.57 | TC↔C interoperability |
+| 0.0.58 | VM/AOT Prepared Core and execution infrastructure |
+| 0.0.59 | regalloc, SSA and inlining pipeline |
 
-Version 0.0.51 first hardens release orchestration and gates, then advances the manual dynamic-memory standard library.
+Version 0.0.51 completes release orchestration and gates; 0.0.52 concentrates front-end memory optimization before the dynamic-memory standard library.
 
 Dependencies, milestones, risks and exit conditions are defined in the
-[TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md).
+[TC Development Goal Plan 0.0.51–0.0.59](docs/plans/TC开发目标规划-0.0.51-0.0.59.md).
 
 ## Contracts and limits
 
@@ -351,13 +354,15 @@ from `PATH`.
 | [TC Development Test Plan 0.0.46](docs/plans/TC开发测试计划-0.0.46.md) | Stages, gates, coverage and traceability |
 | [TC Development and Debugging Toolchain 0.0.47](docs/designs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
 | [TC Project Model 0.0.47](docs/designs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, init/test, root anchor and path rules |
-| [TC Development Goal Plan 0.0.48–0.0.56](docs/plans/TC开发目标规划-0.0.48-0.0.56.md) | Version goals, milestones, dependencies, risks and acceptance gates |
+| [TC Development Goal Plan 0.0.51–0.0.59](docs/plans/TC开发目标规划-0.0.51-0.0.59.md) | Version goals, milestones, dependencies, risks and acceptance gates |
 | [TC Development Test Plan 0.0.48](docs/plans/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
 | [TC Runtime Modularization Design 0.0.48](docs/designs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
 | [TC Backend Efficiency Design 0.0.49](docs/designs/TC后端执行效率设计-0.0.49.md) | Field/copy, frame/call, floating-point, report and backend-capability contracts |
 | [TC Development Test Plan 0.0.49](docs/plans/TC开发计划-0.0.49.md) | M0a–M4, performance criteria, test system and G13 gate |
 | [TC Inline Assembly and Runtime Intrinsics Design 0.0.50](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | Raw asm, IR, backends, line maps and private intrinsics |
 | [TC Development Test Plan 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
+| [TC Front-end Memory Optimization Design 0.0.52](docs/designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
+| [TC Development Test Plan 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5, memory baselines, focused tests, adversarial coverage and G16 gate |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
 | [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |
