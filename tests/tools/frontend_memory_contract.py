@@ -281,6 +281,8 @@ def validate_phase_spec(payload: dict) -> dict:
     if payload["status"] == "frozen":
         require(all(isinstance(frozen[gate], dict) and frozen[gate] for gate in GATES),
                 "frozen PhaseSpec needs both threshold objects")
+        require(all(frozen[gate] == candidates[gate] for gate in GATES),
+                "frozen thresholds differ from candidate thresholds")
         require(candidates["G16b"]["four_mib_budget_bytes"] is not None,
                 "frozen PhaseSpec needs a four MiB budget")
     else:

@@ -251,6 +251,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
 - **G14 PASS**；0.0.50 已交付 raw asm 与私有 intrinsics，完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12 与 closeout 51/51 通过，分支收尾完成；v0.0.50 已正式发布。
 - **G15 PASS**；0.0.51 已交付发布编排与发布安全加固，校验 annotated gate tag、直接 Release 查询、draft 手动恢复、tag CI/ASan 有界等待与重复发布保护；[v0.0.51](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.51) 已正式发布。
+- 0.0.52 M0 已冻结：前端内存指标、fixture、B0 报告、stdio 预检矩阵与 G16 证据契约已建立；G16a/G16b 尚未验收。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、

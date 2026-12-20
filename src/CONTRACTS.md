@@ -1084,6 +1084,7 @@ Current implementation status:
 | 0.0.50 raw asm and private intrinsics | raw-asm frontend/SEM, `TC_ASM` IR/linemap, three-backend lowering, source-mapped object audit, private external-symbol allowlists, core intrinsic lowering, VM/AOT parity, reserved heap rejection and explicit top-level conditional exit implemented; product suites are real passing suites; G14 PASS, branch closeout complete and released |
 | 0.0.50 release-gate hardening | strict C11/POSIX declarations, literal-pool/mapping-symbol/ELF REL addend audit, indexed raw-line/label/range/token lookups, scale regressions, CI required-tool/tracked-fixture checks, observation-cleanup error domains, mutation-kill classification and upward-only environment-B0 calibration implemented |
 | 0.0.51 release orchestration | Release waits for successful tag CI and ASan runs with a bounded timeout; candidate bundles depend on the macOS host job; already-published releases are rejected before rebuild or asset replacement |
+| 0.0.52 M0 frontend-memory tooling | default-off host statistics build, deterministic fixtures/B0 reports, 64-case stdio preflight matrix, PhaseSpec/report/evidence schemas and contract/adversarial checks implemented; M0 frozen, G16a/G16b pending |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

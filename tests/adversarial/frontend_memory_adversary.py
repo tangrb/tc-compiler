@@ -116,6 +116,7 @@ def main() -> int:
     mutant["status"] = "frozen"
     mutant["freeze"]["frozen"] = True
     mutant["freeze"]["commit"] = "0" * 40
+    mutant["metrics"]["frozen_thresholds"] = {"G16a": None, "G16b": None}
     expect_reject("frozen without thresholds", contract.validate_phase_spec, mutant)
     checks += 1
     mutant = copy.deepcopy(phase)

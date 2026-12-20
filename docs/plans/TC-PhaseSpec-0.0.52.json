@@ -1,12 +1,12 @@
 {
   "schema": "tc-phase-spec-v1",
   "version": "0.0.52",
-  "status": "draft",
+  "status": "frozen",
   "freeze": {
-    "frozen": false,
+    "frozen": true,
     "required_before_implementation": true,
-    "commit": null,
-    "note": "M0 must replace candidate values with measured frozen values and bind this file to the freeze commit."
+    "commit": "84f9b24608d3b375595fc5f96220aae7344347cd",
+    "note": "M0 artifacts are frozen at this commit; the following freeze-marker commit records the frozen PhaseSpec. B0 reports bind the source tree, toolchain, measurement script and fixture manifest hashes."
   },
   "gates": [
     {
@@ -174,8 +174,19 @@
       "four_mib_budget_bytes": {"metric": "cli.arena_peak", "fixture": "FM-15", "profile": "aarch64-linux-user", "comparison": "<="}
     },
     "frozen_thresholds": {
-      "G16a": null,
-      "G16b": null
+      "G16a": {
+        "parse_arena_peak_bytes_after_M1": 41943040,
+        "sem_arena_peak_bytes_after_M2": 10485760,
+        "cli_arena_peak_bytes_after_M1": 115343360,
+        "cli_arena_peak_bytes_after_M2": 83886080,
+        "cli_arena_peak_bytes_after_M3": 62914560,
+        "builder_copied_bytes_reduction_percent": 50,
+        "small_program_memory_regression_allowed": false
+      },
+      "G16b": {
+        "one_mib_cli_arena_peak_bytes_final": 125829120,
+        "four_mib_budget_bytes": 1073741824
+      }
     }
   },
   "fixtures": [

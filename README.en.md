@@ -278,6 +278,7 @@ publication.
 - **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
 - **G14 PASS:** 0.0.50 delivers raw asm and private intrinsics; full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass, branch closeout is complete and v0.0.50 is released.
 - **G15 PASS:** 0.0.51 delivers release orchestration and safety hardening, including annotated gate-tag validation, direct Release lookup, manual-only draft recovery, bounded tag CI/ASan waiting and duplicate-publication protection; [v0.0.51](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.51) is released.
+- 0.0.52 M0 is frozen: frontend-memory metrics, fixtures, B0 reports, the stdio preflight matrix and G16 evidence contracts are established; G16a/G16b are not yet accepted.
 - **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
   module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
   runtime gates, and the release is published.
