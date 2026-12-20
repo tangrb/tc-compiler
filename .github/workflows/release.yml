@@ -199,7 +199,7 @@ jobs:
 
       - name: Configure and build audited commit
         run: |
-          cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS"
+          cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON
           cmake --build build -j "$(nproc)"
 
       - name: Verify candidate acceptance bundles

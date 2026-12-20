@@ -4,12 +4,12 @@
 
 ### Delivery
 
-- Added 0.0.52 M0 frontend-memory baselines: a compile-time private statistics build, direct API/driver probes, deterministic fixture generation, PhaseSpec/report/evidence schemas, a contract checker and a 64-case stdio preflight matrix.
-- Froze frontend memory metric definitions, StringPool/DI chunking/lifecycle contracts and G16a/G16b rollback boundaries without changing the default product CLI or target runtime.
+- Completed 0.0.52 M0 frontend-memory baselines: a compile-time private statistics build, direct API/driver probes, deterministic fixture generation, PhaseSpec/report/evidence schemas, a contract checker and a 125-case stdio/TTY preflight matrix.
+- Froze memory, copied-byte, allocation-count, struct-size, dual-time-threshold and CI-memory limits, added profile/freeze-commit identity checks, and wired statistics builds into CI/ASan/Release without changing the default product CLI or target runtime.
 
 ### Verification
 
-- Full CTest 161/161, adversarial 21/21 and 8/8 focused statistics-build checks pass; deterministic-core repeats match, while RSS and wall time remain observational-only.
+- All 6/6 focused statistics-build checks, 23 contract negatives and 20 frontend-memory adversarial checks pass; deterministic-core repeats match, while RSS and wall time remain observational-only.
 
 ## [0.0.51]
 

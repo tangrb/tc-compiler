@@ -65,6 +65,15 @@ static void print_snapshot(void) {
            ",\"pool_bytes\":%" PRIu64 ",\"linear_fast_path\":%s}",
            di->candidate_locals, di->blocks, di->pool_bytes,
            di->linear_fast_path ? "true" : "false");
+    printf(",\"struct_sizes\":{\"TcToken\":%zu,\"TcSpan\":%zu,"
+           "\"TcParseValue\":%zu,\"TcParseType\":%zu,\"TcParseArg\":%zu,"
+           "\"TcParseInstr\":%zu,\"TcParseConstInit\":%zu,"
+           "\"TcParseStmt\":%zu,\"TcParseFunc\":%zu,\"TcType\":%zu,"
+           "\"TcInstr\":%zu,\"TcDiagnostic\":%zu}",
+           sizeof(TcToken), sizeof(TcSpan), sizeof(TcParseValue),
+           sizeof(TcParseType), sizeof(TcParseArg), sizeof(TcParseInstr),
+           sizeof(TcParseConstInit), sizeof(TcParseStmt), sizeof(TcParseFunc),
+           sizeof(TcType), sizeof(TcInstr), sizeof(TcDiagnostic));
 }
 
 static int select_profile(const char *name, TcPlatformProfile *profile) {

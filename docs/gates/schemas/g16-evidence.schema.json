@@ -43,7 +43,7 @@
         "additionalProperties": false,
         "required": ["id", "source_bytes", "sha256"],
         "properties": {
-          "id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-16", "FM-17"] },
+          "id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-16", "FM-17", "FM-SMALL"] },
           "source_bytes": { "$ref": "#/$defs/bytes" },
           "sha256": { "$ref": "#/$defs/sha256" }
         }
@@ -58,7 +58,7 @@
         "required": ["kind", "fixture_id", "path", "sha256", "report_schema"],
         "properties": {
           "kind": { "enum": ["B0", "B1", "B2", "B3", "Bfa", "Bfb"] },
-          "fixture_id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-16", "FM-17"] },
+          "fixture_id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-16", "FM-17", "FM-SMALL"] },
           "path": { "type": "string", "minLength": 1 },
           "sha256": { "$ref": "#/$defs/sha256" },
           "report_schema": { "const": "tc-frontend-memory-v1" }
@@ -143,14 +143,21 @@
       "if": { "properties": { "gate": { "const": "G16a" } } },
       "then": {
         "properties": {
-          "fixtures": { "contains": { "properties": { "id": { "const": "FM-00" } }, "required": ["id"] } },
+          "fixtures": {
+            "allOf": [
+              { "contains": { "properties": { "id": { "const": "FM-00" } }, "required": ["id"] } },
+              { "contains": { "properties": { "id": { "const": "FM-SMALL" } }, "required": ["id"] } }
+            ]
+          },
           "measurements": {
             "allOf": [
               { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
               { "contains": { "properties": { "kind": { "const": "B1" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
               { "contains": { "properties": { "kind": { "const": "B2" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
               { "contains": { "properties": { "kind": { "const": "B3" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } }
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-SMALL" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-SMALL" } }, "required": ["kind", "fixture_id"] } }
             ]
           }
         }

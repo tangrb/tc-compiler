@@ -286,7 +286,7 @@ if(TC_FRONTEND_MEMORY_STATS)
                      --build-dir ${CMAKE_BINARY_DIR}
                      --phase B0 --fixture FM-00
                      --output ${CMAKE_BINARY_DIR}/frontend-memory-b0.json
-                     --repeat 2)
+                     --repeat 2 --verify-repeat --check-thresholds)
     set_tests_properties(frontend.memory_baseline PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
     add_test(NAME frontend.memory_preflight

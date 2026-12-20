@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import itertools
 import json
 import os
 from pathlib import Path
+import pty
 import subprocess
 import sys
 import tempfile
@@ -17,7 +19,7 @@ from frontend_memory_contract import validate_preflight_matrix
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = ROOT / "tests/fixtures/frontend_memory/manifest.json"
-MODES = ("file", "pipe", "devnull", "closed")
+MODES = ("file", "pipe", "devnull", "closed", "tty")
 
 
 class PreflightError(ValueError):
@@ -92,6 +94,19 @@ def run_case(tc_vm: Path, source: Path, work_dir: Path, index: int,
     stdin = subprocess.PIPE if stdin_mode == "pipe" else subprocess.DEVNULL
     stdout = subprocess.PIPE if stdout_mode == "pipe" else subprocess.DEVNULL
     stderr = subprocess.PIPE if stderr_mode == "pipe" else subprocess.DEVNULL
+    tty_pairs = []
+    if stdin_mode == "tty":
+        master, slave = pty.openpty()
+        tty_pairs.append((master, slave))
+        stdin = slave
+    if stdout_mode == "tty":
+        master, slave = pty.openpty()
+        tty_pairs.append((master, slave))
+        stdout = slave
+    if stderr_mode == "tty":
+        master, slave = pty.openpty()
+        tty_pairs.append((master, slave))
+        stderr = slave
     if stdin_mode == "file":
         stdin = empty_path.open("rb")
     if stdout_mode == "file":
@@ -99,6 +114,7 @@ def run_case(tc_vm: Path, source: Path, work_dir: Path, index: int,
     if stderr_mode == "file":
         stderr = stderr_path.open("wb")
     env = dict(os.environ)
+    env.update({"LC_ALL": "C", "LANG": "C", "TZ": "UTC"})
     env["TC_FRONTEND_MEMORY_STATS_OUT"] = str(stats_path)
     try:
         result = subprocess.run(
@@ -110,6 +126,26 @@ def run_case(tc_vm: Path, source: Path, work_dir: Path, index: int,
         for stream in (stdin, stdout, stderr):
             if hasattr(stream, "close"):
                 stream.close()
+        for _, slave in tty_pairs:
+            try:
+                os.close(slave)
+            except OSError:
+                pass
+        for master, _ in tty_pairs:
+            try:
+                os.set_blocking(master, False)
+                while True:
+                    try:
+                        if not os.read(master, 4096):
+                            break
+                    except BlockingIOError:
+                        break
+                    except OSError as exc:
+                        if exc.errno == errno.EIO:
+                            break
+                        raise
+            finally:
+                os.close(master)
     require(stats_path.is_file(), f"missing stats output for {case_id}")
     stats = load_json(stats_path)
     expected_exit = 2 if (
@@ -165,7 +201,7 @@ def validate_report(report: dict) -> None:
         "toolchain_manifest_sha256", "binary_sha256", "cases",
     }, "preflight report fields differ")
     require(report["schema"] == "tc-frontend-memory-preflight-v1", "invalid preflight schema")
-    require(len(report["cases"]) == 64, "preflight matrix must contain 64 cases")
+    require(len(report["cases"]) == 125, "preflight matrix must contain 125 cases")
     seen = set()
     for item in report["cases"]:
         require(set(item) == {"id", "stdin", "stdout", "stderr", "expected_exit_code", "exit_code",
@@ -189,7 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", required=True, type=Path)
     parser.add_argument("--tc-vm", type=Path)
-    parser.add_argument("--fixture", default="FM-00", choices=("FM-00", "FM-14", "FM-15"))
+    parser.add_argument("--fixture", default="FM-00",
+                        choices=("FM-00", "FM-14", "FM-15", "FM-SMALL"))
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--fixtures-dir", type=Path, default=ROOT / ".tmp/frontend_memory")
     parser.add_argument("--work-dir", type=Path, default=ROOT / ".tmp/frontend_memory/preflight")

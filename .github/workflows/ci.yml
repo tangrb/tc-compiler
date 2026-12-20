@@ -46,7 +46,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
 
       - name: Build
         run: cmake --build build -j "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
@@ -111,7 +111,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
 
       - name: Build
         run: cmake --build build -j "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
@@ -212,7 +212,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
 
       - name: Build
         run: cmake --build build -j "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
@@ -253,7 +253,7 @@ jobs:
           sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
 
       - name: Build
         run: cmake --build build -j "$(nproc)"

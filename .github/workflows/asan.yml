@@ -45,6 +45,7 @@ jobs:
         run: |
           cmake -S . -B build-asan -DCMAKE_C_COMPILER=clang \
             -DTC_TEST_JOBS="$TC_TEST_JOBS" \
+            -DTC_FRONTEND_MEMORY_STATS=ON \
             -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
 
@@ -100,6 +101,7 @@ jobs:
         run: |
           cmake -S . -B build-asan -DCMAKE_C_COMPILER=clang \
             -DTC_TEST_JOBS="$TC_TEST_JOBS" \
+            -DTC_FRONTEND_MEMORY_STATS=ON \
             -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
 

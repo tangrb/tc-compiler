@@ -4,12 +4,12 @@
 
 ### 交付
 
-- 建立 0.0.52 M0 前端内存基线：编译期私有统计构建、直接 API/驱动探针、确定性 fixture 生成器、PhaseSpec/报告/证据 schema、契约检查器和 stdio 64 组预检矩阵。
-- 冻结前端内存指标口径、StringPool/DI 分块/生命周期契约与 G16a/G16b 回滚边界；默认产品 CLI 和目标运行时不变。
+- 完成 0.0.52 M0 前端内存基线：编译期私有统计构建、直接 API/驱动探针、确定性 fixture 生成器、PhaseSpec/报告/证据 schema、契约检查器和 125 组 stdio/终端预检矩阵。
+- 冻结前端内存、copied bytes、分配次数、结构体尺寸、时间双阈值和 CI 内存限制，增加 profile/冻结提交身份校验，并接入 CI/ASan/Release 统计构建；默认产品 CLI 和目标运行时不变。
 
 ### 验证
 
-- 完整 CTest 161/161、对抗 21/21、统计构建聚焦 8/8 通过；deterministic_core 重复一致，RSS 与墙钟时间仅进入 observational_full。
+- 统计构建聚焦 6/6、契约负向 23 项、前端内存对抗 20 项通过；deterministic_core 重复一致，RSS 与墙钟时间仅进入 observational_full。
 
 ## [0.0.51]
 

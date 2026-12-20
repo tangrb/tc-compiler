@@ -7,7 +7,7 @@
 ## 0. 文档定位
 
 - 基线分支：`tc-0.0.52`（0.0.51 正式发布后创建）。
-- 文档状态：已冻结；机器可读 [PhaseSpec](TC-PhaseSpec-0.0.52.json) 为 `frozen`，M0 工件提交为 `84f9b24608d3b375595fc5f96220aae7344347cd`，G16a/G16b 测量口径、fixture、正式门槛和证据 schema 已冻结。
+- 文档状态：已冻结；机器可读 [PhaseSpec](TC-PhaseSpec-0.0.52.json) 为 `frozen`，G16a/G16b 测量口径、fixture、正式门槛和证据 schema 已冻结。
 - 交付基线：0.0.51 工具链，语言/契约为 0.0.50/2，G0–G15 已通过，v0.0.51 已发布。
 - 工具链版本目标：`0.0.52`；语言版本保持 `0.0.50`；契约版本保持 `2`。
 - 验收门禁：G16a（核心前端内存）、G16b（规模扩展）。
@@ -129,15 +129,18 @@
 
 ### 2.2 内存与性能目标
 
-以下为 M0 候选门槛，正式数值、fixture 和统计口径由 M0 冻结。未冻结前不得作为 PASS 依据。机器可读候选值记录在 [PhaseSpec](TC-PhaseSpec-0.0.52.json) 的 `candidate_thresholds`，`frozen_thresholds` 在 M0 前保持 `null`。
+正式数值、fixture 和统计口径由 [PhaseSpec](TC-PhaseSpec-0.0.52.json) 的 `frozen_thresholds` 冻结；下表为当前门槛摘要。
 
-| 指标 | 候选目标 |
+| 指标 | 冻结目标 |
 | --- | --- |
 | 512 KiB parse arena peak | G16a：M1 后 ≤40 MiB |
 | 无读取 fixture SEM arena peak | G16a：M2 后 ≤10 MiB |
 | 512 KiB `--static-only` CLI arena peak | G16a：M1 后 ≤110 MiB，M2 后 ≤80 MiB，M3 后 ≤60 MiB |
 | token/parse builder copied bytes | G16a：相对 B0 下降 ≥50% |
-| 结构体尺寸 | G16a：达到设计 §3.1 目标 |
+| 结构体尺寸 | G16a：`TcParseArg` ≤184 B、`TcParseConstInit` ≤224 B、`TcParseStmt` ≤568 B |
+| 分配次数 | G16a：前端总计 ≤576；驱动预检 ≤16384；分阶段上限见 PhaseSpec |
+| G16b 分配次数 | 1 MiB 前端 ≤1024、预检 ≤32768；4 MiB 前端 ≤4096、预检 ≤131072 |
+| CI 内存限制 | 统计构建 CLI arena peak ≤6 GiB |
 | 普通小程序 | G16a：内存不得回退；时间按审查带/失败带判定 |
 | 1 MiB `--static-only` CLI arena peak | G16b：M1–M3 后或条件 M4 完成后 ≤120 MiB |
 | 4 MiB 固定良性 fixture CLI arena peak | G16b：≤1 GiB |
@@ -215,7 +218,7 @@
 | `frontend.memory_baseline` | 直接 API 与 CLI 分阶段 B0/B1/B2/B3/Bfa/Bfb、正式门槛 | `toolchain`, `slow` |
 | `frontend.memory_di` | DI 候选、线性、分块、4096 上限、顺序 | `unit`, `fast` |
 | `frontend.memory_lifecycle` | retained index、早期释放、IR 字符串所有权 | `unit`, `fast` |
-| `frontend.memory_preflight` | stdio 矩阵、import 预检、文件身份 | `toolchain`, `fast` |
+| `frontend.memory_preflight` | stdio 矩阵、import 预检、文件身份 | `toolchain`, `slow` |
 | `frontend.memory_stress` | 512 KiB/1 MiB/4 MiB 压力 fixture | `toolchain`, `slow` |
 | `adversarial.frontend_memory` | OOM、悬垂、hash 碰撞、DI 遗漏、顺序变异 | `toolchain`；部分 `slow` |
 | 既有 `frontend.unit`、`sem.unit`、`ct.unit`、`ir.unit`、`oom.unit` | 既有行为回归 | 沿用现有标签 |
@@ -255,8 +258,9 @@
 | FM-15 | 4 MiB 边界良性源码 | G16b 源码上限规模压力 |
 | FM-16 | 4 MiB+1 源码 | 保持退出 71 的既有实现限制 |
 | FM-17 | 多模块长路径 | graph/display/canonical |
+| FM-SMALL | 普通小程序 | G16a 内存不得回退基线 |
 
-512 KiB 基准 fixture 的 SHA-256 固定为 `62efd8d7d6feac83f2889eee2c977f7355620d6f35b938b17e49c07c865be93b`。1 MiB/4 MiB fixture 的 SHA-256、生成器哈希和拓扑计数以已落地的 manifest 与 PhaseSpec 为准；三个 fixture 均为 `materialized: true`。
+512 KiB 基准 fixture 的 SHA-256 固定为 `62efd8d7d6feac83f2889eee2c977f7355620d6f35b938b17e49c07c865be93b`。1 MiB/4 MiB 与普通小程序 fixture 的 SHA-256、生成器哈希和拓扑计数以 manifest 与 PhaseSpec 为准；四个 fixture 均为 `materialized: true`。
 
 ## 4. 阶段计划
 
@@ -270,7 +274,7 @@
 - 分阶段记录 requested/reserved/live/peak/copied bytes、allocation count；
 - 隔离驱动输出身份预检；
 - 建立 IR 字符串所有权清单；
-- 建立 `tests/tools/frontend_memory_fixtures.py` 与 fixture manifest，物化并校验 FM-00/FM-14/FM-15；
+- 建立 `tests/tools/frontend_memory_fixtures.py` 与 fixture manifest，物化并校验 FM-00/FM-14/FM-15/FM-SMALL；
 - 实现 `TC_FRONTEND_MEMORY_STATS` 私有统计构建与直接 API/驱动预检测探针；默认产品构建不包含统计字段或更新分支；
 - 分别冻结 G16a/G16b 内存、copied bytes、分配次数、结构体尺寸、时间双阈值和 CI 内存限制；
 - 为 G16a/G16b 分别冻结 PhaseSpec、profile 矩阵、验收命令、报告/证据 schema、条件项 N/A 规则和回滚点。
@@ -286,7 +290,7 @@
 
 M0 进入 M1 前还必须满足：
 
-1. 每个候选门槛在 PhaseSpec 中绑定 metric ID、fixture ID、profile、构建身份和判定方向；
+1. 每个正式门槛在 PhaseSpec 中绑定 metric ID、fixture ID、profile、构建身份和判定方向；
 2. `frontend.memory_baseline` 能用同一命令重复生成逐字节一致的 deterministic_core；
 3. fixture manifest 由真实生成文件计算，不以文档字段反推；
 4. 契约检查器能拒绝缺失 fixture、哈希漂移、未知字段、弱证据、路径逃逸、错误 profile 和条件项缺失；
@@ -539,7 +543,7 @@ python3 tests/tools/frontend_memory_contract.py --check
 python3 tests/run.py --build-dir .tmp/build-0.0.52 --exec -- \
   python3 tests/tools/frontend_memory_baseline.py \
   --build-dir .tmp/build-0.0.52 --phase B0 --fixture FM-00 \
-  --output .tmp/frontend_memory/B0.json
+  --output .tmp/frontend_memory/B0.json --verify-repeat --check-thresholds
 
 ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
   -R '^(toolchain\.frontend_memory_.*|frontend\.memory_.*|adversarial\.frontend_memory)$'

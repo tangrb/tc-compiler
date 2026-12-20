@@ -19,6 +19,11 @@ FIXTURES = (
     ("FM-00", "fm-00.tc", 524288),
     ("FM-14", "fm-14.tc", 1048576),
     ("FM-15", "fm-15.tc", 4194304),
+    ("FM-SMALL", "fm-small.tc", 38),
+)
+SMALL_SOURCE = (
+    b"#program\n"
+    b"var x: int32 = copy int32, 1\n"
 )
 
 
@@ -35,6 +40,11 @@ def generate(fixture_id: str, target_bytes: int) -> tuple[bytes, dict[str, int]]
     prefixes = {item[0]: item[2] for item in FIXTURES}
     require(fixture_id in prefixes, f"unknown fixture {fixture_id}")
     require(target_bytes == prefixes[fixture_id], f"wrong target size for {fixture_id}")
+    if fixture_id == "FM-SMALL":
+        require(len(SMALL_SOURCE) == target_bytes, "small fixture size drifted")
+        return SMALL_SOURCE, {
+            "top_level_vars": 1, "functions": 0, "structs": 0, "imports": 0,
+        }
     data = bytearray(b"#program\n")
     count = 0
     while True:

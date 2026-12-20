@@ -243,22 +243,16 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- CTest 注册总数 161，其中 fast 81；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- CTest 注册总数 161，其中 fast 81；统计构建额外注册 3 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
 - PR 运行 fast 与受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
-- **G0–G12 PASS**；0.0.48 已交付四 profile 4 KiB/GC/根集合、运行时模块化、`D+1` 帧表、双 arena、真实分配器对齐与 S11 运行时门禁，并已正式发布。
-- **G13 PASS**；0.0.49 已交付字段/复制、帧/调用、浮点快速路径与 `--opt-report`，完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过，并已正式发布。
-- **G14 PASS**；0.0.50 已交付 raw asm 与私有 intrinsics，完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12 与 closeout 51/51 通过，分支收尾完成；v0.0.50 已正式发布。
-- **G15 PASS**；0.0.51 已交付发布编排与发布安全加固，校验 annotated gate tag、直接 Release 查询、draft 手动恢复、tag CI/ASan 有界等待与重复发布保护；[v0.0.51](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.51) 已正式发布。
-- 0.0.52 M0 已冻结：前端内存指标、fixture、B0 报告、stdio 预检矩阵与 G16 证据契约已建立；G16a/G16b 尚未验收。
+- **G0–G15 PASS**；0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
+- 0.0.52 M0 已收口：前端内存正式门槛、fixture、B0 报告、125 组 stdio/终端预检矩阵、CI 接线与 G16 证据契约已建立；可进入 M1，G16a/G16b 尚未验收。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
-  [M0 记录](docs/gates/TC-M0基线记录-0.0.48.md)、
-  [M1 记录](docs/gates/TC-M1链接布局记录-0.0.48.md)、[M2 记录](docs/gates/TC-M2运行时模块记录-0.0.48.md)、
-  [M3 记录](docs/gates/TC-M3运行时缓冲记录-0.0.48.md)、
-  [M4 记录](docs/gates/TC-M4集成对抗记录-0.0.48.md)、
+  [0.0.52 M0 记录](docs/gates/TC-M0基线记录-0.0.52.md)、
   [G12 记录](docs/gates/TC-G12门禁报告-0.0.48.md)、
   [G13 记录](docs/gates/TC-G13门禁报告-0.0.49.md)、
   [G14 记录](docs/gates/TC-G14门禁报告-0.0.50.md)、

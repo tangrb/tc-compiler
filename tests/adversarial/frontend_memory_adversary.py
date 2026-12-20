@@ -60,6 +60,13 @@ def valid_report(manifest: dict) -> dict:
         },
         "sem_di": {"candidate_locals": 0, "blocks": 0, "pool_bytes": 0,
                    "linear_fast_path": False},
+        "struct_sizes": {
+            "TcToken": 104, "TcSpan": 24, "TcParseValue": 144,
+            "TcParseType": 104, "TcParseArg": 288, "TcParseInstr": 192,
+            "TcParseConstInit": 368, "TcParseStmt": 1120,
+            "TcParseFunc": 264, "TcType": 32, "TcInstr": 112,
+            "TcDiagnostic": 88,
+        },
         "cli_arena_peak_bytes": 0, "builder_copied_bytes": 0,
     }
 
@@ -68,14 +75,17 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
     tests = {"ctest.full_regression", "frontend.memory_baseline",
              "toolchain.frontend_memory_contract"}
     mutations = set(phase["adversarial_mutations"][:2])
-    fixtures = [manifest["fixtures"][0]] if gate == "G16a" else manifest["fixtures"][1:]
-    kinds = ("B0", "B1", "B2", "B3", "Bfa") if gate == "G16a" else \
-            ("B0", "Bfa", "Bfb")
+    fixtures = [item for item in manifest["fixtures"]
+                if item["id"] in ({"FM-00", "FM-SMALL"} if gate == "G16a"
+                                  else {"FM-14", "FM-15"})]
     measurements = [
         {"kind": kind, "fixture_id": item["id"],
          "path": f"evidence/{item['id']}-{kind}.json", "sha256": "0" * 64,
          "report_schema": "tc-frontend-memory-v1"}
-        for item in fixtures for kind in kinds
+        for item in fixtures
+        for kind in (("B0", "Bfa") if item["id"] == "FM-SMALL" else
+                     (("B0", "B1", "B2", "B3", "Bfa") if gate == "G16a" else
+                      ("B0", "Bfa", "Bfb")))
     ]
     return {
         "schema": "tc-g16-evidence-v1", "gate": gate,
@@ -151,10 +161,70 @@ def main() -> int:
     mutant["stages"]["sem"]["peak"] = 10
     expect_reject("CLI peak below stage", contract.validate_report, mutant)
     checks += 1
+    mutant = copy.deepcopy(report)
+    mutant["build"]["profile"] = "riscv32-baremetal"
+    expect_reject("report profile drift", lambda value: contract.validate_report_profile(
+        value, phase), mutant)
+    checks += 1
+    baseline = copy.deepcopy(report)
+    baseline["stages"]["lex"]["copied"] = 50
+    baseline["stages"]["parse"]["copied"] = 50
+    baseline["builder_copied_bytes"] = 100
+    b1 = copy.deepcopy(report)
+    b1["phase"] = "B1"
+    b1["stages"]["lex"]["copied"] = 25
+    b1["stages"]["parse"]["copied"] = 25
+    b1["builder_copied_bytes"] = 50
+    b1["struct_sizes"]["TcParseArg"] = 184
+    b1["struct_sizes"]["TcParseConstInit"] = 224
+    b1["struct_sizes"]["TcParseStmt"] = 568
+    contract.validate_report_thresholds(b1, phase, baseline)
+    mutant = copy.deepcopy(b1)
+    mutant["struct_sizes"]["TcParseStmt"] = 569
+    expect_reject("struct size threshold", lambda value: contract.validate_report_thresholds(
+        value, phase, baseline), mutant)
+    checks += 1
+    small = next(item for item in manifest["fixtures"] if item["id"] == "FM-SMALL")
+    small_baseline = copy.deepcopy(report)
+    small_baseline["fixture_id"] = "FM-SMALL"
+    small_baseline["source"] = {"display_path": small["path"],
+                                "bytes": small["source_bytes"],
+                                "sha256": small["sha256"]}
+    small_baseline["cli_arena_peak_bytes"] = 100
+    small_baseline["struct_sizes"]["TcParseArg"] = 184
+    small_baseline["struct_sizes"]["TcParseConstInit"] = 224
+    small_baseline["struct_sizes"]["TcParseStmt"] = 568
+    small_final = copy.deepcopy(small_baseline)
+    small_final["phase"] = "Bfa"
+    contract.validate_report_thresholds(small_final, phase, small_baseline)
+    mutant = copy.deepcopy(small_final)
+    mutant["cli_arena_peak_bytes"] = 101
+    expect_reject("small-program memory regression", lambda value: \
+        contract.validate_report_thresholds(value, phase, small_baseline), mutant)
+    checks += 1
+    small_time_baseline = copy.deepcopy(small_baseline)
+    small_time_baseline.update({"report_kind": "observational_full",
+                                "process_peak_rss_bytes": 1, "wall_time_ns": 1000,
+                                "user_time_ns": 1, "system_time_ns": 1})
+    small_time_final = copy.deepcopy(small_final)
+    small_time_final.update({"report_kind": "observational_full",
+                             "process_peak_rss_bytes": 1, "wall_time_ns": 100000000,
+                             "user_time_ns": 1, "system_time_ns": 1})
+    expect_reject("compile-time failure band", lambda value: \
+        contract.validate_report_thresholds(
+            value, phase, small_baseline, small_time_baseline), small_time_final)
+    checks += 1
 
     tests = {"ctest.full_regression", "frontend.memory_baseline",
              "toolchain.frontend_memory_contract"}
     mutations = set(phase["adversarial_mutations"][:2])
+    g16a = valid_evidence(phase, manifest, "G16a")
+    contract.validate_evidence(g16a, phase, tests, mutations)
+    mutant = copy.deepcopy(g16a)
+    mutant["fixtures"] = [item for item in mutant["fixtures"] if item["id"] != "FM-SMALL"]
+    expect_reject("G16a without small-program fixture", lambda value: \
+        contract.validate_evidence(value, phase, tests, mutations), mutant)
+    checks += 1
     evidence = valid_evidence(phase, manifest, "G16b")
     contract.validate_evidence(evidence, phase, tests, mutations)
     mutant = copy.deepcopy(evidence)

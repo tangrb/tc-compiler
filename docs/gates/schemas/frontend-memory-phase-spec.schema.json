@@ -68,7 +68,7 @@
     },
     "metrics": { "$ref": "#/$defs/metrics" },
     "fixtures": {
-      "type": "array", "minItems": 3, "maxItems": 3,
+      "type": "array", "minItems": 4, "maxItems": 4,
       "items": { "$ref": "#/$defs/fixture" }
     },
     "acceptance_criteria": {
@@ -218,7 +218,17 @@
     },
     "g16aThresholds": {
       "type": "object", "additionalProperties": false,
-      "required": ["parse_arena_peak_bytes_after_M1", "sem_arena_peak_bytes_after_M2", "cli_arena_peak_bytes_after_M1", "cli_arena_peak_bytes_after_M2", "cli_arena_peak_bytes_after_M3", "builder_copied_bytes_reduction_percent", "small_program_memory_regression_allowed"],
+      "required": [
+        "parse_arena_peak_bytes_after_M1", "sem_arena_peak_bytes_after_M2",
+        "cli_arena_peak_bytes_after_M1", "cli_arena_peak_bytes_after_M2",
+        "cli_arena_peak_bytes_after_M3", "builder_copied_bytes_reduction_percent",
+        "small_program_memory_regression_allowed", "lex_nallocations_max",
+        "parse_nallocations_max", "sem_nallocations_max", "ct_nallocations_max",
+        "ir_build_nallocations_max", "ir_frozen_nallocations_max",
+        "frontend_nallocations_max", "driver_preflight_nallocations_max",
+        "sizeof_TcParseArg_bytes_max", "sizeof_TcParseConstInit_bytes_max",
+        "sizeof_TcParseStmt_bytes_max"
+      ],
       "properties": {
         "parse_arena_peak_bytes_after_M1": { "$ref": "#/$defs/bytes" },
         "sem_arena_peak_bytes_after_M2": { "$ref": "#/$defs/bytes" },
@@ -226,24 +236,45 @@
         "cli_arena_peak_bytes_after_M2": { "$ref": "#/$defs/bytes" },
         "cli_arena_peak_bytes_after_M3": { "$ref": "#/$defs/bytes" },
         "builder_copied_bytes_reduction_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "small_program_memory_regression_allowed": { "const": false }
+        "small_program_memory_regression_allowed": { "const": false },
+        "lex_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "parse_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "sem_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "ct_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "ir_build_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "ir_frozen_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "frontend_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "driver_preflight_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "sizeof_TcParseArg_bytes_max": { "$ref": "#/$defs/bytes" },
+        "sizeof_TcParseConstInit_bytes_max": { "$ref": "#/$defs/bytes" },
+        "sizeof_TcParseStmt_bytes_max": { "$ref": "#/$defs/bytes" }
       }
     },
     "g16bThresholds": {
       "type": "object", "additionalProperties": false,
-      "required": ["one_mib_cli_arena_peak_bytes_final", "four_mib_budget_bytes"],
+      "required": [
+        "one_mib_cli_arena_peak_bytes_final", "four_mib_budget_bytes",
+        "one_mib_frontend_nallocations_max", "four_mib_frontend_nallocations_max",
+        "one_mib_driver_preflight_nallocations_max",
+        "four_mib_driver_preflight_nallocations_max"
+      ],
       "properties": {
         "one_mib_cli_arena_peak_bytes_final": { "$ref": "#/$defs/bytes" },
-        "four_mib_budget_bytes": { "anyOf": [{ "$ref": "#/$defs/bytes" }, { "type": "null" }] }
+        "four_mib_budget_bytes": { "anyOf": [{ "$ref": "#/$defs/bytes" }, { "type": "null" }] },
+        "one_mib_frontend_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "four_mib_frontend_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "one_mib_driver_preflight_nallocations_max": { "$ref": "#/$defs/bytes" },
+        "four_mib_driver_preflight_nallocations_max": { "$ref": "#/$defs/bytes" }
       }
     },
     "thresholdMetric": {
       "type": "object", "additionalProperties": false,
-      "required": ["metric", "fixture", "profile", "comparison"],
+      "required": ["metric", "fixture", "profile", "phase", "comparison"],
       "properties": {
         "metric": { "type": "string", "minLength": 1 },
-        "fixture": { "enum": ["FM-00", "FM-14", "FM-15"] },
-        "profile": { "enum": ["aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal"] },
+        "phase": { "enum": ["B0", "B1", "B2", "B3", "Bfa", "Bfb"] },
+        "fixture": { "anyOf": [{ "enum": ["FM-00", "FM-14", "FM-15", "FM-SMALL"] }, { "type": "null" }] },
+        "profile": { "anyOf": [{ "enum": ["aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal"] }, { "type": "null" }] },
         "comparison": { "enum": ["<=", ">=", "=="] }
       }
     },
@@ -251,7 +282,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["id", "role", "source_bytes", "sha256", "materialized", "generator"],
       "properties": {
-        "id": { "enum": ["FM-00", "FM-14", "FM-15"] },
+        "id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-SMALL"] },
         "role": { "type": "string", "minLength": 1 },
         "source_bytes": { "$ref": "#/$defs/bytes" },
         "sha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
@@ -319,7 +350,7 @@
     },
     "measurement": {
       "type": "object", "additionalProperties": false,
-      "required": ["stats_build", "report_kinds", "rss_policy", "b0_identity", "host_matrix", "baseline_reports", "preflight_matrix"],
+      "required": ["stats_build", "report_kinds", "rss_policy", "b0_identity", "host_matrix", "baseline_reports", "preflight_matrix", "ci_memory_limit_bytes"],
       "properties": {
         "stats_build": {
           "type": "object", "additionalProperties": false,
@@ -351,14 +382,16 @@
         "baseline_reports": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["FM-00", "FM-14", "FM-15"],
+          "required": ["FM-00", "FM-14", "FM-15", "FM-SMALL"],
           "properties": {
             "FM-00": { "$ref": "#/$defs/baselineReportPair" },
             "FM-14": { "$ref": "#/$defs/baselineReportPair" },
-            "FM-15": { "$ref": "#/$defs/baselineReportPair" }
+            "FM-15": { "$ref": "#/$defs/baselineReportPair" },
+            "FM-SMALL": { "$ref": "#/$defs/baselineReportPair" }
           }
         },
-        "preflight_matrix": { "$ref": "#/$defs/baselineReport" }
+        "preflight_matrix": { "$ref": "#/$defs/baselineReport" },
+        "ci_memory_limit_bytes": { "$ref": "#/$defs/bytes" }
       }
     },
     "baselineReportPair": {

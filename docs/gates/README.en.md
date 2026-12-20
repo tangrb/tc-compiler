@@ -1,4 +1,4 @@
-# Gate status (0.0.46–0.0.51)
+# Gate status (0.0.46–0.0.52)
 
 This directory keeps only current gate conclusions and reproducible evidence entry points.
 Round-by-round audits, fix logs, historical commits and environment snapshots remain in git history.
@@ -26,43 +26,11 @@ semantic authorities.
 
 ## Current conclusion
 
-- G0–G15 PASS. The 0.0.50 standard, design and development test plan are frozen; G14-A–G14-H pass,
-  branch closeout is complete and v0.0.50 is released.
-- Version 0.0.51 is released: the toolchain version is 0.0.51 and G15 passes. Candidate bundles depend on the macOS host job; the Release gate validates annotated gate tags, queries Releases directly by tag, permits draft recovery only through manual dispatch, waits for tag CI/ASan with a bounded timeout, and rejects duplicate publication. Branch CI/ASan, signed G11 evidence, the Release gate, both platform builds and Publish all succeeded.
-- 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
-  the private intrinsics boundary. The schema 2 manifest is generated from 50 cases and 135 real source/descriptor files with sidecars and covers 100 structural requirements. `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm` are real product suites.
-- The 0.0.50 registry uses only TC core types and helper calling conventions are not ABI. Directive
-  rejection covers labels, statement separators and block comments; all dot-prefixed symbol candidates
-  (including section symbols) are rejected, and object-symbol audits cover `STT_SECTION`, LOCAL mapping
-  symbols and raw same-name GLOBAL UND entities.
-- 0.0.50 implementation hardening covers non-wrapping layout/frame/argument-copy arithmetic,
-  VM field ranges, import/diagnostic budgets, linear duplicate checks, binary sidecar limits
-  and same-UID/GID and cross-user GDB access through `adversarial.security_hardening`; an empty
-  `tests/` directory safely reports `0 tests`, non-directory roots and socket entries are
-  usage errors, and root replacement races fail closed through `project.test_runner`.
-- The current suite registers 161 CTests (81 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 452 checks. The 0.0.50 M4 full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass; 29 critical source/evidence mutants and 44 layout mutants are killed.
-- The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
-  critical source/evidence mutants and 44 layout mutants are killed.
-- Test infrastructure supports `TC_TEST_JOBS`/CTest resource groups, single-process or sharded acceptance
-  scheduling with historical timing weights, identity-bound resume, 48-of-51 closeout evidence reuse,
-  candidate evidence bundles, PR impact analysis, acceptance timing reports, Linux procfs/cached macOS
-  libproc process snapshots, targeted incremental mutation builds and observational `TC_TEST_METRICS=1`
-  counters. Harness case and cleanup deadlines are independent.
-- Performance reports validate frozen calibration, current toolchain and baseline binding; environment B0
-  may only increase frozen iteration counts. Review evidence uses the shared schema with
-  JSON/JUnit/worktree/output-identity integrity checks. Product tools resolve from `TC_BUILD_DIR`;
-  permission-negative tests drop root privileges to `nobody`.
-- Raw-asm object audits cover literal-pool external symbols, exact mapping-symbol classification,
-  comment/string separation and ELF REL addends. Raw-line/label/range/token lookups are indexed, with
-  same-section multi-range, cross-section and scale regressions. CI checks required tools and tracked
-  inline-asm fixtures and fails immediately on omissions.
-- Release gates validate automatic/manual tag commit/tag binding, candidate/ASan acceptance bundles and
-  signed evidence from the independent `GDB Evidence` workflow. They require SHA-pinned actions,
-  read-only default permissions, no `pull_request_target` or fail-open steps, commit-bound evidence
-  queries and identity-scoped candidate cleanup. Version 0.0.51 also requires candidate bundles to
-  depend on the macOS host job, a bounded wait for successful tag CI and ASan runs, and duplicate-release
-  protection. Release runs only release-only long-branch,
-  branch-diff and release-audit checks; nightly independently runs performance, long-term and extended fuzz.
+- G0–G15 PASS. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
+- Version 0.0.52 M0 is complete: formal thresholds, B0 reports, the 125-case stdio/TTY preflight matrix, profile/freeze-identity validation and CI/ASan/Release statistics-build wiring are in place. M1 may start; G16a/G16b are not yet accepted.
+- The current suite registers 161 CTests (81 fast); statistics builds add 3 entries. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
+- PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. Long-branch coverage remains release-only and nightly.
+- Test infrastructure provides bounded parallelism, identity-bound resume, evidence reuse, candidate bundles, impact analysis, process-tree snapshots and targeted incremental mutation. Performance reports use frozen calibration and current toolchain identity only.
 - Current capabilities, implementation boundaries and reproduction commands are in the
   [README](../../README.md), [AGENTS](../../AGENTS.md) and [tests/README](../../tests/README.md).
 
@@ -79,7 +47,7 @@ semantic authorities.
 | 0.0.50 implementation security | `adversarial.security_hardening`, `vm.gdb.protocol`, `project.test_runner`, `src/CONTRACTS.md` |
 | 0.0.50 acceptance infrastructure | `tests/acceptance.py`, `tests/closeout.py`, `tests/tools/acceptance_bundle.py`, `tests/tools/test_impact.py`, CI/ASan/GDB Evidence/nightly workflows |
 | 0.0.51 release orchestration | `adversarial.release_workflow`, `release.s10_audit`, macOS `test-host` dependency, annotated gate-tag identity/ancestry, direct Release lookup, manual draft recovery, bounded tag CI/ASan wait and duplicate-release protection |
-| 0.0.52 M0 | [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json), [development test plan](../plans/TC开发计划-0.0.52.md), [PhaseSpec schema](schemas/frontend-memory-phase-spec.schema.json), [fixture manifest schema](schemas/frontend-memory-fixture-manifest.schema.json), [frontend memory report schema](schemas/frontend-memory-report.schema.json), [G16 evidence schema](schemas/g16-evidence.schema.json); M0 is frozen and G16a/G16b are not yet accepted |
+| 0.0.52 M0 | [M0 record](TC-M0基线记录-0.0.52.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json), [development test plan](../plans/TC开发计划-0.0.52.md), [PhaseSpec schema](schemas/frontend-memory-phase-spec.schema.json), [fixture manifest schema](schemas/frontend-memory-fixture-manifest.schema.json), [frontend memory report schema](schemas/frontend-memory-report.schema.json), [G16 evidence schema](schemas/g16-evidence.schema.json) |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the

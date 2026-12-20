@@ -6,14 +6,14 @@
   "additionalProperties": false,
   "required": [
     "schema", "report_kind", "source", "build", "fixture_manifest_sha256",
-    "driver_preflight", "stages", "vectors", "sem_di",
+    "driver_preflight", "stages", "vectors", "sem_di", "struct_sizes",
     "cli_arena_peak_bytes", "builder_copied_bytes", "phase", "fixture_id"
   ],
   "properties": {
     "schema": { "const": "tc-frontend-memory-v1" },
     "report_kind": { "enum": ["deterministic_core", "observational_full"] },
     "phase": { "enum": ["B0", "B1", "B2", "B3", "Bfa", "Bfb"] },
-    "fixture_id": { "enum": ["FM-00", "FM-14", "FM-15"] },
+    "fixture_id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-SMALL"] },
     "source": {
       "type": "object",
       "additionalProperties": false,
@@ -97,6 +97,29 @@
         "blocks": { "$ref": "#/$defs/bytes" },
         "pool_bytes": { "$ref": "#/$defs/bytes" },
         "linear_fast_path": { "type": "boolean" }
+      }
+    },
+    "struct_sizes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "TcToken", "TcSpan", "TcParseValue", "TcParseType", "TcParseArg",
+        "TcParseInstr", "TcParseConstInit", "TcParseStmt", "TcParseFunc",
+        "TcType", "TcInstr", "TcDiagnostic"
+      ],
+      "properties": {
+        "TcToken": { "$ref": "#/$defs/bytes" },
+        "TcSpan": { "$ref": "#/$defs/bytes" },
+        "TcParseValue": { "$ref": "#/$defs/bytes" },
+        "TcParseType": { "$ref": "#/$defs/bytes" },
+        "TcParseArg": { "$ref": "#/$defs/bytes" },
+        "TcParseInstr": { "$ref": "#/$defs/bytes" },
+        "TcParseConstInit": { "$ref": "#/$defs/bytes" },
+        "TcParseStmt": { "$ref": "#/$defs/bytes" },
+        "TcParseFunc": { "$ref": "#/$defs/bytes" },
+        "TcType": { "$ref": "#/$defs/bytes" },
+        "TcInstr": { "$ref": "#/$defs/bytes" },
+        "TcDiagnostic": { "$ref": "#/$defs/bytes" }
       }
     },
     "process_peak_rss_bytes": { "$ref": "#/$defs/bytes" },

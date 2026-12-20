@@ -2,7 +2,7 @@
   "schema": "tc-frontend-memory-fixtures-v1",
   "generator": {
     "path": "tests/tools/frontend_memory_fixtures.py",
-    "sha256": "e5793e08aed834ce4362597e7649399b96d798b3f631e874529b6f4dec8ac540"
+    "sha256": "77ddb084e9f4b0effc256d98425ae39adc489daf21e2c4a49e563fa9f1fbe5a7"
   },
   "fixtures": [
     {
@@ -36,6 +36,18 @@
       "sha256": "b5d79fefe78581c598d748bb6317b75e64be63a6d15525f914ff49f8ce966e69",
       "topology": {
         "top_level_vars": 119836,
+        "functions": 0,
+        "structs": 0,
+        "imports": 0
+      }
+    },
+    {
+      "id": "FM-SMALL",
+      "path": "fm-small.tc",
+      "source_bytes": 38,
+      "sha256": "1ee94d27009bba55ba9946f9898a5bd7258fb74abb7e53ca406c076b5d323be9",
+      "topology": {
+        "top_level_vars": 1,
         "functions": 0,
         "structs": 0,
         "imports": 0

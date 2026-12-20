@@ -11,6 +11,7 @@ import itertools
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,14 +27,22 @@ PROFILES = {
     "aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal",
     "riscv32-baremetal",
 }
-FIXTURES = {"FM-00": 524288, "FM-14": 1048576, "FM-15": 4194304}
+FIXTURES = {
+    "FM-00": 524288, "FM-14": 1048576, "FM-15": 4194304, "FM-SMALL": 38,
+}
 GATES = ("G16a", "G16b")
 MILESTONES = ("M0", "M1", "M2", "M3", "M3-G16a", "M4", "M5")
 STAGES = ("lex", "parse", "sem", "ct", "ir_build", "ir_frozen")
+PHASES = ("B0", "B1", "B2", "B3", "Bfa", "Bfb")
+STRUCT_SIZES = (
+    "TcToken", "TcSpan", "TcParseValue", "TcParseType", "TcParseArg",
+    "TcParseInstr", "TcParseConstInit", "TcParseStmt", "TcParseFunc",
+    "TcType", "TcInstr", "TcDiagnostic",
+)
 REPORT_ORDER = [
     "schema", "report_kind", "phase", "fixture_id", "source", "build",
     "fixture_manifest_sha256", "driver_preflight", "stages", "vectors",
-    "sem_di", "cli_arena_peak_bytes", "builder_copied_bytes",
+    "sem_di", "struct_sizes", "cli_arena_peak_bytes", "builder_copied_bytes",
 ]
 OBSERVATIONAL_ORDER = ["process_peak_rss_bytes", "wall_time_ns", "user_time_ns",
                        "system_time_ns"]
@@ -104,6 +113,22 @@ def commit(value: object, label: str) -> str:
     return value
 
 
+def validate_freeze_commit(value: str) -> None:
+    try:
+        exists = subprocess.run(
+            ["git", "cat-file", "-e", f"{value}^{{commit}}"], cwd=ROOT,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            check=False).returncode == 0
+        ancestor = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", value, "HEAD"], cwd=ROOT,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            check=False).returncode == 0
+    except OSError as exc:
+        raise ContractError(f"cannot validate freeze commit: {exc}") from exc
+    require(exists, f"freeze commit does not exist: {value}")
+    require(ancestor, f"freeze commit is not an ancestor of HEAD: {value}")
+
+
 def safe_relative(value: object, label: str) -> str:
     require(isinstance(value, str) and value, f"{label} must be nonempty")
     require("\\" not in value and not Path(value).is_absolute() and
@@ -155,6 +180,7 @@ def validate_phase_spec(payload: dict) -> dict:
     require(isinstance(freeze["note"], str) and freeze["note"], "freeze.note is required")
     if freeze["frozen"]:
         commit(freeze["commit"], "freeze.commit")
+        validate_freeze_commit(freeze["commit"])
         require(payload["status"] == "frozen", "frozen PhaseSpec must have frozen status")
     else:
         require(freeze["commit"] is None, "draft PhaseSpec cannot bind a freeze commit")
@@ -248,9 +274,19 @@ def validate_phase_spec(payload: dict) -> dict:
         "parse_arena_peak_bytes_after_M1", "sem_arena_peak_bytes_after_M2",
         "cli_arena_peak_bytes_after_M1", "cli_arena_peak_bytes_after_M2",
         "cli_arena_peak_bytes_after_M3", "builder_copied_bytes_reduction_percent",
-        "small_program_memory_regression_allowed",
+        "small_program_memory_regression_allowed", "lex_nallocations_max",
+        "parse_nallocations_max", "sem_nallocations_max", "ct_nallocations_max",
+        "ir_build_nallocations_max", "ir_frozen_nallocations_max",
+        "frontend_nallocations_max", "driver_preflight_nallocations_max",
+        "sizeof_TcParseArg_bytes_max", "sizeof_TcParseConstInit_bytes_max",
+        "sizeof_TcParseStmt_bytes_max",
     }
-    g16b_keys = {"one_mib_cli_arena_peak_bytes_final", "four_mib_budget_bytes"}
+    g16b_keys = {
+        "one_mib_cli_arena_peak_bytes_final", "four_mib_budget_bytes",
+        "one_mib_frontend_nallocations_max", "four_mib_frontend_nallocations_max",
+        "one_mib_driver_preflight_nallocations_max",
+        "four_mib_driver_preflight_nallocations_max",
+    }
     exact_fields(candidates["G16a"], g16a_keys, "G16a candidate thresholds")
     exact_fields(candidates["G16b"], g16b_keys, "G16b candidate thresholds")
     for key, value in candidates["G16a"].items():
@@ -260,23 +296,28 @@ def validate_phase_spec(payload: dict) -> dict:
             require(type(value) is int and 0 <= value <= 100, "invalid copied reduction")
         else:
             uint64(value, key)
-    uint64(candidates["G16b"]["one_mib_cli_arena_peak_bytes_final"],
-           "one MiB threshold")
-    require(candidates["G16b"]["four_mib_budget_bytes"] is None or
-            type(candidates["G16b"]["four_mib_budget_bytes"]) is int,
-            "invalid four MiB threshold")
+    for key, value in candidates["G16b"].items():
+        if key == "four_mib_budget_bytes" and value is None:
+            continue
+        uint64(value, key)
 
     threshold_metrics = metrics["threshold_metrics"]
     require(isinstance(threshold_metrics, dict) and
             set(threshold_metrics) == g16a_keys | g16b_keys,
             "threshold metric map must cover every candidate threshold")
     for key, item in threshold_metrics.items():
-        exact_fields(item, {"metric", "fixture", "profile", "comparison"},
+        exact_fields(item, {"metric", "fixture", "profile", "phase", "comparison"},
                      f"threshold metric {key}")
-        require(item["fixture"] in FIXTURES, f"unknown fixture for {key}")
-        require(item["profile"] in PROFILES, f"unknown profile for {key}")
+        require(item["fixture"] is None or item["fixture"] in FIXTURES,
+                f"unknown fixture for {key}")
+        require(item["profile"] is None or item["profile"] in PROFILES,
+                f"unknown profile for {key}")
+        require(item["phase"] in PHASES, f"unknown phase for {key}")
         require(item["comparison"] in {"<=", ">=", "=="}, f"invalid comparison for {key}")
         require(isinstance(item["metric"], str) and item["metric"], f"invalid metric for {key}")
+        if item["metric"].startswith("sizeof."):
+            require(item["fixture"] is None and item["profile"] is None,
+                    f"host struct-size metric must not bind fixture/profile: {key}")
 
     frozen = exact_fields(metrics["frozen_thresholds"], {"G16a", "G16b"},
                           "frozen_thresholds")
@@ -294,7 +335,7 @@ def validate_phase_spec(payload: dict) -> dict:
     fixtures = payload["fixtures"]
     require(isinstance(fixtures, list) and
             [item.get("id") for item in fixtures] == list(FIXTURES),
-            "fixture order must be FM-00,FM-14,FM-15")
+            "fixture order must be FM-00,FM-14,FM-15,FM-SMALL")
     for item in fixtures:
         exact_fields(item, {"id", "role", "source_bytes", "sha256", "materialized", "generator"},
                      f"fixture {item.get('id')}")
@@ -359,7 +400,7 @@ def validate_phase_spec(payload: dict) -> dict:
 
     measurement = exact_fields(payload["measurement"], {
         "stats_build", "report_kinds", "rss_policy", "b0_identity", "host_matrix",
-        "baseline_reports", "preflight_matrix",
+        "baseline_reports", "preflight_matrix", "ci_memory_limit_bytes",
     }, "measurement")
     exact_fields(measurement["stats_build"], {"define", "default_product"}, "stats_build")
     require(measurement["stats_build"] == {
@@ -368,6 +409,9 @@ def validate_phase_spec(payload: dict) -> dict:
     require(measurement["report_kinds"] == ["deterministic_core", "observational_full"],
             "report kinds drifted")
     require(measurement["rss_policy"] == "observational_only", "RSS policy drifted")
+    uint64(measurement["ci_memory_limit_bytes"], "CI memory limit")
+    require(measurement["ci_memory_limit_bytes"] > 0,
+            "CI memory limit must be positive")
     require(set(measurement["b0_identity"]) == {
         "commit", "toolchain_manifest_sha256", "measurement_script_sha256",
         "fixture_manifest_sha256", "binary_sha256", "source_tree_sha256",
@@ -394,6 +438,12 @@ def validate_phase_spec(payload: dict) -> dict:
             report = load_json(path)
             validate_report(report)
             validate_report_manifest_identity(report, manifest)
+            expected_profiles = {
+                item["profile"] for item in threshold_metrics.values()
+                if item["fixture"] == fixture_id and item["profile"] is not None
+            }
+            require(report["build"]["profile"] in expected_profiles,
+                    f"baseline profile does not match PhaseSpec: {path}")
             require(report["phase"] == "B0" and report["fixture_id"] == fixture_id,
                     f"baseline report identity mismatch: {path}")
             expected_kind = "deterministic_core" if kind == "deterministic" else \
@@ -428,7 +478,7 @@ def validate_manifest(payload: dict, fixture_dir: Path | None = None) -> dict:
         exact_fields(item, {"id", "path", "source_bytes", "sha256", "topology"},
                      f"manifest fixture {item.get('id')}")
         require(item["source_bytes"] == FIXTURES[item["id"]], "manifest fixture size drifted")
-        require(re.fullmatch(r"fm-[0-9]{2}\.tc", item["path"]) is not None,
+        require(re.fullmatch(r"fm-(?:[0-9]{2}|small)\.tc", item["path"]) is not None,
                 "invalid fixture path")
         sha256(item["sha256"], f"{item['id']} sha256")
         topology = exact_fields(item["topology"],
@@ -463,9 +513,9 @@ def validate_preflight_matrix(report: dict, manifest: dict) -> None:
     sha256(report["toolchain_manifest_sha256"], "preflight toolchain hash")
     sha256(report["binary_sha256"], "preflight binary hash")
     cases = report["cases"]
-    require(isinstance(cases, list) and len(cases) == 64,
-            "preflight matrix must contain 64 cases")
-    modes = ("file", "pipe", "devnull", "closed")
+    require(isinstance(cases, list) and len(cases) == 125,
+            "preflight matrix must contain 125 cases")
+    modes = ("file", "pipe", "devnull", "closed", "tty")
     expected_modes = set(itertools.product(modes, repeat=3))
     actual_modes = set()
     ids = set()
@@ -506,7 +556,7 @@ def validate_preflight_matrix(report: dict, manifest: dict) -> None:
 def validate_report(payload: dict) -> dict:
     required = {
         "schema", "report_kind", "source", "build", "fixture_manifest_sha256",
-        "driver_preflight", "stages", "vectors", "sem_di",
+        "driver_preflight", "stages", "vectors", "sem_di", "struct_sizes",
         "cli_arena_peak_bytes", "builder_copied_bytes", "phase", "fixture_id",
     }
     require(isinstance(payload, dict) and required <= set(payload), "report fields missing")
@@ -520,7 +570,7 @@ def validate_report(payload: dict) -> dict:
     require(payload["schema"] == "tc-frontend-memory-v1", "invalid report schema")
     require(payload["report_kind"] in {"deterministic_core", "observational_full"},
             "invalid report kind")
-    require(payload["phase"] in {"B0", "B1", "B2", "B3", "Bfa", "Bfb"},
+    require(payload["phase"] in PHASES,
             "invalid report phase")
     require(payload["fixture_id"] in FIXTURES, "invalid report fixture")
     if payload["report_kind"] == "deterministic_core":
@@ -619,6 +669,10 @@ def validate_report(payload: dict) -> dict:
     for key in ("candidate_locals", "blocks", "pool_bytes"):
         uint64(di[key], f"sem_di.{key}")
     require(type(di["linear_fast_path"]) is bool, "linear_fast_path must be boolean")
+    sizes = exact_fields(payload["struct_sizes"], set(STRUCT_SIZES), "struct_sizes")
+    require(list(sizes) == list(STRUCT_SIZES), "struct_sizes field order drifted")
+    for key, value in sizes.items():
+        uint64(value, f"struct_sizes.{key}")
     return {"stages": len(stages), "report_kind": payload["report_kind"]}
 
 
@@ -636,6 +690,110 @@ def validate_report_manifest_identity(report: dict, manifest: dict,
     require(report["build"]["measurement_script_sha256"] ==
             file_sha256(ROOT / "tests/tools/frontend_memory_baseline.py"),
             "report measurement script hash drifted")
+
+
+def validate_report_profile(report: dict, phase: dict) -> None:
+    expected = {
+        item["profile"] for item in phase["metrics"]["threshold_metrics"].values()
+        if item["fixture"] == report["fixture_id"] and item["profile"] is not None
+    }
+    require(report["build"]["profile"] in expected,
+            "report profile does not match PhaseSpec")
+
+
+def report_metric(report: dict, metric: str, baseline_report: dict | None) -> float:
+    if metric in {"parse.peak", "sem.peak"}:
+        return float(report["stages"][metric.split(".")[0]]["peak"])
+    if metric == "cli.arena_peak":
+        return float(report["cli_arena_peak_bytes"])
+    if metric == "frontend.nallocations":
+        return float(sum(stage["nallocations"] for stage in report["stages"].values()))
+    if metric == "driver_preflight.nallocations":
+        return float(report["driver_preflight"]["nallocations"])
+    if metric.endswith(".nallocations"):
+        return float(report["stages"][metric.split(".")[0]]["nallocations"])
+    if metric.startswith("sizeof."):
+        return float(report["struct_sizes"][metric.split(".", 1)[1]])
+    if metric == "builder.copied_reduction_percent":
+        require(baseline_report is not None, "copied-byte reduction needs a B0 report")
+        baseline = baseline_report["builder_copied_bytes"]
+        require(baseline > 0, "B0 copied-byte baseline must be positive")
+        return (baseline - report["builder_copied_bytes"]) * 100.0 / baseline
+    if metric == "small_program.memory_regression_allowed":
+        require(baseline_report is not None, "small-program regression needs a B0 report")
+        return float(report["cli_arena_peak_bytes"] >
+                     baseline_report["cli_arena_peak_bytes"])
+    raise ContractError(f"unsupported report metric: {metric}")
+
+
+def validate_report_thresholds(report: dict, phase: dict,
+                               baseline_report: dict | None = None,
+                               baseline_observational: dict | None = None) -> dict:
+    validate_report_profile(report, phase)
+    if baseline_report is not None:
+        require(baseline_report["fixture_id"] == report["fixture_id"],
+                "threshold baseline fixture drifted")
+        require(baseline_report["build"]["profile"] == report["build"]["profile"],
+                "threshold baseline profile drifted")
+        require(baseline_report["fixture_manifest_sha256"] ==
+                report["fixture_manifest_sha256"],
+                "threshold baseline fixture manifest drifted")
+        require(baseline_report["build"]["measurement_script_sha256"] ==
+                report["build"]["measurement_script_sha256"],
+                "threshold baseline measurement script drifted")
+        require(baseline_report["build"]["toolchain_manifest_sha256"] ==
+                report["build"]["toolchain_manifest_sha256"],
+                "threshold baseline toolchain drifted")
+    limit = phase["measurement"]["ci_memory_limit_bytes"]
+    require(report["cli_arena_peak_bytes"] <= limit,
+            "CLI arena peak exceeds the frozen CI memory limit")
+    gate = "G16b" if report["fixture_id"] in {"FM-14", "FM-15"} else "G16a"
+    final_phase = "Bfa" if gate == "G16a" else "Bfb"
+    evaluated = 0
+    warnings: list[str] = []
+    for key, item in phase["metrics"]["threshold_metrics"].items():
+        if key not in phase["metrics"]["frozen_thresholds"][gate]:
+            continue
+        if item["fixture"] not in (None, report["fixture_id"]):
+            continue
+        due = item["phase"] == report["phase"] or report["phase"] == final_phase
+        if not due:
+            continue
+        require(item["fixture"] is None or item["fixture"] == report["fixture_id"],
+                f"threshold fixture mismatch: {key}")
+        require(item["profile"] is None or item["profile"] == report["build"]["profile"],
+                f"threshold profile mismatch: {key}")
+        threshold = phase["metrics"]["frozen_thresholds"][gate][key]
+        actual = report_metric(report, item["metric"], baseline_report)
+        comparison = item["comparison"]
+        passed = {
+            "<=": actual <= threshold,
+            ">=": actual >= threshold,
+            "==": actual == threshold,
+        }[comparison]
+        require(passed, f"threshold {key} failed: {actual} {comparison} {threshold}")
+        evaluated += 1
+
+    if report["phase"] == final_phase and baseline_observational is not None and \
+            report["report_kind"] == "observational_full":
+        for key in ("fixture_manifest_sha256",):
+            require(report[key] == baseline_observational[key],
+                    f"time baseline {key} drifted")
+        for key in ("toolchain_manifest_sha256", "measurement_script_sha256"):
+            require(report["build"][key] == baseline_observational["build"][key],
+                    f"time baseline {key} drifted")
+        policy = phase["metrics"]["time_policy"]["parameters"]
+        baseline_ns = baseline_observational["wall_time_ns"]
+        actual_ns = report["wall_time_ns"]
+        review_ns = max(baseline_ns * (100 + policy["review_pct"]) // 100,
+                        baseline_ns + policy["absolute_floor_ns"])
+        fail_ns = max(baseline_ns * (100 + policy["fail_pct"]) // 100,
+                      baseline_ns + policy["absolute_floor_ns"])
+        if actual_ns > fail_ns:
+            raise ContractError("compile time exceeds the frozen failure band")
+        if actual_ns > review_ns:
+            warnings.append("compile time exceeds the frozen review band")
+    return {"thresholds": evaluated, "warnings": warnings}
 
 
 def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | None = None,
@@ -700,7 +858,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
         require(item["source_bytes"] == FIXTURES[item["id"]], "evidence fixture size drifted")
         require(item["sha256"] == fixture_hashes[item["id"]],
                 "evidence fixture hash differs from manifest")
-    required_fixtures = {"FM-00"} if gate == "G16a" else {"FM-14", "FM-15"}
+    required_fixtures = {"FM-00", "FM-SMALL"} if gate == "G16a" else {"FM-14", "FM-15"}
     require(required_fixtures <= set(fixture_ids), "required evidence fixtures are missing")
 
     measurements = payload["measurements"]
@@ -724,7 +882,8 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             require(path.is_file(), f"measurement artifact missing: {path}")
             require(file_sha256(path) == item["sha256"],
                     f"measurement artifact hash drifted: {path}")
-    required_by_fixture = ({"FM-00": {"B0", "B1", "B2", "B3", "Bfa"}}
+    required_by_fixture = ({"FM-00": {"B0", "B1", "B2", "B3", "Bfa"},
+                            "FM-SMALL": {"B0", "Bfa"}}
                            if gate == "G16a" else
                            {"FM-14": {"B0", "Bfa", "Bfb"},
                             "FM-15": {"B0", "Bfa", "Bfb"}})
@@ -843,6 +1002,12 @@ def selftest() -> dict:
     mutant = copy.deepcopy(phase)
     mutant["rollback"]["g16a"] = "revert through gate-v0.0.52-g16a"
     reject("phase-rollback", validate_phase_spec, mutant)
+    mutant = copy.deepcopy(phase)
+    mutant["freeze"]["commit"] = "0" * 40
+    reject("phase-freeze-commit", validate_phase_spec, mutant)
+    mutant = copy.deepcopy(phase)
+    mutant["measurement"].pop("ci_memory_limit_bytes")
+    reject("phase-ci-memory-limit", validate_phase_spec, mutant)
     mutant = copy.deepcopy(manifest)
     mutant["fixtures"][0]["path"] = "../escape.tc"
     reject("manifest-path", validate_manifest, mutant)
@@ -878,6 +1043,13 @@ def selftest() -> dict:
         },
         "sem_di": {"candidate_locals": 0, "blocks": 0, "pool_bytes": 0,
                    "linear_fast_path": False},
+        "struct_sizes": {
+            "TcToken": 104, "TcSpan": 24, "TcParseValue": 144,
+            "TcParseType": 104, "TcParseArg": 288, "TcParseInstr": 192,
+            "TcParseConstInit": 368, "TcParseStmt": 1120,
+            "TcParseFunc": 264, "TcType": 32, "TcInstr": 112,
+            "TcDiagnostic": 88,
+        },
         "cli_arena_peak_bytes": 0, "builder_copied_bytes": 0,
     }
     validate_report(report)
@@ -899,6 +1071,31 @@ def selftest() -> dict:
     mutant = copy.deepcopy(report)
     mutant["vectors"]["parse_args"]["spills"] = 1
     reject("report-vector-count", validate_report, mutant)
+    mutant = copy.deepcopy(report)
+    mutant["build"]["profile"] = "arm32-baremetal"
+    reject("report-profile", lambda value: validate_report_profile(value, phase), mutant)
+
+    baseline = copy.deepcopy(report)
+    baseline["stages"]["lex"]["copied"] = 50
+    baseline["stages"]["parse"]["copied"] = 50
+    baseline["builder_copied_bytes"] = 100
+    b1 = copy.deepcopy(report)
+    b1["phase"] = "B1"
+    b1["stages"]["lex"]["copied"] = 25
+    b1["stages"]["parse"]["copied"] = 25
+    b1["builder_copied_bytes"] = 50
+    b1["struct_sizes"]["TcParseArg"] = 184
+    b1["struct_sizes"]["TcParseConstInit"] = 224
+    b1["struct_sizes"]["TcParseStmt"] = 568
+    validate_report_thresholds(b1, phase, baseline)
+    mutant = copy.deepcopy(b1)
+    mutant["stages"]["parse"]["nallocations"] = 97
+    reject("threshold-allocations", lambda value: validate_report_thresholds(
+        value, phase, baseline), mutant)
+    mutant = copy.deepcopy(b1)
+    mutant["struct_sizes"]["TcParseArg"] = 185
+    reject("threshold-struct-size", lambda value: validate_report_thresholds(
+        value, phase, baseline), mutant)
 
     tests = {"ctest.full_regression", "frontend.memory_baseline",
              "toolchain.frontend_memory_contract"}
@@ -917,13 +1114,21 @@ def selftest() -> dict:
             "measurement_script_sha256": file_sha256(ROOT / "tests/tools/frontend_memory_baseline.py"),
             "baseline_binary_sha256": "0" * 64,
         },
-        "fixtures": [{"id": "FM-00", "source_bytes": 524288,
-                      "sha256": manifest["fixtures"][0]["sha256"]}],
+        "fixtures": [
+            {"id": item["id"], "source_bytes": item["source_bytes"],
+             "sha256": item["sha256"]}
+            for item in manifest["fixtures"] if item["id"] in {"FM-00", "FM-SMALL"}
+        ],
         "measurements": [
             {"kind": kind, "fixture_id": "FM-00",
              "path": f"evidence/FM-00-{kind}.json", "sha256": "0" * 64,
              "report_schema": "tc-frontend-memory-v1"}
             for kind in ("B0", "B1", "B2", "B3", "Bfa")
+        ] + [
+            {"kind": kind, "fixture_id": "FM-SMALL",
+             "path": f"evidence/FM-SMALL-{kind}.json", "sha256": "0" * 64,
+             "report_schema": "tc-frontend-memory-v1"}
+            for kind in ("B0", "Bfa")
         ],
         "tests": [{"name": name, "result": "pass", "evidence": f"evidence/{name}.xml",
                    "sha256": "0" * 64}
@@ -982,6 +1187,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifest", type=Path, default=FIXTURE_MANIFEST)
     parser.add_argument("--fixtures-dir", type=Path)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--check-thresholds", action="store_true")
+    parser.add_argument("--baseline-report", type=Path)
+    parser.add_argument("--baseline-observational", type=Path)
     parser.add_argument("--evidence", type=Path)
     parser.add_argument("--toolchain-manifest", type=Path)
     parser.add_argument("--baseline-binary", type=Path)
@@ -991,15 +1199,23 @@ def main(argv: list[str] | None = None) -> int:
         if args.selftest:
             result = selftest()
         else:
-            result = validate_phase_spec(load_json(args.phase_spec))
+            phase = load_json(args.phase_spec)
+            result = validate_phase_spec(phase)
             manifest = load_json(args.manifest)
             result.update(validate_manifest(manifest, args.fixtures_dir))
             if args.report is not None:
-                result.update(validate_report(load_json(args.report)))
-                validate_report_manifest_identity(load_json(args.report), manifest,
-                                                  args.manifest)
+                report = load_json(args.report)
+                result.update(validate_report(report))
+                validate_report_manifest_identity(report, manifest, args.manifest)
+                validate_report_profile(report, phase)
+                if args.check_thresholds:
+                    baseline = load_json(args.baseline_report) \
+                        if args.baseline_report is not None else None
+                    baseline_observational = load_json(args.baseline_observational) \
+                        if args.baseline_observational is not None else None
+                    result.update(validate_report_thresholds(
+                        report, phase, baseline, baseline_observational))
             if args.evidence is not None:
-                phase = load_json(args.phase_spec)
                 expected_tests = {"ctest.full_regression", "ctest.adversarial",
                                   "closeout", "release.s10_audit", "docs.cleanup"}
                 for criterion in phase["acceptance_criteria"]:

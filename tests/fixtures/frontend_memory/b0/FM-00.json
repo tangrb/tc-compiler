@@ -9,7 +9,7 @@
     "sha256": "62efd8d7d6feac83f2889eee2c977f7355620d6f35b938b17e49c07c865be93b"
   },
   "build": {
-    "commit": "03c75e7904813acc5e98c6f227907c05930537ce",
+    "commit": "2f56e57a0acbd687cf1860923b1b57adefb3b2f2",
     "build_type": "Release",
     "clang_version": "Homebrew clang version 23.1.5",
     "host_arch": "arm64",
@@ -18,13 +18,13 @@
     "checked": false,
     "optimization_level": "O3",
     "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
-    "measurement_script_sha256": "2f7ad8b47aae1233854ee71df199766bf04981142ec46e9b5b5f5c32fe275b72",
-    "binary_sha256": "5d7003cb34e6c10f571007aa0a2fa5147c2a20586cb10cbfe1eae091b5b3bb1f",
-    "source_tree_sha256": "4899afc03ad607d234f4972f96cdb110d01f988463e6befd7c84bdd62673a875",
+    "measurement_script_sha256": "fe465dbd2b792cf19f174409282163a9f7af909e37eb071be7712accaf26f856",
+    "binary_sha256": "71d89fb5860d9894fd0729707245dfc70dec1ef9703d2031e5eae6302846531c",
+    "source_tree_sha256": "6e307e39ccf614c34a51d57eeaaedb091d55967e690764c3bcb15b9ee9a5726c",
     "worktree_dirty": true,
     "stats_build": true
   },
-  "fixture_manifest_sha256": "aa0613b8768de8183be036c9edd1d2ef911340ef4bff771b55d425f171546060",
+  "fixture_manifest_sha256": "38d9c4a18f12639e72f1cdb9fd91fd920babb609bcbd8a6d47bbd70e64cc7c31",
   "driver_preflight": {
     "requested": 199546904,
     "peak": 245497856,
@@ -112,6 +112,20 @@
     "blocks": 1,
     "pool_bytes": 56324800,
     "linear_fast_path": false
+  },
+  "struct_sizes": {
+    "TcToken": 104,
+    "TcSpan": 24,
+    "TcParseValue": 144,
+    "TcParseType": 104,
+    "TcParseArg": 288,
+    "TcParseInstr": 192,
+    "TcParseConstInit": 368,
+    "TcParseStmt": 1120,
+    "TcParseFunc": 264,
+    "TcType": 32,
+    "TcInstr": 112,
+    "TcDiagnostic": 88
   },
   "cli_arena_peak_bytes": 245497856,
   "builder_copied_bytes": 45695967

@@ -271,34 +271,20 @@ publication.
 
 ### Verification status
 
-- 161 registered CTests, including 81 fast tests; closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- 161 registered CTests, including 81 fast tests; statistics builds add 3 entries. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
 - PRs run fast and impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
-- **G13 PASS:** 0.0.49 delivered field/copy, frame/call, floating-point fast paths and `--opt-report`; full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass, and the release is published.
-- **G14 PASS:** 0.0.50 delivers raw asm and private intrinsics; full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass, branch closeout is complete and v0.0.50 is released.
-- **G15 PASS:** 0.0.51 delivers release orchestration and safety hardening, including annotated gate-tag validation, direct Release lookup, manual-only draft recovery, bounded tag CI/ASan waiting and duplicate-publication protection; [v0.0.51](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.51) is released.
-- 0.0.52 M0 is frozen: frontend-memory metrics, fixtures, B0 reports, the stdio preflight matrix and G16 evidence contracts are established; G16a/G16b are not yet accepted.
-- **G0–G12 PASS.** 0.0.48 delivered four-profile 4 KiB/GC/roots,
-  module closure, function/descriptor GC, `D+1`, dual arenas, real allocator alignment and S11
-  runtime gates, and the release is published.
-- The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial
-  tests, while candidates and branch closeout run the full adversarial suite and a
-  `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python
-  files are supporting test, evidence and toolchain code.
-- CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. Release verifies the
-  same-commit bundles and runs only release-only long-branch, branch-diff and release-audit checks.
-  The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
+- **G0–G15 PASS.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
+- 0.0.52 M0 is complete: formal frontend-memory thresholds, fixtures, B0 reports, a 125-case stdio/TTY preflight matrix, CI wiring and G16 evidence contracts are established. M1 may start; G16a/G16b are not yet accepted.
+- The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
+- CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. Release verifies the same-commit bundles and runs only release-only long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
-  the [M0 record](docs/gates/TC-M0基线记录-0.0.48.md), the
-  [M1 record](docs/gates/TC-M1链接布局记录-0.0.48.md), the
-  [M2 record](docs/gates/TC-M2运行时模块记录-0.0.48.md), the
-  [M3 record](docs/gates/TC-M3运行时缓冲记录-0.0.48.md), the
-  [M4 record](docs/gates/TC-M4集成对抗记录-0.0.48.md), the
-  [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md), the
-  [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md), the
-  [G14 record](docs/gates/TC-G14门禁报告-0.0.50.md),
-  [G15 record](docs/gates/TC-G15门禁报告-0.0.51.md) and [tests/README.md](tests/README.md).
+  the [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md),
+  the [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md),
+  the [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md),
+  the [G14 record](docs/gates/TC-G14门禁报告-0.0.50.md),
+  the [G15 record](docs/gates/TC-G15门禁报告-0.0.51.md) and [tests/README.md](tests/README.md).
 
 ## Development roadmap
 

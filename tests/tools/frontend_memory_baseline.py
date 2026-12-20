@@ -17,6 +17,11 @@ import sys
 import tempfile
 import time
 
+from frontend_memory_contract import (
+    load_json as load_contract_json,
+    validate_report_thresholds,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = ROOT / "tests/fixtures/frontend_memory/manifest.json"
 DEFAULT_FIXTURES = ROOT / ".tmp/frontend_memory"
@@ -93,9 +98,12 @@ def run_probe(probe: Path, mode: str, source: Path, profile: str) -> tuple[dict,
     command = [str(probe), mode, str(source)]
     if mode in {"sem", "full"}:
         command.append(profile)
+    env = dict(os.environ)
+    env.update({"LC_ALL": "C", "LANG": "C", "TZ": "UTC"})
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     start = time.perf_counter_ns()
-    result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, timeout=300)
+    result = subprocess.run(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
+                            text=True, capture_output=True, timeout=300)
     elapsed = time.perf_counter_ns() - start
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     require(result.returncode == 0,
@@ -207,6 +215,7 @@ def measure(args: argparse.Namespace) -> dict:
         "stages": full["stages"],
         "vectors": full["vectors"],
         "sem_di": full["sem_di"],
+        "struct_sizes": full["struct_sizes"],
         "cli_arena_peak_bytes": max(full["cli_arena_peak_bytes"],
                                     preflight["cli_arena_peak_bytes"]),
         "builder_copied_bytes": full["stages"]["lex"]["copied"] +
@@ -226,7 +235,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", required=True, type=Path)
     parser.add_argument("--phase", required=True, choices=PHASES)
-    parser.add_argument("--fixture", default="FM-00", choices=("FM-00", "FM-14", "FM-15"))
+    parser.add_argument("--fixture", default="FM-00",
+                        choices=("FM-00", "FM-14", "FM-15", "FM-SMALL"))
     parser.add_argument("--profile", default="aarch64-linux-user")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
@@ -235,6 +245,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repeat", type=int, default=2)
     parser.add_argument("--report-kind", choices=("deterministic_core", "observational_full"),
                         default="deterministic_core")
+    parser.add_argument("--verify-repeat", action="store_true")
+    parser.add_argument("--check-thresholds", action="store_true")
+    parser.add_argument("--phase-spec", type=Path,
+                        default=ROOT / "docs/plans/TC-PhaseSpec-0.0.52.json")
     args = parser.parse_args(argv)
     if args.probe is None:
         args.probe = args.build_dir / "tests/tc_frontend_memory_probe"
@@ -242,12 +256,29 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--repeat must be positive")
     try:
         report = measure(args)
+        if args.verify_repeat:
+            require(args.report_kind == "deterministic_core",
+                    "repeat verification requires deterministic_core")
+            require(report == measure(args), "deterministic report repeat differs")
+        summary = {"output": str(args.output), "phase": args.phase,
+                   "fixture": args.fixture, "repeat": args.repeat}
+        if args.check_thresholds:
+            phase = load_contract_json(args.phase_spec)
+            baseline = None
+            baseline_observational = None
+            if args.phase != "B0":
+                pair = phase["measurement"]["baseline_reports"][args.fixture]
+                baseline = load_contract_json(ROOT / pair["deterministic"]["path"])
+                if args.report_kind == "observational_full":
+                    baseline_observational = load_contract_json(
+                        ROOT / pair["observational"]["path"])
+            summary.update(validate_report_thresholds(
+                report, phase, baseline, baseline_observational))
         atomic_write(args.output, report)
     except (BaselineError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"frontend-memory baseline: {exc}", file=sys.stderr)
         return 1
-    print(json.dumps({"output": str(args.output), "phase": args.phase,
-                      "fixture": args.fixture, "repeat": args.repeat}, sort_keys=True))
+    print(json.dumps(summary, sort_keys=True))
     return 0
 
 

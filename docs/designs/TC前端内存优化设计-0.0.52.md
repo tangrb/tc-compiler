@@ -6,7 +6,7 @@
 
 ## 0. 文档定位与输入
 
-- 文档状态：已冻结；机器可读 [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json) 为 `frozen`，M0 工件提交为 `84f9b24608d3b375595fc5f96220aae7344347cd`，G16a/G16b 测量口径、fixture、正式门槛和证据 schema 已冻结。
+- 文档状态：已冻结；机器可读 [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json) 为 `frozen`，G16a/G16b 测量口径、fixture、正式门槛和证据 schema 已冻结。
 - 交付基线：0.0.51 工具链，语言/契约为 0.0.50/2，G0–G15 已通过，v0.0.51 已发布。
 - 工具链版本目标：`0.0.52`；语言版本保持 `0.0.50`；契约版本保持 `2`。
 - 验收门禁：G16a（核心前端内存）、G16b（规模扩展）。
@@ -70,7 +70,7 @@
 
 ### 3.1 结构体尺寸
 
-64 位宿主当前实测：
+64 位宿主基线尺寸：
 
 | 结构体 | 当前大小 | 目标大小 |
 | --- | ---: | ---: |
@@ -88,6 +88,8 @@
 | `TcInstr` | 112 B | 保持 |
 | `TcDiagnostic` | 88 B | 保持 |
 
+G16a 的机器可读结构体硬门槛为 `TcParseArg`、`TcParseConstInit` 和 `TcParseStmt`；`TcMember` 的约 104 B 目标保留为 M3 retained index 的设计指导。
+
 ### 3.2 固定 fixture
 
 512 KiB fixture：
@@ -97,7 +99,8 @@
 - SHA-256：`62efd8d7d6feac83f2889eee2c977f7355620d6f35b938b17e49c07c865be93b`。
 - 生成器与 manifest：`tests/tools/frontend_memory_fixtures.py`、`tests/fixtures/frontend_memory/manifest.json`。
 
-FM-14/FM-15 分别为 1 MiB/4 MiB，哈希和拓扑计数以 manifest 为准。M0 的直接 API 与 CLI 数值只允许来自绑定 commit、工具链、脚本和 fixture manifest 的 B0 报告；早期未绑定 fixture 的观测值不作为冻结基线。
+FM-14/FM-15 分别为 1 MiB/4 MiB，哈希和拓扑计数以 manifest 为准。M0 的直接 API 与 CLI 数值只允许来自绑定 commit、工具链、脚本和 fixture manifest 的 B0 报告。
+FM-SMALL 是普通小程序内存回退基线，G16a 最终报告不得高于其 B0 CLI arena peak。
 
 M0 B0（aarch64-linux-user、Release、私有统计构建）：
 
@@ -113,7 +116,7 @@ M0 B0（aarch64-linux-user、Release、私有统计构建）：
 
 源码确认 `scan_imports()` 的显式调用由 stderr 打开触发。M0 必须用 stdin/stdout/stderr、普通文件、pipe、`/dev/null`、关闭和终端矩阵分离计量驱动预检与前端 arena peak；RSS 仅进入 `observational_full`，不能解释或替代确定性 arena 指标。
 
-64 组 stdin/stdout/stderr 组合的确定性结果位于 `tests/fixtures/frontend_memory/b0/preflight-matrix.json`；`/dev/null` 同源别名按既有身份规则返回用法错误，其余组合必须完成静态检查。
+125 组 stdin/stdout/stderr 组合的确定性结果位于 `tests/fixtures/frontend_memory/b0/preflight-matrix.json`，覆盖普通文件、pipe、`/dev/null`、关闭和终端；`/dev/null` 同源别名按既有身份规则返回用法错误，其余组合必须完成静态检查。
 
 ### 3.4 已确认热点
 
@@ -552,7 +555,7 @@ M0 使用直接 API 探针和编译期私有统计构建，不修改产品 CLI �
 
 报告分为两类：
 
-- `deterministic_core`：只包含可重复的 requested/reserved/live/peak/copied bytes、分配次数和结构计数，可进入逐字节确定性比较；
+- `deterministic_core`：只包含可重复的 requested/reserved/live/peak/copied bytes、分配次数和结构体尺寸，可进入逐字节确定性比较；
 - `observational_full`：可额外包含 `process_peak_rss_bytes`，不得进入确定性比较或 gate 的确定性哈希。
 
 推荐 schema（完整定义见 [前端内存报告 schema](../gates/schemas/frontend-memory-report.schema.json)）：
@@ -597,6 +600,12 @@ M0 使用直接 API 探针和编译期私有统计构建，不修改产品 CLI �
     "parse_args": {"count": 0, "inline_hits": 0, "spills": 0, "copied_bytes": 0}
   },
   "sem_di": {"candidate_locals": 0, "blocks": 0, "pool_bytes": 0, "linear_fast_path": false},
+  "struct_sizes": {
+     "TcToken": 104, "TcSpan": 24, "TcParseValue": 144, "TcParseType": 104,
+     "TcParseArg": 288, "TcParseInstr": 192, "TcParseConstInit": 368,
+     "TcParseStmt": 1120, "TcParseFunc": 264, "TcType": 32,
+     "TcInstr": 112, "TcDiagnostic": 88
+   },
   "cli_arena_peak_bytes": 0,
   "builder_copied_bytes": 0
 }

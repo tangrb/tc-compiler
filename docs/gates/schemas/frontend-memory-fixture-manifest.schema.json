@@ -18,8 +18,8 @@
     },
     "fixtures": {
       "type": "array",
-      "minItems": 3,
-      "maxItems": 3,
+      "minItems": 4,
+      "maxItems": 4,
       "items": { "$ref": "#/$defs/fixture" }
     }
   },
@@ -31,8 +31,8 @@
       "additionalProperties": false,
       "required": ["id", "path", "source_bytes", "sha256", "topology"],
       "properties": {
-        "id": { "enum": ["FM-00", "FM-14", "FM-15"] },
-        "path": { "type": "string", "pattern": "^fm-[0-9]{2}\\.tc$" },
+        "id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-SMALL"] },
+        "path": { "type": "string", "pattern": "^fm-(?:[0-9]{2}|small)\\.tc$" },
         "source_bytes": { "$ref": "#/$defs/bytes" },
         "sha256": { "$ref": "#/$defs/sha256" },
         "topology": {

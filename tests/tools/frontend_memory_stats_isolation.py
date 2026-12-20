@@ -31,7 +31,8 @@ def run(command: list[str], env: dict[str, str]) -> subprocess.CompletedProcess:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", required=True, type=Path)
-    parser.add_argument("--fixture", default="FM-00", choices=("FM-00", "FM-14", "FM-15"))
+    parser.add_argument("--fixture", default="FM-00",
+                        choices=("FM-00", "FM-14", "FM-15", "FM-SMALL"))
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--work-dir", type=Path, default=ROOT / ".tmp/frontend_memory/isolation")
     args = parser.parse_args(argv)
@@ -46,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     args.work_dir.mkdir(parents=True, exist_ok=True)
 
     env = dict(os.environ)
+    env.update({"LC_ALL": "C", "LANG": "C", "TZ": "UTC"})
     env.pop("TC_FRONTEND_MEMORY_STATS_OUT", None)
     restored = run([str(probe), "stage-restore", str(source)], env)
     require(restored.returncode == 0, f"stage-restore probe failed: {restored.stderr}")
