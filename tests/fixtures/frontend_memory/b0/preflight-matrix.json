@@ -4,7 +4,7 @@
   "source_bytes": 524288,
   "source_sha256": "62efd8d7d6feac83f2889eee2c977f7355620d6f35b938b17e49c07c865be93b",
   "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
-  "binary_sha256": "96a79b3cd858df9a7508ddb2e945fcca00224bdc75fd337324c07df067ea13f1",
+  "binary_sha256": "d2426473dba0255fceaa5123f442ee86a3ae8f597f5cdb8e443c2d9768e6dc89",
   "cases": [
     {
       "id": "stdio-01-file-file-file",

@@ -562,7 +562,7 @@ def main() -> int:
         stats_enabled = (cache_path.is_file() and
                          "TC_FRONTEND_MEMORY_STATS:BOOL=ON" in
                          cache_path.read_text(encoding="utf-8", errors="replace"))
-        expected_tests = TOTAL_CTESTS + (2 if stats_enabled else 0)
+        expected_tests = TOTAL_CTESTS + (3 if stats_enabled else 0)
         check(len(tests) == expected_tests,
               f"CTest registers {expected_tests} tests, got {len(tests)}")
     fast_count = 0
@@ -613,8 +613,9 @@ def main() -> int:
             fast_count += 1
             check("aot" not in labels, f"{name} fast does not require AOT tooling")
             check(not FAST_FORBIDDEN.search(name), f"{name} fast excludes slow/tooling cases")
-    check(fast_count == FAST_CTESTS,
-          f"fast label selects {FAST_CTESTS} tests, got {fast_count}")
+    expected_fast = FAST_CTESTS + int(stats_enabled)
+    check(fast_count == expected_fast,
+          f"fast label selects {expected_fast} tests, got {fast_count}")
     runner = subprocess.run(
         [sys.executable, str(ROOT / "tests" / "run.py"), "--list",
          "--build-dir", str(build_dir)],

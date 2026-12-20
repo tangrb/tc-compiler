@@ -747,7 +747,6 @@ TcImplError tc_aot_mem_probe_preflight(const char *source,
         return TC_IMPL_IO;
     }
     memset(&identity, 0, sizeof(identity));
-    tc_mem_stats_set_stage(TC_MEM_STAGE_DRIVER_PREFLIGHT);
     return check_potential_inputs(&identity, NULL, NULL, source, include_roots,
                                   ninclude_roots);
 }

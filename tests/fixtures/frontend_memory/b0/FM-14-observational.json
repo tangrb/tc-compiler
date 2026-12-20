@@ -9,7 +9,7 @@
     "sha256": "24a69e6bed0b00710442fa46d2e4ef9e51fc75b5c7837603f9ecd7aadc9f7146"
   },
   "build": {
-    "commit": "1c2ff38efb79aee92b849973ac5742ddfb6502ce",
+    "commit": "03c75e7904813acc5e98c6f227907c05930537ce",
     "build_type": "Release",
     "clang_version": "Homebrew clang version 23.1.5",
     "host_arch": "arm64",
@@ -19,8 +19,8 @@
     "optimization_level": "O3",
     "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
     "measurement_script_sha256": "2f7ad8b47aae1233854ee71df199766bf04981142ec46e9b5b5f5c32fe275b72",
-    "binary_sha256": "a70336ddad6921cf3d24e8dfb09d1e0654e5f0768b706008fa665ab57d24a87a",
-    "source_tree_sha256": "d0bf4da427271193d60245293863afc42ce9b521ae0dfb05ca0cd3a6edeac7a3",
+    "binary_sha256": "5d7003cb34e6c10f571007aa0a2fa5147c2a20586cb10cbfe1eae091b5b3bb1f",
+    "source_tree_sha256": "4899afc03ad607d234f4972f96cdb110d01f988463e6befd7c84bdd62673a875",
     "worktree_dirty": true,
     "stats_build": true
   },
@@ -116,7 +116,7 @@
   "cli_arena_peak_bytes": 508144240,
   "builder_copied_bytes": 91413876,
   "process_peak_rss_bytes": 496156672,
-  "wall_time_ns": 1952659041,
-  "user_time_ns": 1851805000,
-  "system_time_ns": 72368999
+  "wall_time_ns": 2673294666,
+  "user_time_ns": 2366905000,
+  "system_time_ns": 103218000
 }

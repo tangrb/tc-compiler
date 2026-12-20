@@ -13,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 
+from frontend_memory_contract import validate_preflight_matrix
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = ROOT / "tests/fixtures/frontend_memory/manifest.json"
 MODES = ("file", "pipe", "devnull", "closed")
@@ -32,7 +34,20 @@ def sha256(path: Path) -> str:
 
 
 def load_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+    def unique_object(pairs):
+        value = {}
+        for key, child in pairs:
+            if key in value:
+                raise PreflightError(f"duplicate JSON key {key!r}")
+            value[key] = child
+        return value
+
+    def reject_constant(value: str):
+        raise PreflightError(f"invalid JSON constant {value!r}")
+
+    return json.loads(path.read_text(encoding="utf-8"),
+                      object_pairs_hook=unique_object,
+                      parse_constant=reject_constant)
 
 
 def atomic_write(path: Path, payload: dict) -> None:
@@ -187,6 +202,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.check:
             report = load_json(args.output)
             validate_report(report)
+            manifest = load_json(args.manifest)
+            validate_preflight_matrix(report, manifest)
             require(report["binary_sha256"] == sha256(args.tc_vm),
                     "preflight binary hash drifted")
             require(report["toolchain_manifest_sha256"] ==
@@ -195,6 +212,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             report = measure(args)
             validate_report(report)
+            validate_preflight_matrix(report, load_json(args.manifest))
             atomic_write(args.output, report)
     except (PreflightError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"frontend-memory preflight: {exc}", file=sys.stderr)

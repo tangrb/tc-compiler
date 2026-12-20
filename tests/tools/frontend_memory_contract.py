@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import copy
+from datetime import datetime
 import hashlib
+import itertools
 import json
 from pathlib import Path
 import re
@@ -406,15 +408,7 @@ def validate_phase_spec(payload: dict) -> dict:
     require(matrix_path.is_file(), "preflight matrix is missing")
     require(file_sha256(matrix_path) == matrix["sha256"], "preflight matrix hash drifted")
     matrix_report = load_json(matrix_path)
-    require(set(matrix_report) == {
-        "schema", "fixture_id", "source_bytes", "source_sha256",
-        "toolchain_manifest_sha256", "binary_sha256", "cases",
-    }, "preflight matrix fields differ")
-    require(matrix_report["schema"] == "tc-frontend-memory-preflight-v1" and
-            matrix_report["fixture_id"] == "FM-00", "preflight matrix identity drifted")
-    require(len(matrix_report["cases"]) == 64, "preflight matrix must contain 64 cases")
-    require(len({item["id"] for item in matrix_report["cases"]}) == 64,
-            "preflight matrix case ids must be unique")
+    validate_preflight_matrix(matrix_report, manifest)
     return {"gates": 2, "fixtures": 3, "criteria": len(criteria), "status": payload["status"]}
 
 
@@ -450,6 +444,63 @@ def validate_manifest(payload: dict, fixture_dir: Path | None = None) -> dict:
             require(hashlib.sha256(data).hexdigest() == item["sha256"],
                     f"fixture hash mismatch: {path}")
     return {"fixtures": len(fixtures)}
+
+
+def validate_preflight_matrix(report: dict, manifest: dict) -> None:
+    exact_fields(report, {
+        "schema", "fixture_id", "source_bytes", "source_sha256",
+        "toolchain_manifest_sha256", "binary_sha256", "cases",
+    }, "preflight matrix")
+    require(report["schema"] == "tc-frontend-memory-preflight-v1",
+            "invalid preflight matrix schema")
+    fixture = next((item for item in manifest["fixtures"]
+                    if item["id"] == report["fixture_id"]), None)
+    require(fixture is not None, "preflight matrix fixture is absent from manifest")
+    require(report["source_bytes"] == fixture["source_bytes"],
+            "preflight matrix source size differs from manifest")
+    require(report["source_sha256"] == fixture["sha256"],
+            "preflight matrix source hash differs from manifest")
+    sha256(report["toolchain_manifest_sha256"], "preflight toolchain hash")
+    sha256(report["binary_sha256"], "preflight binary hash")
+    cases = report["cases"]
+    require(isinstance(cases, list) and len(cases) == 64,
+            "preflight matrix must contain 64 cases")
+    modes = ("file", "pipe", "devnull", "closed")
+    expected_modes = set(itertools.product(modes, repeat=3))
+    actual_modes = set()
+    ids = set()
+    for item in cases:
+        exact_fields(item, {
+            "id", "stdin", "stdout", "stderr", "expected_exit_code", "exit_code",
+            "driver_preflight", "cli_arena_peak_bytes",
+        }, "preflight case")
+        require(isinstance(item["id"], str) and item["id"] and item["id"] not in ids,
+                "duplicate or invalid preflight case id")
+        ids.add(item["id"])
+        mode_tuple = (item["stdin"], item["stdout"], item["stderr"])
+        require(mode_tuple in expected_modes, "invalid preflight stdio mode")
+        require(mode_tuple not in actual_modes, "duplicate preflight stdio combination")
+        actual_modes.add(mode_tuple)
+        expected_exit = 2 if (
+            (item["stdin"] == "devnull" and item["stderr"] == "devnull") or
+            (item["stdout"] == "devnull" and
+             (item["stdin"] == "devnull" or item["stderr"] == "devnull"))
+        ) else 0
+        require(item["expected_exit_code"] == expected_exit,
+                "preflight expected exit code is inconsistent")
+        require(item["exit_code"] == expected_exit,
+                "preflight case exit mismatch")
+        stats = exact_fields(item["driver_preflight"], {
+            "requested", "peak", "lines_scanned", "nallocations",
+        }, "preflight case stats")
+        for key, value in stats.items():
+            uint64(value, f"preflight {key}")
+        require(stats["lines_scanned"] == 0 or stats["nallocations"] != 0,
+                "nonempty preflight must allocate")
+        uint64(item["cli_arena_peak_bytes"], "preflight CLI arena peak")
+        require(item["cli_arena_peak_bytes"] >= stats["peak"],
+                "preflight CLI peak is below component peak")
+    require(actual_modes == expected_modes, "preflight matrix mode coverage is incomplete")
 
 
 def validate_report(payload: dict) -> dict:
@@ -571,7 +622,8 @@ def validate_report(payload: dict) -> dict:
     return {"stages": len(stages), "report_kind": payload["report_kind"]}
 
 
-def validate_report_manifest_identity(report: dict, manifest: dict) -> None:
+def validate_report_manifest_identity(report: dict, manifest: dict,
+                                      manifest_path: Path = FIXTURE_MANIFEST) -> None:
     fixture = next((item for item in manifest["fixtures"]
                     if item["id"] == report["fixture_id"]), None)
     require(fixture is not None, "report fixture is absent from manifest")
@@ -579,7 +631,7 @@ def validate_report_manifest_identity(report: dict, manifest: dict) -> None:
             "report source size differs from manifest")
     require(report["source"]["sha256"] == fixture["sha256"],
             "report source hash differs from manifest")
-    require(report["fixture_manifest_sha256"] == file_sha256(FIXTURE_MANIFEST),
+    require(report["fixture_manifest_sha256"] == file_sha256(manifest_path),
             "report fixture manifest hash drifted")
     require(report["build"]["measurement_script_sha256"] ==
             file_sha256(ROOT / "tests/tools/frontend_memory_baseline.py"),
@@ -588,7 +640,9 @@ def validate_report_manifest_identity(report: dict, manifest: dict) -> None:
 
 def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | None = None,
                       expected_mutations: set[str] | None = None,
-                      evidence_root: Path | None = None) -> dict:
+                      evidence_root: Path | None = None,
+                      phase_spec_path: Path = PHASE_SPEC,
+                      manifest_path: Path = FIXTURE_MANIFEST) -> dict:
     fields = {
         "schema", "gate", "generated_at", "commit", "phase_spec_sha256",
         "provenance", "fixtures", "measurements", "tests", "adversarial_mutations",
@@ -600,15 +654,22 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
     require(gate in GATES, "invalid evidence gate")
     commit(payload["commit"], "evidence.commit")
     sha256(payload["phase_spec_sha256"], "evidence.phase_spec_sha256")
-    require(payload["phase_spec_sha256"] == file_sha256(PHASE_SPEC),
+    require(payload["phase_spec_sha256"] == file_sha256(phase_spec_path),
             "evidence PhaseSpec hash drifted")
-    require(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})",
-                         payload["generated_at"]) is not None,
-            "generated_at must be RFC3339")
+    try:
+        generated = payload["generated_at"]
+        require(isinstance(generated, str), "generated_at must be a string")
+        require(re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})",
+            generated) is not None, "generated_at must be RFC3339")
+        datetime.fromisoformat(generated.replace("Z", "+00:00"))
+    except (ValueError, TypeError) as exc:
+        raise ContractError("generated_at must be RFC3339") from exc
 
     provenance = exact_fields(payload["provenance"], {
         "memory_report_schema_sha256", "gate_evidence_schema_sha256",
-        "fixture_manifest_sha256", "toolchain_manifest_sha256",
+        "fixture_manifest_sha256", "fixture_manifest_schema_sha256",
+        "phase_spec_schema_sha256", "toolchain_manifest_sha256",
         "measurement_script_sha256", "baseline_binary_sha256",
     }, "evidence provenance")
     for key, value in provenance.items():
@@ -617,12 +678,16 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             file_sha256(SCHEMAS["memory_report"]), "memory report schema hash drifted")
     require(provenance["gate_evidence_schema_sha256"] ==
             file_sha256(SCHEMAS["gate_evidence"]), "gate evidence schema hash drifted")
-    require(provenance["fixture_manifest_sha256"] == file_sha256(FIXTURE_MANIFEST),
+    require(provenance["fixture_manifest_sha256"] == file_sha256(manifest_path),
             "fixture manifest hash drifted")
+    require(provenance["fixture_manifest_schema_sha256"] ==
+            file_sha256(SCHEMAS["fixture_manifest"]), "fixture manifest schema hash drifted")
+    require(provenance["phase_spec_schema_sha256"] ==
+            file_sha256(SCHEMAS["phase_spec"]), "PhaseSpec schema hash drifted")
     require(provenance["measurement_script_sha256"] ==
             file_sha256(ROOT / "tests/tools/frontend_memory_baseline.py"),
             "measurement script hash drifted")
-    manifest = load_json(FIXTURE_MANIFEST)
+    manifest = load_json(manifest_path)
     fixture_hashes = {item["id"]: item["sha256"] for item in manifest["fixtures"]}
 
     fixtures = payload["fixtures"]
@@ -640,12 +705,17 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
 
     measurements = payload["measurements"]
     require(isinstance(measurements, list) and measurements, "evidence measurements are required")
-    kinds = [item.get("kind") for item in measurements]
-    require(len(kinds) == len(set(kinds)), "duplicate evidence measurement kind")
+    measurement_keys = [(item.get("kind"), item.get("fixture_id"))
+                        for item in measurements]
+    require(len(measurement_keys) == len(set(measurement_keys)),
+            "duplicate evidence measurement kind/fixture pair")
     for item in measurements:
-        exact_fields(item, {"kind", "path", "sha256", "report_schema"}, "evidence measurement")
+        exact_fields(item, {"kind", "fixture_id", "path", "sha256", "report_schema"},
+                     "evidence measurement")
         require(item["kind"] in {"B0", "B1", "B2", "B3", "Bfa", "Bfb"},
                 "unknown measurement kind")
+        require(item["fixture_id"] in fixture_ids,
+                "measurement fixture is absent from evidence fixtures")
         require(item["report_schema"] == "tc-frontend-memory-v1", "wrong report schema")
         safe_relative(item["path"], "measurement.path")
         sha256(item["sha256"], "measurement.sha256")
@@ -654,22 +724,31 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             require(path.is_file(), f"measurement artifact missing: {path}")
             require(file_sha256(path) == item["sha256"],
                     f"measurement artifact hash drifted: {path}")
-    required_kinds = {"B0", "B1", "B2", "B3", "Bfa"} if gate == "G16a" else \
-                     {"B0", "Bfa", "Bfb"}
-    require(required_kinds <= set(kinds), "required evidence measurements are missing")
+    required_by_fixture = ({"FM-00": {"B0", "B1", "B2", "B3", "Bfa"}}
+                           if gate == "G16a" else
+                           {"FM-14": {"B0", "Bfa", "Bfb"},
+                            "FM-15": {"B0", "Bfa", "Bfb"}})
+    for fixture_id, required_kinds in required_by_fixture.items():
+        actual_kinds = {kind for kind, measured_fixture in measurement_keys
+                        if measured_fixture == fixture_id}
+        require(required_kinds <= actual_kinds,
+                f"required evidence measurements are missing for {fixture_id}")
 
     tests = payload["tests"]
     require(isinstance(tests, list) and tests, "evidence tests are required")
     test_names = [item.get("name") for item in tests]
     require(len(test_names) == len(set(test_names)), "duplicate evidence test")
     for item in tests:
-        exact_fields(item, {"name", "result", "evidence"}, "evidence test")
+        exact_fields(item, {"name", "result", "evidence", "sha256"}, "evidence test")
         require(isinstance(item["name"], str) and item["name"], "invalid test name")
         require(item["result"] in {"pass", "fail"}, "invalid test result")
         safe_relative(item["evidence"], "test.evidence")
+        sha256(item["sha256"], "test evidence sha256")
         if evidence_root is not None:
-            require((evidence_root / item["evidence"]).is_file(),
-                    f"test evidence missing: {item['evidence']}")
+            path = evidence_root / item["evidence"]
+            require(path.is_file(), f"test evidence missing: {item['evidence']}")
+            require(file_sha256(path) == item["sha256"],
+                    f"test evidence hash drifted: {item['evidence']}")
     if expected_tests is not None:
         require(set(test_names) == expected_tests, "evidence test set is incomplete")
 
@@ -678,13 +757,16 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
     mutation_ids = [item.get("id") for item in mutations]
     require(len(mutation_ids) == len(set(mutation_ids)), "duplicate evidence mutation")
     for item in mutations:
-        exact_fields(item, {"id", "killed", "evidence"}, "evidence mutation")
+        exact_fields(item, {"id", "killed", "evidence", "sha256"}, "evidence mutation")
         require(isinstance(item["id"], str) and item["id"], "invalid mutation id")
         require(type(item["killed"]) is bool, "mutation killed must be boolean")
         safe_relative(item["evidence"], "mutation.evidence")
+        sha256(item["sha256"], "mutation evidence sha256")
         if evidence_root is not None:
-            require((evidence_root / item["evidence"]).is_file(),
-                    f"mutation evidence missing: {item['evidence']}")
+            path = evidence_root / item["evidence"]
+            require(path.is_file(), f"mutation evidence missing: {item['evidence']}")
+            require(file_sha256(path) == item["sha256"],
+                    f"mutation evidence hash drifted: {item['evidence']}")
     if expected_mutations is not None:
         require(set(mutation_ids) == expected_mutations, "evidence mutation set is incomplete")
 
@@ -693,12 +775,15 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
     conditional_ids = [item.get("id") for item in conditional]
     require(len(conditional_ids) == len(set(conditional_ids)), "duplicate conditional item")
     for item in conditional:
-        exact_fields(item, {"id", "status", "evidence"}, "conditional item")
+        exact_fields(item, {"id", "status", "evidence", "sha256"}, "conditional item")
         require(item["status"] in {"completed", "not_applicable"}, "invalid conditional status")
         safe_relative(item["evidence"], "conditional.evidence")
+        sha256(item["sha256"], "conditional evidence sha256")
         if evidence_root is not None:
-            require((evidence_root / item["evidence"]).is_file(),
-                    f"conditional evidence missing: {item['evidence']}")
+            path = evidence_root / item["evidence"]
+            require(path.is_file(), f"conditional evidence missing: {item['evidence']}")
+            require(file_sha256(path) == item["sha256"],
+                    f"conditional evidence hash drifted: {item['evidence']}")
     if gate == "G16b":
         require("M4" in conditional_ids, "G16b evidence needs an M4 decision")
 
@@ -826,6 +911,8 @@ def selftest() -> dict:
             "memory_report_schema_sha256": file_sha256(SCHEMAS["memory_report"]),
             "gate_evidence_schema_sha256": file_sha256(SCHEMAS["gate_evidence"]),
             "fixture_manifest_sha256": file_sha256(FIXTURE_MANIFEST),
+            "fixture_manifest_schema_sha256": file_sha256(SCHEMAS["fixture_manifest"]),
+            "phase_spec_schema_sha256": file_sha256(SCHEMAS["phase_spec"]),
             "toolchain_manifest_sha256": "0" * 64,
             "measurement_script_sha256": file_sha256(ROOT / "tests/tools/frontend_memory_baseline.py"),
             "baseline_binary_sha256": "0" * 64,
@@ -833,14 +920,17 @@ def selftest() -> dict:
         "fixtures": [{"id": "FM-00", "source_bytes": 524288,
                       "sha256": manifest["fixtures"][0]["sha256"]}],
         "measurements": [
-            {"kind": kind, "path": f"evidence/{kind}.json", "sha256": "0" * 64,
+            {"kind": kind, "fixture_id": "FM-00",
+             "path": f"evidence/FM-00-{kind}.json", "sha256": "0" * 64,
              "report_schema": "tc-frontend-memory-v1"}
             for kind in ("B0", "B1", "B2", "B3", "Bfa")
         ],
-        "tests": [{"name": name, "result": "pass", "evidence": f"evidence/{name}.xml"}
+        "tests": [{"name": name, "result": "pass", "evidence": f"evidence/{name}.xml",
+                   "sha256": "0" * 64}
                   for name in sorted(tests)],
         "adversarial_mutations": [
-            {"id": name, "killed": True, "evidence": f"evidence/{name}.log"}
+            {"id": name, "killed": True, "evidence": f"evidence/{name}.log",
+             "sha256": "0" * 64}
             for name in sorted(mutations)
         ],
         "conditional_items": [],
@@ -870,6 +960,14 @@ def selftest() -> dict:
     mutant["rollback_tag"] = None
     reject("evidence-rollback", lambda value: validate_evidence(
         value, phase, tests, mutations), mutant)
+    mutant = copy.deepcopy(evidence)
+    mutant["generated_at"] = "2026-99-99T00:00:00Z"
+    reject("evidence-timestamp", lambda value: validate_evidence(
+        value, phase, tests, mutations), mutant)
+    mutant = copy.deepcopy(evidence)
+    mutant["tests"][0]["sha256"] = "bad"
+    reject("evidence-test-hash", lambda value: validate_evidence(
+        value, phase, tests, mutations), mutant)
 
     summary["negative_cases"] = len(negatives)
     return summary
@@ -898,7 +996,8 @@ def main(argv: list[str] | None = None) -> int:
             result.update(validate_manifest(manifest, args.fixtures_dir))
             if args.report is not None:
                 result.update(validate_report(load_json(args.report)))
-                validate_report_manifest_identity(load_json(args.report), manifest)
+                validate_report_manifest_identity(load_json(args.report), manifest,
+                                                  args.manifest)
             if args.evidence is not None:
                 phase = load_json(args.phase_spec)
                 expected_tests = {"ctest.full_regression", "ctest.adversarial",
@@ -908,7 +1007,7 @@ def main(argv: list[str] | None = None) -> int:
                 evidence = load_json(args.evidence)
                 result.update(validate_evidence(
                     evidence, phase, expected_tests, set(phase["adversarial_mutations"]),
-                    args.evidence_root))
+                    args.evidence_root, args.phase_spec, args.manifest))
                 if args.toolchain_manifest is not None:
                     require(evidence["provenance"]["toolchain_manifest_sha256"] ==
                             file_sha256(args.toolchain_manifest),

@@ -176,9 +176,43 @@ static int run_preflight(const char *source) {
     return impl != TC_IMPL_OK;
 }
 
+static int run_stage_restore(const char *source) {
+    TcSourceBytes bytes;
+    TcArena arena;
+    TcLexResult lex;
+    TcImplError impl;
+    uint64_t driver_requested;
+    uint64_t lex_requested;
+    int result;
+    memset(&lex, 0, sizeof(lex));
+    tc_mem_stats_reset();
+    impl = tc_aot_mem_probe_preflight(source, NULL, 0);
+    if (impl != TC_IMPL_OK) {
+        return 1;
+    }
+    driver_requested = tc_mem_stats_snapshot()[TC_MEM_STAGE_DRIVER_PREFLIGHT].requested;
+    impl = tc_source_read(source, &bytes);
+    if (impl != TC_IMPL_OK) {
+        return 1;
+    }
+    tc_arena_init(&arena, NULL);
+    result = tc_lex(source, bytes.bytes, bytes.size, &arena, &lex);
+    lex_requested = tc_mem_stats_snapshot()[TC_MEM_STAGE_LEX].requested;
+    printf("{\"status\":%d,\"impl\":%d,\"has_diag\":%s,"
+           "\"driver_requested\":%" PRIu64 ",\"lex_requested\":%" PRIu64 "}\n",
+           result, (int)lex.impl, lex.has_diag ? "true" : "false",
+           driver_requested, lex_requested);
+    tc_arena_destroy(&arena);
+    tc_source_free(&bytes);
+    return result != 0 || lex.has_diag || lex_requested == 0 ||
+           tc_mem_stats_snapshot()[TC_MEM_STAGE_DRIVER_PREFLIGHT].requested !=
+               driver_requested;
+}
+
 int main(int argc, char **argv) {
     if (argc < 3) {
-        fprintf(stderr, "usage: %s lex|parse|sem|full|preflight source [profile]\n", argv[0]);
+        fprintf(stderr, "usage: %s lex|parse|sem|full|preflight|stage-restore source [profile]\n",
+                argv[0]);
         return 2;
     }
     if (strcmp(argv[1], "lex") == 0) {
@@ -195,6 +229,9 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "preflight") == 0) {
         return run_preflight(argv[2]);
+    }
+    if (strcmp(argv[1], "stage-restore") == 0) {
+        return run_stage_restore(argv[2]);
     }
     fprintf(stderr, "unknown probe mode %s\n", argv[1]);
     return 2;

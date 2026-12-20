@@ -72,7 +72,7 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 行表与源级调试 | `linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` |
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
 | 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
-| 前端内存 M0 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_baseline`、`frontend.memory_preflight` |
+| 前端内存 M0 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_baseline`、`frontend.memory_preflight`、`frontend.memory_stats_isolation` |
 
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
@@ -233,7 +233,8 @@ python3 tests/tools/frontend_memory_baseline.py \
 `TC_FRONTEND_MEMORY_STATS` 默认关闭；启用后只构建宿主私有探针统计，不改变产品 CLI 或目标运行时。
 `frontend.memory_baseline` 仅在统计构建中注册，验证 deterministic_core 重复性；RSS 与墙钟时间只进入
 `observational_full`。`frontend.memory_preflight` 在同一统计构建中运行 64 组 stdin/stdout/stderr 组合，
-并验证 `/dev/null` 同源别名仍按既有身份规则返回用法错误。
+并验证 `/dev/null` 同源别名仍按既有身份规则返回用法错误。`frontend.memory_stats_isolation`
+验证预检后阶段恢复、空统计路径不写文件以及启用后的快照形状。
 
 - 独立算术/诊断/指针 Oracle、文件身份与输出发布攻击。
 - 发布工作流、审查证据 JSON/JUnit/worktree/输出身份与工具链失败关闭。

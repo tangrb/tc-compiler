@@ -342,21 +342,21 @@
     "host_matrix": {"host_arch": "aarch64", "os": "macOS", "bitness": 64, "host_32_status": "not_verified"},
     "baseline_reports": {
       "FM-00": {
-        "deterministic": {"path": "tests/fixtures/frontend_memory/b0/FM-00.json", "sha256": "36ec2a44169e2f2b80b29179791d281189bbc178a6fd39453363485c009c0f5b"},
-        "observational": {"path": "tests/fixtures/frontend_memory/b0/FM-00-observational.json", "sha256": "af01a7be7bdfaab8857c90a893774a7322a04af02c1c7079df22d49968dd7caf"}
+        "deterministic": {"path": "tests/fixtures/frontend_memory/b0/FM-00.json", "sha256": "51777ea546a30933b460abeeeb567d361f2de1eabae765bfde494fa565361d88"},
+        "observational": {"path": "tests/fixtures/frontend_memory/b0/FM-00-observational.json", "sha256": "7c9acf0d0fd6b0472e423f90ed9f2cb1f72f91d74e7bfe94d1a1c6df0bb9778d"}
       },
       "FM-14": {
-        "deterministic": {"path": "tests/fixtures/frontend_memory/b0/FM-14.json", "sha256": "d355b8c63c2206d45898bcb5d88d8a304ce4f529ac88fb043715967fa020b936"},
-        "observational": {"path": "tests/fixtures/frontend_memory/b0/FM-14-observational.json", "sha256": "d49549fe889b12a3bb11b0e22dc48a9922e7d33b866505d0a59c1f0d76f44f97"}
+        "deterministic": {"path": "tests/fixtures/frontend_memory/b0/FM-14.json", "sha256": "d59868c337c3c44d8a4b9d1d5c622b05d2f82ae6c6c2a4823f1eb5d01ca99de4"},
+        "observational": {"path": "tests/fixtures/frontend_memory/b0/FM-14-observational.json", "sha256": "e454b02bf3f7c26f9182ec770954d32194f8ac09983016ee1471aea4f5092008"}
       },
       "FM-15": {
-        "deterministic": {"path": "tests/fixtures/frontend_memory/b0/FM-15.json", "sha256": "8bbb901471971a2d87ea51389ec8e6997467be1610b14b49c360a3c28ee0fe95"},
-        "observational": {"path": "tests/fixtures/frontend_memory/b0/FM-15-observational.json", "sha256": "64af7b642e788c7cbc91a98b4626fd52d8415995856a166a2924da4cc4060e1e"}
+        "deterministic": {"path": "tests/fixtures/frontend_memory/b0/FM-15.json", "sha256": "5279e901996cd5030456a518fc20eedae0e12c611d69f7769c5a80f92d1fcc45"},
+        "observational": {"path": "tests/fixtures/frontend_memory/b0/FM-15-observational.json", "sha256": "27cfbd48eca02d0c50afbe41ef3f4a93042374309add13a8c6c148d0f1aa1059"}
       }
     },
     "preflight_matrix": {
       "path": "tests/fixtures/frontend_memory/b0/preflight-matrix.json",
-      "sha256": "c4ea044ff76654c40a2dd2fa14631fbb12dc2f7b72a3a8aaae685c87c4b00400"
+      "sha256": "6066fc69be773b351f5c486fc1b0d72097856dfbe6931e65acdb45a544bed76b"
     }
   }
 }

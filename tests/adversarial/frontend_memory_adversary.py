@@ -71,6 +71,12 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
     fixtures = [manifest["fixtures"][0]] if gate == "G16a" else manifest["fixtures"][1:]
     kinds = ("B0", "B1", "B2", "B3", "Bfa") if gate == "G16a" else \
             ("B0", "Bfa", "Bfb")
+    measurements = [
+        {"kind": kind, "fixture_id": item["id"],
+         "path": f"evidence/{item['id']}-{kind}.json", "sha256": "0" * 64,
+         "report_schema": "tc-frontend-memory-v1"}
+        for item in fixtures for kind in kinds
+    ]
     return {
         "schema": "tc-g16-evidence-v1", "gate": gate,
         "generated_at": "2026-12-20T00:00:00Z", "commit": "0" * 40,
@@ -79,6 +85,9 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
             "memory_report_schema_sha256": contract.file_sha256(contract.SCHEMAS["memory_report"]),
             "gate_evidence_schema_sha256": contract.file_sha256(contract.SCHEMAS["gate_evidence"]),
             "fixture_manifest_sha256": contract.file_sha256(contract.FIXTURE_MANIFEST),
+            "fixture_manifest_schema_sha256": contract.file_sha256(
+                contract.SCHEMAS["fixture_manifest"]),
+            "phase_spec_schema_sha256": contract.file_sha256(contract.SCHEMAS["phase_spec"]),
             "toolchain_manifest_sha256": "0" * 64,
             "measurement_script_sha256": contract.file_sha256(
                 ROOT / "tests/tools/frontend_memory_baseline.py"),
@@ -86,18 +95,18 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
         },
         "fixtures": [{"id": item["id"], "source_bytes": item["source_bytes"],
                       "sha256": item["sha256"]} for item in fixtures],
-        "measurements": [
-            {"kind": kind, "path": f"evidence/{kind}.json", "sha256": "0" * 64,
-             "report_schema": "tc-frontend-memory-v1"} for kind in kinds
-        ],
-        "tests": [{"name": name, "result": "pass", "evidence": f"evidence/{name}.xml"}
+        "measurements": measurements,
+        "tests": [{"name": name, "result": "pass", "evidence": f"evidence/{name}.xml",
+                   "sha256": "0" * 64}
                   for name in sorted(tests)],
         "adversarial_mutations": [
-            {"id": name, "killed": True, "evidence": f"evidence/{name}.log"}
+            {"id": name, "killed": True, "evidence": f"evidence/{name}.log",
+             "sha256": "0" * 64}
             for name in sorted(mutations)
         ],
         "conditional_items": [] if gate == "G16a" else [
-            {"id": "M4", "status": "not_applicable", "evidence": "evidence/M4.json"}
+            {"id": "M4", "status": "not_applicable", "evidence": "evidence/M4.json",
+             "sha256": "0" * 64}
         ],
         "artifacts": [{"path": "evidence/bundle.json", "sha256": "0" * 64}],
         "rollback_tag": f"gate-v0.0.52-{gate.lower()}",
@@ -164,9 +173,48 @@ def main() -> int:
         value, phase, tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
+    mutant["measurements"] = [
+        item for item in mutant["measurements"]
+        if not (item["fixture_id"] == "FM-15" and item["kind"] == "Bfb")
+    ]
+    expect_reject("G16b missing per-fixture Bfb", lambda value: contract.validate_evidence(
+        value, phase, tests, mutations), mutant)
+    checks += 1
+    mutant = copy.deepcopy(evidence)
     mutant["tests"] = mutant["tests"][:1]
     expect_reject("incomplete test evidence", lambda value: contract.validate_evidence(
         value, phase, tests, mutations), mutant)
+    checks += 1
+    mutant = copy.deepcopy(evidence)
+    mutant["generated_at"] = "2026-99-99T00:00:00Z"
+    expect_reject("invalid evidence timestamp", lambda value: contract.validate_evidence(
+        value, phase, tests, mutations), mutant)
+    checks += 1
+    mutant = copy.deepcopy(evidence)
+    mutant["tests"][0]["sha256"] = "bad"
+    expect_reject("invalid test evidence hash", lambda value: contract.validate_evidence(
+        value, phase, tests, mutations), mutant)
+    checks += 1
+
+    matrix_path = ROOT / phase["measurement"]["preflight_matrix"]["path"]
+    matrix = contract.load_json(matrix_path)
+    contract.validate_preflight_matrix(matrix, manifest)
+    mutant = copy.deepcopy(matrix)
+    mutant["cases"][1]["stdin"] = mutant["cases"][0]["stdin"]
+    mutant["cases"][1]["stdout"] = mutant["cases"][0]["stdout"]
+    mutant["cases"][1]["stderr"] = mutant["cases"][0]["stderr"]
+    expect_reject("preflight duplicate mode", lambda value: contract.validate_preflight_matrix(
+        value, manifest), mutant)
+    checks += 1
+    mutant = copy.deepcopy(matrix)
+    mutant["source_sha256"] = "0" * 64
+    expect_reject("preflight source hash", lambda value: contract.validate_preflight_matrix(
+        value, manifest), mutant)
+    checks += 1
+    mutant = copy.deepcopy(matrix)
+    mutant["cases"][0]["expected_exit_code"] = 2
+    expect_reject("preflight expected exit", lambda value: contract.validate_preflight_matrix(
+        value, manifest), mutant)
     checks += 1
 
     print(f"adversarial frontend-memory: {checks} fail-closed checks passed")

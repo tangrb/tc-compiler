@@ -20,13 +20,16 @@
       "additionalProperties": false,
       "required": [
         "memory_report_schema_sha256", "gate_evidence_schema_sha256",
-        "fixture_manifest_sha256", "toolchain_manifest_sha256",
+        "fixture_manifest_sha256", "fixture_manifest_schema_sha256",
+        "phase_spec_schema_sha256", "toolchain_manifest_sha256",
         "measurement_script_sha256", "baseline_binary_sha256"
       ],
       "properties": {
         "memory_report_schema_sha256": { "$ref": "#/$defs/sha256" },
         "gate_evidence_schema_sha256": { "$ref": "#/$defs/sha256" },
         "fixture_manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "fixture_manifest_schema_sha256": { "$ref": "#/$defs/sha256" },
+        "phase_spec_schema_sha256": { "$ref": "#/$defs/sha256" },
         "toolchain_manifest_sha256": { "$ref": "#/$defs/sha256" },
         "measurement_script_sha256": { "$ref": "#/$defs/sha256" },
         "baseline_binary_sha256": { "$ref": "#/$defs/sha256" }
@@ -52,9 +55,10 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "path", "sha256", "report_schema"],
+        "required": ["kind", "fixture_id", "path", "sha256", "report_schema"],
         "properties": {
           "kind": { "enum": ["B0", "B1", "B2", "B3", "Bfa", "Bfb"] },
+          "fixture_id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-16", "FM-17"] },
           "path": { "type": "string", "minLength": 1 },
           "sha256": { "$ref": "#/$defs/sha256" },
           "report_schema": { "const": "tc-frontend-memory-v1" }
@@ -67,11 +71,12 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "result", "evidence"],
+        "required": ["name", "result", "evidence", "sha256"],
         "properties": {
           "name": { "type": "string", "minLength": 1 },
           "result": { "enum": ["pass", "fail"] },
-          "evidence": { "type": "string", "minLength": 1 }
+          "evidence": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
         }
       }
     },
@@ -81,11 +86,12 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "killed", "evidence"],
+        "required": ["id", "killed", "evidence", "sha256"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
           "killed": { "type": "boolean" },
-          "evidence": { "type": "string", "minLength": 1 }
+          "evidence": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
         }
       }
     },
@@ -94,11 +100,12 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "status", "evidence"],
+        "required": ["id", "status", "evidence", "sha256"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
           "status": { "enum": ["completed", "not_applicable"] },
-          "evidence": { "type": "string", "minLength": 1 }
+          "evidence": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
         }
       }
     },
@@ -139,11 +146,11 @@
           "fixtures": { "contains": { "properties": { "id": { "const": "FM-00" } }, "required": ["id"] } },
           "measurements": {
             "allOf": [
-              { "contains": { "properties": { "kind": { "const": "B0" } }, "required": ["kind"] } },
-              { "contains": { "properties": { "kind": { "const": "B1" } }, "required": ["kind"] } },
-              { "contains": { "properties": { "kind": { "const": "B2" } }, "required": ["kind"] } },
-              { "contains": { "properties": { "kind": { "const": "B3" } }, "required": ["kind"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfa" } }, "required": ["kind"] } }
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "B1" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "B2" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "B3" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } }
             ]
           }
         }
@@ -161,9 +168,12 @@
           },
           "measurements": {
             "allOf": [
-              { "contains": { "properties": { "kind": { "const": "B0" } }, "required": ["kind"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfa" } }, "required": ["kind"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfb" } }, "required": ["kind"] } }
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-14" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-15" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-14" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-15" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfb" }, "fixture_id": { "const": "FM-14" } }, "required": ["kind", "fixture_id"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfb" }, "fixture_id": { "const": "FM-15" } }, "required": ["kind", "fixture_id"] } }
             ]
           },
           "conditional_items": { "contains": { "properties": { "id": { "const": "M4" } }, "required": ["id"] } }

@@ -623,6 +623,8 @@ python3 tests/tools/docs_cleanup_check.py
 ### 10.3 证据 bundle 与回滚
 
 - G16 证据 bundle 至少包含 PhaseSpec SHA-256、commit、fixture 清单、B0/B1/B2/B3/Bfa/Bfb 产物、CTest 结果、对抗变异结果、条件项决策、产物哈希和回滚 tag；
+- measurement 以 `(kind, fixture_id)` 为唯一键；G16b 必须为 FM-14 与 FM-15 分别提供 B0/Bfa/Bfb，不得用另一 fixture 的报告代替；
+- test、adversarial mutation 与 conditional item 的证据文件必须同时记录 SHA-256；验证器在提供 evidence root 时逐文件复核，时间戳必须是合法 RFC3339；
 - JSON schema 只验证形状；`toolchain.frontend_memory_contract` 必须另行验证完整 fixture/measurement/test 集合、唯一 ID、profile、工具链与脚本身份、归一化相对路径、条件项和 gate tag 语义；
 - 证据 bundle 是 gate 提交生成的外部产物，不把自身提交 SHA 写入版本控制文件后再修改该文件；`commit` 字段绑定被验证的候选提交；
 - 条件项未启动时写入 `not_applicable` 决策记录，绑定 Bfb 测量和冻结预算比较，不计入交付能力；

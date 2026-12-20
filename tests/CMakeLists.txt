@@ -297,6 +297,13 @@ if(TC_FRONTEND_MEMORY_STATS)
                      --output ${CMAKE_BINARY_DIR}/frontend-memory-preflight.json)
     set_tests_properties(frontend.memory_preflight PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME frontend.memory_stats_isolation
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_stats_isolation.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --fixture FM-00)
+    set_tests_properties(frontend.memory_stats_isolation PROPERTIES
+                         LABELS "unit;toolchain;fast" TIMEOUT 180)
 endif()
 set_tests_properties(toolchain.frontend_memory_contract
                      toolchain.frontend_memory_fixtures

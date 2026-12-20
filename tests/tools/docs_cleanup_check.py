@@ -125,7 +125,8 @@ def registered_ctest_count() -> int:
     if not names or len(names) != len(set(names)):
         raise ValueError("CTest registration names are missing or duplicated")
     return len(names) - int("frontend.memory_baseline" in names) - \
-           int("frontend.memory_preflight" in names)
+           int("frontend.memory_preflight" in names) - \
+           int("frontend.memory_stats_isolation" in names)
 
 
 def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
@@ -137,6 +138,7 @@ def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
     tests = json.loads(result.stdout.decode("utf-8")).get("tests", [])
     tests = [test for test in tests if test.get("name") not in {
         "frontend.memory_baseline", "frontend.memory_preflight",
+        "frontend.memory_stats_isolation",
     }]
     fast = 0
     for test in tests:
