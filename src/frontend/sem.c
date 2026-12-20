@@ -3,6 +3,7 @@
 
 #include "frontend/ct.h"
 #include "frontend/irgen.h"
+#include "frontend/mem_stats.h"
 #include "ir/intrinsic.h"
 #include "runtime/semantics.h"
 
@@ -4491,6 +4492,29 @@ static int bits_equal(const uint64_t *a, const uint64_t *b, size_t words) {
     return memcmp(a, b, words * sizeof(uint64_t)) == 0;
 }
 
+#ifdef TC_FRONTEND_MEMORY_STATS
+static uint64_t di_pool_bytes(size_t nnodes, size_t nwords) {
+    if (nnodes == SIZE_MAX) {
+        return UINT64_MAX;
+    }
+    uint64_t nodes = (uint64_t)nnodes + 1u;
+    uint64_t words = (uint64_t)nwords;
+    uint64_t bytes;
+    if (nodes > UINT64_MAX / 2u) {
+        return UINT64_MAX;
+    }
+    bytes = 2u * nodes;
+    if (words != 0u && bytes > UINT64_MAX / words) {
+        return UINT64_MAX;
+    }
+    bytes *= words;
+    if (bytes > UINT64_MAX / sizeof(uint64_t)) {
+        return UINT64_MAX;
+    }
+    return bytes * sizeof(uint64_t);
+}
+#endif
+
 static int flow_stmt_is_node(TcStmtKind kind) {
     return kind == TC_STMT_INSTR || kind == TC_STMT_VAR ||
            kind == TC_STMT_CONST || kind == TC_STMT_LABEL;
@@ -4906,6 +4930,10 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
     if (flow.nwords == 0) {
         flow.nwords = 1;
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_di(nbits, 1u,
+                    di_pool_bytes(nnodes, flow.nwords), 0);
+#endif
     flow.universe = (uint64_t *)an_alloc(
         s->an, flow.nwords * sizeof(uint64_t));
     flow.param_mask = (uint64_t *)an_alloc(
@@ -5274,6 +5302,9 @@ static TcAnalysis *analyze_impl(const char *root_path,
         *out_impl = TC_IMPL_OOM;
         return NULL;
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_set_stage(TC_MEM_STAGE_SEM);
+#endif
     an = (TcAnalysis *)alloc->alloc(alloc->ctx, sizeof(TcAnalysis));
     if (an == NULL) {
         tc_module_graph_destroy(graph);

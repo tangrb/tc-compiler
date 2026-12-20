@@ -83,7 +83,7 @@ EXTERNAL_EVIDENCE_PATTERNS = [
 
 MAX_GATE_LINES = 120
 CLOSING_CHECKS = 51
-FAST_CTESTS = 78
+FAST_CTESTS = 81
 
 
 def strip_cmake_comments(text: str) -> str:
@@ -124,7 +124,8 @@ def registered_ctest_count() -> int:
     names = re.findall(r"\badd_test\s*\(\s*NAME\s+([^\s)]+)", cmake)
     if not names or len(names) != len(set(names)):
         raise ValueError("CTest registration names are missing or duplicated")
-    return len(names)
+    return len(names) - int("frontend.memory_baseline" in names) - \
+           int("frontend.memory_preflight" in names)
 
 
 def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
@@ -134,6 +135,9 @@ def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
     if result.returncode != 0:
         raise ValueError(result.stderr.decode("utf-8", "replace").strip())
     tests = json.loads(result.stdout.decode("utf-8")).get("tests", [])
+    tests = [test for test in tests if test.get("name") not in {
+        "frontend.memory_baseline", "frontend.memory_preflight",
+    }]
     fast = 0
     for test in tests:
         properties = {item["name"]: item["value"]

@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### 交付
+
+- 建立 0.0.52 M0 前端内存基线：编译期私有统计构建、直接 API/驱动探针、确定性 fixture 生成器、PhaseSpec/报告/证据 schema、契约检查器和 stdio 64 组预检矩阵。
+- 冻结前端内存指标口径、StringPool/DI 分块/生命周期契约与 G16a/G16b 回滚边界；默认产品 CLI 和目标运行时不变。
+
+### 验证
+
+- 完整 CTest 161/161、对抗 21/21、统计构建聚焦 8/8 通过；deterministic_core 重复一致，RSS 与墙钟时间仅进入 observational_full。
+
 ## [0.0.51]
 
 ### 交付

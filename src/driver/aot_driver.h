@@ -130,4 +130,10 @@ TcImplError tc_aot_outputs_preflight(const TcAotStdio *stdio,
                                      int aot, int create_result,
                                      TcAotOutputs *outputs);
 
+#ifdef TC_FRONTEND_MEMORY_STATS
+TcImplError tc_aot_mem_probe_preflight(const char *source,
+                                       const char *const *include_roots,
+                                       size_t ninclude_roots);
+#endif
+
 #endif /* TC_DRIVER_AOT_DRIVER_H */

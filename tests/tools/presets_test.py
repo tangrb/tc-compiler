@@ -63,8 +63,8 @@ FIXED_LABELS = {
     "adversarial.inline_asm": {"toolchain", "aot", "slow"},
     "toolchain.implementation_evidence": {"toolchain", "fast"},
 }
-TOTAL_CTESTS = 158
-FAST_CTESTS = 78
+TOTAL_CTESTS = 161
+FAST_CTESTS = 81
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "harness.selftest_stress",
@@ -559,8 +559,12 @@ def main() -> int:
                    "TC_ENABLE_AOT_TESTS:BOOL=OFF" not in
                    cache_path.read_text(encoding="utf-8", errors="replace"))
     if aot_enabled:
-        check(len(tests) == TOTAL_CTESTS,
-              f"CTest registers {TOTAL_CTESTS} tests, got {len(tests)}")
+        stats_enabled = (cache_path.is_file() and
+                         "TC_FRONTEND_MEMORY_STATS:BOOL=ON" in
+                         cache_path.read_text(encoding="utf-8", errors="replace"))
+        expected_tests = TOTAL_CTESTS + (2 if stats_enabled else 0)
+        check(len(tests) == expected_tests,
+              f"CTest registers {expected_tests} tests, got {len(tests)}")
     fast_count = 0
     names = [item.get("name", "") for item in tests]
     check(len(names) == len(set(names)), "CTest names are unique")

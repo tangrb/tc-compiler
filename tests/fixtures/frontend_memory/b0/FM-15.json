@@ -1,0 +1,118 @@
+{
+  "schema": "tc-frontend-memory-v1",
+  "report_kind": "deterministic_core",
+  "phase": "B0",
+  "fixture_id": "FM-15",
+  "source": {
+    "display_path": "fm-15.tc",
+    "bytes": 4194304,
+    "sha256": "b5d79fefe78581c598d748bb6317b75e64be63a6d15525f914ff49f8ce966e69"
+  },
+  "build": {
+    "commit": "1c2ff38efb79aee92b849973ac5742ddfb6502ce",
+    "build_type": "Release",
+    "clang_version": "Homebrew clang version 23.1.5",
+    "host_arch": "arm64",
+    "os": "Darwin",
+    "profile": "aarch64-linux-user",
+    "checked": false,
+    "optimization_level": "O3",
+    "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+    "measurement_script_sha256": "2f7ad8b47aae1233854ee71df199766bf04981142ec46e9b5b5f5c32fe275b72",
+    "binary_sha256": "a70336ddad6921cf3d24e8dfb09d1e0654e5f0768b706008fa665ab57d24a87a",
+    "source_tree_sha256": "d0bf4da427271193d60245293863afc42ce9b521ae0dfb05ca0cd3a6edeac7a3",
+    "worktree_dirty": true,
+    "stats_build": true
+  },
+  "fixture_manifest_sha256": "aa0613b8768de8183be036c9edd1d2ef911340ef4bff771b55d425f171546060",
+  "driver_preflight": {
+    "requested": 1596242144,
+    "peak": 1963458560,
+    "lines_scanned": 119838,
+    "nallocations": 29960
+  },
+  "stages": {
+    "lex": {
+      "requested": 437166304,
+      "reserved": 438591488,
+      "live": 438591488,
+      "peak": 438591488,
+      "copied": 218929348,
+      "nallocations": 51
+    },
+    "parse": {
+      "requested": 594620687,
+      "reserved": 602335232,
+      "live": 602335232,
+      "peak": 602335232,
+      "copied": 146792010,
+      "nallocations": 4724
+    },
+    "sem": {
+      "requested": 3617579486,
+      "reserved": 3617781696,
+      "live": 3617781696,
+      "peak": 3617781696,
+      "copied": 0,
+      "nallocations": 31
+    },
+    "ct": {
+      "requested": 256,
+      "reserved": 0,
+      "live": 0,
+      "peak": 0,
+      "copied": 0,
+      "nallocations": 0
+    },
+    "ir_build": {
+      "requested": 59348701,
+      "reserved": 60863696,
+      "live": 60863696,
+      "peak": 60863696,
+      "copied": 24639424,
+      "nallocations": 128
+    },
+    "ir_frozen": {
+      "requested": 0,
+      "reserved": 0,
+      "live": 0,
+      "peak": 0,
+      "copied": 0,
+      "nallocations": 0
+    }
+  },
+  "vectors": {
+    "tokens": {
+      "count": 1198366,
+      "chunks": 15,
+      "growths": 14,
+      "copied_bytes": 218090496
+    },
+    "parse_body": {
+      "count": 119836,
+      "chunks": 15,
+      "growths": 14,
+      "copied_bytes": 146791680
+    },
+    "parse_other": {
+      "count": 0,
+      "chunks": 0,
+      "growths": 0,
+      "copied_bytes": 0
+    },
+    "parse_args": {
+      "count": 239672,
+      "inline_hits": 0,
+      "spills": 239672,
+      "copied_bytes": 0
+    }
+  },
+  "sem_di": {
+    "candidate_locals": 119836,
+    "blocks": 1,
+    "pool_bytes": 3591275216,
+    "linear_fast_path": false
+  },
+  "cli_arena_peak_bytes": 4719572112,
+  "builder_copied_bytes": 365721358
+}

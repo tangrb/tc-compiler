@@ -24,7 +24,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 
 ## 当前结论
 
-- G0–G14 全部通过；0.0.50 标准、设计与开发测试计划已冻结，G14-A–G14-H PASS 且分支收尾完成，v0.0.50 已正式发布。
+- G0–G15 全部通过；0.0.50 标准、设计与开发测试计划已冻结，G14-A–G14-H PASS 且分支收尾完成，v0.0.50 已正式发布。
 - 0.0.51 已正式发布：工具链版本为 0.0.51，G15 PASS；candidate bundle 依赖 macOS host，Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、有界等待 tag CI/ASan，并拒绝重复发布。分支 CI/ASan、签名 G11 evidence、Release gate、双平台构建与 Publish 全部成功。
 - 0.0.50 规定 AOT-only raw asm、52 个源码 opcode、53 个内部 IR opcode、87 个诊断码与私有
   intrinsics 边界；schema 2 manifest 从 50 个 case、135 个真实源码/descriptor 与 sidecar 生成，覆盖 100 项结构要求；`frontend.inline_asm`、`ir.asm_intrinsics`、`backend.inline_asm_shape`、`backend.asm_execution`、`runtime.intrinsics`、`conformance.s12_inline_asm`、`determinism.s12` 与 `adversarial.inline_asm` 均为真实产品套件。
@@ -32,7 +32,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
   分隔符和块注释，全部点号符号候选（包括 section symbol）被拒绝，对象符号审计覆盖
   `STT_SECTION`、LOCAL mapping symbol 与 raw 同名 GLOBAL UND 分类。
 - 0.0.50 实现安全边界覆盖布局/帧/参数拷贝不回绕、VM 字段区间、导入与诊断预算、线性查重、二进制侧车上限和 GDB 同 UID/GID 与跨用户访问；空 `tests/` 目录安全报告 `0 tests`，非目录根与 socket 命名项返回 2，根路径竞态失败关闭。入口为 `adversarial.security_hardening` 与 `project.test_runner`。
-- 当前注册 158 项 CTest（fast 78）；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。`vm.gdb.protocol` 为 452 checks。0.0.50 M4 完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12、closeout 51/51 通过。
+- 当前注册 161 项 CTest（fast 81）；收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。`vm.gdb.protocol` 为 452 checks。0.0.50 M4 完整 CTest 158/158、对抗 20/20、ASan/UBSan 聚焦 12/12、closeout 51/51 通过。
 - 0.0.49 完整 CTest 141/141、对抗 15/15、ASan/UBSan 140/140 与 closeout 51/51 通过；27 个关键
   源码/证据变异与 44 个布局变异全部杀死。
 - 测试基建支持 `TC_TEST_JOBS`/CTest 资源分组、`tests/acceptance.py` 单进程/分片调度与历史耗时加权、
@@ -59,6 +59,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | 0.0.50 实现安全 | `adversarial.security_hardening`、`vm.gdb.protocol`、`project.test_runner`、`src/CONTRACTS.md` |
 | 0.0.50 验收基建 | `tests/acceptance.py`、`tests/closeout.py`、`tests/tools/acceptance_bundle.py`、`tests/tools/test_impact.py`、CI/ASan/GDB Evidence/nightly 工作流 |
 | 0.0.51 发布编排 | `adversarial.release_workflow`、`release.s10_audit`、macOS `test-host` 依赖、annotated gate tag 身份/祖先校验、直接 Release 查询、draft 手动恢复、tag CI/ASan 有界等待与重复发布保护 |
+| 0.0.52 规划 | [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json)、[开发测试计划](../plans/TC开发计划-0.0.52.md)、[PhaseSpec schema](schemas/frontend-memory-phase-spec.schema.json)、[fixture manifest schema](schemas/frontend-memory-fixture-manifest.schema.json)、[前端内存报告 schema](schemas/frontend-memory-report.schema.json)、[G16 证据 schema](schemas/g16-evidence.schema.json) |
 
 0.0.50 产品入口均已实现为真实套件，G14 PASS，v0.0.50 已正式发布。各阶段结论、复现命令与当前限制见
 [0.0.48 记录](TC-G12门禁报告-0.0.48.md)、[0.0.49 记录](TC-G13门禁报告-0.0.49.md)与

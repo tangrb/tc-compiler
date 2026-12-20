@@ -13,6 +13,7 @@
 #include "driver/cli.h"
 #include "driver/frontend_driver.h"
 #include "driver/profile_select.h"
+#include "frontend/mem_stats.h"
 
 int main(int argc, char **argv) {
     const char *violation;
@@ -21,6 +22,9 @@ int main(int argc, char **argv) {
     TcCliParseResult parsed;
     tc_cli_ignore_sigpipe();
     tc_cli_reduce_protocol_init();
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_register_flush();
+#endif
     if (tc_cli_reduce_protocol_failed()) {
         return tc_impl_error_exit(TC_IMPL_IO);
     }

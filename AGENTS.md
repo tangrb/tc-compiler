@@ -152,8 +152,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G15 PASS；0.0.48、0.0.49、0.0.50、0.0.51 均已正式发布。
-  已注册 CTest 总数 158（fast 78），收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-  PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件 20/20 通过，见 `docs/gates/README.md`。
+  已注册 CTest 总数 161（fast 81），收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+  PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件注册 21 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

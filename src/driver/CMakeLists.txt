@@ -14,3 +14,8 @@ target_include_directories(tc-aot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 add_dependencies(tc-aot tc_aarch64_runtime tc_arm32_runtime
                  tc_riscv32_runtime tc_aot_resources)
 target_compile_options(tc-aot PRIVATE -Wall -Wextra -Werror -Wpedantic)
+
+if(TC_FRONTEND_MEMORY_STATS)
+    target_compile_definitions(tc-vm PRIVATE TC_FRONTEND_MEMORY_STATS=1)
+    target_compile_definitions(tc-aot PRIVATE TC_FRONTEND_MEMORY_STATS=1)
+endif()

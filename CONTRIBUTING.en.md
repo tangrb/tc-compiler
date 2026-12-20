@@ -120,7 +120,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 158 registered tests (78 fast), 2 automation gates and 51 closing checks; G0–G15 PASS and both 0.0.50 and 0.0.51 are released.
+There are 161 registered tests (81 fast), 2 automation gates and 51 closing checks; G0–G15 PASS and both 0.0.50 and 0.0.51 are released.
 PRs run fast/impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

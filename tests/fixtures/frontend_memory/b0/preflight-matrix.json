@@ -1,0 +1,970 @@
+{
+  "schema": "tc-frontend-memory-preflight-v1",
+  "fixture_id": "FM-00",
+  "source_bytes": 524288,
+  "source_sha256": "62efd8d7d6feac83f2889eee2c977f7355620d6f35b938b17e49c07c865be93b",
+  "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+  "binary_sha256": "96a79b3cd858df9a7508ddb2e945fcca00224bdc75fd337324c07df067ea13f1",
+  "cases": [
+    {
+      "id": "stdio-01-file-file-file",
+      "stdin": "file",
+      "stdout": "file",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-02-file-file-pipe",
+      "stdin": "file",
+      "stdout": "file",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-03-file-file-devnull",
+      "stdin": "file",
+      "stdout": "file",
+      "stderr": "devnull",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-04-file-file-closed",
+      "stdin": "file",
+      "stdout": "file",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-05-file-pipe-file",
+      "stdin": "file",
+      "stdout": "pipe",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-06-file-pipe-pipe",
+      "stdin": "file",
+      "stdout": "pipe",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-07-file-pipe-devnull",
+      "stdin": "file",
+      "stdout": "pipe",
+      "stderr": "devnull",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-08-file-pipe-closed",
+      "stdin": "file",
+      "stdout": "pipe",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-09-file-devnull-file",
+      "stdin": "file",
+      "stdout": "devnull",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-10-file-devnull-pipe",
+      "stdin": "file",
+      "stdout": "devnull",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-11-file-devnull-devnull",
+      "stdin": "file",
+      "stdout": "devnull",
+      "stderr": "devnull",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-12-file-devnull-closed",
+      "stdin": "file",
+      "stdout": "devnull",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-13-file-closed-file",
+      "stdin": "file",
+      "stdout": "closed",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-14-file-closed-pipe",
+      "stdin": "file",
+      "stdout": "closed",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-15-file-closed-devnull",
+      "stdin": "file",
+      "stdout": "closed",
+      "stderr": "devnull",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-16-file-closed-closed",
+      "stdin": "file",
+      "stdout": "closed",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-17-pipe-file-file",
+      "stdin": "pipe",
+      "stdout": "file",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-18-pipe-file-pipe",
+      "stdin": "pipe",
+      "stdout": "file",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-19-pipe-file-devnull",
+      "stdin": "pipe",
+      "stdout": "file",
+      "stderr": "devnull",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-20-pipe-file-closed",
+      "stdin": "pipe",
+      "stdout": "file",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-21-pipe-pipe-file",
+      "stdin": "pipe",
+      "stdout": "pipe",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-22-pipe-pipe-pipe",
+      "stdin": "pipe",
+      "stdout": "pipe",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-23-pipe-pipe-devnull",
+      "stdin": "pipe",
+      "stdout": "pipe",
+      "stderr": "devnull",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-24-pipe-pipe-closed",
+      "stdin": "pipe",
+      "stdout": "pipe",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-25-pipe-devnull-file",
+      "stdin": "pipe",
+      "stdout": "devnull",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-26-pipe-devnull-pipe",
+      "stdin": "pipe",
+      "stdout": "devnull",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-27-pipe-devnull-devnull",
+      "stdin": "pipe",
+      "stdout": "devnull",
+      "stderr": "devnull",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-28-pipe-devnull-closed",
+      "stdin": "pipe",
+      "stdout": "devnull",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-29-pipe-closed-file",
+      "stdin": "pipe",
+      "stdout": "closed",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-30-pipe-closed-pipe",
+      "stdin": "pipe",
+      "stdout": "closed",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-31-pipe-closed-devnull",
+      "stdin": "pipe",
+      "stdout": "closed",
+      "stderr": "devnull",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-32-pipe-closed-closed",
+      "stdin": "pipe",
+      "stdout": "closed",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-33-devnull-file-file",
+      "stdin": "devnull",
+      "stdout": "file",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-34-devnull-file-pipe",
+      "stdin": "devnull",
+      "stdout": "file",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-35-devnull-file-devnull",
+      "stdin": "devnull",
+      "stdout": "file",
+      "stderr": "devnull",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 0
+    },
+    {
+      "id": "stdio-36-devnull-file-closed",
+      "stdin": "devnull",
+      "stdout": "file",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-37-devnull-pipe-file",
+      "stdin": "devnull",
+      "stdout": "pipe",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-38-devnull-pipe-pipe",
+      "stdin": "devnull",
+      "stdout": "pipe",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-39-devnull-pipe-devnull",
+      "stdin": "devnull",
+      "stdout": "pipe",
+      "stderr": "devnull",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 0
+    },
+    {
+      "id": "stdio-40-devnull-pipe-closed",
+      "stdin": "devnull",
+      "stdout": "pipe",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-41-devnull-devnull-file",
+      "stdin": "devnull",
+      "stdout": "devnull",
+      "stderr": "file",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-42-devnull-devnull-pipe",
+      "stdin": "devnull",
+      "stdout": "devnull",
+      "stderr": "pipe",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-43-devnull-devnull-devnull",
+      "stdin": "devnull",
+      "stdout": "devnull",
+      "stderr": "devnull",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 0
+    },
+    {
+      "id": "stdio-44-devnull-devnull-closed",
+      "stdin": "devnull",
+      "stdout": "devnull",
+      "stderr": "closed",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 0
+    },
+    {
+      "id": "stdio-45-devnull-closed-file",
+      "stdin": "devnull",
+      "stdout": "closed",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-46-devnull-closed-pipe",
+      "stdin": "devnull",
+      "stdout": "closed",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-47-devnull-closed-devnull",
+      "stdin": "devnull",
+      "stdout": "closed",
+      "stderr": "devnull",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 0
+    },
+    {
+      "id": "stdio-48-devnull-closed-closed",
+      "stdin": "devnull",
+      "stdout": "closed",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-49-closed-file-file",
+      "stdin": "closed",
+      "stdout": "file",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-50-closed-file-pipe",
+      "stdin": "closed",
+      "stdout": "file",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-51-closed-file-devnull",
+      "stdin": "closed",
+      "stdout": "file",
+      "stderr": "devnull",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-52-closed-file-closed",
+      "stdin": "closed",
+      "stdout": "file",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-53-closed-pipe-file",
+      "stdin": "closed",
+      "stdout": "pipe",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-54-closed-pipe-pipe",
+      "stdin": "closed",
+      "stdout": "pipe",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-55-closed-pipe-devnull",
+      "stdin": "closed",
+      "stdout": "pipe",
+      "stderr": "devnull",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-56-closed-pipe-closed",
+      "stdin": "closed",
+      "stdout": "pipe",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-57-closed-devnull-file",
+      "stdin": "closed",
+      "stdout": "devnull",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-58-closed-devnull-pipe",
+      "stdin": "closed",
+      "stdout": "devnull",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-59-closed-devnull-devnull",
+      "stdin": "closed",
+      "stdout": "devnull",
+      "stderr": "devnull",
+      "expected_exit_code": 2,
+      "exit_code": 2,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-60-closed-devnull-closed",
+      "stdin": "closed",
+      "stdout": "devnull",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    },
+    {
+      "id": "stdio-61-closed-closed-file",
+      "stdin": "closed",
+      "stdout": "closed",
+      "stderr": "file",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-62-closed-closed-pipe",
+      "stdin": "closed",
+      "stdout": "closed",
+      "stderr": "pipe",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-63-closed-closed-devnull",
+      "stdin": "closed",
+      "stdout": "closed",
+      "stderr": "devnull",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 199546904,
+        "peak": 245497856,
+        "lines_scanned": 14981,
+        "nallocations": 3746
+      },
+      "cli_arena_peak_bytes": 245497856
+    },
+    {
+      "id": "stdio-64-closed-closed-closed",
+      "stdin": "closed",
+      "stdout": "closed",
+      "stderr": "closed",
+      "expected_exit_code": 0,
+      "exit_code": 0,
+      "driver_preflight": {
+        "requested": 0,
+        "peak": 0,
+        "lines_scanned": 0,
+        "nallocations": 0
+      },
+      "cli_arena_peak_bytes": 198598976
+    }
+  ]
+}

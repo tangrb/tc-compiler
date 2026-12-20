@@ -5,6 +5,7 @@
  * the exact decimal converter can also be linked into the AArch64 runtime.
  */
 #include "frontend/input.h"
+#include "frontend/mem_stats.h"
 
 #include "runtime/rt_memory.h"
 
@@ -12,6 +13,9 @@ struct TcArenaBlock {
     TcArenaBlock *next;
     size_t size;
     size_t used;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    TcMemStage stage;
+#endif
     /* payload follows the header, aligned to TC_ARENA_ALIGN */
     unsigned char align_pad;
 };
@@ -55,6 +59,9 @@ void tc_arena_destroy(TcArena *arena) {
     block = arena->head;
     while (block != NULL) {
         TcArenaBlock *next = block->next;
+#ifdef TC_FRONTEND_MEMORY_STATS
+        tc_mem_stats_block_free(block->size, block->stage);
+#endif
         arena->alloc->free(arena->alloc->ctx, block);
         block = next;
     }
@@ -83,7 +90,13 @@ static TcArenaBlock *arena_new_block(TcArena *arena, size_t payload) {
     block->next = NULL;
     block->size = payload;
     block->used = 0;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    block->stage = tc_mem_stats_stage();
+#endif
     arena->total += payload;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_block_alloc(payload, block->stage);
+#endif
     return block;
 }
 
@@ -96,6 +109,9 @@ void *tc_arena_alloc(TcArena *arena, size_t size) {
         size > SIZE_MAX - (TC_ARENA_ALIGN - 1u)) {
         return NULL;
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_request(size);
+#endif
     need = align_up(size);
     block = arena->head;
     if (block == NULL || block->size - block->used < need) {
@@ -136,6 +152,9 @@ char *tc_arena_strndup(TcArena *arena, const char *bytes, size_t size) {
     if (size != 0) {
         tc_rt_memcpy(copy, bytes, size);
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_copy(size);
+#endif
     copy[size] = '\0';
     return copy;
 }

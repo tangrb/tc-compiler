@@ -16,6 +16,7 @@
 
 #include "base/checked.h"
 #include "frontend/ct.h"
+#include "frontend/mem_stats.h"
 #include "ir/intrinsic.h"
 #include "runtime/trap.h"
 
@@ -70,12 +71,18 @@ static char *ir_strdup(TcAnalysis *an, const char *text) {
     size_t size = strlen(text) + 1u;
     char *copy = (char *)ir_alloc(an, size);
     memcpy(copy, text, size);
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_copy(size);
+#endif
     return copy;
 }
 
 static char *ir_strndup(TcAnalysis *an, const char *text, size_t length) {
     char *copy = (char *)ir_alloc(an, length + 1u);
     memcpy(copy, text, length);
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_copy(length);
+#endif
     copy[length] = '\0';
     return copy;
 }
@@ -85,6 +92,9 @@ static void *grow_array(TcAnalysis *an, void *old, size_t old_count,
     void *fresh = ir_alloc(an, new_count * element);
     if (old_count != 0) {
         memcpy(fresh, old, old_count * element);
+#ifdef TC_FRONTEND_MEMORY_STATS
+        tc_mem_stats_copy(old_count * element);
+#endif
     }
     return fresh;
 }
@@ -95,6 +105,9 @@ static uint32_t add_object(IrBuild *b, TcObject object) {
         TcObject *fresh = (TcObject *)ir_alloc(b->an, cap * sizeof(TcObject));
         if (b->nobjects != 0) {
             memcpy(fresh, b->objects, b->nobjects * sizeof(TcObject));
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(b->nobjects * sizeof(TcObject));
+#endif
         }
         b->objects = fresh;
         b->capobjects = cap;
@@ -110,6 +123,9 @@ static uint32_t add_const(IrBuild *b, TcConst value) {
         TcConst *fresh = (TcConst *)ir_alloc(b->an, cap * sizeof(TcConst));
         if (b->nconsts != 0) {
             memcpy(fresh, b->consts, b->nconsts * sizeof(TcConst));
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(b->nconsts * sizeof(TcConst));
+#endif
         }
         b->consts = fresh;
         b->capconsts = cap;
@@ -128,6 +144,9 @@ static void add_static_object(IrBuild *b, uint32_t module, size_t decl_index,
         if (b->nstatics != 0) {
             memcpy(fresh, b->statics,
                    b->nstatics * sizeof(StaticObject));
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(b->nstatics * sizeof(StaticObject));
+#endif
         }
         b->statics = fresh;
         b->capstatics = cap;
@@ -168,6 +187,9 @@ static TcUnit *add_unit(IrBuild *b) {
         TcUnit *fresh = (TcUnit *)ir_alloc(b->an, cap * sizeof(TcUnit));
         if (b->nunits != 0) {
             memcpy(fresh, b->units, b->nunits * sizeof(TcUnit));
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(b->nunits * sizeof(TcUnit));
+#endif
         }
         b->units = fresh;
         b->capunits = cap;
@@ -677,6 +699,10 @@ static TcBlock *new_block(UnitBuild *u) {
             memcpy(fresh, u->blocks, u->nblocks * sizeof(TcBlock));
             memcpy(fresh_caps, u->instr_caps,
                    u->nblocks * sizeof(*fresh_caps));
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(u->nblocks * sizeof(TcBlock));
+            tc_mem_stats_copy(u->nblocks * sizeof(*fresh_caps));
+#endif
         }
         u->blocks = fresh;
         u->instr_caps = fresh_caps;
@@ -711,6 +737,9 @@ static void append_instr(UnitBuild *u, uint32_t block_id,
             (TcInstr *)ir_alloc(u->an, next * sizeof(TcInstr));
         if (block->n != 0) {
             memcpy(fresh, block->instrs, block->n * sizeof(TcInstr));
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(block->n * sizeof(TcInstr));
+#endif
         }
         block->instrs = fresh;
         u->instr_caps[block_id] = next;
@@ -1692,6 +1721,9 @@ static int lower_asm(UnitBuild *u, const TcParseInstr *instr,
         char *text = (char *)ir_alloc(u->an, parse->text_size + 1u);
         if (parse->text_size != 0u) {
             memcpy(text, parse->text, parse->text_size);
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(parse->text_size);
+#endif
         }
         text[parse->text_size] = '\0';
         aux->u.asm_body.text = text;
@@ -1750,6 +1782,9 @@ static int lower_asm(UnitBuild *u, const TcParseInstr *instr,
     if (parse->line_count != 0u) {
         memcpy(aux->u.asm_body.line_spans, parse->line_spans,
                parse->line_count * sizeof(TcAsmLineSpan));
+#ifdef TC_FRONTEND_MEMORY_STATS
+        tc_mem_stats_copy(parse->line_count * sizeof(TcAsmLineSpan));
+#endif
     }
     memset(out, 0, sizeof(*out));
     out->op = TC_ASM;
@@ -3044,6 +3079,9 @@ int tc_ir_build(TcAnalysis *an) {
     if (an == NULL || an->ir != NULL || an->ct == NULL) {
         return -1;
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_set_stage(TC_MEM_STAGE_IR_BUILD);
+#endif
     memset(&b, 0, sizeof(b));
     b.an = an;
     b.ir = (TcIR *)ir_alloc(an, sizeof(TcIR));
@@ -3073,6 +3111,9 @@ int tc_ir_build(TcAnalysis *an) {
     b.ir->nconsts = b.nconsts;
     b.ir->units = b.units;
     b.ir->nunits = b.nunits;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_set_stage(TC_MEM_STAGE_IR_FROZEN);
+#endif
     if (!validate_final_ir(an, b.ir)) {
         if (an->impl == TC_IMPL_OK) {
             an->impl = TC_IMPL_INTERNAL;

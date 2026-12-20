@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:frontend-memory-phase-spec:1",
+  "title": "TC frontend memory PhaseSpec",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "version", "status", "freeze", "gates", "product_outcome",
+    "minimal_vertical_slice", "scope", "non_goals", "capability_matrix",
+    "inputs", "outputs", "evidence_schemas", "acceptance_commands", "milestones",
+    "metrics", "fixtures", "acceptance_criteria", "oracles",
+    "adversarial_mutations", "compatibility", "rollback", "conditional_items",
+    "measurement"
+  ],
+  "properties": {
+    "schema": { "const": "tc-phase-spec-v1" },
+    "version": { "const": "0.0.52" },
+    "status": { "enum": ["draft", "frozen"] },
+    "freeze": { "$ref": "#/$defs/freeze" },
+    "gates": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": { "$ref": "#/$defs/gate" }
+    },
+    "product_outcome": { "type": "string", "minLength": 1 },
+    "minimal_vertical_slice": { "type": "string", "minLength": 1 },
+    "scope": { "$ref": "#/$defs/stringArray" },
+    "non_goals": { "$ref": "#/$defs/stringArray" },
+    "capability_matrix": {
+      "type": "object", "additionalProperties": false,
+      "required": ["VM W32", "VM W64", "aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal", "host_mem_stats", "streaming_lexer"],
+      "properties": {
+        "VM W32": { "const": "regression_required" },
+        "VM W64": { "const": "regression_required" },
+        "aarch64-linux-user": { "const": "regression_required" },
+        "aarch64-baremetal": { "const": "regression_required" },
+        "arm32-baremetal": { "const": "regression_required" },
+        "riscv32-baremetal": { "const": "regression_required" },
+        "host_mem_stats": { "const": "private_probe_only" },
+        "streaming_lexer": { "const": "conditional" }
+      }
+    },
+    "inputs": { "$ref": "#/$defs/stringArray" },
+    "outputs": { "$ref": "#/$defs/stringArray" },
+    "evidence_schemas": {
+      "type": "object", "additionalProperties": false,
+      "required": ["phase_spec", "memory_report", "gate_evidence", "fixture_manifest"],
+      "properties": {
+        "phase_spec": { "const": "docs/gates/schemas/frontend-memory-phase-spec.schema.json" },
+        "memory_report": { "const": "docs/gates/schemas/frontend-memory-report.schema.json" },
+        "gate_evidence": { "const": "docs/gates/schemas/g16-evidence.schema.json" },
+        "fixture_manifest": { "const": "docs/gates/schemas/frontend-memory-fixture-manifest.schema.json" }
+      }
+    },
+    "acceptance_commands": {
+      "type": "object", "additionalProperties": false,
+      "required": ["contract", "full_regression", "adversarial", "closeout", "docs_cleanup"],
+      "properties": {
+        "contract": { "type": "string", "minLength": 1 },
+        "full_regression": { "type": "string", "minLength": 1 },
+        "adversarial": { "type": "string", "minLength": 1 },
+        "closeout": { "type": "string", "minLength": 1 },
+        "docs_cleanup": { "type": "string", "minLength": 1 }
+      }
+    },
+    "milestones": {
+      "type": "array", "minItems": 7, "maxItems": 7,
+      "items": { "$ref": "#/$defs/milestone" }
+    },
+    "metrics": { "$ref": "#/$defs/metrics" },
+    "fixtures": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": { "$ref": "#/$defs/fixture" }
+    },
+    "acceptance_criteria": {
+      "type": "array", "minItems": 10, "maxItems": 10,
+      "items": { "$ref": "#/$defs/criterion" }
+    },
+    "oracles": {
+      "type": "array", "minItems": 4, "maxItems": 4,
+      "items": { "$ref": "#/$defs/oracle" }
+    },
+    "adversarial_mutations": { "$ref": "#/$defs/stringArray" },
+    "compatibility": { "$ref": "#/$defs/compatibility" },
+    "rollback": { "$ref": "#/$defs/rollback" },
+    "conditional_items": {
+      "type": "array", "minItems": 1, "maxItems": 1,
+      "items": { "$ref": "#/$defs/conditionalItem" }
+    },
+    "measurement": { "$ref": "#/$defs/measurement" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "frozen" } } },
+      "then": {
+        "properties": {
+          "freeze": {
+            "properties": {
+              "frozen": { "const": true },
+              "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+            }
+          },
+          "metrics": {
+            "properties": {
+              "frozen_thresholds": {
+                "properties": {
+                  "G16a": { "type": "object" },
+                  "G16b": { "type": "object" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "stringArray": {
+      "type": "array", "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "freeze": {
+      "type": "object", "additionalProperties": false,
+      "required": ["frozen", "required_before_implementation", "commit", "note"],
+      "properties": {
+        "frozen": { "type": "boolean" },
+        "required_before_implementation": { "const": true },
+        "commit": { "anyOf": [{ "$ref": "#/$defs/commit" }, { "type": "null" }] },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "gate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "tag", "title", "depends_on", "product_outcome"],
+      "properties": {
+        "id": { "enum": ["G16a", "G16b"] },
+        "tag": { "enum": ["gate-v0.0.52-g16a", "gate-v0.0.52-g16b"] },
+        "title": { "type": "string", "minLength": 1 },
+        "depends_on": { "$ref": "#/$defs/stringArray" },
+        "product_outcome": { "type": "string", "minLength": 1 }
+      }
+    },
+    "milestone": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "outputs"],
+      "properties": {
+        "id": { "enum": ["M0", "M1", "M2", "M3", "M3-G16a", "M4", "M5"] },
+        "title": { "type": "string", "minLength": 1 },
+        "depends_on": { "$ref": "#/$defs/stringArray" },
+        "conditional": { "type": "boolean" },
+        "conditional_dependency": { "type": "string", "minLength": 1 },
+        "product_behavior_change": { "type": "boolean" },
+        "outputs": { "$ref": "#/$defs/stringArray" }
+      }
+    },
+    "metrics": {
+      "type": "object", "additionalProperties": false,
+      "required": ["definitions", "time_policy", "candidate_thresholds", "threshold_metrics", "frozen_thresholds"],
+      "properties": {
+        "definitions": {
+          "type": "object", "additionalProperties": false,
+          "required": ["arena_payload_bytes", "requested_bytes", "reserved_bytes", "live_bytes", "peak_bytes", "copied_bytes", "allocation_count", "process_peak_rss_bytes"],
+          "properties": {
+            "arena_payload_bytes": { "type": "string", "minLength": 1 },
+            "requested_bytes": { "type": "string", "minLength": 1 },
+            "reserved_bytes": { "type": "string", "minLength": 1 },
+            "live_bytes": { "type": "string", "minLength": 1 },
+            "peak_bytes": { "type": "string", "minLength": 1 },
+            "copied_bytes": { "type": "string", "minLength": 1 },
+            "allocation_count": { "type": "string", "minLength": 1 },
+            "process_peak_rss_bytes": { "type": "string", "minLength": 1 }
+          }
+        },
+        "time_policy": {
+          "type": "object", "additionalProperties": false,
+          "required": ["mode", "review_band", "failure_band", "sampling", "deterministic_field", "parameters"],
+          "properties": {
+            "mode": { "const": "dual_threshold" },
+            "review_band": { "type": "string", "minLength": 1 },
+            "failure_band": { "type": "string", "minLength": 1 },
+            "sampling": { "type": "string", "minLength": 1 },
+            "deterministic_field": { "const": false },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["review_pct", "fail_pct", "absolute_floor_ns", "iterations", "tail_statistic"],
+              "properties": {
+                "review_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+                "fail_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+                "absolute_floor_ns": { "$ref": "#/$defs/bytes" },
+                "iterations": { "type": "integer", "minimum": 1 },
+                "tail_statistic": { "const": "median" }
+              }
+            }
+          }
+        },
+        "candidate_thresholds": {
+          "type": "object", "additionalProperties": false,
+          "required": ["G16a", "G16b"],
+          "properties": {
+            "G16a": { "$ref": "#/$defs/g16aThresholds" },
+            "G16b": { "$ref": "#/$defs/g16bThresholds" }
+          }
+        },
+        "threshold_metrics": {
+          "type": "object", "additionalProperties": { "$ref": "#/$defs/thresholdMetric" }
+        },
+        "frozen_thresholds": {
+          "type": "object", "additionalProperties": false,
+          "required": ["G16a", "G16b"],
+          "properties": {
+            "G16a": { "type": ["object", "null"] },
+            "G16b": { "type": ["object", "null"] }
+          }
+        }
+      }
+    },
+    "g16aThresholds": {
+      "type": "object", "additionalProperties": false,
+      "required": ["parse_arena_peak_bytes_after_M1", "sem_arena_peak_bytes_after_M2", "cli_arena_peak_bytes_after_M1", "cli_arena_peak_bytes_after_M2", "cli_arena_peak_bytes_after_M3", "builder_copied_bytes_reduction_percent", "small_program_memory_regression_allowed"],
+      "properties": {
+        "parse_arena_peak_bytes_after_M1": { "$ref": "#/$defs/bytes" },
+        "sem_arena_peak_bytes_after_M2": { "$ref": "#/$defs/bytes" },
+        "cli_arena_peak_bytes_after_M1": { "$ref": "#/$defs/bytes" },
+        "cli_arena_peak_bytes_after_M2": { "$ref": "#/$defs/bytes" },
+        "cli_arena_peak_bytes_after_M3": { "$ref": "#/$defs/bytes" },
+        "builder_copied_bytes_reduction_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "small_program_memory_regression_allowed": { "const": false }
+      }
+    },
+    "g16bThresholds": {
+      "type": "object", "additionalProperties": false,
+      "required": ["one_mib_cli_arena_peak_bytes_final", "four_mib_budget_bytes"],
+      "properties": {
+        "one_mib_cli_arena_peak_bytes_final": { "$ref": "#/$defs/bytes" },
+        "four_mib_budget_bytes": { "anyOf": [{ "$ref": "#/$defs/bytes" }, { "type": "null" }] }
+      }
+    },
+    "thresholdMetric": {
+      "type": "object", "additionalProperties": false,
+      "required": ["metric", "fixture", "profile", "comparison"],
+      "properties": {
+        "metric": { "type": "string", "minLength": 1 },
+        "fixture": { "enum": ["FM-00", "FM-14", "FM-15"] },
+        "profile": { "enum": ["aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal"] },
+        "comparison": { "enum": ["<=", ">=", "=="] }
+      }
+    },
+    "fixture": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "role", "source_bytes", "sha256", "materialized", "generator"],
+      "properties": {
+        "id": { "enum": ["FM-00", "FM-14", "FM-15"] },
+        "role": { "type": "string", "minLength": 1 },
+        "source_bytes": { "$ref": "#/$defs/bytes" },
+        "sha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
+        "materialized": { "type": "boolean" },
+        "generator": { "const": "tests/tools/frontend_memory_fixtures.py" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "materialized": { "const": true } } },
+          "then": { "properties": { "sha256": { "$ref": "#/$defs/sha256" } } }
+        }
+      ]
+    },
+    "criterion": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "gate", "contract", "tests"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^G16[ab]-AC[0-9]{2}$" },
+        "gate": { "enum": ["G16a", "G16b"] },
+        "contract": { "type": "string", "minLength": 1 },
+        "tests": { "$ref": "#/$defs/stringArray" }
+      }
+    },
+    "oracle": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "proves"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "minLength": 1 },
+        "proves": { "type": "string", "minLength": 1 }
+      }
+    },
+    "compatibility": {
+      "type": "object", "additionalProperties": false,
+      "required": ["language_version", "contract_version", "public_abi_changed", "frozen_ir_shape_changed", "diagnostic_set_changed", "observable_regression_allowed"],
+      "properties": {
+        "language_version": { "const": "0.0.50" },
+        "contract_version": { "const": "2" },
+        "public_abi_changed": { "const": false },
+        "frozen_ir_shape_changed": { "const": false },
+        "diagnostic_set_changed": { "const": false },
+        "observable_regression_allowed": { "const": false }
+      }
+    },
+    "rollback": {
+      "type": "object", "additionalProperties": false,
+      "required": ["unit", "g16a", "g16b", "release_train", "release_tag"],
+      "properties": {
+        "unit": { "type": "string", "minLength": 1 },
+        "g16a": { "type": "string", "minLength": 1 },
+        "g16b": { "type": "string", "minLength": 1 },
+        "release_train": { "const": "R1" },
+        "release_tag": { "const": "v0.0.52" }
+      }
+    },
+    "conditionalItem": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "trigger", "not_started_record", "counts_as_delivered_capability"],
+      "properties": {
+        "id": { "const": "M4" },
+        "trigger": { "type": "string", "minLength": 1 },
+        "not_started_record": { "type": "string", "minLength": 1 },
+        "counts_as_delivered_capability": { "const": false }
+      }
+    },
+    "measurement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["stats_build", "report_kinds", "rss_policy", "b0_identity", "host_matrix", "baseline_reports", "preflight_matrix"],
+      "properties": {
+        "stats_build": {
+          "type": "object", "additionalProperties": false,
+          "required": ["define", "default_product"],
+          "properties": {
+            "define": { "const": "TC_FRONTEND_MEMORY_STATS=1" },
+            "default_product": { "const": false }
+          }
+        },
+        "report_kinds": {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "items": { "enum": ["deterministic_core", "observational_full"] }
+        },
+        "rss_policy": { "const": "observational_only" },
+        "b0_identity": {
+          "type": "array", "minItems": 7, "maxItems": 7,
+          "items": { "enum": ["commit", "toolchain_manifest_sha256", "measurement_script_sha256", "fixture_manifest_sha256", "binary_sha256", "source_tree_sha256", "worktree_dirty"] }
+        },
+        "host_matrix": {
+          "type": "object", "additionalProperties": false,
+          "required": ["host_arch", "os", "bitness", "host_32_status"],
+          "properties": {
+            "host_arch": { "type": "string", "minLength": 1 },
+            "os": { "type": "string", "minLength": 1 },
+            "bitness": { "enum": [32, 64] },
+            "host_32_status": { "enum": ["verified", "not_verified"] }
+          }
+        },
+        "baseline_reports": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["FM-00", "FM-14", "FM-15"],
+          "properties": {
+            "FM-00": { "$ref": "#/$defs/baselineReportPair" },
+            "FM-14": { "$ref": "#/$defs/baselineReportPair" },
+            "FM-15": { "$ref": "#/$defs/baselineReportPair" }
+          }
+        },
+        "preflight_matrix": { "$ref": "#/$defs/baselineReport" }
+      }
+    },
+    "baselineReportPair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deterministic", "observational"],
+      "properties": {
+        "deterministic": { "$ref": "#/$defs/baselineReport" },
+        "observational": { "$ref": "#/$defs/baselineReport" }
+      }
+    },
+    "baselineReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "bytes": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 }
+  }
+}

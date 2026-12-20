@@ -22,7 +22,7 @@ src/
   base/         assertions, version, canonical/display path context
   contract/     frozen-contract checks and zero-pass policy
   diagnostic/   closed 87-code set, generated table, first-diagnostic selection
-  frontend/     input arena num lex parse module sem ct irgen
+  frontend/     input arena num lex parse module sem ct irgen mem_stats
   ir/           type type_width instr operand block span region object address
                 structs pointer_state asm intrinsic print linemap
   runtime/      alloc io trap profile module_loader rt_config rt_memory rt_status wide
@@ -64,6 +64,8 @@ src/
 - IR finalization materializes `TcIR`/`TcUnit`/`TcBlock`/`TcInstr`, objects, constants and named
   arguments. Instruction arrays use arena-backed geometric growth while preserving the frozen
   `TcBlock` layout; retained `TcInstr *` pointers are invalidated by growth.
+- `TC_FRONTEND_MEMORY_STATS` enables host-only frontend arena/copy/vector/DI counters and a private
+  probe snapshot. It is off by default and does not change the product CLI or freestanding runtime.
 - The 0.0.50 IR adds `TC_ASM` and private `TC_INTRINSIC`, typed auxiliary data, raw-line spans,
   managed labels, deterministic printing and source-mapped relocatable-object audit support.
   The private parser/IR interfaces are `TcParseAsm`, `TcInstrAux`, `TcAsmOperand` and `TcIntrinsicId`.
@@ -158,7 +160,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The repository registers 158 CTests, including 78 fast tests.
+- The repository registers 161 CTests, including 81 fast tests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G15 are PASS; 0.0.48, 0.0.49, 0.0.50 and 0.0.51 are released.

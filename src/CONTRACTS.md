@@ -132,6 +132,10 @@ contract check.
   stdout, normal TC exit records and artifact sizes are checked; elapsed time and
   child-process RSS high-water marks are not pass/fail thresholds. Reports must
   state the RSS unit/scope and must not be used as a language contract.
+- `TC_FRONTEND_MEMORY_STATS` is a default-off host-only statistics build. It records
+  arena block payload/peak, copy, vector and DI counters for the private frontend-memory
+  probe and `TC_FRONTEND_MEMORY_STATS_OUT` exit snapshot. It adds no product CLI option,
+  no freestanding fields and no target-runtime dependency.
 - `performance_baseline.py --fixtures` delegates to
   `tests/tools/runtime_size_baseline.py` for the fixed 0.0.48 corpus. It runs the
   15 cases on all four profiles by default, checks static/VM expectations, emits

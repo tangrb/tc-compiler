@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:frontend-memory-fixture-manifest:1",
+  "title": "TC frontend memory fixture manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "generator", "fixtures"],
+  "properties": {
+    "schema": { "const": "tc-frontend-memory-fixtures-v1" },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "const": "tests/tools/frontend_memory_fixtures.py" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "fixtures": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/fixture" }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "bytes": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "source_bytes", "sha256", "topology"],
+      "properties": {
+        "id": { "enum": ["FM-00", "FM-14", "FM-15"] },
+        "path": { "type": "string", "pattern": "^fm-[0-9]{2}\\.tc$" },
+        "source_bytes": { "$ref": "#/$defs/bytes" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "topology": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["top_level_vars", "functions", "structs", "imports"],
+          "properties": {
+            "top_level_vars": { "$ref": "#/$defs/bytes" },
+            "functions": { "$ref": "#/$defs/bytes" },
+            "structs": { "$ref": "#/$defs/bytes" },
+            "imports": { "$ref": "#/$defs/bytes" }
+          }
+        }
+      }
+    }
+  }
+}

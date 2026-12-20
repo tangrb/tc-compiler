@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:frontend-memory-report:1",
+  "title": "TC frontend memory report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "report_kind", "source", "build", "fixture_manifest_sha256",
+    "driver_preflight", "stages", "vectors", "sem_di",
+    "cli_arena_peak_bytes", "builder_copied_bytes", "phase", "fixture_id"
+  ],
+  "properties": {
+    "schema": { "const": "tc-frontend-memory-v1" },
+    "report_kind": { "enum": ["deterministic_core", "observational_full"] },
+    "phase": { "enum": ["B0", "B1", "B2", "B3", "Bfa", "Bfb"] },
+    "fixture_id": { "enum": ["FM-00", "FM-14", "FM-15"] },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["display_path", "bytes", "sha256"],
+      "properties": {
+        "display_path": { "type": "string", "minLength": 1 },
+        "bytes": { "$ref": "#/$defs/bytes" },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit", "build_type", "clang_version", "host_arch", "os", "profile",
+        "checked", "optimization_level", "toolchain_manifest_sha256",
+        "measurement_script_sha256", "binary_sha256", "source_tree_sha256",
+        "worktree_dirty", "stats_build"
+      ],
+      "properties": {
+        "commit": { "$ref": "#/$defs/commit" },
+        "build_type": { "enum": ["Debug", "Release", "RelWithDebInfo", "MinSizeRel"] },
+        "clang_version": { "type": "string", "minLength": 1 },
+        "host_arch": { "type": "string", "minLength": 1 },
+        "os": { "type": "string", "minLength": 1 },
+        "profile": { "$ref": "#/$defs/profile" },
+        "checked": { "type": "boolean" },
+        "optimization_level": { "type": "string", "pattern": "^O[0-3sgz]$" },
+        "toolchain_manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "measurement_script_sha256": { "$ref": "#/$defs/sha256" },
+        "binary_sha256": { "$ref": "#/$defs/sha256" },
+        "source_tree_sha256": { "$ref": "#/$defs/sha256" },
+        "worktree_dirty": { "type": "boolean" },
+        "stats_build": { "const": true }
+      }
+    },
+    "fixture_manifest_sha256": { "$ref": "#/$defs/sha256" },
+    "cli_arena_peak_bytes": { "$ref": "#/$defs/bytes" },
+    "builder_copied_bytes": { "$ref": "#/$defs/bytes" },
+    "driver_preflight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requested", "peak", "lines_scanned", "nallocations"],
+      "properties": {
+        "requested": { "$ref": "#/$defs/bytes" },
+        "peak": { "$ref": "#/$defs/bytes" },
+        "lines_scanned": { "$ref": "#/$defs/bytes" },
+        "nallocations": { "$ref": "#/$defs/bytes" }
+      }
+    },
+    "stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lex", "parse", "sem", "ct", "ir_build", "ir_frozen"],
+      "properties": {
+        "lex": { "$ref": "#/$defs/stage" },
+        "parse": { "$ref": "#/$defs/stage" },
+        "sem": { "$ref": "#/$defs/stage" },
+        "ct": { "$ref": "#/$defs/stage" },
+        "ir_build": { "$ref": "#/$defs/stage" },
+        "ir_frozen": { "$ref": "#/$defs/stage" }
+      }
+    },
+    "vectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tokens", "parse_body", "parse_args", "parse_other"],
+      "properties": {
+        "tokens": { "$ref": "#/$defs/vector" },
+        "parse_body": { "$ref": "#/$defs/vector" },
+        "parse_args": { "$ref": "#/$defs/vectorArgs" },
+        "parse_other": { "$ref": "#/$defs/vector" }
+      }
+    },
+    "sem_di": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate_locals", "blocks", "pool_bytes", "linear_fast_path"],
+      "properties": {
+        "candidate_locals": { "$ref": "#/$defs/bytes" },
+        "blocks": { "$ref": "#/$defs/bytes" },
+        "pool_bytes": { "$ref": "#/$defs/bytes" },
+        "linear_fast_path": { "type": "boolean" }
+      }
+    },
+    "process_peak_rss_bytes": { "$ref": "#/$defs/bytes" },
+    "wall_time_ns": { "$ref": "#/$defs/bytes" },
+    "user_time_ns": { "$ref": "#/$defs/bytes" },
+    "system_time_ns": { "$ref": "#/$defs/bytes" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "report_kind": { "const": "deterministic_core" } } },
+      "then": { "not": { "required": ["process_peak_rss_bytes", "wall_time_ns", "user_time_ns", "system_time_ns"] } }
+    },
+    {
+      "if": { "properties": { "report_kind": { "const": "observational_full" } } },
+      "then": { "required": ["process_peak_rss_bytes", "wall_time_ns", "user_time_ns", "system_time_ns"] }
+    }
+  ],
+  "$defs": {
+    "bytes": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "profile": { "enum": ["aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal"] },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requested", "reserved", "live", "peak", "copied", "nallocations"],
+      "properties": {
+        "requested": { "$ref": "#/$defs/bytes" },
+        "reserved": { "$ref": "#/$defs/bytes" },
+        "live": { "$ref": "#/$defs/bytes" },
+        "peak": { "$ref": "#/$defs/bytes" },
+        "copied": { "$ref": "#/$defs/bytes" },
+        "nallocations": { "$ref": "#/$defs/bytes" }
+      }
+    },
+    "vector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "chunks", "growths", "copied_bytes"],
+      "properties": {
+        "count": { "$ref": "#/$defs/bytes" },
+        "chunks": { "$ref": "#/$defs/bytes" },
+        "growths": { "$ref": "#/$defs/bytes" },
+        "copied_bytes": { "$ref": "#/$defs/bytes" }
+      }
+    },
+    "vectorArgs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "inline_hits", "spills", "copied_bytes"],
+      "properties": {
+        "count": { "$ref": "#/$defs/bytes" },
+        "inline_hits": { "$ref": "#/$defs/bytes" },
+        "spills": { "$ref": "#/$defs/bytes" },
+        "copied_bytes": { "$ref": "#/$defs/bytes" }
+      }
+    }
+  }
+}

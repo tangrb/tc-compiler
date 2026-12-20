@@ -15,6 +15,7 @@
  * CONST_FLOAT_UNDERFLOW, and a non-representable `cast` is CONST_CAST.
  */
 #include "frontend/ct.h"
+#include "frontend/mem_stats.h"
 
 #include "runtime/semantics.h"
 
@@ -1060,6 +1061,9 @@ int tc_ct_run(TcAnalysis *an, TcCtDiagnostic *out_diag) {
     if (an == NULL || an->ct != NULL) {
         return -1;
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_set_stage(TC_MEM_STAGE_CT);
+#endif
     ct = (TcCt *)tc_arena_alloc0(&an->arena, sizeof(TcCt));
     if (ct == NULL) {
         an->impl = TC_IMPL_OOM;
@@ -1240,6 +1244,9 @@ const TcInitImage *tc_ct_value_image(TcAnalysis *an, const TcCtValue *value,
     if (!fill_image(an, value, bytes, size, 0)) {
         return NULL;
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_copy(size);
+#endif
     image->bytes = bytes;
     image->size = size;
     mutable_value->image = image;

@@ -43,6 +43,7 @@
 #include "backend/common/toolchain.h"
 #include "backend/riscv32/emit.h"
 #include "diagnostic/diagnostic.h"
+#include "frontend/mem_stats.h"
 #include "frontend/input.h"
 #include "frontend/lex.h"
 #include "ir/linemap.h"
@@ -647,6 +648,9 @@ static TcImplError scan_imports(const char *path, const char *const *include_roo
         return impl;
     }
     while (start < source.size) {
+#ifdef TC_FRONTEND_MEMORY_STATS
+        tc_mem_stats_preflight_line();
+#endif
         size_t end = start;
         size_t length;
         while (end < source.size) {
@@ -699,6 +703,10 @@ static TcImplError check_potential_inputs(const struct stat *identity,
     TcInputQueue queue;
     size_t i;
     TcImplError impl = TC_IMPL_OK;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    TcMemStage previous_stage = tc_mem_stats_stage();
+    tc_mem_stats_set_stage(TC_MEM_STAGE_DRIVER_PREFLIGHT);
+#endif
     memset(&queue, 0, sizeof(queue));
     impl = input_queue_add(&queue, source);
     if (impl == TC_IMPL_OK) {
@@ -724,8 +732,26 @@ static TcImplError check_potential_inputs(const struct stat *identity,
                             identity, resolved_path, &queue);
     }
     input_queue_destroy(&queue);
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_set_stage(previous_stage);
+#endif
     return impl;
 }
+
+#ifdef TC_FRONTEND_MEMORY_STATS
+TcImplError tc_aot_mem_probe_preflight(const char *source,
+                                       const char *const *include_roots,
+                                       size_t ninclude_roots) {
+    struct stat identity;
+    if (source == NULL) {
+        return TC_IMPL_IO;
+    }
+    memset(&identity, 0, sizeof(identity));
+    tc_mem_stats_set_stage(TC_MEM_STAGE_DRIVER_PREFLIGHT);
+    return check_potential_inputs(&identity, NULL, NULL, source, include_roots,
+                                  ninclude_roots);
+}
+#endif
 
 static TcImplError check_output_identity(const TcAotStdio *stdio,
                                          const TcAnalysis *analysis,

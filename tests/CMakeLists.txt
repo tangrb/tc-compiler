@@ -116,6 +116,14 @@ target_link_libraries(tc_oom_test PRIVATE tc_core)
 target_include_directories(tc_oom_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_oom_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
+if(TC_FRONTEND_MEMORY_STATS)
+    add_executable(tc_frontend_memory_probe unit/frontend_memory_probe.c)
+    target_link_libraries(tc_frontend_memory_probe PRIVATE tc_core)
+    target_include_directories(tc_frontend_memory_probe PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    target_compile_definitions(tc_frontend_memory_probe PRIVATE TC_FRONTEND_MEMORY_STATS=1)
+    target_compile_options(tc_frontend_memory_probe PRIVATE -Wall -Wextra -Werror -Wpedantic)
+endif()
+
 add_executable(tc_project_manifest_test unit/project_manifest_test.c)
 target_link_libraries(tc_project_manifest_test PRIVATE tc_core)
 target_include_directories(tc_project_manifest_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -260,6 +268,40 @@ add_test(NAME toolchain.g11_evidence
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/g11_evidence.py
                  --selftest)
+add_test(NAME toolchain.frontend_memory_contract
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_contract.py
+                 --selftest)
+add_test(NAME toolchain.frontend_memory_fixtures
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_fixtures.py
+                 --check --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend_memory)
+add_test(NAME adversarial.frontend_memory
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_memory_adversary.py)
+if(TC_FRONTEND_MEMORY_STATS)
+    add_test(NAME frontend.memory_baseline
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_baseline.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --phase B0 --fixture FM-00
+                     --output ${CMAKE_BINARY_DIR}/frontend-memory-b0.json
+                     --repeat 2)
+    set_tests_properties(frontend.memory_baseline PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME frontend.memory_preflight
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_preflight.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --fixture FM-00
+                     --output ${CMAKE_BINARY_DIR}/frontend-memory-preflight.json)
+    set_tests_properties(frontend.memory_preflight PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
+endif()
+set_tests_properties(toolchain.frontend_memory_contract
+                     toolchain.frontend_memory_fixtures
+                     adversarial.frontend_memory
+                     PROPERTIES LABELS "toolchain;fast" TIMEOUT 180)
 add_test(NAME toolchain.runtime_size_fixtures
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/runtime_size_baseline.py
@@ -1177,6 +1219,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
 
     set(tc_is_slow FALSE)
     if(tc_test_name STREQUAL "adversarial.mutation" OR
+       tc_test_name STREQUAL "frontend.memory_baseline" OR
+       tc_test_name STREQUAL "frontend.memory_preflight" OR
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name MATCHES "^toolchain\\.backend_efficiency_(fp|fp_state|perf)$" OR

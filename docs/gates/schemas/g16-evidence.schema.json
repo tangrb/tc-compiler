@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:g16-evidence:1",
+  "title": "TC G16 gate evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "gate", "generated_at", "commit", "phase_spec_sha256",
+    "provenance", "fixtures", "measurements", "tests", "adversarial_mutations",
+    "conditional_items", "artifacts", "rollback_tag", "decision"
+  ],
+  "properties": {
+    "schema": { "const": "tc-g16-evidence-v1" },
+    "gate": { "enum": ["G16a", "G16b"] },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "commit": { "$ref": "#/$defs/commit" },
+    "phase_spec_sha256": { "$ref": "#/$defs/sha256" },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memory_report_schema_sha256", "gate_evidence_schema_sha256",
+        "fixture_manifest_sha256", "toolchain_manifest_sha256",
+        "measurement_script_sha256", "baseline_binary_sha256"
+      ],
+      "properties": {
+        "memory_report_schema_sha256": { "$ref": "#/$defs/sha256" },
+        "gate_evidence_schema_sha256": { "$ref": "#/$defs/sha256" },
+        "fixture_manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "toolchain_manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "measurement_script_sha256": { "$ref": "#/$defs/sha256" },
+        "baseline_binary_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "fixtures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "source_bytes", "sha256"],
+        "properties": {
+          "id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-16", "FM-17"] },
+          "source_bytes": { "$ref": "#/$defs/bytes" },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "measurements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "path", "sha256", "report_schema"],
+        "properties": {
+          "kind": { "enum": ["B0", "B1", "B2", "B3", "Bfa", "Bfb"] },
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "report_schema": { "const": "tc-frontend-memory-v1" }
+        }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "result", "evidence"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "result": { "enum": ["pass", "fail"] },
+          "evidence": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "adversarial_mutations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "killed", "evidence"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "killed": { "type": "boolean" },
+          "evidence": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "conditional_items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "evidence"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["completed", "not_applicable"] },
+          "evidence": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "rollback_tag": {
+      "anyOf": [
+        { "enum": ["gate-v0.0.52-g16a", "gate-v0.0.52-g16b"] },
+        { "type": "null" }
+      ]
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result", "reason"],
+      "properties": {
+        "result": { "enum": ["pass", "fail"] },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "gate": { "const": "G16a" } } },
+      "then": {
+        "properties": {
+          "fixtures": { "contains": { "properties": { "id": { "const": "FM-00" } }, "required": ["id"] } },
+          "measurements": {
+            "allOf": [
+              { "contains": { "properties": { "kind": { "const": "B0" } }, "required": ["kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B1" } }, "required": ["kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B2" } }, "required": ["kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B3" } }, "required": ["kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" } }, "required": ["kind"] } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "gate": { "const": "G16b" } } },
+      "then": {
+        "properties": {
+          "fixtures": {
+            "allOf": [
+              { "contains": { "properties": { "id": { "const": "FM-14" } }, "required": ["id"] } },
+              { "contains": { "properties": { "id": { "const": "FM-15" } }, "required": ["id"] } }
+            ]
+          },
+          "measurements": {
+            "allOf": [
+              { "contains": { "properties": { "kind": { "const": "B0" } }, "required": ["kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" } }, "required": ["kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfb" } }, "required": ["kind"] } }
+            ]
+          },
+          "conditional_items": { "contains": { "properties": { "id": { "const": "M4" } }, "required": ["id"] } }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gate": { "const": "G16a" },
+          "decision": { "properties": { "result": { "const": "pass" } } }
+        }
+      },
+      "then": { "properties": { "rollback_tag": { "const": "gate-v0.0.52-g16a" } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "gate": { "const": "G16b" },
+          "decision": { "properties": { "result": { "const": "pass" } } }
+        }
+      },
+      "then": { "properties": { "rollback_tag": { "const": "gate-v0.0.52-g16b" } } }
+    },
+    {
+      "if": { "properties": { "decision": { "properties": { "result": { "const": "fail" } } } } },
+      "then": { "properties": { "rollback_tag": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "decision": { "properties": { "result": { "const": "pass" } } } } },
+      "then": {
+        "properties": {
+          "tests": { "items": { "properties": { "result": { "const": "pass" } } } },
+          "adversarial_mutations": { "items": { "properties": { "killed": { "const": true } } } }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "bytes": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+  }
+}

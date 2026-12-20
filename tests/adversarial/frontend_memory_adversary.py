@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Adversarial checks for 0.0.52 frontend-memory contracts and evidence."""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+CONTRACT_PATH = ROOT / "tests/tools/frontend_memory_contract.py"
+SPEC = importlib.util.spec_from_file_location("frontend_memory_contract", CONTRACT_PATH)
+if SPEC is None or SPEC.loader is None:
+    raise SystemExit("cannot load frontend memory contract")
+contract = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = contract
+SPEC.loader.exec_module(contract)
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def expect_reject(label: str, function, value) -> None:
+    try:
+        function(value)
+    except contract.ContractError:
+        return
+    raise AssertionError(f"accepted {label}")
+
+
+def valid_report(manifest: dict) -> dict:
+    zero = {"requested": 0, "reserved": 0, "live": 0, "peak": 0,
+            "copied": 0, "nallocations": 0}
+    return {
+        "schema": "tc-frontend-memory-v1", "report_kind": "deterministic_core",
+        "phase": "B0", "fixture_id": "FM-00",
+        "source": {"display_path": "fm-00.tc", "bytes": 524288,
+                   "sha256": manifest["fixtures"][0]["sha256"]},
+        "build": {
+            "commit": "0" * 40, "build_type": "Release",
+            "clang_version": "clang version 0", "host_arch": "arm64",
+            "os": "Darwin", "profile": "aarch64-linux-user", "checked": False,
+            "optimization_level": "O3", "toolchain_manifest_sha256": "0" * 64,
+            "measurement_script_sha256": "0" * 64, "binary_sha256": "0" * 64,
+            "source_tree_sha256": "0" * 64, "worktree_dirty": True,
+            "stats_build": True,
+        },
+        "fixture_manifest_sha256": contract.file_sha256(contract.FIXTURE_MANIFEST),
+        "driver_preflight": {"requested": 0, "peak": 0, "lines_scanned": 0,
+                             "nallocations": 0},
+        "stages": {name: dict(zero) for name in contract.STAGES},
+        "vectors": {
+            "tokens": {"count": 0, "chunks": 0, "growths": 0, "copied_bytes": 0},
+            "parse_body": {"count": 0, "chunks": 0, "growths": 0, "copied_bytes": 0},
+            "parse_other": {"count": 0, "chunks": 0, "growths": 0, "copied_bytes": 0},
+            "parse_args": {"count": 0, "inline_hits": 0, "spills": 0, "copied_bytes": 0},
+        },
+        "sem_di": {"candidate_locals": 0, "blocks": 0, "pool_bytes": 0,
+                   "linear_fast_path": False},
+        "cli_arena_peak_bytes": 0, "builder_copied_bytes": 0,
+    }
+
+
+def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
+    tests = {"ctest.full_regression", "frontend.memory_baseline",
+             "toolchain.frontend_memory_contract"}
+    mutations = set(phase["adversarial_mutations"][:2])
+    fixtures = [manifest["fixtures"][0]] if gate == "G16a" else manifest["fixtures"][1:]
+    kinds = ("B0", "B1", "B2", "B3", "Bfa") if gate == "G16a" else \
+            ("B0", "Bfa", "Bfb")
+    return {
+        "schema": "tc-g16-evidence-v1", "gate": gate,
+        "generated_at": "2026-12-20T00:00:00Z", "commit": "0" * 40,
+        "phase_spec_sha256": contract.file_sha256(contract.PHASE_SPEC),
+        "provenance": {
+            "memory_report_schema_sha256": contract.file_sha256(contract.SCHEMAS["memory_report"]),
+            "gate_evidence_schema_sha256": contract.file_sha256(contract.SCHEMAS["gate_evidence"]),
+            "fixture_manifest_sha256": contract.file_sha256(contract.FIXTURE_MANIFEST),
+            "toolchain_manifest_sha256": "0" * 64,
+            "measurement_script_sha256": contract.file_sha256(
+                ROOT / "tests/tools/frontend_memory_baseline.py"),
+            "baseline_binary_sha256": "0" * 64,
+        },
+        "fixtures": [{"id": item["id"], "source_bytes": item["source_bytes"],
+                      "sha256": item["sha256"]} for item in fixtures],
+        "measurements": [
+            {"kind": kind, "path": f"evidence/{kind}.json", "sha256": "0" * 64,
+             "report_schema": "tc-frontend-memory-v1"} for kind in kinds
+        ],
+        "tests": [{"name": name, "result": "pass", "evidence": f"evidence/{name}.xml"}
+                  for name in sorted(tests)],
+        "adversarial_mutations": [
+            {"id": name, "killed": True, "evidence": f"evidence/{name}.log"}
+            for name in sorted(mutations)
+        ],
+        "conditional_items": [] if gate == "G16a" else [
+            {"id": "M4", "status": "not_applicable", "evidence": "evidence/M4.json"}
+        ],
+        "artifacts": [{"path": "evidence/bundle.json", "sha256": "0" * 64}],
+        "rollback_tag": f"gate-v0.0.52-{gate.lower()}",
+        "decision": {"result": "pass", "reason": "adversarial selftest"},
+    }
+
+
+def main() -> int:
+    phase = contract.load_json(contract.PHASE_SPEC)
+    manifest = contract.load_json(contract.FIXTURE_MANIFEST)
+    contract.validate_phase_spec(phase)
+    contract.validate_manifest(manifest)
+    checks = 0
+
+    mutant = copy.deepcopy(phase)
+    mutant["status"] = "frozen"
+    mutant["freeze"]["frozen"] = True
+    mutant["freeze"]["commit"] = "0" * 40
+    expect_reject("frozen without thresholds", contract.validate_phase_spec, mutant)
+    checks += 1
+    mutant = copy.deepcopy(phase)
+    mutant["measurement"]["baseline_reports"]["FM-00"]["deterministic"]["path"] = "../escape"
+    expect_reject("baseline path escape", contract.validate_phase_spec, mutant)
+    checks += 1
+    mutant = copy.deepcopy(phase)
+    mutant["metrics"]["time_policy"]["parameters"]["fail_pct"] = 5
+    expect_reject("invalid time band", contract.validate_phase_spec, mutant)
+    checks += 1
+
+    report = valid_report(manifest)
+    observational = copy.deepcopy(report)
+    observational.update({"report_kind": "observational_full",
+                          "process_peak_rss_bytes": 1, "wall_time_ns": 1,
+                          "user_time_ns": 1, "system_time_ns": 1})
+    contract.validate_report(observational)
+    mutant = copy.deepcopy(observational)
+    mutant.pop("process_peak_rss_bytes")
+    expect_reject("observational without RSS", contract.validate_report, mutant)
+    checks += 1
+    mutant = copy.deepcopy(report)
+    mutant["stages"]["sem"]["peak"] = 10
+    expect_reject("CLI peak below stage", contract.validate_report, mutant)
+    checks += 1
+
+    tests = {"ctest.full_regression", "frontend.memory_baseline",
+             "toolchain.frontend_memory_contract"}
+    mutations = set(phase["adversarial_mutations"][:2])
+    evidence = valid_evidence(phase, manifest, "G16b")
+    contract.validate_evidence(evidence, phase, tests, mutations)
+    mutant = copy.deepcopy(evidence)
+    mutant["conditional_items"] = []
+    expect_reject("G16b without M4 decision", lambda value: contract.validate_evidence(
+        value, phase, tests, mutations), mutant)
+    checks += 1
+    mutant = copy.deepcopy(evidence)
+    mutant["fixtures"] = [item for item in mutant["fixtures"] if item["id"] != "FM-15"]
+    expect_reject("G16b without four MiB fixture", lambda value: contract.validate_evidence(
+        value, phase, tests, mutations), mutant)
+    checks += 1
+    mutant = copy.deepcopy(evidence)
+    mutant["measurements"].append(copy.deepcopy(mutant["measurements"][0]))
+    expect_reject("duplicate measurement", lambda value: contract.validate_evidence(
+        value, phase, tests, mutations), mutant)
+    checks += 1
+    mutant = copy.deepcopy(evidence)
+    mutant["tests"] = mutant["tests"][:1]
+    expect_reject("incomplete test evidence", lambda value: contract.validate_evidence(
+        value, phase, tests, mutations), mutant)
+    checks += 1
+
+    print(f"adversarial frontend-memory: {checks} fail-closed checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

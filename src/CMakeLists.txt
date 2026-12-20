@@ -16,6 +16,7 @@ add_library(tc_core STATIC
     frontend/num.c
     frontend/lex.c
     frontend/parse.c
+    frontend/mem_stats.c
     frontend/module.c
     frontend/sem.c
     frontend/ct.c
@@ -89,6 +90,10 @@ if(UNIX AND NOT APPLE)
 endif()
 target_compile_options(tc_core PRIVATE -Wall -Wextra -Werror -Wpedantic
     -ffp-contract=off)
+option(TC_FRONTEND_MEMORY_STATS "Build private frontend memory statistics" OFF)
+if(TC_FRONTEND_MEMORY_STATS)
+    target_compile_definitions(tc_core PRIVATE TC_FRONTEND_MEMORY_STATS=1)
+endif()
 set_target_properties(tc_core PROPERTIES
     C_VISIBILITY_PRESET hidden
     POSITION_INDEPENDENT_CODE OFF)

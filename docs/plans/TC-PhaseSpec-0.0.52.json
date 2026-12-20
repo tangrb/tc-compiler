@@ -1,0 +1,351 @@
+{
+  "schema": "tc-phase-spec-v1",
+  "version": "0.0.52",
+  "status": "draft",
+  "freeze": {
+    "frozen": false,
+    "required_before_implementation": true,
+    "commit": null,
+    "note": "M0 must replace candidate values with measured frozen values and bind this file to the freeze commit."
+  },
+  "gates": [
+    {
+      "id": "G16a",
+      "tag": "gate-v0.0.52-g16a",
+      "title": "核心前端内存",
+      "depends_on": ["G15"],
+      "product_outcome": "在语义、诊断、冻结 IR、产物和调试零回归的前提下，核心前端在固定 512 KiB fixture 上达到冻结内存预算。"
+    },
+    {
+      "id": "G16b",
+      "tag": "gate-v0.0.52-g16b",
+      "title": "规模扩展",
+      "depends_on": ["G16a"],
+      "product_outcome": "固定 1 MiB/4 MiB 良性 fixture 在冻结预算内完成前端编译，且不把成本转移给 VM/AOT。"
+    }
+  ],
+  "product_outcome": "编译器在冻结预算内处理更大的标准库和工具链源码，且不把额外复制、扫描或常驻成本转移给 VM/AOT。",
+  "minimal_vertical_slice": "一个固定 fixture 从 direct API/CLI 测量、parse/DI 改造、IR 冻结到既有差分与确定性回归的端到端闭环。",
+  "scope": [
+    "direct frontend API and CLI baseline",
+    "LEX/SYN/IMPORT/SEM/CT/IRGen memory and allocation accounting",
+    "parse args, token chunks, tagged unions and precise body/fields freeze",
+    "SEM DI candidate filtering, linear CFG and chunked bitsets",
+    "Compilation/Token/Parse/SemScratch/SemRetained/CT/IrBuilder/Ir lifecycle",
+    "IR string, span file, raw asm text and const init image ownership",
+    "compile-time private stats build, direct API/driver probes and deterministic evidence"
+  ],
+  "non_goals": [
+    "frozen IR execution facts",
+    "JIT, SSA, regalloc, inlining, coroutines, GC or frontend parallelism",
+    "language, opcode, diagnostic, public ABI or target runtime changes",
+    "compact span or public TcSpan changes",
+    "arbitrary-size source guarantees beyond documented limits",
+    "product --mem-stats CLI",
+    "new source-dependent hash collision or probe limits"
+  ],
+  "capability_matrix": {
+    "VM W32": "regression_required",
+    "VM W64": "regression_required",
+    "aarch64-linux-user": "regression_required",
+    "aarch64-baremetal": "regression_required",
+    "arm32-baremetal": "regression_required",
+    "riscv32-baremetal": "regression_required",
+    "host_mem_stats": "private_probe_only",
+    "streaming_lexer": "conditional"
+  },
+  "inputs": [
+    "fixed source fixtures and SHA-256 identities",
+    "direct frontend API probe",
+    "CLI and driver preflight stdio matrix",
+    "source hotspot and ownership inventory",
+    "independent diagnostic and OOM oracles"
+  ],
+  "outputs": [
+    "frontend memory optimization",
+    "frontend.memory_* CTest suites",
+    "deterministic fixture generator and manifest",
+    "tc-frontend-memory-v1 report",
+    "private TC_FRONTEND_MEMORY_STATS probe build",
+    "G16a/G16b evidence bundles and rollback tags"
+  ],
+  "evidence_schemas": {
+    "phase_spec": "docs/gates/schemas/frontend-memory-phase-spec.schema.json",
+    "memory_report": "docs/gates/schemas/frontend-memory-report.schema.json",
+    "gate_evidence": "docs/gates/schemas/g16-evidence.schema.json",
+    "fixture_manifest": "docs/gates/schemas/frontend-memory-fixture-manifest.schema.json"
+  },
+  "acceptance_commands": {
+    "contract": "ctest --test-dir .tmp/build-0.0.52 --output-on-failure -R '^(toolchain\\.frontend_memory_contract|frontend\\.memory_.*|adversarial\\.frontend_memory)$'",
+    "full_regression": "ctest --test-dir .tmp/build-0.0.52 --output-on-failure",
+    "adversarial": "ctest --test-dir .tmp/build-0.0.52 --output-on-failure -R '^adversarial\\.'",
+    "closeout": "python3 tests/closeout.py --build-dir .tmp/build-0.0.52",
+    "docs_cleanup": "python3 tests/tools/docs_cleanup_check.py"
+  },
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "基线与遥测冻结",
+      "product_behavior_change": false,
+      "outputs": ["B0", "frozen metrics", "frozen fixtures", "PhaseSpec freeze"]
+    },
+    {
+      "id": "M1",
+      "title": "Parse 热点瘦身",
+      "depends_on": ["M0"],
+      "outputs": ["B1", "SmallVec", "token chunks", "parse unions", "consts capacity fix"]
+    },
+    {
+      "id": "M2",
+      "title": "SEM DI 稀疏化",
+      "depends_on": ["M1"],
+      "outputs": ["B2", "candidate filtering", "linear CFG", "chunked DI"]
+    },
+    {
+      "id": "M3",
+      "title": "生命周期与 retained index",
+      "depends_on": ["M2"],
+      "outputs": ["B3", "retained index", "early release", "IR ownership closure"]
+    },
+    {
+      "id": "M3-G16a",
+      "title": "G16a 验证与回滚点",
+      "depends_on": ["M3"],
+      "outputs": ["Bfa", "G16a evidence", "gate-v0.0.52-g16a"]
+    },
+    {
+      "id": "M4",
+      "title": "流式 Lexer",
+      "depends_on": ["M3-G16a"],
+      "conditional": true,
+      "outputs": ["streaming lexer dual path", "or explicit N/A decision record"]
+    },
+    {
+      "id": "M5",
+      "title": "验证、gate tag 与发布列车",
+      "depends_on": ["M3-G16a"],
+      "conditional_dependency": "M4",
+      "outputs": ["Bfb", "G16b evidence", "R1 release candidate"]
+    }
+  ],
+  "metrics": {
+    "definitions": {
+      "arena_payload_bytes": "bytes requested from the underlying allocator for arena blocks, excluding allocator metadata",
+      "requested_bytes": "sum of requested allocation sizes in the measured scope",
+      "reserved_bytes": "arena block payload reserved and not yet released",
+      "live_bytes": "arena block payload not yet destroyed; M0 does not split objects within a block",
+      "peak_bytes": "maximum live_bytes observed immediately after every arena block allocation or destruction",
+      "copied_bytes": "bytes copied by growth, compact or finalize paths, counted once per destination write",
+      "allocation_count": "underlying allocator calls; arena suballocations are reported separately",
+      "process_peak_rss_bytes": "observational only; excluded from deterministic comparison"
+    },
+    "time_policy": {
+      "mode": "dual_threshold",
+      "review_band": "record and review; does not block",
+      "failure_band": "blocks the affected gate",
+      "sampling": "same frozen iteration count for B0 and Bf; report median and frozen tail statistic",
+      "deterministic_field": false,
+      "parameters": {"review_pct": 10, "fail_pct": 25, "absolute_floor_ns": 50000000, "iterations": 5, "tail_statistic": "median"}
+    },
+    "candidate_thresholds": {
+      "G16a": {
+        "parse_arena_peak_bytes_after_M1": 41943040,
+        "sem_arena_peak_bytes_after_M2": 10485760,
+        "cli_arena_peak_bytes_after_M1": 115343360,
+        "cli_arena_peak_bytes_after_M2": 83886080,
+        "cli_arena_peak_bytes_after_M3": 62914560,
+        "builder_copied_bytes_reduction_percent": 50,
+        "small_program_memory_regression_allowed": false
+      },
+      "G16b": {
+        "one_mib_cli_arena_peak_bytes_final": 125829120,
+        "four_mib_budget_bytes": 1073741824
+      }
+    },
+    "threshold_metrics": {
+      "parse_arena_peak_bytes_after_M1": {"metric": "parse.peak", "fixture": "FM-00", "profile": "aarch64-linux-user", "comparison": "<="},
+      "sem_arena_peak_bytes_after_M2": {"metric": "sem.peak", "fixture": "FM-00", "profile": "aarch64-linux-user", "comparison": "<="},
+      "cli_arena_peak_bytes_after_M1": {"metric": "cli.arena_peak", "fixture": "FM-00", "profile": "aarch64-linux-user", "comparison": "<="},
+      "cli_arena_peak_bytes_after_M2": {"metric": "cli.arena_peak", "fixture": "FM-00", "profile": "aarch64-linux-user", "comparison": "<="},
+      "cli_arena_peak_bytes_after_M3": {"metric": "cli.arena_peak", "fixture": "FM-00", "profile": "aarch64-linux-user", "comparison": "<="},
+      "builder_copied_bytes_reduction_percent": {"metric": "builder.copied_reduction_percent", "fixture": "FM-00", "profile": "aarch64-linux-user", "comparison": ">="},
+      "small_program_memory_regression_allowed": {"metric": "small_program.memory_regression_allowed", "fixture": "FM-00", "profile": "aarch64-linux-user", "comparison": "=="},
+      "one_mib_cli_arena_peak_bytes_final": {"metric": "cli.arena_peak", "fixture": "FM-14", "profile": "aarch64-linux-user", "comparison": "<="},
+      "four_mib_budget_bytes": {"metric": "cli.arena_peak", "fixture": "FM-15", "profile": "aarch64-linux-user", "comparison": "<="}
+    },
+    "frozen_thresholds": {
+      "G16a": null,
+      "G16b": null
+    }
+  },
+  "fixtures": [
+    {
+      "id": "FM-00",
+      "role": "G16a core baseline",
+      "source_bytes": 524288,
+      "sha256": "62efd8d7d6feac83f2889eee2c977f7355620d6f35b938b17e49c07c865be93b",
+      "materialized": true,
+      "generator": "tests/tools/frontend_memory_fixtures.py"
+    },
+    {
+      "id": "FM-14",
+      "role": "G16b one MiB scale fixture",
+      "source_bytes": 1048576,
+      "sha256": "24a69e6bed0b00710442fa46d2e4ef9e51fc75b5c7837603f9ecd7aadc9f7146",
+      "materialized": true,
+      "generator": "tests/tools/frontend_memory_fixtures.py"
+    },
+    {
+      "id": "FM-15",
+      "role": "G16b four MiB boundary fixture",
+      "source_bytes": 4194304,
+      "sha256": "b5d79fefe78581c598d748bb6317b75e64be63a6d15525f914ff49f8ce966e69",
+      "materialized": true,
+      "generator": "tests/tools/frontend_memory_fixtures.py"
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "G16a-AC01",
+      "gate": "G16a",
+      "contract": "M0 fixture, metric definitions, PhaseSpec and formal thresholds are frozen",
+      "tests": ["frontend.memory_baseline", "toolchain.frontend_memory_contract"]
+    },
+    {
+      "id": "G16a-AC02",
+      "gate": "G16a",
+      "contract": "M1-M3 meet frozen memory, copied-byte, allocation-count and struct-size targets",
+      "tests": ["frontend.memory_baseline", "frontend.memory_stress"]
+    },
+    {
+      "id": "G16a-AC03",
+      "gate": "G16a",
+      "contract": "semantics, diagnostics, IR, artifacts, debugging and determinism have zero regression across the frozen profile matrix",
+      "tests": ["frontend.unit", "sem.unit", "ct.unit", "ir.unit", "determinism.s1", "t2.debug", "vm.gdb.semantics"]
+    },
+    {
+      "id": "G16a-AC04",
+      "gate": "G16a",
+      "contract": "DI candidate, linear, chunked and independent reference results agree",
+      "tests": ["frontend.memory_di", "adversarial.diagnostics"]
+    },
+    {
+      "id": "G16a-AC05",
+      "gate": "G16a",
+      "contract": "retained index, early release and IR ownership pass OOM and sanitizer adversaries",
+      "tests": ["frontend.memory_lifecycle", "adversarial.frontend_memory"]
+    },
+    {
+      "id": "G16a-AC06",
+      "gate": "G16a",
+      "contract": "PhaseSpec, memory report schema, G16 evidence schema and fixture manifest validate",
+      "tests": ["toolchain.frontend_memory_contract"]
+    },
+    {
+      "id": "G16b-AC01",
+      "gate": "G16b",
+      "contract": "one MiB and four MiB fixtures, measurement method and independent budgets are frozen",
+      "tests": ["frontend.memory_baseline", "frontend.memory_stress"]
+    },
+    {
+      "id": "G16b-AC02",
+      "gate": "G16b",
+      "contract": "scale budgets are met after M1-M3 or conditional M4 is completed",
+      "tests": ["frontend.memory_stress"]
+    },
+    {
+      "id": "G16b-AC03",
+      "gate": "G16b",
+      "contract": "scale-path semantics, diagnostics, IR, artifacts, debugging and determinism have zero regression",
+      "tests": ["frontend.memory_stress", "determinism.s1", "t2.debug"]
+    },
+    {
+      "id": "G16b-AC04",
+      "gate": "G16b",
+      "contract": "unstarted streaming lexer has an explicit N/A decision record",
+      "tests": ["toolchain.frontend_memory_contract"]
+    }
+  ],
+  "oracles": [
+    {
+      "id": "OR-MEM-01",
+      "kind": "direct API probe",
+      "proves": "stage memory and allocation accounting"
+    },
+    {
+      "id": "OR-DI-01",
+      "kind": "independent dataflow reference",
+      "proves": "DI candidate, linear and chunked results"
+    },
+    {
+      "id": "OR-OOM-01",
+      "kind": "allocator fault injection",
+      "proves": "failure atomicity and exit mapping"
+    },
+    {
+      "id": "OR-DET-01",
+      "kind": "repeat and cross-root comparison",
+      "proves": "diagnostic, IR and artifact determinism"
+    }
+  ],
+  "adversarial_mutations": [
+    "DI candidate omission",
+    "chunked DI sequence reordering",
+    "linear CFG false equivalence",
+    "token string early release",
+    "IR builder scratch use after freeze",
+    "arena mark reuse or cross-arena release",
+    "SmallVec finalize partial mutation",
+    "ChunkVec compact count or overflow error",
+    "hash collision ordering dependency",
+    "driver preflight file identity alias"
+  ],
+  "compatibility": {
+    "language_version": "0.0.50",
+    "contract_version": "2",
+    "public_abi_changed": false,
+    "frozen_ir_shape_changed": false,
+    "diagnostic_set_changed": false,
+    "observable_regression_allowed": false
+  },
+  "rollback": {
+    "unit": "independent M0-M3 commits and immutable gate tags",
+    "g16a": "on failure revert to M0/0.0.51 and emit no capability tag; on success gate-v0.0.52-g16a is the rollback point",
+    "g16b": "on failure revert scale and optional streaming-lexer changes while preserving G16a; on success gate-v0.0.52-g16b is the rollback point",
+    "release_train": "R1",
+    "release_tag": "v0.0.52"
+  },
+  "conditional_items": [
+    {
+      "id": "M4",
+      "trigger": "G16b frozen scale budget is not met after M1-M3",
+      "not_started_record": "explicit N/A decision with Bfb measurements and frozen budget comparison",
+      "counts_as_delivered_capability": false
+    }
+  ],
+  "measurement": {
+    "stats_build": {"define": "TC_FRONTEND_MEMORY_STATS=1", "default_product": false},
+    "report_kinds": ["deterministic_core", "observational_full"],
+    "rss_policy": "observational_only",
+    "b0_identity": ["commit", "toolchain_manifest_sha256", "measurement_script_sha256", "fixture_manifest_sha256", "binary_sha256", "source_tree_sha256", "worktree_dirty"],
+    "host_matrix": {"host_arch": "aarch64", "os": "macOS", "bitness": 64, "host_32_status": "not_verified"},
+    "baseline_reports": {
+      "FM-00": {
+        "deterministic": {"path": "tests/fixtures/frontend_memory/b0/FM-00.json", "sha256": "36ec2a44169e2f2b80b29179791d281189bbc178a6fd39453363485c009c0f5b"},
+        "observational": {"path": "tests/fixtures/frontend_memory/b0/FM-00-observational.json", "sha256": "af01a7be7bdfaab8857c90a893774a7322a04af02c1c7079df22d49968dd7caf"}
+      },
+      "FM-14": {
+        "deterministic": {"path": "tests/fixtures/frontend_memory/b0/FM-14.json", "sha256": "d355b8c63c2206d45898bcb5d88d8a304ce4f529ac88fb043715967fa020b936"},
+        "observational": {"path": "tests/fixtures/frontend_memory/b0/FM-14-observational.json", "sha256": "d49549fe889b12a3bb11b0e22dc48a9922e7d33b866505d0a59c1f0d76f44f97"}
+      },
+      "FM-15": {
+        "deterministic": {"path": "tests/fixtures/frontend_memory/b0/FM-15.json", "sha256": "8bbb901471971a2d87ea51389ec8e6997467be1610b14b49c360a3c28ee0fe95"},
+        "observational": {"path": "tests/fixtures/frontend_memory/b0/FM-15-observational.json", "sha256": "64af7b642e788c7cbc91a98b4626fd52d8415995856a166a2924da4cc4060e1e"}
+      }
+    },
+    "preflight_matrix": {
+      "path": "tests/fixtures/frontend_memory/b0/preflight-matrix.json",
+      "sha256": "c4ea044ff76654c40a2dd2fa14631fbb12dc2f7b72a3a8aaae685c87c4b00400"
+    }
+  }
+}

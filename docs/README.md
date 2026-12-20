@@ -68,6 +68,7 @@ English: [README.en.md](README.en.md)。
 | [TC 开发计划 0.0.50](plans/TC开发计划-0.0.50.md) | M0a–M4、四 profile 能力、测试体系与 G14 门禁 |
 | [TC 开发计划 0.0.51](plans/TC开发计划-0.0.51.md) | 发布身份、gate tag、R0 列车与 G15 验收 |
 | [TC 开发计划 0.0.52](plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、双阈值性能、G16a/G16b 验收 |
+| [TC PhaseSpec 0.0.52](plans/TC-PhaseSpec-0.0.52.json) | G16a/G16b 机器可读范围、指标、fixture、验收、条件项与回滚契约 |
 | [TC 开发计划 0.0.53](plans/TC开发计划-0.0.53.md) | SLI、类型描述符、metadata 区、代际对象、typed allocator 与 G17 验收 |
 | [TC 开发计划 0.0.54](plans/TC开发计划-0.0.54.md) | Region、固定 mark 深度、SLI 逃逸、预算与 G18 验收 |
 | [TC 开发计划 0.0.55](plans/TC开发计划-0.0.55.md) | G19a 调用方缓冲 I/O、G19b Region 格式化与兼容性验收 |
@@ -100,6 +101,10 @@ English: [README.en.md](README.en.md)。
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [候选验收 bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | candidate/ASan bundle 的内容身份、阶段汇总、证据与文件哈希 |
 | [候选验收 bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | bundle 的仓库、工作流、run、event、ref、时间与 runner 身份 |
+| [前端内存报告 schema](gates/schemas/frontend-memory-report.schema.json) | 0.0.52 确定性核心报告与完整观测报告的字段、类型和 RSS 边界 |
+| [G16 证据 schema](gates/schemas/g16-evidence.schema.json) | G16a/G16b 的 PhaseSpec、fixture、测量、测试、变异、条件项与回滚身份 |
+| [前端内存 PhaseSpec schema](gates/schemas/frontend-memory-phase-spec.schema.json) | 0.0.52 范围、指标、fixture、验收、条件项与回滚的机器可读形状 |
+| [前端内存 fixture manifest schema](gates/schemas/frontend-memory-fixture-manifest.schema.json) | 生成器、真实 fixture 哈希、字节数与拓扑计数契约 |
 
 0.0.48 与 0.0.49 的阶段记录统一保留在 [`gates/`](gates/README.md)，按版本与阶段查阅。
 

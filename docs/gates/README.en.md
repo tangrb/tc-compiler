@@ -26,7 +26,7 @@ semantic authorities.
 
 ## Current conclusion
 
-- G0–G14 PASS. The 0.0.50 standard, design and development test plan are frozen; G14-A–G14-H pass,
+- G0–G15 PASS. The 0.0.50 standard, design and development test plan are frozen; G14-A–G14-H pass,
   branch closeout is complete and v0.0.50 is released.
 - Version 0.0.51 is released: the toolchain version is 0.0.51 and G15 passes. Candidate bundles depend on the macOS host job; the Release gate validates annotated gate tags, queries Releases directly by tag, permits draft recovery only through manual dispatch, waits for tag CI/ASan with a bounded timeout, and rejects duplicate publication. Branch CI/ASan, signed G11 evidence, the Release gate, both platform builds and Publish all succeeded.
 - 0.0.50 defines AOT-only raw asm, 52 source opcodes, 53 internal IR opcodes, 87 diagnostic codes and
@@ -40,7 +40,7 @@ semantic authorities.
   and same-UID/GID and cross-user GDB access through `adversarial.security_hardening`; an empty
   `tests/` directory safely reports `0 tests`, non-directory roots and socket entries are
   usage errors, and root replacement races fail closed through `project.test_runner`.
-- The current suite registers 158 CTests (78 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 452 checks. The 0.0.50 M4 full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass; 29 critical source/evidence mutants and 44 layout mutants are killed.
+- The current suite registers 161 CTests (81 fast); closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized. PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs. `vm.gdb.protocol` has 452 checks. The 0.0.50 M4 full CTest 158/158, adversarial 20/20, focused ASan/UBSan 12/12 and closeout 51/51 pass; 29 critical source/evidence mutants and 44 layout mutants are killed.
 - The 0.0.49 full CTest 141/141, adversarial 15/15, ASan/UBSan 140/140 and closeout 51/51 pass. All 27
   critical source/evidence mutants and 44 layout mutants are killed.
 - Test infrastructure supports `TC_TEST_JOBS`/CTest resource groups, single-process or sharded acceptance
@@ -79,6 +79,7 @@ semantic authorities.
 | 0.0.50 implementation security | `adversarial.security_hardening`, `vm.gdb.protocol`, `project.test_runner`, `src/CONTRACTS.md` |
 | 0.0.50 acceptance infrastructure | `tests/acceptance.py`, `tests/closeout.py`, `tests/tools/acceptance_bundle.py`, `tests/tools/test_impact.py`, CI/ASan/GDB Evidence/nightly workflows |
 | 0.0.51 release orchestration | `adversarial.release_workflow`, `release.s10_audit`, macOS `test-host` dependency, annotated gate-tag identity/ancestry, direct Release lookup, manual draft recovery, bounded tag CI/ASan wait and duplicate-release protection |
+| 0.0.52 planning | [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json), [development test plan](../plans/TC开发计划-0.0.52.md), [PhaseSpec schema](schemas/frontend-memory-phase-spec.schema.json), [fixture manifest schema](schemas/frontend-memory-fixture-manifest.schema.json), [frontend memory report schema](schemas/frontend-memory-report.schema.json), [G16 evidence schema](schemas/g16-evidence.schema.json) |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the

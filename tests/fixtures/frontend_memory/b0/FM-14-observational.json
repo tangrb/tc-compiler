@@ -1,0 +1,122 @@
+{
+  "schema": "tc-frontend-memory-v1",
+  "report_kind": "observational_full",
+  "phase": "B0",
+  "fixture_id": "FM-14",
+  "source": {
+    "display_path": "fm-14.tc",
+    "bytes": 1048576,
+    "sha256": "24a69e6bed0b00710442fa46d2e4ef9e51fc75b5c7837603f9ecd7aadc9f7146"
+  },
+  "build": {
+    "commit": "1c2ff38efb79aee92b849973ac5742ddfb6502ce",
+    "build_type": "Release",
+    "clang_version": "Homebrew clang version 23.1.5",
+    "host_arch": "arm64",
+    "os": "Darwin",
+    "profile": "aarch64-linux-user",
+    "checked": false,
+    "optimization_level": "O3",
+    "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+    "measurement_script_sha256": "2f7ad8b47aae1233854ee71df199766bf04981142ec46e9b5b5f5c32fe275b72",
+    "binary_sha256": "a70336ddad6921cf3d24e8dfb09d1e0654e5f0768b706008fa665ab57d24a87a",
+    "source_tree_sha256": "d0bf4da427271193d60245293863afc42ce9b521ae0dfb05ca0cd3a6edeac7a3",
+    "worktree_dirty": true,
+    "stats_build": true
+  },
+  "fixture_manifest_sha256": "aa0613b8768de8183be036c9edd1d2ef911340ef4bff771b55d425f171546060",
+  "driver_preflight": {
+    "requested": 399067184,
+    "peak": 490864640,
+    "lines_scanned": 29960,
+    "nallocations": 7490
+  },
+  "stages": {
+    "lex": {
+      "requested": 109291568,
+      "reserved": 109928448,
+      "live": 109928448,
+      "peak": 109928448,
+      "copied": 54722346,
+      "nallocations": 26
+    },
+    "parse": {
+      "requested": 148646191,
+      "reserved": 151054336,
+      "live": 151054336,
+      "peak": 151054336,
+      "copied": 36691530,
+      "nallocations": 1196
+    },
+    "sem": {
+      "requested": 231388400,
+      "reserved": 231671136,
+      "live": 231671136,
+      "peak": 231671136,
+      "copied": 0,
+      "nallocations": 27
+    },
+    "ct": {
+      "requested": 256,
+      "reserved": 0,
+      "live": 0,
+      "peak": 0,
+      "copied": 0,
+      "nallocations": 0
+    },
+    "ir_build": {
+      "requested": 14836645,
+      "reserved": 15490320,
+      "live": 15490320,
+      "peak": 15490320,
+      "copied": 6158272,
+      "nallocations": 52
+    },
+    "ir_frozen": {
+      "requested": 0,
+      "reserved": 0,
+      "live": 0,
+      "peak": 0,
+      "copied": 0,
+      "nallocations": 0
+    }
+  },
+  "vectors": {
+    "tokens": {
+      "count": 299586,
+      "chunks": 13,
+      "growths": 12,
+      "copied_bytes": 54512640
+    },
+    "parse_body": {
+      "count": 29958,
+      "chunks": 13,
+      "growths": 12,
+      "copied_bytes": 36691200
+    },
+    "parse_other": {
+      "count": 0,
+      "chunks": 0,
+      "growths": 0,
+      "copied_bytes": 0
+    },
+    "parse_args": {
+      "count": 59916,
+      "inline_hits": 0,
+      "spills": 59916,
+      "copied_bytes": 0
+    }
+  },
+  "sem_di": {
+    "candidate_locals": 29958,
+    "blocks": 1,
+    "pool_bytes": 224812336,
+    "linear_fast_path": false
+  },
+  "cli_arena_peak_bytes": 508144240,
+  "builder_copied_bytes": 91413876,
+  "process_peak_rss_bytes": 496156672,
+  "wall_time_ns": 1952659041,
+  "user_time_ns": 1851805000,
+  "system_time_ns": 72368999
+}

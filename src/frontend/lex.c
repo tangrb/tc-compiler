@@ -1,5 +1,6 @@
 /* TC 0.0.46 LEX implementation (standard §2, §14.2). */
 #include "frontend/lex.h"
+#include "frontend/mem_stats.h"
 
 #include <string.h>
 
@@ -409,11 +410,19 @@ static int push_token(TcLexer *lx, const TcToken *token) {
         }
         if (out->count != 0) {
             memcpy(fresh, out->tokens, out->count * sizeof(TcToken));
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(out->count * sizeof(TcToken));
+            tc_mem_stats_vector_growth(TC_MEM_VECTOR_TOKENS,
+                                       out->count * sizeof(TcToken));
+#endif
         }
         out->tokens = fresh;
         out->capacity = capacity;
     }
     out->tokens[out->count++] = *token;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_vector_push(TC_MEM_VECTOR_TOKENS);
+#endif
     lx->line_has_token = 1;
     return 0;
 }
@@ -1367,6 +1376,9 @@ static int lex_raw_asm(TcLexer *lx) {
         pos = next;
     }
     text[text_size] = '\0';
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_copy(text_size);
+#endif
 
     token = token_at(lx, TC_TOK_ASM_BODY, body_line, 1u);
     token.u.asm_body.text = text;
@@ -1391,6 +1403,11 @@ int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
     if (out == NULL || arena == NULL || (bytes == NULL && size != 0)) {
         return -1;
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    if (tc_mem_stats_stage() != TC_MEM_STAGE_DRIVER_PREFLIGHT) {
+        tc_mem_stats_set_stage(TC_MEM_STAGE_LEX);
+    }
+#endif
     memset(out, 0, sizeof(*out));
     out->impl = TC_IMPL_OK;
     memset(&lx, 0, sizeof(lx));

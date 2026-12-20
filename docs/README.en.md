@@ -71,6 +71,7 @@ Chinese: [README.md](README.md)。
 | [TC Development Test Plan 0.0.50](plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
 | [TC Development Test Plan 0.0.51](plans/TC开发计划-0.0.51.md) | Release identity, gate tags, R0 train and G15 acceptance |
 | [TC Development Test Plan 0.0.52](plans/TC开发计划-0.0.52.md) | M0–M5, memory baselines, dual-threshold performance and G16a/G16b acceptance |
+| [TC PhaseSpec 0.0.52](plans/TC-PhaseSpec-0.0.52.json) | Machine-readable G16a/G16b scope, metrics, fixtures, acceptance, conditional items and rollback contract |
 | [TC Development Test Plan 0.0.53](plans/TC开发计划-0.0.53.md) | SLI, type descriptors, metadata region, generational objects, typed allocator and G17 |
 | [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | Region, fixed mark depth, SLI escape checks, budgets and G18 |
 | [TC Development Test Plan 0.0.55](plans/TC开发计划-0.0.55.md) | G19a caller-buffer I/O, G19b Region formatting and compatibility |
@@ -99,6 +100,10 @@ Chinese: [README.md](README.md)。
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |
 | [Acceptance bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | Candidate/ASan content identity, phase summaries, evidence and file hashes |
 | [Acceptance bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | Repository, workflow, run, event, ref, timestamp and runner identity for a bundle |
+| [Frontend memory report schema](gates/schemas/frontend-memory-report.schema.json) | Field, type and RSS boundaries for 0.0.52 deterministic-core and full observational reports |
+| [G16 evidence schema](gates/schemas/g16-evidence.schema.json) | PhaseSpec, fixture, measurement, test, mutation, conditional-item and rollback identity for G16a/G16b |
+| [Frontend memory PhaseSpec schema](gates/schemas/frontend-memory-phase-spec.schema.json) | Machine-readable shape for 0.0.52 scope, metrics, fixtures, acceptance, conditional items and rollback |
+| [Frontend memory fixture manifest schema](gates/schemas/frontend-memory-fixture-manifest.schema.json) | Generator, real fixture hashes, byte counts and topology contract |
 
 Milestone records for 0.0.48 and 0.0.49 remain under [`gates/`](gates/README.en.md), grouped by
 version and stage.

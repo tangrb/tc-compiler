@@ -1,5 +1,6 @@
 /* TC 0.0.46 SYN parser (standard §14, §4.2, §4.11.3). */
 #include "frontend/parse.h"
+#include "frontend/mem_stats.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -8,6 +9,9 @@ typedef struct {
     void *items;
     size_t count;
     size_t cap;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    TcMemVectorKind stats_kind;
+#endif
 } TcVec;
 
 typedef struct {
@@ -53,12 +57,19 @@ static void vec_push(TcParser *p, TcVec *vec, const void *item, size_t size) {
         }
         if (vec->count != 0) {
             memcpy(fresh, vec->items, vec->count * size);
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(vec->count * size);
+            tc_mem_stats_vector_growth(vec->stats_kind, vec->count * size);
+#endif
         }
         vec->items = fresh;
         vec->cap = cap;
     }
     memcpy((char *)vec->items + vec->count * size, item, size);
     vec->count++;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_vector_push(vec->stats_kind);
+#endif
 }
 
 static void parse_fail_span(TcParser *p, TcDiagCode code, TcSpan span) {
@@ -764,6 +775,9 @@ static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
 static void parse_op_form(TcParser *p, TcParseInstr *instr) {
     TcToken *token = peek(p);
     TcVec args = {0};
+#ifdef TC_FRONTEND_MEMORY_STATS
+    args.stats_kind = TC_MEM_VECTOR_PARSE_ARGS;
+#endif
     /* Keep the caller-provided LHS (dst_*); only the op form fields are
      * replaced. */
     instr->args = NULL;
@@ -822,6 +836,9 @@ static void parse_op_form(TcParser *p, TcParseInstr *instr) {
         for (i = 1; i < instr->nargs; i++) {
             targets[i - 1u] = instr->args[i].value;
         }
+#ifdef TC_FRONTEND_MEMORY_STATS
+        tc_mem_stats_copy((instr->nargs - 1u) * sizeof(TcParseValue));
+#endif
         instr->switch_targets = targets;
         instr->ntargets = instr->nargs - 1u;
     }
@@ -1088,6 +1105,9 @@ static TcParseFunc parse_func(TcParser *p, int is_public, int has_visibility,
     TcParseFunc function;
     TcVec params = {0};
     TcVec body = {0};
+#ifdef TC_FRONTEND_MEMORY_STATS
+    body.stats_kind = TC_MEM_VECTOR_PARSE_BODY;
+#endif
     memset(&function, 0, sizeof(function));
     function.span = keyword->span;
     function.is_public = is_public;
@@ -1527,6 +1547,9 @@ static void parse_module_body(TcParser *p, TcParseModule *module) {
     TcVec consts = {0};
     TcVec funcs = {0};
     TcVec body = {0};
+#ifdef TC_FRONTEND_MEMORY_STATS
+    body.stats_kind = TC_MEM_VECTOR_PARSE_BODY;
+#endif
 
     parse_pattern(p, module);
     if (module->is_program) {
@@ -1593,6 +1616,9 @@ int tc_parse_source(const char *path, const uint8_t *bytes, size_t size,
     memset(out_diag, 0, sizeof(*out_diag));
     *out_module = NULL;
     *out_impl = TC_IMPL_OK;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_set_stage(TC_MEM_STAGE_PARSE);
+#endif
 
     module = (TcParseModule *)alloc->alloc(alloc->ctx, sizeof(*module));
     if (module == NULL) {
@@ -1612,6 +1638,9 @@ int tc_parse_source(const char *path, const uint8_t *bytes, size_t size,
         tc_parse_module_destroy(module);
         return -1;
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_set_stage(TC_MEM_STAGE_PARSE);
+#endif
     if (lex.has_diag) {
         *out_diag = lex.diag;
         out_diag->span.file = path;
