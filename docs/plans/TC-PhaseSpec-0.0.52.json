@@ -5,8 +5,8 @@
   "freeze": {
     "frozen": true,
     "required_before_implementation": true,
-    "commit": "84f9b24608d3b375595fc5f96220aae7344347cd",
-    "note": "M0 artifacts are frozen at this commit; the following freeze-marker commit records the frozen PhaseSpec. B0 reports bind the source tree, toolchain, measurement script and fixture manifest hashes."
+    "commit": "9f8f60e67842e828f839a5615fe71b0fa22b6372",
+    "note": "M0 artifacts are frozen at this review-hardened commit; the following freeze-marker commit records the frozen PhaseSpec. B0 reports bind the source tree, toolchain, measurement script and fixture manifest hashes."
   },
   "gates": [
     {
