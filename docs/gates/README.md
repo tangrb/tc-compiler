@@ -25,7 +25,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 ## 当前结论
 
 - G0–G15 全部通过；0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
-- 0.0.52 M1 已实现：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与有界 fd 逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛，G16a/G16b 尚未验收。
+- 0.0.52 M1 已冻结（`m1-v0.0.52`），可进入 M2：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与有界 fd 逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛，G16a/G16b 尚未验收。
 - 默认构建注册 163 项 CTest（fast 83）；统计构建额外注册 3 项，共 166 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
 - 0.0.52 M1 当前统计构建完整验证通过：CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51。
 - PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。

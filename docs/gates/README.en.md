@@ -27,7 +27,7 @@ semantic authorities.
 ## Current conclusion
 
 - G0–G15 PASS. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- Version 0.0.52 M1 is implemented: chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, the consts capacity fix and bounded-fd per-line preflight reclamation are in place. FM-00 B1 meets the frozen M1 thresholds; G16a/G16b are not yet accepted.
+- Version 0.0.52 M1 is frozen (`m1-v0.0.52`) and M2 may start: chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, the consts capacity fix and bounded-fd per-line preflight reclamation are in place. FM-00 B1 meets the frozen M1 thresholds; G16a/G16b are not yet accepted.
 - The default suite registers 163 CTests (83 fast); statistics builds add 3 entries for 166 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
 - The current 0.0.52 M1 statistics-build validation passes 166/166 CTests, 21/21 adversarial entries, 39/39 source mutants, 22/22 acceptance gates and 51/51 closeout checks.
 - PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. Long-branch coverage remains release-only and nightly.

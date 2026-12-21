@@ -5,7 +5,7 @@
 ### Delivery
 
 - Acceptance now defaults to itemized CTest execution with per-item checkpoints, a soft time budget and identity-bound resume, preventing external timeouts from discarding batch progress.
-- Completed 0.0.52 M1 parse hot-spot reduction: token chunks, SmallVec, tagged parse unions, exact body/field freezes, string interning, raw-asm ownership, the consts capacity fix, inline first chunks with immediate scratch release, bounded-fd per-line preflight reclamation, default statistics isolation and evidence-content validation.
+- Completed and froze 0.0.52 M1 parse hot-spot reduction (`m1-v0.0.52`): token chunks, SmallVec, tagged parse unions, exact body/field freezes, string interning, raw-asm ownership, the consts capacity fix, inline first chunks with immediate scratch release, bounded-fd per-line preflight reclamation, default statistics isolation and evidence-content validation.
 - Completed 0.0.52 M0 frontend-memory baselines: a compile-time private statistics build, direct API/driver probes, deterministic fixture generation, PhaseSpec/report/evidence schemas, a contract checker and a 125-case stdio/TTY preflight matrix.
 - Froze memory, copied-byte, allocation-count, struct-size, dual-time-threshold and CI-memory limits, added profile/freeze-commit identity checks, and wired statistics builds into CI/ASan/Release without changing the default product CLI or target runtime.
 - Synchronized 0.0.52 M1 capabilities, test counts, evidence entry points and the documentation map, removing stale counts and duplicated facts.

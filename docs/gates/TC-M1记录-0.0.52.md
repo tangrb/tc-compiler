@@ -2,7 +2,7 @@
 
 ## 结论与范围
 
-M1 已实现 Parse 热点瘦身：token chunk、四内联项 SmallVec、parse tagged union、body/fields
+M1 已冻结。M1 完成 Parse 热点瘦身：token chunk、四内联项 SmallVec、parse tagged union、body/fields
 独立 scratch 与精确冻结、唯一名称 intern、raw asm 文本/行跨度所有权、IRGen consts 容量修复，
 以及驱动预检逐行 token arena 回收和有界 fd 重开。Body/fields 使用内联首 chunk 与独立
 ConstructScratchArena，冻结后立即释放；默认构建不包含统计字段。语言语义、诊断集合、冻结 IR
@@ -26,6 +26,7 @@ G16a/G16b 尚未验收，M2–M5 未实现。
 ## 提交与证据身份
 
 - M1 实现提交：`05459148830b471befefea308aacc07b7ab573d5`。
+- M1 冻结标签：`m1-v0.0.52`（annotated，指向包含本记录的冻结提交）。
 - FM-00 B1：`.tmp/frontend_memory/B1-frozen-FM-00.json`，
   SHA-256 `323dfdbfa94531b24dc670f44bdd5d720bb3c92c38c70f38e3e711ad5dc5267d`。
 - FM-SMALL B1：`.tmp/frontend_memory/B1-frozen-FM-SMALL.json`，

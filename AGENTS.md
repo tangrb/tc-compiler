@@ -143,7 +143,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
-- 0.0.52 M1 已实现：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与有界 fd 逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛。统计构建完整 CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51 通过，G16a/G16b 尚未验收。
+- 0.0.52 M1 已冻结（`m1-v0.0.52`），可进入 M2：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与有界 fd 逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛。统计构建完整 CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51 通过，G16a/G16b 尚未验收。
 
 ### 实现边界与门禁
 

@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.51` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固 |
 | 门禁 | G0–G15 全部通过 |
-| 当前阶段 | v0.0.51 已正式发布；0.0.52 M1 已实现，G16a/G16b 尚未验收 |
+| 当前阶段 | v0.0.51 已正式发布；0.0.52 M1 已冻结（`m1-v0.0.52`），可进入 M2；G16a/G16b 尚未验收 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -248,7 +248,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G15 PASS**；0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
-- 0.0.52 M1 已实现：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与有界 fd 逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛。统计构建完整 CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51 通过；G16a/G16b 尚未验收。
+- 0.0.52 M1 已冻结（`m1-v0.0.52`），可进入 M2：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与有界 fd 逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛。统计构建完整 CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51 通过；G16a/G16b 尚未验收。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
