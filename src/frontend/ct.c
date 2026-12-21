@@ -282,7 +282,7 @@ static int ct_find_local_entry(CtScope *sc, const char *name) {
         const TcParseStmt *stmt = &sc->body[i];
         size_t j;
         if (stmt->kind != TC_STMT_CONST ||
-            strcmp(stmt->cnst.name, name) != 0) {
+            strcmp(tc_parse_stmt_cnst_const(stmt)->name, name) != 0) {
             continue;
         }
         if (i >= sc->stmt_index) {
@@ -409,7 +409,7 @@ static int ct_eval_operand(CtScope *sc, const TcParseInstr *instr,
     if (index >= instr->nargs || instr->args[index].kind != TC_PARG_VALUE) {
         return ct_internal(sc);
     }
-    return ct_eval_value(sc, &instr->args[index].value, type, out);
+    return ct_eval_value(sc, tc_parse_arg_value_const(&instr->args[index]), type, out);
 }
 
 /* Typed source operand for cast/trunc/bitcast (standard §6.6.3). */
@@ -420,7 +420,7 @@ static int ct_eval_source(CtScope *sc, const TcParseInstr *instr,
     if (instr->nargs < 2 || instr->args[1].kind != TC_PARG_VALUE) {
         return ct_internal(sc);
     }
-    v = &instr->args[1].value;
+    v = tc_parse_arg_value_const(&instr->args[1]);
     if (v->kind == TC_PVAL_NAME) {
         return ct_eval_name(sc, v, out);
     }
@@ -555,7 +555,7 @@ static int ct_eval_make(CtScope *sc, const TcParseInstr *instr,
             }
             {
                 const TcCtValue *field_value = NULL;
-                if (!ct_eval_value(sc, &arg->value, field->type,
+                if (!ct_eval_value(sc, tc_parse_arg_value_const(arg), field->type,
                                    &field_value)) {
                     return 0;
                 }
@@ -573,7 +573,7 @@ static int ct_eval_make(CtScope *sc, const TcParseInstr *instr,
             }
             {
                 const TcCtValue *field_value = NULL;
-                if (!ct_eval_value(sc, &arg->value, def->fields[i].type,
+                if (!ct_eval_value(sc, tc_parse_arg_value_const(arg), def->fields[i].type,
                                    &field_value)) {
                     return 0;
                 }
@@ -758,10 +758,10 @@ static int ct_eval_op(CtScope *sc, const TcParseInstr *instr,
 
 static int ct_eval_init(CtScope *sc, const TcParseConstInit *init,
                         const TcType *expected, const TcCtValue **out) {
-    if (init->is_op) {
-        return ct_eval_op(sc, &init->op, expected, out);
+    if ((init->kind == TC_PCONST_OP)) {
+        return ct_eval_op(sc, tc_parse_const_init_op_const(init), expected, out);
     }
-    return ct_eval_value(sc, &init->value, expected, out);
+    return ct_eval_value(sc, tc_parse_const_init_value_const(init), expected, out);
 }
 
 static int ct_eval_decl_slot(CtScope *sc, size_t slot,
@@ -787,8 +787,8 @@ static int ct_eval_decl_slot(CtScope *sc, size_t slot,
     if (sc->depth >= 256u) {
         return ct_internal(sc);
     }
-    if (decl->member == NULL || decl->member->value_decl == NULL ||
-        decl->member->type == NULL) {
+    if (decl->member == NULL || tc_member_value_const(decl->member) == NULL ||
+        tc_member_type(decl->member) == NULL) {
         return ct_internal(sc);
     }
     memset(&inner, 0, sizeof(inner));
@@ -796,12 +796,12 @@ static int ct_eval_decl_slot(CtScope *sc, size_t slot,
     inner.an = sc->an;
     inner.module = decl->module;
     inner.func_member = SIZE_MAX;
-    inner.decl_span = decl->member->value_decl->name_span;
+    inner.decl_span = tc_member_value_const(decl->member)->name_span;
     inner.depth = sc->depth + 1u;
     decl->state = TC_CT_EVALUATING;
     ct->eval_count++;
-    if (!ct_eval_init(&inner, &decl->member->value_decl->init,
-                      decl->member->type, &value)) {
+    if (!ct_eval_init(&inner, &tc_member_value_const(decl->member)->init,
+                      tc_member_type(decl->member), &value)) {
         decl->state = TC_CT_FAILURE;
         if (!ct->has_failure) {
             return ct_internal(&inner);
@@ -849,11 +849,11 @@ static int ct_eval_local_slot(CtScope *sc, size_t slot,
     inner.nbody = sc->nbody;
     inner.func_member = local->func_member;
     inner.stmt_index = local->stmt_index;
-    inner.decl_span = local->stmt->cnst.name_span;
+    inner.decl_span = tc_parse_stmt_cnst_const(local->stmt)->name_span;
     inner.depth = sc->depth + 1u;
     local->state = TC_CT_EVALUATING;
     ct->eval_count++;
-    if (!ct_eval_init(&inner, &local->stmt->cnst.init, local->type, &value)) {
+    if (!ct_eval_init(&inner, &tc_parse_stmt_cnst_const(local->stmt)->init, local->type, &value)) {
         local->state = TC_CT_FAILURE;
         if (!ct->has_failure) {
             return ct_internal(&inner);
@@ -887,7 +887,7 @@ static size_t func_member_index(TcModuleSem *module, const TcParseFunc *func) {
     size_t i;
     for (i = 0; i < module->nmembers; i++) {
         if (module->members[i].kind == TC_MEM_FUNC &&
-            module->members[i].func == func) {
+            tc_member_func_const(&module->members[i]) == func) {
             return i;
         }
     }
@@ -899,7 +899,7 @@ static const TcType *local_const_type(TcAnalysis *an, uint32_t module,
     TcParseArg arg;
     memset(&arg, 0, sizeof(arg));
     arg.kind = TC_PARG_TYPE;
-    arg.type = stmt->cnst.type;
+    *tc_parse_arg_type(&arg) = tc_parse_stmt_cnst_const(stmt)->type;
     return tc_sem_resolve_type_arg(an, module, &arg);
 }
 

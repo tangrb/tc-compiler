@@ -56,10 +56,12 @@ static void print_snapshot(void) {
     print_vector("tokens", &vectors[TC_MEM_VECTOR_TOKENS], &first);
     print_vector("parse_body", &vectors[TC_MEM_VECTOR_PARSE_BODY], &first);
     print_vector("parse_other", &vectors[TC_MEM_VECTOR_PARSE_OTHER], &first);
-    printf(",\"parse_args\":{\"count\":%" PRIu64 ",\"inline_hits\":0,"
-           "\"spills\":%" PRIu64 ",\"copied_bytes\":%" PRIu64 "}",
+    printf(",\"parse_args\":{\"count\":%" PRIu64 ",\"inline_hits\":%" PRIu64
+            ",\"spills\":%" PRIu64 ",\"copied_bytes\":%" PRIu64 "}",
            vectors[TC_MEM_VECTOR_PARSE_ARGS].count,
-           vectors[TC_MEM_VECTOR_PARSE_ARGS].count,
+            vectors[TC_MEM_VECTOR_PARSE_ARGS].inline_hits,
+            vectors[TC_MEM_VECTOR_PARSE_ARGS].count -
+                vectors[TC_MEM_VECTOR_PARSE_ARGS].inline_hits,
            vectors[TC_MEM_VECTOR_PARSE_ARGS].copied);
     printf("},\"sem_di\":{\"candidate_locals\":%" PRIu64 ",\"blocks\":%" PRIu64
            ",\"pool_bytes\":%" PRIu64 ",\"linear_fast_path\":%s}",

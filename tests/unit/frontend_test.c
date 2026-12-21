@@ -210,7 +210,7 @@ static TcToken *find_token(TcLexResult *result, size_t index) {
     if (index >= result->count) {
         return NULL;
     }
-    return &result->tokens[index];
+    return (TcToken *)tc_lex_token_at(result, index);
 }
 
 static void test_lex_tokens(void) {
@@ -352,14 +352,14 @@ static void test_lex_mnemonics(void) {
         result = lex_ok(source, &arena, &ok);
         checks++;
         if (!ok || result.count < 1 ||
-            result.tokens[0].kind != TC_TOK_MNEMONIC) {
+            tc_lex_token_at(&result, 0)->kind != TC_TOK_MNEMONIC) {
             printf("FAIL mnemonic %s did not lex as a mnemonic\n",
                    cases[i].text);
             failures++;
         } else {
-            CHECK_EQ(result.tokens[0].u.mnemonic.op, cases[i].op);
-            CHECK_EQ(result.tokens[0].u.mnemonic.mode, cases[i].mode);
-            CHECK_EQ(result.tokens[0].u.mnemonic.combo_valid, cases[i].valid);
+            CHECK_EQ(tc_lex_token_at(&result, 0)->u.mnemonic.op, cases[i].op);
+            CHECK_EQ(tc_lex_token_at(&result, 0)->u.mnemonic.mode, cases[i].mode);
+            CHECK_EQ(tc_lex_token_at(&result, 0)->u.mnemonic.combo_valid, cases[i].valid);
         }
         tc_arena_destroy(&arena);
     }
@@ -562,64 +562,64 @@ static void test_parse_program_shape(void) {
     {
         TcParseStmt *stmt = stmt_at(module, 0); /* const K */
         CHECK(stmt != NULL && stmt->kind == TC_STMT_CONST);
-        CHECK_STR(stmt->cnst.name, "K");
-        CHECK_EQ(stmt->cnst.init.is_op, 0);
-        CHECK_EQ(stmt->cnst.init.value.kind, TC_PVAL_INT);
-        CHECK(stmt->cnst.init.value.int_magnitude == 42u);
+        CHECK_STR(tc_parse_stmt_cnst_const(stmt)->name, "K");
+        CHECK_EQ(tc_parse_stmt_cnst_const(stmt)->init.kind, TC_PCONST_VALUE);
+        CHECK_EQ(tc_parse_const_init_value_const(&tc_parse_stmt_cnst_const(stmt)->init)->kind, TC_PVAL_INT);
+        CHECK(tc_parse_const_init_value_const(&tc_parse_stmt_cnst_const(stmt)->init)->int_magnitude == 42u);
     }
     {
         TcParseStmt *stmt = stmt_at(module, 1); /* var s = make S, x: 1, y: 2.5 */
         CHECK(stmt != NULL && stmt->kind == TC_STMT_VAR);
-        CHECK_STR(stmt->var.name, "s");
-        CHECK_EQ(stmt->var.type.kind, TC_PTYPE_NAME);
-        CHECK_EQ(stmt->var.init.op, TC_MAKE);
-        CHECK_EQ(stmt->var.init.nargs, 3);
-        CHECK_STR(stmt->var.init.args[0].value.base, "S");
-        CHECK_STR(stmt->var.init.args[1].name, "x");
-        CHECK_STR(stmt->var.init.args[2].name, "y");
-        CHECK_EQ(stmt->var.init.args[2].value.kind, TC_PVAL_FLOAT);
+        CHECK_STR(tc_parse_stmt_var_const(stmt)->name, "s");
+        CHECK_EQ(tc_parse_stmt_var_const(stmt)->type.kind, TC_PTYPE_NAME);
+        CHECK_EQ(tc_parse_stmt_var_const(stmt)->init.op, TC_MAKE);
+        CHECK_EQ(tc_parse_stmt_var_const(stmt)->init.nargs, 3);
+        CHECK_STR(tc_parse_arg_value_const(&tc_parse_stmt_var_const(stmt)->init.args[0])->base, "S");
+        CHECK_STR(tc_parse_stmt_var_const(stmt)->init.args[1].name, "x");
+        CHECK_STR(tc_parse_stmt_var_const(stmt)->init.args[2].name, "y");
+        CHECK_EQ(tc_parse_arg_value_const(&tc_parse_stmt_var_const(stmt)->init.args[2])->kind, TC_PVAL_FLOAT);
     }
     {
         TcParseStmt *stmt = stmt_at(module, 2); /* sizeof ptr<int32> */
         CHECK(stmt != NULL && stmt->kind == TC_STMT_VAR);
-        CHECK_EQ(stmt->var.init.op, TC_SIZEOF);
-        CHECK_EQ(stmt->var.init.nargs, 1);
-        CHECK_EQ(stmt->var.init.args[0].kind, TC_PARG_TYPE);
-        CHECK_EQ(stmt->var.init.args[0].type.kind, TC_PTYPE_PTR);
-        CHECK_EQ(stmt->var.init.args[0].type.pointee->scalar, TC_TY_I32);
+        CHECK_EQ(tc_parse_stmt_var_const(stmt)->init.op, TC_SIZEOF);
+        CHECK_EQ(tc_parse_stmt_var_const(stmt)->init.nargs, 1);
+        CHECK_EQ(tc_parse_stmt_var_const(stmt)->init.args[0].kind, TC_PARG_TYPE);
+        CHECK_EQ(tc_parse_arg_type_const(&tc_parse_stmt_var_const(stmt)->init.args[0])->kind, TC_PTYPE_PTR);
+        CHECK_EQ(tc_parse_arg_type_const(&tc_parse_stmt_var_const(stmt)->init.args[0])->pointee->scalar, TC_TY_I32);
     }
     {
         TcParseStmt *stmt = stmt_at(module, 3); /* label L */
         CHECK(stmt != NULL && stmt->kind == TC_STMT_LABEL);
-        CHECK_STR(stmt->label.name, "L");
+        CHECK_STR(tc_parse_stmt_label_const(stmt)->name, "L");
     }
     {
         TcParseStmt *stmt = stmt_at(module, 4); /* s.y = copy float64, 3.5 */
         CHECK(stmt != NULL && stmt->kind == TC_STMT_INSTR);
-        CHECK_EQ(stmt->instr.dst_discard, 0);
-        CHECK_STR(stmt->instr.dst_base, "s");
-        CHECK_EQ(stmt->instr.dst_base_span.line, 11);
-        CHECK_EQ(stmt->instr.dst_base_span.column, 1);
-        CHECK_EQ(stmt->instr.dst_nfields, 1);
-        CHECK_STR(stmt->instr.dst_fields[0], "y");
-        CHECK_EQ(stmt->instr.dst_field_spans[0].line, 11);
-        CHECK_EQ(stmt->instr.dst_field_spans[0].column, 3);
-        CHECK_EQ(stmt->instr.op, TC_COPY);
-        CHECK_EQ(stmt->instr.span.line, 11);
-        CHECK_EQ(stmt->instr.span.column, 7);
-        CHECK_EQ(stmt->instr.end_span.line, 11);
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->dst_discard, 0);
+        CHECK_STR(tc_parse_stmt_instr_const(stmt)->dst_base, "s");
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->dst_base_span.line, 11);
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->dst_base_span.column, 1);
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->dst_nfields, 1);
+        CHECK_STR(tc_parse_stmt_instr_const(stmt)->dst_fields[0], "y");
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->dst_field_spans[0].line, 11);
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->dst_field_spans[0].column, 3);
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->op, TC_COPY);
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->span.line, 11);
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->span.column, 7);
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->end_span.line, 11);
     }
     {
         TcParseStmt *stmt = stmt_at(module, 5); /* br_if s.x, L */
         CHECK(stmt != NULL && stmt->kind == TC_STMT_INSTR);
-        CHECK_EQ(stmt->instr.op, TC_BR_IF);
-        CHECK_EQ(stmt->instr.args[0].value.kind, TC_PVAL_NAME);
-        CHECK_STR(stmt->instr.args[0].value.base, "s");
-        CHECK_EQ(stmt->instr.args[0].value.nfields, 1);
-        CHECK_STR(stmt->instr.args[0].value.fields[0], "x");
-        CHECK_EQ(stmt->instr.args[0].value.field_spans[0].line, 12);
-        CHECK_EQ(stmt->instr.args[0].value.field_spans[0].column, 13);
-        CHECK_STR(stmt->instr.args[1].value.base, "L");
+        CHECK_EQ(tc_parse_stmt_instr_const(stmt)->op, TC_BR_IF);
+        CHECK_EQ(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(stmt)->args[0])->kind, TC_PVAL_NAME);
+        CHECK_STR(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(stmt)->args[0])->base, "s");
+        CHECK_EQ(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(stmt)->args[0])->nfields, 1);
+        CHECK_STR(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(stmt)->args[0])->fields[0], "x");
+        CHECK_EQ(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(stmt)->args[0])->field_spans[0].line, 12);
+        CHECK_EQ(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(stmt)->args[0])->field_spans[0].column, 13);
+        CHECK_STR(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(stmt)->args[1])->base, "L");
     }
     tc_parse_module_destroy(module);
 }
@@ -693,8 +693,8 @@ static void test_lib_shape(void) {
     CHECK_EQ(module->funcs[0].ret.kind, TC_PTYPE_SCALAR);
     CHECK_EQ(module->funcs[0].nbody, 2);
     CHECK_EQ(module->funcs[0].body[0].kind, TC_STMT_VAR);
-    CHECK_EQ(module->funcs[0].body[0].var.init.op, TC_LOAD);
-    CHECK_EQ(module->funcs[0].body[1].instr.op, TC_RETURN);
+    CHECK_EQ(tc_parse_stmt_var_const(&module->funcs[0].body[0])->init.op, TC_LOAD);
+    CHECK_EQ(tc_parse_stmt_instr_const(&module->funcs[0].body[1])->op, TC_RETURN);
     CHECK(module->consts[0].is_static == 0);
     CHECK(module->consts[1].is_static == 1);
     {
@@ -736,16 +736,16 @@ static void test_switch_targets(void) {
     }
     CHECK_EQ(module->nbody, 5);
     CHECK_EQ(module->body[1].kind, TC_STMT_INSTR);
-    CHECK_EQ(module->body[1].instr.op, TC_SWITCH);
-    CHECK_EQ(module->body[1].instr.nargs, 4);
+    CHECK_EQ(tc_parse_stmt_instr_const(&module->body[1])->op, TC_SWITCH);
+    CHECK_EQ(tc_parse_stmt_instr_const(&module->body[1])->nargs, 4);
     /* first operand is the switch value, the rest are labels in order */
-    CHECK_STR(module->body[1].instr.args[0].value.base, "x");
-    CHECK_STR(module->body[1].instr.args[1].value.base, "L0");
-    CHECK_STR(module->body[1].instr.args[3].value.base, "L2");
-    CHECK_EQ(module->body[1].instr.ntargets, 3);
-    CHECK_STR(module->body[1].instr.switch_targets[0].base, "L0");
-    CHECK_STR(module->body[1].instr.switch_targets[1].base, "L1");
-    CHECK_STR(module->body[1].instr.switch_targets[2].base, "L2");
+    CHECK_STR(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(&module->body[1])->args[0])->base, "x");
+    CHECK_STR(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(&module->body[1])->args[1])->base, "L0");
+    CHECK_STR(tc_parse_arg_value_const(&tc_parse_stmt_instr_const(&module->body[1])->args[3])->base, "L2");
+    CHECK_EQ(tc_parse_stmt_instr_const(&module->body[1])->ntargets, 3);
+    CHECK_STR(tc_parse_stmt_instr_const(&module->body[1])->switch_targets[0].base, "L0");
+    CHECK_STR(tc_parse_stmt_instr_const(&module->body[1])->switch_targets[1].base, "L1");
+    CHECK_STR(tc_parse_stmt_instr_const(&module->body[1])->switch_targets[2].base, "L2");
     tc_parse_module_destroy(module);
     {
         const char *one = "#program\nvar x: int32 = copy int32, 0\n"
@@ -755,8 +755,8 @@ static void test_switch_targets(void) {
         TcParseModule *om = parse_ok(one, &odiag, &oimpl);
         CHECK(om != NULL);
         if (om != NULL) {
-            CHECK_EQ(om->body[1].instr.ntargets, 0);
-            CHECK(om->body[1].instr.switch_targets == NULL);
+            CHECK_EQ(tc_parse_stmt_instr_const(&om->body[1])->ntargets, 0);
+            CHECK(tc_parse_stmt_instr_const(&om->body[1])->switch_targets == NULL);
             tc_parse_module_destroy(om);
         }
     }
@@ -869,8 +869,8 @@ static void test_all_opcodes(void) {
             TcParseStmt *stmt = &module->funcs[0].body[i];
             CHECK_EQ(stmt->kind, TC_STMT_INSTR);
             if (stmt->kind == TC_STMT_INSTR) {
-                CHECK_EQ(stmt->instr.op, k_opcode_cases[i].op);
-                CHECK_EQ(stmt->instr.mode, k_opcode_cases[i].mode);
+                CHECK_EQ(tc_parse_stmt_instr_const(stmt)->op, k_opcode_cases[i].op);
+                CHECK_EQ(tc_parse_stmt_instr_const(stmt)->mode, k_opcode_cases[i].mode);
             }
         }
     }
@@ -1208,13 +1208,13 @@ static uint64_t fingerprint(const TcParseModule *module) {
         hash ^= (uint64_t)module->body[i].kind;
         hash *= 1099511628211ull;
         if (module->body[i].kind == TC_STMT_INSTR) {
-            hash ^= (uint64_t)module->body[i].instr.op;
-            hash ^= (uint64_t)module->body[i].instr.span.line << 16;
-            hash ^= (uint64_t)module->body[i].instr.span.column;
+            hash ^= (uint64_t)tc_parse_stmt_instr_const(&module->body[i])->op;
+            hash ^= (uint64_t)tc_parse_stmt_instr_const(&module->body[i])->span.line << 16;
+            hash ^= (uint64_t)tc_parse_stmt_instr_const(&module->body[i])->span.column;
             hash *= 1099511628211ull;
-            for (j = 0; j < module->body[i].instr.nargs; j++) {
-                hash ^= (uint64_t)module->body[i].instr.args[j].kind;
-                hash ^= (uint64_t)module->body[i].instr.args[j].span.column;
+            for (j = 0; j < tc_parse_stmt_instr_const(&module->body[i])->nargs; j++) {
+                hash ^= (uint64_t)tc_parse_stmt_instr_const(&module->body[i])->args[j].kind;
+                hash ^= (uint64_t)tc_parse_stmt_instr_const(&module->body[i])->args[j].span.column;
                 hash *= 1099511628211ull;
             }
         }
@@ -1259,9 +1259,9 @@ static void test_determinism(void) {
         if (r1.count == r2.count) {
             size_t i;
             for (i = 0; i < r1.count; i++) {
-                CHECK_EQ(r1.tokens[i].kind, r2.tokens[i].kind);
-                CHECK_EQ(r1.tokens[i].span.line, r2.tokens[i].span.line);
-                CHECK_EQ(r1.tokens[i].span.column, r2.tokens[i].span.column);
+                CHECK_EQ(tc_lex_token_at(&r1, i)->kind, tc_lex_token_at(&r2, i)->kind);
+                CHECK_EQ(tc_lex_token_at(&r1, i)->span.line, tc_lex_token_at(&r2, i)->span.line);
+                CHECK_EQ(tc_lex_token_at(&r1, i)->span.column, tc_lex_token_at(&r2, i)->span.column);
             }
         }
         tc_arena_destroy(&arena1);
@@ -1376,7 +1376,7 @@ static void test_asm_header_growth(void) {
         if (module != NULL) {
             CHECK(module->nbody >= 3u);
             if (module->nbody >= 3u) {
-                const TcParseAsm *body = module->body[1].instr.asm_body;
+                const TcParseAsm *body = tc_parse_stmt_instr_const(&module->body[1])->asm_body;
                 CHECK(body != NULL);
                 if (body != NULL) {
                     size_t expected = effects ? 3u : 5u;

@@ -11,7 +11,7 @@ Later version order is defined in the
 [TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
-The current development branch is **`tc-0.0.51`**, starting with release-workflow and gate hardening.
+The current development branch is **`tc-0.0.52`**; M1 is implemented and G16a/G16b are not yet accepted.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -44,7 +44,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Latest released branch: `tc-0.0.50` with G14 complete; current development branch: `tc-0.0.51`.
+- Latest released branch: `tc-0.0.51` with G15 complete; current development branch: `tc-0.0.52`.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
@@ -91,7 +91,7 @@ closed instead of skipping. Common commands:
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 # PR impact analysis (infrastructure or shared-contract changes select the full suite)
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
-# Adversarial tests (fifteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
+# Adversarial tests (sixteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Harness concurrent stress regression
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure
@@ -120,7 +120,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-There are 161 registered tests (81 fast), 2 automation gates and 51 closing checks; G0–G15 PASS and both 0.0.50 and 0.0.51 are released.
+The default build registers 162 tests (82 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 3 entries. There are 2 automation gates and 51 closing checks; G0–G15 PASS, both 0.0.50 and 0.0.51 are released, and 0.0.52 M1 is implemented.
 PRs run fast/impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

@@ -19,6 +19,7 @@ typedef struct {
     int asm_raw_active;
     TcSpan asm_candidate_span;
     TcArena *arena;
+    TcStringPool *strings;
     TcLexResult *out;
 } TcLexer;
 
@@ -400,29 +401,12 @@ static void lex_fail_utf8(TcLexer *lx, uint32_t line, uint32_t column,
 
 static int push_token(TcLexer *lx, const TcToken *token) {
     TcLexResult *out = lx->out;
-    if (out->count == out->capacity) {
-        size_t capacity = out->capacity == 0 ? 128u : out->capacity * 2u;
-        TcToken *fresh =
-            (TcToken *)tc_arena_alloc(lx->arena, capacity * sizeof(TcToken));
-        if (fresh == NULL) {
-            lex_impl_fail(lx, TC_IMPL_OOM);
-            return -1;
-        }
-        if (out->count != 0) {
-            memcpy(fresh, out->tokens, out->count * sizeof(TcToken));
-#ifdef TC_FRONTEND_MEMORY_STATS
-            tc_mem_stats_copy(out->count * sizeof(TcToken));
-            tc_mem_stats_vector_growth(TC_MEM_VECTOR_TOKENS,
-                                       out->count * sizeof(TcToken));
-#endif
-        }
-        out->tokens = fresh;
-        out->capacity = capacity;
+    if (tc_chunk_vec_push(&out->tokens, token) != 0) {
+        lex_impl_fail(lx, TC_IMPL_OOM);
+        return -1;
     }
-    out->tokens[out->count++] = *token;
-#ifdef TC_FRONTEND_MEMORY_STATS
-    tc_mem_stats_vector_push(TC_MEM_VECTOR_TOKENS);
-#endif
+    out->count++;
+    out->capacity = out->tokens.capacity;
     lx->line_has_token = 1;
     return 0;
 }
@@ -690,8 +674,16 @@ static int lex_annotation(TcLexer *lx) {
             return -1;
         }
     }
-    name = tc_arena_strndup(lx->arena, (const char *)lx->bytes + name_start,
-                            name_len);
+    {
+        int ok = 0;
+        name = (char *)tc_string_pool_intern(lx->strings,
+                                             (const char *)lx->bytes + name_start,
+                                             name_len, &ok);
+        if (!ok) {
+            lex_impl_fail(lx, TC_IMPL_OOM);
+            return -1;
+        }
+    }
     if (name == NULL) {
         lex_impl_fail(lx, TC_IMPL_OOM);
         return -1;
@@ -1188,8 +1180,17 @@ static int lex_ident(TcLexer *lx) {
         }
     }
     {
-        char *text = tc_arena_strndup(lx->arena, (const char *)lx->bytes + start,
-                                      len);
+        char *text;
+        {
+            int ok = 0;
+            text = (char *)tc_string_pool_intern(lx->strings,
+                                                 (const char *)lx->bytes + start,
+                                                 len, &ok);
+            if (!ok) {
+                lex_impl_fail(lx, TC_IMPL_OOM);
+                return -1;
+            }
+        }
         if (text == NULL) {
             lex_impl_fail(lx, TC_IMPL_OOM);
             return -1;
@@ -1201,7 +1202,7 @@ static int lex_ident(TcLexer *lx) {
             start + len + 2u < lx->size && lx->bytes[start + len] == '.' &&
             is_ident_start(lx->bytes[start + len + 1u]) &&
             lx->out->count != 0u &&
-            lx->out->tokens[lx->out->count - 1u].kind == TC_TOK_EQ) {
+            tc_lex_token_at(lx->out, lx->out->count - 1u)->kind == TC_TOK_EQ) {
             lx->asm_candidate = 1;
             lx->asm_candidate_span = token.span;
         }
@@ -1317,6 +1318,12 @@ static int lex_raw_asm(TcLexer *lx) {
                                     (uint32_t)(bad - content_start) + 1u);
             }
         }
+        if (line_count == SIZE_MAX ||
+            text_size == SIZE_MAX ||
+            (content_end - content_start) > SIZE_MAX - text_size - 1u) {
+            lex_impl_fail(lx, TC_IMPL_INTERNAL);
+            return -1;
+        }
         line_count++;
         text_size += (content_end - content_start) + 1u;
         pos = next;
@@ -1329,19 +1336,29 @@ static int lex_raw_asm(TcLexer *lx) {
         return -1;
     }
 
+    if (text_size == SIZE_MAX) {
+        lex_impl_fail(lx, TC_IMPL_INTERNAL);
+        return -1;
+    }
     text = (char *)tc_arena_alloc(lx->arena, text_size + 1u);
     if (text == NULL) {
         lex_impl_fail(lx, TC_IMPL_OOM);
         return -1;
     }
     if (line_count != 0u) {
+        size_t span_bytes = tc_checked_mul_size(line_count,
+                                                sizeof(TcAsmLineSpan));
+        if (span_bytes == SIZE_MAX) {
+            lex_impl_fail(lx, TC_IMPL_INTERNAL);
+            return -1;
+        }
         spans = (TcAsmLineSpan *)tc_arena_alloc(lx->arena,
-                                                line_count * sizeof(TcAsmLineSpan));
+                                                 span_bytes);
         if (spans == NULL) {
             lex_impl_fail(lx, TC_IMPL_OOM);
             return -1;
         }
-        memset(spans, 0, line_count * sizeof(TcAsmLineSpan));
+        memset(spans, 0, span_bytes);
     }
     pos = body_start;
     text_size = 0u;
@@ -1364,6 +1381,10 @@ static int lex_raw_asm(TcLexer *lx) {
             }
         }
         len = content_end - content_start;
+        if (text_size == SIZE_MAX || len > SIZE_MAX - text_size - 1u) {
+            lex_impl_fail(lx, TC_IMPL_INTERNAL);
+            return -1;
+        }
         spans[i].span.file = lx->file;
         spans[i].span.line = body_line + (uint32_t)i;
         spans[i].span.column = 1u;
@@ -1397,10 +1418,18 @@ static int lex_raw_asm(TcLexer *lx) {
     return push_token(lx, &token);
 }
 
-int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
-           TcLexResult *out) {
+const TcToken *tc_lex_token_at(const TcLexResult *result, size_t index) {
+    if (result == NULL || index >= result->count) {
+        return NULL;
+    }
+    return (const TcToken *)tc_chunk_vec_at(&result->tokens, index);
+}
+
+int tc_lex_intern(const char *file, const uint8_t *bytes, size_t size,
+                  TcArena *arena, TcStringPool *strings, TcLexResult *out) {
     TcLexer lx;
-    if (out == NULL || arena == NULL || (bytes == NULL && size != 0)) {
+    if (out == NULL || arena == NULL || strings == NULL ||
+        (bytes == NULL && size != 0)) {
         return -1;
     }
 #ifdef TC_FRONTEND_MEMORY_STATS
@@ -1409,6 +1438,9 @@ int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
     }
 #endif
     memset(out, 0, sizeof(*out));
+    if (tc_chunk_vec_init(&out->tokens, arena, sizeof(TcToken)) != 0) {
+        return -1;
+    }
     out->impl = TC_IMPL_OK;
     memset(&lx, 0, sizeof(lx));
     lx.bytes = bytes;
@@ -1419,6 +1451,7 @@ int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
     lx.column = 1;
     lx.line_has_token = 0;
     lx.arena = arena;
+    lx.strings = strings;
     lx.out = out;
 
     if (tc_source_limit_violation(size) != NULL) {
@@ -1588,4 +1621,16 @@ int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
     }
     out->impl = TC_IMPL_OK;
     return 0;
+}
+
+int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
+           TcLexResult *out) {
+    TcStringPool strings;
+    int result;
+    if (arena == NULL) {
+        return -1;
+    }
+    tc_string_pool_init(&strings, arena);
+    result = tc_lex_intern(file, bytes, size, arena, &strings, out);
+    return result;
 }

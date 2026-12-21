@@ -349,7 +349,7 @@ static void build_static_objects(IrBuild *b) {
                     TcParseArg arg;
                     memset(&arg, 0, sizeof(arg));
                     arg.kind = TC_PARG_TYPE;
-                    arg.type = stmt->var.type;
+                    *tc_parse_arg_type(&arg) = tc_parse_stmt_var_const(stmt)->type;
                     type = tc_sem_resolve_type_arg(an, module, &arg);
                 }
                 if (type == NULL) {
@@ -398,13 +398,13 @@ static void build_static_objects(IrBuild *b) {
                     continue;
                 }
                 member = tc_sem_find_member(&an->modules[module], decl->name);
-                if (member == NULL || member->type == NULL) {
+                if (member == NULL || tc_member_type(member) == NULL) {
                     an->impl = TC_IMPL_INTERNAL;
                     return;
                 }
                 value = (TcCtValue *)tc_ct_module_value_by_member(
                     an, module, member);
-                size = tc_sem_type_size(an, member->type, &ok);
+                size = tc_sem_type_size(an, tc_member_type(member), &ok);
                 if (value == NULL || !ok) {
                     if (an->impl == TC_IMPL_OK) {
                         an->impl = TC_IMPL_INTERNAL;
@@ -426,7 +426,7 @@ static void build_static_objects(IrBuild *b) {
                 }
                 object.offset = offset;
                 object.size = size;
-                object.type = member->type;
+                object.type = tc_member_type(member);
                 object.lifetime = TC_LIFE_PROGRAM;
                 object.init = image;
                 object.writable = 1;
@@ -559,6 +559,7 @@ static void build_consts(IrBuild *b) {
     b->consts = (TcConst *)ir_alloc(
         an, (total == 0 ? 1u : total) * sizeof(TcConst));
     b->nconsts = 0;
+    b->capconsts = total == 0 ? 1u : total;
     for (mi = 0; mi < an->nmodules; mi++) {
         TcParseModule *parse = an->modules[mi].info->parse;
         size_t i;
@@ -572,7 +573,7 @@ static void build_consts(IrBuild *b) {
                 continue;
             }
             member = tc_sem_find_member(&an->modules[mi], decl->name);
-            if (member == NULL || member->type == NULL) {
+            if (member == NULL || tc_member_type(member) == NULL) {
                 an->impl = TC_IMPL_INTERNAL;
                 return;
             }
@@ -586,7 +587,7 @@ static void build_consts(IrBuild *b) {
             memset(&entry, 0, sizeof(entry));
             entry.module = (uint32_t)mi;
             entry.name = decl->name;
-            entry.type = member->type;
+            entry.type = tc_member_type(member);
             if (value->kind == TC_CT_STRUCT) {
                 entry.bits = 0;
                 entry.init = tc_ct_value_image(an, value, &ok);
@@ -835,10 +836,10 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
                                               v->base);
         if (import != NULL && import->kind == TC_MEM_IMPORT) {
             if (nfields == 0 ||
-                import->import_target == TC_MODULE_NO_TARGET) {
+                tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
                 return 0;
             }
-            member_module = import->import_target;
+            member_module = tc_member_import_target(import);
             member = tc_sem_find_member_in(u->an, member_module, fields[0]);
             consumed = 1;
         }
@@ -847,7 +848,7 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
         fields += consumed;
         nfields -= consumed;
         if (member->kind == TC_MEM_FUNC) {
-            uint32_t id = func_id_for(u->b, member_module, member->func);
+            uint32_t id = func_id_for(u->b, member_module, tc_member_func_const(member));
             if (id == UINT32_MAX) {
                 return 0;
             }
@@ -896,11 +897,11 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
             uint32_t vreg;
             uint32_t *indices = NULL;
             const TcType *type = NULL;
-            if (object == UINT32_MAX || member->type == NULL) {
+            if (object == UINT32_MAX || tc_member_type(member) == NULL) {
                 return 0;
             }
-            vreg = alloc_vreg(u, member->type, object);
-            if (!lower_resolve_field_path(u, member->type, fields, nfields,
+            vreg = alloc_vreg(u, tc_member_type(member), object);
+            if (!lower_resolve_field_path(u, tc_member_type(member), fields, nfields,
                                           &indices, &type)) {
                 return 0;
             }
@@ -1275,7 +1276,7 @@ static int lower_source_operand(UnitBuild *u, const TcParseInstr *instr,
     if (instr->nargs < 2 || instr->args[1].kind != TC_PARG_VALUE) {
         return 0;
     }
-    v = &instr->args[1].value;
+    v = tc_parse_arg_value_const(&instr->args[1]);
     if (v->kind == TC_PVAL_NAME) {
         return lower_operand(u, v, NULL, out);
     }
@@ -1950,7 +1951,7 @@ static int lower_runtime_intrinsic(UnitBuild *u, const TcParseInstr *instr,
     } else if (instr->op == TC_WRITE || instr->op == TC_WRITELN) {
         intrinsic_const_arg(&args[0], u32, (uint32_t)source_type->tag);
         intrinsic_const_arg(&args[1], u32, instr->op == TC_WRITELN ? 1u : 0u);
-        if (!lower_intrinsic_bits(u, &instr->args[1].value, source_type,
+        if (!lower_intrinsic_bits(u, tc_parse_arg_value_const(&instr->args[1]), source_type,
                                   instr->span, &args[2].value)) {
             return 0;
         }
@@ -2124,8 +2125,8 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 2;
         args = (TcArg *)ir_alloc(u->an, nargs * sizeof(TcArg));
         memset(args, 0, nargs * sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value, type, &args[0].value) ||
-            !lower_operand(u, &instr->args[2].value, type, &args[1].value)) {
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), type, &args[0].value) ||
+            !lower_operand(u, tc_parse_arg_value_const(&instr->args[2]), type, &args[1].value)) {
             return 0;
         }
         break;
@@ -2137,7 +2138,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 1;
         args = (TcArg *)ir_alloc(u->an, sizeof(TcArg));
         memset(args, 0, sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value, type, &args[0].value)) {
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), type, &args[0].value)) {
             return 0;
         }
         break;
@@ -2155,7 +2156,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 1;
         args = (TcArg *)ir_alloc(u->an, sizeof(TcArg));
         memset(args, 0, sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value, type, &args[0].value)) {
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), type, &args[0].value)) {
             return 0;
         }
         break;
@@ -2163,7 +2164,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 1;
         args = (TcArg *)ir_alloc(u->an, sizeof(TcArg));
         memset(args, 0, sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value,
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]),
                            tc_type_ptr_find(u->an->types, type),
                            &args[0].value)) {
             return 0;
@@ -2179,14 +2180,14 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         args = (TcArg *)ir_alloc(u->an, nargs * sizeof(TcArg));
         memset(args, 0, nargs * sizeof(TcArg));
         if (op == TC_STORE) {
-            if (!lower_operand(u, &instr->args[1].value,
+            if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]),
                                tc_type_ptr_find(u->an->types, type),
                                &args[0].value) ||
-                !lower_operand(u, &instr->args[2].value, type,
+                !lower_operand(u, tc_parse_arg_value_const(&instr->args[2]), type,
                                &args[1].value)) {
                 return 0;
             }
-        } else if (!lower_operand(u, &instr->args[1].value, type,
+        } else if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), type,
                                   &args[0].value)) {
             return 0;
         }
@@ -2197,11 +2198,11 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 3;
         args = (TcArg *)ir_alloc(u->an, nargs * sizeof(TcArg));
         memset(args, 0, nargs * sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value, pointer,
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), pointer,
                            &args[0].value) ||
-            !lower_operand(u, &instr->args[2].value, pointer,
+            !lower_operand(u, tc_parse_arg_value_const(&instr->args[2]), pointer,
                            &args[1].value) ||
-            !lower_operand(u, &instr->args[3].value, usize,
+            !lower_operand(u, tc_parse_arg_value_const(&instr->args[3]), usize,
                            &args[2].value)) {
             return 0;
         }
@@ -2211,7 +2212,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 1;
         args = (TcArg *)ir_alloc(u->an, sizeof(TcArg));
         memset(args, 0, sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value, type, &args[0].value)) {
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), type, &args[0].value)) {
             return 0;
         }
         break;
@@ -2222,9 +2223,9 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 2;
         args = (TcArg *)ir_alloc(u->an, nargs * sizeof(TcArg));
         memset(args, 0, nargs * sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value, pointer,
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), pointer,
                            &args[0].value) ||
-            !lower_operand(u, &instr->args[2].value, usize,
+            !lower_operand(u, tc_parse_arg_value_const(&instr->args[2]), usize,
                            &args[1].value)) {
             return 0;
         }
@@ -2235,9 +2236,9 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 2;
         args = (TcArg *)ir_alloc(u->an, nargs * sizeof(TcArg));
         memset(args, 0, nargs * sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value, pointer,
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), pointer,
                            &args[0].value) ||
-            !lower_operand(u, &instr->args[2].value, pointer,
+            !lower_operand(u, tc_parse_arg_value_const(&instr->args[2]), pointer,
                            &args[1].value)) {
             return 0;
         }
@@ -2253,9 +2254,9 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 2;
         args = (TcArg *)ir_alloc(u->an, nargs * sizeof(TcArg));
         memset(args, 0, nargs * sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value, pointer,
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), pointer,
                            &args[0].value) ||
-            !lower_operand(u, &instr->args[2].value, pointer,
+            !lower_operand(u, tc_parse_arg_value_const(&instr->args[2]), pointer,
                            &args[1].value)) {
             return 0;
         }
@@ -2266,7 +2267,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         break;
     case TC_FUNCADDR: {
         TcOperand func;
-        if (!lower_function_operand(u, &instr->args[0].value, &func)) {
+        if (!lower_function_operand(u, tc_parse_arg_value_const(&instr->args[0]), &func)) {
             return 0;
         }
         out.type = fnptr_type_of(u, func.func);
@@ -2280,7 +2281,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         TcOperand func;
         const TcFunc *callee;
         size_t i;
-        if (!lower_function_operand(u, &instr->args[0].value, &func)) {
+        if (!lower_function_operand(u, tc_parse_arg_value_const(&instr->args[0]), &func)) {
             return 0;
         }
         callee = &u->ir->funcs[func.func];
@@ -2294,7 +2295,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
                 return 0;
             }
             args[i].name = instr->args[i].name;
-            if (!lower_operand(u, &instr->args[i].value,
+            if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[i]),
                                callee->sig.params[i - 1u].type,
                                &args[i].value)) {
                 return 0;
@@ -2310,11 +2311,11 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
             u->an, (nargs == 0 ? 1u : nargs) * sizeof(TcArg));
         memset(args, 0, (nargs == 0 ? 1u : nargs) * sizeof(TcArg));
         if (instr->nargs == 0 ||
-            !lower_value_type(u, &instr->args[0].value, &signature) ||
+            !lower_value_type(u, tc_parse_arg_value_const(&instr->args[0]), &signature) ||
             signature->tag != TC_TY_FNPTR) {
             return 0;
         }
-        if (!lower_operand(u, &instr->args[0].value, signature,
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[0]), signature,
                            &args[0].value)) {
             return 0;
         }
@@ -2323,7 +2324,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
                 return 0;
             }
             args[i].name = instr->args[i].name;
-            if (!lower_operand(u, &instr->args[i].value,
+            if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[i]),
                                signature->fnptr.params[i - 1u],
                                &args[i].value)) {
                 return 0;
@@ -2336,9 +2337,9 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 2;
         args = (TcArg *)ir_alloc(u->an, nargs * sizeof(TcArg));
         memset(args, 0, nargs * sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[1].value, type,
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[1]), type,
                            &args[0].value) ||
-            !lower_operand(u, &instr->args[2].value, type,
+            !lower_operand(u, tc_parse_arg_value_const(&instr->args[2]), type,
                            &args[1].value)) {
             return 0;
         }
@@ -2363,14 +2364,14 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
                 }
                 index = (size_t)(field - def->fields);
                 args[index].name = instr->args[i].name;
-                if (!lower_operand(u, &instr->args[i].value, field->type,
+                if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[i]), field->type,
                                    &args[index].value)) {
                     return 0;
                 }
             }
         } else {
             for (i = 0; i < def->nfields; i++) {
-                if (!lower_operand(u, &instr->args[i + 1u].value,
+                if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[i + 1u]),
                                    def->fields[i].type,
                                    &args[i].value)) {
                     return 0;
@@ -2383,7 +2384,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 1;
         args = (TcArg *)ir_alloc(u->an, sizeof(TcArg));
         memset(args, 0, sizeof(TcArg));
-        if (!lower_label_operand(u, &instr->args[0].value, &args[0].value)) {
+        if (!lower_label_operand(u, tc_parse_arg_value_const(&instr->args[0]), &args[0].value)) {
             return 0;
         }
         break;
@@ -2392,9 +2393,9 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 2;
         args = (TcArg *)ir_alloc(u->an, nargs * sizeof(TcArg));
         memset(args, 0, nargs * sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[0].value, boolean,
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[0]), boolean,
                            &args[0].value) ||
-            !lower_label_operand(u, &instr->args[1].value, &args[1].value)) {
+            !lower_label_operand(u, tc_parse_arg_value_const(&instr->args[1]), &args[1].value)) {
             return 0;
         }
         break;
@@ -2408,13 +2409,13 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         if (instr->nargs < 2 || instr->ntargets != instr->nargs - 1u) {
             return 0;
         }
-        if (instr->args[0].value.kind == TC_PVAL_NAME) {
-            if (!lower_value_type(u, &instr->args[0].value, &selector)) {
+        if (tc_parse_arg_value_const(&instr->args[0])->kind == TC_PVAL_NAME) {
+            if (!lower_value_type(u, tc_parse_arg_value_const(&instr->args[0]), &selector)) {
                 return 0;
             }
-        } else if (instr->args[0].value.kind == TC_PVAL_INT) {
+        } else if (tc_parse_arg_value_const(&instr->args[0])->kind == TC_PVAL_INT) {
             selector = tc_type_scalar(
-                u->an->types, instr->args[0].value.int_unsigned_suffix
+                u->an->types, tc_parse_arg_value_const(&instr->args[0])->int_unsigned_suffix
                                   ? TC_TY_U64
                                   : TC_TY_I64);
         } else {
@@ -2430,7 +2431,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         nargs = 1;
         args = (TcArg *)ir_alloc(u->an, sizeof(TcArg));
         memset(args, 0, sizeof(TcArg));
-        if (!lower_operand(u, &instr->args[0].value, selector,
+        if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[0]), selector,
                            &args[0].value)) {
             return 0;
         }
@@ -2449,7 +2450,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
             if (ret == NULL) {
                 return 0;
             }
-            if (!lower_operand(u, &instr->args[0].value, ret,
+            if (!lower_operand(u, tc_parse_arg_value_const(&instr->args[0]), ret,
                                &args[0].value)) {
                 return 0;
             }
@@ -2532,7 +2533,7 @@ static int build_unit(IrBuild *b, uint32_t module, TcMember *member,
         size_t li = 0;
         for (i = 0; i < nbody; i++) {
             if (body[i].kind == TC_STMT_LABEL) {
-                u.labels[li] = body[i].label.name;
+                u.labels[li] = tc_parse_stmt_label_const(&body[i])->name;
                 u.label_block[li] = UINT32_MAX;
                 li++;
             }
@@ -2578,15 +2579,16 @@ static int build_unit(IrBuild *b, uint32_t module, TcMember *member,
             IrLocal *local = &u.locals[u.nlocals++];
             memset(&arg, 0, sizeof(arg));
             arg.kind = TC_PARG_TYPE;
-            arg.type = stmt->kind == TC_STMT_VAR ? stmt->var.type
-                                                 : stmt->cnst.type;
+            *tc_parse_arg_type(&arg) =
+                stmt->kind == TC_STMT_VAR ? tc_parse_stmt_var_const(stmt)->type
+                                          : tc_parse_stmt_cnst_const(stmt)->type;
             type = tc_sem_resolve_type_arg(b->an, module, &arg);
             if (type == NULL) {
                 b->an->impl = TC_IMPL_INTERNAL;
                 return 0;
             }
-            local->name = stmt->kind == TC_STMT_VAR ? stmt->var.name
-                                                    : stmt->cnst.name;
+            local->name = stmt->kind == TC_STMT_VAR ? tc_parse_stmt_var_const(stmt)->name
+                                                    : tc_parse_stmt_cnst_const(stmt)->name;
             local->type = type;
             local->is_param = 0;
             local->stmt_index = i;
@@ -2622,7 +2624,7 @@ static int build_unit(IrBuild *b, uint32_t module, TcMember *member,
         const TcParseStmt *stmt = &body[i];
         u.cur_stmt = i;
         if (stmt->kind == TC_STMT_LABEL) {
-            int label = label_index_of(&u, stmt->label.name);
+            int label = label_index_of(&u, tc_parse_stmt_label_const(stmt)->name);
             TcBlock *current = block_at(&u, u.cur);
             if (label < 0) {
                 b->an->impl = TC_IMPL_INTERNAL;
@@ -2640,14 +2642,15 @@ static int build_unit(IrBuild *b, uint32_t module, TcMember *member,
         }
         if (stmt->kind == TC_STMT_INSTR || stmt->kind == TC_STMT_VAR) {
             const TcParseInstr *instr =
-                stmt->kind == TC_STMT_VAR ? &stmt->var.init : &stmt->instr;
+                stmt->kind == TC_STMT_VAR ? &tc_parse_stmt_var_const(stmt)->init
+                                          : tc_parse_stmt_instr_const(stmt);
             if (u.terminated) {
                 u.cur = (uint32_t)u.nblocks;
                 new_block(&u);
                 u.terminated = 0;
             }
             if (stmt->kind == TC_STMT_VAR) {
-                IrLocal *local = find_local(&u, stmt->var.name, i + 1u);
+                IrLocal *local = find_local(&u, tc_parse_stmt_var_const(stmt)->name, i + 1u);
                 TcOperand dst;
                 if (local == NULL || local->vreg == UINT32_MAX) {
                     b->an->impl = TC_IMPL_INTERNAL;

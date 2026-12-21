@@ -24,6 +24,12 @@ target_link_libraries(tc_frontend_test PRIVATE tc_core)
 target_include_directories(tc_frontend_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_frontend_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
+add_executable(tc_frontend_memory_unit unit/frontend_memory_unit.c)
+target_link_libraries(tc_frontend_memory_unit PRIVATE tc_core)
+target_include_directories(tc_frontend_memory_unit PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(tc_frontend_memory_unit PRIVATE
+                       -Wall -Wextra -Werror -Wpedantic -UNDEBUG)
+
 add_executable(tc_sem_test unit/sem_test.c)
 target_link_libraries(tc_sem_test PRIVATE tc_core)
 target_include_directories(tc_sem_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -148,6 +154,7 @@ target_compile_options(tc_dump_codes PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
 add_test(NAME contract.unit COMMAND tc_contract_test)
 add_test(NAME frontend.unit COMMAND tc_frontend_test)
+add_test(NAME frontend.memory_unit COMMAND tc_frontend_memory_unit)
 add_test(NAME sem.unit COMMAND tc_sem_test)
 add_test(NAME ct.unit COMMAND tc_ct_test)
 add_test(NAME ir.unit COMMAND tc_ir_test)

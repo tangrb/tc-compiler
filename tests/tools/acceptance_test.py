@@ -44,11 +44,45 @@ def main() -> int:
     check([[item.id for item in shard.items] for shard in first] ==
           [[item.id for item in shard.items] for shard in second],
           "weighted sharding must be deterministic")
+    check(all(all(left.weight >= right.weight
+                  for left, right in zip(shard.items, shard.items[1:]))
+              for shard in first),
+          "heavy items must run first within each shard")
+    stable_items = [
+        acceptance.Item(id="stable-a", kind="ctest", weight=10,
+                        estimated_duration_s=1.0),
+        acceptance.Item(id="stable-b", kind="ctest", weight=10,
+                        estimated_duration_s=100.0),
+        acceptance.Item(id="stable-c", kind="ctest", weight=10,
+                        estimated_duration_s=2.0),
+    ]
+    stable_first = acceptance.weighted_shards(stable_items, 2)
+    for item in stable_items:
+        item.estimated_duration_s = 50.0
+    stable_second = acceptance.weighted_shards(stable_items, 2)
+    check([{item.id for item in shard.items} for shard in stable_first] ==
+          [{item.id for item in shard.items} for shard in stable_second],
+          "history estimates must not change shard membership")
     check(acceptance.ctest_weight({"TIMEOUT": 1800}, "slow",
                                   {"slow": 12.4}) == 12,
           "historical duration must override timeout weight")
     check(acceptance.ctest_weight({"TIMEOUT": 1800}, "slow", {}) == 1800,
           "timeout weight must remain the fallback")
+    try:
+        acceptance.check_deadline(acceptance.time.monotonic() - 1.0)
+    except acceptance.AcceptanceBudgetExceeded:
+        check(True, "expired soft budget must stop before the next item")
+    else:
+        check(False, "expired soft budget must stop before the next item")
+    budget_item = acceptance.Item(id="budget-long", kind="ctest", weight=100,
+                                  estimated_duration_s=100.0)
+    try:
+        acceptance.check_item_budget(
+            budget_item, acceptance.time.monotonic() + 1.0)
+    except acceptance.AcceptanceBudgetExceeded:
+        check(True, "long items must be deferred when the remaining budget is too small")
+    else:
+        check(False, "long items must be deferred when the remaining budget is too small")
 
     closeout_items = acceptance.select_closeout_items(build_dir)
     check(len(closeout_items) == 51, "closeout phase must contain 51 checks")
@@ -221,6 +255,15 @@ def main() -> int:
               command_record["kind"] == "command" and
               command_record["status"] == acceptance.PASSED,
               "command execution must retain item metadata")
+        timeout_log = root / "budget-timeout.log"
+        try:
+            acceptance.run_logged(
+                [sys.executable, "-c", "import time; time.sleep(5)"],
+                acceptance.acceptance_environment(build_dir), timeout_log, 0.05)
+        except acceptance.AcceptanceBudgetExceeded:
+            check(True, "soft budget must terminate the active child process")
+        else:
+            check(False, "soft budget must terminate the active child process")
 
         closeout_report = root / "closeout-gates"
         gate_items = acceptance.select_gate_items(build_dir, None)
@@ -349,6 +392,142 @@ def main() -> int:
                   for record in parallel_records.values()),
               "independent closeout commands must run in bounded parallel")
 
+        checkpoint_report = root / "itemized-checkpoint"
+        checkpoint_items = [
+            acceptance.Item(id=name, kind="ctest")
+            for name in ("checkpoint-alpha", "checkpoint-beta")
+        ]
+        checkpoint_shard = acceptance.Shard(index=0, items=checkpoint_items)
+        checkpoint_identity, checkpoint_hash = acceptance.build_identity(
+            build_dir, "ctest", 1, int(test_jobs), {}, None)
+        original_batch = acceptance.execute_ctest_batch
+        batch_calls = []
+        evidence_stems = {}
+
+        def interrupted_batch(items, build, environment, jobs, report, stem,
+                              deadline=None):
+            check(len(items) == 1, "itemized mode must execute one CTest item per batch")
+            item = items[0]
+            batch_calls.append(item.id)
+            evidence_stems[item.id] = stem
+            log = report / f"{stem}.log"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_bytes(b"passed\n")
+            if item.id == "checkpoint-beta":
+                raise acceptance.AcceptanceInterrupted("simulated external timeout")
+            return {item.id: acceptance.item_record(
+                item, acceptance.PASSED,
+                evidence=acceptance.evidence_record(log, report))}
+
+        acceptance.execute_ctest_batch = interrupted_batch
+        try:
+            try:
+                acceptance.run_shard(
+                    checkpoint_shard, phase="ctest", build_dir=build_dir,
+                    identity=checkpoint_identity, identity_hash=checkpoint_hash,
+                    shard_count=1, test_jobs=int(test_jobs),
+                    report_dir=checkpoint_report, resume=False, itemized=True)
+            except acceptance.AcceptanceInterrupted:
+                pass
+            else:
+                check(False, "itemized interruption must propagate after checkpointing")
+            checkpoint_state = acceptance.load_state(
+                acceptance.state_path(checkpoint_report, checkpoint_hash,
+                                      "ctest", 0, 1),
+                checkpoint_hash)
+            checkpoint_records = {record["id"]: record
+                                  for record in checkpoint_state["items"]}
+            check(checkpoint_records["checkpoint-alpha"]["status"] ==
+                  acceptance.PASSED and
+                  checkpoint_records["checkpoint-beta"]["status"] ==
+                  acceptance.INCOMPLETE,
+                  "external timeout must preserve completed item evidence")
+
+            def completed_batch(items, build, environment, jobs, report, stem,
+                                deadline=None):
+                item = items[0]
+                batch_calls.append(item.id)
+                evidence_stems[item.id] = stem
+                log = report / f"{stem}.log"
+                log.parent.mkdir(parents=True, exist_ok=True)
+                log.write_bytes(b"passed\n")
+                return {item.id: acceptance.item_record(
+                    item, acceptance.PASSED,
+                    evidence=acceptance.evidence_record(log, report))}
+
+            acceptance.execute_ctest_batch = completed_batch
+            checkpoint_shard.items.reverse()
+            with redirect_stdout(io.StringIO()):
+                resumed_status = acceptance.run_shard(
+                    checkpoint_shard, phase="ctest", build_dir=build_dir,
+                    identity=checkpoint_identity, identity_hash=checkpoint_hash,
+                    shard_count=1, test_jobs=int(test_jobs),
+                    report_dir=checkpoint_report, resume=True, itemized=True)
+            check(resumed_status == 0 and batch_calls ==
+                  ["checkpoint-alpha", "checkpoint-beta", "checkpoint-beta"],
+                  "resume must reuse passed items and rerun only the interrupted item")
+            check(evidence_stems["checkpoint-beta"] == acceptance.item_evidence_stem(
+                      "ctest-shard-0-of-1", "checkpoint-beta"),
+                  "item evidence names must not depend on pending order or count")
+        finally:
+            acceptance.execute_ctest_batch = original_batch
+
+        batch_resume_report = root / "batch-resume-evidence"
+        batch_resume_items = [
+            acceptance.Item(id=name, kind="ctest")
+            for name in ("batch-alpha", "batch-beta")
+        ]
+        batch_resume_shard = acceptance.Shard(index=0, items=batch_resume_items)
+        batch_calls = []
+
+        def batch_with_failure(items, build, environment, jobs, report, stem,
+                               deadline=None):
+            batch_calls.append([item.id for item in items])
+            log = report / f"{stem}.log"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_bytes(f"call-{len(batch_calls)}\n".encode("ascii"))
+            evidence = acceptance.evidence_record(log, report)
+            records = {}
+            for item in items:
+                record = acceptance.item_record(item)
+                record.update({
+                    "status": (acceptance.FAILED if item.id == "batch-beta" and
+                               len(batch_calls) == 1 else acceptance.PASSED),
+                    "evidence": evidence,
+                })
+                records[item.id] = record
+            return records
+
+        acceptance.execute_ctest_batch = batch_with_failure
+        try:
+            with redirect_stdout(io.StringIO()):
+                first_batch_status = acceptance.run_shard(
+                    batch_resume_shard, phase="ctest", build_dir=build_dir,
+                    identity=checkpoint_identity, identity_hash=checkpoint_hash,
+                    shard_count=1, test_jobs=int(test_jobs),
+                    report_dir=batch_resume_report, resume=False, itemized=False)
+            first_batch_state = acceptance.load_state(
+                acceptance.state_path(batch_resume_report, checkpoint_hash,
+                                      "ctest", 0, 1), checkpoint_hash)
+            alpha_record = next(record for record in first_batch_state["items"]
+                                if record["id"] == "batch-alpha")
+            alpha_log = batch_resume_report / alpha_record["evidence"]["log"]
+            alpha_hash = alpha_record["evidence"]["log_sha256"]
+            with redirect_stdout(io.StringIO()):
+                second_batch_status = acceptance.run_shard(
+                    batch_resume_shard, phase="ctest", build_dir=build_dir,
+                    identity=checkpoint_identity, identity_hash=checkpoint_hash,
+                    shard_count=1, test_jobs=int(test_jobs),
+                    report_dir=batch_resume_report, resume=True, itemized=False)
+            check(first_batch_status == 1 and second_batch_status == 0 and
+                  batch_calls == [["batch-alpha", "batch-beta"], ["batch-beta"]],
+                  "batch resume must rerun only failed items")
+            check(alpha_log.is_file() and
+                  acceptance.sha256_file(alpha_log) == alpha_hash,
+                  "resuming a batch subset must not overwrite shared passed evidence")
+        finally:
+            acceptance.execute_ctest_batch = original_batch
+
         acceptance_calls = []
         original_acceptance_main = acceptance.main
         acceptance.main = lambda arguments: acceptance_calls.append(arguments) or 0
@@ -451,8 +630,20 @@ def main() -> int:
                             text=True)
     check(result.returncode == 0, "acceptance all-shards run failed")
     check(sum(line.startswith("[acceptance] ctest ") and "item(s)" in line
-              for line in result.stdout.splitlines()) == 1,
-          "fresh all-shard runs must use one CTest invocation by default")
+               for line in result.stdout.splitlines()) == 2,
+           "fresh all-shard runs must checkpoint each CTest item by default")
+    single_report = ROOT / ".tmp" / "acceptance-selftest-single"
+    single = subprocess.run(
+        [sys.executable, str(script), "--build-dir", str(build_dir),
+         "--phase", "ctest", "--include", r"^(ir\.unit|aot\.unit)$",
+         "--shard-count", "2", "--test-jobs", test_jobs,
+         "--report-dir", str(single_report), "--mode", "single",
+         "--all-shards"], cwd=ROOT, check=False, capture_output=True,
+        text=True)
+    check(single.returncode == 0 and
+          sum(line.startswith("[acceptance] ctest ") and "item(s)" in line
+              for line in single.stdout.splitlines()) == 1,
+          "explicit single mode must retain one batched CTest invocation")
     sharded_report = ROOT / ".tmp" / "acceptance-selftest-sharded"
     sharded = subprocess.run(
         [sys.executable, str(script), "--build-dir", str(build_dir),
@@ -483,6 +674,11 @@ def main() -> int:
         cwd=ROOT, check=False, capture_output=True)
     check(invalid_single.returncode == 2,
           "single mode without --all-shards must be a usage error")
+    invalid_budget = subprocess.run(
+        [sys.executable, str(script), "--phase", "ctest", "--max-seconds", "0"],
+        cwd=ROOT, check=False, capture_output=True)
+    check(invalid_budget.returncode == 2,
+          "non-positive soft time budget must be a usage error")
     check(acceptance_bundle.selftest() == 0,
           "acceptance bundle create/verify selftest failed")
     check(test_impact.selftest() == 0, "test impact selftest failed")

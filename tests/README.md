@@ -34,6 +34,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 | 调试与 GDB | `ctest -R '^(linemap\.unit|p4a\.debug|t2\.|toolchain\.debug_elf|gdb_|vm\.gdb\.)'` |
 | 0.0.49 后端效率 | `ctest -R '^(backend\.|toolchain\.backend_efficiency_)'` |
 | 0.0.50 inline asm/intrinsics | `ctest -R '^(frontend\.inline_asm|ir\.asm_intrinsics|backend\.(inline_asm_shape|asm_execution)|runtime\.intrinsics|conformance\.s12_inline_asm|determinism\.s12|adversarial\.inline_asm)$'` |
+| 0.0.52 前端内存 | `ctest -R '^(frontend\.memory_unit|toolchain\.frontend_memory_|adversarial\.frontend_memory)'` |
 | S1 确定性分片反馈 | `python3 tests/determinism/s1_determinism.py ... --phase repeated --shard-index 0 --shard-count 8` |
 
 CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
@@ -48,7 +49,7 @@ CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
 | Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、并发压力与 adapter |
 | Traceability | `traceability/` | — | 87 码表、结构覆盖矩阵、生成器与 case id 交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导期望；`validate.py` 校验元数据/推导，`run.py` 执行 W32/W64 |
-| Fixtures | `fixtures/` | — | 0.0.48 运行时规模、0.0.49 后端效率、0.0.50 inline asm 固定语料 |
+| Fixtures | `fixtures/` | — | 0.0.48 运行时规模、0.0.49 后端效率、0.0.50 inline asm、0.0.52 前端内存固定语料 |
 | Tools | `tools/` | L6 | CLI、观测、诊断、调试、发布审计、性能与规模工具 |
 | Determinism | `determinism/` | L7 | 重复执行、哈希种子/顺序扰动、跨根与 O0/O2 产物一致性 |
 | Adversarial | `adversarial/` | L0–L6 | 独立 Oracle、身份攻击、失败关闭、变异与发布门禁负向测试 |
@@ -72,7 +73,7 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 行表与源级调试 | `linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` |
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
 | 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
-| 前端内存 M0 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_baseline`、`frontend.memory_preflight`、`frontend.memory_stats_isolation` |
+| 前端内存 M0/M1 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_baseline`、`frontend.memory_preflight`、`frontend.memory_stats_isolation` |
 
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
@@ -219,16 +220,19 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 RSS 混入 core、错误回滚 tag 和条件项缺失；对应正常路径由
 `toolchain.frontend_memory_contract` 与 `toolchain.frontend_memory_fixtures` 验证。
 
-### 前端内存基线（0.0.52 M0）
+### 前端内存基线与 Parse 热点（0.0.52 M0/M1）
 
 ```sh
 cmake -S . -B .tmp/build-0.0.52 -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON
-cmake --build .tmp/build-0.0.52 --target tc_frontend_memory_probe
+cmake --build .tmp/build-0.0.52
 python3 tests/tools/frontend_memory_fixtures.py --check
 python3 tests/tools/frontend_memory_baseline.py \
   --build-dir .tmp/build-0.0.52 --phase B0 --fixture FM-00 \
   --output .tmp/frontend_memory/B0-FM-00.json --verify-repeat --check-thresholds
+python3 tests/tools/frontend_memory_baseline.py \
+  --build-dir .tmp/build-0.0.52 --phase B1 --fixture FM-00 \
+  --output .tmp/frontend_memory/B1-FM-00.json --repeat 2 --verify-repeat --check-thresholds
 ```
 
 `TC_FRONTEND_MEMORY_STATS` 默认关闭；启用后只构建宿主私有探针统计，不改变产品 CLI 或目标运行时。
@@ -238,10 +242,15 @@ python3 tests/tools/frontend_memory_baseline.py \
 `frontend.memory_stats_isolation`
 验证预检后阶段恢复、空统计路径不写文件以及启用后的快照形状。
 
+`frontend.memory_unit` 覆盖 SmallVec 0/1/4/5、ChunkVec 255/256/257、精确冻结失败原子性、
+字符串 intern、token 跨 chunk、parse union 种类与错误 kind 断言，以及 source/token/raw asm
+文本生命周期。M1 的 B1 报告使用同一冻结 fixture 与阈值；驱动预检逐行回收 token arena。
+M1 当前结果与限制见 [M1 记录](../docs/gates/TC-M1记录-0.0.52.md)。
+
 - 独立算术/诊断/指针 Oracle、文件身份与输出发布攻击。
 - 发布工作流、审查证据 JSON/JUnit/worktree/输出身份与工具链失败关闭。
 - 后端效率证据、四 profile 深度 `D` trap 优先级、链接布局与运行时缓冲失败关闭。
-- 当前必须杀死 29 个关键源码/证据变异和 44 个 M1–M4 布局变异。
+- 当前必须杀死 36 个关键源码/证据变异和 44 个 M1–M4 布局变异。
 - 每次实现默认评估并补齐对抗覆盖；候选与分支收尾运行全套对抗并完成 `review-tc-code` 自审。
 
 完整入口与覆盖快照见 [adversarial/README.md](adversarial/README.md)。
@@ -377,24 +386,33 @@ arena 原型只要求几何增长满足 64 KiB/384 KiB；时间和 RSS 不作为
 
 ### 分阶段验收
 
-`tests/acceptance.py` 将验收拆为 `ctest`、`gates`、`closeout` 三个阶段，按稳定 ID 做确定性
-加权分片。`--weight-mode auto` 优先使用报告目录中已通过项的历史最大耗时，无历史时回退到
-CTest `TIMEOUT`；也可用 `--duration-model` 指定固定模型。权重只影响调度，不改变语义
-deadline、PASS/FAIL 或证据复用身份。
+`tests/acceptance.py` 将验收拆为 `ctest`、`gates`、`closeout` 三个阶段，按稳定 ID 和 CTest
+元数据做确定性分片。`--weight-mode auto` 优先使用报告目录中已通过项的历史最大耗时，无历史时
+回退到 CTest `TIMEOUT`；也可用 `--duration-model` 指定固定模型。历史估计只影响分片内执行顺序和
+软预算延后判断，不改变分片成员、语义 deadline、PASS/FAIL 或证据复用身份。
 
-`--mode auto` 在新建的全量运行中使用 `single`：只调用一次 CTest，由 CTest 统一应用并行度和
-资源分组，再按加权分片生成虚拟证据；显式 `--mode sharded` 保留分进程执行与逐分片续跑。
-每个分片原子写入 JSON 状态与日志/JUnit 证据，身份绑定 HEAD、工作区差异、构建目录、工具链
-清单、选择条件与分片数；`--resume` 只复用身份一致且证据完整的通过项。
+`--mode auto` 在全量运行中使用 `itemized`：每个 CTest 项单独执行，完成后立即原子写入 JSON
+状态与日志/JUnit 证据；分片内按耗时权重降序执行，长项优先获得完整预算。外部超时或中断最多
+损失当前项，`--resume` 会复用此前已通过项，只重跑未完成项。显式 `--mode single` 保留单次批量
+CTest，`--mode sharded` 保留按分片批量执行。
+`--max-seconds` 提供软时间预算，在项与项之间检查，并把剩余预算传给当前子进程；预算耗尽时
+终止当前项、返回 124；若剩余预算小于下一项的历史耗时估计，则在本轮开始前延后该项，避免长项
+反复启动后被预算切断。同一命令加 `--resume` 即可继续。证据身份绑定 HEAD、工作区差异、
+构建目录、工具链清单、选择条件与分片数。
 
 ```sh
-# 核心 CTest：默认 single 模式，一次 CTest 调用后生成 4 个虚拟分片
+# 核心 CTest：默认逐项执行、逐项 checkpoint；可用软预算避免外层硬超时
 python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
-  --exclude '^adversarial\.' --shard-count 4 --all-shards
+  --exclude '^adversarial\.' --shard-count 4 --all-shards \
+  --max-seconds 540 --resume
 
-# 需要分进程执行或逐分片续跑时显式使用 sharded
+# 需要按分片批量执行时显式使用 sharded
 python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
   --exclude '^adversarial\.' --shard-count 4 --all-shards --mode sharded
+
+# 可选：显式单次批量执行，不提供逐项中断保护
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single
 
 # diff 与全套 adversarial：单独执行，避免与核心 CTest 重复
 python3 tests/acceptance.py --build-dir .tmp/build --phase gates \
@@ -447,10 +465,11 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- CTest 注册总数 161（fast 81）；统计构建额外注册 3 项。
+- 默认构建注册 162 项 CTest（fast 82）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 3 项，共 165 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过。
-- 单元检查：frontend 702、SEM 107、CT 384、IR 15450、VM 670、AOT 181、OOM 507。
-- 0.0.52 M0：统计构建聚焦 6/6；契约负向 23 项、前端内存对抗 20 项通过；B0 deterministic_core 重复一致。
+- 单元检查：frontend 627、frontend memory 4992、SEM 107、CT 384、IR 15450、VM 670、AOT 181、OOM 507。
+- 0.0.52 M0/M1：统计构建聚焦 6/6；契约负向 23 项、前端内存对抗 20 项通过；B0/B1 deterministic_core 重复一致，FM-00 B1 达到冻结 M1 门槛。
+- 当前完整验证：统计构建 CTest 165/165、对抗 21/21、源码变异 36/36、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

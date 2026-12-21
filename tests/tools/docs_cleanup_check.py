@@ -83,7 +83,7 @@ EXTERNAL_EVIDENCE_PATTERNS = [
 
 MAX_GATE_LINES = 120
 CLOSING_CHECKS = 51
-FAST_CTESTS = 81
+FAST_CTESTS = 82
 
 
 def strip_cmake_comments(text: str) -> str:

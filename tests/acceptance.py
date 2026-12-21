@@ -12,10 +12,11 @@ import math
 import os
 from pathlib import Path
 import re
+import secrets
 import signal
+import stat
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import xml.etree.ElementTree as ET
@@ -45,6 +46,10 @@ class AcceptanceInterrupted(AcceptanceError):
     pass
 
 
+class AcceptanceBudgetExceeded(AcceptanceInterrupted):
+    pass
+
+
 @dataclass
 class Item:
     id: str
@@ -52,6 +57,7 @@ class Item:
     weight: int = 1
     command: list[str] | None = None
     timeout_s: float | None = None
+    estimated_duration_s: float | None = None
     metadata: dict = field(default_factory=dict)
 
 
@@ -65,6 +71,116 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def sha256_fd(descriptor: int) -> str:
+    digest = hashlib.sha256()
+    while True:
+        chunk = os.read(descriptor, 1024 * 1024)
+        if not chunk:
+            break
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _directory_flags() -> int:
+    return os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | \
+        getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+
+
+def _open_directory(path: Path, *, create: bool = False) -> int:
+    absolute = Path(os.path.abspath(path))
+    descriptor = os.open(absolute.anchor, _directory_flags())
+    try:
+        for component in absolute.parts[1:]:
+            try:
+                child = os.open(component, _directory_flags(), dir_fd=descriptor)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                try:
+                    os.mkdir(component, 0o700, dir_fd=descriptor)
+                except FileExistsError:
+                    pass
+                child = os.open(component, _directory_flags(), dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
+def _open_regular_at(parent_fd: int, name: str, flags: int) -> int:
+    descriptor = os.open(name, flags | getattr(os, "O_NOFOLLOW", 0) | \
+                         getattr(os, "O_CLOEXEC", 0) | \
+                         getattr(os, "O_NONBLOCK", 0), dir_fd=parent_fd)
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise AcceptanceError(f"expected a private regular file: {name}")
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
+def _open_regular_file(path: Path) -> int:
+    parent_fd = _open_directory(path.parent)
+    try:
+        return _open_regular_at(parent_fd, path.name, os.O_RDONLY)
+    finally:
+        os.close(parent_fd)
+
+
+def relative_path_parts(relative: str) -> tuple[str, ...]:
+    if not isinstance(relative, str) or not relative or "\0" in relative or \
+            Path(relative).is_absolute():
+        raise AcceptanceError(f"invalid evidence path {relative!r}")
+    parts = tuple(relative.split(os.sep))
+    if any(part in ("", ".", "..") for part in parts):
+        raise AcceptanceError(f"non-canonical evidence path {relative!r}")
+    return parts
+
+
+def open_evidence_file(report_dir: Path, relative: str) -> int:
+    parts = relative_path_parts(relative)
+    try:
+        directory_fd = _open_directory(report_dir)
+        try:
+            for component in parts[:-1]:
+                child = os.open(component, _directory_flags(), dir_fd=directory_fd)
+                os.close(directory_fd)
+                directory_fd = child
+            return _open_regular_at(directory_fd, parts[-1], os.O_RDONLY)
+        finally:
+            os.close(directory_fd)
+    except OSError as exc:
+        raise AcceptanceError(f"cannot open evidence {relative}: {exc}") from exc
+
+
+def _unlink_file(path: Path) -> None:
+    try:
+        parent_fd = _open_directory(path.parent)
+    except FileNotFoundError:
+        return
+    try:
+        try:
+            os.unlink(path.name, dir_fd=parent_fd)
+        except FileNotFoundError:
+            pass
+    finally:
+        os.close(parent_fd)
+
+
+def item_evidence_stem(stem: str, item_id: str) -> str:
+    return f"{stem}-item-{sha256_bytes(item_id.encode('utf-8'))}"
+
+
+def batch_evidence_stem(stem: str, items: list[Item]) -> str:
+    item_ids = sorted(item.id for item in items)
+    digest = sha256_bytes(canonical_json(item_ids))
+    return f"{stem}-batch-{digest}"
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -73,9 +189,84 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def file_digest(path: Path) -> tuple[str, int]:
+    try:
+        descriptor = _open_regular_file(path)
+    except OSError as exc:
+        raise AcceptanceError(f"cannot open file {path}: {exc}") from exc
+    try:
+        info = os.fstat(descriptor)
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        return sha256_fd(descriptor), info.st_size
+    finally:
+        os.close(descriptor)
+
+
+def load_json_file(path: Path) -> object:
+    try:
+        descriptor = _open_regular_file(path)
+        with os.fdopen(descriptor, "r", encoding="utf-8") as stream:
+            return json.load(stream, object_pairs_hook=reject_duplicate_keys,
+                             parse_constant=reject_json_constant)
+    except (OSError, ValueError) as exc:
+        raise AcceptanceError(f"cannot read JSON {path}: {exc}") from exc
+
+
+def copy_evidence_file(report_dir: Path, relative: str, expected_hash: str,
+                       target: Path) -> tuple[str, int]:
+    if re.fullmatch(r"[0-9a-f]{64}", expected_hash) is None:
+        raise AcceptanceError(f"invalid evidence hash for {relative!r}")
+    source_fd = -1
+    parent_fd = -1
+    target_fd = -1
+    digest = hashlib.sha256()
+    size = 0
+    created = False
+    try:
+        source_fd = open_evidence_file(report_dir, relative)
+        parent_fd = _open_directory(target.parent, create=True)
+        target_fd = os.open(target.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | \
+                            getattr(os, "O_NOFOLLOW", 0) | \
+                            getattr(os, "O_CLOEXEC", 0), 0o600, dir_fd=parent_fd)
+        created = True
+        with os.fdopen(source_fd, "rb") as source_stream:
+            source_fd = -1
+            with os.fdopen(target_fd, "wb") as target_stream:
+                target_fd = -1
+                while True:
+                    chunk = source_stream.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    digest.update(chunk)
+                    size += len(chunk)
+                    target_stream.write(chunk)
+                target_stream.flush()
+                os.fsync(target_stream.fileno())
+        observed_hash = digest.hexdigest()
+        if observed_hash != expected_hash:
+            raise AcceptanceError(f"evidence changed while copying: {relative}")
+        return observed_hash, size
+    except BaseException as exc:
+        if created and parent_fd >= 0:
+            try:
+                os.unlink(target.name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                pass
+        if isinstance(exc, OSError):
+            raise AcceptanceError(f"cannot copy evidence {relative}: {exc}") from exc
+        raise
+    finally:
+        if source_fd >= 0:
+            os.close(source_fd)
+        if target_fd >= 0:
+            os.close(target_fd)
+        if parent_fd >= 0:
+            os.close(parent_fd)
+
+
 def canonical_json(value: object) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=False).encode("utf-8")
+                      ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
 def run_capture(command: list[str], *, env: dict[str, str] | None = None,
@@ -298,8 +489,10 @@ def select_ctest_items(build_dir: Path, include: list[str],
         if labels and not set(labels).intersection(test_labels):
             continue
         selected.append(Item(id=name, kind="ctest",
-                             weight=ctest_weight(properties, name, duration_model),
+                              weight=ctest_weight(properties, name, None),
                              timeout_s=properties.get("TIMEOUT"),
+                              estimated_duration_s=duration_model.get(name)
+                                  if duration_model else None,
                              metadata={"labels": test_labels,
                                        "run_serial": properties.get("RUN_SERIAL")}))
     if not selected:
@@ -407,7 +600,12 @@ def weighted_shards(items: list[Item], count: int) -> list[Shard]:
         index = min(range(count), key=lambda value: (loads[value], value))
         buckets[index].append(item)
         loads[index] += item.weight
-    return [Shard(index=index, items=sorted(bucket, key=lambda item: item.id))
+    def execution_weight(item: Item) -> float:
+        return item.estimated_duration_s \
+            if item.estimated_duration_s is not None else float(item.weight)
+
+    return [Shard(index=index, items=sorted(bucket, key=lambda item: (-execution_weight(item),
+                                                                       item.id)))
             for index, bucket in enumerate(buckets)]
 
 
@@ -417,22 +615,36 @@ def state_path(report_dir: Path, identity_hash: str, phase: str,
 
 
 def atomic_write_json(path: Path, value: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=path.name + ".",
-                                              dir=path.parent)
     try:
+        parent_fd = _open_directory(path.parent, create=True)
+    except OSError as exc:
+        raise AcceptanceError(f"cannot open state directory {path.parent}: {exc}") from exc
+    temporary = f".{path.name}.{secrets.token_hex(12)}.tmp"
+    descriptor = -1
+    try:
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | \
+                             getattr(os, "O_NOFOLLOW", 0) | \
+                             getattr(os, "O_CLOEXEC", 0), 0o600,
+                             dir_fd=parent_fd)
         with os.fdopen(descriptor, "wb") as stream:
+            descriptor = -1
             stream.write(canonical_json(value))
             stream.write(b"\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, path)
+        os.replace(temporary, path.name, src_dir_fd=parent_fd,
+                   dst_dir_fd=parent_fd)
+        os.fsync(parent_fd)
     except BaseException:
+        if descriptor >= 0:
+            os.close(descriptor)
         try:
-            os.unlink(temporary)
+            os.unlink(temporary, dir_fd=parent_fd)
         except FileNotFoundError:
             pass
         raise
+    finally:
+        os.close(parent_fd)
 
 
 def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
@@ -444,14 +656,21 @@ def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
     return value
 
 
+def reject_json_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant {value!r}")
+
+
 def load_state_any(path: Path) -> dict | None:
-    if path.is_symlink():
-        raise AcceptanceError(f"state file must not be a symlink: {path}")
-    if not path.is_file():
-        return None
     try:
-        state = json.loads(path.read_text(encoding="utf-8"),
-                           object_pairs_hook=reject_duplicate_keys)
+        descriptor = _open_regular_file(path)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise AcceptanceError(f"cannot open state {path}: {exc}") from exc
+    try:
+        with os.fdopen(descriptor, "r", encoding="utf-8") as stream:
+            state = json.load(stream, object_pairs_hook=reject_duplicate_keys,
+                              parse_constant=reject_json_constant)
     except (OSError, ValueError) as exc:
         raise AcceptanceError(f"cannot read state {path}: {exc}") from exc
     if not isinstance(state, dict):
@@ -486,15 +705,67 @@ def record_matches_item(record: object, item: Item) -> bool:
         record.get("timeout_s") == item.timeout_s
 
 
-def validate_state_items(state: dict, expected: list[Item]) -> list[dict]:
+def validate_record_shape(record: object) -> None:
+    if not isinstance(record, dict):
+        raise AcceptanceError("state item must be an object")
+    if not isinstance(record.get("id"), str) or not record["id"]:
+        raise AcceptanceError("state item id must be a nonempty string")
+    if record.get("kind") not in ("ctest", "command"):
+        raise AcceptanceError(f"invalid state item kind {record.get('kind')!r}")
+    if record.get("status") not in STATUSES:
+        raise AcceptanceError(f"invalid item status {record.get('status')!r}")
+    weight = record.get("weight")
+    if isinstance(weight, bool) or not isinstance(weight, int) or weight < 1:
+        raise AcceptanceError(f"invalid state item weight {weight!r}")
+    timeout = record.get("timeout_s")
+    if timeout is not None and (isinstance(timeout, bool) or
+                                not isinstance(timeout, (int, float)) or
+                                not math.isfinite(timeout) or timeout < 0):
+        raise AcceptanceError(f"invalid state item timeout {timeout!r}")
+    duration = record.get("duration_s")
+    if duration is not None and (isinstance(duration, bool) or
+                                 not isinstance(duration, (int, float)) or
+                                 not math.isfinite(duration) or duration < 0):
+        raise AcceptanceError(f"invalid state item duration {duration!r}")
+    returncode = record.get("returncode")
+    if returncode is not None and (isinstance(returncode, bool) or
+                                   not isinstance(returncode, int)):
+        raise AcceptanceError(f"invalid state item returncode {returncode!r}")
+    if record.get("reason") is not None and not isinstance(record["reason"], str):
+        raise AcceptanceError(f"invalid state item reason {record['reason']!r}")
+    if record.get("evidence") is not None and not isinstance(record["evidence"], dict):
+        raise AcceptanceError(f"invalid state item evidence {record['evidence']!r}")
+    if record.get("reused_from") is not None and not isinstance(record["reused_from"], dict):
+        raise AcceptanceError(f"invalid state reuse record {record['reused_from']!r}")
+
+
+def validate_state_records(state: dict) -> list[dict]:
     records = state.get("items")
     if not isinstance(records, list):
         raise AcceptanceError("state items must be a list")
-    expected_by_id = {item.id: item for item in expected}
     observed = set()
     for record in records:
-        if not isinstance(record, dict):
-            raise AcceptanceError("state item must be an object")
+        validate_record_shape(record)
+        item_id = record["id"]
+        if item_id in observed:
+            raise AcceptanceError(f"duplicate state item {item_id!r}")
+        observed.add(item_id)
+    try:
+        summary = state_summary(records)
+    except AcceptanceError as exc:
+        raise AcceptanceError(f"invalid state summary: {exc}") from exc
+    if state.get("summary") != summary:
+        raise AcceptanceError("state summary does not match item records")
+    return records
+
+
+def validate_state_items(state: dict, expected: list[Item]) -> list[dict]:
+    records = validate_state_records(state)
+    expected_by_id = {item.id: item for item in expected}
+    if len(expected_by_id) != len(expected):
+        raise AcceptanceError("duplicate expected acceptance item id")
+    observed = set()
+    for record in records:
         item_id = record.get("id")
         if item_id not in expected_by_id:
             raise AcceptanceError(f"unexpected state item {item_id!r}")
@@ -506,12 +777,6 @@ def validate_state_items(state: dict, expected: list[Item]) -> list[dict]:
     if observed != set(expected_by_id):
         missing = sorted(set(expected_by_id) - observed)
         raise AcceptanceError("state is missing items: " + ", ".join(missing))
-    try:
-        summary = state_summary(records)
-    except AcceptanceError as exc:
-        raise AcceptanceError(f"invalid state summary: {exc}") from exc
-    if state.get("summary") != summary:
-        raise AcceptanceError("state summary does not match item records")
     return records
 
 
@@ -545,10 +810,41 @@ def terminate_active_processes() -> None:
 
 
 def run_logged(command: list[str], environment: dict[str, str],
-               log_path: Path) -> tuple[int, float]:
-    log_path.parent.mkdir(parents=True, exist_ok=True)
+               log_path: Path, timeout_s: float | None = None) -> tuple[int, float]:
     started = time.monotonic()
-    with log_path.open("wb") as log:
+    log_descriptor = -1
+    try:
+        parent_fd = _open_directory(log_path.parent, create=True)
+        try:
+            try:
+                existing = os.stat(log_path.name, dir_fd=parent_fd,
+                                   follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                if not stat.S_ISREG(existing.st_mode) or existing.st_nlink != 1:
+                    raise AcceptanceError(
+                        f"log path is not a private regular file: {log_path}")
+                os.unlink(log_path.name, dir_fd=parent_fd)
+            log_descriptor = os.open(
+                log_path.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | \
+                getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0) | \
+                getattr(os, "O_NONBLOCK", 0), 0o600, dir_fd=parent_fd)
+        finally:
+            os.close(parent_fd)
+        info = os.fstat(log_descriptor)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise AcceptanceError(f"log path is not a private regular file: {log_path}")
+        os.ftruncate(log_descriptor, 0)
+        log = os.fdopen(log_descriptor, "wb")
+        log_descriptor = -1
+    except OSError as exc:
+        raise AcceptanceError(f"cannot open log {log_path}: {exc}") from exc
+    except BaseException:
+        if log_descriptor >= 0:
+            os.close(log_descriptor)
+        raise
+    with log:
         try:
             process = subprocess.Popen(command, cwd=ROOT, env=environment,
                                        stdout=log, stderr=subprocess.STDOUT,
@@ -558,7 +854,18 @@ def run_logged(command: list[str], environment: dict[str, str],
         with _ACTIVE_PROCESSES_LOCK:
             _ACTIVE_PROCESSES.add(process)
         try:
-            returncode = process.wait()
+            if timeout_s is None:
+                returncode = process.wait()
+            else:
+                returncode = process.wait(timeout=max(0.001, timeout_s))
+        except subprocess.TimeoutExpired as exc:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+            raise AcceptanceBudgetExceeded(
+                "acceptance item exceeded the remaining time budget") from exc
         except (AcceptanceInterrupted, KeyboardInterrupt):
             try:
                 os.killpg(process.pid, signal.SIGKILL)
@@ -572,37 +879,92 @@ def run_logged(command: list[str], environment: dict[str, str],
     return returncode, time.monotonic() - started
 
 
+def check_deadline(deadline: float | None) -> None:
+    if deadline is not None and time.monotonic() >= deadline:
+        raise AcceptanceBudgetExceeded("acceptance time budget exhausted")
+
+
+def remaining_time(deadline: float | None) -> float | None:
+    if deadline is None:
+        return None
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise AcceptanceBudgetExceeded("acceptance time budget exhausted")
+    return remaining
+
+
+def check_item_budget(item: Item, deadline: float | None) -> None:
+    remaining = remaining_time(deadline)
+    if remaining is not None and item.estimated_duration_s is not None and \
+            item.estimated_duration_s > remaining:
+        raise AcceptanceBudgetExceeded(
+            f"deferred {item.id}: estimated {item.estimated_duration_s:.3f}s exceeds "
+            f"remaining {remaining:.3f}s")
+
+
 def evidence_record(log_path: Path, report_dir: Path,
                     junit_path: Path | None = None) -> dict:
+    log_relative = _evidence_relative_path(log_path, report_dir)
+    log_descriptor = open_evidence_file(report_dir, log_relative)
+    try:
+        log_hash = sha256_fd(log_descriptor)
+    finally:
+        os.close(log_descriptor)
     evidence = {
-        "log": str(log_path.relative_to(report_dir)),
-        "log_sha256": sha256_file(log_path),
+        "log": log_relative,
+        "log_sha256": log_hash,
     }
     if junit_path is not None:
-        evidence["junit"] = str(junit_path.relative_to(report_dir))
-        evidence["junit_sha256"] = sha256_file(junit_path)
+        junit_relative = _evidence_relative_path(junit_path, report_dir)
+        junit_descriptor = open_evidence_file(report_dir, junit_relative)
+        try:
+            evidence["junit"] = junit_relative
+            evidence["junit_sha256"] = sha256_fd(junit_descriptor)
+        finally:
+            os.close(junit_descriptor)
     return evidence
 
 
+def _evidence_relative_path(path: Path, report_dir: Path) -> str:
+    absolute_path = Path(os.path.abspath(path))
+    absolute_root = Path(os.path.abspath(report_dir))
+    try:
+        relative = absolute_path.relative_to(absolute_root)
+    except ValueError as exc:
+        raise AcceptanceError(f"evidence path escapes report root: {path}") from exc
+    value = relative.as_posix()
+    relative_path_parts(value)
+    return value
+
+
 def evidence_valid(record: dict, report_dir: Path) -> bool:
+    if not isinstance(record, dict):
+        return False
     evidence = record.get("evidence")
     if not isinstance(evidence, dict):
         return False
-    root = report_dir.resolve()
+    if "log" not in evidence:
+        return False
     for key, hash_key in (("log", "log_sha256"), ("junit", "junit_sha256")):
+        if key not in evidence and hash_key not in evidence:
+            continue
         relative = evidence.get(key)
         expected = evidence.get(hash_key)
-        if relative is None:
-            continue
         if not isinstance(relative, str) or not isinstance(expected, str):
             return False
-        path = (report_dir / relative).resolve()
         try:
-            path.relative_to(root)
-        except ValueError:
+            relative_path_parts(relative)
+            descriptor = open_evidence_file(report_dir, relative)
+        except (AcceptanceError, OSError):
             return False
-        if not path.is_file() or sha256_file(path) != expected:
+        try:
+            if re.fullmatch(r"[0-9a-f]{64}", expected) is None or \
+                    sha256_fd(descriptor) != expected:
+                return False
+        except OSError:
             return False
+        finally:
+            os.close(descriptor)
     return True
 
 
@@ -622,9 +984,16 @@ def reusable_ctest_index(identity: dict,
                 continue
             if not content_identities_match(identity, state.get("identity", {})):
                 continue
-            state_items = state.get("items")
-            if not isinstance(state_items, list) or \
-                    state.get("summary") != state_summary(state_items):
+            shard_index = state.get("shard_index")
+            shard_count = state.get("shard_count")
+            if isinstance(shard_index, bool) or not isinstance(shard_index, int) or \
+                    shard_index < 0 or isinstance(shard_count, bool) or \
+                    not isinstance(shard_count, int) or shard_count < 1 or \
+                    state.get("status") not in STATUSES:
+                continue
+            try:
+                state_items = validate_state_records(state)
+            except AcceptanceError:
                 continue
         except AcceptanceError:
             continue
@@ -667,7 +1036,9 @@ def reuse_closeout_records(items: list[Item], identity: dict,
 
 def parse_junit(path: Path, expected: list[Item]) -> dict[str, dict]:
     try:
-        root = ET.parse(path).getroot()
+        descriptor = _open_regular_file(path)
+        with os.fdopen(descriptor, "rb") as stream:
+            root = ET.parse(stream).getroot()
     except (OSError, ET.ParseError) as exc:
         raise AcceptanceError(f"cannot parse JUnit {path}: {exc}") from exc
     if root.tag not in ("testsuite", "testsuites"):
@@ -701,6 +1072,8 @@ def parse_junit(path: Path, expected: list[Item]) -> dict[str, dict]:
             duration = float(case.get("time", "0"))
         except ValueError:
             duration = 0.0
+        if not math.isfinite(duration) or duration < 0:
+            raise AcceptanceError(f"JUnit testcase {name!r} has invalid duration")
         cases[name] = {"status": status, "duration_s": duration,
                        "returncode": 0 if status == PASSED else 1,
                        "reason": reason}
@@ -722,24 +1095,34 @@ def parse_junit(path: Path, expected: list[Item]) -> dict[str, dict]:
     return cases
 
 
-def execute_ctest_items(items: list[Item], build_dir: Path,
+def execute_ctest_batch(items: list[Item], build_dir: Path,
                         environment: dict[str, str], test_jobs: int,
-                        report_dir: Path, stem: str) -> dict[str, dict]:
+                        report_dir: Path, stem: str,
+                        deadline: float | None = None) -> dict[str, dict]:
+    remaining = remaining_time(deadline)
     pattern = "^(" + "|".join(re.escape(item.id) for item in items) + ")$"
     junit_path = report_dir / f"{stem}.xml"
+    junit_temporary = report_dir / f".{stem}.{secrets.token_hex(12)}.xml"
     log_path = report_dir / f"{stem}.log"
-    try:
-        junit_path.unlink()
-    except FileNotFoundError:
-        pass
     command = ["ctest", "--test-dir", str(build_dir), "--output-on-failure",
                "-j", str(test_jobs), "-R", pattern,
-               "--output-junit", str(junit_path)]
+               "--output-junit", str(junit_temporary)]
     print(f"[acceptance] ctest {len(items)} item(s), jobs={test_jobs}", flush=True)
-    returncode, duration = run_logged(command, environment, log_path)
-    if not junit_path.is_file():
-        raise AcceptanceError(f"CTest did not publish JUnit: {junit_path}")
-    observed = parse_junit(junit_path, items)
+    try:
+        returncode, duration = run_logged(command, environment, log_path, remaining)
+        observed = parse_junit(junit_temporary, items)
+        parent_fd = _open_directory(report_dir)
+        try:
+            os.replace(junit_temporary.name, junit_path.name,
+                       src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+            os.fsync(parent_fd)
+        finally:
+            os.close(parent_fd)
+    finally:
+        try:
+            _unlink_file(junit_temporary)
+        except OSError:
+            pass
     evidence = evidence_record(log_path, report_dir, junit_path)
     records = {}
     for item in items:
@@ -755,12 +1138,37 @@ def execute_ctest_items(items: list[Item], build_dir: Path,
     return records
 
 
+def execute_ctest_items(items: list[Item], build_dir: Path,
+                        environment: dict[str, str], test_jobs: int,
+                        report_dir: Path, stem: str, *,
+                        itemized: bool = False, checkpoint=None,
+                        deadline: float | None = None) -> dict[str, dict]:
+    if not itemized:
+        check_deadline(deadline)
+        return execute_ctest_batch(items, build_dir, environment, test_jobs,
+                                   report_dir, batch_evidence_stem(stem, items),
+                                   deadline)
+    records: dict[str, dict] = {}
+    for item in items:
+        check_deadline(deadline)
+        check_item_budget(item, deadline)
+        item_stem = item_evidence_stem(stem, item.id)
+        observed = execute_ctest_batch([item], build_dir, environment, test_jobs,
+                                       report_dir, item_stem, deadline)
+        records.update(observed)
+        if checkpoint is not None:
+            checkpoint(records)
+    return records
+
+
 def execute_command_item(item: Item, environment: dict[str, str],
-                         report_dir: Path, stem: str) -> dict:
-    suffix = sha256_bytes(item.id.encode("utf-8"))[:12]
+                          report_dir: Path, stem: str,
+                          deadline: float | None = None) -> dict:
+    suffix = sha256_bytes(item.id.encode("utf-8"))
     log_path = report_dir / f"{stem}-{suffix}.log"
     print(f"[acceptance] command {item.id}", flush=True)
-    returncode, duration = run_logged(item.command or [], environment, log_path)
+    returncode, duration = run_logged(item.command or [], environment, log_path,
+                                      remaining_time(deadline))
     record = item_record(item)
     record.update({
         "status": PASSED if returncode == 0 else FAILED,
@@ -774,16 +1182,32 @@ def execute_command_item(item: Item, environment: dict[str, str],
 
 def execute_command_items(items: list[Item], environment: dict[str, str],
                           report_dir: Path, stem: str,
-                          jobs: int = 1) -> dict[str, dict]:
+                           jobs: int = 1, *, itemized: bool = False,
+                           checkpoint=None,
+                           deadline: float | None = None) -> dict[str, dict]:
     if not items:
         return {}
+    if itemized:
+        records: dict[str, dict] = {}
+        for item in items:
+            check_deadline(deadline)
+            check_item_budget(item, deadline)
+            observed = execute_command_item(item, environment, report_dir,
+                                            stem, deadline)
+            records[item.id] = observed
+            if checkpoint is not None:
+                checkpoint(records)
+        return records
+    check_deadline(deadline)
     if jobs <= 1 or len(items) < 2:
-        return {item.id: execute_command_item(item, environment, report_dir, stem)
+        return {item.id: execute_command_item(item, environment, report_dir, stem,
+                                               deadline)
                 for item in items}
     records: dict[str, dict] = {}
     executor = ThreadPoolExecutor(max_workers=min(jobs, len(items)))
     futures = {
-        executor.submit(execute_command_item, item, environment, report_dir, stem): item
+        executor.submit(execute_command_item, item, environment, report_dir, stem,
+                        deadline): item
         for item in items
     }
     try:
@@ -835,7 +1259,8 @@ def reusable_records(previous: dict | None, items: list[Item],
 
 def run_shard(shard: Shard, *, phase: str, build_dir: Path,
               identity: dict, identity_hash: str, shard_count: int,
-              test_jobs: int, report_dir: Path, resume: bool) -> int:
+              test_jobs: int, report_dir: Path, resume: bool,
+              itemized: bool = False, deadline: float | None = None) -> int:
     path = state_path(report_dir, identity_hash, phase, shard.index, shard_count)
     previous = load_state(path, identity_hash) if resume else None
     records = reusable_records(previous, shard.items, report_dir)
@@ -855,13 +1280,22 @@ def run_shard(shard: Shard, *, phase: str, build_dir: Path,
                 INCOMPLETE, list(records.values()))
     environment = acceptance_environment(build_dir)
     stem = f"{phase}-shard-{shard.index}-of-{shard_count}"
+
+    def checkpoint(observed: dict[str, dict]) -> None:
+        records.update(observed)
+        write_state(path, identity, identity_hash, phase, shard.index,
+                    shard_count, INCOMPLETE, list(records.values()))
+
     try:
         pending_commands = [item for item in shard.items
                             if item.kind == "command" and
                             records[item.id]["status"] != PASSED]
         if pending_commands:
             observed = execute_command_items(pending_commands, environment,
-                                             report_dir, stem, test_jobs)
+                                              report_dir, stem, test_jobs,
+                                              itemized=itemized,
+                                              checkpoint=checkpoint if itemized else None,
+                                              deadline=deadline)
             records.update(observed)
             write_state(path, identity, identity_hash, phase, shard.index,
                         shard_count, INCOMPLETE, list(records.values()))
@@ -869,7 +1303,10 @@ def run_shard(shard: Shard, *, phase: str, build_dir: Path,
                    if item.kind == "ctest" and records[item.id]["status"] != PASSED]
         if pending:
             observed = execute_ctest_items(pending, build_dir, environment,
-                                           test_jobs, report_dir, stem)
+                                            test_jobs, report_dir, stem,
+                                            itemized=itemized,
+                                            checkpoint=checkpoint if itemized else None,
+                                            deadline=deadline)
             records.update(observed)
     except (AcceptanceInterrupted, KeyboardInterrupt):
         for record in records.values():
@@ -961,9 +1398,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--all-shards", action="store_true",
                         help="run the complete selection and aggregate")
-    parser.add_argument("--mode", choices=("auto", "single", "sharded"),
+    parser.add_argument("--mode", choices=("auto", "single", "sharded", "itemized"),
                         default="auto",
-                        help="execution mode (default: single for fresh all-shard runs)")
+                         help="execution mode (default: itemized for all-shard runs)")
     parser.add_argument("--report-dir", default=".tmp/acceptance")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--include", action="append", default=[],
@@ -975,9 +1412,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--base", help="base revision for gates branch-diff check")
     parser.add_argument("--weight-mode", choices=("auto", "history", "timeout"),
                         default="auto",
-                        help="shard weight source (default: history when available)")
+                        help="duration estimate source for ordering/budget "
+                             "(default: history when available)")
     parser.add_argument("--duration-model", type=Path,
                         help="explicit duration model JSON")
+    parser.add_argument("--max-seconds", type=float,
+                        help="soft wall-clock budget checked between acceptance items")
     args = parser.parse_args(argv)
     if args.shard_count < 1:
         parser.error("--shard-count must be positive")
@@ -985,6 +1425,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error("--shard-index must be in [0, --shard-count)")
     if args.test_jobs is not None and args.test_jobs < 1:
         parser.error("--test-jobs must be positive")
+    if args.max_seconds is not None and \
+            (not math.isfinite(args.max_seconds) or args.max_seconds <= 0):
+        parser.error("--max-seconds must be a positive finite number")
     if args.phase == "aggregate":
         if args.target_phase is None:
             parser.error("--phase aggregate requires --target-phase")
@@ -1034,21 +1477,24 @@ def interrupt_handler(signum, frame) -> None:
 
 def run_all_shards(shards: list[Shard], *, phase: str, build_dir: Path,
                    identity: dict, identity_hash: str, shard_count: int,
-                   test_jobs: int, report_dir: Path, resume: bool) -> int:
+                    test_jobs: int, report_dir: Path, resume: bool,
+                    itemized: bool = False, deadline: float | None = None) -> int:
     statuses = []
     for shard in shards:
         statuses.append(run_shard(shard, phase=phase, build_dir=build_dir,
                                   identity=identity,
                                   identity_hash=identity_hash,
                                   shard_count=shard_count, test_jobs=test_jobs,
-                                  report_dir=report_dir, resume=resume))
+                                  report_dir=report_dir, resume=resume,
+                                  itemized=itemized, deadline=deadline))
     return aggregate(report_dir, identity, identity_hash, phase, shards,
                      shard_count)
 
 
 def run_single(shards: list[Shard], *, phase: str, build_dir: Path,
                identity: dict, identity_hash: str, shard_count: int,
-               test_jobs: int, report_dir: Path, resume: bool) -> int:
+               test_jobs: int, report_dir: Path, resume: bool,
+               deadline: float | None = None) -> int:
     items = [item for shard in shards for item in shard.items]
     records: dict[str, dict] = {}
     if resume:
@@ -1084,13 +1530,15 @@ def run_single(shards: list[Shard], *, phase: str, build_dir: Path,
                             records[item.id]["status"] != PASSED]
         if pending_commands:
             records.update(execute_command_items(pending_commands, environment,
-                                                 report_dir, stem, test_jobs))
+                                                  report_dir, stem, test_jobs,
+                                                  deadline=deadline))
         pending = [item for item in items
                    if item.kind == "ctest" and
                    records[item.id]["status"] != PASSED]
         if pending:
             records.update(execute_ctest_items(pending, build_dir, environment,
-                                               test_jobs, report_dir, stem))
+                                                test_jobs, report_dir, stem,
+                                                deadline=deadline))
     except (AcceptanceInterrupted, KeyboardInterrupt):
         for record in records.values():
             if record["status"] != PASSED:
@@ -1131,8 +1579,8 @@ def run_single(shards: list[Shard], *, phase: str, build_dir: Path,
 def resolve_execution_mode(args: argparse.Namespace) -> str:
     if args.mode != "auto":
         return args.mode
-    if args.phase != "aggregate" and args.all_shards and not args.resume:
-        return "single"
+    if args.phase != "aggregate" and args.all_shards:
+        return "itemized"
     return "sharded"
 
 
@@ -1148,6 +1596,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.duration_model is not None else None
     duration_model = resolve_duration_model(report_dir, phase,
                                             args.weight_mode, model_path)
+    deadline = time.monotonic() + args.max_seconds \
+        if args.max_seconds is not None else None
     items, selection = select_items(args, build_dir, phase, duration_model)
     shards = weighted_shards(items, args.shard_count)
     identity, identity_hash = build_identity(
@@ -1167,19 +1617,26 @@ def main(argv: list[str] | None = None) -> int:
     previous = signal.signal(signal.SIGTERM, interrupt_handler)
     try:
         if args.all_shards:
-            runner = run_single if resolve_execution_mode(args) == "single" \
-                else run_all_shards
+            mode = resolve_execution_mode(args)
+            runner = run_single if mode == "single" else run_all_shards
             return runner(shards, phase=phase, build_dir=build_dir,
                           identity=identity,
                           identity_hash=identity_hash,
                           shard_count=args.shard_count,
                           test_jobs=test_jobs, report_dir=report_dir,
-                          resume=args.resume)
+                          resume=args.resume,
+                          deadline=deadline,
+                          **({"itemized": True} if mode == "itemized" else {}))
         return run_shard(shards[args.shard_index], phase=phase,
                          build_dir=build_dir, identity=identity,
                          identity_hash=identity_hash,
                          shard_count=args.shard_count, test_jobs=test_jobs,
-                         report_dir=report_dir, resume=args.resume)
+                         report_dir=report_dir, resume=args.resume,
+                         itemized=args.mode in ("auto", "itemized"),
+                         deadline=deadline)
+    except AcceptanceBudgetExceeded as exc:
+        print(f"[acceptance] budget exhausted: {exc}", file=sys.stderr, flush=True)
+        return 124
     except (AcceptanceInterrupted, KeyboardInterrupt) as exc:
         print(f"[acceptance] interrupted: {exc}", file=sys.stderr, flush=True)
         return 130

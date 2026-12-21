@@ -15,6 +15,8 @@ add_library(tc_core STATIC
     frontend/arena.c
     frontend/num.c
     frontend/lex.c
+    frontend/vec.c
+    frontend/string_pool.c
     frontend/parse.c
     frontend/mem_stats.c
     frontend/module.c

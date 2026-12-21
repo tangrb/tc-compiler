@@ -348,6 +348,105 @@ MUTANTS = [
         "test": [sys.executable, "tests/adversarial/backend_efficiency_m2_adversary.py",
                  "--check", "--evidence-only"],
     },
+    {
+        "name": "smallvec-finalize-partial-mutation",
+        "file": "src/frontend/vec.c",
+        "old": "    fresh = tc_arena_alloc(arena, bytes);\n"
+               "    if (fresh == NULL) {\n"
+               "        return NULL;\n"
+               "    }\n"
+               "    memcpy(fresh, vec->items, bytes);",
+        "new": "    fresh = tc_arena_alloc(arena, bytes);\n"
+               "    if (fresh == NULL) {\n"
+               "        vec->count = 0;\n"
+               "        return NULL;\n"
+               "    }\n"
+               "    memcpy(fresh, vec->items, bytes);",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
+    {
+        "name": "chunkvec-compact-capacity",
+        "file": "src/frontend/vec.c",
+        "old": "void *tc_chunk_vec_compact(TcChunkVec *vec, TcArena *destination) {\n"
+               "    void *fresh;\n"
+               "    size_t bytes;\n"
+               "    size_t i;\n"
+               "    if (vec == NULL || destination == NULL || vec->count == 0) {\n"
+               "        return NULL;\n"
+               "    }\n"
+               "    bytes = tc_checked_mul_size(vec->count, vec->element_size);",
+        "new": "void *tc_chunk_vec_compact(TcChunkVec *vec, TcArena *destination) {\n"
+               "    void *fresh;\n"
+               "    size_t bytes;\n"
+               "    size_t i;\n"
+               "    if (vec == NULL || destination == NULL || vec->count == 0) {\n"
+               "        return NULL;\n"
+               "    }\n"
+               "    bytes = tc_checked_mul_size(vec->capacity, vec->element_size);",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
+    {
+        "name": "token-string-early-release",
+        "file": "src/frontend/parse.c",
+        "old": "    parse_module_body(parser, module);\n"
+               "    tc_arena_destroy(&module->token_arena);",
+        "new": "    tc_arena_destroy(&module->token_arena);\n"
+               "    parse_module_body(parser, module);",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
+    {
+        "name": "parse-union-kind-guard",
+        "file": "src/frontend/parse.h",
+        "old": "static inline TcParseInstr *tc_parse_stmt_instr(TcParseStmt *stmt) {\n"
+               "    assert(stmt->kind == TC_STMT_INSTR);\n"
+               "    return &stmt->as.instr;\n"
+               "}",
+        "new": "static inline TcParseInstr *tc_parse_stmt_instr(TcParseStmt *stmt) {\n"
+               "    (void)stmt;\n"
+               "    return &stmt->as.instr;\n"
+               "}",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
+    {
+        "name": "string-pool-dense-rehash",
+        "file": "src/frontend/string_pool.c",
+        "old": "        for (i = 0; i < pool->capacity; i++) {\n"
+               "            if (pool->items[i] == NULL) {\n"
+               "                continue;\n"
+               "            }",
+        "new": "        for (i = 0; i < pool->count; i++) {",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
+    {
+        "name": "string-pool-embedded-nul",
+        "file": "src/frontend/string_pool.c",
+        "old": "    if (pool == NULL || bytes == NULL || size == SIZE_MAX ||\n"
+               "        memchr(bytes, '\\0', size) != NULL) {",
+        "new": "    if (pool == NULL || bytes == NULL || size == SIZE_MAX) {",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
+    {
+        "name": "chunkvec-first-chunk-partial-publish",
+        "file": "src/frontend/vec.c",
+        "old": "        target = tc_arena_alloc(vec->arena, bytes);\n"
+               "        if (target == NULL) {\n"
+               "            return -1;\n"
+               "        }\n"
+               "        vec->chunks = chunks;",
+        "new": "        vec->chunks = chunks;\n"
+               "        target = tc_arena_alloc(vec->arena, bytes);\n"
+               "        if (target == NULL) {\n"
+               "            return -1;\n"
+               "        }",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
 ]
 
 

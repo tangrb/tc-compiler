@@ -35,7 +35,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(HERE))
 import toolchain  # noqa: E402
+import release_gate_evidence  # noqa: E402
 
 CASE_ID = "TC-REL-S10-0001"
 
@@ -198,16 +200,21 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "--json isDraft --jq '.isDraft'",
             'elif [[ "$release_state" == *"release not found"* ]]; then',
             'echo "$release_state" >&2',
-            'gate_tag="gate-v${release_version%%[-+]*}"',
-            '"+refs/tags/$gate_tag:refs/tags/$gate_tag"',
-            'if [[ "$(git cat-file -t "refs/tags/$gate_tag")" != "tag" ]]; then',
-            'if [[ "$gate_commit" != "$RELEASE_COMMIT" ]]; then',
-            'if ! git merge-base --is-ancestor "$gate_commit" "$RELEASE_COMMIT"; then',
+            'phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"',
+            "python3 tests/tools/release_gate_evidence.py",
+            '--phase-spec "$phase_spec"',
+            '--release-tag "$RELEASE_TAG"',
+            '--release-commit "$RELEASE_COMMIT"',
+            "--fetch",
             'if [[ "$release_state" == "true" && "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then',
             'gh run download "$run_id" --name gdb-e2e-evidence'):
         require(needle, f"release workflow lacks gate {needle!r}")
     if "gh release list --limit 100" in workflow:
         failures.append(f"{CASE_ID}: release lookup must bind the tag directly")
+    if 'gate_tag="gate-v${release_version%%[-+]*}"' in workflow:
+        failures.append(f"{CASE_ID}: release must not use the obsolete single-gate check")
+    if workflow.count("python3 tests/tools/release_gate_evidence.py") != 1:
+        failures.append(f"{CASE_ID}: release gate evidence must run exactly once")
     if "--phase ctest" in workflow or "--phase gates" in workflow:
         failures.append(f"{CASE_ID}: release must reuse candidate bundles, not rerun full phases")
     if workflow.count("tests/tools/acceptance_bundle.py verify") != 2:
@@ -277,7 +284,7 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
     if not 0 <= wait_step < bundle_step:
         failures.append(
             f"{CASE_ID}: release does not wait for tag CI and ASan before bundle verification")
-    gate_check = workflow.find('gate_tag="gate-v${release_version%%[-+]*}"')
+    gate_check = workflow.find('phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"')
     duplicate_check = workflow.find("Release $RELEASE_TAG is already published")
     evidence_directory = workflow.find("mkdir -p build")
     if not 0 <= gate_check < duplicate_check < evidence_directory:
@@ -347,6 +354,24 @@ def check_gdb_workflow(failures: list[str]) -> None:
         if forbidden in workflow:
             failures.append(
                 f"{CASE_ID}: GDB evidence workflow must not contain {forbidden!r}")
+
+
+def check_release_gate_surface(failures: list[str]) -> None:
+    script = ROOT / "tests/tools/release_gate_evidence.py"
+    if not script.is_file():
+        failures.append(f"{CASE_ID}: release gate evidence script is missing")
+        return
+    phase_spec = ROOT / "docs/plans/TC-PhaseSpec-0.0.52.json"
+    try:
+        payload = json.loads(phase_spec.read_text(encoding="utf-8"))
+        gates, conditional = release_gate_evidence.validate_phase_spec(payload, "0.0.52")
+    except (OSError, ValueError, release_gate_evidence.GateEvidenceError) as exc:
+        failures.append(f"{CASE_ID}: invalid release PhaseSpec: {exc}")
+        return
+    if [gate["id"] for gate in gates] != ["G16a", "G16b"]:
+        failures.append(f"{CASE_ID}: release PhaseSpec gate set drifted")
+    if [item["id"] for item in conditional] != ["M4"]:
+        failures.append(f"{CASE_ID}: release PhaseSpec conditional set drifted")
 
 
 def check_release_surface(failures: list[str]) -> None:
@@ -445,6 +470,7 @@ def check_release_surface(failures: list[str]) -> None:
         failures.append(f"{CASE_ID}: relocated release-layout test is not registered")
     workflow = read(".github/workflows/release.yml")
     check_release_workflow(failures, workflow)
+    check_release_gate_surface(failures)
     check_gdb_workflow(failures)
     ci_workflow = read(".github/workflows/ci.yml")
     if "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]" not in ci_workflow:
@@ -652,7 +678,7 @@ def check_docs(failures: list[str]) -> None:
     workflow_checks = re.search(
         r"(\d+) release-workflow structure/mutation/shell",
         read("tests/adversarial/README.md"))
-    if workflow_checks is None or workflow_checks.group(1) != "257":
+    if workflow_checks is None or workflow_checks.group(1) != "256":
         failures.append(
             f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
     gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
@@ -970,26 +996,19 @@ def selftest() -> int:
                                    "replacing existing release", 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace('gate_tag="gate-v${release_version%%[-+]*}"',
-                                   'gate_tag="gate-v0.0.50"', 1),
-         check_release_surface),
-        (".github/workflows/release.yml",
-         lambda text: text.replace('"+refs/tags/$gate_tag:refs/tags/$gate_tag"',
-                                   '"+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"', 1),
-         check_release_surface),
-        (".github/workflows/release.yml",
          lambda text: text.replace(
-             'if [[ "$(git cat-file -t "refs/tags/$gate_tag")" != "tag" ]]; then',
-             "if false; then", 1),
+             'phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"',
+             'phase_spec="docs/plans/TC-PhaseSpec-0.0.50.json"', 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace('if [[ "$gate_commit" != "$RELEASE_COMMIT" ]]; then',
-                                   "if false; then", 1),
+         lambda text: text.replace("python3 tests/tools/release_gate_evidence.py",
+                                   "true", 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace(
-             'if ! git merge-base --is-ancestor "$gate_commit" "$RELEASE_COMMIT"; then',
-             "if false; then", 1),
+         lambda text: text.replace('            --release-commit "$RELEASE_COMMIT" \\\n', "", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("            --fetch\n", "", 1),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace('gh release view "$RELEASE_TAG"',
@@ -1029,7 +1048,7 @@ def selftest() -> int:
          lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
          check_docs),
         ("tests/adversarial/README.md",
-         lambda text: text.replace("257 release-workflow structure/mutation/shell",
+         lambda text: text.replace("256 release-workflow structure/mutation/shell",
                                    "246 release-workflow structure/mutation/shell", 1),
          check_docs),
     )
@@ -1049,6 +1068,10 @@ def selftest() -> int:
         subprocess.run = original_run
     if output is not None or not failures:
         print("release audit selftest: nm failure was not rejected")
+        return 1
+
+    if release_gate_evidence.selftest() != 0:
+        print("release audit selftest: gate evidence selftest failed")
         return 1
 
     original_which = toolchain.which

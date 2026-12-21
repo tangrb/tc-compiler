@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from contextlib import redirect_stdout
 import io
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "tests" / "tools"))
 import acceptance  # noqa: E402
 import acceptance_bundle  # noqa: E402
+import acceptance_report  # noqa: E402
 import test_impact  # noqa: E402
 
 CHECKS = 0
@@ -54,6 +56,15 @@ def main() -> int:
             acceptance.canonical_json(identity))
         items = [acceptance.Item(id=name, kind="ctest")
                  for name in ("alpha", "beta")]
+        check(acceptance.item_evidence_stem("ctest", "alpha") ==
+              acceptance.item_evidence_stem("ctest", "alpha"),
+              "item evidence names must be stable across resume calls")
+        check(acceptance.batch_evidence_stem("ctest", items) ==
+              acceptance.batch_evidence_stem("ctest", list(reversed(items))),
+              "batch evidence names must not depend on item order")
+        check(acceptance.batch_evidence_stem("ctest", items) !=
+              acceptance.batch_evidence_stem("ctest", items[:1]),
+              "batch subsets must not share overwritable evidence names")
         shards = acceptance.weighted_shards(items, 2)
 
         status, output = aggregate_status(report, identity, identity_hash,
@@ -119,12 +130,131 @@ def main() -> int:
         check(observed["skip"]["status"] == acceptance.FAILED and
               observed["disabled"]["status"] == acceptance.FAILED,
               "SKIP and disabled must fail closed")
+        invalid_duration = root / "invalid-duration.xml"
+        invalid_duration.write_text(
+            '<testsuite tests="1"><testcase name="bad" time="nan"/></testsuite>',
+            encoding="utf-8")
+        expect_error(lambda: acceptance.parse_junit(
+                      invalid_duration, [acceptance.Item(id="bad", kind="ctest")]),
+                     "non-finite JUnit durations must be rejected")
 
         traversal = acceptance.item_record(items[0], acceptance.PASSED)
         traversal["evidence"] = {"log": "../outside.log",
                                  "log_sha256": "0" * 64}
         check(not acceptance.evidence_valid(traversal, report),
               "evidence path traversal must be rejected")
+        check(not acceptance.evidence_valid(
+                  acceptance.item_record(items[0], acceptance.PASSED, evidence={}),
+                  report),
+              "passed records without log evidence must be rejected")
+        for invalid_path in ("/absolute.log", "a//b.log", "a/./b.log",
+                             "a/../b.log", "bad\0name.log"):
+            invalid_evidence = acceptance.item_record(
+                items[0], acceptance.PASSED,
+                evidence={"log": invalid_path, "log_sha256": "0" * 64})
+            check(not acceptance.evidence_valid(invalid_evidence, report),
+                  f"non-canonical evidence path must be rejected: {invalid_path!r}")
+
+        symlink_report = root / "symlink-evidence"
+        symlink_report.mkdir()
+        symlink_target = symlink_report / "target.log"
+        symlink_target.write_bytes(b"ok\n")
+        (symlink_report / "link.log").symlink_to(symlink_target)
+        symlink_record = acceptance.item_record(
+            items[0], acceptance.PASSED,
+            evidence={"log": "link.log",
+                      "log_sha256": acceptance.sha256_file(symlink_target)})
+        check(not acceptance.evidence_valid(symlink_record, symlink_report),
+              "evidence symlinks must be rejected")
+        symlink_dir = root / "symlink-evidence-dir"
+        symlink_dir.mkdir()
+        (symlink_dir / "nested").symlink_to(symlink_report, target_is_directory=True)
+        symlink_record["evidence"]["log"] = "nested/target.log"
+        check(not acceptance.evidence_valid(symlink_record, symlink_dir),
+              "evidence paths through symlinked directories must be rejected")
+        hardlink_report = root / "hardlink-evidence"
+        hardlink_report.mkdir()
+        hardlink_target = hardlink_report / "target.log"
+        hardlink_target.write_bytes(b"ok\n")
+        os.link(hardlink_target, hardlink_report / "hardlink.log")
+        hardlink_record = acceptance.item_record(
+            items[0], acceptance.PASSED,
+            evidence={"log": "hardlink.log",
+                      "log_sha256": acceptance.sha256_file(hardlink_target)})
+        check(not acceptance.evidence_valid(hardlink_record, hardlink_report),
+              "hardlinked evidence must be rejected")
+
+        state_report = root / "symlink-state-report"
+        state_outside = root / "symlink-state-outside"
+        state_report.mkdir()
+        outside_state = acceptance.state_path(
+            state_outside, identity_hash, "ctest", 0, 1)
+        acceptance.write_state(outside_state, identity, identity_hash, "ctest",
+                               0, 1, acceptance.PASSED, records)
+        (state_report / identity_hash).symlink_to(
+            state_outside / identity_hash, target_is_directory=True)
+        expect_error(lambda: acceptance.load_state_any(acceptance.state_path(
+                      state_report, identity_hash, "ctest", 0, 1)),
+                     "state paths through symlinked directories must be rejected")
+        try:
+            acceptance_report.read_state(acceptance.state_path(
+                state_report, identity_hash, "ctest", 0, 1))
+        except acceptance_report.ReportError:
+            check(True, "reports must reuse symlink-safe state reads")
+        else:
+            check(False, "reports must reuse symlink-safe state reads")
+
+        nan_state = root / "nan-state.json"
+        nan_state.write_text(
+            '{"schema":1,"identity":{"value":NaN},"identity_sha256":"x"}',
+            encoding="utf-8")
+        expect_error(lambda: acceptance.load_state_any(nan_state),
+                     "non-standard JSON constants must be rejected")
+        invalid_record = acceptance.item_record(items[0], acceptance.PASSED)
+        invalid_record["weight"] = True
+        try:
+            acceptance.validate_record_shape(invalid_record)
+        except acceptance.AcceptanceError:
+            check(True, "boolean weights must be rejected")
+        else:
+            check(False, "boolean weights must be rejected")
+        invalid_record = acceptance.item_record(items[0], acceptance.PASSED,
+                                                duration_s=float("nan"))
+        try:
+            acceptance.validate_record_shape(invalid_record)
+        except acceptance.AcceptanceError:
+            check(True, "non-finite durations must be rejected")
+        else:
+            check(False, "non-finite durations must be rejected")
+
+        atomic_report = root / "symlink-atomic-report"
+        atomic_outside = root / "symlink-atomic-outside"
+        atomic_report.mkdir()
+        atomic_outside.mkdir()
+        (atomic_report / "redirect").symlink_to(
+            atomic_outside, target_is_directory=True)
+        expect_error(lambda: acceptance.atomic_write_json(
+                      atomic_report / "redirect" / "state.json", {}),
+                     "atomic state writes through symlinked directories must be rejected")
+        check(not (atomic_outside / "state.json").exists(),
+              "rejected atomic writes must not publish outside the report root")
+
+        log_target = root / "run-logged-target.log"
+        log_target.write_bytes(b"sentinel\n")
+        log_link = root / "run-logged-link.log"
+        log_link.symlink_to(log_target)
+        expect_error(lambda: acceptance.run_logged(
+                      [sys.executable, "-c", "pass"], {}, log_link),
+                     "subprocess logs must not follow symlinks")
+        check(log_target.read_bytes() == b"sentinel\n",
+              "rejected subprocess logs must not truncate their targets")
+
+        copy_target = root / "copied-evidence.log"
+        expect_error(lambda: acceptance.copy_evidence_file(
+                      symlink_report, "target.log", "0" * 64, copy_target),
+                     "evidence copying must verify the expected digest")
+        check(not copy_target.exists(),
+              "failed evidence copies must not publish partial files")
 
         failed = acceptance.item_record(items[0], acceptance.FAILED)
         incomplete = acceptance.item_record(items[1], acceptance.INCOMPLETE)

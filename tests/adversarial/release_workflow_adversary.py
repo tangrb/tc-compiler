@@ -571,21 +571,14 @@ def main() -> int:
         ("duplicate-release-guard", release.replace(
             "Release $RELEASE_TAG is already published",
             "replacing existing release", 1)),
-        ("gate-tag-derivation", release.replace(
-            'gate_tag="gate-v${release_version%%[-+]*}"',
-            'gate_tag="gate-v0.0.50"', 1)),
-        ("gate-tag-fetch", release.replace(
-            '"+refs/tags/$gate_tag:refs/tags/$gate_tag"',
-            '"+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"', 1)),
-        ("gate-tag-annotated", release.replace(
-            'if [[ "$(git cat-file -t "refs/tags/$gate_tag")" != "tag" ]]; then',
-            "if false; then", 1)),
-        ("gate-tag-commit", release.replace(
-            'if [[ "$gate_commit" != "$RELEASE_COMMIT" ]]; then',
-            "if false; then", 1)),
-        ("gate-tag-ancestor", release.replace(
-            'if ! git merge-base --is-ancestor "$gate_commit" "$RELEASE_COMMIT"; then',
-            "if false; then", 1)),
+        ("gate-phase-spec", release.replace(
+            'phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"',
+            'phase_spec="docs/plans/TC-PhaseSpec-0.0.50.json"', 1)),
+        ("gate-evidence-bypass", release.replace(
+            "python3 tests/tools/release_gate_evidence.py", "true", 1)),
+        ("gate-release-commit", release.replace(
+            '            --release-commit "$RELEASE_COMMIT" \\\n', "", 1)),
+        ("gate-fetch", release.replace("            --fetch\n", "", 1)),
         ("release-direct-query", release.replace(
             'gh release view "$RELEASE_TAG"',
             "gh release list --limit 100", 1)),

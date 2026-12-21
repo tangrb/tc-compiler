@@ -44,15 +44,68 @@ typedef struct TcMember {
     TcSpan span; /* declaration name / import name */
     int is_public;
     TcMemberKind kind;
-    TcParseStruct *structure;
-    TcParseConstDecl *value_decl;
-    TcParseFunc *func;
-    uint32_t import_target;
+    union {
+        TcParseStruct *structure;
+        TcParseConstDecl *value_decl;
+        TcParseFunc *func;
+        uint32_t import_target;
+    } as;
     size_t decl_index; /* index in parse->consts for const/static */
-    TcStructDef *sdef;
-    const TcType *type;
+    union {
+        struct {
+            TcStructDef *sdef;
+            const TcType *type;
+        } structure;
+        const TcType *value_type;
+    } result;
     TcFuncSig sig;
 } TcMember;
+
+static inline TcParseStruct *tc_member_struct(TcMember *member) {
+    assert(member->kind == TC_MEM_STRUCT);
+    return member->as.structure;
+}
+static inline const TcParseStruct *tc_member_struct_const(const TcMember *member) {
+    assert(member->kind == TC_MEM_STRUCT);
+    return member->as.structure;
+}
+static inline TcParseConstDecl *tc_member_value(TcMember *member) {
+    assert(member->kind == TC_MEM_CONST || member->kind == TC_MEM_STATIC);
+    return member->as.value_decl;
+}
+static inline const TcParseConstDecl *tc_member_value_const(const TcMember *member) {
+    assert(member->kind == TC_MEM_CONST || member->kind == TC_MEM_STATIC);
+    return member->as.value_decl;
+}
+static inline TcParseFunc *tc_member_func(TcMember *member) {
+    assert(member->kind == TC_MEM_FUNC);
+    return member->as.func;
+}
+static inline const TcParseFunc *tc_member_func_const(const TcMember *member) {
+    assert(member->kind == TC_MEM_FUNC);
+    return member->as.func;
+}
+static inline uint32_t tc_member_import_target(const TcMember *member) {
+    assert(member->kind == TC_MEM_IMPORT);
+    return member->as.import_target;
+}
+static inline TcStructDef *tc_member_sdef(TcMember *member) {
+    assert(member->kind == TC_MEM_STRUCT);
+    return member->result.structure.sdef;
+}
+static inline const TcStructDef *tc_member_sdef_const(const TcMember *member) {
+    assert(member->kind == TC_MEM_STRUCT);
+    return member->result.structure.sdef;
+}
+static inline const TcType *tc_member_type(const TcMember *member) {
+    assert(member->kind != TC_MEM_IMPORT);
+    return member->kind == TC_MEM_STRUCT ? member->result.structure.type
+                                         : member->result.value_type;
+}
+static inline void tc_member_set_type(TcMember *member, const TcType *type) {
+    assert(member->kind != TC_MEM_STRUCT && member->kind != TC_MEM_IMPORT);
+    member->result.value_type = type;
+}
 
 typedef struct {
     TcModuleInfo *info;

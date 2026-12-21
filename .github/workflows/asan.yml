@@ -61,6 +61,7 @@ jobs:
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --shard-count 4 --all-shards --test-jobs "$TC_TEST_JOBS" \
+            --mode itemized \
             --report-dir .tmp/acceptance/asan-core
 
       - name: Upload core ASan acceptance reports
@@ -113,6 +114,7 @@ jobs:
         run: |
           python3 tests/acceptance.py --build-dir build-asan --phase gates \
             --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
+            --mode itemized \
             --report-dir .tmp/acceptance/asan-gates
 
       - name: Upload gate ASan acceptance reports

@@ -1,6 +1,8 @@
 /* TC 0.0.46 SYN parser (standard §14, §4.2, §4.11.3). */
 #include "frontend/parse.h"
 #include "frontend/mem_stats.h"
+#include "frontend/string_pool.h"
+#include "frontend/vec.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -21,8 +23,10 @@ typedef struct {
 
 typedef struct {
     TcArena *arena;
+    TcArena *scratch;
+    TcStringPool *strings;
     TcParseModule *module;
-    TcToken *tokens;
+    TcChunkVec *tokens;
     size_t ntokens;
     size_t pos;
     int is_program;
@@ -85,38 +89,40 @@ static void parse_fail(TcParser *p, TcDiagCode code, const TcToken *token) {
     parse_fail_span(p, code, token->span);
 }
 
-static TcToken *peek(TcParser *p) {
-    if (p->pos < p->ntokens) {
-        return &p->tokens[p->pos];
+static const TcToken *token_at(TcParser *p, size_t index) {
+    const TcToken *token = (const TcToken *)tc_chunk_vec_at(p->tokens, index);
+    if (token != NULL) {
+        return token;
     }
-    return &p->tokens[p->ntokens - 1u];
+    return (const TcToken *)tc_chunk_vec_at(p->tokens, p->ntokens - 1u);
 }
 
-static TcToken *peek2(TcParser *p) {
-    if (p->pos + 1u < p->ntokens) {
-        return &p->tokens[p->pos + 1u];
-    }
-    return &p->tokens[p->ntokens - 1u];
+static const TcToken *peek(TcParser *p) {
+    return token_at(p, p->pos);
 }
 
-static TcToken *advance(TcParser *p) {
-    TcToken *token = peek(p);
+static const TcToken *peek2(TcParser *p) {
+    return token_at(p, p->pos + 1u);
+}
+
+static const TcToken *advance(TcParser *p) {
+    const TcToken *token = peek(p);
     if (token->kind != TC_TOK_EOF) {
         p->pos++;
     }
     return token;
 }
 
-static TcToken *expect(TcParser *p, TcTokenKind kind) {
-    TcToken *token = peek(p);
+static const TcToken *expect(TcParser *p, TcTokenKind kind) {
+    const TcToken *token = peek(p);
     if (token->kind != kind) {
         parse_fail(p, TC_CE_SYNTAX, token);
     }
     return advance(p);
 }
 
-static TcToken *expect_ident(TcParser *p) {
-    TcToken *token = peek(p);
+static const TcToken *expect_ident(TcParser *p) {
+    const TcToken *token = peek(p);
     if (token->kind == TC_TOK_SELF && p->is_program) {
         /* §4.2/§4.8: #program may not use Self anywhere.  The rule is applied
          * uniformly, including IDENT-only declaration positions. */
@@ -131,7 +137,7 @@ static TcToken *expect_ident(TcParser *p) {
 }
 
 static void expect_nl(TcParser *p) {
-    TcToken *token = peek(p);
+    const TcToken *token = peek(p);
     if (token->kind != TC_TOK_NL) {
         parse_fail(p, TC_CE_SYNTAX, token);
     }
@@ -179,7 +185,7 @@ static int enclosing_blocks_paired(TcParser *p) {
     int depth = 0;
     size_t ends = 0;
     for (i = p->pos; i < p->ntokens; i++) {
-        TcTokenKind kind = p->tokens[i].kind;
+        TcTokenKind kind = token_at(p, i)->kind;
         if (kind == TC_TOK_EOF || kind == TC_TOK_PROGRAM ||
             kind == TC_TOK_LIB) {
             /* A new module pattern cannot close the current block. */
@@ -299,7 +305,7 @@ static TcParseType *new_type(TcParser *p, TcParseTypeKind kind, TcSpan span) {
 
 static TcParseType *parse_type_depth(TcParser *p, unsigned depth);
 
-static TcParseType *parse_type_fnptr(TcParser *p, TcToken *keyword,
+static TcParseType *parse_type_fnptr(TcParser *p, const TcToken *keyword,
                                      unsigned depth) {
     TcParseType *type = new_type(p, TC_PTYPE_FNPTR, keyword->span);
     TcVec params = {0};
@@ -326,7 +332,7 @@ static TcParseType *parse_type_fnptr(TcParser *p, TcToken *keyword,
 }
 
 static TcParseType *parse_type_depth(TcParser *p, unsigned depth) {
-    TcToken *token = peek(p);
+    const TcToken *token = peek(p);
     if (depth > TC_FRONTEND_MAX_NESTING) {
         parse_impl_limit(p);
     }
@@ -356,7 +362,7 @@ static TcParseType *parse_type_depth(TcParser *p, unsigned depth) {
         type->base = token->text;
         advance(p);
         if (peek(p)->kind == TC_TOK_DOT) {
-            TcToken *member;
+            const TcToken *member;
             advance(p);
             member = expect_ident(p);
             type->member = member->text;
@@ -379,7 +385,7 @@ static TcParseType *parse_type(TcParser *p) {
 }
 
 static TcParseValue parse_value(TcParser *p) {
-    TcToken *token = peek(p);
+    const TcToken *token = peek(p);
     TcParseValue value;
     memset(&value, 0, sizeof(value));
     value.span = token->span;
@@ -431,7 +437,7 @@ static TcParseValue parse_value(TcParser *p) {
         value.base_span = token->span;
         advance(p);
         while (peek(p)->kind == TC_TOK_DOT) {
-            TcToken *field_token;
+            const TcToken *field_token;
             advance(p);
             field_token = expect_ident(p);
             vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
@@ -445,7 +451,7 @@ static TcParseValue parse_value(TcParser *p) {
     case TC_TOK_SELF: {
         TcVec fields = {0};
         TcVec field_spans = {0};
-        TcToken *field_token;
+        const TcToken *field_token;
         if (p->is_program) {
             parse_fail(p, TC_CE_PROGRAM_MODE_MISUSE, token);
         }
@@ -482,7 +488,7 @@ static TcParseValue parse_value(TcParser *p) {
 }
 
 static void parse_lvalue(TcParser *p, TcParseInstr *instr) {
-    TcToken *token = peek(p);
+    const TcToken *token = peek(p);
     if (token->kind == TC_TOK_DISCARD) {
         instr->dst_discard = 1;
         advance(p);
@@ -495,7 +501,7 @@ static void parse_lvalue(TcParser *p, TcParseInstr *instr) {
         instr->dst_base_span = token->span;
         advance(p);
         while (peek(p)->kind == TC_TOK_DOT) {
-            TcToken *field_token;
+            const TcToken *field_token;
             advance(p);
             field_token = expect_ident(p);
             vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
@@ -509,7 +515,7 @@ static void parse_lvalue(TcParser *p, TcParseInstr *instr) {
     if (token->kind == TC_TOK_SELF) {
         TcVec fields = {0};
         TcVec field_spans = {0};
-        TcToken *field_token;
+        const TcToken *field_token;
         if (p->is_program) {
             parse_fail(p, TC_CE_PROGRAM_MODE_MISUSE, token);
         }
@@ -546,24 +552,24 @@ static TcParseArg parse_arg(TcParser *p) {
     memset(&arg, 0, sizeof(arg));
     arg.span = peek(p)->span;
     if (peek(p)->kind == TC_TOK_IDENT && peek2(p)->kind == TC_TOK_COLON) {
-        TcToken *name = advance(p);
+        const TcToken *name = advance(p);
         advance(p);
         arg.name = name->text;
         arg.kind = TC_PARG_VALUE;
-        arg.value = parse_value(p);
+        *tc_parse_arg_value(&arg) = parse_value(p);
         arg.span = name->span;
         return arg;
     }
     if (is_type_start(peek(p)->kind)) {
         arg.kind = TC_PARG_TYPE;
-        arg.type = *parse_type(p);
-        arg.span = arg.type.span;
+        *tc_parse_arg_type(&arg) = *parse_type(p);
+        arg.span = arg.as.type.span;
         return arg;
     }
     if (is_value_start(peek(p)->kind)) {
         arg.kind = TC_PARG_VALUE;
-        arg.value = parse_value(p);
-        arg.span = arg.value.span;
+        *tc_parse_arg_value(&arg) = parse_value(p);
+        arg.span = arg.as.value.span;
         return arg;
     }
     parse_fail(p, TC_CE_SYNTAX, peek(p));
@@ -571,10 +577,10 @@ static TcParseArg parse_arg(TcParser *p) {
 }
 
 static int is_asm_start(TcParser *p) {
-    TcToken *token = peek(p);
+    const TcToken *token = peek(p);
     return token->kind == TC_TOK_IDENT && strcmp(token->text, "asm") == 0 &&
            peek2(p)->kind == TC_TOK_DOT && p->pos + 2u < p->ntokens &&
-           p->tokens[p->pos + 2u].kind == TC_TOK_IDENT;
+           token_at(p, p->pos + 2u)->kind == TC_TOK_IDENT;
 }
 
 static int asm_clause_kind(const char *name) {
@@ -597,7 +603,7 @@ static TcParseAsmOperand parse_asm_operand(TcParser *p,
                                            TcAsmOperandDirection dir,
                                            TcSpan dir_span) {
     TcParseAsmOperand operand;
-    TcToken *class_token;
+    const TcToken *class_token;
     memset(&operand, 0, sizeof(operand));
     operand.dir = dir;
     operand.dir_span = dir_span;
@@ -622,50 +628,68 @@ static TcParseAsmOperand parse_asm_operand(TcParser *p,
     return operand;
 }
 
+TC_SMALL_VEC_TYPE(TcSmallVecAsmClauseKind, TcParseAsmClauseKind);
+TC_SMALL_VEC_TYPE(TcSmallVecAsmSpan, TcSpan);
+TC_SMALL_VEC_TYPE(TcSmallVecAsmInt, int);
+TC_SMALL_VEC_TYPE(TcSmallVecAsmFlags, uint32_t);
+TC_SMALL_VEC_TYPE(TcSmallVecAsmOperand, TcParseAsmOperand);
+TC_SMALL_VEC_TYPE(TcSmallVecAsmClobber, TcParseAsmClobber);
+
 typedef struct {
-    TcVec clause_kinds;
-    TcVec clause_spans;
-    TcVec clause_empty;
-    TcVec effect_flags;
-    TcVec effect_spans;
-    TcVec operands;
-    TcVec clobbers;
+    TcSmallVecAsmClauseKind clause_kinds;
+    TcSmallVecAsmSpan clause_spans;
+    TcSmallVecAsmInt clause_empty;
+    TcSmallVecAsmFlags effect_flags;
+    TcSmallVecAsmSpan effect_spans;
+    TcSmallVecAsmOperand operands;
+    TcSmallVecAsmClobber clobbers;
 } AsmHeaderBuild;
 
+static void asm_header_push(TcParser *p, TcSmallVec *vec, const void *item) {
+    if (tc_small_vec_push(vec, item) != 0) {
+        parse_oom(p);
+    }
+}
+
+static void *asm_header_freeze(TcParser *p, TcSmallVec *vec) {
+    void *result = tc_small_vec_compact(vec, p->arena);
+    if (vec->count != 0 && result == NULL) {
+        parse_oom(p);
+    }
+    return result;
+}
+
 static void parse_asm_clause(TcParser *p, AsmHeaderBuild *build,
-                             TcToken *keyword) {
+                             const TcToken *keyword) {
     int kind = asm_clause_kind(keyword->text);
-    size_t clause_number = build->clause_kinds.count + 1u;
+    size_t clause_number = build->clause_kinds.vec.count + 1u;
     int store_clause = clause_number <= 5u;
     int store_items = clause_number <= 4u;
     size_t clause_index = 0u;
-    size_t operand_start = build->operands.count;
-    size_t clobber_start = build->clobbers.count;
+    size_t operand_start = build->operands.vec.count;
+    size_t clobber_start = build->clobbers.vec.count;
     advance(p);
     expect(p, TC_TOK_LPAREN);
     if (store_clause) {
         TcParseAsmClauseKind clause_kind = (TcParseAsmClauseKind)kind;
-        vec_push(p, &build->clause_kinds, &clause_kind,
-                 sizeof(clause_kind));
-        vec_push(p, &build->clause_spans, &keyword->span,
-                 sizeof(keyword->span));
+        asm_header_push(p, &build->clause_kinds.vec, &clause_kind);
+        asm_header_push(p, &build->clause_spans.vec, &keyword->span);
         {
             int empty = 1;
-            vec_push(p, &build->clause_empty, &empty, sizeof(empty));
+            asm_header_push(p, &build->clause_empty.vec, &empty);
         }
-        clause_index = build->clause_kinds.count - 1u;
+        clause_index = build->clause_kinds.vec.count - 1u;
     }
     if (peek(p)->kind != TC_TOK_RPAREN) {
         for (;;) {
             if (kind == TC_PASM_CLAUSE_CLOBBER) {
                 TcParseAsmClobber clobber;
-                TcToken *name = expect_ident(p);
+                const TcToken *name = expect_ident(p);
                 memset(&clobber, 0, sizeof(clobber));
                 clobber.name = name->text;
                 clobber.span = name->span;
                 if (store_items) {
-                    vec_push(p, &build->clobbers, &clobber,
-                             sizeof(clobber));
+                    asm_header_push(p, &build->clobbers.vec, &clobber);
                 }
             } else {
                 TcAsmOperandDirection dir =
@@ -676,8 +700,7 @@ static void parse_asm_clause(TcParser *p, AsmHeaderBuild *build,
                               : TC_ASM_OPERAND_INPUT;
                 TcParseAsmOperand operand = parse_asm_operand(p, dir, keyword->span);
                 if (store_items) {
-                    vec_push(p, &build->operands, &operand,
-                             sizeof(operand));
+                    asm_header_push(p, &build->operands.vec, &operand);
                 }
             }
             if (peek(p)->kind == TC_TOK_COMMA) {
@@ -692,30 +715,48 @@ static void parse_asm_clause(TcParser *p, AsmHeaderBuild *build,
     }
     expect(p, TC_TOK_RPAREN);
     if (store_clause) {
-        ((int *)build->clause_empty.items)[clause_index] =
-            build->operands.count == operand_start &&
-            build->clobbers.count == clobber_start;
+        ((int *)build->clause_empty.vec.items)[clause_index] =
+            build->operands.vec.count == operand_start &&
+            build->clobbers.vec.count == clobber_start;
     }
 }
 
 static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
-    TcToken *keyword = advance(p);
+    const TcToken *keyword = advance(p);
     TcParseAsm *body = (TcParseAsm *)tc_arena_alloc(p->arena, sizeof(TcParseAsm));
     if (body == NULL) {
         parse_oom(p);
     }
     AsmHeaderBuild build = {0};
+#define INIT_ASM_VEC(name)                                                   \
+    do {                                                                     \
+        if (tc_small_vec_init(&build.name.vec,                             \
+                              sizeof(build.name.inline_storage[0]),         \
+                              (unsigned char *)build.name.inline_storage,   \
+                              4u) != 0) {                                   \
+            parse_oom(p);                                                    \
+        }                                                                    \
+        build.name.vec.arena = p->scratch;                                   \
+    } while (0)
+    INIT_ASM_VEC(clause_kinds);
+    INIT_ASM_VEC(clause_spans);
+    INIT_ASM_VEC(clause_empty);
+    INIT_ASM_VEC(effect_flags);
+    INIT_ASM_VEC(effect_spans);
+    INIT_ASM_VEC(operands);
+    INIT_ASM_VEC(clobbers);
+#undef INIT_ASM_VEC
     memset(body, 0, sizeof(*body));
     body->span = keyword->span;
     expect(p, TC_TOK_DOT);
     {
-        TcToken *selector = expect_ident(p);
+        const TcToken *selector = expect_ident(p);
         body->selector = selector->text;
         body->selector_span = selector->span;
     }
     while (peek(p)->kind == TC_TOK_DOT) {
-        TcToken *dot = advance(p);
-        TcToken *suffix = expect_ident(p);
+        const TcToken *dot = advance(p);
+        const TcToken *suffix = expect_ident(p);
         uint32_t flag;
         if (strcmp(suffix->text, "volatile") == 0) {
             flag = TC_ASM_VOLATILE;
@@ -728,40 +769,68 @@ static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
             flag = 0u;
         }
         body->flags |= flag;
-        if (build.effect_flags.count < 3u) {
-            vec_push(p, &build.effect_flags, &flag, sizeof(flag));
-            vec_push(p, &build.effect_spans, &dot->span,
-                     sizeof(dot->span));
+        if (build.effect_flags.vec.count < 3u) {
+            asm_header_push(p, &build.effect_flags.vec, &flag);
+            asm_header_push(p, &build.effect_spans.vec, &dot->span);
         }
     }
     while (peek(p)->kind != TC_TOK_THEN) {
-        TcToken *clause = peek(p);
+        const TcToken *clause = peek(p);
         if (clause->kind != TC_TOK_IDENT || asm_clause_kind(clause->text) < 0 ||
             peek2(p)->kind != TC_TOK_LPAREN) {
             parse_fail(p, TC_CE_SYNTAX, clause);
         }
         parse_asm_clause(p, &build, clause);
     }
-    body->clause_kinds = (TcParseAsmClauseKind *)build.clause_kinds.items;
-    body->clause_count = build.clause_kinds.count;
-    body->clause_spans = (TcSpan *)build.clause_spans.items;
-    body->clause_empty = (int *)build.clause_empty.items;
-    body->effect_flags = (uint32_t *)build.effect_flags.items;
-    body->effect_count = build.effect_flags.count;
-    body->effect_spans = (TcSpan *)build.effect_spans.items;
-    body->operands = (TcParseAsmOperand *)build.operands.items;
-    body->operand_count = build.operands.count;
-    body->clobbers = (TcParseAsmClobber *)build.clobbers.items;
-    body->clobber_count = build.clobbers.count;
+    body->clause_kinds = (TcParseAsmClauseKind *)asm_header_freeze(
+        p, &build.clause_kinds.vec);
+    body->clause_count = build.clause_kinds.vec.count;
+    body->clause_spans = (TcSpan *)asm_header_freeze(p, &build.clause_spans.vec);
+    body->clause_empty = (int *)asm_header_freeze(p, &build.clause_empty.vec);
+    body->effect_flags = (uint32_t *)asm_header_freeze(p, &build.effect_flags.vec);
+    body->effect_count = build.effect_flags.vec.count;
+    body->effect_spans = (TcSpan *)asm_header_freeze(p, &build.effect_spans.vec);
+    body->operands = (TcParseAsmOperand *)asm_header_freeze(p, &build.operands.vec);
+    body->operand_count = build.operands.vec.count;
+    body->clobbers = (TcParseAsmClobber *)asm_header_freeze(p, &build.clobbers.vec);
+    body->clobber_count = build.clobbers.vec.count;
     expect(p, TC_TOK_THEN);
     expect_nl(p);
     {
-        TcToken *raw = expect(p, TC_TOK_ASM_BODY);
-        TcToken *end = expect(p, TC_TOK_END);
-        body->text = raw->u.asm_body.text;
+        const TcToken *raw = expect(p, TC_TOK_ASM_BODY);
+        const TcToken *end = expect(p, TC_TOK_END);
+        size_t i;
+        size_t text_bytes;
+        size_t span_bytes = tc_checked_mul_size(raw->u.asm_body.line_count,
+                                                sizeof(TcAsmLineSpan));
+        if (raw->u.asm_body.text_size == SIZE_MAX) {
+            parse_oom(p);
+        }
+        text_bytes = raw->u.asm_body.text_size + 1u;
+        if (span_bytes == SIZE_MAX) {
+            parse_oom(p);
+        }
+        body->text = (const char *)tc_arena_alloc(p->arena, text_bytes);
+        if (body->text == NULL ||
+            (span_bytes != 0 && raw->u.asm_body.line_spans == NULL)) {
+            parse_oom(p);
+        }
+        memcpy((void *)body->text, raw->u.asm_body.text, text_bytes);
+        if (span_bytes != 0) {
+            body->line_spans = (TcAsmLineSpan *)tc_arena_alloc(p->arena, span_bytes);
+            if (body->line_spans == NULL) {
+                parse_oom(p);
+            }
+            memcpy(body->line_spans, raw->u.asm_body.line_spans, span_bytes);
+            for (i = 0; i < raw->u.asm_body.line_count; i++) {
+                body->line_spans[i].span.file = p->module->path;
+            }
+        }
         body->text_size = raw->u.asm_body.text_size;
-        body->line_spans = raw->u.asm_body.line_spans;
         body->line_count = raw->u.asm_body.line_count;
+#ifdef TC_FRONTEND_MEMORY_STATS
+        tc_mem_stats_copy(text_bytes + span_bytes);
+#endif
         instr->end_span = end->span;
     }
     instr->op = TC_ASM;
@@ -772,16 +841,18 @@ static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
     return body;
 }
 
+TC_SMALL_VEC_TYPE(TcSmallVecArgs, TcParseArg);
+
 static void parse_op_form(TcParser *p, TcParseInstr *instr) {
-    TcToken *token = peek(p);
-    TcVec args = {0};
-#ifdef TC_FRONTEND_MEMORY_STATS
-    args.stats_kind = TC_MEM_VECTOR_PARSE_ARGS;
-#endif
+    const TcToken *token = peek(p);
+    TcSmallVecArgs args;
     /* Keep the caller-provided LHS (dst_*); only the op form fields are
      * replaced. */
     instr->args = NULL;
     instr->nargs = 0;
+    tc_small_vec_init(&args.vec, sizeof(TcParseArg),
+                      (unsigned char *)args.inline_storage, 4);
+    args.vec.arena = p->scratch;
     if (token->kind == TC_TOK_SELF && p->is_program) {
         /* A bare-value initializer/assignment starting with Self is also a
          * #program Self misuse; the specific code wins over generic SYNTAX
@@ -813,8 +884,10 @@ static void parse_op_form(TcParser *p, TcParseInstr *instr) {
             parse_fail(p, TC_CE_SYNTAX, peek(p));
         }
         arg = parse_arg(p);
-        vec_push(p, &args, &arg, sizeof(arg));
-        instr->end_span = p->tokens[p->pos - 1u].span;
+        if (tc_small_vec_push(&args.vec, &arg) != 0) {
+            parse_oom(p);
+        }
+        instr->end_span = token_at(p, p->pos - 1u)->span;
         if (peek(p)->kind == TC_TOK_COMMA) {
             advance(p);
             if (peek(p)->kind == TC_TOK_NL || peek(p)->kind == TC_TOK_EOF) {
@@ -824,8 +897,11 @@ static void parse_op_form(TcParser *p, TcParseInstr *instr) {
         }
         break;
     }
-    instr->args = (TcParseArg *)args.items;
-    instr->nargs = args.count;
+    instr->args = (TcParseArg *)tc_small_vec_compact(&args.vec, p->arena);
+    if (args.vec.count != 0 && instr->args == NULL) {
+        parse_oom(p);
+    }
+    instr->nargs = args.vec.count;
     if (instr->op == TC_SWITCH && instr->nargs > 1) {
         size_t i;
         TcParseValue *targets = (TcParseValue *)tc_arena_alloc(
@@ -834,7 +910,7 @@ static void parse_op_form(TcParser *p, TcParseInstr *instr) {
             parse_oom(p);
         }
         for (i = 1; i < instr->nargs; i++) {
-            targets[i - 1u] = instr->args[i].value;
+            targets[i - 1u] = *tc_parse_arg_value_const(&instr->args[i]);
         }
 #ifdef TC_FRONTEND_MEMORY_STATS
         tc_mem_stats_copy((instr->nargs - 1u) * sizeof(TcParseValue));
@@ -849,11 +925,11 @@ static TcParseConstInit parse_const_init(TcParser *p) {
     memset(&init, 0, sizeof(init));
     init.span = peek(p)->span;
     if (is_asm_start(p) || peek(p)->kind == TC_TOK_MNEMONIC) {
-        init.is_op = 1;
-        parse_op_form(p, &init.op);
+        init.kind = TC_PCONST_OP;
+        parse_op_form(p, tc_parse_const_init_op(&init));
     } else if (is_value_start(peek(p)->kind)) {
-        init.is_op = 0;
-        init.value = parse_value(p);
+        init.kind = TC_PCONST_VALUE;
+        *tc_parse_const_init_value(&init) = parse_value(p);
     } else {
         parse_fail(p, TC_CE_SYNTAX, peek(p));
     }
@@ -865,7 +941,7 @@ static TcParseConstInit parse_const_init(TcParser *p) {
 /* ------------------------------------------------------------------------- */
 
 static TcParseValue parse_annotation_arg(TcParser *p) {
-    TcToken *token = peek(p);
+    const TcToken *token = peek(p);
     TcParseValue value;
     memset(&value, 0, sizeof(value));
     value.span = token->span;
@@ -881,7 +957,7 @@ static TcParseValue parse_annotation_arg(TcParser *p) {
     if (token->kind == TC_TOK_IDENT || token->kind == TC_TOK_SELF) {
         TcVec fields = {0};
         TcVec field_spans = {0};
-        TcToken *field_token;
+        const TcToken *field_token;
         value.kind = TC_PVAL_NAME;
         value.base_span = token->span;
         if (token->kind == TC_TOK_SELF) {
@@ -920,7 +996,7 @@ static TcParseValue parse_annotation_arg(TcParser *p) {
 }
 
 static TcParseAnnotation parse_annotation(TcParser *p) {
-    TcToken *token = peek(p);
+    const TcToken *token = peek(p);
     TcParseAnnotation annotation;
     TcVec args = {0};
     memset(&annotation, 0, sizeof(annotation));
@@ -966,8 +1042,8 @@ static void parse_annotations(TcParser *p, TcVec *out) {
 /* ------------------------------------------------------------------------- */
 
 static TcParseImport parse_import(TcParser *p) {
-    TcToken *keyword = expect(p, TC_TOK_IMPORT);
-    TcToken *name = expect_ident(p);
+    const TcToken *keyword = expect(p, TC_TOK_IMPORT);
+    const TcToken *name = expect_ident(p);
     TcParseImport import_decl;
     import_decl.name = name->text;
     import_decl.name_span = name->span;
@@ -977,7 +1053,7 @@ static TcParseImport parse_import(TcParser *p) {
 }
 
 static TcParseField parse_field(TcParser *p) {
-    TcToken *modifier = peek(p);
+    const TcToken *modifier = peek(p);
     TcParseField field;
     memset(&field, 0, sizeof(field));
     if (modifier->kind == TC_TOK_READONLY) {
@@ -991,7 +1067,7 @@ static TcParseField parse_field(TcParser *p) {
     }
     field.span = modifier->span;
     {
-        TcToken *name = expect_ident(p);
+        const TcToken *name = expect_ident(p);
         field.name = name->text;
         field.name_span = name->span;
     }
@@ -1011,7 +1087,7 @@ static TcParseField parse_field(TcParser *p) {
         advance(p);
         expect(p, TC_TOK_LPAREN);
         {
-            TcToken *arg = expect(p, TC_TOK_INT);
+            const TcToken *arg = expect(p, TC_TOK_INT);
             TcParseValue value;
             memset(&value, 0, sizeof(value));
             value.kind = TC_PVAL_INT;
@@ -1034,24 +1110,30 @@ static TcParseField parse_field(TcParser *p) {
 
 static TcParseStruct parse_struct(TcParser *p, int is_public, int has_visibility,
                                   TcSpan visibility_span) {
-    TcToken *keyword = expect(p, TC_TOK_STRUCT);
+    const TcToken *keyword = expect(p, TC_TOK_STRUCT);
     TcParseStruct structure;
-    TcVec fields = {0};
+    TcChunkVec fields;
     memset(&structure, 0, sizeof(structure));
+    if (tc_chunk_vec_init(&fields, p->scratch, sizeof(TcParseField)) != 0) {
+        parse_oom(p);
+    }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    fields.stats_kind = TC_MEM_VECTOR_PARSE_OTHER;
+#endif
     structure.span = keyword->span;
     structure.is_public = is_public;
     structure.has_visibility = has_visibility;
     structure.visibility_span = visibility_span;
     push_block(p, TC_TOK_STRUCT, keyword->span);
     {
-        TcToken *name = expect_ident(p);
+        const TcToken *name = expect_ident(p);
         structure.name = name->text;
         structure.name_span = name->span;
     }
     expect(p, TC_TOK_THEN);
     expect_nl(p);
     for (;;) {
-        TcToken *token = peek(p);
+        const TcToken *token = peek(p);
         if (token->kind == TC_TOK_END) {
             break;
         }
@@ -1060,7 +1142,9 @@ static TcParseStruct parse_struct(TcParser *p, int is_public, int has_visibility
         }
         if (token->kind == TC_TOK_READONLY || token->kind == TC_TOK_VAR) {
             TcParseField field = parse_field(p);
-            vec_push(p, &fields, &field, sizeof(field));
+            if (tc_chunk_vec_push(&fields, &field) != 0) {
+                parse_oom(p);
+            }
             continue;
         }
         if (is_module_keyword(token->kind) || token->kind == TC_TOK_CONST ||
@@ -1070,12 +1154,15 @@ static TcParseStruct parse_struct(TcParser *p, int is_public, int has_visibility
         parse_fail(p, TC_CE_SYNTAX, token);
     }
     {
-        TcToken *end = expect(p, TC_TOK_END);
+        const TcToken *end = expect(p, TC_TOK_END);
         structure.end_span = end->span;
     }
     expect_nl(p);
     pop_block(p);
-    structure.fields = (TcParseField *)fields.items;
+    structure.fields = (TcParseField *)tc_chunk_vec_compact(&fields, p->arena);
+    if (fields.count != 0 && structure.fields == NULL) {
+        parse_oom(p);
+    }
     structure.nfields = fields.count;
     return structure;
 }
@@ -1086,7 +1173,7 @@ static TcParseParam parse_param(TcParser *p) {
     memset(&param, 0, sizeof(param));
     parse_annotations(p, &annotations);
     {
-        TcToken *name = expect_ident(p);
+        const TcToken *name = expect_ident(p);
         param.name = name->text;
         param.name_span = name->span;
     }
@@ -1097,18 +1184,21 @@ static TcParseParam parse_param(TcParser *p) {
     return param;
 }
 
-static void parse_statement_into(TcParser *p, TcVec *body);
+static void parse_statement_into(TcParser *p, TcChunkVec *body);
 
 static TcParseFunc parse_func(TcParser *p, int is_public, int has_visibility,
                               TcSpan visibility_span, TcVec *annotations) {
-    TcToken *keyword = expect(p, TC_TOK_FUNC);
+    const TcToken *keyword = expect(p, TC_TOK_FUNC);
     TcParseFunc function;
     TcVec params = {0};
-    TcVec body = {0};
+    TcChunkVec body;
+    memset(&function, 0, sizeof(function));
+    if (tc_chunk_vec_init(&body, p->scratch, sizeof(TcParseStmt)) != 0) {
+        parse_oom(p);
+    }
 #ifdef TC_FRONTEND_MEMORY_STATS
     body.stats_kind = TC_MEM_VECTOR_PARSE_BODY;
 #endif
-    memset(&function, 0, sizeof(function));
     function.span = keyword->span;
     function.is_public = is_public;
     function.has_visibility = has_visibility;
@@ -1117,7 +1207,7 @@ static TcParseFunc parse_func(TcParser *p, int is_public, int has_visibility,
     function.nannotations = annotations->count;
     push_block(p, TC_TOK_FUNC, keyword->span);
     {
-        TcToken *name = expect_ident(p);
+        const TcToken *name = expect_ident(p);
         function.name = name->text;
         function.name_span = name->span;
     }
@@ -1141,7 +1231,7 @@ static TcParseFunc parse_func(TcParser *p, int is_public, int has_visibility,
     expect(p, TC_TOK_THEN);
     expect_nl(p);
     for (;;) {
-        TcToken *token = peek(p);
+        const TcToken *token = peek(p);
         if (token->kind == TC_TOK_END) {
             break;
         }
@@ -1154,14 +1244,17 @@ static TcParseFunc parse_func(TcParser *p, int is_public, int has_visibility,
         parse_statement_into(p, &body);
     }
     {
-        TcToken *end = expect(p, TC_TOK_END);
+        const TcToken *end = expect(p, TC_TOK_END);
         function.end_span = end->span;
     }
     expect_nl(p);
     pop_block(p);
     function.params = (TcParseParam *)params.items;
     function.nparams = params.count;
-    function.body = (TcParseStmt *)body.items;
+    function.body = (TcParseStmt *)tc_chunk_vec_compact(&body, p->arena);
+    if (body.count != 0 && function.body == NULL) {
+        parse_oom(p);
+    }
     function.nbody = body.count;
     return function;
 }
@@ -1171,18 +1264,20 @@ static TcParseFunc parse_func(TcParser *p, int is_public, int has_visibility,
 /* ------------------------------------------------------------------------- */
 
 static TcParseStmt parse_var_statement(TcParser *p) {
-    TcToken *keyword = expect(p, TC_TOK_VAR);
+    const TcToken *keyword = expect(p, TC_TOK_VAR);
     TcParseStmt stmt;
+    TcParseVarStmt *var;
     memset(&stmt, 0, sizeof(stmt));
     stmt.kind = TC_STMT_VAR;
     stmt.span = keyword->span;
     stmt.unsafe_depth = p->unsafe_depth;
+    var = tc_parse_stmt_var(&stmt);
     {
-        TcToken *name = expect_ident(p);
-        stmt.var.name = name->text;
-        stmt.var.name_span = name->span;
+        const TcToken *name = expect_ident(p);
+        var->name = name->text;
+        var->name_span = name->span;
         expect(p, TC_TOK_COLON);
-        stmt.var.type = *parse_type(p);
+        var->type = *parse_type(p);
         if (peek(p)->kind != TC_TOK_EQ) {
             parse_fail(p, TC_CE_VAR_MISSING_INIT, name);
         }
@@ -1198,26 +1293,28 @@ static TcParseStmt parse_var_statement(TcParser *p) {
              * §4.11.3/§6.12). */
             parse_fail(p, TC_CE_SYNTAX, peek(p));
         }
-        parse_op_form(p, &stmt.var.init);
+        parse_op_form(p, &var->init);
     }
     expect_nl(p);
-    stmt.end_span = p->tokens[p->pos - 1u].span;
+    stmt.end_span = token_at(p, p->pos - 1u)->span;
     return stmt;
 }
 
 static TcParseStmt parse_const_statement(TcParser *p) {
-    TcToken *keyword = expect(p, TC_TOK_CONST);
+    const TcToken *keyword = expect(p, TC_TOK_CONST);
     TcParseStmt stmt;
+    TcParseConstStmt *cnst;
     memset(&stmt, 0, sizeof(stmt));
     stmt.kind = TC_STMT_CONST;
     stmt.span = keyword->span;
     stmt.unsafe_depth = p->unsafe_depth;
+    cnst = tc_parse_stmt_cnst(&stmt);
     {
-        TcToken *name = expect_ident(p);
-        stmt.cnst.name = name->text;
-        stmt.cnst.name_span = name->span;
+        const TcToken *name = expect_ident(p);
+        cnst->name = name->text;
+        cnst->name_span = name->span;
         expect(p, TC_TOK_COLON);
-        stmt.cnst.type = *parse_type(p);
+        cnst->type = *parse_type(p);
         if (peek(p)->kind != TC_TOK_EQ) {
             parse_fail(p, TC_CE_SYNTAX, peek(p));
         }
@@ -1225,38 +1322,42 @@ static TcParseStmt parse_const_statement(TcParser *p) {
         if (peek(p)->kind == TC_TOK_NL || peek(p)->kind == TC_TOK_EOF) {
             parse_fail(p, TC_CE_SYNTAX, peek(p));
         }
-        stmt.cnst.init = parse_const_init(p);
+        cnst->init = parse_const_init(p);
     }
     expect_nl(p);
-    stmt.end_span = p->tokens[p->pos - 1u].span;
+    stmt.end_span = token_at(p, p->pos - 1u)->span;
     return stmt;
 }
 
 static TcParseStmt parse_label_statement(TcParser *p) {
-    TcToken *keyword = expect(p, TC_TOK_LABEL);
+    const TcToken *keyword = expect(p, TC_TOK_LABEL);
     TcParseStmt stmt;
+    TcParseLabelStmt *label;
     memset(&stmt, 0, sizeof(stmt));
     stmt.kind = TC_STMT_LABEL;
     stmt.span = keyword->span;
     stmt.unsafe_depth = p->unsafe_depth;
+    label = tc_parse_stmt_label(&stmt);
     {
-        TcToken *name = expect_ident(p);
-        stmt.label.name = name->text;
-        stmt.label.name_span = name->span;
+        const TcToken *name = expect_ident(p);
+        label->name = name->text;
+        label->name_span = name->span;
     }
     expect(p, TC_TOK_COLON);
     expect_nl(p);
-    stmt.end_span = p->tokens[p->pos - 1u].span;
+    stmt.end_span = token_at(p, p->pos - 1u)->span;
     return stmt;
 }
 
 static TcParseStmt parse_instruction_statement(TcParser *p) {
     TcParseStmt stmt;
+    TcParseInstr *instr;
     memset(&stmt, 0, sizeof(stmt));
     stmt.kind = TC_STMT_INSTR;
     stmt.span = peek(p)->span;
     stmt.unsafe_depth = p->unsafe_depth;
-    parse_lvalue(p, &stmt.instr);
+    instr = tc_parse_stmt_instr(&stmt);
+    parse_lvalue(p, instr);
     if (peek(p)->kind != TC_TOK_EQ) {
         parse_fail(p, TC_CE_SYNTAX, peek(p));
     }
@@ -1264,14 +1365,21 @@ static TcParseStmt parse_instruction_statement(TcParser *p) {
     if (peek(p)->kind == TC_TOK_NL || peek(p)->kind == TC_TOK_EOF) {
         parse_fail(p, TC_CE_SYNTAX, peek(p));
     }
-    parse_op_form(p, &stmt.instr);
+    parse_op_form(p, instr);
     expect_nl(p);
-    stmt.end_span = p->tokens[p->pos - 1u].span;
+    stmt.end_span = token_at(p, p->pos - 1u)->span;
     return stmt;
 }
 
-static void parse_unsafe_statement(TcParser *p, TcVec *body) {
-    TcToken *keyword = expect(p, TC_TOK_UNSAFE);
+static void parse_body_push(TcParser *p, TcChunkVec *body,
+                            const TcParseStmt *stmt) {
+    if (tc_chunk_vec_push(body, stmt) != 0) {
+        parse_oom(p);
+    }
+}
+
+static void parse_unsafe_statement(TcParser *p, TcChunkVec *body) {
+    const TcToken *keyword = expect(p, TC_TOK_UNSAFE);
     TcParseStmt begin;
     memset(&begin, 0, sizeof(begin));
     begin.kind = TC_STMT_UNSAFE_BEGIN;
@@ -1279,12 +1387,12 @@ static void parse_unsafe_statement(TcParser *p, TcVec *body) {
     begin.unsafe_depth = p->unsafe_depth;
     expect(p, TC_TOK_THEN);
     expect_nl(p);
-    begin.end_span = p->tokens[p->pos - 1u].span;
-    vec_push(p, body, &begin, sizeof(begin));
+    begin.end_span = token_at(p, p->pos - 1u)->span;
+    parse_body_push(p, body, &begin);
     push_block(p, TC_TOK_UNSAFE, keyword->span);
     p->unsafe_depth++;
     for (;;) {
-        TcToken *token = peek(p);
+        const TcToken *token = peek(p);
         if (token->kind == TC_TOK_END) {
             break;
         }
@@ -1297,7 +1405,7 @@ static void parse_unsafe_statement(TcParser *p, TcVec *body) {
         parse_statement_into(p, body);
     }
     {
-        TcToken *end = expect(p, TC_TOK_END);
+        const TcToken *end = expect(p, TC_TOK_END);
         TcParseStmt finish;
         memset(&finish, 0, sizeof(finish));
         finish.kind = TC_STMT_UNSAFE_END;
@@ -1305,27 +1413,27 @@ static void parse_unsafe_statement(TcParser *p, TcVec *body) {
         p->unsafe_depth--;
         finish.unsafe_depth = p->unsafe_depth;
         expect_nl(p);
-        finish.end_span = p->tokens[p->pos - 1u].span;
+        finish.end_span = token_at(p, p->pos - 1u)->span;
         pop_block(p);
-        vec_push(p, body, &finish, sizeof(finish));
+        parse_body_push(p, body, &finish);
     }
 }
 
-static void parse_statement_into(TcParser *p, TcVec *body) {
-    TcToken *token = peek(p);
+static void parse_statement_into(TcParser *p, TcChunkVec *body) {
+    const TcToken *token = peek(p);
     TcParseStmt stmt;
     switch (token->kind) {
     case TC_TOK_VAR:
         stmt = parse_var_statement(p);
-        vec_push(p, body, &stmt, sizeof(stmt));
+        parse_body_push(p, body, &stmt);
         return;
     case TC_TOK_CONST:
         stmt = parse_const_statement(p);
-        vec_push(p, body, &stmt, sizeof(stmt));
+        parse_body_push(p, body, &stmt);
         return;
     case TC_TOK_LABEL:
         stmt = parse_label_statement(p);
-        vec_push(p, body, &stmt, sizeof(stmt));
+        parse_body_push(p, body, &stmt);
         return;
     case TC_TOK_UNSAFE:
         parse_unsafe_statement(p, body);
@@ -1337,7 +1445,7 @@ static void parse_statement_into(TcParser *p, TcVec *body) {
             parse_fail(p, TC_CE_PROGRAM_MODE_MISUSE, token);
         }
         stmt = parse_instruction_statement(p);
-        vec_push(p, body, &stmt, sizeof(stmt));
+        parse_body_push(p, body, &stmt);
         return;
     case TC_TOK_END:
         parse_fail(p, TC_CE_SYNTAX, token);
@@ -1362,7 +1470,7 @@ static void parse_statement_into(TcParser *p, TcVec *body) {
 /* ------------------------------------------------------------------------- */
 
 static void parse_pattern(TcParser *p, TcParseModule *module) {
-    TcToken *token = peek(p);
+    const TcToken *token = peek(p);
     if (token->kind == TC_TOK_PROGRAM) {
         module->is_program = 1;
     } else if (token->kind == TC_TOK_LIB) {
@@ -1379,8 +1487,8 @@ static void parse_pattern(TcParser *p, TcParseModule *module) {
 static void parse_const_decl(TcParser *p, int is_static, int is_public,
                              int has_visibility, TcSpan visibility_span,
                              TcParseConstDecl *out) {
-    TcToken *keyword;
-    TcToken *name;
+    const TcToken *keyword;
+    const TcToken *name;
     memset(out, 0, sizeof(*out));
     if (is_static) {
         keyword = expect(p, TC_TOK_STATIC);
@@ -1416,7 +1524,7 @@ static void parse_const_decl(TcParser *p, int is_static, int is_public,
 }
 
 static void parse_program(TcParser *p, TcVec *imports, TcVec *structs,
-                          TcVec *body) {
+                          TcChunkVec *body) {
     while (peek(p)->kind == TC_TOK_IMPORT) {
         TcParseImport import_decl = parse_import(p);
         vec_push(p, imports, &import_decl, sizeof(import_decl));
@@ -1426,7 +1534,7 @@ static void parse_program(TcParser *p, TcVec *imports, TcVec *structs,
         vec_push(p, structs, &structure, sizeof(structure));
     }
     for (;;) {
-        TcToken *token = peek(p);
+        const TcToken *token = peek(p);
         if (token->kind == TC_TOK_EOF) {
             break;
         }
@@ -1456,7 +1564,7 @@ static void parse_library(TcParser *p, TcVec *imports, TcVec *structs,
         layer = 2;
     }
     for (;;) {
-        TcToken *token = peek(p);
+        const TcToken *token = peek(p);
         if (token->kind == TC_TOK_EOF) {
             break;
         }
@@ -1477,9 +1585,9 @@ static void parse_library(TcParser *p, TcVec *imports, TcVec *structs,
             parse_fail(p, TC_CE_SYNTAX, token);
         }
         if (token->kind == TC_TOK_PUBLIC || token->kind == TC_TOK_PRIVATE) {
-            TcToken *visibility = advance(p);
+            const TcToken *visibility = advance(p);
             int is_public = visibility->kind == TC_TOK_PUBLIC;
-            TcToken *member = peek(p);
+            const TcToken *member = peek(p);
             if (member->kind == TC_TOK_STRUCT) {
                 TcParseStruct structure;
                 if (layer > 3) {
@@ -1546,7 +1654,10 @@ static void parse_module_body(TcParser *p, TcParseModule *module) {
     TcVec structs = {0};
     TcVec consts = {0};
     TcVec funcs = {0};
-    TcVec body = {0};
+    TcChunkVec body;
+    if (tc_chunk_vec_init(&body, p->scratch, sizeof(TcParseStmt)) != 0) {
+        parse_oom(p);
+    }
 #ifdef TC_FRONTEND_MEMORY_STATS
     body.stats_kind = TC_MEM_VECTOR_PARSE_BODY;
 #endif
@@ -1568,7 +1679,10 @@ static void parse_module_body(TcParser *p, TcParseModule *module) {
     module->nconsts = consts.count;
     module->funcs = (TcParseFunc *)funcs.items;
     module->nfuncs = funcs.count;
-    module->body = (TcParseStmt *)body.items;
+    module->body = (TcParseStmt *)tc_chunk_vec_compact(&body, p->arena);
+    if (body.count != 0 && module->body == NULL) {
+        parse_oom(p);
+    }
     module->nbody = body.count;
 }
 
@@ -1598,19 +1712,21 @@ void tc_parse_module_destroy(TcParseModule *module) {
         return;
     }
     tc_arena_destroy(&module->arena);
-    tc_allocator_libc()->free(tc_allocator_libc()->ctx, module);
+    tc_arena_destroy(&module->token_arena);
+    module->arena.alloc->free(module->arena.alloc->ctx, module);
 }
 
-int tc_parse_source(const char *path, const uint8_t *bytes, size_t size,
-                    TcParseModule **out_module, TcFrontendDiag *out_diag,
-                    TcImplError *out_impl) {
-    const TcAllocator *alloc = tc_allocator_libc();
+int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
+                                   size_t size, const TcAllocator *alloc,
+                                   TcParseModule **out_module,
+                                   TcFrontendDiag *out_diag,
+                                   TcImplError *out_impl) {
     TcParseModule *module;
     TcLexResult lex;
     TcParser *parser;
     int failed;
     if (out_module == NULL || out_diag == NULL || out_impl == NULL ||
-        path == NULL) {
+        path == NULL || !tc_allocator_is_valid(alloc)) {
         return -1;
     }
     memset(out_diag, 0, sizeof(*out_diag));
@@ -1627,13 +1743,16 @@ int tc_parse_source(const char *path, const uint8_t *bytes, size_t size,
     }
     memset(module, 0, sizeof(*module));
     tc_arena_init(&module->arena, alloc);
+    tc_arena_init(&module->token_arena, alloc);
+    tc_string_pool_init(&module->strings, &module->arena);
     module->path = tc_arena_strdup(&module->arena, path);
     if (module->path == NULL) {
         *out_impl = TC_IMPL_OOM;
         tc_parse_module_destroy(module);
         return -1;
     }
-    if (tc_lex(module->path, bytes, size, &module->arena, &lex) != 0) {
+    if (tc_lex_intern(module->path, bytes, size, &module->token_arena,
+                      &module->strings, &lex) != 0) {
         *out_impl = lex.impl != TC_IMPL_OK ? lex.impl : TC_IMPL_INTERNAL;
         tc_parse_module_destroy(module);
         return -1;
@@ -1661,8 +1780,10 @@ int tc_parse_source(const char *path, const uint8_t *bytes, size_t size,
     }
     memset(parser, 0, sizeof(*parser));
     parser->arena = &module->arena;
+    parser->scratch = &module->token_arena;
+    parser->strings = &module->strings;
     parser->module = module;
-    parser->tokens = lex.tokens;
+    parser->tokens = &lex.tokens;
     parser->ntokens = lex.count;
     parser->pos = 0;
     parser->impl = TC_IMPL_OK;
@@ -1683,7 +1804,15 @@ int tc_parse_source(const char *path, const uint8_t *bytes, size_t size,
         return failure_impl == TC_IMPL_OK ? 0 : -1;
     }
     parse_module_body(parser, module);
+    tc_arena_destroy(&module->token_arena);
     alloc->free(alloc->ctx, parser);
     *out_module = module;
     return 0;
+}
+
+int tc_parse_source(const char *path, const uint8_t *bytes, size_t size,
+                    TcParseModule **out_module, TcFrontendDiag *out_diag,
+                    TcImplError *out_impl) {
+    return tc_parse_source_with_allocator(path, bytes, size, tc_allocator_libc(),
+                                          out_module, out_diag, out_impl);
 }

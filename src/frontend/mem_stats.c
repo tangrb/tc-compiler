@@ -37,6 +37,7 @@ void tc_mem_stats_reset(void) {
         tc_mem_vectors[i].count = 0;
         tc_mem_vectors[i].growths = 0;
         tc_mem_vectors[i].copied = 0;
+        tc_mem_vectors[i].inline_hits = 0;
     }
     tc_mem_di.candidate_locals = 0;
     tc_mem_di.blocks = 0;
@@ -118,6 +119,11 @@ void tc_mem_stats_vector_push(TcMemVectorKind kind) {
         return;
     }
     tc_mem_vectors[kind].count = add_saturating(tc_mem_vectors[kind].count, 1);
+}
+
+void tc_mem_stats_vector_inline_hit(void) {
+    tc_mem_vectors[TC_MEM_VECTOR_PARSE_ARGS].inline_hits =
+        add_saturating(tc_mem_vectors[TC_MEM_VECTOR_PARSE_ARGS].inline_hits, 1);
 }
 
 void tc_mem_stats_vector_growth(TcMemVectorKind kind, size_t copied) {
@@ -206,10 +212,12 @@ static void tc_mem_stats_flush(void) {
             vectors[TC_MEM_VECTOR_PARSE_OTHER].growths,
             vectors[TC_MEM_VECTOR_PARSE_OTHER].copied);
     fprintf(out, "\"parse_args\":{\"count\":%" PRIu64
-            ",\"inline_hits\":0,\"spills\":%" PRIu64
+            ",\"inline_hits\":%" PRIu64 ",\"spills\":%" PRIu64
             ",\"copied_bytes\":%" PRIu64 "}},",
             vectors[TC_MEM_VECTOR_PARSE_ARGS].count,
-            vectors[TC_MEM_VECTOR_PARSE_ARGS].count,
+            vectors[TC_MEM_VECTOR_PARSE_ARGS].inline_hits,
+            vectors[TC_MEM_VECTOR_PARSE_ARGS].count -
+                vectors[TC_MEM_VECTOR_PARSE_ARGS].inline_hits,
             vectors[TC_MEM_VECTOR_PARSE_ARGS].copied);
     fprintf(out, "\"sem_di\":{\"candidate_locals\":%" PRIu64
             ",\"blocks\":%" PRIu64 ",\"pool_bytes\":%" PRIu64

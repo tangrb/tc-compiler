@@ -140,6 +140,14 @@ contract check.
   reports must match the frozen fixture/profile and the freeze commit must be an ancestor
   of the validated candidate. The preflight matrix covers 125 file/pipe/devnull/closed/TTY
   combinations. Linux CI, ASan and the Release gate build with statistics enabled.
+- Hosted arena blocks grow from 64 KiB through 1 MiB as cumulative payload grows;
+  `TC_TARGET_RUNTIME` retains the fixed 64 KiB block policy and frozen layout.
+- Frontend tokens use stable 16 KiB chunks. Parse argument vectors keep four inline items,
+  spill to scratch only for larger forms and freeze to exact retained arrays. Parse statement,
+  const-initializer, argument and member payloads are tagged unions with active-kind assertions.
+- Retained identifiers are interned in the compilation string pool. Token arenas are released
+  after parsing; raw asm text and line spans are copied to the parse arena before that release.
+  Driver import preflight destroys its token arena after each logical line.
 - `performance_baseline.py --fixtures` delegates to
   `tests/tools/runtime_size_baseline.py` for the fixed 0.0.48 corpus. It runs the
   15 cases on all four profiles by default, checks static/VM expectations, emits
@@ -1089,6 +1097,7 @@ Current implementation status:
 | 0.0.50 release-gate hardening | strict C11/POSIX declarations, literal-pool/mapping-symbol/ELF REL addend audit, indexed raw-line/label/range/token lookups, scale regressions, CI required-tool/tracked-fixture checks, observation-cleanup error domains, mutation-kill classification and upward-only environment-B0 calibration implemented |
 | 0.0.51 release orchestration | Release waits for successful tag CI and ASan runs with a bounded timeout; candidate bundles depend on the macOS host job; already-published releases are rejected before rebuild or asset replacement |
 | 0.0.52 M0 frontend-memory tooling | default-off host statistics build, deterministic fixtures/B0 reports, 125-case stdio/TTY preflight matrix, frozen allocation/struct-size/CI-memory thresholds, profile/freeze-identity checks and CI/ASan/Release wiring implemented; M0 complete, G16a/G16b pending |
+| 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds; M2–M5 and G16a/G16b pending |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

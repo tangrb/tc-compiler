@@ -16,7 +16,7 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/adversarial/semantics_oracle.py .tmp/build/src/driver/tc-vm
 ```
 
-Fifteen entries are `fast`; `adversarial.backend_efficiency_m2`,
+Sixteen entries are `fast`; `adversarial.backend_efficiency_m2`,
 `adversarial.backend_efficiency_m4`, `adversarial.mutation`,
 `adversarial.inline_asm` and `adversarial.runtime_layout` are `slow`. The mutation
 and layout entries build private repository copies under `.tmp/`.
@@ -79,7 +79,7 @@ The current suite covers:
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
 - security-hardening checks covering layout overflow, import/diagnostic budgets, 100k-member/20k-label scale, binary sidecars, test-runner root/entry types and GDB peer access;
-- 257 release-workflow structure/mutation/shell checks, including annotated gate-tag identity/ancestry, direct tag lookup and fail-closed errors, manual-only draft recovery, tag CI/ASan waiting, macOS host dependency and duplicate-release protection, plus review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
+- 256 release-workflow structure/mutation/shell checks, including PhaseSpec-driven gate-tag identity/ancestry and conditional N/A records, direct tag lookup and fail-closed errors, manual-only draft recovery, tag CI/ASan waiting, macOS host dependency and duplicate-release protection, plus review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 tool fail-closed checks and 20 backend-efficiency manifest/Trace/ELF/report checks;
 - 21 inline-asm gate negatives, 20 B0 identity/report/baseline negatives, 8 registration checks and 1 sidecar-identity negative;
 - 113 frozen raw-asm frontend subcases plus 37 expanded samples covering diagnostic positions, contextual keywords, managed-label duplicate/forward references, placeholders, clobbers, DI and asm-header continuation;
@@ -90,7 +90,7 @@ The current suite covers:
 - 118 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 21 harness deadline/cleanup/process-identity/libproc fail-closed checks;
 - 22 acceptance state/evidence, bundle and impact-analysis fail-closed checks;
-- 29 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
+- 36 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for

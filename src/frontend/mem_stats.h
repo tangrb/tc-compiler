@@ -40,6 +40,7 @@ typedef struct {
     uint64_t count;
     uint64_t growths;
     uint64_t copied;
+    uint64_t inline_hits;
 } TcMemVectorStats;
 
 typedef struct {
@@ -61,6 +62,7 @@ const TcMemVectorStats *tc_mem_vector_snapshot(void);
 const TcMemDiStats *tc_mem_di_snapshot(void);
 uint64_t tc_mem_global_peak(void);
 void tc_mem_stats_vector_push(TcMemVectorKind kind);
+void tc_mem_stats_vector_inline_hit(void);
 void tc_mem_stats_vector_growth(TcMemVectorKind kind, size_t copied);
 void tc_mem_stats_di(size_t candidate_locals, size_t blocks, size_t pool_bytes,
                      int linear_fast_path);

@@ -22,6 +22,8 @@ ctest --test-dir .tmp/build -R '^(contract|frontend|sem|ct|ir|vm|aot|oom)\.unit$
 
 - `contract.unit` (`tc_contract_test`): frozen contracts (L0).
 - `frontend.unit` (`tc_frontend_test`): LEX/SYN + flat parse IR (L1).
+- `frontend.memory_unit` (`tc_frontend_memory_unit`): SmallVec/ChunkVec boundaries and freeze
+  atomicity, string interning, token chunks, tagged-union guards and source/token/raw-asm lifetimes.
 - `sem.unit` (`tc_sem_test`): IMPORT/SEM type identity, layout, word sizes,
   type-table freeze and module order/instances (L1).
 - `ct.unit` (`tc_ct_test`): CT vectors for strict integer/float semantics,
@@ -79,7 +81,7 @@ specific contract assertions; they are not conformance `.tc` cases.
 ### L1 front-end tests (`tc_frontend_test`)
 
 `tc_frontend_test` calls the private `frontend/` interfaces directly.  It is
-registered as `frontend.unit` and currently runs 702 checks.
+registered as `frontend.unit` and currently runs 627 checks.
 
 | Case ID | C function | Pins |
 | --- | --- | --- |

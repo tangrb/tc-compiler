@@ -63,8 +63,8 @@ FIXED_LABELS = {
     "adversarial.inline_asm": {"toolchain", "aot", "slow"},
     "toolchain.implementation_evidence": {"toolchain", "fast"},
 }
-TOTAL_CTESTS = 161
-FAST_CTESTS = 81
+TOTAL_CTESTS = 162
+FAST_CTESTS = 82
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "harness.selftest_stress",
@@ -410,6 +410,9 @@ def main() -> int:
               f"closeout automation gate is wired: {required}")
     acceptance_text = (ROOT / "tests" / "acceptance.py").read_text(encoding="utf-8")
     for required in ('"--mode"', '"--weight-mode"', 'def run_single(',
+                     'def execute_ctest_batch(', 'itemized=itemized',
+                     '"--max-seconds"', 'def check_deadline(',
+                     'def check_item_budget(',
                      'def reuse_closeout_records(', 'def execute_command_items(',
                      'def history_duration_model('):
         check(required in acceptance_text,

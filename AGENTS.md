@@ -136,14 +136,14 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 测试分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；性能、longterm、长跳转和扩展 fuzz 由独立 nightly 工作流运行。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
-  `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项收尾检查；其中 48 项复用 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均逐项保存证据，中断后可用同一命令续跑。`--phase static` 仅跑收尾检查，`--no-reuse-gates` 与 `--no-resume-static` 分别强制重跑对应门禁；`tests/acceptance.py --mode auto` 对新建全量运行使用单进程 CTest 调度并生成虚拟分片，CI/ASan/Release 与 PR 模板同步强制。
+   `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项收尾检查；其中 48 项复用 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均逐项保存证据，中断后可用同一命令续跑。`--phase static` 仅跑收尾检查，`--no-reuse-gates` 与 `--no-resume-static` 分别强制重跑对应门禁；`tests/acceptance.py --mode auto` 对全量运行使用逐项 CTest 调度、逐项 checkpoint 和身份绑定续跑，`--max-seconds` 可在项与项之间让出、延后历史耗时超过剩余预算的长项并终止超预算的当前子进程，CI/ASan/Release 与 PR 模板同步强制。
 
 ### 发布加固与当前开发
 
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
-- 0.0.52 M0 已收口：前端内存正式门槛、fixture、B0 报告、125 组 stdio/终端预检矩阵、CI 接线与 G16 证据契约已建立；可进入 M1，G16a/G16b 尚未验收。
+- 0.0.52 M1 已实现：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛。统计构建完整 CTest 165/165、对抗 21/21、源码变异 36/36、acceptance gates 22/22、closeout 51/51 通过，G16a/G16b 尚未验收。
 
 ### 实现边界与门禁
 
@@ -152,7 +152,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G15 PASS；0.0.48、0.0.49、0.0.50、0.0.51 均已正式发布。
-  已注册 CTest 总数 161（fast 81），收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+  默认构建注册 CTest 总数 162（fast 82）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 3 项，共 165 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
   PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件注册 21 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
@@ -197,19 +197,21 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
    其中 `adversarial.backend_efficiency_m2`、`adversarial.backend_efficiency_m4`、
-   `adversarial.mutation`、`adversarial.inline_asm` 与 `adversarial.runtime_layout` 为 slow，其余 15 项为 fast。发布工作流变更还必须通过
+   `adversarial.mutation`、`adversarial.inline_asm` 与 `adversarial.runtime_layout` 为 slow，其余 16 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
-6. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
+6. **临时文件隔离**：所有临时测试脚本、数据、fixture、日志与编译产物必须保存在项目根目录下的
+   `.tmp/` 中；不得使用系统临时目录或其它项目外位置，避免污染系统目录。
+7. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
    语义、运行时、后端、工具链、文件身份或发布门禁变更不得以 N/A 跳过。PR 运行 fast/受影响对抗，
    候选与分支收尾运行 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`，并按
    `/skill:review-tc-code` 审查本次 diff。候选/收尾自动执行全套对抗、自审与
    `tests/closeout.py` 的 `git diff --check`，无需用户再次输入 `/closeout` 或其它提醒。
-7. **提交信息**：`docs(0.0.51): ...` 或 `chore(0.0.51): ...`。
-8. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
+8. **提交信息**：`docs(0.0.52): ...` 或 `chore(0.0.52): ...`。
+9. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
-9. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
+10. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
    不是可选的整理工作。
-10. **正式发布**：必须遵循 `docs/process/TC发布流程.md`；最终候选提交、签名证据、master、tag 与
+11. **正式发布**：必须遵循 `docs/process/TC发布流程.md`；最终候选提交、签名证据、master、tag 与
     Release 必须一致，未完成发布门禁前不得启动下一版本。
 
 ## 收尾工作
@@ -277,7 +279,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `tests/golden/validate.py`、
    `tests/golden/run.py .tmp/build/src/driver/tc-vm`、`tests/traceability/coverage.py --check`
    与 `tests/tools/docs_cleanup_check.py` 均通过。
-7. **提交与洁净**：以 `docs(0.0.51): ...` 提交清理结果；确认 `git status` 干净，
+7. **提交与洁净**：以 `docs(0.0.52): ...` 提交清理结果；确认 `git status` 干净，
    `build/`、`.tmp/` 与生成物未入库。
 
 `docs.cleanup`（`tests/tools/docs_cleanup_check.py`）是上述清理的固定门禁：
@@ -304,6 +306,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.52 前端内存优化详细设计 | `docs/designs/TC前端内存优化设计-0.0.52.md` |
 | 0.0.52 开发测试计划 / G16a/G16b 门禁 | `docs/plans/TC开发计划-0.0.52.md` |
 | 0.0.52 M0 当前记录 | `docs/gates/TC-M0基线记录-0.0.52.md` |
+| 0.0.52 M1 当前记录 | `docs/gates/TC-M1记录-0.0.52.md` |
 | 0.0.53–0.0.60 详细设计 / 开发测试计划 | `docs/designs/` 与 `docs/plans/` 中对应版本文件；统一索引见路线图 §0 |
 | 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/TC-M4集成对抗记录-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
 | 正式发布 / master 快进 / tag / Release | `docs/process/TC发布流程.md` |

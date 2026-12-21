@@ -484,6 +484,8 @@ static TcImplError check_stdio(const TcAotStdio *stdio,
 
 typedef struct {
     char **paths;
+    struct stat *identities;
+    int *fds;
     size_t count;
     size_t capacity;
 } TcInputQueue;
@@ -492,8 +494,13 @@ static void input_queue_destroy(TcInputQueue *queue) {
     size_t i;
     for (i = 0u; i < queue->count; i++) {
         free(queue->paths[i]);
+        if (queue->fds[i] >= 0) {
+            close(queue->fds[i]);
+        }
     }
     free(queue->paths);
+    free(queue->identities);
+    free(queue->fds);
     memset(queue, 0, sizeof(*queue));
 }
 
@@ -507,47 +514,134 @@ static int input_queue_seen(const TcInputQueue *queue, const char *canonical) {
     return 0;
 }
 
-static TcImplError input_queue_add(TcInputQueue *queue, const char *path) {
-    char *canonical;
-    char **fresh;
-    size_t capacity;
+static TcImplError input_queue_add_mode(TcInputQueue *queue, const char *path,
+                                        const struct stat *identity,
+                                        const char *resolved_path, int *found) {
+    int fd;
     struct stat st;
+    char *canonical = NULL;
     TcImplError impl;
+    char **fresh_paths;
+    struct stat *fresh_identities;
+    int *fresh_fds;
+    size_t capacity;
+
     if (path == NULL) {
         return TC_IMPL_OK;
     }
-    if (stat(path, &st) != 0) {
+    if (found != NULL) {
+        *found = 0;
+    }
+    fd = tc_fd_open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);
+    if (fd < 0) {
         return errno == ENOENT || errno == ENOTDIR ? TC_IMPL_OK
                                                    : open_error();
     }
+    if (fstat(fd, &st) != 0) {
+        impl = open_error();
+        close(fd);
+        return impl;
+    }
     if (!S_ISREG(st.st_mode)) {
+        close(fd);
         return TC_IMPL_OK;
+    }
+    if (found != NULL) {
+        *found = 1;
+    }
+    if (identity != NULL && same_identity(&st, identity)) {
+        close(fd);
+        return TC_IMPL_USAGE;
     }
     impl = tc_path_resolve(path, 0, &canonical, NULL);
     if (impl != TC_IMPL_OK) {
+        close(fd);
         return impl;
+    }
+    if (resolved_path != NULL && strcmp(canonical, resolved_path) == 0) {
+        free(canonical);
+        close(fd);
+        return TC_IMPL_USAGE;
+    }
+    {
+        int check_fd = tc_fd_open(canonical, O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);
+        struct stat canonical_st;
+        if (check_fd < 0) {
+            impl = open_error();
+            free(canonical);
+            close(fd);
+            return impl;
+        }
+        if (fstat(check_fd, &canonical_st) != 0) {
+            impl = open_error();
+            close(check_fd);
+            free(canonical);
+            close(fd);
+            return impl;
+        }
+        close(check_fd);
+        if (!S_ISREG(canonical_st.st_mode) ||
+            !same_identity(&st, &canonical_st)) {
+            free(canonical);
+            close(fd);
+            return TC_IMPL_INTERNAL;
+        }
     }
     if (input_queue_seen(queue, canonical)) {
         free(canonical);
+        close(fd);
         return TC_IMPL_OK;
     }
     if (queue->count == queue->capacity) {
         capacity = queue->capacity == 0u ? 8u : queue->capacity * 2u;
         if (capacity < queue->capacity ||
-            capacity > SIZE_MAX / sizeof(*fresh)) {
+            capacity > SIZE_MAX / sizeof(*fresh_paths) ||
+            capacity > SIZE_MAX / sizeof(*fresh_identities) ||
+            capacity > SIZE_MAX / sizeof(*fresh_fds)) {
             free(canonical);
+            close(fd);
             return TC_IMPL_OOM;
         }
-        fresh = (char **)realloc(queue->paths, capacity * sizeof(*fresh));
-        if (fresh == NULL) {
+        fresh_paths = (char **)realloc(queue->paths,
+                                       capacity * sizeof(*fresh_paths));
+        if (fresh_paths == NULL) {
             free(canonical);
+            close(fd);
             return TC_IMPL_OOM;
         }
-        queue->paths = fresh;
+        queue->paths = fresh_paths;
+        fresh_identities = (struct stat *)realloc(
+            queue->identities, capacity * sizeof(*fresh_identities));
+        if (fresh_identities == NULL) {
+            free(canonical);
+            close(fd);
+            return TC_IMPL_OOM;
+        }
+        queue->identities = fresh_identities;
+        fresh_fds = (int *)realloc(queue->fds, capacity * sizeof(*fresh_fds));
+        if (fresh_fds == NULL) {
+            free(canonical);
+            close(fd);
+            return TC_IMPL_OOM;
+        }
+        queue->fds = fresh_fds;
         queue->capacity = capacity;
     }
-    queue->paths[queue->count++] = canonical;
+    queue->paths[queue->count] = canonical;
+    queue->identities[queue->count] = st;
+    queue->fds[queue->count] = fd;
+    queue->count++;
     return TC_IMPL_OK;
+}
+
+static TcImplError input_queue_add(TcInputQueue *queue, const char *path) {
+    return input_queue_add_mode(queue, path, NULL, NULL, NULL);
+}
+
+static TcImplError input_queue_add_checked(TcInputQueue *queue, const char *path,
+                                           const struct stat *identity,
+                                           const char *resolved_path, int *found) {
+    return input_queue_add_mode(queue, path, identity, resolved_path, found);
 }
 
 static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
@@ -567,9 +661,9 @@ static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
     if (parsed != 0) {
         return lexed.impl;
     }
-    if (lexed.count >= 2u && lexed.tokens[0].kind == TC_TOK_IMPORT &&
-        lexed.tokens[1].kind == TC_TOK_IDENT) {
-        const char *name = lexed.tokens[1].text;
+    if (lexed.count >= 2u && tc_lex_token_at(&lexed, 0)->kind == TC_TOK_IMPORT &&
+        tc_lex_token_at(&lexed, 1)->kind == TC_TOK_IDENT) {
+        const char *name = tc_lex_token_at(&lexed, 1)->text;
         size_t length = strlen(name);
         char *named = (char *)malloc(length + 4u);
         if (named == NULL) {
@@ -581,50 +675,32 @@ static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
             char *candidate = tc_path_join(i == 0u ? directory
                                                    : include_roots[i - 1u],
                                            named);
-            struct stat st;
-            int exists;
-            int matches;
+            int found = 0;
             if (candidate == NULL) {
                 impl = TC_IMPL_OOM;
                 break;
             }
-            impl = input_matches(candidate, identity, output_path, &matches);
-            if (impl != TC_IMPL_OK) {
-                free(candidate);
-                break;
-            }
-            if (matches) {
-                impl = TC_IMPL_USAGE;
-                free(candidate);
-                break;
-            }
-            exists = stat(candidate, &st) == 0;
-            if (!exists && errno != ENOENT && errno != ENOTDIR) {
-                impl = open_error();
-                free(candidate);
-                break;
-            }
-            if (exists) {
-                if (same_identity(&st, identity)) {
-                    impl = TC_IMPL_USAGE;
-                } else if (S_ISREG(st.st_mode)) {
-                    impl = input_queue_add(queue, candidate);
-                }
-                free(candidate);
-                break;
-            }
+            impl = input_queue_add_checked(queue, candidate, identity,
+                                           output_path, &found);
             free(candidate);
+            if (impl != TC_IMPL_OK) {
+                break;
+            }
+            if (found) {
+                break;
+            }
         }
         free(named);
     }
     return impl;
 }
 
-static TcImplError scan_imports(const char *path, const char *const *include_roots,
-                                size_t ninclude_roots,
-                                const struct stat *identity,
-                                const char *output_path,
-                                TcInputQueue *queue) {
+static TcImplError scan_imports_fd(int fd, const char *path,
+                                   const char *const *include_roots,
+                                   size_t ninclude_roots,
+                                   const struct stat *identity,
+                                   const char *output_path,
+                                   TcInputQueue *queue) {
     TcSourceBytes source;
     TcArena arena;
     char *directory = NULL;
@@ -632,7 +708,7 @@ static TcImplError scan_imports(const char *path, const char *const *include_roo
     TcImplError impl;
     memset(&source, 0, sizeof(source));
     tc_arena_init(&arena, NULL);
-    impl = tc_source_read(path, &source);
+    impl = tc_source_read_fd(fd, &source);
     if (impl == TC_IMPL_INTERNAL) {
         tc_arena_destroy(&arena);
         return TC_IMPL_OK;
@@ -675,6 +751,8 @@ static TcImplError scan_imports(const char *path, const char *const *include_roo
             impl = scan_import_line(source.bytes + start, length, path, &arena,
                                     directory, include_roots, ninclude_roots,
                                     identity, output_path, queue);
+            tc_arena_destroy(&arena);
+            tc_arena_init(&arena, NULL);
         }
         if (impl != TC_IMPL_OK) {
             break;
@@ -720,16 +798,22 @@ static TcImplError check_potential_inputs(const struct stat *identity,
     }
     for (i = 0u; impl == TC_IMPL_OK && i < queue.count; i++) {
         struct stat st;
-        if (stat(queue.paths[i], &st) != 0) {
+        if (queue.fds[i] < 0 || fstat(queue.fds[i], &st) != 0) {
             impl = open_error();
             break;
         }
-        if (same_identity(&st, identity)) {
+        if (same_identity(&st, identity) ||
+            !same_identity(&st, &queue.identities[i])) {
             impl = TC_IMPL_USAGE;
             break;
         }
-        impl = scan_imports(queue.paths[i], include_roots, ninclude_roots,
-                            identity, resolved_path, &queue);
+        {
+            int input_fd = queue.fds[i];
+            queue.fds[i] = -1;
+            impl = scan_imports_fd(input_fd, queue.paths[i], include_roots,
+                                   ninclude_roots, identity, resolved_path,
+                                   &queue);
+        }
     }
     input_queue_destroy(&queue);
 #ifdef TC_FRONTEND_MEMORY_STATS

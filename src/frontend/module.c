@@ -973,22 +973,22 @@ TcImplError tc_module_detect_root_mode(const uint8_t *bytes, size_t size,
             return TC_IMPL_OK;
         }
         for (start = 0u; start < lex.count; start++) {
-            if (lex.tokens[start].kind == TC_TOK_NL) {
+            if (tc_lex_token_at(&lex, start)->kind == TC_TOK_NL) {
                 has_line_end = 1;
             }
         }
         start = 0u;
         while (start < lex.count &&
-               (lex.tokens[start].kind == TC_TOK_NL ||
-                lex.tokens[start].kind == TC_TOK_EOF)) {
+               (tc_lex_token_at(&lex, start)->kind == TC_TOK_NL ||
+                 tc_lex_token_at(&lex, start)->kind == TC_TOK_EOF)) {
             start++;
         }
         if (start < lex.count) {
-            TcTokenKind kind = lex.tokens[start].kind;
+            TcTokenKind kind = tc_lex_token_at(&lex, start)->kind;
             start++;
             while (start < lex.count &&
-                   (lex.tokens[start].kind == TC_TOK_NL ||
-                    lex.tokens[start].kind == TC_TOK_EOF)) {
+                   (tc_lex_token_at(&lex, start)->kind == TC_TOK_NL ||
+                    tc_lex_token_at(&lex, start)->kind == TC_TOK_EOF)) {
                 start++;
             }
             if (start == lex.count && has_line_end) {

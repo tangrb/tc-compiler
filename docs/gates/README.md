@@ -25,8 +25,9 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 ## 当前结论
 
 - G0–G15 全部通过；0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
-- 0.0.52 M0 已收口：正式门槛、B0 报告、125 组 stdio/终端预检矩阵、profile/冻结身份校验和 CI/ASan/Release 统计构建接线已完成；可进入 M1，G16a/G16b 尚未验收。
-- 当前注册 161 项 CTest（fast 81）；统计构建额外注册 3 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
+- 0.0.52 M1 已实现：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛，G16a/G16b 尚未验收。
+- 默认构建注册 162 项 CTest（fast 82）；统计构建额外注册 3 项，共 165 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
+- 0.0.52 M1 当前统计构建完整验证通过：CTest 165/165、对抗 21/21、源码变异 36/36、acceptance gates 22/22、closeout 51/51。
 - PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。
 - 测试基建支持有界并行、身份绑定续跑、证据复用、候选 bundle、影响分析、进程树快照与定向增量 mutation；性能报告只使用冻结 calibration 和当前工具链身份。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与
@@ -46,6 +47,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | 0.0.50 验收基建 | `tests/acceptance.py`、`tests/closeout.py`、`tests/tools/acceptance_bundle.py`、`tests/tools/test_impact.py`、CI/ASan/GDB Evidence/nightly 工作流 |
 | 0.0.51 发布编排 | `adversarial.release_workflow`、`release.s10_audit`、macOS `test-host` 依赖、annotated gate tag 身份/祖先校验、直接 Release 查询、draft 手动恢复、tag CI/ASan 有界等待与重复发布保护 |
 | 0.0.52 M0 | [M0 记录](TC-M0基线记录-0.0.52.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json)、[开发测试计划](../plans/TC开发计划-0.0.52.md)、[PhaseSpec schema](schemas/frontend-memory-phase-spec.schema.json)、[fixture manifest schema](schemas/frontend-memory-fixture-manifest.schema.json)、[前端内存报告 schema](schemas/frontend-memory-report.schema.json)、[G16 证据 schema](schemas/g16-evidence.schema.json) |
+| 0.0.52 M1 | [M1 记录](TC-M1记录-0.0.52.md)、`frontend.memory_unit`、`frontend.memory_baseline`、`adversarial.frontend_memory`、`adversarial.mutation` |
 
 0.0.50 产品入口均已实现为真实套件，G14 PASS，v0.0.50 已正式发布。各阶段结论、复现命令与当前限制见
 [0.0.48 记录](TC-G12门禁报告-0.0.48.md)、[0.0.49 记录](TC-G13门禁报告-0.0.49.md)与

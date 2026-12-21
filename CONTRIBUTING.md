@@ -8,7 +8,7 @@ intrinsics、0.0.51 发布编排与发布安全加固均已交付。其[语言�
 [TC 开发目标规划 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-当前发布分支为 **`tc-0.0.51`**，v0.0.51 已正式发布；后续版本顺序见开发目标规划。
+当前发布分支为 **`tc-0.0.51`**，v0.0.51 已正式发布；当前开发分支为 **`tc-0.0.52`**，M1 已实现，G16a/G16b 尚未验收。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -40,7 +40,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 最新正式发布分支：`tc-0.0.50`，G14 PASS；当前开发分支：`tc-0.0.51`。
+- 最新正式发布分支：`tc-0.0.51`，G15 PASS；当前开发分支：`tc-0.0.52`。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -77,7 +77,7 @@ python3 tests/run.py --build-dir .tmp/build
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 # PR 影响分析（基础设施或共享契约变更自动回退全量）
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
-# 对抗测试（15 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
+# 对抗测试（16 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # harness 高负载压力回归
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure
@@ -104,7 +104,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-当前注册 161 项（fast 81），收尾包含 2 项自动门禁与 51 项收尾检查，G0–G15 全部通过；0.0.50 与 0.0.51 均已正式发布。
+默认构建注册 162 项（fast 82），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 3 项；收尾包含 2 项自动门禁与 51 项收尾检查，G0–G15 全部通过；0.0.50 与 0.0.51 均已正式发布，0.0.52 M1 已实现。
 PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；
 `conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。发布工作流变更必须保持自动/手动 tag 的
 commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止

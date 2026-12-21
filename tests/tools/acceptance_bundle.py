@@ -37,7 +37,7 @@ class BundleError(RuntimeError):
 
 
 def sha256_file(path: Path) -> str:
-    return acceptance.sha256_file(path)
+    return acceptance.file_digest(path)[0]
 
 
 def canonical_json(value: object) -> bytes:
@@ -45,14 +45,13 @@ def canonical_json(value: object) -> bytes:
 
 
 def write_json(path: Path, value: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(canonical_json(value) + b"\n")
+    acceptance.atomic_write_json(path, value)
 
 
 def load_json(path: Path) -> object:
     try:
-        return review_evidence_check.load_json(path)
-    except review_evidence_check.EvidenceError as exc:
+        return acceptance.load_json_file(path)
+    except acceptance.AcceptanceError as exc:
         raise BundleError(str(exc)) from exc
 
 
@@ -75,24 +74,17 @@ def require_commit(value: str) -> None:
 
 
 def resolve_inside(root: Path, relative: str) -> Path:
-    if not isinstance(relative, str) or not relative or Path(relative).is_absolute():
-        raise BundleError(f"invalid bundle path {relative!r}")
-    root = root.resolve()
-    path = root / relative
-    if path.is_symlink():
-        raise BundleError(f"bundle path must not be a symlink: {relative}")
-    resolved = path.resolve()
     try:
-        resolved.relative_to(root)
-    except ValueError as exc:
-        raise BundleError(f"bundle path escapes root: {relative}") from exc
-    return resolved
+        parts = acceptance.relative_path_parts(relative)
+    except acceptance.AcceptanceError as exc:
+        raise BundleError(str(exc)) from exc
+    return root.joinpath(*parts)
 
 
 def copy_evidence(records: list[dict], source_root: Path,
                   output_root: Path, phase: str) -> list[dict]:
     copied = []
-    copied_files: dict[Path, tuple[str, str]] = {}
+    copied_files: dict[Path, tuple[str, str, int]] = {}
     for original in records:
         if not acceptance.evidence_valid(original, source_root):
             raise BundleError(f"{phase}/{original.get('id')}: invalid source evidence")
@@ -108,11 +100,17 @@ def copy_evidence(records: list[dict], source_root: Path,
             if cached is None:
                 target_relative = Path("evidence") / phase / relative
                 target = output_root / target_relative
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
-                cached = (target_relative.as_posix(), sha256_file(target))
+                try:
+                    digest, size = acceptance.copy_evidence_file(
+                        source_root, relative, evidence[f"{key}_sha256"], target)
+                except acceptance.AcceptanceError as exc:
+                    raise BundleError(str(exc)) from exc
+                cached = (target_relative.as_posix(), digest, size)
                 copied_files[source] = cached
-            updated[key], updated[hash_key] = cached
+            elif cached[1] != evidence[f"{key}_sha256"]:
+                raise BundleError(
+                    f"{phase}/{original.get('id')}: conflicting evidence hash for {relative}")
+            updated[key], updated[hash_key] = cached[:2]
         record = dict(original)
         record["evidence"] = updated
         copied.append(record)
@@ -232,9 +230,10 @@ def create_bundle(args: argparse.Namespace) -> dict:
         }
     files = []
     for path in sorted(output.rglob("*")):
-        if path.is_file() and path.name != "manifest.json":
+        if path.is_file() and not path.is_symlink() and path.name != "manifest.json":
+            digest, size = acceptance.file_digest(path)
             files.append({"path": path.relative_to(output).as_posix(),
-                          "sha256": sha256_file(path), "size": path.stat().st_size})
+                          "sha256": digest, "size": size})
     manifest = {"schema": SCHEMA_VERSION, "kind": "tc-acceptance-bundle",
                 "commit": identity["head"], "content_identity": identity,
                 "phases": phases, "files": files}
@@ -253,8 +252,11 @@ def verify_files(bundle: Path, manifest: dict) -> None:
             raise BundleError(f"duplicate bundle file {relative}")
         listed.add(relative)
         path = resolve_inside(bundle, relative)
-        if not path.is_file() or sha256_file(path) != entry["sha256"] or \
-                path.stat().st_size != entry["size"]:
+        try:
+            digest, size = acceptance.file_digest(path)
+        except acceptance.AcceptanceError as exc:
+            raise BundleError(str(exc)) from exc
+        if digest != entry["sha256"] or size != entry["size"]:
             raise BundleError(f"bundle file hash or size mismatch: {relative}")
     actual = set()
     for path in bundle.rglob("*"):
@@ -464,6 +466,20 @@ def selftest() -> int:
         expect_failure(lambda: verify_bundle(verify_args),
                        "tampered bundle evidence was accepted")
         evidence.write_bytes(original_evidence)
+        linked_bundle = root / "linked-bundle"
+        linked_bundle.mkdir()
+        linked_outside = root / "linked-outside"
+        linked_outside.mkdir()
+        (linked_outside / "proof.log").write_bytes(b"ok\n")
+        (linked_bundle / "evidence").symlink_to(
+            linked_outside, target_is_directory=True)
+        linked_manifest = {"files": [{
+            "path": "evidence/proof.log",
+            "sha256": acceptance.sha256_file(linked_outside / "proof.log"),
+            "size": 3,
+        }]}
+        expect_failure(lambda: verify_files(linked_bundle, linked_manifest),
+                       "bundle evidence through a symlinked directory was accepted")
         manifest_path = output / "manifest.json"
         original_manifest = manifest_path.read_bytes()
         changed = json.loads(original_manifest)

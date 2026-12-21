@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import math
 from pathlib import Path
 import re
@@ -38,13 +37,12 @@ def deadline_class(item_id: str) -> str:
 
 
 def read_state(path: Path) -> dict:
-    if path.is_symlink():
-        raise ReportError(f"state file must not be a symlink: {path}")
     try:
-        state = json.loads(path.read_text(encoding="utf-8"),
-                           object_pairs_hook=acceptance.reject_duplicate_keys)
-    except (OSError, ValueError) as exc:
+        state = acceptance.load_state_any(path)
+    except acceptance.AcceptanceError as exc:
         raise ReportError(f"cannot read state {path}: {exc}") from exc
+    if state is None:
+        raise ReportError(f"missing state: {path}")
     if not isinstance(state, dict):
         raise ReportError(f"state root must be an object: {path}")
     return state
@@ -110,8 +108,10 @@ def load_run(report_dir: Path, phase: str, shard_count: int,
         if state.get("summary") != expected_summary:
             failures.append(f"state summary mismatch: {path}")
         for record in state_items:
-            if not isinstance(record, dict):
-                failures.append(f"state item is not an object: {path}")
+            try:
+                acceptance.validate_record_shape(record)
+            except acceptance.AcceptanceError as exc:
+                failures.append(f"invalid state item: {path}: {exc}")
                 continue
             item_id = record.get("id")
             if not isinstance(item_id, str) or not item_id:

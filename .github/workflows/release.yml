@@ -80,25 +80,12 @@ jobs:
             exit 1
           fi
           release_version="${RELEASE_TAG#v}"
-          gate_tag="gate-v${release_version%%[-+]*}"
-          if ! git fetch --no-tags origin \
-              "+refs/tags/$gate_tag:refs/tags/$gate_tag"; then
-            echo "required gate tag $gate_tag is missing" >&2
-            exit 1
-          fi
-          if [[ "$(git cat-file -t "refs/tags/$gate_tag")" != "tag" ]]; then
-            echo "gate tag $gate_tag must be annotated" >&2
-            exit 1
-          fi
-          gate_commit="$(git rev-list -n 1 "$gate_tag^{commit}")"
-          if [[ "$gate_commit" != "$RELEASE_COMMIT" ]]; then
-            echo "R0 gate tag $gate_tag must point at the release candidate" >&2
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "$gate_commit" "$RELEASE_COMMIT"; then
-            echo "gate tag $gate_tag is not an ancestor of the release candidate" >&2
-            exit 1
-          fi
+          phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"
+          python3 tests/tools/release_gate_evidence.py \
+            --phase-spec "$phase_spec" \
+            --release-tag "$RELEASE_TAG" \
+            --release-commit "$RELEASE_COMMIT" \
+            --fetch
           if release_state="$(gh release view "$RELEASE_TAG" \
               --json isDraft --jq '.isDraft' 2>&1)"; then
             :

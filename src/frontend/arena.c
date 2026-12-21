@@ -100,6 +100,24 @@ static TcArenaBlock *arena_new_block(TcArena *arena, size_t payload) {
     return block;
 }
 
+static size_t arena_block_payload(const TcArena *arena, size_t need) {
+    size_t payload = TC_ARENA_BLOCK_SIZE;
+#ifndef TC_TARGET_RUNTIME
+    if (arena->total >= 1024u * 1024u) {
+        payload = 1024u * 1024u;
+    } else if (arena->total >= 512u * 1024u) {
+        payload = 512u * 1024u;
+    } else if (arena->total >= 256u * 1024u) {
+        payload = 256u * 1024u;
+    } else if (arena->total >= 128u * 1024u) {
+        payload = 128u * 1024u;
+    }
+#else
+    (void)arena;
+#endif
+    return need > payload ? need : payload;
+}
+
 void *tc_arena_alloc(TcArena *arena, size_t size) {
     TcArenaBlock *block;
     size_t need;
@@ -115,7 +133,7 @@ void *tc_arena_alloc(TcArena *arena, size_t size) {
     need = align_up(size);
     block = arena->head;
     if (block == NULL || block->size - block->used < need) {
-        TcArenaBlock *fresh = arena_new_block(arena, need > TC_ARENA_BLOCK_SIZE ? need : TC_ARENA_BLOCK_SIZE);
+        TcArenaBlock *fresh = arena_new_block(arena, arena_block_payload(arena, need));
         if (fresh == NULL) {
             return NULL;
         }

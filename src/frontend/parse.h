@@ -15,10 +15,12 @@
 #ifndef TC_FRONTEND_PARSE_H
 #define TC_FRONTEND_PARSE_H
 
+#include <assert.h>
 #include <setjmp.h>
 #include <stddef.h>
 #include <stdint.h>
 
+#include "base/assert.h"
 #include "frontend/diag.h"
 #include "frontend/input.h"
 #include "frontend/lex.h"
@@ -85,8 +87,10 @@ typedef struct {
     TcParseArgKind kind;
     const char *name; /* named argument/field; NULL for positional */
     TcSpan span;
-    TcParseValue value;
-    TcParseType type;
+    union {
+        TcParseValue value;
+        TcParseType type;
+    } as;
 } TcParseArg;
 
 typedef enum {
@@ -160,11 +164,15 @@ typedef struct {
     const TcParseAsm *asm_body; /* non-NULL only for TC_ASM */
 } TcParseInstr;
 
+typedef enum { TC_PCONST_OP = 0, TC_PCONST_VALUE } TcParseConstInitKind;
+
 typedef struct {
-    int is_op;
-    TcParseInstr op;
-    TcParseValue value;
+    TcParseConstInitKind kind;
     TcSpan span;
+    union {
+        TcParseInstr op;
+        TcParseValue value;
+    } as;
 } TcParseConstInit;
 
 typedef enum {
@@ -177,27 +185,33 @@ typedef enum {
 } TcStmtKind;
 
 typedef struct {
+    const char *name;
+    TcSpan name_span;
+    TcParseType type;
+    TcParseInstr init;
+} TcParseVarStmt;
+typedef struct {
+    const char *name;
+    TcSpan name_span;
+    TcParseType type;
+    TcParseConstInit init;
+} TcParseConstStmt;
+typedef struct {
+    const char *name;
+    TcSpan name_span;
+} TcParseLabelStmt;
+
+typedef struct {
     TcStmtKind kind;
     TcSpan span;
     TcSpan end_span;
     unsigned unsafe_depth;
-    TcParseInstr instr;
-    struct {
-        const char *name;
-        TcSpan name_span;
-        TcParseType type;
-        TcParseInstr init;
-    } var;
-    struct {
-        const char *name;
-        TcSpan name_span;
-        TcParseType type;
-        TcParseConstInit init;
-    } cnst;
-    struct {
-        const char *name;
-        TcSpan name_span;
-    } label;
+    union {
+        TcParseInstr instr;
+        TcParseVarStmt var;
+        TcParseConstStmt cnst;
+        TcParseLabelStmt label;
+    } as;
 } TcParseStmt;
 
 typedef struct {
@@ -287,7 +301,81 @@ typedef struct {
     TcParseStmt *body; /* #program top-level statements */
     size_t nbody;
     TcArena arena;
+    TcArena token_arena;
+    TcStringPool strings;
 } TcParseModule;
+
+static inline TcParseValue *tc_parse_arg_value(TcParseArg *arg) {
+    assert(arg->kind == TC_PARG_VALUE);
+    return &arg->as.value;
+}
+static inline const TcParseValue *tc_parse_arg_value_const(const TcParseArg *arg) {
+    assert(arg->kind == TC_PARG_VALUE);
+    return &arg->as.value;
+}
+static inline TcParseType *tc_parse_arg_type(TcParseArg *arg) {
+    assert(arg->kind == TC_PARG_TYPE);
+    return &arg->as.type;
+}
+static inline const TcParseType *tc_parse_arg_type_const(const TcParseArg *arg) {
+    assert(arg->kind == TC_PARG_TYPE);
+    return &arg->as.type;
+}
+static inline TcParseInstr *tc_parse_const_init_op(TcParseConstInit *init) {
+    assert(init->kind == TC_PCONST_OP);
+    return &init->as.op;
+}
+static inline const TcParseInstr *tc_parse_const_init_op_const(const TcParseConstInit *init) {
+    assert(init->kind == TC_PCONST_OP);
+    return &init->as.op;
+}
+static inline TcParseValue *tc_parse_const_init_value(TcParseConstInit *init) {
+    assert(init->kind == TC_PCONST_VALUE);
+    return &init->as.value;
+}
+static inline const TcParseValue *tc_parse_const_init_value_const(const TcParseConstInit *init) {
+    assert(init->kind == TC_PCONST_VALUE);
+    return &init->as.value;
+}
+static inline TcParseInstr *tc_parse_stmt_instr(TcParseStmt *stmt) {
+    assert(stmt->kind == TC_STMT_INSTR);
+    return &stmt->as.instr;
+}
+static inline const TcParseInstr *tc_parse_stmt_instr_const(const TcParseStmt *stmt) {
+    assert(stmt->kind == TC_STMT_INSTR);
+    return &stmt->as.instr;
+}
+static inline TcParseVarStmt *tc_parse_stmt_var(TcParseStmt *stmt) {
+    assert(stmt->kind == TC_STMT_VAR);
+    return &stmt->as.var;
+}
+static inline const TcParseVarStmt *tc_parse_stmt_var_const(const TcParseStmt *stmt) {
+    assert(stmt->kind == TC_STMT_VAR);
+    return &stmt->as.var;
+}
+static inline TcParseConstStmt *tc_parse_stmt_cnst(TcParseStmt *stmt) {
+    assert(stmt->kind == TC_STMT_CONST);
+    return &stmt->as.cnst;
+}
+static inline const TcParseConstStmt *tc_parse_stmt_cnst_const(const TcParseStmt *stmt) {
+    assert(stmt->kind == TC_STMT_CONST);
+    return &stmt->as.cnst;
+}
+static inline TcParseLabelStmt *tc_parse_stmt_label(TcParseStmt *stmt) {
+    assert(stmt->kind == TC_STMT_LABEL);
+    return &stmt->as.label;
+}
+static inline const TcParseLabelStmt *tc_parse_stmt_label_const(const TcParseStmt *stmt) {
+    assert(stmt->kind == TC_STMT_LABEL);
+    return &stmt->as.label;
+}
+static inline int tc_parse_stmt_is_kind_only(const TcParseStmt *stmt) {
+    return stmt->kind == TC_STMT_UNSAFE_BEGIN || stmt->kind == TC_STMT_UNSAFE_END;
+}
+
+TC_STATIC_ASSERT(sizeof(TcParseArg) <= 184, parse_arg_size);
+TC_STATIC_ASSERT(sizeof(TcParseConstInit) <= 224, parse_const_init_size);
+TC_STATIC_ASSERT(sizeof(TcParseStmt) <= 568, parse_stmt_size);
 
 /* Parse one source file (one module).  `path` is copied into the module arena.
  * Returns 0 on success with *out_module set, 0 with out_diag->code set on a
@@ -296,6 +384,11 @@ typedef struct {
 int tc_parse_source(const char *path, const uint8_t *bytes, size_t size,
                     TcParseModule **out_module, TcFrontendDiag *out_diag,
                     TcImplError *out_impl);
+int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
+                                   size_t size, const TcAllocator *alloc,
+                                   TcParseModule **out_module,
+                                   TcFrontendDiag *out_diag,
+                                   TcImplError *out_impl);
 
 void tc_parse_module_destroy(TcParseModule *module);
 

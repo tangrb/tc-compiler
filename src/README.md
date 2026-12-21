@@ -22,7 +22,7 @@ src/
   base/         assertions, version, canonical/display path context
   contract/     frozen-contract checks and zero-pass policy
   diagnostic/   closed 87-code set, generated table, first-diagnostic selection
-  frontend/     input arena num lex parse module sem ct irgen mem_stats
+  frontend/     input arena num lex parse module sem ct irgen mem_stats vec string_pool
   ir/           type type_width instr operand block span region object address
                 structs pointer_state asm intrinsic print linemap
   runtime/      alloc io trap profile module_loader rt_config rt_memory rt_status wide
@@ -56,6 +56,9 @@ src/
 
 - The frontend implements UTF-8 input, exact decimal literals, comments/continuations, longest-match
   lexing, keywords/mnemonics/suffixes/annotations, EBNF parsing and flat name-carrying parse IR.
+- Parse construction uses chunked tokens, four-item inline argument vectors, tagged parse unions,
+  exact body/field freezes and interned retained names. Raw asm text and line spans are copied out of
+  the token arena before it is released.
 - SEM implements module members/namespaces/visibility, type identity and freeze, W-dependent literal
   typing, conversion/layout/instruction-shape matrices, CFG/reachability/DI, returns, call ordering,
   safety contexts and annotation validation.
@@ -147,10 +150,11 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.48 | Runtime modularization, four-profile 4 KiB alignment, section GC, explicit roots, `D+1` frames, dual arenas, 16 KiB tokens, real-allocator alignment and S11 artifact/determinism gates | `toolchain.runtime_size_*`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `runtime.allocator`, `conformance.s11_*`, `determinism.s11` |
 | 0.0.49 | Field/small-struct access, conservative frame analysis, call fast paths, native AArch64 F32/F64, ARM32 F32, RISC-V32 F/D and `tc-aot --opt-report` | `backend.opt_facts`, `backend.frame_analysis`, `backend.execution`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
 | 0.0.50 | AOT-only raw asm, 53 internal opcodes, 87 diagnostics, private intrinsics, three-backend lowering, raw-line debug data, source-attributed object audits and four-profile VM/AOT parity | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` |
+| 0.0.51 | Release orchestration, annotated gate-tag identity/ancestry, signed candidate/ASan bundles, bounded tag-CI/ASan waits and duplicate-release rejection | `adversarial.release_workflow`, `release.s10_audit` |
+| 0.0.52 M1 | Chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, raw-asm ownership, consts capacity fix and per-line preflight reclamation | `frontend.memory_unit`, `frontend.memory_baseline`, `adversarial.frontend_memory`, `adversarial.mutation` |
 
-The 0.0.51 release-orchestration changes are covered by
-`adversarial.release_workflow` and `release.s10_audit`; G15 passes and v0.0.51 is
-released.
+The 0.0.52 M1 record is in
+[TC-M1记录-0.0.52.md](../docs/gates/TC-M1记录-0.0.52.md). G16a/G16b remain pending.
 
 The 0.0.50 intrinsics registry uses only TC core types; helper calling conventions are implementation
 details, not ABI contracts. Raw-asm directive boundaries cover labels, statement separators and block
@@ -160,7 +164,10 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The repository registers 161 CTests, including 81 fast tests.
+- The default build registers 162 CTests, including 82 fast tests. The optional
+  frontend-memory statistics build adds three entries, for 165 total.
+- The current statistics-build validation passes 165/165 CTests, 21/21 adversarial entries,
+  36/36 source mutants, 22/22 acceptance gates and 51/51 closeout checks.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G15 are PASS; 0.0.48, 0.0.49, 0.0.50 and 0.0.51 are released.
@@ -170,7 +177,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 | Area | Entry points |
 | --- | --- |
-| Core units | `contract.unit`, `frontend.unit`, `sem.unit`, `ct.unit`, `ir.unit`, `runtime.unit`, `runtime.allocator`, `vm.unit`, `aot.unit`, `oom.unit` |
+| Core units | `contract.unit`, `frontend.unit`, `frontend.memory_unit`, `sem.unit`, `ct.unit`, `ir.unit`, `runtime.unit`, `runtime.allocator`, `vm.unit`, `aot.unit`, `oom.unit` |
 | Observation/debugging | `t1.observe`, `t2.debug`, `t2.gdb`, `t2.gdb.arm32`, `t2.gdb.riscv32`, `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol`, `vm.gdb.semantics`, `vm.gdb.e2e`, `toolchain.debug_elf` |
 | Toolchain/release | `toolchain.presets`, `toolchain.reduce`, `toolchain.g11_evidence`, `toolchain.diag_json`, `release.t6_repro`, `release.s10_audit` |
 | Runtime size/layout | `toolchain.runtime_size_fixtures`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `toolchain.arena_prototype`, `conformance.s11_artifact`, `conformance.s11_runtime_alloc`, `determinism.s11` |
@@ -200,7 +207,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   Closeout supports `--base <revision>`, `--phase static` and `--no-reuse-gates` for focused, resumed
   or raw gate runs. S1 sharding is covered by `determinism.s1_runner`.
 - Adversarial coverage includes independent arithmetic/diagnostic/pointer oracles, filesystem identity
-  attacks, release-workflow and evidence-integrity negatives, 44 layout mutants and 29 critical
+  attacks, release-workflow and evidence-integrity negatives, 44 layout mutants and 36 critical
   source/evidence mutants.
 - Release gates require SHA-pinned actions, read-only default permissions, no `pull_request_target`
   or fail-open steps, commit-bound evidence queries and identity-scoped candidate cleanup.

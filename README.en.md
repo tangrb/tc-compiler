@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.51` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, and 0.0.51 release orchestration and safety hardening |
 | Gates | G0–G15 PASS |
-| Current stage | v0.0.51 is released |
+| Current stage | v0.0.51 is released; 0.0.52 M1 is implemented and G16a/G16b are not yet accepted |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -75,7 +75,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (fifteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
+# Adversarial tests (sixteen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Focused 0.0.49 backend-efficiency gates
@@ -251,7 +251,7 @@ publication.
   joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
   negative mutations, tool/module/runtime-buffer failure closure, harness deadline/cleanup/
-  process-identity checks, 44 layout mutants and 29 critical source/evidence mutants.
+  process-identity checks, 44 layout mutants and 36 critical source/evidence mutants.
 - The real runtime allocator aligns headers and payloads to 16 bytes; `runtime.allocator` covers
   alignment, splitting, reuse, realloc and capacity boundaries, while
   `conformance.s11_runtime_alloc` covers four-profile 16 KiB float tokens and mixed reads.
@@ -271,16 +271,17 @@ publication.
 
 ### Verification status
 
-- 161 registered CTests, including 81 fast tests; statistics builds add 3 entries. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- The default build registers 162 CTests, including 82 fast tests; `TC_FRONTEND_MEMORY_STATS=ON` adds 3 entries for 165 total. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
 - PRs run fast and impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G15 PASS.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- 0.0.52 M0 is complete: formal frontend-memory thresholds, fixtures, B0 reports, a 125-case stdio/TTY preflight matrix, CI wiring and G16 evidence contracts are established. M1 may start; G16a/G16b are not yet accepted.
+- 0.0.52 M1 is implemented: chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, the consts capacity fix and per-line preflight reclamation are in place. FM-00 B1 meets the frozen M1 thresholds. The statistics build passes 165/165 CTests, 21/21 adversarial entries, 36/36 source mutants, 22/22 acceptance gates and 51/51 closeout checks; G16a/G16b are not yet accepted.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
 - CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. Release verifies the same-commit bundles and runs only release-only long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
-  the [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md),
+  the [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md) and
+  [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md),
   the [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md),
   the [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md),
   the [G14 record](docs/gates/TC-G14门禁报告-0.0.50.md),
@@ -353,6 +354,8 @@ from `PATH`.
 | [TC Development Test Plan 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
 | [TC Front-end Memory Optimization Design 0.0.52](docs/designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
 | [TC Development Test Plan 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5, memory baselines, focused tests, adversarial coverage and G16a/G16b gates |
+| [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md) | Frontend-memory baseline, frozen thresholds and reproduction commands |
+| [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, B1 results, evidence entry points and current limits |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
 | [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |
@@ -370,7 +373,7 @@ src/
   base/               assertions, version, canonical/display path context
   contract/           contract checks and zero-pass policy
   diagnostic/         closed 87-code set, generated table and first diagnostic
-  frontend/           input num lex parse module sem ct irgen
+  frontend/           input num lex parse module sem ct irgen mem_stats vec string_pool
   ir/                 type type_width instr operand block span region object address structs
                        pointer_state asm intrinsic print linemap
   runtime/            alloc io trap profile module_loader rt_config rt_memory rt_status wide;

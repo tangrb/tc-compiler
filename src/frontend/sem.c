@@ -193,7 +193,7 @@ static int check_call_safety(Sem *s, const TcMember *func, TcSpan span,
     if (s->skip_safety || s->unsafe_context || func->kind != TC_MEM_FUNC) {
         return 1;
     }
-    parse_func_effects(func->func, &callee_unsafe, &callee_fast, &callee_safe);
+    parse_func_effects(tc_member_func_const(func), &callee_unsafe, &callee_fast, &callee_safe);
     (void)callee_safe;
     if (callee_unsafe) {
         code = TC_CE_UNSAFE_CALL;
@@ -535,7 +535,7 @@ static void build_members(TcAnalysis *an) {
             m.span = parse->imports[i].name_span;
             m.is_public = 1;
             m.kind = TC_MEM_IMPORT;
-            m.import_target = module->info->import_targets[i];
+            m.as.import_target = module->info->import_targets[i];
             member_push(an, &vec, &m);
         }
         for (i = 0; i < parse->nstructs; i++) {
@@ -547,7 +547,7 @@ static void build_members(TcAnalysis *an) {
             m.span = parse->structs[i].name_span;
             m.is_public = parse->structs[i].is_public;
             m.kind = TC_MEM_STRUCT;
-            m.structure = &parse->structs[i];
+            m.as.structure = &parse->structs[i];
             def = (TcStructDef *)an_alloc(an, sizeof(TcStructDef));
             memset(def, 0, sizeof(*def));
             def->id = (uint32_t)id;
@@ -557,9 +557,9 @@ static void build_members(TcAnalysis *an) {
             an->structs[id].module = (uint32_t)mi;
             an->structs[id].structure = &parse->structs[i];
             an->structs[id].state = 0;
-            m.sdef = def;
-            m.type = tc_type_struct(an->types, (uint32_t)id);
-            if (m.type == NULL) {
+            m.result.structure.sdef = def;
+            m.result.structure.type = tc_type_struct(an->types, (uint32_t)id);
+            if (m.result.structure.type == NULL) {
                 an->impl = TC_IMPL_OOM;
                 longjmp(an->env, 1);
             }
@@ -573,7 +573,7 @@ static void build_members(TcAnalysis *an) {
             m.span = parse->consts[i].name_span;
             m.is_public = parse->consts[i].is_public;
             m.kind = parse->consts[i].is_static ? TC_MEM_STATIC : TC_MEM_CONST;
-            m.value_decl = &parse->consts[i];
+            m.as.value_decl = &parse->consts[i];
             m.decl_index = i;
             member_push(an, &vec, &m);
         }
@@ -584,7 +584,7 @@ static void build_members(TcAnalysis *an) {
             m.span = parse->funcs[i].name_span;
             m.is_public = parse->funcs[i].is_public;
             m.kind = TC_MEM_FUNC;
-            m.func = &parse->funcs[i];
+            m.as.func = &parse->funcs[i];
             member_push(an, &vec, &m);
         }
         module->members = vec.members;
@@ -633,12 +633,12 @@ static int body_has_local_named(const TcParseStmt *body, size_t n,
     for (i = 0; i < n; i++) {
         if (body[i].kind == TC_STMT_VAR || body[i].kind == TC_STMT_CONST) {
             const char *local = body[i].kind == TC_STMT_VAR
-                                    ? body[i].var.name
-                                    : body[i].cnst.name;
+                                    ? tc_parse_stmt_var_const(&body[i])->name
+                                    : tc_parse_stmt_cnst_const(&body[i])->name;
             if (strcmp(local, name) == 0) {
                 *out_span = body[i].kind == TC_STMT_VAR
-                                ? body[i].var.name_span
-                                : body[i].cnst.name_span;
+                                ? tc_parse_stmt_var_const(&body[i])->name_span
+                                : tc_parse_stmt_cnst_const(&body[i])->name_span;
                 return 1;
             }
         }
@@ -810,7 +810,7 @@ static TcMember *lookup_module_member(Sem *s, uint32_t module_id,
         sem_diag_simple(s, TC_CE_CONST_ASSIGNMENT, name_span);
         return NULL;
     }
-    out->type = m->type;
+    out->type = tc_member_type(m);
     out->ok = out->type != NULL;
     out->name = name;
     out->span = name_span;
@@ -918,11 +918,11 @@ static Ref resolve_value(Sem *s, const TcParseValue *value) {
                 sem_diag_simple(s, TC_CE_TYPE_MISMATCH, value->base_span);
                 return ref;
             }
-            if (import->import_target == TC_MODULE_NO_TARGET) {
+            if (tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
                 ref.ok = 0;
                 return ref;
             }
-            lookup_module_member(s, import->import_target, value->fields[0],
+            lookup_module_member(s, tc_member_import_target(import), value->fields[0],
                                  value->field_spans[0], 0, 1,
                                  value->field_spans + 1, value->nfields - 1,
                                  NULL, &ref);
@@ -1007,10 +1007,10 @@ static Ref resolve_target(Sem *s, const TcParseInstr *instr) {
                 sem_diag_simple(s, TC_CE_TYPE_MISMATCH, instr->dst_base_span);
                 return ref;
             }
-            if (import->import_target == TC_MODULE_NO_TARGET) {
+            if (tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
                 return ref;
             }
-            lookup_module_member(s, import->import_target, fields[0],
+            lookup_module_member(s, tc_member_import_target(import), fields[0],
                                  field_spans[0], 1, 1, field_spans + 1,
                                  nfields - 1, NULL, &ref);
             first_field = 1;
@@ -1057,8 +1057,8 @@ static Ref resolve_target(Sem *s, const TcParseInstr *instr) {
                                     instr->dst_base_span);
                     return ref;
                 }
-                ref.type = m->type;
-                ref.ok = m->type != NULL;
+                ref.type = tc_member_type(m);
+                ref.ok = tc_member_type(m) != NULL;
                 ref.writable = 1;
                 ref.name = m->name;
                 ref.span = m->span;
@@ -1111,12 +1111,12 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
                 sem_diag_simple(s, TC_CE_TYPE_MISMATCH, base_span);
                 return NULL;
             }
-            if (import->import_target == TC_MODULE_NO_TARGET) {
+            if (tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
                 return NULL;
             }
             same_module = 0;
             qualified = 1;
-            member = find_member_in(s->an, import->import_target, member_name);
+            member = find_member_in(s->an, tc_member_import_target(import), member_name);
         } else if (member_name != NULL) {
             /* `x.T`: the first name is not an imported module.  A known value
              * or module name in a type position is a type mismatch. */
@@ -1177,7 +1177,7 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
         return NULL;
     }
     {
-        uint32_t id = member->sdef->id;
+        uint32_t id = tc_member_sdef_const(member)->id;
         TcStructSlot *slot = struct_slot(s->an, id);
         if (slot == NULL) {
             return NULL;
@@ -1185,7 +1185,7 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
         if (ctx.in_struct_field && slot->state != 2) {
             if (slot->state == 1 && id == ctx.self_id) {
                 if (ctx.self_allowed) {
-                    return member->type;
+                    return tc_member_type(member);
                 }
                 sem_diag_simple(s, TC_CE_STRUCT_SELF_VALUE, name_span);
                 return NULL;
@@ -1197,7 +1197,7 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
             sem_diag_simple(s, TC_CE_UNDEFINED_NAME, name_span);
             return NULL;
         }
-        return member->type;
+        return tc_member_type(member);
     }
 }
 
@@ -1474,7 +1474,7 @@ static void resolve_signatures(TcAnalysis *an) {
             if (m->kind != TC_MEM_FUNC) {
                 continue;
             }
-            func = m->func;
+            func = tc_member_func(m);
             memset(&s, 0, sizeof(s));
             s.an = an;
             s.module_index = (uint32_t)mi;
@@ -1513,8 +1513,8 @@ static void resolve_module_value_types(TcAnalysis *an) {
             if (m->kind != TC_MEM_CONST && m->kind != TC_MEM_STATIC) {
                 continue;
             }
-            m->type = resolve_value_type(&s, &m->value_decl->type,
-                                         m->is_public);
+            tc_member_set_type(m, resolve_value_type(
+                &s, &tc_member_value_const(m)->type, m->is_public));
         }
     }
 }
@@ -1706,7 +1706,7 @@ static int check_arg_value(Sem *s, const TcParseArg *arg,
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
         return 0;
     }
-    return check_value_expected(s, &arg->value, expected, NULL);
+    return check_value_expected(s, tc_parse_arg_value_const(arg), expected, NULL);
 }
 
 static int check_operand(Sem *s, const TcParseArg *arg, const TcType *expected,
@@ -1715,25 +1715,25 @@ static int check_operand(Sem *s, const TcParseArg *arg, const TcType *expected,
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
         return 0;
     }
-    return check_value_expected(s, &arg->value, expected, out_type);
+    return check_value_expected(s, tc_parse_arg_value_const(arg), expected, out_type);
 }
 
 static int type_arg_value(const TcParseArg *arg) {
-    return arg->kind == TC_PARG_VALUE && arg->value.kind == TC_PVAL_NAME;
+    return arg->kind == TC_PARG_VALUE && tc_parse_arg_value_const(arg)->kind == TC_PVAL_NAME;
 }
 
 static const TcType *check_type_arg(Sem *s, const TcParseArg *arg) {
     TcParseType type;
     if (arg->kind == TC_PARG_TYPE) {
         TypeCtx ctx = {s->public_position, 0, 0, UINT32_MAX};
-        return resolve_type(s, &arg->type, ctx);
+        return resolve_type(s, tc_parse_arg_type_const(arg), ctx);
     }
     if (!type_arg_value(arg)) {
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
         return NULL;
     }
-    if (arg->value.nfields > 1 ||
-        (arg->value.nfields == 1 && strcmp(arg->value.base, "Self") == 0)) {
+    if (tc_parse_arg_value_const(arg)->nfields > 1 ||
+        (tc_parse_arg_value_const(arg)->nfields == 1 && strcmp(tc_parse_arg_value_const(arg)->base, "Self") == 0)) {
         /* Type syntax has struct_name = IDENT | IDENT "." IDENT; Self is a
          * keyword, not an IDENT, so Self.S is not a type argument spelling. */
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
@@ -1741,11 +1741,11 @@ static const TcType *check_type_arg(Sem *s, const TcParseArg *arg) {
     }
     memset(&type, 0, sizeof(type));
     type.kind = TC_PTYPE_NAME;
-    type.base = arg->value.base;
-    type.span = arg->value.base_span;
-    if (arg->value.nfields == 1) {
-        type.member = arg->value.fields[0];
-        type.member_span = arg->value.field_spans[0];
+    type.base = tc_parse_arg_value_const(arg)->base;
+    type.span = tc_parse_arg_value_const(arg)->base_span;
+    if (tc_parse_arg_value_const(arg)->nfields == 1) {
+        type.member = tc_parse_arg_value_const(arg)->fields[0];
+        type.member_span = tc_parse_arg_value_const(arg)->field_spans[0];
     }
     {
         TypeCtx ctx = {s->public_position, 0, 0, UINT32_MAX};
@@ -1791,11 +1791,11 @@ static TcMember *resolve_function_arg(Sem *s, const TcParseArg *arg,
     const TcParseValue *v;
     TcMember *import;
     TcMember *target;
-    if (arg->kind != TC_PARG_VALUE || arg->value.kind != TC_PVAL_NAME) {
+    if (arg->kind != TC_PARG_VALUE || tc_parse_arg_value_const(arg)->kind != TC_PVAL_NAME) {
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
         return NULL;
     }
-    v = &arg->value;
+    v = tc_parse_arg_value_const(arg);
     if (v->nfields != 1) {
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
         return NULL;
@@ -1806,11 +1806,11 @@ static TcMember *resolve_function_arg(Sem *s, const TcParseArg *arg,
     } else {
         import = find_member(s->module, v->base);
         if (import == NULL || import->kind != TC_MEM_IMPORT ||
-            import->import_target == TC_MODULE_NO_TARGET) {
+            tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
             sem_diag_simple(s, TC_CE_UNDEFINED_FUNCTION, *name_span);
             return NULL;
         }
-        target = find_member_in(s->an, import->import_target, v->fields[0]);
+        target = find_member_in(s->an, tc_member_import_target(import), v->fields[0]);
     }
     if (target == NULL) {
         sem_diag_simple(s, TC_CE_UNDEFINED_FUNCTION, *name_span);
@@ -1909,22 +1909,22 @@ static const TcType *check_cast(Sem *s, const TcParseInstr *instr) {
         sem_diag_simple(s, TC_CE_TYPE_MISMATCH, instr->args[0].span);
         return NULL;
     }
-    if (arg->kind == TC_PARG_VALUE && arg->value.kind != TC_PVAL_NAME) {
-        switch (arg->value.kind) {
+    if (arg->kind == TC_PARG_VALUE && tc_parse_arg_value_const(arg)->kind != TC_PVAL_NAME) {
+        switch (tc_parse_arg_value_const(arg)->kind) {
         case TC_PVAL_INT:
-            if (!literal_source_integer(s, &arg->value, &source, NULL)) {
+            if (!literal_source_integer(s, tc_parse_arg_value_const(arg), &source, NULL)) {
                 return NULL;
             }
             break;
         case TC_PVAL_FLOAT:
             source = tc_type_scalar(s->an->types,
-                                    arg->value.float_width == 32 ? TC_TY_F32
+                                    tc_parse_arg_value_const(arg)->float_width == 32 ? TC_TY_F32
                                                                  : TC_TY_F64);
             break;
         case TC_PVAL_INF:
         case TC_PVAL_NAN:
             if (!type_is_float(target)) {
-                sem_diag_simple(s, TC_CE_LITERAL_TYPE, arg->value.span);
+                sem_diag_simple(s, TC_CE_LITERAL_TYPE, tc_parse_arg_value_const(arg)->span);
                 return NULL;
             }
             source = target;
@@ -1934,11 +1934,11 @@ static const TcType *check_cast(Sem *s, const TcParseInstr *instr) {
             break;
         case TC_PVAL_NULLPTR:
         default:
-            sem_diag_simple(s, TC_CE_LITERAL_TYPE, arg->value.span);
+            sem_diag_simple(s, TC_CE_LITERAL_TYPE, tc_parse_arg_value_const(arg)->span);
             return NULL;
         }
         if (out_type_is_pointer_like(source)) {
-            sem_diag_simple(s, TC_CE_TYPE_MISMATCH, arg->value.span);
+            sem_diag_simple(s, TC_CE_TYPE_MISMATCH, tc_parse_arg_value_const(arg)->span);
             return NULL;
         }
     } else {
@@ -1948,7 +1948,7 @@ static const TcType *check_cast(Sem *s, const TcParseInstr *instr) {
         }
         {
             Ref ref;
-            if (!check_const_ref(s, &arg->value, &ref)) {
+            if (!check_const_ref(s, tc_parse_arg_value_const(arg), &ref)) {
                 return NULL;
             }
             source = ref.type;
@@ -1991,12 +1991,12 @@ static const TcType *check_trunc(Sem *s, const TcParseInstr *instr) {
         sem_diag_simple(s, TC_CE_TYPE_MISMATCH, instr->args[0].span);
         return NULL;
     }
-    if (arg->kind == TC_PARG_VALUE && arg->value.kind != TC_PVAL_NAME) {
-        if (arg->value.kind != TC_PVAL_INT) {
-            sem_diag_simple(s, TC_CE_LITERAL_TYPE, arg->value.span);
+    if (arg->kind == TC_PARG_VALUE && tc_parse_arg_value_const(arg)->kind != TC_PVAL_NAME) {
+        if (tc_parse_arg_value_const(arg)->kind != TC_PVAL_INT) {
+            sem_diag_simple(s, TC_CE_LITERAL_TYPE, tc_parse_arg_value_const(arg)->span);
             return NULL;
         }
-        if (!literal_source_integer(s, &arg->value, &source, NULL)) {
+        if (!literal_source_integer(s, tc_parse_arg_value_const(arg), &source, NULL)) {
             return NULL;
         }
     } else {
@@ -2005,7 +2005,7 @@ static const TcType *check_trunc(Sem *s, const TcParseInstr *instr) {
             sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
             return NULL;
         }
-        if (!check_const_ref(s, &arg->value, &ref)) {
+        if (!check_const_ref(s, tc_parse_arg_value_const(arg), &ref)) {
             return NULL;
         }
         if (!type_is_integer(ref.type)) {
@@ -2046,8 +2046,8 @@ static const TcType *check_bitcast(Sem *s, const TcParseInstr *instr,
         sem_diag_simple(s, TC_CE_VOID, instr->args[0].span);
         return NULL;
     }
-    if (arg->kind == TC_PARG_VALUE && arg->value.kind != TC_PVAL_NAME) {
-        const TcParseValue *v = &arg->value;
+    if (arg->kind == TC_PARG_VALUE && tc_parse_arg_value_const(arg)->kind != TC_PVAL_NAME) {
+        const TcParseValue *v = tc_parse_arg_value_const(arg);
         if (v->kind == TC_PVAL_NULLPTR) {
             sem_diag_simple(s, TC_CE_LITERAL_TYPE, v->span);
             return NULL;
@@ -2107,7 +2107,7 @@ static const TcType *check_bitcast(Sem *s, const TcParseInstr *instr,
             sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
             return NULL;
         }
-        if (!check_const_ref(s, &arg->value, &ref)) {
+        if (!check_const_ref(s, tc_parse_arg_value_const(arg), &ref)) {
             return NULL;
         }
         source = ref.type;
@@ -2751,12 +2751,12 @@ static int find_label_index(const Sem *s, const char *name) {
 
 static int check_label_arg(Sem *s, const TcParseArg *arg) {
     if (arg->kind != TC_PARG_VALUE || arg->name != NULL ||
-        arg->value.kind != TC_PVAL_NAME || arg->value.nfields != 0) {
+        tc_parse_arg_value_const(arg)->kind != TC_PVAL_NAME || tc_parse_arg_value_const(arg)->nfields != 0) {
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
         return 0;
     }
-    if (find_label_index(s, arg->value.base) < 0) {
-        sem_diag_simple(s, TC_CE_LABEL_NOT_FOUND, arg->value.base_span);
+    if (find_label_index(s, tc_parse_arg_value_const(arg)->base) < 0) {
+        sem_diag_simple(s, TC_CE_LABEL_NOT_FOUND, tc_parse_arg_value_const(arg)->base_span);
         /* A missing target removes an unknown edge; keep DI conservative. */
         s->cfg_incomplete = 1;
         return 0;
@@ -3716,11 +3716,11 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
             break;
         }
         if (instr->args[1].kind != TC_PARG_VALUE ||
-            instr->args[1].value.kind != TC_PVAL_NAME) {
+            tc_parse_arg_value_const(&instr->args[1])->kind != TC_PVAL_NAME) {
             sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
             break;
         }
-        ref = resolve_value(s, &instr->args[1].value);
+        ref = resolve_value(s, tc_parse_arg_value_const(&instr->args[1]));
         if (!ref.ok) {
             break;
         }
@@ -3883,7 +3883,7 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
             break;
         }
         if (check_call_args(s, instr, &func->sig, 1, 0, site_id,
-                            func->func) == NULL) {
+                            tc_member_func_const(func)) == NULL) {
             break;
         }
         if (!check_call_receiver(s, ret, has_target, &target, expected_result,
@@ -3907,8 +3907,8 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
             sem_diag_simple(s, TC_CE_OPERAND_COUNT, tspan);
             break;
         }
-        if (instr->args[0].value.kind == TC_PVAL_NAME) {
-            Ref ref = resolve_value(s, &instr->args[0].value);
+        if (tc_parse_arg_value_const(&instr->args[0])->kind == TC_PVAL_NAME) {
+            Ref ref = resolve_value(s, tc_parse_arg_value_const(&instr->args[0]));
             if (!ref.ok) {
                 break;
             }
@@ -4029,8 +4029,8 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
             sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
             break;
         }
-        if (instr->args[0].value.kind == TC_PVAL_NAME) {
-            Ref ref = resolve_value(s, &instr->args[0].value);
+        if (tc_parse_arg_value_const(&instr->args[0])->kind == TC_PVAL_NAME) {
+            Ref ref = resolve_value(s, tc_parse_arg_value_const(&instr->args[0]));
             if (!ref.ok) {
                 break;
             }
@@ -4039,7 +4039,7 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
                                 instr->args[0].span);
                 break;
             }
-        } else if (!check_literal_expected(s, &instr->args[0].value,
+        } else if (!check_literal_expected(s, tc_parse_arg_value_const(&instr->args[0]),
                                            boolean)) {
             break;
         }
@@ -4058,8 +4058,8 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
             sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
             break;
         }
-        if (instr->args[0].value.kind == TC_PVAL_NAME) {
-            Ref ref = resolve_value(s, &instr->args[0].value);
+        if (tc_parse_arg_value_const(&instr->args[0])->kind == TC_PVAL_NAME) {
+            Ref ref = resolve_value(s, tc_parse_arg_value_const(&instr->args[0]));
             if (!ref.ok) {
                 break;
             }
@@ -4068,12 +4068,12 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
                 break;
             }
             cat_type = ref.type;
-        } else if (instr->args[0].value.kind == TC_PVAL_INT) {
+        } else if (tc_parse_arg_value_const(&instr->args[0])->kind == TC_PVAL_INT) {
             const TcType *source = NULL;
             /* A switch selector has no declared expected type, so an integer
              * literal is typed by its own source type (int64/uint64) before
              * the integer check (standard §6.6.3/§12.2 #9). */
-            if (!literal_source_integer(s, &instr->args[0].value, &source,
+            if (!literal_source_integer(s, tc_parse_arg_value_const(&instr->args[0]), &source,
                                         NULL)) {
                 break;
             }
@@ -4112,8 +4112,8 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
                 sem_diag_simple(s, TC_CE_OPERAND_COUNT, tspan);
                 break;
             }
-            if (instr->args[0].value.kind == TC_PVAL_NAME) {
-                Ref ref = resolve_value(s, &instr->args[0].value);
+            if (tc_parse_arg_value_const(&instr->args[0])->kind == TC_PVAL_NAME) {
+                Ref ref = resolve_value(s, tc_parse_arg_value_const(&instr->args[0]));
                 if (!ref.ok) {
                     break;
                 }
@@ -4122,7 +4122,7 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
                                     instr->args[0].span);
                     break;
                 }
-            } else if (!check_literal_expected(s, &instr->args[0].value,
+            } else if (!check_literal_expected(s, tc_parse_arg_value_const(&instr->args[0]),
                                                s->ret)) {
                 break;
             }
@@ -4274,20 +4274,20 @@ static int const_bitcast_has_pointer(Sem *s, const TcParseInstr *instr) {
         return 0;
     }
     if (instr->args[0].kind == TC_PARG_TYPE &&
-        (instr->args[0].type.kind == TC_PTYPE_PTR ||
-         instr->args[0].type.kind == TC_PTYPE_FNPTR)) {
+        (tc_parse_arg_type_const(&instr->args[0])->kind == TC_PTYPE_PTR ||
+         tc_parse_arg_type_const(&instr->args[0])->kind == TC_PTYPE_FNPTR)) {
         return 1;
     }
-    source_type = const_form_value_type(s, &instr->args[1].value);
+    source_type = const_form_value_type(s, tc_parse_arg_value_const(&instr->args[1]));
     return type_is_ptr(source_type) || type_is_fnptr(source_type);
 }
 
 static int check_const_form(Sem *s, const TcParseConstInit *init) {
     const TcParseInstr *instr;
-    if (!init->is_op) {
+    if (!(init->kind == TC_PCONST_OP)) {
         return 1;
     }
-    instr = &init->op;
+    instr = tc_parse_const_init_op_const(init);
     if (instr->op == TC_ASM) {
         return 1;
     }
@@ -4315,10 +4315,10 @@ static void check_const_init(Sem *s, const TcParseConstInit *init,
         s->const_context = saved;
         return;
     }
-    if (init->is_op) {
-        check_instr(s, &init->op, expected, 0);
+    if ((init->kind == TC_PCONST_OP)) {
+        check_instr(s, tc_parse_const_init_op_const(init), expected, 0);
     } else {
-        check_value_expected(s, &init->value, expected, NULL);
+        check_value_expected(s, tc_parse_const_init_value_const(init), expected, NULL);
     }
     s->const_context = saved;
 }
@@ -4357,17 +4357,17 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
         if (body[i].kind != TC_STMT_LABEL) {
             continue;
         }
-        if (sem_name_map_find(&first_labels, body[i].label.name,
+        if (sem_name_map_find(&first_labels, tc_parse_stmt_label_const(&body[i])->name,
                               &first_index)) {
             sem_diag_related(s, TC_CE_DUPLICATE_LABEL,
-                             body[i].label.name_span,
+                             tc_parse_stmt_label_const(&body[i])->name_span,
                              s->label_spans[first_index]);
         } else {
-            sem_name_map_insert(s->an, &first_labels, body[i].label.name,
+            sem_name_map_insert(s->an, &first_labels, tc_parse_stmt_label_const(&body[i])->name,
                                 s->nlabels);
         }
-        s->labels[s->nlabels] = body[i].label.name;
-        s->label_spans[s->nlabels] = body[i].label.name_span;
+        s->labels[s->nlabels] = tc_parse_stmt_label_const(&body[i])->name;
+        s->label_spans[s->nlabels] = tc_parse_stmt_label_const(&body[i])->name_span;
         s->nlabels++;
     }
     if (func != NULL && sig != NULL) {
@@ -4397,12 +4397,12 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
         TcLocalKind kind;
         size_t first_index;
         if (body[i].kind == TC_STMT_VAR) {
-            name = body[i].var.name;
-            span = body[i].var.name_span;
+            name = tc_parse_stmt_var_const(&body[i])->name;
+            span = tc_parse_stmt_var_const(&body[i])->name_span;
             kind = TC_LOC_VAR;
         } else if (body[i].kind == TC_STMT_CONST) {
-            name = body[i].cnst.name;
-            span = body[i].cnst.name_span;
+            name = tc_parse_stmt_cnst_const(&body[i])->name;
+            span = tc_parse_stmt_cnst_const(&body[i])->name_span;
             kind = TC_LOC_CONST;
         } else {
             continue;
@@ -4522,7 +4522,7 @@ static int flow_stmt_is_node(TcStmtKind kind) {
 
 static int flow_label_arg(const TcParseArg *arg) {
     return arg->kind == TC_PARG_VALUE && arg->name == NULL &&
-           arg->value.kind == TC_PVAL_NAME && arg->value.nfields == 0;
+           tc_parse_arg_value_const(arg)->kind == TC_PVAL_NAME && tc_parse_arg_value_const(arg)->nfields == 0;
 }
 
 static uint32_t flow_label_target(const TcFlow *flow, const Sem *s,
@@ -4531,7 +4531,7 @@ static uint32_t flow_label_target(const TcFlow *flow, const Sem *s,
     if (!flow_label_arg(arg)) {
         return UINT32_MAX;
     }
-    label = find_label_index(s, arg->value.base);
+    label = find_label_index(s, tc_parse_arg_value_const(arg)->base);
     if (label < 0) {
         return UINT32_MAX;
     }
@@ -4566,13 +4566,13 @@ static size_t flow_succ_count(const TcFlow *flow, const Sem *s,
     if (stmt->kind != TC_STMT_INSTR) {
         return 1;
     }
-    switch (stmt->instr.op) {
+    switch (tc_parse_stmt_instr_const(stmt)->op) {
     case TC_BR: {
         uint32_t target;
-        if (stmt->instr.nargs < 1) {
+        if (tc_parse_stmt_instr_const(stmt)->nargs < 1) {
             return s->cfg_incomplete ? 0u : 1u;
         }
-        target = flow_label_target(flow, s, &stmt->instr.args[0]);
+        target = flow_label_target(flow, s, &tc_parse_stmt_instr_const(stmt)->args[0]);
         if (target != UINT32_MAX) {
             return 1;
         }
@@ -4582,22 +4582,22 @@ static size_t flow_succ_count(const TcFlow *flow, const Sem *s,
     }
     case TC_BR_IF: {
         uint32_t target = UINT32_MAX;
-        if (stmt->instr.nargs >= 2) {
-            target = flow_label_target(flow, s, &stmt->instr.args[1]);
+        if (tc_parse_stmt_instr_const(stmt)->nargs >= 2) {
+            target = flow_label_target(flow, s, &tc_parse_stmt_instr_const(stmt)->args[1]);
         }
         return target == UINT32_MAX ? 1u : 2u;
     }
     case TC_SWITCH: {
         size_t count = 0;
         int invalid = 0;
-        if (stmt->instr.nargs < 2) {
+        if (tc_parse_stmt_instr_const(stmt)->nargs < 2) {
             return s->cfg_incomplete ? 0u : 1u;
         }
-        for (i = 1; i < stmt->instr.nargs; i++) {
-            if (flow_label_target(flow, s, &stmt->instr.args[i]) ==
+        for (i = 1; i < tc_parse_stmt_instr_const(stmt)->nargs; i++) {
+            if (flow_label_target(flow, s, &tc_parse_stmt_instr_const(stmt)->args[i]) ==
                 UINT32_MAX) {
                 invalid = 1;
-            } else if (!flow_switch_seen(flow, s, &stmt->instr, i)) {
+            } else if (!flow_switch_seen(flow, s, tc_parse_stmt_instr_const(stmt), i)) {
                 count++;
             }
         }
@@ -4627,11 +4627,11 @@ static void flow_fill_succs(const TcFlow *flow, const Sem *s,
         n->succs[n->nsucc++] = flow_next_node(flow, node);
         return;
     }
-    switch (stmt->instr.op) {
+    switch (tc_parse_stmt_instr_const(stmt)->op) {
     case TC_BR: {
         uint32_t target = UINT32_MAX;
-        if (stmt->instr.nargs >= 1) {
-            target = flow_label_target(flow, s, &stmt->instr.args[0]);
+        if (tc_parse_stmt_instr_const(stmt)->nargs >= 1) {
+            target = flow_label_target(flow, s, &tc_parse_stmt_instr_const(stmt)->args[0]);
         }
         if (target != UINT32_MAX) {
             n->succs[n->nsucc++] = target;
@@ -4642,8 +4642,8 @@ static void flow_fill_succs(const TcFlow *flow, const Sem *s,
     }
     case TC_BR_IF: {
         uint32_t target = UINT32_MAX;
-        if (stmt->instr.nargs >= 2) {
-            target = flow_label_target(flow, s, &stmt->instr.args[1]);
+        if (tc_parse_stmt_instr_const(stmt)->nargs >= 2) {
+            target = flow_label_target(flow, s, &tc_parse_stmt_instr_const(stmt)->args[1]);
         }
         if (target != UINT32_MAX) {
             n->succs[n->nsucc++] = target;
@@ -4654,18 +4654,18 @@ static void flow_fill_succs(const TcFlow *flow, const Sem *s,
     case TC_SWITCH: {
         int invalid = 0;
         int any = 0;
-        if (stmt->instr.nargs < 2) {
+        if (tc_parse_stmt_instr_const(stmt)->nargs < 2) {
             if (!s->cfg_incomplete) {
                 n->succs[n->nsucc++] = flow_next_node(flow, node);
             }
             return;
         }
-        for (i = 1; i < stmt->instr.nargs; i++) {
+        for (i = 1; i < tc_parse_stmt_instr_const(stmt)->nargs; i++) {
             uint32_t target =
-                flow_label_target(flow, s, &stmt->instr.args[i]);
+                flow_label_target(flow, s, &tc_parse_stmt_instr_const(stmt)->args[i]);
             if (target == UINT32_MAX) {
                 invalid = 1;
-            } else if (!flow_switch_seen(flow, s, &stmt->instr, i)) {
+            } else if (!flow_switch_seen(flow, s, tc_parse_stmt_instr_const(stmt), i)) {
                 n->succs[n->nsucc++] = target;
                 any = 1;
             }
@@ -4771,7 +4771,7 @@ static void flow_check_reads(Sem *s, const TcFlow *flow, size_t node,
         /* args[0] is the condition/selector; the remaining args are labels. */
         for (i = 0; i < instr->nargs && i < 1u; i++) {
             if (instr->args[i].kind == TC_PARG_VALUE) {
-                flow_check_value(s, flow, node, &instr->args[i].value);
+                flow_check_value(s, flow, node, tc_parse_arg_value_const(&instr->args[i]));
             }
         }
         return;
@@ -4784,7 +4784,7 @@ static void flow_check_reads(Sem *s, const TcFlow *flow, size_t node,
     }
     for (i = first; i < instr->nargs; i++) {
         if (instr->args[i].kind == TC_PARG_VALUE) {
-            flow_check_value(s, flow, node, &instr->args[i].value);
+            flow_check_value(s, flow, node, tc_parse_arg_value_const(&instr->args[i]));
         }
     }
 }
@@ -4852,7 +4852,7 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
             flow.node_stmt[node] = i;
             flow.stmt_node[i] = node;
             if (body[i].kind == TC_STMT_LABEL) {
-                int label = find_label_index(s, body[i].label.name);
+                int label = find_label_index(s, tc_parse_stmt_label_const(&body[i])->name);
                 if (label >= 0 && flow.label_node[(size_t)label] ==
                                       UINT32_MAX) {
                     flow.label_node[(size_t)label] = (uint32_t)node;
@@ -5044,10 +5044,10 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
         }
         s->stmt_index = (int)si;
         if (body[si].kind == TC_STMT_INSTR) {
-            flow_check_target(s, &flow, i, &body[si].instr);
-            flow_check_reads(s, &flow, i, &body[si].instr);
+            flow_check_target(s, &flow, i, tc_parse_stmt_instr_const(&body[si]));
+            flow_check_reads(s, &flow, i, tc_parse_stmt_instr_const(&body[si]));
         } else if (body[si].kind == TC_STMT_VAR) {
-            flow_check_reads(s, &flow, i, &body[si].var.init);
+            flow_check_reads(s, &flow, i, &tc_parse_stmt_var_const(&body[si])->init);
         }
     }
     if (s->func != NULL && s->ret != NULL && !type_is_void(s->ret) &&
@@ -5068,32 +5068,32 @@ static void check_body(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
                             body[i].unsafe_depth > 0;
         switch (body[i].kind) {
         case TC_STMT_INSTR:
-            check_instr(s, &body[i].instr, NULL, 0);
+            check_instr(s, tc_parse_stmt_instr_const(&body[i]), NULL, 0);
             break;
         case TC_STMT_VAR: {
             const TcType *declared =
-                resolve_value_type(s, &body[i].var.type, 0);
-            TcLocal *slot = local_slot(s, body[i].var.name, (int)i);
+                resolve_value_type(s, &tc_parse_stmt_var_const(&body[i])->type, 0);
+            TcLocal *slot = local_slot(s, tc_parse_stmt_var_const(&body[i])->name, (int)i);
             if (slot != NULL) {
                 slot->type = declared;
             }
             if (declared != NULL) {
-                s->declaring_name = body[i].var.name;
-                check_instr(s, &body[i].var.init, declared, 1);
+                s->declaring_name = tc_parse_stmt_var_const(&body[i])->name;
+                check_instr(s, &tc_parse_stmt_var_const(&body[i])->init, declared, 1);
                 s->declaring_name = NULL;
             }
             break;
         }
         case TC_STMT_CONST: {
             const TcType *declared =
-                resolve_value_type(s, &body[i].cnst.type, 0);
-            TcLocal *slot = local_slot(s, body[i].cnst.name, (int)i);
+                resolve_value_type(s, &tc_parse_stmt_cnst_const(&body[i])->type, 0);
+            TcLocal *slot = local_slot(s, tc_parse_stmt_cnst_const(&body[i])->name, (int)i);
             if (slot != NULL) {
                 slot->type = declared;
             }
             if (declared != NULL) {
-                s->declaring_name = body[i].cnst.name;
-                check_const_init(s, &body[i].cnst.init, declared);
+                s->declaring_name = tc_parse_stmt_cnst_const(&body[i])->name;
+                check_const_init(s, &tc_parse_stmt_cnst_const(&body[i])->init, declared);
                 s->declaring_name = NULL;
             }
             break;
@@ -5132,7 +5132,7 @@ static void check_module_values(Sem *s) {
     size_t i;
     for (i = 0; i < parse->nconsts; i++) {
         TcMember *m = value_member_at(s->module, i);
-        if (m == NULL || m->type == NULL) {
+        if (m == NULL || tc_member_type(m) == NULL) {
             continue;
         }
         s->module_const_init = 1;
@@ -5141,7 +5141,7 @@ static void check_module_values(Sem *s) {
         s->public_position = m->is_public;
         s->stmt_index = 0;
         s->declaring_name = m->name;
-        check_const_init(s, &parse->consts[i].init, m->type);
+        check_const_init(s, &parse->consts[i].init, tc_member_type(m));
         s->declaring_name = NULL;
     }
 }
@@ -5180,17 +5180,17 @@ static void check_all_units(TcAnalysis *an) {
                 fs.an = an;
                 fs.module_index = (uint32_t)mi;
                 fs.module = module;
-                fs.func = m->func;
+                fs.func = tc_member_func(m);
                 fs.ret = m->sig.ret;
                 /* A public signature is a public position; the body is not.
                  * PRIVATE_TYPE applies to public signatures, public struct
                  * fields and public const/static declarations/initializers
                  * (standard §4.6). */
                 fs.public_position = 0;
-                parse_func_effects(m->func, &fs.fn_unsafe, &fs.fast,
+                parse_func_effects(tc_member_func(m), &fs.fn_unsafe, &fs.fast,
                                    &fs.fn_safe);
-                check_body(&fs, m->func, &m->sig, m->func->body,
-                           m->func->nbody);
+                check_body(&fs, tc_member_func(m), &m->sig, tc_member_func(m)->body,
+                           tc_member_func(m)->nbody);
             }
         }
     }
@@ -5636,7 +5636,7 @@ const TcStructDef *tc_analysis_find_struct(const TcAnalysis *analysis,
         {
             TcMember *m = find_member(module, struct_name);
             if (m != NULL && m->kind == TC_MEM_STRUCT) {
-                return m->sdef;
+                return tc_member_sdef_const(m);
             }
         }
     }
@@ -5760,12 +5760,12 @@ static const TcType *check_annotation_const(Sem *s, const TcParseValue *v,
                 sem_diag_simple(s, TC_CE_UNDEFINED_NAME, v->base_span);
                 return NULL;
             }
-            if (import->import_target == TC_MODULE_NO_TARGET) {
+            if (tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
                 sem_diag_simple(s, TC_CE_UNDEFINED_NAME, v->base_span);
                 return NULL;
             }
-            member_module = import->import_target;
-            member = find_member_in(s->an, import->import_target,
+            member_module = tc_member_import_target(import);
+            member = find_member_in(s->an, tc_member_import_target(import),
                                     v->fields[0]);
             if (member != NULL && !member->is_public) {
                 sem_diag_related(s, TC_CE_PRIVATE_ACCESS, name_span,
@@ -5785,10 +5785,10 @@ static const TcType *check_annotation_const(Sem *s, const TcParseValue *v,
         sem_diag_simple(s, TC_CE_ANNOTATION, v->span);
         return NULL;
     }
-    if (member->type == NULL) {
+    if (tc_member_type(member) == NULL) {
         return NULL;
     }
-    if (require_integer && !type_is_integer(member->type)) {
+    if (require_integer && !type_is_integer(tc_member_type(member))) {
         sem_diag_simple(s, TC_CE_ANNOTATION, v->span);
         return NULL;
     }
@@ -5798,7 +5798,7 @@ static const TcType *check_annotation_const(Sem *s, const TcParseValue *v,
     if (out_module != NULL) {
         *out_module = member_module;
     }
-    return member->type;
+    return tc_member_type(member);
 }
 
 /* SEM-time const value resolution for annotation endpoints.  Annotation
@@ -5939,8 +5939,8 @@ static int resolve_const_path(Sem *s, const TcParseValue *v,
     } else {
         TcMember *import = find_member(s->module, v->base);
         if (import != NULL && import->kind == TC_MEM_IMPORT &&
-            import->import_target != TC_MODULE_NO_TARGET) {
-            module = import->import_target;
+            tc_member_import_target(import) != TC_MODULE_NO_TARGET) {
+            module = tc_member_import_target(import);
             member = find_member_in(s->an, module, v->fields[0]);
             consumed = 1;
         } else {
@@ -5948,7 +5948,7 @@ static int resolve_const_path(Sem *s, const TcParseValue *v,
         }
     }
     if (member == NULL || member->kind != TC_MEM_CONST ||
-        member->type == NULL) {
+        tc_member_type(member) == NULL) {
         return 0;
     }
     if (out_member != NULL) {
@@ -5995,7 +5995,7 @@ static const TcType *infer_const_value_type(Sem *s, const TcParseValue *v) {
             return NULL;
         }
         (void)module;
-        type = member->type;
+        type = tc_member_type(member);
         for (i = 0; i < nfields; i++) {
             TcStructDef *def = struct_def_for_type(s->an, type);
             const TcField *field = find_struct_field(def, fields[i]);
@@ -6045,10 +6045,10 @@ static int eval_const_decl_int(TcAnalysis *an, uint32_t module_index,
                                TcMember *member, TcConstInt *out,
                                unsigned depth) {
     Sem cs;
-    if (depth > 256 || member == NULL || member->value_decl == NULL ||
-        member->type == NULL ||
-        (!type_is_integer(member->type) && !type_is_bool(member->type) &&
-         !type_is_float(member->type))) {
+    if (depth > 256 || member == NULL || tc_member_value_const(member) == NULL ||
+        tc_member_type(member) == NULL ||
+        (!type_is_integer(tc_member_type(member)) && !type_is_bool(tc_member_type(member)) &&
+         !type_is_float(tc_member_type(member)))) {
         return 0;
     }
     if (module_index >= an->nmodules) {
@@ -6058,12 +6058,12 @@ static int eval_const_decl_int(TcAnalysis *an, uint32_t module_index,
     cs.an = an;
     cs.module_index = module_index;
     cs.module = &an->modules[module_index];
-    if (member->value_decl->init.is_op) {
-        return eval_const_instr_int(&cs, &member->value_decl->init.op,
-                                    member->type, out, depth + 1u);
+    if (tc_member_value_const(member)->init.kind == TC_PCONST_OP) {
+        return eval_const_instr_int(&cs, tc_parse_const_init_op_const(&tc_member_value_const(member)->init),
+                                    tc_member_type(member), out, depth + 1u);
     }
-    return eval_const_value_int(&cs, &member->value_decl->init.value,
-                                member->type, out, depth + 1u);
+    return eval_const_value_int(&cs, tc_parse_const_init_value_const(&tc_member_value_const(member)->init),
+                                tc_member_type(member), out, depth + 1u);
 }
 
 static int eval_const_value_int(Sem *s, const TcParseValue *v,
@@ -6111,17 +6111,17 @@ static int eval_const_value_int(Sem *s, const TcParseValue *v,
             return 0;
         }
         if (nfields == 0) {
-            if (!tc_type_equal(member->type, expected)) {
+            if (!tc_type_equal(tc_member_type(member), expected)) {
                 return 0;
             }
             return eval_const_decl_int(s->an, member_module, member, out,
                                        depth + 1u);
         }
-        if (member->value_decl == NULL) {
+        if (tc_member_value_const(member) == NULL) {
             return 0;
         }
-        return eval_field_from_init(s, &member->value_decl->init,
-                                    member->type, fields, nfields,
+        return eval_field_from_init(s, &tc_member_value_const(member)->init,
+                                    tc_member_type(member), fields, nfields,
                                     expected, out, depth + 1u);
     }
     return 0;
@@ -6133,7 +6133,7 @@ static int eval_int_operand(Sem *s, const TcParseInstr *instr, size_t index,
     if (index >= instr->nargs || instr->args[index].kind != TC_PARG_VALUE) {
         return 0;
     }
-    return eval_const_value_int(s, &instr->args[index].value, expected, out,
+    return eval_const_value_int(s, tc_parse_arg_value_const(&instr->args[index]), expected, out,
                                 depth + 1u);
 }
 
@@ -6150,11 +6150,11 @@ static int eval_field_from_init(Sem *s, const TcParseConstInit *init,
         return 0;
     }
     if (nfields == 0) {
-        if (init->is_op) {
-            return eval_const_instr_int(s, &init->op, expected, out,
+        if ((init->kind == TC_PCONST_OP)) {
+            return eval_const_instr_int(s, tc_parse_const_init_op_const(init), expected, out,
                                         depth + 1u);
         }
-        return eval_const_value_int(s, &init->value, expected, out,
+        return eval_const_value_int(s, tc_parse_const_init_value_const(init), expected, out,
                                     depth + 1u);
     }
     def = struct_def_for_type(s->an, value_type);
@@ -6166,8 +6166,8 @@ static int eval_field_from_init(Sem *s, const TcParseConstInit *init,
         return 0;
     }
     field_index = (size_t)(field - def->fields);
-    if (init->is_op) {
-        const TcParseInstr *instr = &init->op;
+    if ((init->kind == TC_PCONST_OP)) {
+        const TcParseInstr *instr = tc_parse_const_init_op_const(init);
         const TcParseArg *arg = NULL;
         if (instr->op != TC_MAKE) {
             return 0;
@@ -6190,14 +6190,14 @@ static int eval_field_from_init(Sem *s, const TcParseConstInit *init,
             return 0;
         }
         if (nfields == 1) {
-            return eval_const_value_int(s, &arg->value, field->type, out,
+            return eval_const_value_int(s, tc_parse_arg_value_const(arg), field->type, out,
                                         depth + 1u);
         }
-        return eval_field_from_value(s, &arg->value, field->type,
+        return eval_field_from_value(s, tc_parse_arg_value_const(arg), field->type,
                                      fields + 1, nfields - 1, expected, out,
                                      depth + 1u);
     }
-    return eval_field_from_value(s, &init->value, value_type, fields,
+    return eval_field_from_value(s, tc_parse_const_init_value_const(init), value_type, fields,
                                  nfields, expected, out, depth + 1u);
 }
 
@@ -6222,7 +6222,7 @@ static int eval_field_from_value(Sem *s, const TcParseValue *v,
         !tc_type_equal(infer_const_value_type(s, v), value_type) ||
         !resolve_const_path(s, v, &member, &module, &own_fields,
                             &own_nfields) ||
-        member->value_decl == NULL) {
+        tc_member_value_const(member) == NULL) {
         return 0;
     }
     (void)module;
@@ -6234,8 +6234,8 @@ static int eval_field_from_value(Sem *s, const TcParseValue *v,
     for (i = 0; i < nfields; i++) {
         combined[own_nfields + i] = fields[i];
     }
-    return eval_field_from_init(s, &member->value_decl->init,
-                                member->type, combined,
+    return eval_field_from_init(s, &tc_member_value_const(member)->init,
+                                tc_member_type(member), combined,
                                 own_nfields + nfields, expected, out,
                                 depth + 1u);
 }
@@ -7160,8 +7160,8 @@ static int eval_const_instr_int(Sem *s, const TcParseInstr *instr,
         if (type == NULL) {
             return 0;
         }
-        if ((instr->args[1].value.kind == TC_PVAL_INF ||
-             instr->args[1].value.kind == TC_PVAL_NAN) &&
+        if ((tc_parse_arg_value_const(&instr->args[1])->kind == TC_PVAL_INF ||
+             tc_parse_arg_value_const(&instr->args[1])->kind == TC_PVAL_NAN) &&
             (instr->op == TC_CAST || instr->op == TC_BITCAST)) {
             unsigned width = type_bits(s->an, type);
             const TcType *source_type = NULL;
@@ -7173,20 +7173,20 @@ static int eval_const_instr_int(Sem *s, const TcParseInstr *instr,
                                                          : TC_TY_F64);
             }
             if (source_type == NULL ||
-                !const_special_float_bits(&instr->args[1].value, width,
+                !const_special_float_bits(tc_parse_arg_value_const(&instr->args[1]), width,
                                           &source.bits)) {
                 return 0;
             }
             source.type = source_type;
         } else if (instr->op == TC_BITCAST) {
             const TcType *source_type = infer_bitcast_source_type(
-                s, type, &instr->args[1].value);
+                s, type, tc_parse_arg_value_const(&instr->args[1]));
             if (source_type == NULL ||
-                !eval_const_value_int(s, &instr->args[1].value,
+                !eval_const_value_int(s, tc_parse_arg_value_const(&instr->args[1]),
                                       source_type, &source, depth)) {
                 return 0;
             }
-        } else if (!eval_const_source(s, &instr->args[1].value, &source,
+        } else if (!eval_const_source(s, tc_parse_arg_value_const(&instr->args[1]), &source,
                                       depth)) {
             return 0;
         }
@@ -7584,12 +7584,12 @@ static void check_annotations(TcAnalysis *an) {
             s.an = an;
             s.module_index = (uint32_t)mi;
             s.module = module;
-            s.func = m->func;
+            s.func = tc_member_func(m);
             s.ret = m->sig.ret;
-            check_func_annotations(&s, m->func);
-            fast = parse_func_has_annotation(m->func, "fast");
-            for (p = 0; p < m->func->nparams; p++) {
-                check_param_annotations(&s, &m->func->params[p],
+            check_func_annotations(&s, tc_member_func(m));
+            fast = parse_func_has_annotation(tc_member_func(m), "fast");
+            for (p = 0; p < tc_member_func(m)->nparams; p++) {
+                check_param_annotations(&s, &tc_member_func(m)->params[p],
                                         &m->sig.params[p],
                                         m->sig.params[p].type, fast);
             }

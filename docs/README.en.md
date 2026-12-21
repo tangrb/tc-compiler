@@ -97,6 +97,8 @@ Chinese: [README.md](README.md)。
 | [G13 gate record](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
 | [G14 gate record](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 conclusion, evidence entry points and current limits |
 | [G15 gate record](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration/local conclusion, evidence entry points and current limits |
+| [0.0.52 M0 record](gates/TC-M0基线记录-0.0.52.md) | Frontend-memory thresholds, B0 evidence, reproduction commands and current limits |
+| [0.0.52 M1 record](gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, FM-00 B1, evidence entry points and current limits |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |
 | [Acceptance bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | Candidate/ASan content identity, phase summaries, evidence and file hashes |
 | [Acceptance bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | Repository, workflow, run, event, ref, timestamp and runner identity for a bundle |
@@ -117,6 +119,7 @@ Current capabilities, verification scope and limits are maintained in
 capability lists or test counts.
 
 - Current toolchain version is 0.0.51, language version is 0.0.50 and contract version is 2; G0–G15 PASS and both v0.0.50 and v0.0.51 are released.
+- Version 0.0.52 M1 is implemented and passes the current statistics-build regression suite; G16a/G16b are not yet accepted and M2–M5 are not implemented.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),
   [inline assembly/runtime intrinsics design](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
   and [development test plan](plans/TC开发计划-0.0.50.md) are frozen; G14 PASS, branch closeout is complete and v0.0.50 is released.

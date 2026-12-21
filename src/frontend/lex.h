@@ -21,6 +21,8 @@
 
 #include "frontend/diag.h"
 #include "frontend/input.h"
+#include "frontend/string_pool.h"
+#include "frontend/vec.h"
 #include "ir/instr.h"
 
 typedef enum {
@@ -135,7 +137,7 @@ typedef struct {
 } TcToken;
 
 typedef struct {
-    TcToken *tokens;
+    TcChunkVec tokens;
     size_t count;
     size_t capacity;
     TcFrontendDiag diag;
@@ -149,6 +151,9 @@ typedef struct {
  * `file` must remain valid while the result is used. */
 int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
            TcLexResult *out);
+int tc_lex_intern(const char *file, const uint8_t *bytes, size_t size,
+                  TcArena *arena, TcStringPool *strings, TcLexResult *out);
+const TcToken *tc_lex_token_at(const TcLexResult *result, size_t index);
 
 const char *tc_token_kind_name(TcTokenKind kind);
 

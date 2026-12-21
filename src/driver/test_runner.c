@@ -782,8 +782,8 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
             goto done;
         }
         for (i = 0u; ok && i + 1u < lex.count; i++) {
-        const TcToken *keyword = &lex.tokens[i];
-        const TcToken *name = &lex.tokens[i + 1u];
+        const TcToken *keyword = tc_lex_token_at(&lex, i);
+        const TcToken *name = tc_lex_token_at(&lex, i + 1u);
         char *named;
         size_t root;
         size_t visited_index;
