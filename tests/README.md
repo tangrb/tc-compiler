@@ -73,7 +73,7 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 行表与源级调试 | `linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` |
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
 | 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
-| 前端内存 M0/M1 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_baseline`、`frontend.memory_preflight`、`frontend.memory_stats_isolation` |
+| 前端内存 M0/M1 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_baseline`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation` |
 
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
@@ -236,11 +236,13 @@ python3 tests/tools/frontend_memory_baseline.py \
 ```
 
 `TC_FRONTEND_MEMORY_STATS` 默认关闭；启用后只构建宿主私有探针统计，不改变产品 CLI 或目标运行时。
-`frontend.memory_baseline` 仅在统计构建中注册，验证 deterministic_core 重复性；RSS 与墙钟时间只进入
+`frontend.memory_baseline` 仅在统计构建中注册，验证 FM-00 B1 deterministic_core 重复性与冻结门槛；RSS 与墙钟时间只进入
 `observational_full`。`frontend.memory_preflight` 在同一统计构建中运行 125 组 stdin/stdout/stderr 组合，
 覆盖普通文件、pipe、`/dev/null`、关闭和终端，并验证 `/dev/null` 同源别名仍按既有身份规则返回用法错误。
 `frontend.memory_stats_isolation`
 验证预检后阶段恢复、空统计路径不写文件以及启用后的快照形状。
+`frontend.memory_preflight_fd` 验证多导入预检在低 `RLIMIT_NOFILE` 下逐项重开输入描述符，
+诊断与有效 AOT 产物均不随描述符上限变化。
 
 `frontend.memory_unit` 覆盖 SmallVec 0/1/4/5、ChunkVec 255/256/257、精确冻结失败原子性、
 字符串 intern、token 跨 chunk、parse union 种类与错误 kind 断言，以及 source/token/raw asm
@@ -250,7 +252,7 @@ M1 当前结果与限制见 [M1 记录](../docs/gates/TC-M1记录-0.0.52.md)。
 - 独立算术/诊断/指针 Oracle、文件身份与输出发布攻击。
 - 发布工作流、审查证据 JSON/JUnit/worktree/输出身份与工具链失败关闭。
 - 后端效率证据、四 profile 深度 `D` trap 优先级、链接布局与运行时缓冲失败关闭。
-- 当前必须杀死 36 个关键源码/证据变异和 44 个 M1–M4 布局变异。
+- 当前必须杀死 39 个关键源码/证据变异和 44 个 M1–M4 布局变异。
 - 每次实现默认评估并补齐对抗覆盖；候选与分支收尾运行全套对抗并完成 `review-tc-code` 自审。
 
 完整入口与覆盖快照见 [adversarial/README.md](adversarial/README.md)。
@@ -465,11 +467,11 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 162 项 CTest（fast 82）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 3 项，共 165 项。
+- 默认构建注册 163 项 CTest（fast 83）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 3 项，共 166 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过。
-- 单元检查：frontend 627、frontend memory 4992、SEM 107、CT 384、IR 15450、VM 670、AOT 181、OOM 507。
-- 0.0.52 M0/M1：统计构建聚焦 6/6；契约负向 23 项、前端内存对抗 20 项通过；B0/B1 deterministic_core 重复一致，FM-00 B1 达到冻结 M1 门槛。
-- 当前完整验证：统计构建 CTest 165/165、对抗 21/21、源码变异 36/36、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过。
+- 单元检查：frontend 702、frontend memory 25454、SEM 107、CT 384、IR 15450、VM 670、AOT 181、OOM 507。
+- 0.0.52 M0/M1：统计构建聚焦 6/6；契约负向 23 项、前端内存对抗 25 项通过；B0/B1 deterministic_core 重复一致，FM-00 B1 达到冻结 M1 门槛。
+- 当前完整验证：统计构建 CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

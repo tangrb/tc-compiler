@@ -5,16 +5,16 @@
 ### 交付
 
 - acceptance 全量运行默认改为逐项 CTest 执行与逐项 checkpoint，新增软时间预算和身份绑定续跑，避免外层超时丢失整批进度。
-- 完成 0.0.52 M1 Parse 热点瘦身：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、raw asm 所有权、consts 容量修复与逐行预检回收。
+- 完成 0.0.52 M1 Parse 热点瘦身：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、raw asm 所有权、consts 容量修复、内联首 chunk 与即时 scratch 释放、有界 fd 逐行预检回收、默认统计隔离和证据内容校验。
 - 完成 0.0.52 M0 前端内存基线：编译期私有统计构建、直接 API/驱动探针、确定性 fixture 生成器、PhaseSpec/报告/证据 schema、契约检查器和 125 组 stdio/终端预检矩阵。
 - 冻结前端内存、copied bytes、分配次数、结构体尺寸、时间双阈值和 CI 内存限制，增加 profile/冻结提交身份校验，并接入 CI/ASan/Release 统计构建；默认产品 CLI 和目标运行时不变。
 - 同步 0.0.52 M1 当前能力、测试计数、证据入口与文档地图，清理过期计数和重复事实。
 
 ### 验证
 
-- FM-00 B1 达到冻结 M1 门槛：parse peak 22,210,816 B、CLI peak 88,025,248 B、copied bytes 相对 B0 下降 64.47%，前端 allocation count 68；普通小程序内存不回退。
-- 统计构建聚焦 6/6、契约负向 23 项、前端内存对抗 20 项通过；deterministic_core 重复一致，RSS 与墙钟时间仅进入 observational_full。
-- 统计构建完整 CTest 165/165、对抗 21/21、源码变异 36/36、acceptance gates 22/22、closeout 51/51 通过。
+- FM-00 B1 达到冻结 M1 门槛：parse peak 23,263,216 B、CLI peak 88,025,248 B、copied bytes 相对 B0 下降 64.46%，前端 allocation count 76；普通小程序内存不回退。
+- 统计构建聚焦 6/6、契约负向 23 项、前端内存对抗 25 项通过；deterministic_core 重复一致，RSS 与墙钟时间仅进入 observational_full。
+- 统计构建完整 CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51 通过。
 
 ## [0.0.51]
 

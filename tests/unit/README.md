@@ -81,7 +81,7 @@ specific contract assertions; they are not conformance `.tc` cases.
 ### L1 front-end tests (`tc_frontend_test`)
 
 `tc_frontend_test` calls the private `frontend/` interfaces directly.  It is
-registered as `frontend.unit` and currently runs 627 checks.
+registered as `frontend.unit` and currently runs 702 checks.
 
 | Case ID | C function | Pins |
 | --- | --- | --- |

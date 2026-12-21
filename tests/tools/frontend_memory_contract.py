@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 PHASE_SPEC = ROOT / "docs/plans/TC-PhaseSpec-0.0.52.json"
@@ -729,6 +730,7 @@ def report_metric(report: dict, metric: str, baseline_report: dict | None) -> fl
 def validate_report_thresholds(report: dict, phase: dict,
                                baseline_report: dict | None = None,
                                baseline_observational: dict | None = None) -> dict:
+    validate_report(report)
     validate_report_profile(report, phase)
     if baseline_report is not None:
         require(baseline_report["fixture_id"] == report["fixture_id"],
@@ -794,6 +796,67 @@ def validate_report_thresholds(report: dict, phase: dict,
         if actual_ns > review_ns:
             warnings.append("compile time exceeds the frozen review band")
     return {"thresholds": evaluated, "warnings": warnings}
+
+
+def validate_measurement_artifact(path: Path, item: dict, phase: dict,
+                                  evidence: dict, manifest: dict,
+                                  manifest_path: Path) -> None:
+    report = load_json(path)
+    validate_report(report)
+    validate_report_manifest_identity(report, manifest, manifest_path)
+    validate_report_profile(report, phase)
+    require(report["phase"] == item["kind"],
+            f"measurement phase mismatch: {item['kind']}")
+    require(report["fixture_id"] == item["fixture_id"],
+            f"measurement fixture mismatch: {item['fixture_id']}")
+    provenance = evidence["provenance"]
+    require(report["fixture_manifest_sha256"] ==
+            provenance["fixture_manifest_sha256"],
+            "measurement fixture manifest identity drifted")
+    require(report["build"]["measurement_script_sha256"] ==
+            provenance["measurement_script_sha256"],
+            "measurement script identity drifted")
+    require(report["build"]["toolchain_manifest_sha256"] ==
+            provenance["toolchain_manifest_sha256"],
+            "measurement toolchain identity drifted")
+    expected_commit = phase["freeze"]["commit"] if item["kind"] == "B0" \
+        else evidence["commit"]
+    require(report["build"]["commit"] == expected_commit,
+            "measurement commit identity drifted")
+    if item["kind"] == "B0":
+        require(report["build"]["binary_sha256"] ==
+                provenance["baseline_binary_sha256"],
+                "baseline binary identity drifted")
+    else:
+        require(report["build"]["worktree_dirty"] is False,
+                "candidate measurement used a dirty worktree")
+
+
+def validate_test_artifact(path: Path) -> None:
+    data = path.read_bytes()
+    require(bool(data), f"test evidence is empty: {path}")
+    require(path.suffix.lower() == ".xml", "test evidence must be JUnit XML")
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as exc:
+        raise ContractError(f"cannot parse test evidence {path}: {exc}") from exc
+    require(root.tag in {"testsuite", "testsuites"},
+            f"unsupported test evidence root: {root.tag}")
+    cases = root.findall(".//testcase")
+    require(bool(cases), f"test evidence has no testcases: {path}")
+    for case in cases:
+        require(not case.findall("failure") and not case.findall("error") and
+                not case.findall("skipped") and not case.findall("disabled"),
+                f"test evidence contains a non-passing testcase: {path}")
+
+
+def validate_mutation_artifact(path: Path) -> None:
+    data = path.read_bytes()
+    lowered = data.lower()
+    require(bool(data) and
+            (b"killed by" in lowered or b"killed at" in lowered or
+             re.search(rb'"killed"\s*:\s*true', data) is not None),
+            f"mutation evidence does not record a kill: {path}")
 
 
 def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | None = None,
@@ -882,6 +945,8 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             require(path.is_file(), f"measurement artifact missing: {path}")
             require(file_sha256(path) == item["sha256"],
                     f"measurement artifact hash drifted: {path}")
+            validate_measurement_artifact(path, item, phase, payload, manifest,
+                                          manifest_path)
     required_by_fixture = ({"FM-00": {"B0", "B1", "B2", "B3", "Bfa"},
                             "FM-SMALL": {"B0", "Bfa"}}
                            if gate == "G16a" else
@@ -908,6 +973,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             require(path.is_file(), f"test evidence missing: {item['evidence']}")
             require(file_sha256(path) == item["sha256"],
                     f"test evidence hash drifted: {item['evidence']}")
+            validate_test_artifact(path)
     if expected_tests is not None:
         require(set(test_names) == expected_tests, "evidence test set is incomplete")
 
@@ -926,6 +992,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             require(path.is_file(), f"mutation evidence missing: {item['evidence']}")
             require(file_sha256(path) == item["sha256"],
                     f"mutation evidence hash drifted: {item['evidence']}")
+            validate_mutation_artifact(path)
     if expected_mutations is not None:
         require(set(mutation_ids) == expected_mutations, "evidence mutation set is incomplete")
 
@@ -943,6 +1010,8 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             require(path.is_file(), f"conditional evidence missing: {item['evidence']}")
             require(file_sha256(path) == item["sha256"],
                     f"conditional evidence hash drifted: {item['evidence']}")
+            require(path.stat().st_size > 0,
+                    f"conditional evidence is empty: {item['evidence']}")
     if gate == "G16b":
         require("M4" in conditional_ids, "G16b evidence needs an M4 decision")
 
@@ -959,6 +1028,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             require(path.is_file(), f"evidence artifact missing: {path}")
             require(file_sha256(path) == item["sha256"],
                     f"evidence artifact hash drifted: {path}")
+            require(path.stat().st_size > 0, f"evidence artifact is empty: {path}")
 
     decision = exact_fields(payload["decision"], {"result", "reason"}, "evidence decision")
     require(decision["result"] in {"pass", "fail"}, "invalid evidence decision")

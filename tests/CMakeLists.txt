@@ -286,14 +286,20 @@ add_test(NAME toolchain.frontend_memory_fixtures
 add_test(NAME adversarial.frontend_memory
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_memory_adversary.py)
+add_test(NAME frontend.memory_preflight_fd
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_preflight_fd.py
+                 --tc-aot $<TARGET_FILE:tc-aot>)
+set_tests_properties(frontend.memory_preflight_fd PROPERTIES
+                     LABELS "toolchain;fast" TIMEOUT 180)
 if(TC_FRONTEND_MEMORY_STATS)
     add_test(NAME frontend.memory_baseline
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_baseline.py
                      --build-dir ${CMAKE_BINARY_DIR}
-                     --phase B0 --fixture FM-00
-                     --output ${CMAKE_BINARY_DIR}/frontend-memory-b0.json
-                     --repeat 2 --verify-repeat --check-thresholds)
+                      --phase B1 --fixture FM-00
+                      --output ${CMAKE_BINARY_DIR}/frontend-memory-b1.json
+                      --repeat 2 --verify-repeat --check-thresholds)
     set_tests_properties(frontend.memory_baseline PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
     add_test(NAME frontend.memory_preflight
@@ -1191,6 +1197,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
     elseif(tc_test_name MATCHES "^release\\.")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "docs.cleanup")
+        list(APPEND tc_labels toolchain)
+    elseif(tc_test_name STREQUAL "frontend.memory_preflight_fd")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "adversarial.semantics_oracle")
         list(APPEND tc_labels unit)

@@ -10,6 +10,18 @@ size_t tc_checked_mul_size(size_t a, size_t b) {
     return a * b;
 }
 
+static size_t chunk_vec_default_capacity(size_t element_size) {
+    size_t capacity = 16384u / element_size;
+    size_t maximum = 65536u / element_size;
+    if (capacity == 0u) {
+        capacity = 1u;
+    }
+    if (maximum != 0u && capacity > maximum) {
+        capacity = maximum;
+    }
+    return capacity > 4096u ? 4096u : capacity;
+}
+
 int tc_chunk_vec_init(TcChunkVec *vec, TcArena *arena, size_t element_size) {
     if (vec == NULL || arena == NULL || element_size == 0) {
         return -1;
@@ -17,9 +29,27 @@ int tc_chunk_vec_init(TcChunkVec *vec, TcArena *arena, size_t element_size) {
     memset(vec, 0, sizeof(*vec));
     vec->arena = arena;
     vec->element_size = element_size;
-#ifdef TC_FRONTEND_MEMORY_STATS
-    vec->stats_kind = TC_MEM_VECTOR_TOKENS;
-#endif
+    return 0;
+}
+
+int tc_chunk_vec_init_inline(TcChunkVec *vec, TcArena *arena, size_t element_size,
+                             void **inline_chunks, unsigned char *inline_storage,
+                             size_t inline_capacity) {
+    if (vec == NULL || arena == NULL || element_size == 0 ||
+        inline_chunks == NULL || inline_storage == NULL || inline_capacity == 0u ||
+        tc_checked_mul_size(element_size, inline_capacity) == SIZE_MAX) {
+        return -1;
+    }
+    memset(vec, 0, sizeof(*vec));
+    vec->arena = arena;
+    vec->element_size = element_size;
+    vec->chunks = inline_chunks;
+    vec->nchunks = 1u;
+    vec->chunk_capacity = inline_capacity;
+    vec->capacity = inline_capacity;
+    vec->inline_storage = inline_storage;
+    vec->inline_capacity = inline_capacity;
+    inline_chunks[0] = inline_storage;
     return 0;
 }
 
@@ -42,7 +72,7 @@ void *tc_chunk_vec_at(const TcChunkVec *vec, size_t index) {
            offset;
 }
 
-int tc_chunk_vec_push(TcChunkVec *vec, const void *item) {
+int tc_chunk_vec_push(TcChunkVec *vec, const void *item, TcChunkVecRole role) {
     size_t index;
     size_t bytes;
     size_t offset;
@@ -50,19 +80,52 @@ int tc_chunk_vec_push(TcChunkVec *vec, const void *item) {
     if (vec == NULL || item == NULL) {
         return -1;
     }
+    (void)role;
     if (vec->chunk_capacity == 0) {
-        size_t target_bytes = 16384u;
-        size_t maximum = 65536u / vec->element_size;
-        vec->chunk_capacity = target_bytes / vec->element_size;
-        if (vec->chunk_capacity == 0) {
-            vec->chunk_capacity = 1;
+        vec->chunk_capacity = chunk_vec_default_capacity(vec->element_size);
+    }
+    if (vec->inline_storage != NULL && vec->count == vec->capacity) {
+        size_t capacity = chunk_vec_default_capacity(vec->element_size);
+        void **chunks;
+        void *target;
+        if (capacity <= vec->count) {
+            if (vec->count == SIZE_MAX) {
+                return -1;
+            }
+            capacity = vec->count + 1u;
         }
-        if (maximum != 0 && vec->chunk_capacity > maximum) {
-            vec->chunk_capacity = maximum;
+        bytes = tc_checked_mul_size(capacity, vec->element_size);
+        if (bytes == SIZE_MAX) {
+            return -1;
         }
-        if (vec->chunk_capacity > 4096u) {
-            vec->chunk_capacity = 4096u;
+        chunks = (void **)tc_arena_alloc(vec->arena, sizeof(void *));
+        if (chunks == NULL) {
+            return -1;
         }
+        target = tc_arena_alloc(vec->arena, bytes);
+        if (target == NULL) {
+            return -1;
+        }
+        memcpy(target, vec->inline_storage,
+               vec->count * vec->element_size);
+        vec->chunks = chunks;
+        vec->chunks[0] = target;
+        vec->nchunks = 1u;
+        vec->chunk_capacity = capacity;
+        vec->capacity = capacity;
+        vec->inline_storage = NULL;
+        vec->inline_capacity = 0u;
+#ifdef TC_FRONTEND_MEMORY_STATS
+        tc_mem_stats_copy(vec->count * vec->element_size);
+        {
+            TcMemVectorKind kind = role == TC_CHUNK_VEC_TOKENS
+                                       ? TC_MEM_VECTOR_TOKENS
+                                       : role == TC_CHUNK_VEC_PARSE_BODY
+                                             ? TC_MEM_VECTOR_PARSE_BODY
+                                             : TC_MEM_VECTOR_PARSE_OTHER;
+            tc_mem_stats_vector_growth(kind, vec->count * vec->element_size);
+        }
+#endif
     }
     index = vec->count;
     if (index == vec->capacity) {
@@ -107,7 +170,12 @@ int tc_chunk_vec_push(TcChunkVec *vec, const void *item) {
         vec->capacity += vec->chunk_capacity;
 #ifdef TC_FRONTEND_MEMORY_STATS
         if (vec->nchunks > 1u) {
-            tc_mem_stats_vector_growth((TcMemVectorKind)vec->stats_kind, 0);
+            TcMemVectorKind kind = role == TC_CHUNK_VEC_TOKENS
+                                       ? TC_MEM_VECTOR_TOKENS
+                                       : role == TC_CHUNK_VEC_PARSE_BODY
+                                             ? TC_MEM_VECTOR_PARSE_BODY
+                                             : TC_MEM_VECTOR_PARSE_OTHER;
+            tc_mem_stats_vector_growth(kind, 0);
         }
 #endif
     }
@@ -120,7 +188,14 @@ int tc_chunk_vec_push(TcChunkVec *vec, const void *item) {
     memcpy(target, item, vec->element_size);
     vec->count++;
 #ifdef TC_FRONTEND_MEMORY_STATS
-    tc_mem_stats_vector_push((TcMemVectorKind)vec->stats_kind);
+    {
+        TcMemVectorKind kind = role == TC_CHUNK_VEC_TOKENS
+                                   ? TC_MEM_VECTOR_TOKENS
+                                   : role == TC_CHUNK_VEC_PARSE_BODY
+                                         ? TC_MEM_VECTOR_PARSE_BODY
+                                         : TC_MEM_VECTOR_PARSE_OTHER;
+        tc_mem_stats_vector_push(kind);
+    }
 #endif
     return 0;
 }
@@ -169,21 +244,24 @@ int tc_small_vec_init(TcSmallVec *vec, size_t element_size,
     return 0;
 }
 
-int tc_small_vec_push(TcSmallVec *vec, const void *item) {
+int tc_small_vec_push(TcSmallVec *vec, const void *item, TcSmallVecRole role) {
     size_t bytes;
     void *fresh;
     size_t old_capacity = vec == NULL ? 0u : vec->capacity;
     if (vec == NULL || item == NULL) {
         return -1;
     }
+    (void)role;
     if (vec->count < vec->capacity) {
         memcpy((unsigned char *)vec->items + vec->count * vec->element_size,
                item, vec->element_size);
         vec->count++;
 #ifdef TC_FRONTEND_MEMORY_STATS
-        tc_mem_stats_vector_push(TC_MEM_VECTOR_PARSE_ARGS);
-        if (vec->items == vec->inline_storage) {
-            tc_mem_stats_vector_inline_hit();
+        if (role == TC_SMALL_VEC_PARSE_ARGS) {
+            tc_mem_stats_vector_push(TC_MEM_VECTOR_PARSE_ARGS);
+            if (vec->items == vec->inline_storage) {
+                tc_mem_stats_vector_inline_hit();
+            }
         }
 #endif
         return 0;
@@ -209,15 +287,19 @@ int tc_small_vec_push(TcSmallVec *vec, const void *item) {
     memcpy(fresh, vec->items, vec->count * vec->element_size);
 #ifdef TC_FRONTEND_MEMORY_STATS
     tc_mem_stats_copy(vec->count * vec->element_size);
-    tc_mem_stats_vector_growth(TC_MEM_VECTOR_PARSE_ARGS,
-                               vec->count * vec->element_size);
+    if (role == TC_SMALL_VEC_PARSE_ARGS) {
+        tc_mem_stats_vector_growth(TC_MEM_VECTOR_PARSE_ARGS,
+                                   vec->count * vec->element_size);
+    }
 #endif
     vec->items = fresh;
     memcpy((unsigned char *)fresh + vec->count * vec->element_size,
            item, vec->element_size);
     vec->count++;
 #ifdef TC_FRONTEND_MEMORY_STATS
-    tc_mem_stats_vector_push(TC_MEM_VECTOR_PARSE_ARGS);
+    if (role == TC_SMALL_VEC_PARSE_ARGS) {
+        tc_mem_stats_vector_push(TC_MEM_VECTOR_PARSE_ARGS);
+    }
 #endif
     return 0;
 }

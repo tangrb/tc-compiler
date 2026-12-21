@@ -401,7 +401,7 @@ static void lex_fail_utf8(TcLexer *lx, uint32_t line, uint32_t column,
 
 static int push_token(TcLexer *lx, const TcToken *token) {
     TcLexResult *out = lx->out;
-    if (tc_chunk_vec_push(&out->tokens, token) != 0) {
+    if (tc_chunk_vec_push(&out->tokens, token, TC_CHUNK_VEC_TOKENS) != 0) {
         lex_impl_fail(lx, TC_IMPL_OOM);
         return -1;
     }

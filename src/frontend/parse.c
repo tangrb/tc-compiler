@@ -21,9 +21,10 @@ typedef struct {
     TcSpan span;
 } TcOpenBlock;
 
+#define TC_PARSE_MAX_SCRATCH (TC_FRONTEND_MAX_NESTING + 8u)
+
 typedef struct {
     TcArena *arena;
-    TcArena *scratch;
     TcStringPool *strings;
     TcParseModule *module;
     TcChunkVec *tokens;
@@ -36,6 +37,8 @@ typedef struct {
     jmp_buf env;
     TcVec blocks;
     unsigned unsafe_depth;
+    TcArena scratch[TC_PARSE_MAX_SCRATCH];
+    size_t nscratch;
 } TcParser;
 
 /* ------------------------------------------------------------------------- */
@@ -50,6 +53,76 @@ static void parse_oom(TcParser *p) {
 static void parse_impl_limit(TcParser *p) {
     p->impl = TC_IMPL_INTERNAL;
     longjmp(p->env, 1);
+}
+
+static TcArena *parse_scratch_acquire(TcParser *p) {
+    TcArena *arena;
+    if (p->nscratch >= TC_PARSE_MAX_SCRATCH) {
+        parse_impl_limit(p);
+    }
+    arena = &p->scratch[p->nscratch];
+    if (tc_arena_init_compact(arena, p->arena->alloc) != TC_RT_OK) {
+        parse_impl_limit(p);
+    }
+    p->nscratch++;
+    return arena;
+}
+
+static void parse_scratch_release(TcParser *p) {
+    if (p->nscratch == 0u) {
+        parse_impl_limit(p);
+    }
+    tc_arena_destroy(&p->scratch[--p->nscratch]);
+}
+
+static void parse_scratch_release_all(TcParser *p) {
+    while (p->nscratch != 0u) {
+        tc_arena_destroy(&p->scratch[--p->nscratch]);
+    }
+}
+
+TC_SMALL_VEC_TYPE(TcSmallVecName, const char *);
+TC_SMALL_VEC_TYPE(TcSmallVecSpan, TcSpan);
+TC_SMALL_VEC_TYPE(TcSmallVecTypePtr, TcParseType *);
+TC_SMALL_VEC_TYPE(TcSmallVecValue, TcParseValue);
+
+typedef union {
+    max_align_t alignment;
+    unsigned char bytes[4096];
+} TcInlineChunkStorage;
+
+typedef struct {
+    TcChunkVec vec;
+    void *inline_chunks[1];
+    TcInlineChunkStorage storage;
+} TcInlineChunkVec;
+
+static void parse_chunk_vec_init_inline(TcParser *p, TcInlineChunkVec *vec,
+                                        TcArena *scratch, size_t element_size) {
+    size_t capacity = sizeof(vec->storage.bytes) / element_size;
+    if (capacity == 0u ||
+        tc_chunk_vec_init_inline(&vec->vec, scratch, element_size,
+                                 vec->inline_chunks, vec->storage.bytes,
+                                 capacity) != 0) {
+        if (tc_chunk_vec_init(&vec->vec, scratch, element_size) != 0) {
+            parse_oom(p);
+        }
+    }
+}
+
+static void parse_small_vec_push(TcParser *p, TcSmallVec *vec,
+                                 const void *item, TcSmallVecRole role) {
+    if (tc_small_vec_push(vec, item, role) != 0) {
+        parse_oom(p);
+    }
+}
+
+static void *parse_small_vec_freeze(TcParser *p, TcSmallVec *vec) {
+    void *result = tc_small_vec_compact(vec, p->arena);
+    if (vec->count != 0u && result == NULL) {
+        parse_oom(p);
+    }
+    return result;
 }
 
 static void vec_push(TcParser *p, TcVec *vec, const void *item, size_t size) {
@@ -308,7 +381,11 @@ static TcParseType *parse_type_depth(TcParser *p, unsigned depth);
 static TcParseType *parse_type_fnptr(TcParser *p, const TcToken *keyword,
                                      unsigned depth) {
     TcParseType *type = new_type(p, TC_PTYPE_FNPTR, keyword->span);
-    TcVec params = {0};
+    TcSmallVecTypePtr params;
+    TcArena *scratch = parse_scratch_acquire(p);
+    tc_small_vec_init(&params.vec, sizeof(params.inline_storage[0]),
+                      (unsigned char *)params.inline_storage, 4u);
+    params.vec.arena = scratch;
     expect(p, TC_TOK_LT);
     type->ret = parse_type_depth(p, depth + 1u);
     if (peek(p)->kind == TC_TOK_COMMA) {
@@ -319,15 +396,17 @@ static TcParseType *parse_type_fnptr(TcParser *p, const TcToken *keyword,
                 parse_fail(p, TC_CE_SYNTAX, peek(p));
             }
             param = parse_type_depth(p, depth + 1u);
-            vec_push(p, &params, &param, sizeof(param));
+            parse_small_vec_push(p, &params.vec, &param,
+                                 TC_SMALL_VEC_CONSTRUCT);
             if (peek(p)->kind != TC_TOK_COMMA) {
                 break;
             }
         }
     }
     expect(p, TC_TOK_GT);
-    type->params = (TcParseType **)params.items;
-    type->nparams = params.count;
+    type->params = (TcParseType **)parse_small_vec_freeze(p, &params.vec);
+    type->nparams = params.vec.count;
+    parse_scratch_release(p);
     return type;
 }
 
@@ -384,6 +463,68 @@ static TcParseType *parse_type(TcParser *p) {
     return parse_type_depth(p, 0);
 }
 
+static TcParseValue parse_name_value(TcParser *p, const TcToken *token) {
+    TcParseValue value;
+    TcSmallVecName fields;
+    TcSmallVecSpan field_spans;
+    TcArena *scratch = parse_scratch_acquire(p);
+    memset(&value, 0, sizeof(value));
+    tc_small_vec_init(&fields.vec, sizeof(fields.inline_storage[0]),
+                      (unsigned char *)fields.inline_storage, 4u);
+    tc_small_vec_init(&field_spans.vec, sizeof(field_spans.inline_storage[0]),
+                      (unsigned char *)field_spans.inline_storage, 4u);
+    fields.vec.arena = scratch;
+    field_spans.vec.arena = scratch;
+    value.kind = TC_PVAL_NAME;
+    value.base_span = token->span;
+    value.span = token->span;
+    if (token->kind == TC_TOK_SELF) {
+        if (p->is_program) {
+            parse_fail(p, TC_CE_PROGRAM_MODE_MISUSE, token);
+        }
+        value.base = "Self";
+    } else {
+        value.base = token->text;
+    }
+    advance(p);
+    if (token->kind == TC_TOK_SELF) {
+        if (peek(p)->kind != TC_TOK_DOT) {
+            parse_fail(p, TC_CE_SYNTAX, peek(p));
+        }
+        advance(p);
+    }
+    while (token->kind == TC_TOK_SELF || peek(p)->kind == TC_TOK_DOT) {
+        const TcToken *field_token;
+        if (token->kind != TC_TOK_SELF) {
+            advance(p);
+        }
+        field_token = expect_ident(p);
+        parse_small_vec_push(p, &fields.vec, &field_token->text,
+                             TC_SMALL_VEC_CONSTRUCT);
+        parse_small_vec_push(p, &field_spans.vec, &field_token->span,
+                             TC_SMALL_VEC_CONSTRUCT);
+        if (token->kind == TC_TOK_SELF) {
+            break;
+        }
+    }
+    if (token->kind == TC_TOK_SELF) {
+        while (peek(p)->kind == TC_TOK_DOT) {
+            const TcToken *field_token;
+            advance(p);
+            field_token = expect_ident(p);
+            parse_small_vec_push(p, &fields.vec, &field_token->text,
+                                 TC_SMALL_VEC_CONSTRUCT);
+            parse_small_vec_push(p, &field_spans.vec, &field_token->span,
+                                 TC_SMALL_VEC_CONSTRUCT);
+        }
+    }
+    value.fields = (const char **)parse_small_vec_freeze(p, &fields.vec);
+    value.field_spans = (TcSpan *)parse_small_vec_freeze(p, &field_spans.vec);
+    value.nfields = fields.vec.count;
+    parse_scratch_release(p);
+    return value;
+}
+
 static TcParseValue parse_value(TcParser *p) {
     const TcToken *token = peek(p);
     TcParseValue value;
@@ -429,54 +570,9 @@ static TcParseValue parse_value(TcParser *p) {
         value.kind = TC_PVAL_NULLPTR;
         advance(p);
         return value;
-    case TC_TOK_IDENT: {
-        TcVec fields = {0};
-        TcVec field_spans = {0};
-        value.kind = TC_PVAL_NAME;
-        value.base = token->text;
-        value.base_span = token->span;
-        advance(p);
-        while (peek(p)->kind == TC_TOK_DOT) {
-            const TcToken *field_token;
-            advance(p);
-            field_token = expect_ident(p);
-            vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
-            vec_push(p, &field_spans, &field_token->span, sizeof(field_token->span));
-        }
-        value.fields = (const char **)fields.items;
-        value.field_spans = (TcSpan *)field_spans.items;
-        value.nfields = fields.count;
-        return value;
-    }
-    case TC_TOK_SELF: {
-        TcVec fields = {0};
-        TcVec field_spans = {0};
-        const TcToken *field_token;
-        if (p->is_program) {
-            parse_fail(p, TC_CE_PROGRAM_MODE_MISUSE, token);
-        }
-        value.kind = TC_PVAL_NAME;
-        value.base = "Self";
-        value.base_span = token->span;
-        advance(p);
-        if (peek(p)->kind != TC_TOK_DOT) {
-            parse_fail(p, TC_CE_SYNTAX, peek(p));
-        }
-        advance(p);
-        field_token = expect_ident(p);
-        vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
-        vec_push(p, &field_spans, &field_token->span, sizeof(field_token->span));
-        while (peek(p)->kind == TC_TOK_DOT) {
-            advance(p);
-            field_token = expect_ident(p);
-            vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
-            vec_push(p, &field_spans, &field_token->span, sizeof(field_token->span));
-        }
-        value.fields = (const char **)fields.items;
-        value.field_spans = (TcSpan *)field_spans.items;
-        value.nfields = fields.count;
-        return value;
-    }
+    case TC_TOK_IDENT:
+    case TC_TOK_SELF:
+        return parse_name_value(p, token);
     case TC_TOK_DISCARD:
         parse_fail(p, TC_CE_SYNTAX, token);
         break;
@@ -489,58 +585,58 @@ static TcParseValue parse_value(TcParser *p) {
 
 static void parse_lvalue(TcParser *p, TcParseInstr *instr) {
     const TcToken *token = peek(p);
+    TcSmallVecName fields;
+    TcSmallVecSpan field_spans;
+    TcArena *scratch;
     if (token->kind == TC_TOK_DISCARD) {
         instr->dst_discard = 1;
         advance(p);
         return;
     }
-    if (token->kind == TC_TOK_IDENT) {
-        TcVec fields = {0};
-        TcVec field_spans = {0};
-        instr->dst_base = token->text;
-        instr->dst_base_span = token->span;
-        advance(p);
-        while (peek(p)->kind == TC_TOK_DOT) {
-            const TcToken *field_token;
-            advance(p);
-            field_token = expect_ident(p);
-            vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
-            vec_push(p, &field_spans, &field_token->span, sizeof(field_token->span));
-        }
-        instr->dst_fields = (const char **)fields.items;
-        instr->dst_field_spans = (TcSpan *)field_spans.items;
-        instr->dst_nfields = fields.count;
-        return;
+    if (token->kind != TC_TOK_IDENT && token->kind != TC_TOK_SELF) {
+        parse_fail(p, TC_CE_SYNTAX, token);
     }
+    scratch = parse_scratch_acquire(p);
+    tc_small_vec_init(&fields.vec, sizeof(fields.inline_storage[0]),
+                      (unsigned char *)fields.inline_storage, 4u);
+    tc_small_vec_init(&field_spans.vec, sizeof(field_spans.inline_storage[0]),
+                      (unsigned char *)field_spans.inline_storage, 4u);
+    fields.vec.arena = scratch;
+    field_spans.vec.arena = scratch;
+    instr->dst_base = token->kind == TC_TOK_SELF ? "Self" : token->text;
+    instr->dst_base_span = token->span;
     if (token->kind == TC_TOK_SELF) {
-        TcVec fields = {0};
-        TcVec field_spans = {0};
-        const TcToken *field_token;
         if (p->is_program) {
             parse_fail(p, TC_CE_PROGRAM_MODE_MISUSE, token);
         }
-        instr->dst_base = "Self";
-        instr->dst_base_span = token->span;
         advance(p);
         if (peek(p)->kind != TC_TOK_DOT) {
             parse_fail(p, TC_CE_SYNTAX, peek(p));
         }
         advance(p);
-        field_token = expect_ident(p);
-        vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
-        vec_push(p, &field_spans, &field_token->span, sizeof(field_token->span));
-        while (peek(p)->kind == TC_TOK_DOT) {
-            advance(p);
-            field_token = expect_ident(p);
-            vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
-            vec_push(p, &field_spans, &field_token->span, sizeof(field_token->span));
-        }
-        instr->dst_fields = (const char **)fields.items;
-        instr->dst_field_spans = (TcSpan *)field_spans.items;
-        instr->dst_nfields = fields.count;
-        return;
+    } else {
+        advance(p);
     }
-    parse_fail(p, TC_CE_SYNTAX, token);
+    if (token->kind == TC_TOK_SELF) {
+        const TcToken *field_token = expect_ident(p);
+        parse_small_vec_push(p, &fields.vec, &field_token->text,
+                             TC_SMALL_VEC_CONSTRUCT);
+        parse_small_vec_push(p, &field_spans.vec, &field_token->span,
+                             TC_SMALL_VEC_CONSTRUCT);
+    }
+    while (peek(p)->kind == TC_TOK_DOT) {
+        const TcToken *field_token;
+        advance(p);
+        field_token = expect_ident(p);
+        parse_small_vec_push(p, &fields.vec, &field_token->text,
+                             TC_SMALL_VEC_CONSTRUCT);
+        parse_small_vec_push(p, &field_spans.vec, &field_token->span,
+                             TC_SMALL_VEC_CONSTRUCT);
+    }
+    instr->dst_fields = (const char **)parse_small_vec_freeze(p, &fields.vec);
+    instr->dst_field_spans = (TcSpan *)parse_small_vec_freeze(p, &field_spans.vec);
+    instr->dst_nfields = fields.vec.count;
+    parse_scratch_release(p);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -646,9 +742,7 @@ typedef struct {
 } AsmHeaderBuild;
 
 static void asm_header_push(TcParser *p, TcSmallVec *vec, const void *item) {
-    if (tc_small_vec_push(vec, item) != 0) {
-        parse_oom(p);
-    }
+    parse_small_vec_push(p, vec, item, TC_SMALL_VEC_CONSTRUCT);
 }
 
 static void *asm_header_freeze(TcParser *p, TcSmallVec *vec) {
@@ -728,6 +822,7 @@ static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
         parse_oom(p);
     }
     AsmHeaderBuild build = {0};
+    TcArena *scratch = parse_scratch_acquire(p);
 #define INIT_ASM_VEC(name)                                                   \
     do {                                                                     \
         if (tc_small_vec_init(&build.name.vec,                             \
@@ -736,7 +831,7 @@ static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
                               4u) != 0) {                                   \
             parse_oom(p);                                                    \
         }                                                                    \
-        build.name.vec.arena = p->scratch;                                   \
+        build.name.vec.arena = scratch;                                      \
     } while (0)
     INIT_ASM_VEC(clause_kinds);
     INIT_ASM_VEC(clause_spans);
@@ -794,6 +889,7 @@ static TcParseAsm *parse_asm_body(TcParser *p, TcParseInstr *instr) {
     body->operand_count = build.operands.vec.count;
     body->clobbers = (TcParseAsmClobber *)asm_header_freeze(p, &build.clobbers.vec);
     body->clobber_count = build.clobbers.vec.count;
+    parse_scratch_release(p);
     expect(p, TC_TOK_THEN);
     expect_nl(p);
     {
@@ -846,13 +942,11 @@ TC_SMALL_VEC_TYPE(TcSmallVecArgs, TcParseArg);
 static void parse_op_form(TcParser *p, TcParseInstr *instr) {
     const TcToken *token = peek(p);
     TcSmallVecArgs args;
+    TcArena *scratch;
     /* Keep the caller-provided LHS (dst_*); only the op form fields are
      * replaced. */
     instr->args = NULL;
     instr->nargs = 0;
-    tc_small_vec_init(&args.vec, sizeof(TcParseArg),
-                      (unsigned char *)args.inline_storage, 4);
-    args.vec.arena = p->scratch;
     if (token->kind == TC_TOK_SELF && p->is_program) {
         /* A bare-value initializer/assignment starting with Self is also a
          * #program Self misuse; the specific code wins over generic SYNTAX
@@ -863,6 +957,10 @@ static void parse_op_form(TcParser *p, TcParseInstr *instr) {
         parse_asm_body(p, instr);
         return;
     }
+    scratch = parse_scratch_acquire(p);
+    tc_small_vec_init(&args.vec, sizeof(TcParseArg),
+                      (unsigned char *)args.inline_storage, 4u);
+    args.vec.arena = scratch;
     if (token->kind != TC_TOK_MNEMONIC) {
         parse_fail(p, TC_CE_SYNTAX, token);
     }
@@ -884,9 +982,7 @@ static void parse_op_form(TcParser *p, TcParseInstr *instr) {
             parse_fail(p, TC_CE_SYNTAX, peek(p));
         }
         arg = parse_arg(p);
-        if (tc_small_vec_push(&args.vec, &arg) != 0) {
-            parse_oom(p);
-        }
+        parse_small_vec_push(p, &args.vec, &arg, TC_SMALL_VEC_PARSE_ARGS);
         instr->end_span = token_at(p, p->pos - 1u)->span;
         if (peek(p)->kind == TC_TOK_COMMA) {
             advance(p);
@@ -897,11 +993,9 @@ static void parse_op_form(TcParser *p, TcParseInstr *instr) {
         }
         break;
     }
-    instr->args = (TcParseArg *)tc_small_vec_compact(&args.vec, p->arena);
-    if (args.vec.count != 0 && instr->args == NULL) {
-        parse_oom(p);
-    }
+    instr->args = (TcParseArg *)parse_small_vec_freeze(p, &args.vec);
     instr->nargs = args.vec.count;
+    parse_scratch_release(p);
     if (instr->op == TC_SWITCH && instr->nargs > 1) {
         size_t i;
         TcParseValue *targets = (TcParseValue *)tc_arena_alloc(
@@ -955,11 +1049,19 @@ static TcParseValue parse_annotation_arg(TcParser *p) {
         return value;
     }
     if (token->kind == TC_TOK_IDENT || token->kind == TC_TOK_SELF) {
-        TcVec fields = {0};
-        TcVec field_spans = {0};
+        TcSmallVecName fields;
+        TcSmallVecSpan field_spans;
+        TcArena *scratch = parse_scratch_acquire(p);
         const TcToken *field_token;
+        tc_small_vec_init(&fields.vec, sizeof(fields.inline_storage[0]),
+                          (unsigned char *)fields.inline_storage, 4u);
+        tc_small_vec_init(&field_spans.vec, sizeof(field_spans.inline_storage[0]),
+                          (unsigned char *)field_spans.inline_storage, 4u);
+        fields.vec.arena = scratch;
+        field_spans.vec.arena = scratch;
         value.kind = TC_PVAL_NAME;
         value.base_span = token->span;
+        value.span = token->span;
         if (token->kind == TC_TOK_SELF) {
             if (p->is_program) {
                 parse_fail(p, TC_CE_PROGRAM_MODE_MISUSE, token);
@@ -971,24 +1073,29 @@ static TcParseValue parse_annotation_arg(TcParser *p) {
             }
             advance(p);
             field_token = expect_ident(p);
-            vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
-            vec_push(p, &field_spans, &field_token->span, sizeof(field_token->span));
+            parse_small_vec_push(p, &fields.vec, &field_token->text,
+                                 TC_SMALL_VEC_CONSTRUCT);
+            parse_small_vec_push(p, &field_spans.vec, &field_token->span,
+                                 TC_SMALL_VEC_CONSTRUCT);
         } else {
             value.base = token->text;
             advance(p);
             if (peek(p)->kind == TC_TOK_DOT) {
                 advance(p);
                 field_token = expect_ident(p);
-                vec_push(p, &fields, &field_token->text, sizeof(field_token->text));
-                vec_push(p, &field_spans, &field_token->span, sizeof(field_token->span));
+                parse_small_vec_push(p, &fields.vec, &field_token->text,
+                                     TC_SMALL_VEC_CONSTRUCT);
+                parse_small_vec_push(p, &field_spans.vec, &field_token->span,
+                                     TC_SMALL_VEC_CONSTRUCT);
             }
         }
         if (peek(p)->kind == TC_TOK_DOT) {
             parse_fail(p, TC_CE_SYNTAX, peek(p));
         }
-        value.fields = (const char **)fields.items;
-        value.field_spans = (TcSpan *)field_spans.items;
-        value.nfields = fields.count;
+        value.fields = (const char **)parse_small_vec_freeze(p, &fields.vec);
+        value.field_spans = (TcSpan *)parse_small_vec_freeze(p, &field_spans.vec);
+        value.nfields = fields.vec.count;
+        parse_scratch_release(p);
         return value;
     }
     parse_fail(p, TC_CE_SYNTAX, token);
@@ -998,7 +1105,11 @@ static TcParseValue parse_annotation_arg(TcParser *p) {
 static TcParseAnnotation parse_annotation(TcParser *p) {
     const TcToken *token = peek(p);
     TcParseAnnotation annotation;
-    TcVec args = {0};
+    TcSmallVecValue args;
+    TcArena *scratch = parse_scratch_acquire(p);
+    tc_small_vec_init(&args.vec, sizeof(args.inline_storage[0]),
+                      (unsigned char *)args.inline_storage, 4u);
+    args.vec.arena = scratch;
     memset(&annotation, 0, sizeof(annotation));
     if (token->kind != TC_TOK_ANNOTATION) {
         parse_fail(p, TC_CE_SYNTAX, token);
@@ -1013,7 +1124,7 @@ static TcParseAnnotation parse_annotation(TcParser *p) {
         }
         for (;;) {
             TcParseValue value = parse_annotation_arg(p);
-            vec_push(p, &args, &value, sizeof(value));
+            parse_small_vec_push(p, &args.vec, &value, TC_SMALL_VEC_CONSTRUCT);
             if (peek(p)->kind == TC_TOK_COMMA) {
                 advance(p);
                 if (peek(p)->kind == TC_TOK_RPAREN) {
@@ -1025,8 +1136,9 @@ static TcParseAnnotation parse_annotation(TcParser *p) {
         }
         expect(p, TC_TOK_RPAREN);
     }
-    annotation.args = (TcParseValue *)args.items;
-    annotation.nargs = args.count;
+    annotation.args = (TcParseValue *)parse_small_vec_freeze(p, &args.vec);
+    annotation.nargs = args.vec.count;
+    parse_scratch_release(p);
     return annotation;
 }
 
@@ -1080,7 +1192,11 @@ static TcParseField parse_field(TcParser *p) {
      * field_padding shape and remains TC_CE_SYNTAX (§14.3). */
     if (peek(p)->kind == TC_TOK_ANNOTATION) {
         TcParseAnnotation annotation;
-        TcVec args = {0};
+        TcSmallVecValue args;
+        TcArena *scratch = parse_scratch_acquire(p);
+        tc_small_vec_init(&args.vec, sizeof(args.inline_storage[0]),
+                          (unsigned char *)args.inline_storage, 4u);
+        args.vec.arena = scratch;
         memset(&annotation, 0, sizeof(annotation));
         annotation.span = peek(p)->span;
         annotation.name = peek(p)->text;
@@ -1096,11 +1212,12 @@ static TcParseField parse_field(TcParser *p) {
             value.int_unsigned_suffix = arg->u.integer.has_unsigned_suffix;
             value.int_radix = arg->u.integer.radix;
             value.span = arg->span;
-            vec_push(p, &args, &value, sizeof(value));
+            parse_small_vec_push(p, &args.vec, &value, TC_SMALL_VEC_CONSTRUCT);
         }
         expect(p, TC_TOK_RPAREN);
-        annotation.args = (TcParseValue *)args.items;
-        annotation.nargs = args.count;
+        annotation.args = (TcParseValue *)parse_small_vec_freeze(p, &args.vec);
+        annotation.nargs = args.vec.count;
+        parse_scratch_release(p);
         field.has_padding = 1;
         field.padding = annotation;
     }
@@ -1112,14 +1229,10 @@ static TcParseStruct parse_struct(TcParser *p, int is_public, int has_visibility
                                   TcSpan visibility_span) {
     const TcToken *keyword = expect(p, TC_TOK_STRUCT);
     TcParseStruct structure;
-    TcChunkVec fields;
+    TcInlineChunkVec fields;
+    TcArena *scratch = parse_scratch_acquire(p);
     memset(&structure, 0, sizeof(structure));
-    if (tc_chunk_vec_init(&fields, p->scratch, sizeof(TcParseField)) != 0) {
-        parse_oom(p);
-    }
-#ifdef TC_FRONTEND_MEMORY_STATS
-    fields.stats_kind = TC_MEM_VECTOR_PARSE_OTHER;
-#endif
+    parse_chunk_vec_init_inline(p, &fields, scratch, sizeof(TcParseField));
     structure.span = keyword->span;
     structure.is_public = is_public;
     structure.has_visibility = has_visibility;
@@ -1142,7 +1255,7 @@ static TcParseStruct parse_struct(TcParser *p, int is_public, int has_visibility
         }
         if (token->kind == TC_TOK_READONLY || token->kind == TC_TOK_VAR) {
             TcParseField field = parse_field(p);
-            if (tc_chunk_vec_push(&fields, &field) != 0) {
+            if (tc_chunk_vec_push(&fields.vec, &field, TC_CHUNK_VEC_PARSE_OTHER) != 0) {
                 parse_oom(p);
             }
             continue;
@@ -1159,11 +1272,12 @@ static TcParseStruct parse_struct(TcParser *p, int is_public, int has_visibility
     }
     expect_nl(p);
     pop_block(p);
-    structure.fields = (TcParseField *)tc_chunk_vec_compact(&fields, p->arena);
-    if (fields.count != 0 && structure.fields == NULL) {
+    structure.fields = (TcParseField *)tc_chunk_vec_compact(&fields.vec, p->arena);
+    if (fields.vec.count != 0 && structure.fields == NULL) {
         parse_oom(p);
     }
-    structure.nfields = fields.count;
+    structure.nfields = fields.vec.count;
+    parse_scratch_release(p);
     return structure;
 }
 
@@ -1191,14 +1305,10 @@ static TcParseFunc parse_func(TcParser *p, int is_public, int has_visibility,
     const TcToken *keyword = expect(p, TC_TOK_FUNC);
     TcParseFunc function;
     TcVec params = {0};
-    TcChunkVec body;
+    TcInlineChunkVec body;
+    TcArena *scratch = parse_scratch_acquire(p);
     memset(&function, 0, sizeof(function));
-    if (tc_chunk_vec_init(&body, p->scratch, sizeof(TcParseStmt)) != 0) {
-        parse_oom(p);
-    }
-#ifdef TC_FRONTEND_MEMORY_STATS
-    body.stats_kind = TC_MEM_VECTOR_PARSE_BODY;
-#endif
+    parse_chunk_vec_init_inline(p, &body, scratch, sizeof(TcParseStmt));
     function.span = keyword->span;
     function.is_public = is_public;
     function.has_visibility = has_visibility;
@@ -1241,7 +1351,7 @@ static TcParseFunc parse_func(TcParser *p, int is_public, int has_visibility,
         if (is_module_keyword(token->kind)) {
             fail_member_or_syntax(p, token);
         }
-        parse_statement_into(p, &body);
+        parse_statement_into(p, &body.vec);
     }
     {
         const TcToken *end = expect(p, TC_TOK_END);
@@ -1251,11 +1361,12 @@ static TcParseFunc parse_func(TcParser *p, int is_public, int has_visibility,
     pop_block(p);
     function.params = (TcParseParam *)params.items;
     function.nparams = params.count;
-    function.body = (TcParseStmt *)tc_chunk_vec_compact(&body, p->arena);
-    if (body.count != 0 && function.body == NULL) {
+    function.body = (TcParseStmt *)tc_chunk_vec_compact(&body.vec, p->arena);
+    if (body.vec.count != 0 && function.body == NULL) {
         parse_oom(p);
     }
-    function.nbody = body.count;
+    function.nbody = body.vec.count;
+    parse_scratch_release(p);
     return function;
 }
 
@@ -1373,7 +1484,7 @@ static TcParseStmt parse_instruction_statement(TcParser *p) {
 
 static void parse_body_push(TcParser *p, TcChunkVec *body,
                             const TcParseStmt *stmt) {
-    if (tc_chunk_vec_push(body, stmt) != 0) {
+    if (tc_chunk_vec_push(body, stmt, TC_CHUNK_VEC_PARSE_BODY) != 0) {
         parse_oom(p);
     }
 }
@@ -1654,17 +1765,13 @@ static void parse_module_body(TcParser *p, TcParseModule *module) {
     TcVec structs = {0};
     TcVec consts = {0};
     TcVec funcs = {0};
-    TcChunkVec body;
-    if (tc_chunk_vec_init(&body, p->scratch, sizeof(TcParseStmt)) != 0) {
-        parse_oom(p);
-    }
-#ifdef TC_FRONTEND_MEMORY_STATS
-    body.stats_kind = TC_MEM_VECTOR_PARSE_BODY;
-#endif
+    TcInlineChunkVec body;
+    TcArena *scratch = parse_scratch_acquire(p);
+    parse_chunk_vec_init_inline(p, &body, scratch, sizeof(TcParseStmt));
 
     parse_pattern(p, module);
     if (module->is_program) {
-        parse_program(p, &imports, &structs, &body);
+        parse_program(p, &imports, &structs, &body.vec);
     } else {
         parse_library(p, &imports, &structs, &consts, &funcs);
     }
@@ -1679,11 +1786,12 @@ static void parse_module_body(TcParser *p, TcParseModule *module) {
     module->nconsts = consts.count;
     module->funcs = (TcParseFunc *)funcs.items;
     module->nfuncs = funcs.count;
-    module->body = (TcParseStmt *)tc_chunk_vec_compact(&body, p->arena);
-    if (body.count != 0 && module->body == NULL) {
+    module->body = (TcParseStmt *)tc_chunk_vec_compact(&body.vec, p->arena);
+    if (body.vec.count != 0 && module->body == NULL) {
         parse_oom(p);
     }
-    module->nbody = body.count;
+    module->nbody = body.vec.count;
+    parse_scratch_release(p);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1780,7 +1888,6 @@ int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
     }
     memset(parser, 0, sizeof(*parser));
     parser->arena = &module->arena;
-    parser->scratch = &module->token_arena;
     parser->strings = &module->strings;
     parser->module = module;
     parser->tokens = &lex.tokens;
@@ -1799,11 +1906,19 @@ int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
                 out_diag->related.file = path;
             }
         }
+        parse_scratch_release_all(parser);
         alloc->free(alloc->ctx, parser);
         tc_parse_module_destroy(module);
         return failure_impl == TC_IMPL_OK ? 0 : -1;
     }
     parse_module_body(parser, module);
+    if (parser->nscratch != 0u) {
+        parse_scratch_release_all(parser);
+        alloc->free(alloc->ctx, parser);
+        tc_parse_module_destroy(module);
+        *out_impl = TC_IMPL_INTERNAL;
+        return -1;
+    }
     tc_arena_destroy(&module->token_arena);
     alloc->free(alloc->ctx, parser);
     *out_module = module;

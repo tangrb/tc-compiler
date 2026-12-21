@@ -226,7 +226,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、工具/模块/运行时缓冲失败关闭、
-  harness deadline/清理/进程身份检查、44 个布局变异与 36 个关键源码/证据变异测试。
+   harness deadline/清理/进程身份检查、44 个布局变异与 39 个关键源码/证据变异测试。
 - 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
   与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
 - `tests/closeout.py --base <revision>` 增加分支提交差异的 `git diff --check` 门禁；对抗审查证据使用
@@ -243,12 +243,12 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- 默认构建注册 162 项 CTest，其中 fast 82；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 3 项，共 165 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- 默认构建注册 163 项 CTest，其中 fast 83；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 3 项，共 166 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
 - PR 运行 fast 与受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G15 PASS**；0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
-- 0.0.52 M1 已实现：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛。统计构建完整 CTest 165/165、对抗 21/21、源码变异 36/36、acceptance gates 22/22、closeout 51/51 通过；G16a/G16b 尚未验收。
+- 0.0.52 M1 已实现：token chunk、SmallVec、parse tagged union、body/fields 精确冻结、字符串 intern、consts 容量修复与有界 fd 逐行预检回收已落地；FM-00 B1 达到冻结 M1 门槛。统计构建完整 CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51 通过；G16a/G16b 尚未验收。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、

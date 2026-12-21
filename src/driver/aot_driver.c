@@ -485,7 +485,6 @@ static TcImplError check_stdio(const TcAotStdio *stdio,
 typedef struct {
     char **paths;
     struct stat *identities;
-    int *fds;
     size_t count;
     size_t capacity;
 } TcInputQueue;
@@ -494,13 +493,9 @@ static void input_queue_destroy(TcInputQueue *queue) {
     size_t i;
     for (i = 0u; i < queue->count; i++) {
         free(queue->paths[i]);
-        if (queue->fds[i] >= 0) {
-            close(queue->fds[i]);
-        }
     }
     free(queue->paths);
     free(queue->identities);
-    free(queue->fds);
     memset(queue, 0, sizeof(*queue));
 }
 
@@ -523,7 +518,6 @@ static TcImplError input_queue_add_mode(TcInputQueue *queue, const char *path,
     TcImplError impl;
     char **fresh_paths;
     struct stat *fresh_identities;
-    int *fresh_fds;
     size_t capacity;
 
     if (path == NULL) {
@@ -596,8 +590,7 @@ static TcImplError input_queue_add_mode(TcInputQueue *queue, const char *path,
         capacity = queue->capacity == 0u ? 8u : queue->capacity * 2u;
         if (capacity < queue->capacity ||
             capacity > SIZE_MAX / sizeof(*fresh_paths) ||
-            capacity > SIZE_MAX / sizeof(*fresh_identities) ||
-            capacity > SIZE_MAX / sizeof(*fresh_fds)) {
+            capacity > SIZE_MAX / sizeof(*fresh_identities)) {
             free(canonical);
             close(fd);
             return TC_IMPL_OOM;
@@ -618,18 +611,11 @@ static TcImplError input_queue_add_mode(TcInputQueue *queue, const char *path,
             return TC_IMPL_OOM;
         }
         queue->identities = fresh_identities;
-        fresh_fds = (int *)realloc(queue->fds, capacity * sizeof(*fresh_fds));
-        if (fresh_fds == NULL) {
-            free(canonical);
-            close(fd);
-            return TC_IMPL_OOM;
-        }
-        queue->fds = fresh_fds;
         queue->capacity = capacity;
     }
     queue->paths[queue->count] = canonical;
     queue->identities[queue->count] = st;
-    queue->fds[queue->count] = fd;
+    close(fd);
     queue->count++;
     return TC_IMPL_OK;
 }
@@ -798,22 +784,25 @@ static TcImplError check_potential_inputs(const struct stat *identity,
     }
     for (i = 0u; impl == TC_IMPL_OK && i < queue.count; i++) {
         struct stat st;
-        if (queue.fds[i] < 0 || fstat(queue.fds[i], &st) != 0) {
+        int input_fd = tc_fd_open(queue.paths[i],
+                                  O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0);
+        if (input_fd < 0) {
             impl = open_error();
+            break;
+        }
+        if (fstat(input_fd, &st) != 0) {
+            impl = open_error();
+            close(input_fd);
             break;
         }
         if (same_identity(&st, identity) ||
             !same_identity(&st, &queue.identities[i])) {
+            close(input_fd);
             impl = TC_IMPL_USAGE;
             break;
         }
-        {
-            int input_fd = queue.fds[i];
-            queue.fds[i] = -1;
-            impl = scan_imports_fd(input_fd, queue.paths[i], include_roots,
-                                   ninclude_roots, identity, resolved_path,
-                                   &queue);
-        }
+        impl = scan_imports_fd(input_fd, queue.paths[i], include_roots,
+                               ninclude_roots, identity, resolved_path, &queue);
     }
     input_queue_destroy(&queue);
 #ifdef TC_FRONTEND_MEMORY_STATS

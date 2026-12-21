@@ -271,12 +271,12 @@ publication.
 
 ### Verification status
 
-- The default build registers 162 CTests, including 82 fast tests; `TC_FRONTEND_MEMORY_STATS=ON` adds 3 entries for 165 total. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- The default build registers 163 CTests, including 83 fast tests; `TC_FRONTEND_MEMORY_STATS=ON` adds 3 entries for 166 total. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
 - PRs run fast and impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G15 PASS.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- 0.0.52 M1 is implemented: chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, the consts capacity fix and per-line preflight reclamation are in place. FM-00 B1 meets the frozen M1 thresholds. The statistics build passes 165/165 CTests, 21/21 adversarial entries, 36/36 source mutants, 22/22 acceptance gates and 51/51 closeout checks; G16a/G16b are not yet accepted.
+- 0.0.52 M1 is implemented: chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, the consts capacity fix and bounded-fd per-line preflight reclamation are in place. FM-00 B1 meets the frozen M1 thresholds. The statistics build passes 166/166 CTests, 21/21 adversarial entries, 39/39 source mutants, 22/22 acceptance gates and 51/51 closeout checks; G16a/G16b are not yet accepted.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
 - CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. Release verifies the same-commit bundles and runs only release-only long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),

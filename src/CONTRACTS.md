@@ -141,13 +141,19 @@ contract check.
   of the validated candidate. The preflight matrix covers 125 file/pipe/devnull/closed/TTY
   combinations. Linux CI, ASan and the Release gate build with statistics enabled.
 - Hosted arena blocks grow from 64 KiB through 1 MiB as cumulative payload grows;
-  `TC_TARGET_RUNTIME` retains the fixed 64 KiB block policy and frozen layout.
-- Frontend tokens use stable 16 KiB chunks. Parse argument vectors keep four inline items,
-  spill to scratch only for larger forms and freeze to exact retained arrays. Parse statement,
+  ConstructScratchArena uses a compact 4 KiB geometric policy for small builders and grows to
+  1 MiB for large builders. `TC_TARGET_RUNTIME` retains the fixed 64 KiB block policy and frozen layout.
+- Frontend tokens use stable 16 KiB chunks. Small construction vectors keep four inline items,
+  spill to a nested ConstructScratchArena and freeze to exact retained arrays. Each body, field,
+  argument, type-parameter, annotation and raw-asm-header builder releases its scratch immediately
+  after freezing; the parser scratch stack is also unwound on every failure path. Parse statement,
   const-initializer, argument and member payloads are tagged unions with active-kind assertions.
 - Retained identifiers are interned in the compilation string pool. Token arenas are released
   after parsing; raw asm text and line spans are copied to the parse arena before that release.
-  Driver import preflight destroys its token arena after each logical line.
+  Driver import preflight destroys its token arena after each logical line and reopens one input
+  descriptor at a time, verifying its recorded identity before reading.
+- Vector telemetry roles are explicit parameters compiled out of default builds; default and
+  statistics builds share the same `TcChunkVec` layout and default builds contain no statistics fields.
 - `performance_baseline.py --fixtures` delegates to
   `tests/tools/runtime_size_baseline.py` for the fixed 0.0.48 corpus. It runs the
   15 cases on all four profiles by default, checks static/VM expectations, emits

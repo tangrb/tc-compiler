@@ -391,9 +391,10 @@ MUTANTS = [
         "name": "token-string-early-release",
         "file": "src/frontend/parse.c",
         "old": "    parse_module_body(parser, module);\n"
-               "    tc_arena_destroy(&module->token_arena);",
+               "    if (parser->nscratch != 0u) {",
         "new": "    tc_arena_destroy(&module->token_arena);\n"
-               "    parse_module_body(parser, module);",
+               "    parse_module_body(parser, module);\n"
+               "    if (parser->nscratch != 0u) {",
         "target": "tc_frontend_memory_unit",
         "test": ["{build}/tests/tc_frontend_memory_unit"],
     },
@@ -446,6 +447,42 @@ MUTANTS = [
                "        }",
         "target": "tc_frontend_memory_unit",
         "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
+    {
+        "name": "parse-body-scratch-retention",
+        "file": "src/frontend/parse.c",
+        "old": "    function.nbody = body.vec.count;\n"
+               "    parse_scratch_release(p);\n"
+               "    return function;",
+        "new": "    function.nbody = body.vec.count;\n"
+               "    return function;",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
+    {
+        "name": "preflight-queued-fd-retention",
+        "file": "src/driver/aot_driver.c",
+        "old": "    queue->paths[queue->count] = canonical;\n"
+               "    queue->identities[queue->count] = st;\n"
+               "    close(fd);\n"
+               "    queue->count++;",
+        "new": "    queue->paths[queue->count] = canonical;\n"
+               "    queue->identities[queue->count] = st;\n"
+               "    queue->count++;",
+        "target": "tc-aot",
+        "test": [sys.executable, "tests/tools/frontend_memory_preflight_fd.py",
+                 "--tc-aot", "{build}/src/driver/tc-aot"],
+    },
+    {
+        "name": "frontend-evidence-measurement-content",
+        "file": "tests/tools/frontend_memory_contract.py",
+        "old": "    report = load_json(path)\n"
+               "    validate_report(report)",
+        "new": "    return\n"
+               "    report = load_json(path)\n"
+               "    validate_report(report)",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/frontend_memory_adversary.py"],
     },
 ]
 

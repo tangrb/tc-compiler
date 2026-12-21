@@ -62,9 +62,10 @@ FIXED_LABELS = {
     "determinism.s12": {"conformance", "aot", "slow"},
     "adversarial.inline_asm": {"toolchain", "aot", "slow"},
     "toolchain.implementation_evidence": {"toolchain", "fast"},
+    "frontend.memory_preflight_fd": {"toolchain", "fast"},
 }
-TOTAL_CTESTS = 162
-FAST_CTESTS = 82
+TOTAL_CTESTS = 163
+FAST_CTESTS = 83
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "harness.selftest_stress",

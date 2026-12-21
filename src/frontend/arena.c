@@ -35,7 +35,20 @@ TcRtStatus tc_arena_init_with_allocator(TcArena *arena,
     arena->head = NULL;
     arena->alloc = alloc;
     arena->total = 0;
+#ifndef TC_TARGET_RUNTIME
+    arena->block_size = TC_ARENA_BLOCK_SIZE;
+#endif
     return TC_RT_OK;
+}
+
+TcRtStatus tc_arena_init_compact(TcArena *arena, const TcAllocator *alloc) {
+    TcRtStatus status = tc_arena_init_with_allocator(arena, alloc);
+#ifndef TC_TARGET_RUNTIME
+    if (status == TC_RT_OK) {
+        arena->block_size = 4096u;
+    }
+#endif
+    return status;
 }
 
 void tc_arena_init(TcArena *arena, const TcAllocator *alloc) {
@@ -48,6 +61,9 @@ void tc_arena_init(TcArena *arena, const TcAllocator *alloc) {
         arena->head = NULL;
         arena->alloc = alloc != NULL ? alloc : tc_allocator_libc();
         arena->total = 0;
+#ifndef TC_TARGET_RUNTIME
+        arena->block_size = TC_ARENA_BLOCK_SIZE;
+#endif
     }
 }
 
@@ -101,19 +117,49 @@ static TcArenaBlock *arena_new_block(TcArena *arena, size_t payload) {
 }
 
 static size_t arena_block_payload(const TcArena *arena, size_t need) {
-    size_t payload = TC_ARENA_BLOCK_SIZE;
+    size_t payload;
 #ifndef TC_TARGET_RUNTIME
-    if (arena->total >= 1024u * 1024u) {
+    payload = arena->block_size;
+    if (arena->block_size == TC_ARENA_BLOCK_SIZE &&
+        arena->total >= 1024u * 1024u) {
         payload = 1024u * 1024u;
-    } else if (arena->total >= 512u * 1024u) {
+    } else if (arena->block_size == TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 512u * 1024u) {
         payload = 512u * 1024u;
-    } else if (arena->total >= 256u * 1024u) {
+    } else if (arena->block_size == TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 256u * 1024u) {
         payload = 256u * 1024u;
-    } else if (arena->total >= 128u * 1024u) {
+    } else if (arena->block_size == TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 128u * 1024u) {
         payload = 128u * 1024u;
+    } else if (arena->block_size != TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 1024u * 1024u) {
+        payload = 1024u * 1024u;
+    } else if (arena->block_size != TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 512u * 1024u) {
+        payload = 512u * 1024u;
+    } else if (arena->block_size != TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 256u * 1024u) {
+        payload = 256u * 1024u;
+    } else if (arena->block_size != TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 128u * 1024u) {
+        payload = 128u * 1024u;
+    } else if (arena->block_size != TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 64u * 1024u) {
+        payload = 64u * 1024u;
+    } else if (arena->block_size != TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 32u * 1024u) {
+        payload = 32u * 1024u;
+    } else if (arena->block_size != TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 16u * 1024u) {
+        payload = 16u * 1024u;
+    } else if (arena->block_size != TC_ARENA_BLOCK_SIZE &&
+               arena->total >= 8u * 1024u) {
+        payload = 8u * 1024u;
     }
 #else
     (void)arena;
+    payload = TC_ARENA_BLOCK_SIZE;
 #endif
     return need > payload ? need : payload;
 }

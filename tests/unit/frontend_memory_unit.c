@@ -43,6 +43,72 @@ typedef union {
     size_t size;
 } PoisonHeader;
 
+typedef struct {
+    TcAllocator allocator;
+    size_t live_bytes;
+    size_t peak_bytes;
+} TrackingAllocator;
+
+typedef union {
+    max_align_t alignment;
+    size_t size;
+} TrackingHeader;
+
+static void *tracking_alloc(void *ctx, size_t size) {
+    TrackingAllocator *allocator = (TrackingAllocator *)ctx;
+    TrackingHeader *memory = (TrackingHeader *)malloc(sizeof(*memory) + size);
+    if (memory == NULL) {
+        return NULL;
+    }
+    memory->size = size;
+    allocator->live_bytes += size;
+    if (allocator->live_bytes > allocator->peak_bytes) {
+        allocator->peak_bytes = allocator->live_bytes;
+    }
+    return memory + 1;
+}
+
+static void *tracking_realloc(void *ctx, void *ptr, size_t size) {
+    TrackingAllocator *allocator = (TrackingAllocator *)ctx;
+    TrackingHeader *memory;
+    if (ptr == NULL) {
+        return tracking_alloc(ctx, size);
+    }
+    memory = (TrackingHeader *)ptr - 1;
+    if (size > SIZE_MAX - sizeof(*memory)) {
+        return NULL;
+    }
+    allocator->live_bytes -= memory->size;
+    memory = (TrackingHeader *)realloc(memory, sizeof(*memory) + size);
+    if (memory == NULL) {
+        allocator->live_bytes += ((TrackingHeader *)ptr - 1)->size;
+        return NULL;
+    }
+    memory->size = size;
+    allocator->live_bytes += size;
+    if (allocator->live_bytes > allocator->peak_bytes) {
+        allocator->peak_bytes = allocator->live_bytes;
+    }
+    return memory + 1;
+}
+
+static void tracking_free(void *ctx, void *ptr) {
+    TrackingAllocator *allocator = (TrackingAllocator *)ctx;
+    if (ptr != NULL) {
+        TrackingHeader *memory = (TrackingHeader *)ptr - 1;
+        allocator->live_bytes -= memory->size;
+        free(memory);
+    }
+}
+
+static void init_tracking(TrackingAllocator *allocator) {
+    memset(allocator, 0, sizeof(*allocator));
+    allocator->allocator.alloc = tracking_alloc;
+    allocator->allocator.realloc = tracking_realloc;
+    allocator->allocator.free = tracking_free;
+    allocator->allocator.ctx = allocator;
+}
+
 static void *poison_alloc(void *ctx, size_t size) {
     PoisonAllocator *allocator = (PoisonAllocator *)ctx;
     PoisonHeader *memory = (PoisonHeader *)malloc(sizeof(*memory) + size);
@@ -145,13 +211,13 @@ static void test_small_vec(void) {
     values.vec.arena = &arena;
     for (i = 0; i < 5u; i++) {
         value = (int)i;
-        CHECK(tc_small_vec_push(&values.vec, &value) == 0);
+        CHECK(tc_small_vec_push(&values.vec, &value, TC_SMALL_VEC_PARSE_ARGS) == 0);
     }
     CHECK(values.vec.count == 5u);
     CHECK(values.vec.items != values.inline_storage);
     CHECK(allocator.live == 1u);
     value = 99;
-    CHECK(tc_small_vec_push(&values.vec, &value) == 0);
+    CHECK(tc_small_vec_push(&values.vec, &value, TC_SMALL_VEC_PARSE_ARGS) == 0);
     for (i = 0; i < 6u; i++) {
         int *item = (int *)values.vec.items + i;
         CHECK(*item == (i == 5u ? 99 : (int)i));
@@ -194,7 +260,7 @@ static void test_chunk_vec(void) {
     memset(&item, 0, sizeof(item));
     for (i = 0; i < 257u; i++) {
         item.bytes[0] = (unsigned char)i;
-        CHECK(tc_chunk_vec_push(&vec, &item) == 0);
+        CHECK(tc_chunk_vec_push(&vec, &item, TC_CHUNK_VEC_PARSE_OTHER) == 0);
     }
     CHECK(vec.count == 257u);
     CHECK(vec.nchunks == 2u);
@@ -242,12 +308,40 @@ static void test_chunk_vec_exact_compact(void) {
     memset(&item, 0, sizeof(item));
     for (i = 0; i < 257u; i++) {
         item.bytes[0] = (unsigned char)i;
-        CHECK(tc_chunk_vec_push(&vec, &item) == 0);
+        CHECK(tc_chunk_vec_push(&vec, &item, TC_CHUNK_VEC_PARSE_OTHER) == 0);
     }
     CHECK(tc_chunk_vec_compact(&vec, &retained) != NULL);
     CHECK(retained.total == 257u * sizeof(item));
     tc_arena_destroy(&retained);
     tc_arena_destroy(&scratch);
+}
+
+static void test_chunk_vec_inline_spill(void) {
+    FaultAllocator allocator;
+    TcArena arena;
+    TcChunkVec vec;
+    void *inline_chunks[1];
+    union {
+        max_align_t alignment;
+        unsigned char bytes[64];
+    } inline_storage;
+    int value;
+    size_t i;
+    init_fault(&allocator);
+    tc_arena_init_with_allocator(&arena, &allocator.allocator);
+    CHECK(tc_chunk_vec_init_inline(&vec, &arena, sizeof(int), inline_chunks,
+                                   inline_storage.bytes, 16u) == 0);
+    for (i = 0; i < 20u; i++) {
+        value = (int)i;
+        CHECK(tc_chunk_vec_push(&vec, &value, TC_CHUNK_VEC_PARSE_OTHER) == 0);
+    }
+    CHECK(vec.count == 20u && vec.inline_storage == NULL);
+    for (i = 0; i < 20u; i++) {
+        int *item = (int *)tc_chunk_vec_at(&vec, i);
+        CHECK(item != NULL && *item == (int)i);
+    }
+    tc_arena_destroy(&arena);
+    CHECK(allocator.live == 0u);
 }
 
 static void test_string_pool(void) {
@@ -291,7 +385,7 @@ static void test_container_overflow_boundaries(void) {
     CHECK(tc_checked_mul_size(SIZE_MAX, 2u) == SIZE_MAX);
     tc_arena_init(&arena, NULL);
     CHECK(tc_chunk_vec_init(&chunks, &arena, SIZE_MAX) == 0);
-    CHECK(tc_chunk_vec_push(&chunks, &value) == -1);
+    CHECK(tc_chunk_vec_push(&chunks, &value, TC_CHUNK_VEC_PARSE_OTHER) == -1);
     CHECK(chunks.count == 0u);
     CHECK(tc_chunk_vec_at(&chunks, 0u) == NULL);
     CHECK(tc_small_vec_init(&values.vec, SIZE_MAX,
@@ -340,6 +434,62 @@ static void test_string_pool_order_independence(void) {
     tc_arena_destroy(&arena_a);
 }
 
+static uint64_t test_name_hash(const char *bytes, size_t size) {
+    uint64_t hash = UINT64_C(14695981039346656037);
+    size_t i;
+    for (i = 0; i < size; i++) {
+        hash ^= (unsigned char)bytes[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    hash ^= hash >> 33;
+    hash *= UINT64_C(0xff51afd7ed558ccd);
+    hash ^= hash >> 33;
+    hash *= UINT64_C(0xc4ceb9fe1a85ec53);
+    hash ^= hash >> 33;
+    return hash;
+}
+
+static void test_string_pool_bucket_collision(void) {
+    TcArena arena;
+    TcStringPool pool;
+    char first[32] = {0};
+    char second[32] = {0};
+    char buckets[256][32] = {{0}};
+    unsigned char seen[256] = {0};
+    size_t i;
+    int ok = 0;
+    tc_arena_init(&arena, NULL);
+    tc_string_pool_init(&pool, &arena);
+    for (i = 0; i < 1024u; i++) {
+        char name[32];
+        int length = snprintf(name, sizeof(name), "collision_%zu", i);
+        unsigned char bucket;
+        CHECK(length > 0 && (size_t)length < sizeof(name));
+        if (length <= 0 || (size_t)length >= sizeof(name)) {
+            continue;
+        }
+        bucket = (unsigned char)(test_name_hash(name, (size_t)length) & 255u);
+        if (seen[bucket] == 0u) {
+            seen[bucket] = 1u;
+            memcpy(buckets[bucket], name, (size_t)length + 1u);
+        } else if (second[0] == '\0') {
+            memcpy(first, buckets[bucket], strlen(buckets[bucket]) + 1u);
+            memcpy(second, name, (size_t)length + 1u);
+            break;
+        }
+    }
+    CHECK(first[0] != '\0' && second[0] != '\0');
+    CHECK(tc_string_pool_intern(&pool, first, strlen(first), &ok) != NULL);
+    CHECK(ok);
+    CHECK(tc_string_pool_intern(&pool, second, strlen(second), &ok) != NULL);
+    CHECK(ok);
+    CHECK(pool.count == 2u);
+    CHECK(strcmp(tc_string_pool_intern(&pool, first, strlen(first), &ok), first) == 0);
+    CHECK(strcmp(tc_string_pool_intern(&pool, second, strlen(second), &ok), second) == 0);
+    CHECK(pool.count == 2u);
+    tc_arena_destroy(&arena);
+}
+
 static void test_container_oom_atomicity(void) {
     FaultAllocator allocator;
     TcArena small_arena;
@@ -360,30 +510,30 @@ static void test_container_oom_atomicity(void) {
                             (unsigned char *)values.inline_storage, 4) == 0);
     values.vec.arena = &small_arena;
     for (i = 0; i < 4u; i++) {
-        CHECK(tc_small_vec_push(&values.vec, &value) == 0);
+        CHECK(tc_small_vec_push(&values.vec, &value, TC_SMALL_VEC_PARSE_ARGS) == 0);
     }
     allocator.fail_at = allocator.calls;
-    CHECK(tc_small_vec_push(&values.vec, &value) == -1);
+    CHECK(tc_small_vec_push(&values.vec, &value, TC_SMALL_VEC_PARSE_ARGS) == -1);
     CHECK(values.vec.count == 4u && values.vec.items == values.inline_storage);
     allocator.fail_at = SIZE_MAX;
-    CHECK(tc_small_vec_push(&values.vec, &value) == 0);
+    CHECK(tc_small_vec_push(&values.vec, &value, TC_SMALL_VEC_PARSE_ARGS) == 0);
     CHECK(values.vec.count == 5u);
     tc_arena_destroy(&small_arena);
 
     tc_arena_init_with_allocator(&chunk_arena, &allocator.allocator);
     CHECK(tc_chunk_vec_init(&chunks, &chunk_arena, sizeof(value)) == 0);
-    CHECK(tc_chunk_vec_push(&chunks, &value) == 0);
+    CHECK(tc_chunk_vec_push(&chunks, &value, TC_CHUNK_VEC_PARSE_OTHER) == 0);
     for (i = 1; i < chunks.chunk_capacity; i++) {
-        CHECK(tc_chunk_vec_push(&chunks, &value) == 0);
+        CHECK(tc_chunk_vec_push(&chunks, &value, TC_CHUNK_VEC_PARSE_OTHER) == 0);
     }
     filler = tc_arena_alloc(&chunk_arena,
                             64u * 1024u - 16u * 1024u - 16u);
     CHECK(filler != NULL);
     allocator.fail_at = allocator.calls;
-    CHECK(tc_chunk_vec_push(&chunks, &value) == -1);
+    CHECK(tc_chunk_vec_push(&chunks, &value, TC_CHUNK_VEC_PARSE_OTHER) == -1);
     CHECK(chunks.count == chunks.chunk_capacity);
     allocator.fail_at = SIZE_MAX;
-    CHECK(tc_chunk_vec_push(&chunks, &value) == 0);
+    CHECK(tc_chunk_vec_push(&chunks, &value, TC_CHUNK_VEC_PARSE_OTHER) == 0);
     CHECK(chunks.count == chunks.chunk_capacity + 1u);
     tc_arena_destroy(&chunk_arena);
 
@@ -418,11 +568,11 @@ static void test_chunk_vec_first_chunk_oom_atomicity(void) {
     filler = tc_arena_alloc(&arena, 64u * 1024u - sizeof(value));
     CHECK(filler != NULL);
     allocator.fail_at = allocator.calls;
-    CHECK(tc_chunk_vec_push(&vec, &value) == -1);
+    CHECK(tc_chunk_vec_push(&vec, &value, TC_CHUNK_VEC_PARSE_OTHER) == -1);
     CHECK(vec.count == 0u && vec.capacity == 0u && vec.nchunks == 0u);
     CHECK(vec.chunks == NULL);
     allocator.fail_at = SIZE_MAX;
-    CHECK(tc_chunk_vec_push(&vec, &value) == 0);
+    CHECK(tc_chunk_vec_push(&vec, &value, TC_CHUNK_VEC_PARSE_OTHER) == 0);
     CHECK(vec.count == 1u && vec.nchunks == 1u);
     CHECK(((unsigned char *)tc_chunk_vec_at(&vec, 0u))[0] == value[0]);
     tc_arena_destroy(&arena);
@@ -728,12 +878,116 @@ static void test_lexer_chunk_text_lifetimes(void) {
     tc_arena_destroy(&arena);
 }
 
+static void test_parse_smallvec_scopes(void) {
+    static const char program[] =
+        "#program\n"
+        "a.b.c.d.e.f = copy int32, 1\n"
+        "var x: int32 = copy int32, a.b.c.d.e.f\n";
+    static const char library[] =
+        "#lib\n"
+        "public @many(1, 2, 3, 4, 5) func f(p: fnptr<int32, int32, int32, int32, int32, int32>) void then\n"
+        "end\n";
+    TcParseModule *module = NULL;
+    TcFrontendDiag diag;
+    TcImplError impl = TC_IMPL_OK;
+    CHECK(tc_parse_source("scopes.tc", (const uint8_t *)program,
+                          sizeof(program) - 1u, &module, &diag, &impl) == 0);
+    CHECK(module != NULL && module->nbody == 2u);
+    if (module != NULL && module->nbody == 2u) {
+        const TcParseInstr *target = tc_parse_stmt_instr_const(&module->body[0]);
+        const TcParseInstr *init = &tc_parse_stmt_var_const(&module->body[1])->init;
+        CHECK(target->dst_nfields == 5u);
+        CHECK(init->nargs == 2u);
+        if (init->nargs == 2u) {
+            const TcParseValue *value = tc_parse_arg_value_const(&init->args[1]);
+            CHECK(value->kind == TC_PVAL_NAME && value->nfields == 5u);
+        }
+    }
+    tc_parse_module_destroy(module);
+    module = NULL;
+    CHECK(tc_parse_source("scopes-lib.tc", (const uint8_t *)library,
+                          sizeof(library) - 1u, &module, &diag, &impl) == 0);
+    CHECK(module != NULL && module->nfuncs == 1u);
+    if (module != NULL && module->nfuncs == 1u) {
+        const TcParseFunc *function = &module->funcs[0];
+        CHECK(function->nannotations == 1u);
+        if (function->nannotations == 1u) {
+            CHECK(function->annotations[0].nargs == 5u);
+        }
+        CHECK(function->nparams == 1u);
+        if (function->nparams == 1u) {
+            CHECK(function->params[0].type.kind == TC_PTYPE_FNPTR);
+            CHECK(function->params[0].type.nparams == 5u);
+        }
+    }
+    tc_parse_module_destroy(module);
+}
+
+static void test_parse_scratch_released_per_builder(void) {
+    enum { FUNCTION_COUNT = 64, STATEMENT_COUNT = 128 };
+    TrackingAllocator allocator;
+    TcParseModule *module = NULL;
+    TcFrontendDiag diag;
+    TcImplError impl = TC_IMPL_OK;
+    size_t capacity = 1024u * 1024u;
+    char *source = (char *)malloc(capacity);
+    size_t used = 0;
+    size_t function;
+    size_t statement;
+    size_t retained_body_bytes;
+    CHECK(source != NULL);
+    if (source == NULL) {
+        return;
+    }
+#define APPEND_LINE(...)                                                       \
+    do {                                                                       \
+        int length = snprintf(source + used, capacity - used, __VA_ARGS__);    \
+        CHECK(length > 0 && (size_t)length < capacity - used);                  \
+        if (length <= 0 || (size_t)length >= capacity - used) {                \
+            free(source);                                                      \
+            return;                                                            \
+        }                                                                      \
+        used += (size_t)length;                                                \
+    } while (0)
+    APPEND_LINE("#lib\n");
+    for (function = 0; function < FUNCTION_COUNT; function++) {
+        APPEND_LINE("public func f%zu() void then\n", function);
+        for (statement = 0; statement < STATEMENT_COUNT; statement++) {
+            APPEND_LINE("var v%zu: int32 = copy int32, 0\n", statement);
+        }
+        APPEND_LINE("end\n");
+    }
+#undef APPEND_LINE
+    init_tracking(&allocator);
+    CHECK(tc_parse_source_with_allocator("scratch.tc", (const uint8_t *)source,
+                                         used, &allocator.allocator, &module,
+                                         &diag, &impl) == 0);
+    CHECK(module != NULL && impl == TC_IMPL_OK);
+    free(source);
+    if (module == NULL) {
+        return;
+    }
+    CHECK(module->nfuncs == FUNCTION_COUNT);
+    retained_body_bytes = FUNCTION_COUNT * STATEMENT_COUNT * sizeof(TcParseStmt);
+    if (allocator.peak_bytes >= 23u * 1024u * 1024u ||
+        allocator.peak_bytes >= retained_body_bytes * 9u) {
+        printf("scratch peak=%zu retained=%zu\n", allocator.peak_bytes,
+               retained_body_bytes);
+    }
+    CHECK(allocator.peak_bytes < 23u * 1024u * 1024u);
+    CHECK(allocator.peak_bytes < retained_body_bytes * 9u);
+    tc_parse_module_destroy(module);
+    CHECK(allocator.live_bytes == 0u);
+}
+
 int main(void) {
     test_small_vec();
     test_chunk_vec();
     test_chunk_vec_exact_compact();
+    test_chunk_vec_inline_spill();
     test_string_pool();
     test_string_pool_order_independence();
+    test_string_pool_bucket_collision();
     test_container_overflow_boundaries();
     test_container_oom_atomicity();
     test_chunk_vec_first_chunk_oom_atomicity();
@@ -743,6 +997,8 @@ int main(void) {
     test_parse_lifetimes();
     test_token_chunks();
     test_lexer_chunk_text_lifetimes();
+    test_parse_smallvec_scopes();
+    test_parse_scratch_released_per_builder();
     if (failures != 0) {
         printf("frontend-memory unit: %d failure(s) in %zu checks\n", failures, checks);
         return 1;

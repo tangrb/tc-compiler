@@ -4,9 +4,12 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
+import json
 from pathlib import Path
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = ROOT / "tests/tools/frontend_memory_contract.py"
@@ -265,6 +268,85 @@ def main() -> int:
     expect_reject("invalid test evidence hash", lambda value: contract.validate_evidence(
         value, phase, tests, mutations), mutant)
     checks += 1
+
+    with tempfile.TemporaryDirectory(prefix="frontend-evidence-", dir=ROOT / ".tmp") as tmp:
+        root = Path(tmp)
+        measurement = root / "measurement.json"
+        measurement.write_bytes(b"not-json")
+        try:
+            contract.validate_measurement_artifact(
+                measurement, evidence["measurements"][0], phase, evidence, manifest,
+                contract.FIXTURE_MANIFEST)
+        except contract.ContractError:
+            checks += 1
+        else:
+            raise AssertionError("accepted invalid measurement content")
+        test_evidence = root / "test.xml"
+        test_evidence.write_bytes(b"not-xml")
+        try:
+            contract.validate_test_artifact(test_evidence)
+        except contract.ContractError:
+            checks += 1
+        else:
+            raise AssertionError("accepted invalid test evidence content")
+        mutation_evidence = root / "mutation.log"
+        mutation_evidence.write_bytes(b"not-killed")
+        try:
+            contract.validate_mutation_artifact(mutation_evidence)
+        except contract.ContractError:
+            checks += 1
+        else:
+            raise AssertionError("accepted invalid mutation evidence content")
+
+        bundle = copy.deepcopy(g16a)
+        fixture_by_id = {item["id"]: item for item in manifest["fixtures"]}
+        for item in bundle["measurements"]:
+            fixture = fixture_by_id[item["fixture_id"]]
+            report = valid_report(manifest)
+            report["phase"] = item["kind"]
+            report["fixture_id"] = item["fixture_id"]
+            report["source"] = {"display_path": fixture["path"],
+                                "bytes": fixture["source_bytes"],
+                                "sha256": fixture["sha256"]}
+            report["fixture_manifest_sha256"] = bundle["provenance"]["fixture_manifest_sha256"]
+            report["build"]["measurement_script_sha256"] = bundle["provenance"]["measurement_script_sha256"]
+            report["build"]["toolchain_manifest_sha256"] = bundle["provenance"]["toolchain_manifest_sha256"]
+            report["build"]["commit"] = phase["freeze"]["commit"] if item["kind"] == "B0" else bundle["commit"]
+            report["build"]["worktree_dirty"] = item["kind"] == "B0"
+            path = root / item["path"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(report), encoding="utf-8")
+            item["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        junit = (b'<testsuite tests="1" failures="0" errors="0" skipped="0" disabled="0">'
+                 b'<testcase name="pass"/></testsuite>')
+        for item in bundle["tests"]:
+            path = root / item["evidence"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(junit)
+            item["sha256"] = hashlib.sha256(junit).hexdigest()
+        for item in bundle["adversarial_mutations"]:
+            path = root / item["evidence"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"killed by test")
+            item["sha256"] = hashlib.sha256(b"killed by test").hexdigest()
+        for item in bundle["artifacts"]:
+            path = root / item["path"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"artifact")
+            item["sha256"] = hashlib.sha256(b"artifact").hexdigest()
+        contract.validate_evidence(bundle, phase, tests, mutations, evidence_root=root)
+        checks += 1
+        broken = copy.deepcopy(bundle["measurements"][0])
+        path = root / broken["path"]
+        path.write_bytes(b"not-json")
+        broken["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        bundle["measurements"][0] = broken
+        try:
+            contract.validate_evidence(bundle, phase, tests, mutations, evidence_root=root)
+        except contract.ContractError:
+            checks += 1
+        else:
+            raise AssertionError("accepted invalid measurement artifact in evidence bundle")
 
     matrix_path = ROOT / phase["measurement"]["preflight_matrix"]["path"]
     matrix = contract.load_json(matrix_path)

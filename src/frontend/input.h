@@ -43,11 +43,15 @@ typedef struct {
     TcArenaBlock *head;
     const TcAllocator *alloc;
     size_t total;
+#ifndef TC_TARGET_RUNTIME
+    size_t block_size;
+#endif
 } TcArena;
 
 void tc_arena_init(TcArena *arena, const TcAllocator *alloc);
 TcRtStatus tc_arena_init_with_allocator(TcArena *arena,
                                          const TcAllocator *alloc);
+TcRtStatus tc_arena_init_compact(TcArena *arena, const TcAllocator *alloc);
 void tc_arena_destroy(TcArena *arena);
 void *tc_arena_alloc(TcArena *arena, size_t size);
 void *tc_arena_alloc0(TcArena *arena, size_t size);
