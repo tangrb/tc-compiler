@@ -148,6 +148,53 @@ static int write_growth_source(const char *path) {
     return ok;
 }
 
+static int write_di_source(const char *path) {
+    FILE *file = fopen(path, "wb");
+    size_t i;
+    int ok = file != NULL;
+    if (ok && fputs("#program\n"
+                    "var flag: bool = copy bool, true\n"
+                    "_ = br_if flag, END\n",
+                    file) == EOF) {
+        ok = 0;
+    }
+    for (i = 0; ok && i < 300u; i++) {
+        if (fprintf(file, "var v%zu: int32 = copy int32, 1\n"
+                         "_ = write int32, v%zu\n", i, i) < 0) {
+            ok = 0;
+        }
+    }
+    if (ok && fputs("label END:\n", file) == EOF) {
+        ok = 0;
+    }
+    if (file != NULL && fclose(file) != 0) {
+        ok = 0;
+    }
+    return ok;
+}
+
+static int write_diag_limit_source(const char *path, size_t count) {
+    FILE *file = fopen(path, "wb");
+    size_t i;
+    int ok = file != NULL;
+    if (ok && fputs("#program\n"
+                    "_ = br L\n"
+                    "var x: int32 = copy int32, 1\n"
+                    "label L:\n",
+                    file) == EOF) {
+        ok = 0;
+    }
+    for (i = 0; ok && i < count; i++) {
+        if (fputs("_ = write int32, x\n", file) == EOF) {
+            ok = 0;
+        }
+    }
+    if (file != NULL && fclose(file) != 0) {
+        ok = 0;
+    }
+    return ok;
+}
+
 static int discard_write(void *ctx, const uint8_t *bytes, size_t size) {
     (void)ctx;
     (void)bytes;
@@ -236,6 +283,64 @@ static void test_analysis_oom(const char *root, FailAllocator *allocator) {
         }
         CHECK(allocator->live == 0);
     }
+}
+
+static void test_diag_limit_oom_priority(const char *boundary_root,
+                                         const char *overflow_root,
+                                         FailAllocator *allocator) {
+    TcPlatformProfile profile;
+    TcAnalysisStatus status;
+    TcAnalysisDiag diag;
+    TcImplError impl;
+    TcAnalysis *analysis;
+    size_t boundary_calls;
+
+    CHECK(tc_profile_init_aarch64_linux_user(&profile));
+    init_allocator(allocator, &profile);
+    disarm_failure(allocator);
+    allocator->calls = 0;
+    memset(&diag, 0, sizeof(diag));
+    analysis = tc_analyze_with_profile(boundary_root, &profile,
+                                       profile.addr_width, NULL, 0,
+                                       &status, &diag, &impl);
+    boundary_calls = allocator->calls;
+    CHECK(status == TC_ANALYSIS_DIAGNOSTIC);
+    CHECK(impl == TC_IMPL_OK);
+    if (analysis != NULL) {
+        tc_analysis_destroy(analysis);
+    }
+    CHECK(allocator->live == 0);
+    CHECK(boundary_calls > 0u);
+
+    disarm_failure(allocator);
+    allocator->calls = 0;
+    memset(&diag, 0, sizeof(diag));
+    analysis = tc_analyze_with_profile(overflow_root, &profile,
+                                       profile.addr_width, NULL, 0,
+                                       &status, &diag, &impl);
+    CHECK(status == TC_ANALYSIS_IMPL);
+    CHECK(impl == TC_IMPL_INTERNAL);
+    if (analysis != NULL) {
+        tc_analysis_destroy(analysis);
+    }
+    CHECK(allocator->live == 0);
+
+    arm_failure(allocator, boundary_calls - 1u);
+    memset(&diag, 0, sizeof(diag));
+    analysis = tc_analyze_with_profile(overflow_root, &profile,
+                                       profile.addr_width, NULL, 0,
+                                       &status, &diag, &impl);
+    disarm_failure(allocator);
+    if (impl != TC_IMPL_OOM) {
+        printf("diag-limit OOM priority: boundary=%zu status=%d impl=%d calls=%zu\n",
+               boundary_calls, (int)status, (int)impl, allocator->calls);
+    }
+    CHECK(status == TC_ANALYSIS_IMPL);
+    CHECK(impl == TC_IMPL_OOM);
+    if (analysis != NULL) {
+        tc_analysis_destroy(analysis);
+    }
+    CHECK(allocator->live == 0);
 }
 
 static void test_vm_oom(const char *root, FailAllocator *allocator) {
@@ -538,6 +643,9 @@ int main(void) {
     char root[512];
     char lib[512];
     char growth_root[512];
+    char di_root[512];
+    char diag_limit_root[512];
+    char diag_boundary_root[512];
     char read_root[512];
     FailAllocator allocator;
     static const char *source =
@@ -575,19 +683,33 @@ int main(void) {
     snprintf(root, sizeof(root), "%s/root.tc", directory);
     snprintf(lib, sizeof(lib), "%s/lib.tc", directory);
     snprintf(growth_root, sizeof(growth_root), "%s/growth.tc", directory);
+    snprintf(di_root, sizeof(di_root), "%s/di.tc", directory);
+    snprintf(diag_limit_root, sizeof(diag_limit_root), "%s/diag-limit.tc",
+             directory);
+    snprintf(diag_boundary_root, sizeof(diag_boundary_root),
+             "%s/diag-boundary.tc", directory);
     snprintf(read_root, sizeof(read_root), "%s/read.tc", directory);
     if (!write_source(root, source) || !write_source(lib, library) ||
-        !write_growth_source(growth_root) || !write_source(read_root, read_source)) {
+        !write_growth_source(growth_root) || !write_di_source(di_root) ||
+        !write_diag_limit_source(diag_limit_root, 4097u) ||
+        !write_diag_limit_source(diag_boundary_root, 4096u) ||
+        !write_source(read_root, read_source)) {
         printf("FAIL cannot write OOM fixture\n");
         unlink(root);
         unlink(lib);
         unlink(growth_root);
+        unlink(di_root);
+        unlink(diag_limit_root);
+        unlink(diag_boundary_root);
         unlink(read_root);
         rmdir(directory);
         return 1;
     }
     test_analysis_oom(root, &allocator);
     test_analysis_oom(growth_root, &allocator);
+    test_analysis_oom(di_root, &allocator);
+    test_diag_limit_oom_priority(diag_boundary_root, diag_limit_root,
+                                 &allocator);
     test_linemap_oom(&allocator);
     test_vm_oom(root, &allocator);
     test_vm_read_oom(read_root, &allocator);
@@ -597,6 +719,9 @@ int main(void) {
     unlink(root);
     unlink(lib);
     unlink(growth_root);
+    unlink(di_root);
+    unlink(diag_limit_root);
+    unlink(diag_boundary_root);
     unlink(read_root);
     rmdir(directory);
     if (failures != 0) {

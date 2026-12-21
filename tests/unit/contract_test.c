@@ -592,6 +592,8 @@ static void test_diag_buffer(void) {
     TcDiagnostic d2 = make_diag(TC_CE_UNDEFINED_NAME, TC_STAGE_SEM, 1, 20, 1);
     TcDiagnostic d3 = make_diag(TC_CE_CONST_OVERFLOW, TC_STAGE_CT, 0, 1, 1);
     TcDiagnostic d4 = make_diag(TC_CE_TYPE_MISMATCH, TC_STAGE_SEM, 0, 9, 1);
+    TcDiagnostic ordered_early = make_diag(TC_CE_UNDEFINED_NAME, TC_STAGE_SEM, 0, 4, 1);
+    TcDiagnostic ordered_late = make_diag(TC_CE_UNINITIALIZED, TC_STAGE_SEM, 0, 5, 1);
     TcDiagnostic bad = make_diag(TC_CE_CONST_OVERFLOW, TC_STAGE_CT, 0, 1, 1);
     const TcDiagnostic *first;
     TcAllocator failing;
@@ -620,8 +622,19 @@ static void test_diag_buffer(void) {
     CHECK(tc_diag_buffer_first(a)->primary.line == tc_diag_buffer_first(b)->primary.line);
     CHECK(tc_diag_buffer_first(a)->primary.column == tc_diag_buffer_first(b)->primary.column);
 
+    ordered_early.sequence = 10u;
+    ordered_late.sequence = 30u;
+    CHECK_EQ_INT(TC_IMPL_OK, tc_diag_buffer_push_ordered(b, &ordered_late));
+    CHECK_EQ_INT(TC_IMPL_OK, tc_diag_buffer_push_ordered(b, &ordered_early));
+    CHECK_EQ_INT(6, tc_diag_buffer_count(b));
+    CHECK_EQ_INT(10u, tc_diag_buffer_at(b, 4)->sequence);
+    CHECK_EQ_INT(30u, tc_diag_buffer_at(b, 5)->sequence);
+    CHECK(tc_diag_buffer_at(b, 4)->code == TC_CE_UNDEFINED_NAME);
+    CHECK(tc_diag_buffer_at(b, 5)->code == TC_CE_UNINITIALIZED);
+
     bad.stage = TC_STAGE_LEX;
     CHECK_EQ_INT(TC_IMPL_INTERNAL, tc_diag_buffer_push(a, &bad));
+    CHECK_EQ_INT(TC_IMPL_INTERNAL, tc_diag_buffer_push_ordered(a, &bad));
     CHECK_EQ_INT(TC_IMPL_INTERNAL, tc_diag_buffer_push(NULL, &d1));
 
     ctx.fail_after = 1;
@@ -633,6 +646,7 @@ static void test_diag_buffer(void) {
     oom = tc_diag_buffer_create(&failing);
     CHECK(oom != NULL);
     CHECK_EQ_INT(TC_IMPL_OOM, tc_diag_buffer_push(oom, &d1));
+    CHECK_EQ_INT(TC_IMPL_OOM, tc_diag_buffer_push_ordered(oom, &d1));
     tc_diag_buffer_destroy(oom);
 
     {

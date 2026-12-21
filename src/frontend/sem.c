@@ -53,6 +53,9 @@ typedef struct {
     size_t const_decl_index;
     int public_position;
     const char *declaring_name; /* name being initialized (self-reference) */
+    int flow_ordered;
+    size_t flow_node;
+    uint32_t flow_order;
 } Sem;
 
 typedef struct {
@@ -103,6 +106,29 @@ static void sem_push_diag(TcAnalysis *an, const TcDiagnostic *diag) {
     }
 }
 
+static void sem_emit_diag(Sem *s, TcDiagnostic *diag) {
+    if (!s->flow_ordered) {
+        sem_push_diag(s->an, diag);
+        return;
+    }
+    if (s->flow_node > UINT32_MAX || s->flow_order == UINT32_MAX) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+    diag->sequence = ((uint64_t)s->flow_node << 32) | (uint64_t)s->flow_order++;
+    {
+        TcImplError status = tc_diag_buffer_push_ordered(s->an->diags, diag);
+        if (status != TC_IMPL_OK) {
+            s->an->impl = status == TC_IMPL_OOM ? TC_IMPL_OOM : TC_IMPL_INTERNAL;
+            longjmp(s->an->env, 1);
+        }
+    }
+    if (tc_diag_buffer_count(s->an->diags) > TC_FRONTEND_MAX_DIAGNOSTICS) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+}
+
 static void sem_push_import_diag(TcAnalysis *an, const TcDiagnostic *diag) {
     if (tc_diag_buffer_count(an->graph->import_diags) >=
         TC_FRONTEND_MAX_DIAGNOSTICS) {
@@ -138,7 +164,7 @@ static void sem_diag(Sem *s, TcDiagCode code, TcSpan span, const TcSpan *related
         diag.related.line = related->line;
         diag.related.column = related->column;
     }
-    sem_push_diag(s->an, &diag);
+    sem_emit_diag(s, &diag);
 }
 
 static void sem_diag_simple(Sem *s, TcDiagCode code, TcSpan span) {
@@ -4464,10 +4490,12 @@ typedef struct {
     int *stmt_bit;      /* var statement -> DI bit or -1 */
     size_t nbits;
     size_t nwords;
-    uint64_t *universe;
-    uint64_t *param_mask;
+    size_t bit_base;
+    size_t block_bits;
     uint8_t *reachable;
 } TcFlow;
+
+#define TC_DI_BLOCK_LOCALS 256u
 
 static void bits_set(uint64_t *bits, size_t bit) {
     bits[bit >> 6] |= (uint64_t)1u << (bit & 63u);
@@ -4492,7 +4520,11 @@ static int bits_equal(const uint64_t *a, const uint64_t *b, size_t words) {
     return memcmp(a, b, words * sizeof(uint64_t)) == 0;
 }
 
-#ifdef TC_FRONTEND_MEMORY_STATS
+static int flow_bit_in_block(const TcFlow *flow, int bit) {
+    return bit >= 0 && (size_t)bit >= flow->bit_base &&
+           (size_t)bit - flow->bit_base < flow->block_bits;
+}
+
 static uint64_t di_pool_bytes(size_t nnodes, size_t nwords) {
     if (nnodes == SIZE_MAX) {
         return UINT64_MAX;
@@ -4513,7 +4545,6 @@ static uint64_t di_pool_bytes(size_t nnodes, size_t nwords) {
     }
     return bytes * sizeof(uint64_t);
 }
-#endif
 
 static int flow_stmt_is_node(TcStmtKind kind) {
     return kind == TC_STMT_INSTR || kind == TC_STMT_VAR ||
@@ -4709,10 +4740,10 @@ static void flow_check_value(Sem *s, const TcFlow *flow, size_t node,
         return;
     }
     bit = flow->local_bit[(size_t)(local - s->locals)];
-    if (bit < 0) {
+    if (!flow_bit_in_block(flow, bit)) {
         return;
     }
-    if (!bits_get(flow->nodes[node].in, (size_t)bit)) {
+    if (!bits_get(flow->nodes[node].in, (size_t)bit - flow->bit_base)) {
         sem_diag_flow(s, TC_CE_UNINITIALIZED, value->base_span);
     }
 }
@@ -4738,10 +4769,10 @@ static void flow_check_target(Sem *s, const TcFlow *flow, size_t node,
         return;
     }
     bit = flow->local_bit[(size_t)(local - s->locals)];
-    if (bit < 0) {
+    if (!flow_bit_in_block(flow, bit)) {
         return;
     }
-    if (!bits_get(flow->nodes[node].in, (size_t)bit)) {
+    if (!bits_get(flow->nodes[node].in, (size_t)bit - flow->bit_base)) {
         sem_diag_flow(s, TC_CE_UNINITIALIZED, instr->dst_base_span);
     }
 }
@@ -4789,6 +4820,104 @@ static void flow_check_reads(Sem *s, const TcFlow *flow, size_t node,
     }
 }
 
+static void flow_mark_value(TcFlow *flow, Sem *s, const TcParseValue *value) {
+    TcLocal *local;
+    if (value->kind != TC_PVAL_NAME || strcmp(value->base, "Self") == 0) {
+        return;
+    }
+    {
+        TcMember *member = find_member(s->module, value->base);
+        if (member != NULL && member->kind == TC_MEM_IMPORT) {
+            return;
+        }
+    }
+    local = lookup_local(s, value->base);
+    if (local != NULL && local->kind == TC_LOC_VAR) {
+        flow->local_bit[(size_t)(local - s->locals)] = 0;
+    }
+}
+
+static void flow_mark_target(TcFlow *flow, Sem *s, const TcParseInstr *instr) {
+    TcLocal *local;
+    if (instr->dst_discard || instr->dst_base == NULL ||
+        strcmp(instr->dst_base, "Self") == 0) {
+        return;
+    }
+    {
+        TcMember *member = find_member(s->module, instr->dst_base);
+        if (member != NULL && member->kind == TC_MEM_IMPORT) {
+            return;
+        }
+    }
+    local = lookup_local(s, instr->dst_base);
+    if (local != NULL && local->kind == TC_LOC_VAR) {
+        flow->local_bit[(size_t)(local - s->locals)] = 0;
+    }
+}
+
+static void flow_mark_reads(TcFlow *flow, Sem *s, const TcParseInstr *instr) {
+    size_t i;
+    size_t first = 0;
+    switch (instr->op) {
+    case TC_ASM: {
+        const TcParseAsm *body = instr->asm_body;
+        if (body != NULL) {
+            for (i = 0u; i < body->operand_count; i++) {
+                const TcParseAsmOperand *operand = &body->operands[i];
+                if (operand->value.kind == TC_PVAL_NAME) {
+                    flow_mark_value(flow, s, &operand->value);
+                }
+            }
+        }
+        return;
+    }
+    case TC_BR:
+        return;
+    case TC_ADDR:
+        if (instr->nargs >= 2u && instr->args[1].kind == TC_PARG_VALUE) {
+            flow_mark_value(flow, s, tc_parse_arg_value_const(&instr->args[1]));
+        }
+        return;
+    case TC_BR_IF:
+    case TC_SWITCH:
+        if (instr->nargs >= 1u && instr->args[0].kind == TC_PARG_VALUE) {
+            flow_mark_value(flow, s, tc_parse_arg_value_const(&instr->args[0]));
+        }
+        return;
+    case TC_CALL:
+    case TC_FUNCADDR:
+        first = 1;
+        break;
+    default:
+        break;
+    }
+    for (i = first; i < instr->nargs; i++) {
+        if (instr->args[i].kind == TC_PARG_VALUE) {
+            flow_mark_value(flow, s, tc_parse_arg_value_const(&instr->args[i]));
+        }
+    }
+}
+
+static int flow_is_linear(const TcFlow *flow, const TcParseStmt *body) {
+    size_t node;
+    for (node = 0; node < flow->nnodes; node++) {
+        const TcParseStmt *stmt = &body[flow->node_stmt[node]];
+        if (!flow->reachable[node]) {
+            continue;
+        }
+        if (stmt->kind == TC_STMT_INSTR) {
+            TcOpcode op = tc_parse_stmt_instr_const(stmt)->op;
+            if (op == TC_BR || op == TC_BR_IF || op == TC_SWITCH) {
+                return 0;
+            }
+        }
+        if (flow->nodes[node].nsucc > 1u || flow->nodes[node].npred > 1u) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static void flow_report_missing_return(Sem *s) {
     TcSpan related;
     if (s->func == NULL || s->ret == NULL || type_is_void(s->ret)) {
@@ -4811,6 +4940,9 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
     uint32_t *queue;
     size_t top;
     size_t nbits = 0;
+    int linear;
+    size_t block_words;
+    uint64_t pool_bytes;
     uint64_t *scratch_in;
     uint64_t *scratch_out;
 
@@ -4919,27 +5051,6 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
         }
     }
 
-    for (i = 0; i < s->nlocals; i++) {
-        if (s->locals[i].kind == TC_LOC_PARAM ||
-            s->locals[i].kind == TC_LOC_VAR) {
-            nbits++;
-        }
-    }
-    flow.nbits = nbits;
-    flow.nwords = (nbits + 63u) / 64u;
-    if (flow.nwords == 0) {
-        flow.nwords = 1;
-    }
-#ifdef TC_FRONTEND_MEMORY_STATS
-    tc_mem_stats_di(nbits, 1u,
-                    di_pool_bytes(nnodes, flow.nwords), 0);
-#endif
-    flow.universe = (uint64_t *)an_alloc(
-        s->an, flow.nwords * sizeof(uint64_t));
-    flow.param_mask = (uint64_t *)an_alloc(
-        s->an, flow.nwords * sizeof(uint64_t));
-    bits_fill(flow.universe, flow.nwords, 0);
-    bits_fill(flow.param_mask, flow.nwords, 0);
     flow.local_bit = (int *)an_alloc(
         s->an, (s->nlocals == 0 ? 1u : s->nlocals) * sizeof(int));
     flow.stmt_bit = (int *)an_alloc(
@@ -4950,104 +5061,188 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
     for (i = 0; i < nbody; i++) {
         flow.stmt_bit[i] = -1;
     }
-    {
-        size_t bit = 0;
-        for (i = 0; i < s->nlocals; i++) {
-            if (s->locals[i].kind != TC_LOC_PARAM &&
-                s->locals[i].kind != TC_LOC_VAR) {
-                continue;
-            }
-            flow.local_bit[i] = (int)bit;
-            bits_set(flow.universe, bit);
-            if (s->locals[i].kind == TC_LOC_PARAM) {
-                bits_set(flow.param_mask, bit);
-            } else if (s->locals[i].visible_from >= 0 &&
-                       s->locals[i].visible_from < (int)nbody &&
-                       flow.stmt_bit[s->locals[i].visible_from] < 0) {
-                flow.stmt_bit[s->locals[i].visible_from] = (int)bit;
-            }
-            bit++;
-        }
-    }
-    {
-        uint64_t *in_pool = (uint64_t *)an_alloc(
-            s->an, (nnodes + 1u) * flow.nwords * sizeof(uint64_t));
-        uint64_t *out_pool = (uint64_t *)an_alloc(
-            s->an, (nnodes + 1u) * flow.nwords * sizeof(uint64_t));
-        for (i = 0; i <= nnodes; i++) {
-            flow.nodes[i].in = in_pool + i * flow.nwords;
-            flow.nodes[i].out = out_pool + i * flow.nwords;
-            bits_fill(flow.nodes[i].in, flow.nwords, 0);
-            bits_fill(flow.nodes[i].out, flow.nwords, 0);
-        }
-    }
-    for (i = 0; i < nnodes; i++) {
-        if (!flow.reachable[i]) {
+    for (i = 0; i < nbody; i++) {
+        size_t node = flow.stmt_node[i];
+        if (node == SIZE_MAX || !flow.reachable[node]) {
             continue;
         }
-        if (i == 0) {
-            bits_fill(flow.nodes[i].in, flow.nwords, 0);
-            bits_copy(flow.nodes[i].in, flow.param_mask, flow.nwords);
-        } else {
-            bits_fill(flow.nodes[i].in, flow.nwords, ~(uint64_t)0);
+        if (body[i].kind == TC_STMT_INSTR) {
+            const TcParseInstr *instr = tc_parse_stmt_instr_const(&body[i]);
+            flow_mark_target(&flow, s, instr);
+            flow_mark_reads(&flow, s, instr);
+        } else if (body[i].kind == TC_STMT_VAR) {
+            flow_mark_reads(&flow, s, &tc_parse_stmt_var_const(&body[i])->init);
         }
-        bits_fill(flow.nodes[i].out, flow.nwords, ~(uint64_t)0);
     }
-    scratch_in = (uint64_t *)an_alloc(
-        s->an, flow.nwords * sizeof(uint64_t));
-    scratch_out = (uint64_t *)an_alloc(
-        s->an, flow.nwords * sizeof(uint64_t));
-    for (;;) {
-        int changed = 0;
+    for (i = 0; i < s->nlocals; i++) {
+        if (s->locals[i].kind != TC_LOC_VAR || flow.local_bit[i] < 0) {
+            continue;
+        }
+        if (nbits > (size_t)INT_MAX) {
+            s->an->impl = TC_IMPL_INTERNAL;
+            longjmp(s->an->env, 1);
+        }
+        flow.local_bit[i] = (int)nbits++;
+        if (s->locals[i].visible_from >= 0 &&
+            s->locals[i].visible_from < (int)nbody &&
+            flow.stmt_bit[s->locals[i].visible_from] < 0) {
+            flow.stmt_bit[s->locals[i].visible_from] = (int)(nbits - 1u);
+        }
+    }
+    flow.nbits = nbits;
+    flow.nwords = (nbits + 63u) / 64u;
+    if (flow.nwords == 0) {
+        flow.nwords = 1;
+    }
+    linear = flow_is_linear(&flow, body);
+    block_words = linear ? flow.nwords
+                         : (nbits < TC_DI_BLOCK_LOCALS
+                                ? nbits
+                                : TC_DI_BLOCK_LOCALS);
+    block_words = (block_words + 63u) / 64u;
+    if (block_words == 0) {
+        block_words = 1;
+    }
+    pool_bytes = nbits == 0
+                     ? 0u
+                     : (linear ? (uint64_t)flow.nwords * sizeof(uint64_t)
+                               : di_pool_bytes(nnodes, block_words));
+    if (pool_bytes == UINT64_MAX || pool_bytes > SIZE_MAX) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_di(nbits,
+                    nbits == 0 ? 0u : (linear ? 1u : (nbits + TC_DI_BLOCK_LOCALS - 1u) /
+                                                       TC_DI_BLOCK_LOCALS),
+                    pool_bytes, linear);
+#endif
+    if (nbits == 0) {
+        if (s->func != NULL && s->ret != NULL && !type_is_void(s->ret) &&
+            flow.reachable[flow.end]) {
+            flow_report_missing_return(s);
+        }
+        return;
+    }
+    if (linear) {
+        uint64_t *state = (uint64_t *)an_alloc(
+            s->an, (size_t)pool_bytes);
+        flow.bit_base = 0;
+        flow.block_bits = nbits;
+        bits_fill(state, flow.nwords, 0);
         for (i = 0; i < nnodes; i++) {
-            size_t k;
+            size_t si = flow.node_stmt[i];
             if (!flow.reachable[i]) {
                 continue;
             }
-            if (i == 0) {
-                bits_copy(scratch_in, flow.param_mask, flow.nwords);
-            } else {
-                bits_fill(scratch_in, flow.nwords, ~(uint64_t)0);
-                for (k = 0; k < flow.nodes[i].npred; k++) {
-                    uint32_t pred = flow.nodes[i].preds[k];
-                    size_t w;
-                    if (!flow.reachable[pred]) {
+            flow.nodes[i].in = state;
+            s->stmt_index = (int)si;
+            s->flow_node = i;
+            s->flow_order = 0;
+            s->flow_ordered = 1;
+            if (body[si].kind == TC_STMT_INSTR) {
+                flow_check_target(s, &flow, i, tc_parse_stmt_instr_const(&body[si]));
+                flow_check_reads(s, &flow, i, tc_parse_stmt_instr_const(&body[si]));
+            } else if (body[si].kind == TC_STMT_VAR) {
+                flow_check_reads(s, &flow, i, &tc_parse_stmt_var_const(&body[si])->init);
+            }
+            if (body[si].kind == TC_STMT_VAR) {
+                int bit = flow.stmt_bit[si];
+                if (bit >= 0) {
+                    bits_set(state, (size_t)bit);
+                }
+            }
+        }
+        s->flow_ordered = 0;
+    } else {
+        uint64_t *in_pool = (uint64_t *)an_alloc(s->an, (size_t)(pool_bytes / 2u));
+        uint64_t *out_pool = (uint64_t *)an_alloc(s->an, (size_t)(pool_bytes / 2u));
+        size_t start;
+        scratch_in = (uint64_t *)an_alloc(
+            s->an, block_words * sizeof(uint64_t));
+        scratch_out = (uint64_t *)an_alloc(
+            s->an, block_words * sizeof(uint64_t));
+        for (start = 0; start < nbits; start += TC_DI_BLOCK_LOCALS) {
+            size_t block_bits = nbits - start;
+            size_t words;
+            if (block_bits > TC_DI_BLOCK_LOCALS) {
+                block_bits = TC_DI_BLOCK_LOCALS;
+            }
+            words = (block_bits + 63u) / 64u;
+            flow.bit_base = start;
+            flow.block_bits = block_bits;
+            for (i = 0; i <= nnodes; i++) {
+                flow.nodes[i].in = in_pool + i * block_words;
+                flow.nodes[i].out = out_pool + i * block_words;
+                bits_fill(flow.nodes[i].in, words, 0);
+                bits_fill(flow.nodes[i].out, words, 0);
+            }
+            for (i = 0; i < nnodes; i++) {
+                if (!flow.reachable[i]) {
+                    continue;
+                }
+                if (i != 0) {
+                    bits_fill(flow.nodes[i].in, words, ~(uint64_t)0);
+                }
+                bits_fill(flow.nodes[i].out, words, ~(uint64_t)0);
+            }
+            for (;;) {
+                int changed = 0;
+                for (i = 0; i < nnodes; i++) {
+                    size_t k;
+                    if (!flow.reachable[i]) {
                         continue;
                     }
-                    for (w = 0; w < flow.nwords; w++) {
-                        scratch_in[w] &= flow.nodes[pred].out[w];
+                    if (i == 0) {
+                        bits_fill(scratch_in, words, 0);
+                    } else {
+                        bits_fill(scratch_in, words, ~(uint64_t)0);
+                        for (k = 0; k < flow.nodes[i].npred; k++) {
+                            uint32_t pred = flow.nodes[i].preds[k];
+                            size_t w;
+                            if (!flow.reachable[pred]) {
+                                continue;
+                            }
+                            for (w = 0; w < words; w++) {
+                                scratch_in[w] &= flow.nodes[pred].out[w];
+                            }
+                        }
+                    }
+                    bits_copy(scratch_out, scratch_in, words);
+                    if (body[flow.node_stmt[i]].kind == TC_STMT_VAR) {
+                        int bit = flow.stmt_bit[flow.node_stmt[i]];
+                        if (flow_bit_in_block(&flow, bit)) {
+                            bits_set(scratch_out, (size_t)bit - flow.bit_base);
+                        }
+                    }
+                    if (!bits_equal(flow.nodes[i].in, scratch_in, words) ||
+                        !bits_equal(flow.nodes[i].out, scratch_out, words)) {
+                        bits_copy(flow.nodes[i].in, scratch_in, words);
+                        bits_copy(flow.nodes[i].out, scratch_out, words);
+                        changed = 1;
                     }
                 }
-            }
-            bits_copy(scratch_out, scratch_in, flow.nwords);
-            if (body[flow.node_stmt[i]].kind == TC_STMT_VAR) {
-                int bit = flow.stmt_bit[flow.node_stmt[i]];
-                if (bit >= 0) {
-                    bits_set(scratch_out, (size_t)bit);
+                if (!changed) {
+                    break;
                 }
             }
-            if (!bits_equal(flow.nodes[i].in, scratch_in, flow.nwords) ||
-                !bits_equal(flow.nodes[i].out, scratch_out, flow.nwords)) {
-                bits_copy(flow.nodes[i].in, scratch_in, flow.nwords);
-                bits_copy(flow.nodes[i].out, scratch_out, flow.nwords);
-                changed = 1;
+            for (i = 0; i < nnodes; i++) {
+                size_t si = flow.node_stmt[i];
+                if (!flow.reachable[i]) {
+                    continue;
+                }
+                s->stmt_index = (int)si;
+                s->flow_node = i;
+                s->flow_order = 0;
+                s->flow_ordered = 1;
+                if (body[si].kind == TC_STMT_INSTR) {
+                    flow_check_target(s, &flow, i, tc_parse_stmt_instr_const(&body[si]));
+                    flow_check_reads(s, &flow, i, tc_parse_stmt_instr_const(&body[si]));
+                } else if (body[si].kind == TC_STMT_VAR) {
+                    flow_check_reads(s, &flow, i, &tc_parse_stmt_var_const(&body[si])->init);
+                }
             }
-        }
-        if (!changed) {
-            break;
-        }
-    }
-    for (i = 0; i < nnodes; i++) {
-        size_t si = flow.node_stmt[i];
-        if (!flow.reachable[i]) {
-            continue;
-        }
-        s->stmt_index = (int)si;
-        if (body[si].kind == TC_STMT_INSTR) {
-            flow_check_target(s, &flow, i, tc_parse_stmt_instr_const(&body[si]));
-            flow_check_reads(s, &flow, i, tc_parse_stmt_instr_const(&body[si]));
-        } else if (body[si].kind == TC_STMT_VAR) {
-            flow_check_reads(s, &flow, i, &tc_parse_stmt_var_const(&body[si])->init);
+            s->flow_ordered = 0;
         }
     }
     if (s->func != NULL && s->ret != NULL && !type_is_void(s->ret) &&

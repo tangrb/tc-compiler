@@ -34,7 +34,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 | 调试与 GDB | `ctest -R '^(linemap\.unit|p4a\.debug|t2\.|toolchain\.debug_elf|gdb_|vm\.gdb\.)'` |
 | 0.0.49 后端效率 | `ctest -R '^(backend\.|toolchain\.backend_efficiency_)'` |
 | 0.0.50 inline asm/intrinsics | `ctest -R '^(frontend\.inline_asm|ir\.asm_intrinsics|backend\.(inline_asm_shape|asm_execution)|runtime\.intrinsics|conformance\.s12_inline_asm|determinism\.s12|adversarial\.inline_asm)$'` |
-| 0.0.52 前端内存 | `ctest -R '^(frontend\.memory_unit|toolchain\.frontend_memory_|adversarial\.frontend_memory)'` |
+| 0.0.52 前端内存 | `ctest -R '^(frontend\.memory_.*|toolchain\.frontend_memory_|adversarial\.frontend_memory)'` |
 | S1 确定性分片反馈 | `python3 tests/determinism/s1_determinism.py ... --phase repeated --shard-index 0 --shard-count 8` |
 
 CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
@@ -73,7 +73,7 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 行表与源级调试 | `linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` |
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
 | 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
-| 前端内存 M0/M1 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_baseline`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation` |
+| 前端内存 M0/M1 与 M2 DI 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_baseline`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation` |
 
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
@@ -467,11 +467,10 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 163 项 CTest（fast 83）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 3 项，共 166 项。
+- 默认构建注册 163 项 CTest（fast 83）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 4 项，共 167 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过。
-- 单元检查：frontend 702、frontend memory 25454、SEM 107、CT 384、IR 15450、VM 670、AOT 181、OOM 507。
-- 0.0.52 M0/M1：统计构建聚焦 6/6；契约负向 23 项、前端内存对抗 25 项通过；B0/B1 deterministic_core 重复一致，FM-00 B1 达到冻结 M1 门槛。
-- 当前完整验证：统计构建 CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过。
+- 0.0.52 前端内存：FM-00 B1/B2 均达到冻结门槛；`frontend.memory_di` 覆盖 20 个语义、分块顺序与 4095/4096/4097 场景。
+- 当前完整验证：统计构建 CTest 167/167、对抗 21/21、源码变异 50/50、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

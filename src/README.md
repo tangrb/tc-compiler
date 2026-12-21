@@ -152,9 +152,11 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.50 | AOT-only raw asm, 53 internal opcodes, 87 diagnostics, private intrinsics, three-backend lowering, raw-line debug data, source-attributed object audits and four-profile VM/AOT parity | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` |
 | 0.0.51 | Release orchestration, annotated gate-tag identity/ancestry, signed candidate/ASan bundles, bounded tag-CI/ASan waits and duplicate-release rejection | `adversarial.release_workflow`, `release.s10_audit` |
 | 0.0.52 M1 | Chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, raw-asm ownership, consts capacity fix and per-line preflight reclamation | `frontend.memory_unit`, `frontend.memory_baseline`, `adversarial.frontend_memory`, `adversarial.mutation` |
+| 0.0.52 M2 | Reachable DI candidate filtering, linear CFG, 256-candidate chunk pools, virtual diagnostic ordering, 4096/OOM priority and DI telemetry | `frontend.memory_di`, `frontend.memory_baseline`, `oom.unit`, `contract.unit` |
 
 The 0.0.52 M1 record is in
-[TC-M1记录-0.0.52.md](../docs/gates/TC-M1记录-0.0.52.md). G16a/G16b remain pending.
+[TC-M1记录-0.0.52.md](../docs/gates/TC-M1记录-0.0.52.md); the M2 record is in
+[TC-M2记录-0.0.52.md](../docs/gates/TC-M2记录-0.0.52.md). G16a/G16b remain pending.
 
 The 0.0.50 intrinsics registry uses only TC core types; helper calling conventions are implementation
 details, not ABI contracts. Raw-asm directive boundaries cover labels, statement separators and block
@@ -165,9 +167,8 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 ### Current suite
 
 - The default build registers 163 CTests, including 83 fast tests. The optional
-  frontend-memory statistics build adds three entries, for 166 total.
-- The current statistics-build validation passes 166/166 CTests, 21/21 adversarial entries,
-  39/39 source mutants, 22/22 acceptance gates and 51/51 closeout checks.
+  frontend-memory statistics build adds four entries, for 167 total.
+- The current statistics-build validation passes 167/167 CTests and 21/21 adversarial entries.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G15 are PASS; 0.0.48, 0.0.49, 0.0.50 and 0.0.51 are released.

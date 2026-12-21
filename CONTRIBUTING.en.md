@@ -11,7 +11,7 @@ Later version order is defined in the
 [TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
-The current development branch is **`tc-0.0.52`**; M1 is implemented and G16a/G16b are not yet accepted.
+The current development branch is **`tc-0.0.52`**; M2 is implemented and G16a/G16b are not yet accepted.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -120,7 +120,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-The default build registers 163 tests (83 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 3 entries. There are 2 automation gates and 51 closing checks; G0–G15 PASS, both 0.0.50 and 0.0.51 are released, and 0.0.52 M1 is implemented.
+The default build registers 163 tests (83 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 4 entries for 167 total. There are 2 automation gates and 51 closing checks; G0–G15 PASS, both 0.0.50 and 0.0.51 are released, and 0.0.52 M2 is implemented.
 PRs run fast/impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

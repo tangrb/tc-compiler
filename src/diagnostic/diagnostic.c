@@ -267,14 +267,14 @@ static char *dup_cstring(TcDiagBuffer *buffer, const char *text) {
     return copy;
 }
 
-TcImplError tc_diag_buffer_push(TcDiagBuffer *buffer, const TcDiagnostic *diag) {
-    TcDiagnostic copy;
+static TcImplError diag_buffer_copy(TcDiagBuffer *buffer,
+                                    const TcDiagnostic *diag,
+                                    TcDiagnostic *copy) {
     char *primary_file;
     char *related_file = NULL;
     if (buffer == NULL || !record_is_valid(diag)) {
         return TC_IMPL_INTERNAL;
     }
-    /* The buffer owns copies of all strings reachable from a record. */
     primary_file = dup_cstring(buffer, diag->primary.file);
     if (primary_file == NULL) {
         return TC_IMPL_OOM;
@@ -286,27 +286,84 @@ TcImplError tc_diag_buffer_push(TcDiagBuffer *buffer, const TcDiagnostic *diag) 
             return TC_IMPL_OOM;
         }
     }
-    if (buffer->count == buffer->cap) {
-        size_t cap = buffer->cap ? buffer->cap * 2 : 8;
+    *copy = *diag;
+    copy->primary.file = primary_file;
+    copy->related.file = related_file;
+    return TC_IMPL_OK;
+}
+
+static TcImplError diag_buffer_reserve(TcDiagBuffer *buffer) {
+    if (buffer->count < buffer->cap) {
+        return TC_IMPL_OK;
+    }
+    {
+        size_t cap = buffer->cap ? buffer->cap * 2u : 8u;
         TcDiagnostic *items = (TcDiagnostic *)buffer->alloc->realloc(
             buffer->alloc->ctx, buffer->items, cap * sizeof(TcDiagnostic));
         if (items == NULL) {
-            buffer->alloc->free(buffer->alloc->ctx, primary_file);
-            buffer->alloc->free(buffer->alloc->ctx, related_file);
             return TC_IMPL_OOM;
         }
         buffer->items = items;
         buffer->cap = cap;
     }
-    copy = *diag;
-    copy.primary.file = primary_file;
-    copy.related.file = related_file;
-    if (copy.sequence == 0) {
-        copy.sequence = ++buffer->next_sequence;
-    } else if (copy.sequence >= buffer->next_sequence) {
-        buffer->next_sequence = copy.sequence + 1;
+    return TC_IMPL_OK;
+}
+
+static void diag_buffer_assign_sequence(TcDiagBuffer *buffer,
+                                        TcDiagnostic *copy) {
+    if (copy->sequence == 0) {
+        copy->sequence = ++buffer->next_sequence;
+    } else if (copy->sequence >= buffer->next_sequence) {
+        buffer->next_sequence = copy->sequence + 1u;
     }
+}
+
+TcImplError tc_diag_buffer_push(TcDiagBuffer *buffer, const TcDiagnostic *diag) {
+    TcDiagnostic copy;
+    TcImplError status = diag_buffer_copy(buffer, diag, &copy);
+    if (status != TC_IMPL_OK) {
+        return status;
+    }
+    status = diag_buffer_reserve(buffer);
+    if (status != TC_IMPL_OK) {
+        buffer->alloc->free(buffer->alloc->ctx, (void *)copy.primary.file);
+        if (copy.has_related) {
+            buffer->alloc->free(buffer->alloc->ctx,
+                                (void *)copy.related.file);
+        }
+        return status;
+    }
+    diag_buffer_assign_sequence(buffer, &copy);
     buffer->items[buffer->count++] = copy;
+    return TC_IMPL_OK;
+}
+
+TcImplError tc_diag_buffer_push_ordered(TcDiagBuffer *buffer,
+                                        const TcDiagnostic *diag) {
+    TcDiagnostic copy;
+    TcImplError status = diag_buffer_copy(buffer, diag, &copy);
+    size_t index;
+    if (status != TC_IMPL_OK) {
+        return status;
+    }
+    status = diag_buffer_reserve(buffer);
+    if (status != TC_IMPL_OK) {
+        buffer->alloc->free(buffer->alloc->ctx, (void *)copy.primary.file);
+        if (copy.has_related) {
+            buffer->alloc->free(buffer->alloc->ctx,
+                                (void *)copy.related.file);
+        }
+        return status;
+    }
+    diag_buffer_assign_sequence(buffer, &copy);
+    index = buffer->count;
+    while (index > 0u && buffer->items[index - 1u].sequence > copy.sequence) {
+        index--;
+    }
+    memmove(&buffer->items[index + 1u], &buffer->items[index],
+            (buffer->count - index) * sizeof(TcDiagnostic));
+    buffer->items[index] = copy;
+    buffer->count++;
     return TC_IMPL_OK;
 }
 

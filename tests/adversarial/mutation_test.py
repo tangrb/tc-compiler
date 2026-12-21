@@ -484,6 +484,167 @@ MUTANTS = [
         "target": None,
         "test": [sys.executable, "tests/adversarial/frontend_memory_adversary.py"],
     },
+    {
+        "name": "di-candidate-omission",
+        "file": "src/frontend/sem.c",
+        "old": "        flow->local_bit[(size_t)(local - s->locals)] = 0;",
+        "new": "        flow->local_bit[(size_t)(local - s->locals)] = -1;",
+        "target": "tc_frontend_memory_probe",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "linear-ok"],
+    },
+    {
+        "name": "di-addr-escape-omission",
+        "file": "src/frontend/sem.c",
+        "old": "    case TC_ADDR:\n"
+               "        if (instr->nargs >= 2u && instr->args[1].kind == TC_PARG_VALUE) {\n"
+               "            flow_mark_value(flow, s, tc_parse_arg_value_const(&instr->args[1]));\n"
+               "        }\n"
+               "        return;",
+        "new": "    case TC_ADDR:\n"
+               "        return;",
+        "target": "tc_frontend_memory_probe",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "linear-addr"],
+    },
+    {
+        "name": "di-field-base-omission",
+        "file": "src/frontend/sem.c",
+        "old": "static void flow_mark_value(TcFlow *flow, Sem *s, const TcParseValue *value) {\n"
+               "    TcLocal *local;\n"
+               "    if (value->kind != TC_PVAL_NAME || strcmp(value->base, \"Self\") == 0) {",
+        "new": "static void flow_mark_value(TcFlow *flow, Sem *s, const TcParseValue *value) {\n"
+               "    TcLocal *local;\n"
+               "    if (value->kind != TC_PVAL_NAME || value->nfields != 0 ||\n"
+               "        strcmp(value->base, \"Self\") == 0) {",
+        "target": "tc_frontend_memory_probe",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "field-read-uninitialized"],
+    },
+    {
+        "name": "di-unreachable-candidate",
+        "file": "src/frontend/sem.c",
+        "old": "        if (node == SIZE_MAX || !flow.reachable[node]) {",
+        "new": "        if (node == SIZE_MAX) {",
+        "target": "tc_frontend_memory_probe",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "unreachable"],
+    },
+    {
+        "name": "di-linear-force",
+        "file": "src/frontend/sem.c",
+        "old": "    linear = flow_is_linear(&flow, body);",
+        "new": "    linear = 1;\n    (void)flow_is_linear;",
+        "target": "tc-vm",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "join-uninitialized"],
+    },
+    {
+        "name": "di-block-base-reset",
+        "file": "src/frontend/sem.c",
+        "old": "            flow.bit_base = start;",
+        "new": "            flow.bit_base = 0;",
+        "target": "tc-vm",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "chunked-diagnostic-order"],
+    },
+    {
+        "name": "di-pool-residency",
+        "file": "src/frontend/sem.c",
+        "old": "        uint64_t *in_pool = (uint64_t *)an_alloc(s->an, (size_t)(pool_bytes / 2u));\n"
+               "        uint64_t *out_pool = (uint64_t *)an_alloc(s->an, (size_t)(pool_bytes / 2u));\n"
+               "        size_t start;\n"
+               "        scratch_in = (uint64_t *)an_alloc(\n"
+               "            s->an, block_words * sizeof(uint64_t));\n"
+               "        scratch_out = (uint64_t *)an_alloc(\n"
+               "            s->an, block_words * sizeof(uint64_t));\n"
+               "        for (start = 0; start < nbits; start += TC_DI_BLOCK_LOCALS) {\n"
+               "            size_t block_bits = nbits - start;",
+        "new": "        size_t start;\n"
+               "        scratch_in = (uint64_t *)an_alloc(\n"
+               "            s->an, block_words * sizeof(uint64_t));\n"
+               "        scratch_out = (uint64_t *)an_alloc(\n"
+               "            s->an, block_words * sizeof(uint64_t));\n"
+               "        for (start = 0; start < nbits; start += TC_DI_BLOCK_LOCALS) {\n"
+               "            uint64_t *in_pool = (uint64_t *)an_alloc(\n"
+               "                s->an, (size_t)(pool_bytes / 2u));\n"
+               "            uint64_t *out_pool = (uint64_t *)an_alloc(\n"
+               "                s->an, (size_t)(pool_bytes / 2u));\n"
+               "            size_t block_bits = nbits - start;",
+        "target": "tc_frontend_memory_probe",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "chunked-many"],
+    },
+    {
+        "name": "di-sequence-constant",
+        "file": "src/frontend/sem.c",
+        "old": "    diag->sequence = ((uint64_t)s->flow_node << 32) | (uint64_t)s->flow_order++;",
+        "new": "    diag->sequence = 1;",
+        "target": "tc_frontend_memory_probe",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "chunked-diagnostic-order"],
+    },
+    {
+        "name": "di-ordered-append",
+        "file": "src/diagnostic/diagnostic.c",
+        "old": "    index = buffer->count;\n"
+               "    while (index > 0u && buffer->items[index - 1u].sequence > copy.sequence) {\n"
+               "        index--;\n"
+               "    }\n"
+               "    memmove(&buffer->items[index + 1u], &buffer->items[index],\n"
+               "            (buffer->count - index) * sizeof(TcDiagnostic));",
+        "new": "    index = buffer->count;",
+        "target": "tc_contract_test",
+        "test": ["{build}/tests/tc_contract_test"],
+    },
+    {
+        "name": "di-limit-off-by-one",
+        "file": "src/frontend/sem.c",
+        "old": "    if (tc_diag_buffer_count(s->an->diags) > TC_FRONTEND_MAX_DIAGNOSTICS) {",
+        "new": "    if (tc_diag_buffer_count(s->an->diags) >= TC_FRONTEND_MAX_DIAGNOSTICS) {",
+        "target": "tc-vm",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "diagnostic-limit-4096"],
+    },
+    {
+        "name": "di-oom-priority",
+        "file": "src/frontend/sem.c",
+        "old": "    diag->sequence = ((uint64_t)s->flow_node << 32) | (uint64_t)s->flow_order++;\n"
+               "    {\n"
+               "        TcImplError status = tc_diag_buffer_push_ordered(s->an->diags, diag);\n"
+               "        if (status != TC_IMPL_OK) {\n"
+               "            s->an->impl = status == TC_IMPL_OOM ? TC_IMPL_OOM : TC_IMPL_INTERNAL;\n"
+               "            longjmp(s->an->env, 1);\n"
+               "        }\n"
+               "    }\n"
+               "    if (tc_diag_buffer_count(s->an->diags) > TC_FRONTEND_MAX_DIAGNOSTICS) {\n"
+               "        s->an->impl = TC_IMPL_INTERNAL;\n"
+               "        longjmp(s->an->env, 1);\n"
+               "    }",
+        "new": "    if (tc_diag_buffer_count(s->an->diags) >= TC_FRONTEND_MAX_DIAGNOSTICS) {\n"
+               "        s->an->impl = TC_IMPL_INTERNAL;\n"
+               "        longjmp(s->an->env, 1);\n"
+               "    }\n"
+               "    diag->sequence = ((uint64_t)s->flow_node << 32) | (uint64_t)s->flow_order++;\n"
+               "    {\n"
+               "        TcImplError status = tc_diag_buffer_push_ordered(s->an->diags, diag);\n"
+               "        if (status != TC_IMPL_OK) {\n"
+               "            s->an->impl = status == TC_IMPL_OOM ? TC_IMPL_OOM : TC_IMPL_INTERNAL;\n"
+               "            longjmp(s->an->env, 1);\n"
+               "        }\n"
+               "    }",
+        "target": "tc_oom_test",
+        "test": ["{build}/tests/tc_oom_test"],
+    },
 ]
 
 
@@ -527,6 +688,8 @@ def build_target(repo: Path, build: Path, target: str, jobs: int) -> subprocess.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--only", action="append", default=[],
+                        help="run only named mutants (repeatable)")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -547,12 +710,14 @@ def main() -> int:
             return 1
         configure = run([cmake, "-S", str(repo), "-B", str(build),
                          f"-DCMAKE_C_COMPILER={clang}",
-                         "-DTC_ENABLE_AOT_TESTS=OFF"], repo, 600)
+                         "-DTC_ENABLE_AOT_TESTS=OFF",
+                         "-DTC_FRONTEND_MEMORY_STATS=ON"], repo, 600)
         if configure.returncode != 0:
             print("mutation test: configure failed\n" + failure_tail(configure), file=sys.stderr)
             return 1
         baseline_targets = ["tc-vm", "tc-aot", "tc_contract_test", "tc_vm_test",
-                            "tc_aot_test", "tc_backend_efficiency_test"]
+                            "tc_aot_test", "tc_backend_efficiency_test",
+                            "tc_frontend_memory_probe", "tc_oom_test"]
         baseline = run([cmake, "--build", str(build), "--target", *baseline_targets,
                         "-j", str(args.jobs)], repo, 900)
         if baseline.returncode != 0:
@@ -561,9 +726,22 @@ def main() -> int:
         target_order = {
             "tc_contract_test": 0, "tc_vm_test": 1, "tc_aot_test": 2,
             "tc_backend_efficiency_test": 3, "tc-aot": 4, "tc-vm": 5, None: 6,
+            "tc_frontend_memory_probe": 7, "tc_oom_test": 8,
         }
         ordered = sorted(MUTANTS, key=lambda item: (
             target_order.get(item["target"], 99), item["name"]))
+        if args.only:
+            selected = set(args.only)
+            known = {item["name"] for item in MUTANTS}
+            unknown = selected - known
+            if unknown:
+                print(f"mutation test: unknown mutant(s): {sorted(unknown)}",
+                      file=sys.stderr)
+                return 2
+            ordered = [item for item in ordered if item["name"] in selected]
+            if not ordered:
+                print("mutation test: no mutants selected", file=sys.stderr)
+                return 2
         previous_target = None
         for mutant in ordered:
             if previous_target is not None and previous_target != mutant["target"]:
@@ -622,7 +800,7 @@ def main() -> int:
             print(f"FAIL: {failure}")
         print(f"adversarial mutation: {len(failures)} failure(s)")
         return 1
-    print(f"adversarial mutation: {len(MUTANTS)} mutants killed")
+    print(f"adversarial mutation: {len(ordered)} mutants killed")
     return 0
 
 

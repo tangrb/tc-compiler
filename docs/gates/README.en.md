@@ -27,9 +27,9 @@ semantic authorities.
 ## Current conclusion
 
 - G0–G15 PASS. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- Version 0.0.52 M1 is frozen (`m1-v0.0.52`) and M2 may start: chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, the consts capacity fix and bounded-fd per-line preflight reclamation are in place. FM-00 B1 meets the frozen M1 thresholds; G16a/G16b are not yet accepted.
-- The default suite registers 163 CTests (83 fast); statistics builds add 3 entries for 166 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
-- The current 0.0.52 M1 statistics-build validation passes 166/166 CTests, 21/21 adversarial entries, 39/39 source mutants, 22/22 acceptance gates and 51/51 closeout checks.
+- Version 0.0.52 M2 SEM DI sparsification is complete and FM-00 B2 meets the frozen M2 thresholds; M3–M5 and G16a/G16b remain pending.
+- The default suite registers 163 CTests (83 fast); statistics builds add 4 entries for 167 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
+- The current 0.0.52 M2 statistics build passes 167/167 CTests, 21/21 adversarial entries, 50/50 source mutants, 22/22 acceptance gates and 51/51 closeout checks.
 - PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. Long-branch coverage remains release-only and nightly.
 - Test infrastructure provides bounded parallelism, identity-bound resume, evidence reuse, candidate bundles, impact analysis, process-tree snapshots and targeted incremental mutation. Performance reports use frozen calibration and current toolchain identity only.
 - Current capabilities, implementation boundaries and reproduction commands are in the
@@ -50,6 +50,7 @@ semantic authorities.
 | 0.0.51 release orchestration | `adversarial.release_workflow`, `release.s10_audit`, macOS `test-host` dependency, annotated gate-tag identity/ancestry, direct Release lookup, manual draft recovery, bounded tag CI/ASan wait and duplicate-release protection |
 | 0.0.52 M0 | [M0 record](TC-M0基线记录-0.0.52.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json), [development test plan](../plans/TC开发计划-0.0.52.md), [PhaseSpec schema](schemas/frontend-memory-phase-spec.schema.json), [fixture manifest schema](schemas/frontend-memory-fixture-manifest.schema.json), [frontend memory report schema](schemas/frontend-memory-report.schema.json), [G16 evidence schema](schemas/g16-evidence.schema.json) |
 | 0.0.52 M1 | [M1 record](TC-M1记录-0.0.52.md), `frontend.memory_unit`, `frontend.memory_baseline`, `frontend.memory_preflight_fd`, `adversarial.frontend_memory`, `adversarial.mutation` |
+| 0.0.52 M2 | [M2 record](TC-M2记录-0.0.52.md), `frontend.memory_di`, `frontend.memory_baseline`, `oom.unit`, `contract.unit`, `adversarial.frontend_memory`, `adversarial.mutation` |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the

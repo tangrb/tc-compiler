@@ -154,6 +154,11 @@ contract check.
   descriptor at a time, verifying its recorded identity before reading.
 - Vector telemetry roles are explicit parameters compiled out of default builds; default and
   statistics builds share the same `TcChunkVec` layout and default builds contain no statistics fields.
+- SEM DI retains bits only for reachable `var` reads, assignment/`read` targets, field-path bases
+  and `addr` escapes. Parameters, constants and module statics do not consume DI bits. Linear CFGs
+  use one source-order pass; general CFGs process 256-candidate blocks with one reusable in/out pool.
+  Flow diagnostics carry a virtual `(node, check-order)` sequence and use private ordered insertion;
+  the 4097th diagnostic is `TC_IMPL_INTERNAL`, while allocation failure remains `TC_IMPL_OOM`.
 - `performance_baseline.py --fixtures` delegates to
   `tests/tools/runtime_size_baseline.py` for the fixed 0.0.48 corpus. It runs the
   15 cases on all four profiles by default, checks static/VM expectations, emits
@@ -1103,7 +1108,8 @@ Current implementation status:
 | 0.0.50 release-gate hardening | strict C11/POSIX declarations, literal-pool/mapping-symbol/ELF REL addend audit, indexed raw-line/label/range/token lookups, scale regressions, CI required-tool/tracked-fixture checks, observation-cleanup error domains, mutation-kill classification and upward-only environment-B0 calibration implemented |
 | 0.0.51 release orchestration | Release waits for successful tag CI and ASan runs with a bounded timeout; candidate bundles depend on the macOS host job; already-published releases are rejected before rebuild or asset replacement |
 | 0.0.52 M0 frontend-memory tooling | default-off host statistics build, deterministic fixtures/B0 reports, 125-case stdio/TTY preflight matrix, frozen allocation/struct-size/CI-memory thresholds, profile/freeze-identity checks and CI/ASan/Release wiring implemented; M0 complete, G16a/G16b pending |
-| 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds; M2–M5 and G16a/G16b pending |
+| 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds |
+| 0.0.52 M2 SEM DI sparsification | reachable candidate filtering, parameter-free DI bits, linear CFG fast path, 256-candidate chunk pools, virtual diagnostic sequence/ordered insertion, 4096/OOM priority and DI telemetry implemented; FM-00 B2 meets frozen M2 thresholds; M3–M5 and G16a/G16b pending |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

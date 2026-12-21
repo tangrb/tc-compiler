@@ -5,16 +5,13 @@
 ### Delivery
 
 - Acceptance now defaults to itemized CTest execution with per-item checkpoints, a soft time budget and identity-bound resume, preventing external timeouts from discarding batch progress.
-- Completed and froze 0.0.52 M1 parse hot-spot reduction (`m1-v0.0.52`): token chunks, SmallVec, tagged parse unions, exact body/field freezes, string interning, raw-asm ownership, the consts capacity fix, inline first chunks with immediate scratch release, bounded-fd per-line preflight reclamation, default statistics isolation and evidence-content validation.
-- Completed 0.0.52 M0 frontend-memory baselines: a compile-time private statistics build, direct API/driver probes, deterministic fixture generation, PhaseSpec/report/evidence schemas, a contract checker and a 125-case stdio/TTY preflight matrix.
-- Froze memory, copied-byte, allocation-count, struct-size, dual-time-threshold and CI-memory limits, added profile/freeze-commit identity checks, and wired statistics builds into CI/ASan/Release without changing the default product CLI or target runtime.
-- Synchronized 0.0.52 M1 capabilities, test counts, evidence entry points and the documentation map, removing stale counts and duplicated facts.
+- Delivered 0.0.52 frontend-memory optimization: a private statistics build, deterministic fixtures/PhaseSpec/schemas, parse hot-spot reduction and SEM DI sparsification, without changing the default product CLI, language semantics, frozen IR or target runtime.
 
 ### Verification
 
-- FM-00 B1 meets the frozen M1 thresholds: parse peak 23,263,216 B, CLI peak 88,025,248 B, copied bytes down 64.46% from B0 and 76 frontend allocations; the small-program memory peak does not regress.
-- All 6/6 focused statistics-build checks, 23 contract negatives and 25 frontend-memory adversarial checks pass; deterministic-core repeats match, while RSS and wall time remain observational-only.
-- The statistics build passes 166/166 CTests, 21/21 adversarial entries, 39/39 source mutants, 22/22 acceptance gates and 51/51 closeout checks.
+- FM-00 B1: parse peak 23,263,216 B, CLI peak 88,025,248 B and copied bytes down 64.46% from B0.
+- FM-00 B2 meets the frozen M2 thresholds: 4,574,432 B SEM peak and 49,412,080 B CLI peak; the small-program CLI peak remains 196,608 B and the dual time thresholds pass.
+- The statistics build passes 167/167 CTests, 21/21 adversarial entries, 50/50 source mutants, 22/22 acceptance gates and 51/51 closeout checks; `frontend.memory_di` covers 20 semantic, chunk-order and 4095/4096/4097 scenarios.
 
 ## [0.0.51]
 

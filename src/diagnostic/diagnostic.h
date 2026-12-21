@@ -135,6 +135,10 @@ void tc_diag_buffer_destroy(TcDiagBuffer *buffer);
  * TC_IMPL_INTERNAL: contract violations must not masquerade as language
  * diagnostics. */
 TcImplError tc_diag_buffer_push(TcDiagBuffer *buffer, const TcDiagnostic *diag);
+/* Private ordered insertion for producers that analyze independent chunks.
+ * The sequence field defines the original emission order. */
+TcImplError tc_diag_buffer_push_ordered(TcDiagBuffer *buffer,
+                                        const TcDiagnostic *diag);
 
 size_t tc_diag_buffer_count(const TcDiagBuffer *buffer);
 const TcDiagnostic *tc_diag_buffer_at(const TcDiagBuffer *buffer, size_t index);

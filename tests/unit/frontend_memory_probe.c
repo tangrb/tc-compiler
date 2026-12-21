@@ -8,6 +8,7 @@
 #include "frontend/mem_stats.h"
 #include "frontend/parse.h"
 #include "frontend/sem.h"
+#include "frontend/sem_internal.h"
 #include "runtime/profile.h"
 
 static void print_stage(const char *name, const TcMemStageStats *stats, int *first) {
@@ -175,6 +176,45 @@ static int run_analysis(const char *source, const char *profile_name, int full) 
     return result;
 }
 
+static int run_diag_order(const char *source, const char *profile_name) {
+    TcPlatformProfile profile;
+    TcAnalysisStatus status = TC_ANALYSIS_IMPL;
+    TcAnalysisDiag diag;
+    TcImplError impl = TC_IMPL_OK;
+    TcAnalysis *analysis;
+    size_t i;
+    int first = 1;
+    memset(&diag, 0, sizeof(diag));
+    if (!select_profile(profile_name, &profile)) {
+        printf("{\"status\":2,\"impl\":2,\"count\":0,\"diags\":[]}\n");
+        return 1;
+    }
+    tc_mem_stats_reset();
+    analysis = tc_analyze_sem_only_with_paths_mode(
+        source, &profile, profile.addr_width, NULL, 0, NULL, 0,
+        &status, &diag, &impl);
+    printf("{\"status\":%d,\"impl\":%d,\"count\":%zu,\"diags\":[",
+           (int)status, (int)impl,
+           analysis == NULL ? 0u : tc_diag_buffer_count(analysis->diags));
+    if (analysis != NULL) {
+        for (i = 0; i < tc_diag_buffer_count(analysis->diags); i++) {
+            const TcDiagnostic *item = tc_diag_buffer_at(analysis->diags, i);
+            const TcDiagInfo *info = tc_diag_info(item->code);
+            if (!first) {
+                printf(",");
+            }
+            first = 0;
+            printf("{\"sequence\":%" PRIu64 ",\"code\":\"%s\","
+                   "\"line\":%u,\"col\":%u}",
+                   item->sequence, info == NULL ? "UNKNOWN" : info->symbol,
+                   item->primary.line, item->primary.column);
+        }
+    }
+    printf("]}\n");
+    tc_analysis_destroy(analysis);
+    return analysis == NULL;
+}
+
 static int run_preflight(const char *source) {
     TcImplError impl;
     tc_mem_stats_reset();
@@ -222,7 +262,7 @@ static int run_stage_restore(const char *source) {
 
 int main(int argc, char **argv) {
     if (argc < 3) {
-        fprintf(stderr, "usage: %s lex|parse|sem|full|preflight|stage-restore source [profile]\n",
+        fprintf(stderr, "usage: %s lex|parse|sem|full|diag-order|preflight|stage-restore source [profile]\n",
                 argv[0]);
         return 2;
     }
@@ -237,6 +277,9 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "full") == 0) {
         return run_analysis(argv[2], argc > 3 ? argv[3] : "aarch64-linux-user", 1);
+    }
+    if (strcmp(argv[1], "diag-order") == 0) {
+        return run_diag_order(argv[2], argc > 3 ? argv[3] : "aarch64-linux-user");
     }
     if (strcmp(argv[1], "preflight") == 0) {
         return run_preflight(argv[2]);
