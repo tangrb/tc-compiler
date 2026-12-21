@@ -21,7 +21,17 @@ G16a/G16b 尚未验收，M2–M5 未实现。
 - `frontend.memory_preflight_fd`：低 `RLIMIT_NOFILE` 下诊断与有效 AOT 产物保持一致。
 - `adversarial.frontend_memory`、`adversarial.mutation`：契约失败关闭与 M1 源码变异。
 - 既有 `frontend.unit`、`sem.unit`、`ct.unit`、`ir.unit`、`oom.unit` 与完整回归套件。
-- 当前统计构建完整验证：CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51。
+- 干净实现提交的统计构建完整验证：CTest 166/166、对抗 21/21、源码变异 39/39、acceptance gates 22/22、closeout 51/51。
+
+## 提交与证据身份
+
+- M1 实现提交：`05459148830b471befefea308aacc07b7ab573d5`。
+- FM-00 B1：`.tmp/frontend_memory/B1-frozen-FM-00.json`，
+  SHA-256 `323dfdbfa94531b24dc670f44bdd5d720bb3c92c38c70f38e3e711ad5dc5267d`。
+- FM-SMALL B1：`.tmp/frontend_memory/B1-frozen-FM-SMALL.json`，
+  SHA-256 `073cbb58a5d4f9401564c42e213f16ec0addec892b15388c72cd895d5756f788`。
+- acceptance gates 身份：`36f24b47dce8335bd2b86808f23fabb0e3e14076bd28e04fd5db3ead5ce9383b`。
+- closeout 身份：`d4684f56f6a3ffb0eff855c71f7c71899870cf9f54d2abdc9a5df6c2aa1094bd`。
 
 FM-00 B1（aarch64-linux-user、Release、私有统计构建）：
 
@@ -44,7 +54,10 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
   -R '^(frontend\.memory_unit|frontend\.memory_baseline|frontend\.memory_preflight_fd|frontend\.memory_stats_isolation|adversarial\.frontend_memory)$'
 python3 tests/tools/frontend_memory_baseline.py \
   --build-dir .tmp/build-0.0.52 --phase B1 --fixture FM-00 \
-  --output .tmp/frontend_memory/B1.json --repeat 2 --verify-repeat --check-thresholds
+  --output .tmp/frontend_memory/B1-frozen-FM-00.json --repeat 2 --verify-repeat --check-thresholds
+python3 tests/tools/frontend_memory_baseline.py \
+  --build-dir .tmp/build-0.0.52 --phase B1 --fixture FM-SMALL \
+  --output .tmp/frontend_memory/B1-frozen-FM-SMALL.json --repeat 2 --verify-repeat --check-thresholds
 ```
 
 ## 当前限制
