@@ -370,7 +370,7 @@ def main() -> int:
         else:
             check(False, f"invalid JSON accepted: {name}")
     for name, invalid_schema in (
-            ("unsupported-keyword", {"type": "object", "additionalProperties": False}),
+            ("unsupported-keyword", {"type": "object", "unevaluatedProperties": False}),
             ("unsupported-format", {"type": "string", "format": "regex"}),
             ("boolean-schema", True),
             ("invalid-items", {"type": "array", "items": []}),
