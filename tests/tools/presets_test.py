@@ -62,13 +62,15 @@ FIXED_LABELS = {
     "determinism.s12": {"conformance", "aot", "slow"},
     "adversarial.inline_asm": {"toolchain", "aot", "slow"},
     "toolchain.implementation_evidence": {"toolchain", "fast"},
+    "toolchain.frontend_memory_evidence": {"toolchain", "fast"},
     "frontend.memory_preflight_fd": {"toolchain", "fast"},
     "frontend.memory_di": {"unit", "toolchain", "fast"},
     "frontend.memory_lifecycle": {"unit", "toolchain", "fast"},
+    "frontend.memory_stress": {"toolchain", "slow"},
     "adversarial.frontend_memory_lifecycle": {"toolchain", "fast"},
 }
-TOTAL_CTESTS = 164
-FAST_CTESTS = 84
+TOTAL_CTESTS = 165
+FAST_CTESTS = 85
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "harness.selftest_stress",
@@ -569,7 +571,7 @@ def main() -> int:
         stats_enabled = (cache_path.is_file() and
                          "TC_FRONTEND_MEMORY_STATS:BOOL=ON" in
                          cache_path.read_text(encoding="utf-8", errors="replace"))
-        expected_tests = TOTAL_CTESTS + (5 if stats_enabled else 0)
+        expected_tests = TOTAL_CTESTS + (6 if stats_enabled else 0)
         check(len(tests) == expected_tests,
               f"CTest registers {expected_tests} tests, got {len(tests)}")
     fast_count = 0

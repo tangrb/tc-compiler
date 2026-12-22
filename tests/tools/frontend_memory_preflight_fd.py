@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import resource
 import subprocess
@@ -94,6 +95,22 @@ def main() -> int:
         real_import_result = run(tc_aot, real_import, real_import_output, low_limit)
         require(real_import_result.returncode == 2,
                 "real import after a raw asm block was not protected")
+
+        alias_source = root / "alias-main.tc"
+        alias_source.write_text("#program\nimport lib0\n_ = writeln int32, 1\n",
+                                encoding="utf-8")
+        alias_fd = os.open(root / "lib0.tc", os.O_WRONLY | os.O_APPEND)
+        try:
+            alias_result = subprocess.run(
+                [str(tc_aot), "--static-only", str(alias_source)], cwd=root,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=alias_fd,
+                timeout=120, check=False)
+        finally:
+            os.close(alias_fd)
+        require(alias_result.returncode == 2,
+                "preflight accepted a stderr/import identity alias")
+        require((root / "lib0.tc").read_text(encoding="utf-8") == "#lib\n",
+                "preflight wrote diagnostics through an import alias")
 
     print("frontend-memory preflight fd: bounded descriptor probe passed")
     return 0

@@ -144,7 +144,11 @@ contract check.
   combinations. Linux CI, ASan and the Release gate build with statistics enabled.
 - Hosted arena blocks grow from 64 KiB through 1 MiB as cumulative payload grows;
   ConstructScratchArena uses a compact 4 KiB geometric policy for small builders and grows to
-  1 MiB for large builders. `TC_TARGET_RUNTIME` retains the fixed 64 KiB block policy and frozen layout.
+  1 MiB for large builders. Analysis-owned compilation/SEM/function/CT/IR-builder/frozen-IR arenas
+  also use the compact policy so independent arenas do not add 64 KiB reservations to tiny programs.
+  Host-only `tc_arena_mark()`/`tc_arena_release()` use a monotonically increasing generation cookie,
+  LIFO mark stack and fail-closed validation; release preserves cumulative `total` semantics.
+  `TC_TARGET_RUNTIME` retains the fixed 64 KiB block policy and frozen layout.
 - Frontend tokens use stable 16 KiB chunks. Small construction vectors keep four inline items,
   spill to a nested ConstructScratchArena and freeze to exact retained arrays. Each body, field,
   argument, type-parameter, annotation and raw-asm-header builder releases its scratch immediately
@@ -1123,10 +1127,11 @@ Current implementation status:
 | 0.0.50 raw asm and private intrinsics | raw-asm frontend/SEM, `TC_ASM` IR/linemap, three-backend lowering, source-mapped object audit, private external-symbol allowlists, core intrinsic lowering, VM/AOT parity, reserved heap rejection and explicit top-level conditional exit implemented; product suites are real passing suites; G14 PASS, branch closeout complete and released |
 | 0.0.50 release-gate hardening | strict C11/POSIX declarations, literal-pool/mapping-symbol/ELF REL addend audit, indexed raw-line/label/range/token lookups, scale regressions, CI required-tool/tracked-fixture checks, observation-cleanup error domains, mutation-kill classification and upward-only environment-B0 calibration implemented |
 | 0.0.51 release orchestration | Release waits for successful tag CI and ASan runs with a bounded timeout; candidate bundles depend on the macOS host job; already-published releases are rejected before rebuild or asset replacement |
-| 0.0.52 M0 frontend-memory tooling | default-off host statistics build, deterministic fixtures/B0 reports, 125-case stdio/TTY preflight matrix, frozen allocation/struct-size/CI-memory thresholds, profile/freeze-identity checks and CI/ASan/Release wiring implemented; M0 complete, G16a/G16b pending |
+| 0.0.52 M0 frontend-memory tooling | default-off host statistics build, deterministic fixtures/B0 reports, 125-case stdio/TTY preflight matrix, frozen allocation/struct-size/CI-memory thresholds, profile/freeze-identity checks and CI/ASan/Release wiring implemented; M0 complete |
 | 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds |
 | 0.0.52 M2 SEM DI sparsification | reachable candidate filtering, parameter-free DI bits, linear CFG fast path, 256-candidate chunk pools, virtual diagnostic sequence/ordered insertion, 4096/OOM priority and DI telemetry implemented; FM-00 B2 meets frozen M2 thresholds |
-| 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds; G16a/G16b pending |
+| 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds |
+| 0.0.52 G16a core frontend memory | compact analysis arenas, host-only arena mark/release, final-commit B1/B2/B3/Bfa reports, 512 KiB/1 MiB/4 MiB stress probes and schema/identity/hash-validated evidence bundling implemented; G16a PASS with rollback tag `gate-v0.0.52-g16a`; G16b pending |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

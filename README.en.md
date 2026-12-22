@@ -12,8 +12,8 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Contract version | `2` |
 | Toolchain version | `0.0.51` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, and 0.0.51 release orchestration and safety hardening |
-| Gates | G0–G15 PASS |
-| Current stage | v0.0.51 is released; 0.0.52 M2/M3 are frozen with rollback point `m3-v0.0.52`; G16a/G16b are not yet accepted |
+| Gates | G0–G16a PASS |
+| Current stage | v0.0.51 is released; 0.0.52 G16a is frozen with rollback point `gate-v0.0.52-g16a`; G16b is not yet accepted |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -251,7 +251,7 @@ publication.
   joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
   negative mutations, tool/module/runtime-buffer failure closure, harness deadline/cleanup/
-  process-identity checks, 44 layout mutants and 67 critical source/evidence mutants.
+   process-identity checks, 44 layout mutants and 70 critical source/evidence mutants.
 - The real runtime allocator aligns headers and payloads to 16 bytes; `runtime.allocator` covers
   alignment, splitting, reuse, realloc and capacity boundaries, while
   `conformance.s11_runtime_alloc` covers four-profile 16 KiB float tokens and mixed reads.
@@ -271,13 +271,12 @@ publication.
 
 ### Verification status
 
-- The default build registers 164 CTests, including 84 fast tests; `TC_FRONTEND_MEMORY_STATS=ON` adds 5 entries for 169 total. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- The default build registers 165 CTests, including 85 fast tests; `TC_FRONTEND_MEMORY_STATS=ON` adds 6 entries for 171 total. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
 - PRs run fast and impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
-- **G0–G15 PASS.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- 0.0.52 M2 is frozen: reachable DI candidate bits, a linear CFG path, 256-candidate chunk pools, virtual diagnostic ordering, the 4096 limit with OOM priority and DI telemetry are in place. FM-00 B2 reaches a 4,574,432 B SEM peak and a 49,412,080 B CLI peak without small-program memory regression. The rollback point is `m2-v0.0.52`. The statistics build passes 167/167 CTests, 21/21 adversarial entries, 55/55 source mutants, 22/22 acceptance gates and 51/51 closeout checks; M4–M5 and G16a/G16b remain pending.
-- 0.0.52 M3 is frozen: lifecycle partitions, retained indices, stable CT results, deep IR freeze and ParseArena release are in place; FM-00 B3 CLI peak is 49,412,080 B against the 62,914,560 B limit. The rollback point is `m3-v0.0.52`. The statistics build passes 169/169 CTests, 22/22 adversarial entries, 67/67 source mutants, 50 lifecycle-adversarial rounds, 7/7 focused ASan/UBSan checks, 22/22 acceptance gates and 51/51 closeout checks.
+- **G0–G16a PASS.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
+- 0.0.52 G16a is frozen: M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets all pass. FM-00 Bfa CLI peak is 49,412,080 B, FM-SMALL remains 196,608 B, and the 512 KiB/1 MiB/4 MiB stress fixtures pass. The rollback point is `gate-v0.0.52-g16a`. The statistics build passes 171/171 CTests, 22/22 adversarial entries, 70/70 source mutants, 7/7 focused ASan/UBSan checks, 22/22 acceptance gates and 51/51 closeout checks; G16b remains pending.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
 - CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. Release verifies the same-commit bundles and runs only release-only long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
@@ -285,6 +284,7 @@ publication.
   [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md),
   the [0.0.52 M2 record](docs/gates/TC-M2记录-0.0.52.md),
   the [0.0.52 M3 record](docs/gates/TC-M3记录-0.0.52.md),
+   the [0.0.52 G16a record](docs/gates/TC-G16a门禁报告-0.0.52.md),
   the [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md),
   the [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md),
   the [G14 record](docs/gates/TC-G14门禁报告-0.0.50.md),
@@ -361,11 +361,12 @@ from `PATH`.
 | [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, B1 results, evidence entry points and current limits |
 | [0.0.52 M2 record](docs/gates/TC-M2记录-0.0.52.md) | SEM DI sparsification, B2 results, evidence entry points and current limits |
 | [0.0.52 M3 record](docs/gates/TC-M3记录-0.0.52.md) | Lifecycle and retained index, B3 results, evidence entry points and current limits |
+| [0.0.52 G16a record](docs/gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and rollback point |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
 | [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |
 | [G15 gate record](docs/gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration and local gate conclusion |
-| [Gate status](docs/gates/README.en.md) | G0–G15 conclusions and evidence entry points |
+| [Gate status](docs/gates/README.en.md) | G0–G16a conclusions and evidence entry points |
 | [Adversarial testing and review plan](docs/process/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

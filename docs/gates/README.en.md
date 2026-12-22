@@ -23,14 +23,16 @@ semantic authorities.
 | G13 | 0.0.49 backend execution efficiency | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
 | G14 | 0.0.50 inline assembly and private intrinsics | **PASS** | [Gate report](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 | G15 | 0.0.51 release orchestration and safety | **PASS** | [Gate report](TC-G15门禁报告-0.0.51.md), [Development test plan](../plans/TC开发计划-0.0.51.md), [Detailed design](../designs/TC发布编排详细设计-0.0.51.md) |
+| G16a | 0.0.52 core frontend memory | **PASS** | [Gate report](TC-G16a门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md), [Detailed design](../designs/TC前端内存优化设计-0.0.52.md) |
+| G16b | 0.0.52 scale expansion | Pending | [Development test plan](../plans/TC开发计划-0.0.52.md) |
 
 ## Current conclusion
 
-- G0–G15 PASS. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- Version 0.0.52 M2 SEM DI sparsification is frozen and FM-00 B2 meets the frozen M2 thresholds; M4–M5 and G16a/G16b remain pending.
-- Version 0.0.52 M3 lifecycle and retained-index work is frozen with rollback point `m3-v0.0.52`; G16a/G16b remain pending.
-- The default suite registers 164 CTests (84 fast); statistics builds add 5 entries for 169 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
-- Version 0.0.52 M2 is frozen with rollback point `m2-v0.0.52`; M3 statistics-build acceptance passes 169/169 CTests, 22/22 adversarial entries, 67/67 source mutants, 50 lifecycle-adversarial rounds, 7/7 focused ASan/UBSan checks, 22/22 acceptance gates and 51/51 closeout checks.
+- G0–G16a PASS. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
+- Version 0.0.52 G16a is frozen with rollback point `gate-v0.0.52-g16a`; all M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass.
+- G16b remains pending; M4 streaming lexer work has not started and does not count as delivered capability.
+- The default suite registers 165 CTests (85 fast); statistics builds add 6 entries for 171 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
+- G16a statistics-build acceptance passes 171/171 CTests, 22/22 adversarial entries, 70/70 source mutants, 50 lifecycle-adversarial rounds, 7/7 focused ASan/UBSan checks, 22/22 acceptance gates and 51/51 closeout checks; system `leaks` reports zero leaks for three memory probes.
 - PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. Long-branch coverage remains release-only and nightly.
 - Test infrastructure provides bounded parallelism, identity-bound resume, evidence reuse, candidate bundles, impact analysis, process-tree snapshots and targeted incremental mutation. Performance reports use frozen calibration and current toolchain identity only.
 - Current capabilities, implementation boundaries and reproduction commands are in the
@@ -53,6 +55,7 @@ semantic authorities.
 | 0.0.52 M1 | [M1 record](TC-M1记录-0.0.52.md), `frontend.memory_unit`, `frontend.memory_baseline`, `frontend.memory_preflight_fd`, `adversarial.frontend_memory`, `adversarial.mutation` |
 | 0.0.52 M2 | [M2 record](TC-M2记录-0.0.52.md), `frontend.memory_di`, `frontend.memory_baseline`, `oom.unit`, `contract.unit`, `adversarial.frontend_memory`, `adversarial.mutation` |
 | 0.0.52 M3 | [M3 record](TC-M3记录-0.0.52.md), `frontend.memory_lifecycle`, `frontend.memory_baseline`, `oom.unit`, `ct.unit`, `ir.unit`, `adversarial.frontend_memory_lifecycle`, `adversarial.mutation` |
+| 0.0.52 G16a | [G16a record](TC-G16a门禁报告-0.0.52.md), `frontend.memory_baseline`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence`, full CTest, closeout, ASan/UBSan and the G16 evidence bundle |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the

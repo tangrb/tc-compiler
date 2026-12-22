@@ -7,6 +7,7 @@ import argparse
 import copy
 from datetime import datetime
 import hashlib
+import importlib.util
 import itertools
 import json
 from pathlib import Path
@@ -886,6 +887,16 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
         "conditional_items", "artifacts", "rollback_tag", "decision",
     }
     exact_fields(payload, fields, "gate evidence")
+    validator_path = ROOT / "tests/tools/review_evidence_check.py"
+    spec = importlib.util.spec_from_file_location("tc_review_evidence_check", validator_path)
+    if spec is None or spec.loader is None:
+        raise ContractError("cannot load JSON Schema validator")
+    validator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(validator)
+    try:
+        validator.validate(payload, load_json(SCHEMAS["gate_evidence"]))
+    except validator.EvidenceError as exc:
+        raise ContractError(f"gate evidence schema: {exc}") from exc
     require(payload["schema"] == "tc-g16-evidence-v1", "invalid evidence schema")
     gate = payload["gate"]
     require(gate in GATES, "invalid evidence gate")
@@ -1297,11 +1308,12 @@ def main(argv: list[str] | None = None) -> int:
                     result.update(validate_report_thresholds(
                         report, phase, baseline, baseline_observational))
             if args.evidence is not None:
+                evidence = load_json(args.evidence)
                 expected_tests = {"ctest.full_regression", "ctest.adversarial",
                                   "closeout", "release.s10_audit", "docs.cleanup"}
                 for criterion in phase["acceptance_criteria"]:
-                    expected_tests.update(criterion["tests"])
-                evidence = load_json(args.evidence)
+                    if criterion["gate"] == evidence["gate"]:
+                        expected_tests.update(criterion["tests"])
                 result.update(validate_evidence(
                     evidence, phase, expected_tests, set(phase["adversarial_mutations"]),
                     args.evidence_root, args.phase_spec, args.manifest))

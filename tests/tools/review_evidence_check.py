@@ -55,7 +55,8 @@ DATE_TIME_PATTERN = re.compile(
 SUPPORTED_SCHEMA_KEYWORDS = frozenset({
     "$schema", "$id", "$ref", "$defs", "title", "description", "type",
     "const", "enum", "pattern", "minLength", "maxLength", "minimum",
-    "format", "required", "properties", "items",
+    "maximum", "format", "required", "properties", "items", "minItems",
+    "additionalProperties", "allOf", "anyOf", "contains", "if", "then",
 })
 
 
@@ -90,6 +91,14 @@ def _resolve(schema: dict, root: dict) -> dict:
     except (KeyError, TypeError) as exc:
         raise EvidenceError(f"unresolved schema reference {reference!r}") from exc
     return target
+
+
+def _schema_matches(value: object, schema: dict, root: dict, path: str) -> bool:
+    try:
+        validate(value, schema, root, path)
+    except EvidenceError:
+        return False
+    return True
 
 
 def validate(value, schema: dict, root: dict | None = None, path: str = "$") -> None:
@@ -130,6 +139,9 @@ def validate(value, schema: dict, root: dict | None = None, path: str = "$") -> 
     if "minimum" in schema and isinstance(value, (int, float)) and \
             not isinstance(value, bool) and value < schema["minimum"]:
         raise EvidenceError(f"{path}: value is below minimum {schema['minimum']}")
+    if "maximum" in schema and isinstance(value, (int, float)) and \
+            not isinstance(value, bool) and value > schema["maximum"]:
+        raise EvidenceError(f"{path}: value is above maximum {schema['maximum']}")
     if schema.get("format") == "date-time" and isinstance(value, str):
         if DATE_TIME_PATTERN.fullmatch(value) is None:
             raise EvidenceError(f"{path}: invalid date-time")
@@ -146,9 +158,28 @@ def validate(value, schema: dict, root: dict | None = None, path: str = "$") -> 
         for name, child in value.items():
             if name in properties:
                 validate(child, properties[name], root, f"{path}.{name}")
+            elif schema.get("additionalProperties") is False:
+                raise EvidenceError(f"{path}: unexpected property {name!r}")
+            elif isinstance(schema.get("additionalProperties"), dict):
+                validate(child, schema["additionalProperties"], root, f"{path}.{name}")
     if isinstance(value, list) and "items" in schema:
         for index, child in enumerate(value):
             validate(child, schema["items"], root, f"{path}[{index}]")
+    if isinstance(value, list):
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            raise EvidenceError(f"{path}: too few items")
+        if "contains" in schema and not any(
+                _schema_matches(child, schema["contains"], root, f"{path}[{index}]")
+                for index, child in enumerate(value)):
+            raise EvidenceError(f"{path}: required contains item is missing")
+    for child in schema.get("allOf", []):
+        validate(value, child, root, path)
+    if "anyOf" in schema and not any(
+            _schema_matches(value, child, root, path) for child in schema["anyOf"]):
+        raise EvidenceError(f"{path}: no anyOf alternative matched")
+    if "if" in schema and _schema_matches(value, schema["if"], root, path):
+        if "then" in schema:
+            validate(value, schema["then"], root, path)
 
 
 def load_json(path: Path):
@@ -230,12 +261,14 @@ def selftest() -> int:
         pass
     else:
         raise EvidenceError("selftest accepted a missing toolchain")
+    invalid = load_json(EXAMPLE)
+    invalid["unexpected"] = True
     try:
-        validate({}, {"type": "object", "additionalProperties": False})
+        validate(invalid, {"type": "object", "additionalProperties": False})
     except EvidenceError:
         pass
     else:
-        raise EvidenceError("selftest accepted an unsupported schema keyword")
+        raise EvidenceError("selftest accepted an additional property")
     for name, mutate in (
             ("boolean schema", lambda value: value.__setitem__("schema", True)),
             ("success with failures", lambda value: value["local_validation"]["closeout"].update(

@@ -73,7 +73,7 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 行表与源级调试 | `linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` |
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
 | 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
-| 前端内存 M0/M1 与 M2 DI 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_baseline`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation` |
+| 前端内存与 G16a 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`frontend.memory_stress`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation` |
 
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
@@ -471,10 +471,10 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 164 项 CTest（fast 84）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 5 项，共 169 项。
-- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过。
+- 默认构建注册 165 项 CTest（fast 85）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 6 项，共 171 项。
+- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16a 全部通过。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 覆盖 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
-- 当前完整验证：统计构建 CTest 169/169、对抗 22/22、源码变异 67/67、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过。
+- 当前完整验证：统计构建 CTest 171/171、对抗 22/22、源码变异 70/70、ASan/UBSan 聚焦 7/7、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过；G16a 证据 bundle 通过 schema、身份与逐文件哈希校验。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

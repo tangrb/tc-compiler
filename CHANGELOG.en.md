@@ -7,12 +7,12 @@
 - Acceptance now defaults to itemized CTest execution with per-item checkpoints, a soft time budget and identity-bound resume, preventing external timeouts from discarding batch progress.
 - Delivered 0.0.52 frontend-memory optimization: a private statistics build, deterministic fixtures/PhaseSpec/schemas, parse hot-spot reduction and SEM DI sparsification, without changing the default product CLI, language semantics, frozen IR or target runtime.
 - Delivered 0.0.52 M3 lifecycle work: separate compilation/SEM/function/CT/IR-builder/frozen-IR arenas, publish retained member indices, deep-freeze IR ownership and release scratch/ParseArenas after their last consumers.
+- Delivered 0.0.52 G16a: arena mark/release, compact analysis arenas, 512 KiB/1 MiB/4 MiB stress tests and a fail-closed G16 evidence-bundle tool; the gate passes with rollback point `gate-v0.0.52-g16a`.
 
 ### Verification
 
-- FM-00 B1: parse peak 23,263,216 B, CLI peak 88,025,248 B and copied bytes down 64.46% from B0.
-- FM-00 B2 meets the frozen M2 thresholds: 4,574,432 B SEM peak and 49,412,080 B CLI peak; the small-program CLI peak remains 196,608 B and the dual time thresholds pass.
-- The statistics build passes 169/169 CTests, 22/22 adversarial entries, 67/67 source mutants, 50 lifecycle-adversarial rounds, 22/22 acceptance gates and 51/51 closeout checks; `frontend.memory_di` covers 21 semantic, chunk-order and 4095/4096/4097 scenarios plus 64 fixed-seed generated scenarios.
+- FM-00 Bfa: parse peak 23,263,216 B, SEM peak 4,512,992 B and CLI peak 49,412,080 B; copied bytes are down 64.46% from B0 and FM-SMALL remains 196,608 B.
+- The statistics build passes 171/171 CTests, 22/22 adversarial entries, 70/70 source mutants, 50 lifecycle-adversarial rounds, 7/7 focused ASan/UBSan checks, 22/22 acceptance gates and 51/51 closeout checks; the G16a bundle passes schema, identity and per-file hash validation.
 
 ## [0.0.51]
 

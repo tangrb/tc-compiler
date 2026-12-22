@@ -5544,7 +5544,7 @@ static void check_body(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
                        const TcParseStmt *body, size_t nbody) {
     size_t i;
     tc_arena_destroy(&s->an->function_scratch);
-    tc_arena_init(&s->an->function_scratch, s->an->alloc);
+    tc_arena_init_compact(&s->an->function_scratch, s->an->alloc);
     s->scratch = &s->an->function_scratch;
     build_locals(s, func, sig, body, nbody);
     for (i = 0; i < nbody; i++) {
@@ -5823,12 +5823,13 @@ static TcAnalysis *analyze_impl(const char *root_path,
     }
     memset(an, 0, sizeof(*an));
     an->alloc = alloc;
-    tc_arena_init(&an->arena, alloc);
-    tc_arena_init(&an->sem_scratch, alloc);
-    tc_arena_init(&an->function_scratch, alloc);
-    tc_arena_init(&an->ct_arena, alloc);
-    tc_arena_init(&an->ir_builder, alloc);
-    tc_arena_init(&an->ir_arena, alloc);
+    /* Independent arenas must not add a 64 KiB reservation to tiny programs. */
+    tc_arena_init_compact(&an->arena, alloc);
+    tc_arena_init_compact(&an->sem_scratch, alloc);
+    tc_arena_init_compact(&an->function_scratch, alloc);
+    tc_arena_init_compact(&an->ct_arena, alloc);
+    tc_arena_init_compact(&an->ir_builder, alloc);
+    tc_arena_init_compact(&an->ir_arena, alloc);
     an->W = addr_width;
     an->aot_mode = aot_mode;
     an->graph = graph;

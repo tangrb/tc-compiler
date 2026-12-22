@@ -39,12 +39,26 @@
 
 typedef struct TcArenaBlock TcArenaBlock;
 
+#ifndef TC_TARGET_RUNTIME
+typedef struct TcArenaMark {
+    TcArenaBlock *block;
+    size_t used;
+    uint64_t generation;
+    uint64_t sequence;
+} TcArenaMark;
+#endif
+
 typedef struct {
     TcArenaBlock *head;
     const TcAllocator *alloc;
     size_t total;
 #ifndef TC_TARGET_RUNTIME
     size_t block_size;
+    uint64_t generation;
+    uint64_t next_mark;
+    TcArenaMark *mark_stack;
+    size_t nmarks;
+    size_t mark_capacity;
 #endif
 } TcArena;
 
@@ -52,6 +66,10 @@ void tc_arena_init(TcArena *arena, const TcAllocator *alloc);
 TcRtStatus tc_arena_init_with_allocator(TcArena *arena,
                                          const TcAllocator *alloc);
 TcRtStatus tc_arena_init_compact(TcArena *arena, const TcAllocator *alloc);
+#ifndef TC_TARGET_RUNTIME
+TcRtStatus tc_arena_mark(TcArena *arena, TcArenaMark *mark);
+TcRtStatus tc_arena_release(TcArena *arena, const TcArenaMark *mark);
+#endif
 void tc_arena_destroy(TcArena *arena);
 void *tc_arena_alloc(TcArena *arena, size_t size);
 void *tc_arena_alloc0(TcArena *arena, size_t size);

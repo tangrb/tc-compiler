@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. The latest released branch is **`tc-0.0.51`** and G0–G15
+Thanks for your interest in TC-Compiler. The latest released branch is **`tc-0.0.51`** and G0–G16a
 are PASS: the 0.0.46 clean-sheet baseline, 0.0.47 toolchain/project model, 0.0.48 runtime modularization,
 0.0.49 backend efficiency, 0.0.50 inline assembly/private intrinsics and 0.0.51 release orchestration
 and safety hardening are delivered.
@@ -11,7 +11,7 @@ Later version order is defined in the
 [TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
-The current development branch is **`tc-0.0.52`**; M2 is implemented and G16a/G16b are not yet accepted.
+The current development branch is **`tc-0.0.52`**; G16a passes and G16b is not yet accepted.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -120,7 +120,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-The default build registers 164 tests (84 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 5 entries for 169 total. There are 2 automation gates and 51 closing checks; G0–G15 PASS, both 0.0.50 and 0.0.51 are released, and 0.0.52 M2/M3 are frozen.
+The default build registers 165 tests (85 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 6 entries for 171 total. There are 2 automation gates and 51 closing checks; G0–G16a PASS, both 0.0.50 and 0.0.51 are released, and 0.0.52 G16a is frozen.
 PRs run fast/impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

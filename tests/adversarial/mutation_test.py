@@ -676,6 +676,14 @@ MUTANTS = [
         "test": [sys.executable, "tests/adversarial/frontend_memory_adversary.py"],
     },
     {
+        "name": "frontend-evidence-mutation-map",
+        "file": "tests/tools/frontend_memory_evidence.py",
+        "old": "    \"DI candidate omission\": \"di-candidate-omission\",",
+        "new": "    \"DI candidate omission\": \"wrong-mutant\",",
+        "target": None,
+        "test": [sys.executable, "tests/tools/frontend_memory_evidence.py", "--selftest"],
+    },
+    {
         "name": "frontend-stats-input-alias-disable",
         "file": "src/frontend/mem_stats.c",
         "old": "        tc_mem_stats_output_disabled = 1;",
@@ -701,6 +709,27 @@ MUTANTS = [
         "target": "tc-aot",
         "test": [sys.executable, "tests/tools/frontend_memory_preflight_fd.py",
                  "--tc-aot", "{build}/src/driver/tc-aot"],
+    },
+    {
+        "name": "frontend-preflight-identity-bypass",
+        "file": "src/driver/aot_driver.c",
+        "old": "static int same_identity(const struct stat *left, const struct stat *right) {\n"
+               "    return left->st_dev == right->st_dev && left->st_ino == right->st_ino;\n"
+               "}",
+        "new": "static int same_identity(const struct stat *left, const struct stat *right) {\n"
+               "    (void)left;\n    (void)right;\n    return 0;\n"
+               "}",
+        "target": "tc-aot",
+        "test": [sys.executable, "tests/tools/frontend_memory_preflight_fd.py",
+                 "--tc-aot", "{build}/src/driver/tc-aot"],
+    },
+    {
+        "name": "arena-mark-generation-check",
+        "file": "src/frontend/arena.c",
+        "old": "        mark->generation != arena->generation || arena->nmarks == 0u ||",
+        "new": "        0 || arena->nmarks == 0u ||",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
     },
     {
         "name": "m3-retained-index-omission",
@@ -955,7 +984,7 @@ def main() -> int:
             "tc_contract_test": 0, "tc_vm_test": 1, "tc_aot_test": 2,
             "tc_backend_efficiency_test": 3, "tc-aot": 4, "tc-vm": 5, None: 6,
             "tc_frontend_memory_probe": 7, "tc_oom_test": 8,
-            "tc_frontend_memory_lifecycle": 9,
+            "tc_frontend_memory_lifecycle": 9, "tc_frontend_memory_unit": 10,
         }
         ordered = sorted(MUTANTS, key=lambda item: (
             target_order.get(item["target"], 99), item["name"]))

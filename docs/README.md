@@ -102,6 +102,7 @@ English: [README.en.md](README.en.md)。
 | [0.0.52 M1 记录](gates/TC-M1记录-0.0.52.md) | Parse 热点优化、FM-00 B1、证据入口与当前限制 |
 | [0.0.52 M2 记录](gates/TC-M2记录-0.0.52.md) | SEM DI 稀疏化、FM-00 B2、证据入口与当前限制 |
 | [0.0.52 M3 记录](gates/TC-M3记录-0.0.52.md) | 生命周期分层、retained index、IR 深度冻结、B3 与 50 轮对抗 |
+| [0.0.52 G16a 记录](gates/TC-G16a门禁报告-0.0.52.md) | 核心前端内存门禁、Bfa、压力测试、证据 bundle 与回滚点 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [候选验收 bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | candidate/ASan bundle 的内容身份、阶段汇总、证据与文件哈希 |
 | [候选验收 bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | bundle 的仓库、工作流、run、event、ref、时间与 runner 身份 |
@@ -118,8 +119,8 @@ English: [README.en.md](README.en.md)。
 [tests/README.md](../tests/README.md)，门禁结论见 [门禁状态](gates/README.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
-- 当前工具链版本为 0.0.51，语言版本为 0.0.50，契约版本为 2；G0–G15 全部通过，v0.0.50 与 v0.0.51 均已正式发布。
-- 0.0.52 M2/M3 已冻结；G16a/G16b 尚未验收，M4–M5 未实现。
+- 当前工具链版本为 0.0.51，语言版本为 0.0.50，契约版本为 2；G0–G16a 全部通过，v0.0.50 与 v0.0.51 均已正式发布。
+- 0.0.52 G16a 已冻结并通过；G16b 尚未验收，M4–M5 未实现。
 - 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。
 - 实现安全边界与资源预算见 [`src/CONTRACTS.md`](../src/CONTRACTS.md)，回归入口为 `adversarial.security_hardening`。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。

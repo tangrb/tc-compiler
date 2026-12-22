@@ -285,6 +285,10 @@ add_test(NAME toolchain.frontend_memory_contract
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_contract.py
                  --selftest)
+add_test(NAME toolchain.frontend_memory_evidence
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_evidence.py
+                 --selftest)
 add_test(NAME toolchain.frontend_memory_fixtures
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_fixtures.py
@@ -307,13 +311,20 @@ set_tests_properties(frontend.memory_preflight_fd PROPERTIES
 if(TC_FRONTEND_MEMORY_STATS)
     add_test(NAME frontend.memory_baseline
              COMMAND ${Python3_EXECUTABLE}
-                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_baseline.py
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_gate_reports.py
                      --build-dir ${CMAKE_BINARY_DIR}
-                      --phase B3 --fixture FM-00
-                      --output ${CMAKE_BINARY_DIR}/frontend-memory-b3.json
-                      --repeat 2 --verify-repeat --check-thresholds)
+                     --output-dir ${CMAKE_BINARY_DIR}/frontend-memory-gate
+                     --repeat 2)
     set_tests_properties(frontend.memory_baseline PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME frontend.memory_stress
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_stress.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --output-dir ${CMAKE_BINARY_DIR}/frontend-memory-stress
+                     --repeat 2 --verify-repeat)
+    set_tests_properties(frontend.memory_stress PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE)
     add_test(NAME frontend.memory_di
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_di.py
@@ -1229,6 +1240,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit toolchain)
     elseif(tc_test_name STREQUAL "frontend.memory_lifecycle")
         list(APPEND tc_labels unit toolchain)
+    elseif(tc_test_name STREQUAL "frontend.memory_stress")
+        list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "adversarial.frontend_memory_lifecycle")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "adversarial.semantics_oracle")
@@ -1273,6 +1286,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
     set(tc_is_slow FALSE)
     if(tc_test_name STREQUAL "adversarial.mutation" OR
        tc_test_name STREQUAL "frontend.memory_baseline" OR
+       tc_test_name STREQUAL "frontend.memory_stress" OR
        tc_test_name STREQUAL "frontend.memory_preflight" OR
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR

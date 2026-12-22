@@ -1,6 +1,6 @@
 # 贡献指南
 
-感谢关注 TC-Compiler。最新正式发布分支为 **`tc-0.0.51`**，G0–G15 全部通过：0.0.46 clean-sheet
+感谢关注 TC-Compiler。最新正式发布分支为 **`tc-0.0.51`**，G0–G16a 全部通过：0.0.46 clean-sheet
 基线、0.0.47 工具链与工程模型、0.0.48 运行时模块化、0.0.49 后端执行效率、0.0.50 内联汇编与私有
 intrinsics、0.0.51 发布编排与发布安全加固均已交付。其[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
@@ -8,7 +8,7 @@ intrinsics、0.0.51 发布编排与发布安全加固均已交付。其[语言�
 [TC 开发目标规划 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-当前发布分支为 **`tc-0.0.51`**，v0.0.51 已正式发布；当前开发分支为 **`tc-0.0.52`**，M2 已实现，G16a/G16b 尚未验收。
+当前发布分支为 **`tc-0.0.51`**，v0.0.51 已正式发布；当前开发分支为 **`tc-0.0.52`**，G16a 已通过，G16b 尚未验收。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -104,7 +104,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 164 项（fast 84），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 5 项，共 169 项；收尾包含 2 项自动门禁与 51 项收尾检查，G0–G15 全部通过；0.0.50 与 0.0.51 均已正式发布，0.0.52 M2/M3 已冻结。
+默认构建注册 165 项（fast 85），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 6 项，共 171 项；收尾包含 2 项自动门禁与 51 项收尾检查，G0–G16a 全部通过；0.0.50 与 0.0.51 均已正式发布，0.0.52 G16a 已冻结。
 PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；
 `conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。发布工作流变更必须保持自动/手动 tag 的
 commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止

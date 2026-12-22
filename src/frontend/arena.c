@@ -20,6 +20,10 @@ struct TcArenaBlock {
     unsigned char align_pad;
 };
 
+#ifndef TC_TARGET_RUNTIME
+static uint64_t tc_arena_next_generation = 1u;
+#endif
+
 #define TC_ARENA_BLOCK_SIZE 65536u
 #define TC_ARENA_ALIGN ((size_t)_Alignof(max_align_t) > 16u ? (size_t)_Alignof(max_align_t) : 16u)
 
@@ -32,11 +36,21 @@ TcRtStatus tc_arena_init_with_allocator(TcArena *arena,
     if (arena == NULL || !tc_allocator_is_valid(alloc)) {
         return TC_RT_INVALID_ARGUMENT;
     }
+#ifndef TC_TARGET_RUNTIME
+    if (tc_arena_next_generation == UINT64_MAX) {
+        return TC_RT_OOM;
+    }
+#endif
     arena->head = NULL;
     arena->alloc = alloc;
     arena->total = 0;
 #ifndef TC_TARGET_RUNTIME
     arena->block_size = TC_ARENA_BLOCK_SIZE;
+    arena->generation = tc_arena_next_generation++;
+    arena->next_mark = 1u;
+    arena->mark_stack = NULL;
+    arena->nmarks = 0u;
+    arena->mark_capacity = 0u;
 #endif
     return TC_RT_OK;
 }
@@ -63,9 +77,86 @@ void tc_arena_init(TcArena *arena, const TcAllocator *alloc) {
         arena->total = 0;
 #ifndef TC_TARGET_RUNTIME
         arena->block_size = TC_ARENA_BLOCK_SIZE;
+        arena->generation = 0u;
+        arena->next_mark = 1u;
+        arena->mark_stack = NULL;
+        arena->nmarks = 0u;
+        arena->mark_capacity = 0u;
 #endif
     }
 }
+
+#ifndef TC_TARGET_RUNTIME
+TcRtStatus tc_arena_mark(TcArena *arena, TcArenaMark *mark) {
+    TcArenaMark *stack;
+    size_t capacity;
+    if (arena == NULL || mark == NULL || arena->generation == 0u ||
+        arena->next_mark == 0u) {
+        return TC_RT_INVALID_ARGUMENT;
+    }
+    if (arena->nmarks == arena->mark_capacity) {
+        capacity = arena->mark_capacity == 0u ? 4u : arena->mark_capacity * 2u;
+        if (capacity < arena->mark_capacity ||
+            capacity > SIZE_MAX / sizeof(*stack)) {
+            return TC_RT_OOM;
+        }
+        stack = (TcArenaMark *)arena->alloc->realloc(
+            arena->alloc->ctx, arena->mark_stack, capacity * sizeof(*stack));
+        if (stack == NULL) {
+            return TC_RT_OOM;
+        }
+        arena->mark_stack = stack;
+        arena->mark_capacity = capacity;
+    }
+    mark->block = arena->head;
+    mark->used = arena->head == NULL ? 0u : arena->head->used;
+    mark->generation = arena->generation;
+    mark->sequence = arena->next_mark++;
+    arena->mark_stack[arena->nmarks++] = *mark;
+    return TC_RT_OK;
+}
+
+TcRtStatus tc_arena_release(TcArena *arena, const TcArenaMark *mark) {
+    TcArenaBlock *block;
+    TcArenaBlock *keep;
+    if (arena == NULL || mark == NULL ||
+        mark->generation != arena->generation || arena->nmarks == 0u ||
+        arena->mark_stack[arena->nmarks - 1u].sequence != mark->sequence ||
+        arena->mark_stack[arena->nmarks - 1u].block != mark->block ||
+        arena->mark_stack[arena->nmarks - 1u].used != mark->used) {
+        return TC_RT_INVALID_ARGUMENT;
+    }
+    keep = mark->block;
+    if (keep == NULL) {
+        if (mark->used != 0u) {
+            return TC_RT_INVALID_ARGUMENT;
+        }
+    } else {
+        for (block = arena->head; block != NULL && block != keep; block = block->next) {
+            /* the marked block must still belong to this arena */
+        }
+        if (block == NULL || mark->used > keep->size || mark->used > keep->used) {
+            return TC_RT_INVALID_ARGUMENT;
+        }
+    }
+    block = arena->head;
+    while (block != keep) {
+        TcArenaBlock *next = block->next;
+#ifdef TC_FRONTEND_MEMORY_STATS
+        tc_mem_stats_block_free(block->size, block->stage);
+#endif
+        arena->alloc->free(arena->alloc->ctx, block);
+        block = next;
+    }
+    arena->head = keep;
+    if (keep != NULL) {
+        keep->next = NULL;
+        keep->used = mark->used;
+    }
+    arena->nmarks--;
+    return TC_RT_OK;
+}
+#endif
 
 void tc_arena_destroy(TcArena *arena) {
     TcArenaBlock *block;
@@ -83,6 +174,16 @@ void tc_arena_destroy(TcArena *arena) {
     }
     arena->head = NULL;
     arena->total = 0;
+#ifndef TC_TARGET_RUNTIME
+    if (arena->mark_stack != NULL) {
+        arena->alloc->free(arena->alloc->ctx, arena->mark_stack);
+    }
+    arena->generation = 0u;
+    arena->next_mark = 1u;
+    arena->mark_stack = NULL;
+    arena->nmarks = 0u;
+    arena->mark_capacity = 0u;
+#endif
 }
 
 static TcArenaBlock *arena_new_block(TcArena *arena, size_t payload) {

@@ -194,6 +194,77 @@ static void init_fault(FaultAllocator *allocator) {
     allocator->fail_at = SIZE_MAX;
 }
 
+static void test_arena_marks(void) {
+    FaultAllocator allocator;
+    TcArena arena;
+    TcArena other;
+    TcArena stale_arena;
+    TcArenaMark empty;
+    TcArenaMark outer;
+    TcArenaMark inner;
+    TcArenaMark stale_mark;
+    TcArenaMark fresh_mark;
+    TcArenaMark tampered;
+    void *retained;
+    void *after_mark;
+    void *reused;
+    size_t total;
+
+    init_fault(&allocator);
+    CHECK(tc_arena_init_with_allocator(&arena, &allocator.allocator) == TC_RT_OK);
+    CHECK(tc_arena_init_with_allocator(&other, &allocator.allocator) == TC_RT_OK);
+    CHECK(tc_arena_init_with_allocator(&stale_arena, &allocator.allocator) == TC_RT_OK);
+    CHECK(tc_arena_mark(&stale_arena, &stale_mark) == TC_RT_OK);
+    tc_arena_destroy(&stale_arena);
+    CHECK(tc_arena_init_with_allocator(&stale_arena, &allocator.allocator) == TC_RT_OK);
+    CHECK(tc_arena_mark(&stale_arena, &fresh_mark) == TC_RT_OK);
+    CHECK(tc_arena_release(&stale_arena, &stale_mark) == TC_RT_INVALID_ARGUMENT);
+    CHECK(tc_arena_release(&stale_arena, &fresh_mark) == TC_RT_OK);
+    tc_arena_destroy(&stale_arena);
+    CHECK(tc_arena_mark(&arena, &empty) == TC_RT_OK);
+    CHECK(tc_arena_release(&arena, &empty) == TC_RT_OK);
+    CHECK(tc_arena_release(&arena, &empty) == TC_RT_INVALID_ARGUMENT);
+
+    retained = tc_arena_alloc(&arena, 17u);
+    CHECK(retained != NULL);
+    CHECK(tc_arena_mark(&arena, &outer) == TC_RT_OK);
+    after_mark = tc_arena_alloc(&arena, 5000u);
+    CHECK(after_mark != NULL);
+    CHECK(tc_arena_mark(&arena, &inner) == TC_RT_OK);
+    CHECK(tc_arena_alloc(&arena, 70000u) != NULL);
+    CHECK(tc_arena_alloc(&arena, 70000u) != NULL);
+    total = arena.total;
+    CHECK(tc_arena_release(&other, &inner) == TC_RT_INVALID_ARGUMENT);
+    CHECK(tc_arena_release(&arena, &outer) == TC_RT_INVALID_ARGUMENT);
+    CHECK(arena.total == total);
+    tampered = inner;
+    tampered.used = 0u;
+    CHECK(tc_arena_release(&arena, &tampered) == TC_RT_INVALID_ARGUMENT);
+    CHECK(arena.total == total);
+    CHECK(tc_arena_release(&arena, &inner) == TC_RT_OK);
+    CHECK(tc_arena_release(&arena, &inner) == TC_RT_INVALID_ARGUMENT);
+    CHECK(tc_arena_release(&arena, &outer) == TC_RT_OK);
+    CHECK(arena.total == total);
+    CHECK(tc_arena_contains(&arena, retained));
+    reused = tc_arena_alloc(&arena, 5000u);
+    CHECK(reused == after_mark);
+
+    CHECK(tc_arena_mark(&arena, &outer) == TC_RT_OK);
+    tc_arena_destroy(&arena);
+    CHECK(tc_arena_init_with_allocator(&arena, &allocator.allocator) == TC_RT_OK);
+    CHECK(tc_arena_release(&arena, &outer) == TC_RT_INVALID_ARGUMENT);
+
+    allocator.fail_at = allocator.calls;
+    CHECK(tc_arena_mark(&arena, &outer) == TC_RT_OOM);
+    CHECK(arena.nmarks == 0u);
+    allocator.fail_at = SIZE_MAX;
+    CHECK(tc_arena_mark(&arena, &outer) == TC_RT_OK);
+    CHECK(tc_arena_release(&arena, &outer) == TC_RT_OK);
+    tc_arena_destroy(&arena);
+    tc_arena_destroy(&other);
+    CHECK(allocator.live == 0u);
+}
+
 TC_SMALL_VEC_TYPE(IntSmallVec, int);
 
 static void test_small_vec(void) {
@@ -1132,6 +1203,7 @@ static void test_parse_scratch_released_per_builder(void) {
 }
 
 int main(void) {
+    test_arena_marks();
     test_small_vec();
     test_chunk_vec();
     test_chunk_vec_exact_compact();
