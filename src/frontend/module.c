@@ -1591,3 +1591,14 @@ void tc_module_graph_destroy(TcModuleGraph *graph) {
     tc_arena_destroy(&graph->arena);
     alloc->free(alloc->ctx, graph);
 }
+
+void tc_module_graph_release_parse(TcModuleGraph *graph) {
+    size_t i;
+    if (graph == NULL) {
+        return;
+    }
+    for (i = 0; i < graph->nmodules; i++) {
+        tc_parse_module_destroy(graph->modules[i].parse);
+        graph->modules[i].parse = NULL;
+    }
+}

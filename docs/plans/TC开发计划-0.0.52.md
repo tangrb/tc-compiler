@@ -357,6 +357,41 @@ M0 进入 M1 前还必须满足：
 - ASan/LSan、悬垂指针和重复释放对抗通过；
 - 达到 M0 冻结的最终 arena 门槛。
 
+M3 的详细实现契约见设计 §9.4–§9.10。测试与验收按下列矩阵执行，不改变 PhaseSpec 已冻结的 B3 门槛：
+
+| 维度 | 必需覆盖 | 入口 |
+| --- | --- | --- |
+| arena 分层 | compilation/function/sem/CT/IR builder/IR 独立创建与销毁；stage 恢复 | `frontend.memory_lifecycle` |
+| retained index | struct/func/member lookup、多模块同名、源序稳定、碰撞/扩容、scratch 释放后有效 | `frontend.memory_lifecycle`、`sem.unit` |
+| 函数 scratch | locals/labels/CFG/DI/flow 在函数返回时释放；OOM/longjmp 清理 | `frontend.memory_lifecycle`、`oom.unit` |
+| CT 所有权 | value tree/cache/image 在 IR 冻结后释放；跨模块共享值不悬垂 | `frontend.memory_lifecycle`、`ct.unit`、`ir.unit` |
+| IR 精确冻结 | 顶层数组与全部间接数组/字符串/aux/image 深度复制；builder 释放后 IR 可用 | `frontend.memory_lifecycle`、`ir.unit` |
+| ParseArena 释放 | SEM-only 与完整分析在最后消费者后释放；lookup/诊断/产物不受影响 | `frontend.memory_lifecycle`、`project.*` |
+| 内存安全 | ASan/LSan、悬垂、重复释放、提前释放、部分冻结、分配失败原子性 | `oom.unit`、`adversarial.frontend_memory`、ASan 工作流 |
+| 语义回归 | static/runtime、W32/W64、四 profile、VM↔AOT、诊断/IR/产物/调试/确定性 | 完整 CTest 与 closeout |
+| 负向变异 | retained 索引遗漏、scratch 提前/延迟释放、CT image 借用、IR 浅冻结、ParseArena 提前释放 | `adversarial.mutation` |
+| 50 轮独立审查 | 10 类生命周期攻击 × 5 种 profile/模式变体；每轮独立临时目录、hash seed 与确定性复跑 | `adversarial.frontend_memory_lifecycle` |
+
+`frontend.memory_lifecycle` 仅在 `TC_FRONTEND_MEMORY_STATS=ON` 构建中注册，输出确定性 `tc-frontend-memory-lifecycle-v1` 报告。报告记录每个 arena 的 requested/live/peak/released bytes、retained lookup 结果、IR 冻结前后身份与 ParseArena 释放计数；RSS 与墙钟不进入确定性字段。
+
+M3 聚焦验收命令：
+
+```sh
+cmake -S . -B .tmp/build-0.0.52 -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON
+cmake --build .tmp/build-0.0.52 -j 4
+ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
+  -R '^(frontend\.memory_lifecycle|frontend\.memory_unit|frontend\.memory_di|oom\.unit|ct\.unit|ir\.unit|sem\.unit)$'
+python3 tests/tools/frontend_memory_baseline.py --build-dir .tmp/build-0.0.52 \
+  --phase B3 --fixture FM-00 --output .tmp/frontend_memory/B3-FM-00.json \
+  --repeat 2 --verify-repeat --check-thresholds
+ctest --test-dir .tmp/build-0.0.52 --output-on-failure -R '^adversarial\.'
+ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
+  -R '^adversarial\.frontend_memory_lifecycle$'
+```
+
+M3 完成后进入 `M3-G16a`，执行 §10 全套 G16a 验收并生成 Bfa、证据 bundle 与 `gate-v0.0.52-g16a`。M3 本身不生成 G16a tag。
+
 ### M3-G16a：G16a 验证与回滚点
 
 - 执行本计划 §10 的 G16a 全套验收，生成 Bfa、证据 bundle 和 `gate-v0.0.52-g16a`；

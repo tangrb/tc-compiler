@@ -77,6 +77,9 @@ TcModuleGraph *tc_module_graph_load_source(
     const TcModuleRootSource *source, const char *const *include_roots,
     size_t ninclude_roots, TcPathContext *paths);
 void tc_module_graph_destroy(TcModuleGraph *graph);
+/* Release every ParseArena after its last frontend consumer.  Module metadata,
+ * paths and import facts remain valid until graph destruction. */
+void tc_module_graph_release_parse(TcModuleGraph *graph);
 
 TcImplError tc_module_detect_root_mode(const uint8_t *bytes, size_t size,
                                        int *out_mode);

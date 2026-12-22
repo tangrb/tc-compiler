@@ -38,6 +38,7 @@ static void print_snapshot(void) {
     const TcMemStageStats *stages = tc_mem_stats_snapshot();
     const TcMemVectorStats *vectors = tc_mem_vector_snapshot();
     const TcMemDiStats *di = tc_mem_di_snapshot();
+    const TcMemLifecycleStats *lifecycle = tc_mem_stats_lifecycle_snapshot();
     int first = 1;
     printf(",\"stages\":{");
     print_stage("lex", &stages[TC_MEM_STAGE_LEX], &first);
@@ -77,6 +78,16 @@ static void print_snapshot(void) {
            sizeof(TcParseType), sizeof(TcParseArg), sizeof(TcParseInstr),
            sizeof(TcParseConstInit), sizeof(TcParseStmt), sizeof(TcParseFunc),
            sizeof(TcType), sizeof(TcInstr), sizeof(TcDiagnostic));
+    printf(",\"lifecycle\":{\"sem_scratch_released_bytes\":%" PRIu64
+           ",\"function_scratch_released_bytes\":%" PRIu64
+           ",\"ct_released_bytes\":%" PRIu64
+           ",\"ir_builder_released_bytes\":%" PRIu64
+           ",\"parse_released_modules\":%" PRIu64 "}",
+           lifecycle->released_bytes[TC_MEM_LIFECYCLE_SEM_SCRATCH],
+           lifecycle->released_bytes[TC_MEM_LIFECYCLE_FUNCTION_SCRATCH],
+           lifecycle->released_bytes[TC_MEM_LIFECYCLE_CT],
+           lifecycle->released_bytes[TC_MEM_LIFECYCLE_IR_BUILDER],
+           lifecycle->parse_released_modules);
 }
 
 static int select_profile(const char *name, TcPlatformProfile *profile) {

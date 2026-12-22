@@ -46,7 +46,7 @@ typedef enum {
 typedef struct {
     uint32_t module;
     size_t decl_index;
-    TcMember *member;
+    TcMemberRetained *member;
     TcCtState state;
     const TcCtValue *value;
     TcCtDiagnostic diag;
@@ -89,12 +89,196 @@ typedef struct {
 } CtScope;
 
 static void *ct_alloc(TcCt *ct, size_t size) {
-    void *p = tc_arena_alloc0(&ct->an->arena, size == 0 ? 1u : size);
+    void *p = tc_arena_alloc0(&ct->an->ct_arena, size == 0 ? 1u : size);
     if (p == NULL) {
         ct->an->impl = TC_IMPL_OOM;
         longjmp(ct->an->env, 1);
     }
     return p;
+}
+
+static void *ct_retained_alloc(TcAnalysis *an, size_t size) {
+    void *p = tc_arena_alloc0(&an->arena, size == 0 ? 1u : size);
+    if (p == NULL) {
+        an->impl = TC_IMPL_OOM;
+        longjmp(an->env, 1);
+    }
+    return p;
+}
+
+static TcSpan ct_copy_span(TcAnalysis *an, TcSpan span) {
+    if (span.file != NULL) {
+        char *copy = (char *)ct_retained_alloc(an, strlen(span.file) + 1u);
+        strcpy(copy, span.file);
+        span.file = copy;
+    }
+    return span;
+}
+
+static const TcInitImage *ct_copy_image(TcAnalysis *an,
+                                        const TcInitImage *source) {
+    TcInitImage *image;
+    uint8_t *bytes;
+    if (source == NULL) {
+        return NULL;
+    }
+    image = (TcInitImage *)ct_retained_alloc(an, sizeof(TcInitImage));
+    bytes = (uint8_t *)ct_retained_alloc(an, source->size);
+    if (source->size != 0u) {
+        memcpy(bytes, source->bytes, source->size);
+    }
+    image->bytes = bytes;
+    image->size = source->size;
+    return image;
+}
+
+typedef struct {
+    const TcCtValue *source;
+    TcCtValue *copy;
+} CtCopyEntry;
+
+typedef struct {
+    CtCopyEntry *entries;
+    size_t cap;
+    size_t count;
+} CtCopyMap;
+
+static size_t ct_copy_hash(const TcCtValue *value) {
+    uint64_t bits = (uint64_t)(uintptr_t)value;
+    bits ^= bits >> 33;
+    bits *= UINT64_C(0xff51afd7ed558ccd);
+    bits ^= bits >> 33;
+    bits *= UINT64_C(0xc4ceb9fe1a85ec53);
+    bits ^= bits >> 33;
+    return (size_t)bits;
+}
+
+static void ct_copy_map_grow(TcAnalysis *an, CtCopyMap *map) {
+    size_t cap = map->cap == 0 ? 16u : map->cap * 2u;
+    CtCopyEntry *entries;
+    size_t i;
+    if (cap < map->cap || cap > SIZE_MAX / sizeof(CtCopyEntry)) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    entries = (CtCopyEntry *)tc_arena_alloc0(&an->ct_arena,
+                                             cap * sizeof(CtCopyEntry));
+    if (entries == NULL) {
+        an->impl = TC_IMPL_OOM;
+        longjmp(an->env, 1);
+    }
+    for (i = 0; i < map->cap; i++) {
+        if (map->entries[i].source != NULL) {
+            size_t slot = ct_copy_hash(map->entries[i].source) & (cap - 1u);
+            while (entries[slot].source != NULL) {
+                slot = (slot + 1u) & (cap - 1u);
+            }
+            entries[slot] = map->entries[i];
+        }
+    }
+    map->entries = entries;
+    map->cap = cap;
+}
+
+static TcCtValue *ct_copy_value(TcAnalysis *an, const TcCtValue *source,
+                                CtCopyMap *map) {
+    TcCtValue *copy;
+    size_t slot;
+    size_t i;
+    if (source == NULL) {
+        return NULL;
+    }
+    if (map->cap == 0u ||
+        map->count + 1u > map->cap - map->cap / 4u) {
+        ct_copy_map_grow(an, map);
+    }
+    slot = ct_copy_hash(source) & (map->cap - 1u);
+    while (map->entries[slot].source != NULL) {
+        if (map->entries[slot].source == source) {
+            return map->entries[slot].copy;
+        }
+        slot = (slot + 1u) & (map->cap - 1u);
+    }
+    copy = (TcCtValue *)ct_retained_alloc(an, sizeof(TcCtValue));
+    *copy = *source;
+    copy->fields = NULL;
+    copy->image = NULL;
+    map->entries[slot].source = source;
+    map->entries[slot].copy = copy;
+    map->count++;
+    if (source->kind == TC_CT_STRUCT) {
+        if (source->nfields > SIZE_MAX / sizeof(TcCtValue *)) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        copy->fields = (TcCtValue **)ct_retained_alloc(
+            an, source->nfields * sizeof(TcCtValue *));
+        for (i = 0; i < source->nfields; i++) {
+            copy->fields[i] = ct_copy_value(an, source->fields[i], map);
+        }
+    }
+    copy->image = ct_copy_image(an, source->image);
+    return copy;
+}
+
+static TcCtDiagnostic ct_copy_diagnostic(TcAnalysis *an,
+                                         TcCtDiagnostic source) {
+    source.span = ct_copy_span(an, source.span);
+    return source;
+}
+
+void tc_ct_release_arena(TcAnalysis *an) {
+    TcCt *source;
+    TcCt *copy;
+    CtCopyMap values;
+    size_t i;
+    if (an == NULL || an->ct == NULL || an->ct_released) {
+        return;
+    }
+    source = (TcCt *)an->ct;
+    memset(&values, 0, sizeof(values));
+    copy = (TcCt *)ct_retained_alloc(an, sizeof(TcCt));
+    memset(copy, 0, sizeof(*copy));
+    copy->an = an;
+    copy->ndecls = source->ndecls;
+    copy->nlocals = source->nlocals;
+    copy->eval_count = source->eval_count;
+    copy->has_failure = source->has_failure;
+    copy->failure = ct_copy_diagnostic(an, source->failure);
+    copy->internal = source->internal;
+    if (source->ndecls > SIZE_MAX / sizeof(TcCtDecl) ||
+        source->nlocals > SIZE_MAX / sizeof(TcCtLocal)) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    copy->decls = (TcCtDecl *)ct_retained_alloc(
+        an, source->ndecls * sizeof(TcCtDecl));
+    copy->locals = (TcCtLocal *)ct_retained_alloc(
+        an, source->nlocals * sizeof(TcCtLocal));
+    for (i = 0; i < source->ndecls; i++) {
+        copy->decls[i] = source->decls[i];
+        copy->decls[i].diag = ct_copy_diagnostic(an, source->decls[i].diag);
+        if (source->decls[i].state == TC_CT_SUCCESS) {
+            copy->decls[i].value = ct_copy_value(an, source->decls[i].value,
+                                                 &values);
+        }
+    }
+    for (i = 0; i < source->nlocals; i++) {
+        copy->locals[i] = source->locals[i];
+        copy->locals[i].stmt = NULL;
+        copy->locals[i].diag = ct_copy_diagnostic(an, source->locals[i].diag);
+        if (source->locals[i].state == TC_CT_SUCCESS) {
+            copy->locals[i].value = ct_copy_value(an, source->locals[i].value,
+                                                  &values);
+        }
+    }
+    an->ct = copy;
+    an->ct_released = 1;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_lifecycle_release(TC_MEM_LIFECYCLE_CT,
+                                   an->ct_arena.total);
+#endif
+    tc_arena_destroy(&an->ct_arena);
 }
 
 static const TcType *scalar_type(TcAnalysis *an, TcTypeTag tag) {
@@ -314,7 +498,7 @@ static int ct_eval_name(CtScope *sc, const TcParseValue *v,
         }
     }
     {
-        TcMember *member = NULL;
+        TcMemberRetained *member = NULL;
         uint32_t module = 0;
         const char **fields = NULL;
         size_t nfields = 0;
@@ -787,27 +971,33 @@ static int ct_eval_decl_slot(CtScope *sc, size_t slot,
     if (sc->depth >= 256u) {
         return ct_internal(sc);
     }
-    if (decl->member == NULL || tc_member_value_const(decl->member) == NULL ||
-        tc_member_type(decl->member) == NULL) {
+    if (decl->member == NULL || decl->member->parse_index >=
+            sc->an->modules[decl->module].info->parse->nconsts ||
+        tc_member_retained_type(decl->member) == NULL) {
         return ct_internal(sc);
     }
-    memset(&inner, 0, sizeof(inner));
-    inner.ct = ct;
-    inner.an = sc->an;
-    inner.module = decl->module;
-    inner.func_member = SIZE_MAX;
-    inner.decl_span = tc_member_value_const(decl->member)->name_span;
-    inner.depth = sc->depth + 1u;
-    decl->state = TC_CT_EVALUATING;
-    ct->eval_count++;
-    if (!ct_eval_init(&inner, &tc_member_value_const(decl->member)->init,
-                      tc_member_type(decl->member), &value)) {
-        decl->state = TC_CT_FAILURE;
-        if (!ct->has_failure) {
-            return ct_internal(&inner);
+    {
+        const TcParseConstDecl *parse_decl =
+            &sc->an->modules[decl->module].info->parse->consts[
+                decl->member->parse_index];
+        memset(&inner, 0, sizeof(inner));
+        inner.ct = ct;
+        inner.an = sc->an;
+        inner.module = decl->module;
+        inner.func_member = SIZE_MAX;
+        inner.decl_span = parse_decl->name_span;
+        inner.depth = sc->depth + 1u;
+        decl->state = TC_CT_EVALUATING;
+        ct->eval_count++;
+        if (!ct_eval_init(&inner, &parse_decl->init,
+                          tc_member_retained_type(decl->member), &value)) {
+            decl->state = TC_CT_FAILURE;
+            if (!ct->has_failure) {
+                return ct_internal(&inner);
+            }
+            decl->diag = ct->failure;
+            return 0;
         }
-        decl->diag = ct->failure;
-        return 0;
     }
     decl->state = TC_CT_SUCCESS;
     decl->value = value;
@@ -871,10 +1061,10 @@ static int ct_eval_local_slot(CtScope *sc, size_t slot,
 /* Start-order tables and the driver.                                        */
 /* ------------------------------------------------------------------------- */
 
-static TcMember *value_member(TcModuleSem *module, size_t decl_index) {
+static TcMemberRetained *value_member(TcModuleSem *module, size_t decl_index) {
     size_t i;
-    for (i = 0; i < module->nmembers; i++) {
-        TcMember *member = &module->members[i];
+    for (i = 0; i < module->nretained; i++) {
+        TcMemberRetained *member = &module->retained[i];
         if ((member->kind == TC_MEM_CONST || member->kind == TC_MEM_STATIC) &&
             member->decl_index == decl_index) {
             return member;
@@ -885,9 +1075,10 @@ static TcMember *value_member(TcModuleSem *module, size_t decl_index) {
 
 static size_t func_member_index(TcModuleSem *module, const TcParseFunc *func) {
     size_t i;
-    for (i = 0; i < module->nmembers; i++) {
-        if (module->members[i].kind == TC_MEM_FUNC &&
-            tc_member_func_const(&module->members[i]) == func) {
+    for (i = 0; i < module->nretained; i++) {
+        if (module->retained[i].kind == TC_MEM_FUNC &&
+            module->retained[i].parse_index ==
+                (size_t)(func - module->info->parse->funcs)) {
             return i;
         }
     }
@@ -1064,7 +1255,7 @@ int tc_ct_run(TcAnalysis *an, TcCtDiagnostic *out_diag) {
 #ifdef TC_FRONTEND_MEMORY_STATS
     tc_mem_stats_set_stage(TC_MEM_STAGE_CT);
 #endif
-    ct = (TcCt *)tc_arena_alloc0(&an->arena, sizeof(TcCt));
+    ct = (TcCt *)tc_arena_alloc0(&an->ct_arena, sizeof(TcCt));
     if (ct == NULL) {
         an->impl = TC_IMPL_OOM;
         return -1;
@@ -1111,7 +1302,7 @@ const TcCtValue *tc_ct_module_value(const TcAnalysis *an, uint32_t module,
 
 const TcCtValue *tc_ct_module_value_by_member(const TcAnalysis *an,
                                               uint32_t module,
-                                              const TcMember *member) {
+                                               const TcMemberRetained *member) {
     if (member == NULL) {
         return NULL;
     }
@@ -1213,12 +1404,14 @@ const TcInitImage *tc_ct_value_image(TcAnalysis *an, const TcCtValue *value,
     uint8_t *bytes;
     size_t size;
     int size_ok = 0;
+    TcArena *arena;
     if (ok != NULL) {
         *ok = 0;
     }
     if (an == NULL || value == NULL) {
         return NULL;
     }
+    arena = an->ct_released ? &an->arena : &an->ct_arena;
     if (value->image != NULL) {
         if (ok != NULL) {
             *ok = 1;
@@ -1233,8 +1426,8 @@ const TcInitImage *tc_ct_value_image(TcAnalysis *an, const TcCtValue *value,
         an->impl = TC_IMPL_INTERNAL;
         return NULL;
     }
-    image = (TcInitImage *)tc_arena_alloc0(&an->arena, sizeof(TcInitImage));
-    bytes = (uint8_t *)tc_arena_alloc0(&an->arena, size);
+    image = (TcInitImage *)tc_arena_alloc0(arena, sizeof(TcInitImage));
+    bytes = (uint8_t *)tc_arena_alloc0(arena, size);
     if (image == NULL || bytes == NULL) {
         /* Image materialization is also a read-only query after Analyze; do
          * not jump into a completed analysis frame. */

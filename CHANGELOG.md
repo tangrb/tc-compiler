@@ -6,12 +6,13 @@
 
 - acceptance 全量运行默认改为逐项 CTest 执行与逐项 checkpoint，新增软时间预算和身份绑定续跑，避免外层超时丢失整批进度。
 - 0.0.52 前端内存优化：私有统计构建、确定性 fixture/PhaseSpec/schema、Parse 热点瘦身与 SEM DI 稀疏化；默认产品 CLI、语言语义、冻结 IR 和目标运行时不变。
+- 0.0.52 M3 生命周期：分离 compilation/SEM/function/CT/IR builder/冻结 IR arena，发布 retained member 索引，深度冻结 IR 所有权，并在最后消费者后释放 scratch 与 ParseArena。
 
 ### 验证
 
 - FM-00 B1：parse peak 23,263,216 B、CLI peak 88,025,248 B、copied bytes 相对 B0 下降 64.46%。
 - FM-00 B2 达到冻结 M2 门槛：SEM peak 4,574,432 B、CLI peak 49,412,080 B；普通小程序 CLI peak 保持 196,608 B，时间双阈值通过。
-- 统计构建完整 CTest 167/167、对抗 21/21、源码变异 55/55、acceptance gates 22/22、closeout 51/51 通过；`frontend.memory_di` 覆盖 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景。
+- 统计构建完整 CTest 169/169、对抗 22/22、源码变异 67/67、50 轮生命周期对抗、acceptance gates 22/22、closeout 51/51 通过；`frontend.memory_di` 覆盖 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景。
 
 ## [0.0.51]
 

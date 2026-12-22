@@ -51,6 +51,7 @@ typedef struct TcMember {
         uint32_t import_target;
     } as;
     size_t decl_index; /* index in parse->consts for const/static */
+    size_t parse_index; /* source array index for the corresponding declaration */
     union {
         struct {
             TcStructDef *sdef;
@@ -60,6 +61,48 @@ typedef struct TcMember {
     } result;
     TcFuncSig sig;
 } TcMember;
+
+/* Stable SEM facts published before CT/IR generation.  Parse pointers are
+ * deliberately excluded; parse_index identifies the source declaration in the
+ * still-live TcParseModule. */
+typedef struct TcMemberRetained {
+    const char *name;
+    TcSpan span;
+    int is_public;
+    TcMemberKind kind;
+    size_t decl_index;
+    uint32_t import_target;
+    union {
+        struct {
+            TcStructDef *sdef;
+            const TcType *type;
+        } structure;
+        const TcType *value_type;
+    } result;
+    TcFuncSig sig;
+    size_t parse_index;
+} TcMemberRetained;
+
+static inline TcStructDef *tc_member_retained_sdef(TcMemberRetained *member) {
+    assert(member->kind == TC_MEM_STRUCT);
+    return member->result.structure.sdef;
+}
+static inline const TcStructDef *tc_member_retained_sdef_const(
+    const TcMemberRetained *member) {
+    assert(member->kind == TC_MEM_STRUCT);
+    return member->result.structure.sdef;
+}
+static inline const TcType *tc_member_retained_type(
+    const TcMemberRetained *member) {
+    assert(member->kind != TC_MEM_IMPORT);
+    return member->kind == TC_MEM_STRUCT ? member->result.structure.type
+                                         : member->result.value_type;
+}
+static inline uint32_t tc_member_retained_import_target(
+    const TcMemberRetained *member) {
+    assert(member->kind == TC_MEM_IMPORT);
+    return member->import_target;
+}
 
 static inline TcParseStruct *tc_member_struct(TcMember *member) {
     assert(member->kind == TC_MEM_STRUCT);
@@ -111,6 +154,10 @@ typedef struct {
     TcModuleInfo *info;
     TcMember *members;
     size_t nmembers;
+    TcMemberRetained *retained;
+    size_t nretained;
+    uint32_t *name_slots; /* retained index + 1; zero is empty */
+    size_t name_cap;
 } TcModuleSem;
 
 typedef struct {
@@ -124,6 +171,11 @@ typedef struct {
 struct TcAnalysis {
     const TcAllocator *alloc;
     TcArena arena;
+    TcArena sem_scratch;
+    TcArena function_scratch;
+    TcArena ct_arena;
+    TcArena ir_builder;
+    TcArena ir_arena;
     TcTypeTable *types;
     unsigned W;
     TcModuleGraph *graph;
@@ -142,6 +194,13 @@ struct TcAnalysis {
     TcIR *ir;
     TcPlatformProfile *profile; /* arena-owned copy bound to TcIR */
     int aot_mode;               /* frontend capability input for raw asm */
+    int retained_published;
+    int parse_released;
+    int ct_released;
+    const char **freeze_file_keys;
+    const char **freeze_file_values;
+    size_t freeze_file_count;
+    size_t freeze_file_cap;
 };
 
 /* --------------------------------------------------------------------- */
@@ -151,6 +210,13 @@ struct TcAnalysis {
 TcMember *tc_sem_find_member(TcModuleSem *module, const char *name);
 TcMember *tc_sem_find_member_in(TcAnalysis *an, uint32_t module,
                                 const char *name);
+TcMemberRetained *tc_sem_find_retained_member(TcModuleSem *module,
+                                              const char *name);
+TcMemberRetained *tc_sem_find_retained_member_in(TcAnalysis *an,
+                                                 uint32_t module,
+                                                 const char *name);
+int tc_sem_publish_retained(TcAnalysis *an);
+void tc_sem_release_scratch(TcAnalysis *an);
 const TcField *tc_sem_find_field(const TcStructDef *def, const char *name);
 TcStructDef *tc_sem_struct_for_type(TcAnalysis *an, const TcType *type);
 unsigned tc_sem_type_bits(const TcAnalysis *an, const TcType *type);
@@ -161,7 +227,8 @@ uint64_t tc_sem_type_size(TcAnalysis *an, const TcType *type, int *ok);
  * const reference.  Name/visibility/forward-reference diagnostics are SEM's;
  * after a successful analysis this only identifies the target. */
 int tc_sem_resolve_const_path(TcAnalysis *an, uint32_t module_index,
-                              const TcParseValue *v, TcMember **out_member,
+                               const TcParseValue *v,
+                               TcMemberRetained **out_member,
                               uint32_t *out_module, const char ***out_fields,
                               size_t *out_nfields);
 /* Resolve an opcode type argument after SEM.  NULL only on an internal

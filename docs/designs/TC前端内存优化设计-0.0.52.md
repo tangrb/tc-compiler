@@ -497,6 +497,78 @@ retained 内容：
 
 CT/IRGen 不得通过已释放的 `TcMemberScratch` 指针访问 parse 数据。它们只能使用 ParseArena 中仍存活的 `TcParseModule`/`TcParseFunc`/`TcParseConstDecl`，或使用 retained index 暴露的稳定 API；具体调用链必须在 M3 前完成所有权审计。
 
+### 9.4 M3 具体内存分区
+
+M3 将 `TcAnalysis` 的宿主内存分为五个具名 arena，全部使用同一 `TcAllocator`，但独立销毁：
+
+| arena | 内容 | 释放点 |
+| --- | --- | --- |
+| `compilation` | profile、result diagnostic、`TcModuleSem`/`TcStructSlot`、retained member、名称索引、长期字符串 | `tc_analysis_destroy` |
+| `sem_scratch` | SEM member 构建、重复检查、签名解析临时数据 | retained 发布后立即销毁 |
+| `function_scratch` | 单函数/程序体的 locals、labels、CFG、DI、flow 与指令临时数组 | 对应 `check_body` 返回时销毁 |
+| `ct_arena` | CT 表、value tree、cache 与临时 image | IR 精确冻结完成后销毁 |
+| `ir_builder` | IR 增长数组、lowering 临时数据与未发布对象图 | IR 精确冻结完成后销毁 |
+| `ir_arena` | 最终 `TcIR` 及全部长期数组、字符串、aux 和 const init image | `tc_analysis_destroy` |
+
+`SourceBytes` 继续在 parse 返回后释放；`TokenArena` 继续在 parse 完成时销毁。M3 不改变 parse AST 的保留周期，但 SEM 成功或诊断复制完成后释放其不再需要的 scratch。完整分析在 IR 冻结后释放各模块 ParseArena；SEM-only 在 retained 发布后释放各模块 ParseArena。模块路径、identity 与 display path 继续由 `TcModuleGraph` 持有，直至 analysis 销毁。
+
+### 9.5 Retained member 模型
+
+`TcMember` 保留为 SEM scratch 类型。M3 新增 `TcMemberRetained`，只包含稳定事实：
+
+```text
+name, span, is_public, kind, decl_index, import_target,
+result.structure.sdef / result.value_type, sig, parse_index
+```
+
+`parse_index` 是对应 `TcParseModule` 中 struct/const/func/import 数组的源序下标；retained member 不保存 parse 指针。每个 `TcModuleSem` 在 compilation arena 中保存：
+
+```text
+TcMemberRetained *retained; size_t nretained;
+uint32_t *name_slots; size_t name_cap; /* member index + 1，0 表示空 */
+```
+
+名称索引使用确定性的开放寻址；hash 只用于查表，不参与成员顺序、诊断或产物顺序。碰撞继续探测，容量不足时确定性扩容。索引建立在 SEM 成功之后，CT、IRGen 和公开 lookup API 只读取 retained member。多模块同名成员仍按 `(module instance, name)` 隔离。
+
+### 9.6 发布与释放协议
+
+1. SEM 使用 scratch member 完成名称、类型、签名、注解、CFG/DI 与安全检查。
+2. 首个结果诊断复制到 compilation-owned `result_diag` 后，或 SEM 成功且类型表冻结后，调用 `tc_sem_publish_retained()`。
+3. 发布函数按源序复制稳定字段、构建名称索引，并使 `TcModuleSem.members/nmembers` 失效。
+4. 发布成功后立即销毁 `sem_scratch`；任何 OOM 保持原 scratch 不变并由 analysis 统一销毁。
+5. `check_body` 为每个函数创建独立 `function_scratch`，返回或 longjmp 前销毁；CFG/DI pool 不得进入 compilation arena。
+6. CT/IRGen 通过 retained API 取 member；需要 parse 数据时按 `parse_index` 访问仍存活的 `TcParseModule`。
+
+### 9.7 IR 精确冻结
+
+IRGen 的一个 `IrBuild` 会话只写 `ir_builder`。冻结时在 `ir_arena` 按精确 count 复制并重接以下对象图：
+
+- `TcIR.modules/structs/funcs/consts/objects/units`；
+- `TcStructDef.fields`、`TcFuncSig.params`、`TcFunc.body`；
+- `TcUnit.blocks/vreg_types/vreg_objects`；
+- `TcBlock.instrs/succs/preds`；
+- `TcInstr.args/switch_targets/aux`，包括 raw asm text、operands、output objects、clobbers、labels 与 line spans；
+- `TcObject.init` 与 `TcConst.init` 的字节 image。
+
+所有字符串和 image 必须复制到 `ir_arena` 或 compilation arena。冻结验证通过后才发布 `an->ir`，随后销毁 `ir_builder` 与 `ct_arena`。失败时不发布部分 IR，也不提前销毁 builder/CT。
+
+### 9.8 CT image 所有权
+
+CT value tree 与缓存 image 在求值期间属于 `ct_arena`。IRGen 通过深度冻结将最终字节复制到 `ir_arena`，`TcIR` 不保留 CT arena 指针。为保持既有私有 CT 查询 API 在 analysis 返回后仍可读取，冻结完成后将 CT 结果表与 value tree 复制到 compilation arena，再销毁 `ct_arena`；复制使用指针 memoization 保留共享 DAG，避免跨模块/跨函数共享值被指数复制。后续按需 image 也在 compilation arena 物化。跨模块共享的 CT value 无需引用计数：求值 arena 在全部 IR 消费者完成后统一销毁，稳定结果随 compilation 生命周期保留。
+
+### 9.9 生命周期遥测与证据
+
+统计构建在现有 stage 统计之外记录 `sem_scratch_released_bytes`、`function_scratch_released_bytes`、`ct_released_bytes`、`ir_builder_released_bytes` 与 `parse_released_modules`。这些字段只进入私有探针报告，不改变产品 CLI、目标运行时或冻结 IR。`frontend.memory_lifecycle` 必须证明：
+
+- retained lookup 在 sem scratch 与 ParseArena 释放后仍返回稳定指针；
+- IR 冻结后 builder/CT 的 live bytes 为零，最终 IR 仍可打印、执行并生成 AOT；
+- 每个释放点的 OOM、longjmp、重复销毁与部分冻结失败均失败关闭；
+- W32/W64 与四 profile 的语义、诊断、IR、产物和确定性不变。
+
+### 9.10 失败原子性
+
+arena 创建、retained 发布、名称索引扩容、CT image 复制和 IR 冻结任一分配失败都映射 `TC_IMPL_OOM`。非法 `parse_index`、悬垂指针、重复释放、冻结图不一致或部分发布映射 `TC_IMPL_INTERNAL`。所有失败路径保持已发布对象不变，并由 `tc_analysis_destroy` 幂等清理。
+
 ## 10. IR 最终化与所有权
 
 ### 10.1 Builder 分离

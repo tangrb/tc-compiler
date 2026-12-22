@@ -6,12 +6,13 @@
 
 - Acceptance now defaults to itemized CTest execution with per-item checkpoints, a soft time budget and identity-bound resume, preventing external timeouts from discarding batch progress.
 - Delivered 0.0.52 frontend-memory optimization: a private statistics build, deterministic fixtures/PhaseSpec/schemas, parse hot-spot reduction and SEM DI sparsification, without changing the default product CLI, language semantics, frozen IR or target runtime.
+- Delivered 0.0.52 M3 lifecycle work: separate compilation/SEM/function/CT/IR-builder/frozen-IR arenas, publish retained member indices, deep-freeze IR ownership and release scratch/ParseArenas after their last consumers.
 
 ### Verification
 
 - FM-00 B1: parse peak 23,263,216 B, CLI peak 88,025,248 B and copied bytes down 64.46% from B0.
 - FM-00 B2 meets the frozen M2 thresholds: 4,574,432 B SEM peak and 49,412,080 B CLI peak; the small-program CLI peak remains 196,608 B and the dual time thresholds pass.
-- The statistics build passes 167/167 CTests, 21/21 adversarial entries, 55/55 source mutants, 22/22 acceptance gates and 51/51 closeout checks; `frontend.memory_di` covers 21 semantic, chunk-order and 4095/4096/4097 scenarios plus 64 fixed-seed generated scenarios.
+- The statistics build passes 169/169 CTests, 22/22 adversarial entries, 67/67 source mutants, 50 lifecycle-adversarial rounds, 22/22 acceptance gates and 51/51 closeout checks; `frontend.memory_di` covers 21 semantic, chunk-order and 4095/4096/4097 scenarios plus 64 fixed-seed generated scenarios.
 
 ## [0.0.51]
 

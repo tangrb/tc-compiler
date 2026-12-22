@@ -50,6 +50,19 @@ typedef struct {
     int linear_fast_path;
 } TcMemDiStats;
 
+typedef enum {
+    TC_MEM_LIFECYCLE_SEM_SCRATCH = 0,
+    TC_MEM_LIFECYCLE_FUNCTION_SCRATCH,
+    TC_MEM_LIFECYCLE_CT,
+    TC_MEM_LIFECYCLE_IR_BUILDER,
+    TC_MEM_LIFECYCLE_COUNT
+} TcMemLifecycleKind;
+
+typedef struct {
+    uint64_t released_bytes[TC_MEM_LIFECYCLE_COUNT];
+    uint64_t parse_released_modules;
+} TcMemLifecycleStats;
+
 void tc_mem_stats_reset(void);
 void tc_mem_stats_set_stage(TcMemStage stage);
 TcMemStage tc_mem_stats_stage(void);
@@ -60,6 +73,9 @@ void tc_mem_stats_copy(size_t size);
 const TcMemStageStats *tc_mem_stats_snapshot(void);
 const TcMemVectorStats *tc_mem_vector_snapshot(void);
 const TcMemDiStats *tc_mem_di_snapshot(void);
+const TcMemLifecycleStats *tc_mem_stats_lifecycle_snapshot(void);
+void tc_mem_stats_lifecycle_release(TcMemLifecycleKind kind, uint64_t bytes);
+void tc_mem_stats_lifecycle_parse_released(size_t modules);
 uint64_t tc_mem_global_peak(void);
 void tc_mem_stats_vector_push(TcMemVectorKind kind);
 void tc_mem_stats_vector_inline_hit(void);

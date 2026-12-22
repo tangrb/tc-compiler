@@ -201,6 +201,25 @@ void *tc_arena_alloc0(TcArena *arena, size_t size) {
     return p;
 }
 
+int tc_arena_contains(const TcArena *arena, const void *pointer) {
+    TcArenaBlock *block;
+    if (arena == NULL || pointer == NULL) {
+        return 0;
+    }
+    block = arena->head;
+    while (block != NULL) {
+        const unsigned char *base =
+            (const unsigned char *)block + align_up(sizeof(TcArenaBlock));
+        uintptr_t address = (uintptr_t)pointer;
+        uintptr_t begin = (uintptr_t)base;
+        if (address >= begin && address - begin < block->size) {
+            return 1;
+        }
+        block = block->next;
+    }
+    return 0;
+}
+
 char *tc_arena_strndup(TcArena *arena, const char *bytes, size_t size) {
     char *copy;
     if (bytes == NULL) {

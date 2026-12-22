@@ -128,6 +128,12 @@ if(TC_FRONTEND_MEMORY_STATS)
     target_include_directories(tc_frontend_memory_probe PRIVATE ${PROJECT_SOURCE_DIR}/src)
     target_compile_definitions(tc_frontend_memory_probe PRIVATE TC_FRONTEND_MEMORY_STATS=1)
     target_compile_options(tc_frontend_memory_probe PRIVATE -Wall -Wextra -Werror -Wpedantic)
+    add_executable(tc_frontend_memory_lifecycle unit/frontend_memory_lifecycle.c)
+    target_link_libraries(tc_frontend_memory_lifecycle PRIVATE tc_core)
+    target_include_directories(tc_frontend_memory_lifecycle PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    target_compile_definitions(tc_frontend_memory_lifecycle PRIVATE TC_FRONTEND_MEMORY_STATS=1)
+    target_compile_options(tc_frontend_memory_lifecycle PRIVATE
+                           -Wall -Wextra -Werror -Wpedantic -UNDEBUG)
 endif()
 
 add_executable(tc_project_manifest_test unit/project_manifest_test.c)
@@ -286,6 +292,12 @@ add_test(NAME toolchain.frontend_memory_fixtures
 add_test(NAME adversarial.frontend_memory
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_memory_adversary.py)
+add_test(NAME adversarial.frontend_memory_lifecycle
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_memory_lifecycle_adversary.py
+                 --vm $<TARGET_FILE:tc-vm> --aot $<TARGET_FILE:tc-aot>)
+set_tests_properties(adversarial.frontend_memory_lifecycle PROPERTIES
+                     LABELS "toolchain;fast" TIMEOUT 300)
 add_test(NAME frontend.memory_preflight_fd
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_preflight_fd.py
@@ -297,8 +309,8 @@ if(TC_FRONTEND_MEMORY_STATS)
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_baseline.py
                      --build-dir ${CMAKE_BINARY_DIR}
-                      --phase B2 --fixture FM-00
-                      --output ${CMAKE_BINARY_DIR}/frontend-memory-b2.json
+                      --phase B3 --fixture FM-00
+                      --output ${CMAKE_BINARY_DIR}/frontend-memory-b3.json
                       --repeat 2 --verify-repeat --check-thresholds)
     set_tests_properties(frontend.memory_baseline PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
@@ -311,6 +323,10 @@ if(TC_FRONTEND_MEMORY_STATS)
                      --output ${CMAKE_BINARY_DIR}/frontend-memory-di.json)
     set_tests_properties(frontend.memory_di PROPERTIES
                          LABELS "unit;toolchain;fast" TIMEOUT 300)
+    add_test(NAME frontend.memory_lifecycle
+             COMMAND tc_frontend_memory_lifecycle)
+    set_tests_properties(frontend.memory_lifecycle PROPERTIES
+                         LABELS "unit;toolchain;fast" TIMEOUT 120)
     add_test(NAME frontend.memory_preflight
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_preflight.py
@@ -1211,6 +1227,10 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "frontend.memory_di")
         list(APPEND tc_labels unit toolchain)
+    elseif(tc_test_name STREQUAL "frontend.memory_lifecycle")
+        list(APPEND tc_labels unit toolchain)
+    elseif(tc_test_name STREQUAL "adversarial.frontend_memory_lifecycle")
+        list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "adversarial.semantics_oracle")
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")

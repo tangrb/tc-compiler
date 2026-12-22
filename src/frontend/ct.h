@@ -36,6 +36,10 @@ typedef struct {
  * (analysis->impl set; the caller must not report a language diagnostic). */
 int tc_ct_run(TcAnalysis *an, TcCtDiagnostic *out_diag);
 
+/* Copy stable CT results to the compilation arena and release the evaluation
+ * arena after IR consumers are done.  Existing private CT queries remain valid. */
+void tc_ct_release_arena(TcAnalysis *an);
+
 /* CT result lookup for IR finalization and unit tests.  Module-level values
  * are keyed by (module instance, declaration index in parse->consts); local
  * consts by (module, function member index or SIZE_MAX for the program body,
@@ -54,7 +58,7 @@ const TcInitImage *tc_ct_value_image(TcAnalysis *an, const TcCtValue *value,
 
 const TcCtValue *tc_ct_module_value_by_member(const TcAnalysis *an,
                                               uint32_t module,
-                                              const TcMember *member);
+                                               const TcMemberRetained *member);
 
 /* 1 for `static var`, 0 for `const`, -1 when the declaration is unknown. */
 int tc_ct_decl_is_static(const TcAnalysis *an, uint32_t module,

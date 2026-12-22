@@ -55,6 +55,7 @@ TcRtStatus tc_arena_init_compact(TcArena *arena, const TcAllocator *alloc);
 void tc_arena_destroy(TcArena *arena);
 void *tc_arena_alloc(TcArena *arena, size_t size);
 void *tc_arena_alloc0(TcArena *arena, size_t size);
+int tc_arena_contains(const TcArena *arena, const void *pointer);
 char *tc_arena_strndup(TcArena *arena, const char *bytes, size_t size);
 char *tc_arena_strdup(TcArena *arena, const char *text);
 

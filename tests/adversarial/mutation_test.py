@@ -557,25 +557,25 @@ MUTANTS = [
     {
         "name": "di-pool-residency",
         "file": "src/frontend/sem.c",
-        "old": "        uint64_t *in_pool = (uint64_t *)an_alloc(s->an, (size_t)(pool_bytes / 2u));\n"
-               "        uint64_t *out_pool = (uint64_t *)an_alloc(s->an, (size_t)(pool_bytes / 2u));\n"
+        "old": "        uint64_t *in_pool = (uint64_t *)function_alloc(s, (size_t)(pool_bytes / 2u));\n"
+               "        uint64_t *out_pool = (uint64_t *)function_alloc(s, (size_t)(pool_bytes / 2u));\n"
                "        size_t start;\n"
-               "        scratch_in = (uint64_t *)an_alloc(\n"
-               "            s->an, block_words * sizeof(uint64_t));\n"
-               "        scratch_out = (uint64_t *)an_alloc(\n"
-               "            s->an, block_words * sizeof(uint64_t));\n"
+               "        scratch_in = (uint64_t *)function_alloc(\n"
+               "            s, block_words * sizeof(uint64_t));\n"
+               "        scratch_out = (uint64_t *)function_alloc(\n"
+               "            s, block_words * sizeof(uint64_t));\n"
                "        for (start = 0; start < nbits; start += TC_DI_BLOCK_LOCALS) {\n"
                "            size_t block_bits = nbits - start;",
         "new": "        size_t start;\n"
-               "        scratch_in = (uint64_t *)an_alloc(\n"
-               "            s->an, block_words * sizeof(uint64_t));\n"
-               "        scratch_out = (uint64_t *)an_alloc(\n"
-               "            s->an, block_words * sizeof(uint64_t));\n"
+               "        scratch_in = (uint64_t *)function_alloc(\n"
+               "            s, block_words * sizeof(uint64_t));\n"
+               "        scratch_out = (uint64_t *)function_alloc(\n"
+               "            s, block_words * sizeof(uint64_t));\n"
                "        for (start = 0; start < nbits; start += TC_DI_BLOCK_LOCALS) {\n"
-               "            uint64_t *in_pool = (uint64_t *)an_alloc(\n"
-               "                s->an, (size_t)(pool_bytes / 2u));\n"
-               "            uint64_t *out_pool = (uint64_t *)an_alloc(\n"
-               "                s->an, (size_t)(pool_bytes / 2u));\n"
+               "            uint64_t *in_pool = (uint64_t *)function_alloc(\n"
+               "                s, (size_t)(pool_bytes / 2u));\n"
+               "            uint64_t *out_pool = (uint64_t *)function_alloc(\n"
+               "                s, (size_t)(pool_bytes / 2u));\n"
                "            size_t block_bits = nbits - start;",
         "target": "tc_frontend_memory_probe",
         "test": [sys.executable, "tests/tools/frontend_memory_di.py",
@@ -702,6 +702,177 @@ MUTANTS = [
         "test": [sys.executable, "tests/tools/frontend_memory_preflight_fd.py",
                  "--tc-aot", "{build}/src/driver/tc-aot"],
     },
+    {
+        "name": "m3-retained-index-omission",
+        "file": "src/frontend/sem.c",
+        "old": "    module->name_slots[slot] = (uint32_t)(index + 1u);",
+        "new": "    module->name_slots[slot] = 0u;",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-sem-scratch-retention",
+        "file": "src/frontend/sem.c",
+        "old": "    tc_arena_destroy(&an->sem_scratch);",
+        "new": "    (void)0;",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-function-scratch-retention",
+        "file": "src/frontend/sem.c",
+        "old": "    s->nlocals = 0;\n"
+               "    s->nlabels = 0;\n"
+               " #ifdef TC_FRONTEND_MEMORY_STATS\n"
+               "    tc_mem_stats_lifecycle_release(TC_MEM_LIFECYCLE_FUNCTION_SCRATCH,\n"
+               "                                   s->an->function_scratch.total);\n"
+               " #endif\n"
+               "    tc_arena_destroy(&s->an->function_scratch);",
+        "new": "    s->nlocals = 0;\n"
+               "    s->nlabels = 0;\n"
+               " #ifdef TC_FRONTEND_MEMORY_STATS\n"
+               "    tc_mem_stats_lifecycle_release(TC_MEM_LIFECYCLE_FUNCTION_SCRATCH,\n"
+               "                                   s->an->function_scratch.total);\n"
+               " #endif",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-ct-image-borrow",
+        "file": "src/frontend/irgen.c",
+        "old": "    if (source == NULL) {\n"
+               "        return NULL;\n"
+               "    }\n"
+               "    image = (TcInitImage *)freeze_alloc(an, sizeof(TcInitImage));",
+        "new": "    if (source == NULL) {\n"
+               "        return NULL;\n"
+               "    }\n"
+               "    return source;\n"
+               "    image = (TcInitImage *)freeze_alloc(an, sizeof(TcInitImage));",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-ir-shallow-args",
+        "file": "src/frontend/irgen.c",
+        "old": "        copy[i].args = (TcArg *)freeze_array(an, source[i].nargs, sizeof(TcArg));",
+        "new": "        copy[i].args = source[i].args;",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-ct-arena-retention",
+        "file": "src/frontend/ct.c",
+        "old": "    tc_arena_destroy(&an->ct_arena);",
+        "new": "    (void)0;",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-ir-builder-retention",
+        "file": "src/frontend/sem.c",
+        "old": "    tc_arena_destroy(&an->ir_builder);\n"
+               "    *out_status = TC_ANALYSIS_OK;",
+        "new": "    *out_status = TC_ANALYSIS_OK;",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-parse-early-release",
+        "file": "src/frontend/sem.c",
+        "old": "    if (tc_ir_build(an) != 0) {",
+        "new": "    release_parse_arenas(an);\n"
+               "    if (tc_ir_build(an) != 0) {",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-retained-void-fnptr",
+        "file": "src/frontend/sem.c",
+        "old": "    case TC_PTYPE_VOID:\n"
+               "        return tc_type_scalar(an->types, TC_TY_VOID);",
+        "new": "    case TC_PTYPE_VOID:\n"
+               "        return tc_type_scalar(an->types, type->scalar);",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-span-file-identity",
+        "file": "src/frontend/irgen.c",
+        "old": "        if (an->freeze_file_keys[i] == span.file) {",
+        "new": "        if (0) {",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-diagnostic-retained-omission",
+        "file": "src/frontend/sem.c",
+        "old": "        const TcDiagnostic *first = tc_diag_buffer_first(an->diags);\n"
+               "        if (first != NULL) {\n"
+               "            set_result_diag(an, first);\n"
+               "            if (tc_sem_publish_retained(an) != 0) {\n"
+               "                an->impl = TC_IMPL_INTERNAL;\n"
+               "                longjmp(an->env, 1);\n"
+               "            }\n"
+               "            if (sem_only) {\n"
+               "                release_parse_arenas(an);\n"
+               "            }\n"
+               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n"
+               "            *out_diag = an->result_diag;\n"
+               "            return an;\n"
+               "        }\n"
+               "    }\n"
+               "    if (tc_sem_publish_retained(an) != 0) {",
+        "new": "        const TcDiagnostic *first = tc_diag_buffer_first(an->diags);\n"
+               "        if (first != NULL) {\n"
+               "            set_result_diag(an, first);\n"
+               "            if (sem_only) {\n"
+               "                release_parse_arenas(an);\n"
+               "            }\n"
+               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n"
+               "            *out_diag = an->result_diag;\n"
+               "            return an;\n"
+               "        }\n"
+               "    }\n"
+               "    if (tc_sem_publish_retained(an) != 0) {",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "m3-sem-only-diagnostic-parse-retention",
+        "file": "src/frontend/sem.c",
+        "old": "        const TcDiagnostic *first = tc_diag_buffer_first(an->diags);\n"
+               "        if (first != NULL) {\n"
+               "            set_result_diag(an, first);\n"
+               "            if (tc_sem_publish_retained(an) != 0) {\n"
+               "                an->impl = TC_IMPL_INTERNAL;\n"
+               "                longjmp(an->env, 1);\n"
+               "            }\n"
+               "            if (sem_only) {\n"
+               "                release_parse_arenas(an);\n"
+               "            }\n"
+               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n"
+               "            *out_diag = an->result_diag;\n"
+               "            return an;\n"
+               "        }\n"
+               "    }\n"
+               "    if (tc_sem_publish_retained(an) != 0) {",
+        "new": "        const TcDiagnostic *first = tc_diag_buffer_first(an->diags);\n"
+               "        if (first != NULL) {\n"
+               "            set_result_diag(an, first);\n"
+               "            if (tc_sem_publish_retained(an) != 0) {\n"
+               "                an->impl = TC_IMPL_INTERNAL;\n"
+               "                longjmp(an->env, 1);\n"
+               "            }\n"
+               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n"
+               "            *out_diag = an->result_diag;\n"
+               "            return an;\n"
+               "        }\n"
+               "    }\n"
+               "    if (tc_sem_publish_retained(an) != 0) {",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
 ]
 
 
@@ -784,6 +955,7 @@ def main() -> int:
             "tc_contract_test": 0, "tc_vm_test": 1, "tc_aot_test": 2,
             "tc_backend_efficiency_test": 3, "tc-aot": 4, "tc-vm": 5, None: 6,
             "tc_frontend_memory_probe": 7, "tc_oom_test": 8,
+            "tc_frontend_memory_lifecycle": 9,
         }
         ordered = sorted(MUTANTS, key=lambda item: (
             target_order.get(item["target"], 99), item["name"]))

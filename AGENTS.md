@@ -143,7 +143,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
-- 0.0.52 M2 已冻结 SEM DI 稀疏化：可达候选过滤、参数不占位、线性 CFG、256 候选分块 pool、虚拟诊断 sequence、4096 上限与 OOM 优先级及 DI 遥测已落地；FM-00 B2 SEM peak 4,574,432 B、CLI peak 49,412,080 B，达到冻结 M2 门槛。回滚点为 `m2-v0.0.52`。统计构建完整 CTest 167/167、对抗 21/21、源码变异 55/55、acceptance gates 22/22、closeout 51/51 通过；M3–M5 与 G16a/G16b 尚未验收。
+- 0.0.52 M2 已冻结 SEM DI 稀疏化：可达候选过滤、参数不占位、线性 CFG、256 候选分块 pool、虚拟诊断 sequence、4096 上限与 OOM 优先级及 DI 遥测已落地；FM-00 B2 SEM peak 4,574,432 B、CLI peak 49,412,080 B，达到冻结 M2 门槛。回滚点为 `m2-v0.0.52`。统计构建完整 CTest 167/167、对抗 21/21、源码变异 55/55、acceptance gates 22/22、closeout 51/51 通过；M4–M5 与 G16a/G16b 尚未验收。
+- 0.0.52 M3 已冻结生命周期分层、retained member index、CT 稳定结果保留、IR 深度冻结与 ParseArena 释放；FM-00 B3 CLI peak 49,412,080 B，达到 62,914,560 B 门槛。回滚点为 `m3-v0.0.52`。统计构建 CTest 169/169、对抗 22/22、源码变异 67/67、50 轮生命周期对抗、ASan/UBSan 聚焦 7/7、acceptance gates 22/22、closeout 51/51 通过。
 
 ### 实现边界与门禁
 
@@ -152,8 +153,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G15 PASS；0.0.48、0.0.49、0.0.50、0.0.51 均已正式发布。
-  默认构建注册 CTest 总数 163（fast 83）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 4 项，共 167 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-  PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件注册 21 项，见 `docs/gates/README.md`。
+  默认构建注册 CTest 总数 164（fast 84）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 5 项，共 169 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+  PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件注册 22 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

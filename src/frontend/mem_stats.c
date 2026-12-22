@@ -14,6 +14,7 @@
 static TcMemStageStats tc_mem_stats[TC_MEM_STAGE_COUNT];
 static TcMemVectorStats tc_mem_vectors[TC_MEM_VECTOR_COUNT];
 static TcMemDiStats tc_mem_di;
+static TcMemLifecycleStats tc_mem_lifecycle;
 static uint64_t tc_mem_global_live;
 static uint64_t tc_mem_global_peak_value;
 static TcMemStage tc_mem_current_stage = TC_MEM_STAGE_PARSE;
@@ -49,6 +50,9 @@ void tc_mem_stats_reset(void) {
     tc_mem_di.blocks = 0;
     tc_mem_di.pool_bytes = 0;
     tc_mem_di.linear_fast_path = 0;
+    memset(tc_mem_lifecycle.released_bytes, 0,
+           sizeof(tc_mem_lifecycle.released_bytes));
+    tc_mem_lifecycle.parse_released_modules = 0;
     tc_mem_global_live = 0;
     tc_mem_global_peak_value = 0;
 }
@@ -114,6 +118,23 @@ const TcMemVectorStats *tc_mem_vector_snapshot(void) {
 
 const TcMemDiStats *tc_mem_di_snapshot(void) {
     return &tc_mem_di;
+}
+
+const TcMemLifecycleStats *tc_mem_stats_lifecycle_snapshot(void) {
+    return &tc_mem_lifecycle;
+}
+
+void tc_mem_stats_lifecycle_release(TcMemLifecycleKind kind, uint64_t bytes) {
+    if (kind >= TC_MEM_LIFECYCLE_SEM_SCRATCH &&
+        kind < TC_MEM_LIFECYCLE_COUNT) {
+        tc_mem_lifecycle.released_bytes[kind] =
+            add_saturating(tc_mem_lifecycle.released_bytes[kind], bytes);
+    }
+}
+
+void tc_mem_stats_lifecycle_parse_released(size_t modules) {
+    tc_mem_lifecycle.parse_released_modules =
+        add_saturating(tc_mem_lifecycle.parse_released_modules, (uint64_t)modules);
 }
 
 uint64_t tc_mem_global_peak(void) {

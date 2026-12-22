@@ -163,6 +163,18 @@ contract check.
   Flow diagnostics carry a virtual `(node, check-order)` sequence and use private ordered insertion;
   target checks precede operand reads even when they reside in different candidate blocks;
   the 4097th diagnostic is `TC_IMPL_INTERNAL`, while allocation failure remains `TC_IMPL_OOM`.
+- Analysis-owned host memory is partitioned into compilation, SEM scratch, per-function scratch,
+  CT, IR-builder and frozen-IR arenas. SEM publishes stable retained members and a deterministic
+  name index before releasing scratch; lookup APIs never depend on parse pointers. Function
+  CFG/DI/flow storage is released when `check_body` returns.
+- CT values and cached images belong to the CT arena. IR finalization deep-copies every retained
+  array, string, operand field path, raw-asm auxiliary array and initializer image into the frozen
+  IR arena before publishing `TcIR`; builder and CT arenas are then destroyed. Parse arenas are
+  released after SEM-only retained publication or after successful IR finalization. Stable CT
+  result tables and value trees are retained in the compilation arena so existing private CT
+  queries remain valid after analysis returns; later image materialization uses that arena.
+- `tc_arena_contains()` is a private host-only ownership probe used by lifecycle tests. It does
+  not change allocator behavior, target runtime layout or the frozen IR contract.
 - `performance_baseline.py --fixtures` delegates to
   `tests/tools/runtime_size_baseline.py` for the fixed 0.0.48 corpus. It runs the
   15 cases on all four profiles by default, checks static/VM expectations, emits
@@ -1113,7 +1125,8 @@ Current implementation status:
 | 0.0.51 release orchestration | Release waits for successful tag CI and ASan runs with a bounded timeout; candidate bundles depend on the macOS host job; already-published releases are rejected before rebuild or asset replacement |
 | 0.0.52 M0 frontend-memory tooling | default-off host statistics build, deterministic fixtures/B0 reports, 125-case stdio/TTY preflight matrix, frozen allocation/struct-size/CI-memory thresholds, profile/freeze-identity checks and CI/ASan/Release wiring implemented; M0 complete, G16a/G16b pending |
 | 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds |
-| 0.0.52 M2 SEM DI sparsification | reachable candidate filtering, parameter-free DI bits, linear CFG fast path, 256-candidate chunk pools, virtual diagnostic sequence/ordered insertion, 4096/OOM priority and DI telemetry implemented; FM-00 B2 meets frozen M2 thresholds; M3–M5 and G16a/G16b pending |
+| 0.0.52 M2 SEM DI sparsification | reachable candidate filtering, parameter-free DI bits, linear CFG fast path, 256-candidate chunk pools, virtual diagnostic sequence/ordered insertion, 4096/OOM priority and DI telemetry implemented; FM-00 B2 meets frozen M2 thresholds |
+| 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds; G16a/G16b pending |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

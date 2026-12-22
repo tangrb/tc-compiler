@@ -56,6 +56,7 @@ typedef struct {
     int flow_ordered;
     size_t flow_node;
     uint32_t flow_order;
+    TcArena *scratch;
 } Sem;
 
 typedef struct {
@@ -82,6 +83,24 @@ static void *an_alloc(TcAnalysis *an, size_t size) {
     if (p == NULL) {
         an->impl = TC_IMPL_OOM;
         longjmp(an->env, 1);
+    }
+    return p;
+}
+
+static void *sem_alloc(TcAnalysis *an, size_t size) {
+    void *p = tc_arena_alloc0(&an->sem_scratch, size);
+    if (p == NULL) {
+        an->impl = TC_IMPL_OOM;
+        longjmp(an->env, 1);
+    }
+    return p;
+}
+
+static void *function_alloc(Sem *s, size_t size) {
+    void *p = tc_arena_alloc0(s->scratch, size);
+    if (p == NULL) {
+        s->an->impl = TC_IMPL_OOM;
+        longjmp(s->an->env, 1);
     }
     return p;
 }
@@ -449,7 +468,7 @@ typedef struct {
 static void member_push(TcAnalysis *an, MemberVec *vec, const TcMember *member) {
     if (vec->count == vec->cap) {
         size_t cap = vec->cap == 0 ? 8u : vec->cap * 2u;
-        TcMember *fresh = (TcMember *)an_alloc(an, cap * sizeof(TcMember));
+        TcMember *fresh = (TcMember *)sem_alloc(an, cap * sizeof(TcMember));
         if (vec->count != 0) {
             memcpy(fresh, vec->members, vec->count * sizeof(TcMember));
         }
@@ -483,7 +502,8 @@ static uint64_t sem_name_hash(const char *text) {
     return hash;
 }
 
-static void sem_name_map_grow(TcAnalysis *an, SemNameMap *map) {
+static void sem_name_map_grow_in(TcAnalysis *an, SemNameMap *map,
+                                 TcArena *arena) {
     size_t cap = map->cap == 0 ? 16u : map->cap * 2u;
     const char **names;
     size_t *values;
@@ -493,8 +513,12 @@ static void sem_name_map_grow(TcAnalysis *an, SemNameMap *map) {
         an->impl = TC_IMPL_INTERNAL;
         longjmp(an->env, 1);
     }
-    names = (const char **)an_alloc(an, cap * sizeof(const char *));
-    values = (size_t *)an_alloc(an, cap * sizeof(size_t));
+    names = (const char **)tc_arena_alloc0(arena, cap * sizeof(const char *));
+    values = (size_t *)tc_arena_alloc0(arena, cap * sizeof(size_t));
+    if (names == NULL || values == NULL) {
+        an->impl = TC_IMPL_OOM;
+        longjmp(an->env, 1);
+    }
     for (i = 0; i < map->cap; i++) {
         if (map->names[i] != NULL) {
             size_t slot = (size_t)(sem_name_hash(map->names[i]) & (cap - 1u));
@@ -508,6 +532,10 @@ static void sem_name_map_grow(TcAnalysis *an, SemNameMap *map) {
     map->names = names;
     map->values = values;
     map->cap = cap;
+}
+
+static void sem_name_map_grow(TcAnalysis *an, SemNameMap *map) {
+    sem_name_map_grow_in(an, map, &an->sem_scratch);
 }
 
 static int sem_name_map_find(const SemNameMap *map, const char *name,
@@ -546,6 +574,26 @@ static void sem_name_map_insert(TcAnalysis *an, SemNameMap *map,
     map->count++;
 }
 
+static void sem_name_map_insert_in(TcAnalysis *an, SemNameMap *map,
+                                   const char *name, size_t value,
+                                   TcArena *arena) {
+    size_t slot;
+    if (map->cap == 0u || map->count + 1u > map->cap - map->cap / 4u) {
+        sem_name_map_grow_in(an, map, arena);
+    }
+    slot = (size_t)(sem_name_hash(name) & (map->cap - 1u));
+    while (map->names[slot] != NULL) {
+        if (strcmp(map->names[slot], name) == 0) {
+            map->values[slot] = value;
+            return;
+        }
+        slot = (slot + 1u) & (map->cap - 1u);
+    }
+    map->names[slot] = name;
+    map->values[slot] = value;
+    map->count++;
+}
+
 static void build_members(TcAnalysis *an) {
     size_t mi;
     for (mi = 0; mi < an->nmodules; mi++) {
@@ -562,6 +610,7 @@ static void build_members(TcAnalysis *an) {
             m.is_public = 1;
             m.kind = TC_MEM_IMPORT;
             m.as.import_target = module->info->import_targets[i];
+            m.parse_index = i;
             member_push(an, &vec, &m);
         }
         for (i = 0; i < parse->nstructs; i++) {
@@ -574,6 +623,7 @@ static void build_members(TcAnalysis *an) {
             m.is_public = parse->structs[i].is_public;
             m.kind = TC_MEM_STRUCT;
             m.as.structure = &parse->structs[i];
+            m.parse_index = i;
             def = (TcStructDef *)an_alloc(an, sizeof(TcStructDef));
             memset(def, 0, sizeof(*def));
             def->id = (uint32_t)id;
@@ -601,6 +651,7 @@ static void build_members(TcAnalysis *an) {
             m.kind = parse->consts[i].is_static ? TC_MEM_STATIC : TC_MEM_CONST;
             m.as.value_decl = &parse->consts[i];
             m.decl_index = i;
+            m.parse_index = i;
             member_push(an, &vec, &m);
         }
         for (i = 0; i < parse->nfuncs; i++) {
@@ -611,11 +662,158 @@ static void build_members(TcAnalysis *an) {
             m.is_public = parse->funcs[i].is_public;
             m.kind = TC_MEM_FUNC;
             m.as.func = &parse->funcs[i];
+            m.parse_index = i;
             member_push(an, &vec, &m);
         }
         module->members = vec.members;
         module->nmembers = vec.count;
     }
+}
+
+static TcSpan retained_span(TcAnalysis *an, TcSpan span) {
+    if (span.file != NULL) {
+        span.file = an_strdup(an, span.file);
+    }
+    return span;
+}
+
+static void retained_index_grow(TcAnalysis *an, TcModuleSem *module) {
+    size_t cap = module->name_cap == 0 ? 16u : module->name_cap * 2u;
+    uint32_t *slots;
+    size_t i;
+    if (cap < module->name_cap || cap > SIZE_MAX / sizeof(uint32_t)) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    slots = (uint32_t *)an_alloc(an, cap * sizeof(uint32_t));
+    for (i = 0; i < module->name_cap; i++) {
+        uint32_t value = module->name_slots[i];
+        if (value != 0u) {
+            size_t slot = (size_t)(sem_name_hash(module->retained[value - 1u].name) &
+                                   (cap - 1u));
+            while (slots[slot] != 0u) {
+                slot = (slot + 1u) & (cap - 1u);
+            }
+            slots[slot] = value;
+        }
+    }
+    module->name_slots = slots;
+    module->name_cap = cap;
+}
+
+static void retained_index_insert(TcAnalysis *an, TcModuleSem *module,
+                                  size_t index) {
+    size_t slot;
+    if (index >= UINT32_MAX) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    if (module->name_cap == 0u ||
+        module->nretained + 1u > module->name_cap - module->name_cap / 4u) {
+        retained_index_grow(an, module);
+    }
+    slot = (size_t)(sem_name_hash(module->retained[index].name) &
+                    (module->name_cap - 1u));
+    while (module->name_slots[slot] != 0u) {
+        if (strcmp(module->retained[module->name_slots[slot] - 1u].name,
+                   module->retained[index].name) == 0) {
+            return;
+        }
+        slot = (slot + 1u) & (module->name_cap - 1u);
+    }
+    module->name_slots[slot] = (uint32_t)(index + 1u);
+}
+
+int tc_sem_publish_retained(TcAnalysis *an) {
+    size_t mi;
+    if (an == NULL || an->retained_published) {
+        return -1;
+    }
+    for (mi = 0; mi < an->nmodules; mi++) {
+        TcModuleSem *module = &an->modules[mi];
+        size_t i;
+        if (module->nmembers > SIZE_MAX / sizeof(TcMemberRetained)) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        module->retained = (TcMemberRetained *)an_alloc(
+            an, (module->nmembers == 0 ? 1u : module->nmembers) *
+                    sizeof(TcMemberRetained));
+        module->nretained = module->nmembers;
+        for (i = 0; i < module->nmembers; i++) {
+            const TcMember *src = &module->members[i];
+            TcMemberRetained *dst = &module->retained[i];
+            memset(dst, 0, sizeof(*dst));
+            dst->name = an_strdup(an, src->name);
+            dst->span = retained_span(an, src->span);
+            dst->is_public = src->is_public;
+            dst->kind = src->kind;
+            dst->decl_index = src->decl_index;
+            dst->parse_index = src->parse_index;
+            dst->sig = src->sig;
+            if (src->kind == TC_MEM_IMPORT) {
+                dst->import_target = src->as.import_target;
+            } else if (src->kind == TC_MEM_STRUCT) {
+                dst->result.structure.sdef = src->result.structure.sdef;
+                dst->result.structure.type = src->result.structure.type;
+            } else {
+                dst->result.value_type = src->result.value_type;
+            }
+            retained_index_insert(an, module, i);
+        }
+        module->members = NULL;
+        module->nmembers = 0;
+    }
+    an->retained_published = 1;
+    tc_sem_release_scratch(an);
+    return 0;
+}
+
+void tc_sem_release_scratch(TcAnalysis *an) {
+    size_t mi;
+    if (an == NULL) {
+        return;
+    }
+    for (mi = 0; mi < an->nmodules; mi++) {
+        an->modules[mi].members = NULL;
+        an->modules[mi].nmembers = 0;
+    }
+ #ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_lifecycle_release(TC_MEM_LIFECYCLE_SEM_SCRATCH,
+                                   an->sem_scratch.total);
+ #endif
+    tc_arena_destroy(&an->sem_scratch);
+}
+
+static TcMemberRetained *find_retained_member(TcModuleSem *module,
+                                              const char *name) {
+    size_t slot;
+    if (module == NULL || name == NULL || module->name_cap == 0u) {
+        return NULL;
+    }
+    slot = (size_t)(sem_name_hash(name) & (module->name_cap - 1u));
+    while (module->name_slots[slot] != 0u) {
+        TcMemberRetained *member = &module->retained[module->name_slots[slot] - 1u];
+        if (strcmp(member->name, name) == 0) {
+            return member;
+        }
+        slot = (slot + 1u) & (module->name_cap - 1u);
+    }
+    return NULL;
+}
+
+TcMemberRetained *tc_sem_find_retained_member(TcModuleSem *module,
+                                              const char *name) {
+    return find_retained_member(module, name);
+}
+
+TcMemberRetained *tc_sem_find_retained_member_in(TcAnalysis *an,
+                                                 uint32_t module,
+                                                 const char *name) {
+    if (an == NULL || module >= an->nmodules) {
+        return NULL;
+    }
+    return find_retained_member(&an->modules[module], name);
 }
 
 static void check_duplicate_members(TcAnalysis *an) {
@@ -1781,17 +1979,102 @@ static const TcType *check_type_arg(Sem *s, const TcParseArg *arg) {
 
 static int out_type_is_pointer_like(const TcType *t);
 
+static const TcType *resolve_retained_type(TcAnalysis *an, uint32_t module_index,
+                                           const TcParseType *type) {
+    const TcType *result;
+    if (type == NULL) {
+        return NULL;
+    }
+    switch (type->kind) {
+    case TC_PTYPE_SCALAR:
+        return tc_type_scalar(an->types, type->scalar);
+    case TC_PTYPE_VOID:
+        return tc_type_scalar(an->types, TC_TY_VOID);
+    case TC_PTYPE_PTR: {
+        const TcType *pointee = resolve_retained_type(an, module_index,
+                                                      type->pointee);
+        return pointee == NULL ? NULL : tc_type_ptr_find(an->types, pointee);
+    }
+    case TC_PTYPE_FNPTR: {
+        const TcType *ret = resolve_retained_type(an, module_index, type->ret);
+        const TcType **params;
+        size_t i;
+        if (ret == NULL) {
+            return NULL;
+        }
+        params = (const TcType **)an_alloc(
+            an, (type->nparams == 0 ? 1u : type->nparams) *
+                    sizeof(const TcType *));
+        for (i = 0; i < type->nparams; i++) {
+            params[i] = resolve_retained_type(an, module_index, type->params[i]);
+            if (params[i] == NULL) {
+                return NULL;
+            }
+        }
+        return tc_type_fnptr_find(an->types, ret, params, type->nparams);
+    }
+    case TC_PTYPE_NAME: {
+        TcMemberRetained *member = NULL;
+        if (type->member != NULL) {
+            if (strcmp(type->base, "Self") == 0) {
+                member = tc_sem_find_retained_member_in(an, module_index,
+                                                        type->member);
+            } else {
+                TcMemberRetained *import = tc_sem_find_retained_member_in(
+                    an, module_index, type->base);
+                if (import == NULL || import->kind != TC_MEM_IMPORT ||
+                    tc_member_retained_import_target(import) ==
+                        TC_MODULE_NO_TARGET) {
+                    return NULL;
+                }
+                member = tc_sem_find_retained_member_in(
+                    an, tc_member_retained_import_target(import), type->member);
+            }
+        } else {
+            member = tc_sem_find_retained_member_in(an, module_index,
+                                                    type->base);
+        }
+        if (member == NULL || member->kind != TC_MEM_STRUCT) {
+            return NULL;
+        }
+        result = tc_member_retained_type(member);
+        return result;
+    }
+    default:
+        return NULL;
+    }
+}
+
 const TcType *tc_sem_resolve_type_arg(TcAnalysis *an, uint32_t module_index,
                                       const TcParseArg *arg) {
-    Sem s;
     if (an == NULL || arg == NULL || module_index >= an->nmodules) {
         return NULL;
     }
-    memset(&s, 0, sizeof(s));
-    s.an = an;
-    s.module_index = module_index;
-    s.module = &an->modules[module_index];
-    return check_type_arg(&s, arg);
+    if (arg->kind == TC_PARG_TYPE) {
+        return resolve_retained_type(an, module_index,
+                                     tc_parse_arg_type_const(arg));
+    }
+    if (arg->kind != TC_PARG_VALUE ||
+        tc_parse_arg_value_const(arg)->kind != TC_PVAL_NAME) {
+        return NULL;
+    }
+    {
+        const TcParseValue *value = tc_parse_arg_value_const(arg);
+        TcParseType type;
+        if (value->nfields > 1u ||
+            (value->nfields == 1u && strcmp(value->base, "Self") == 0)) {
+            return NULL;
+        }
+        memset(&type, 0, sizeof(type));
+        type.kind = TC_PTYPE_NAME;
+        type.base = value->base;
+        type.span = value->base_span;
+        if (value->nfields == 1u) {
+            type.member = value->fields[0];
+            type.member_span = value->field_spans[0];
+        }
+        return resolve_retained_type(an, module_index, &type);
+    }
 }
 
 /* Construct the fnptr<sig> for a directly referenced function. */
@@ -3114,11 +3397,11 @@ static void check_asm_raw(Sem *s, const TcParseAsm *body, size_t operand_count) 
             }
             slot_capacity *= 2u;
         }
-        labels = (AsmLabelDef *)an_alloc(s->an, label_count * sizeof(AsmLabelDef));
-        definition_offsets = (size_t *)an_alloc(s->an,
-                                                label_count * sizeof(size_t));
-        name_slots = (size_t *)an_alloc(s->an,
-                                       slot_capacity * sizeof(size_t));
+        labels = (AsmLabelDef *)function_alloc(s, label_count * sizeof(AsmLabelDef));
+        definition_offsets = (size_t *)function_alloc(
+            s, label_count * sizeof(size_t));
+        name_slots = (size_t *)function_alloc(
+            s, slot_capacity * sizeof(size_t));
         memset(name_slots, 0, slot_capacity * sizeof(size_t));
         label_capacity = label_count;
         label_count = 0u;
@@ -4364,7 +4647,7 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     size_t nlabels = 0;
     SemNameMap first_labels;
     SemNameMap first_locals;
-    s->locals = (TcLocal *)an_alloc(s->an, cap * sizeof(TcLocal));
+    s->locals = (TcLocal *)function_alloc(s, cap * sizeof(TcLocal));
     s->nlocals = 0;
     memset(&first_labels, 0, sizeof(first_labels));
     memset(&first_locals, 0, sizeof(first_locals));
@@ -4373,10 +4656,10 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
             nlabels++;
         }
     }
-    s->labels = (const char **)an_alloc(
-        s->an, (nlabels == 0 ? 1u : nlabels) * sizeof(const char *));
-    s->label_spans = (TcSpan *)an_alloc(
-        s->an, (nlabels == 0 ? 1u : nlabels) * sizeof(TcSpan));
+    s->labels = (const char **)function_alloc(
+        s, (nlabels == 0 ? 1u : nlabels) * sizeof(const char *));
+    s->label_spans = (TcSpan *)function_alloc(
+        s, (nlabels == 0 ? 1u : nlabels) * sizeof(TcSpan));
     s->nlabels = 0;
     for (i = 0; i < nbody; i++) {
         size_t first_index;
@@ -4389,8 +4672,9 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
                              tc_parse_stmt_label_const(&body[i])->name_span,
                              s->label_spans[first_index]);
         } else {
-            sem_name_map_insert(s->an, &first_labels, tc_parse_stmt_label_const(&body[i])->name,
-                                s->nlabels);
+            sem_name_map_insert_in(s->an, &first_labels,
+                                   tc_parse_stmt_label_const(&body[i])->name,
+                                   s->nlabels, s->scratch);
         }
         s->labels[s->nlabels] = tc_parse_stmt_label_const(&body[i])->name;
         s->label_spans[s->nlabels] = tc_parse_stmt_label_const(&body[i])->name_span;
@@ -4410,8 +4694,8 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
                 sem_diag_related(s, TC_CE_DUPLICATE_PARAMETER,
                                  local.span, s->locals[first_index].span);
             } else {
-                sem_name_map_insert(s->an, &first_locals, local.name,
-                                    s->nlocals);
+                sem_name_map_insert_in(s->an, &first_locals, local.name,
+                                       s->nlocals, s->scratch);
             }
             add_local(s, local);
         }
@@ -4437,7 +4721,8 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
             sem_diag_related(s, TC_CE_DUPLICATE_NAME, span,
                              s->locals[first_index].span);
         } else {
-            sem_name_map_insert(s->an, &first_locals, name, s->nlocals);
+            sem_name_map_insert_in(s->an, &first_locals, name, s->nlocals,
+                                   s->scratch);
         }
         memset(&local, 0, sizeof(local));
         local.name = name;
@@ -4966,13 +5251,13 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
     }
     flow.nnodes = nnodes;
     flow.end = (uint32_t)nnodes;
-    flow.nodes = (TcFlowNode *)an_alloc(
-        s->an, (nnodes + 1u) * sizeof(TcFlowNode));
-    flow.node_stmt = (size_t *)an_alloc(s->an, nnodes * sizeof(size_t));
-    flow.stmt_node = (size_t *)an_alloc(
-        s->an, (nbody == 0 ? 1u : nbody) * sizeof(size_t));
-    flow.label_node = (uint32_t *)an_alloc(
-        s->an, (s->nlabels == 0 ? 1u : s->nlabels) * sizeof(uint32_t));
+    flow.nodes = (TcFlowNode *)function_alloc(
+        s, (nnodes + 1u) * sizeof(TcFlowNode));
+    flow.node_stmt = (size_t *)function_alloc(s, nnodes * sizeof(size_t));
+    flow.stmt_node = (size_t *)function_alloc(
+        s, (nbody == 0 ? 1u : nbody) * sizeof(size_t));
+    flow.label_node = (uint32_t *)function_alloc(
+        s, (s->nlabels == 0 ? 1u : s->nlabels) * sizeof(uint32_t));
     for (i = 0; i < nbody; i++) {
         flow.stmt_node[i] = SIZE_MAX;
     }
@@ -5000,8 +5285,8 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
     for (i = 0; i < nnodes; i++) {
         total_succs += flow_succ_count(&flow, s, body, i);
     }
-    succ_pool = (uint32_t *)an_alloc(
-        s->an, (total_succs == 0 ? 1u : total_succs) * sizeof(uint32_t));
+    succ_pool = (uint32_t *)function_alloc(
+        s, (total_succs == 0 ? 1u : total_succs) * sizeof(uint32_t));
     {
         size_t offset = 0;
         for (i = 0; i < nnodes; i++) {
@@ -5016,9 +5301,9 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
             flow.nodes[flow.nodes[i].succs[k]].npred++;
         }
     }
-    pred_pool = (uint32_t *)an_alloc(
-        s->an, (total_succs == 0 ? 1u : total_succs) * sizeof(uint32_t));
-    fill = (size_t *)an_alloc(s->an, (nnodes + 1u) * sizeof(size_t));
+    pred_pool = (uint32_t *)function_alloc(
+        s, (total_succs == 0 ? 1u : total_succs) * sizeof(uint32_t));
+    fill = (size_t *)function_alloc(s, (nnodes + 1u) * sizeof(size_t));
     for (i = 0; i <= nnodes; i++) {
         fill[i] = 0;
     }
@@ -5038,8 +5323,8 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
         }
     }
 
-    flow.reachable = (uint8_t *)an_alloc(s->an, nnodes + 1u);
-    queue = (uint32_t *)an_alloc(s->an, (nnodes + 1u) * sizeof(uint32_t));
+    flow.reachable = (uint8_t *)function_alloc(s, nnodes + 1u);
+    queue = (uint32_t *)function_alloc(s, (nnodes + 1u) * sizeof(uint32_t));
     top = 0;
     flow.reachable[0] = 1;
     queue[top++] = 0;
@@ -5055,10 +5340,10 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
         }
     }
 
-    flow.local_bit = (int *)an_alloc(
-        s->an, (s->nlocals == 0 ? 1u : s->nlocals) * sizeof(int));
-    flow.stmt_bit = (int *)an_alloc(
-        s->an, (nbody == 0 ? 1u : nbody) * sizeof(int));
+    flow.local_bit = (int *)function_alloc(
+        s, (s->nlocals == 0 ? 1u : s->nlocals) * sizeof(int));
+    flow.stmt_bit = (int *)function_alloc(
+        s, (nbody == 0 ? 1u : nbody) * sizeof(int));
     for (i = 0; i < s->nlocals; i++) {
         flow.local_bit[i] = -1;
     }
@@ -5129,8 +5414,8 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
         return;
     }
     if (linear) {
-        uint64_t *state = (uint64_t *)an_alloc(
-            s->an, (size_t)pool_bytes);
+        uint64_t *state = (uint64_t *)function_alloc(
+            s, (size_t)pool_bytes);
         flow.bit_base = 0;
         flow.block_bits = nbits;
         bits_fill(state, flow.nwords, 0);
@@ -5159,13 +5444,13 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
         }
         s->flow_ordered = 0;
     } else {
-        uint64_t *in_pool = (uint64_t *)an_alloc(s->an, (size_t)(pool_bytes / 2u));
-        uint64_t *out_pool = (uint64_t *)an_alloc(s->an, (size_t)(pool_bytes / 2u));
+        uint64_t *in_pool = (uint64_t *)function_alloc(s, (size_t)(pool_bytes / 2u));
+        uint64_t *out_pool = (uint64_t *)function_alloc(s, (size_t)(pool_bytes / 2u));
         size_t start;
-        scratch_in = (uint64_t *)an_alloc(
-            s->an, block_words * sizeof(uint64_t));
-        scratch_out = (uint64_t *)an_alloc(
-            s->an, block_words * sizeof(uint64_t));
+        scratch_in = (uint64_t *)function_alloc(
+            s, block_words * sizeof(uint64_t));
+        scratch_out = (uint64_t *)function_alloc(
+            s, block_words * sizeof(uint64_t));
         for (start = 0; start < nbits; start += TC_DI_BLOCK_LOCALS) {
             size_t block_bits = nbits - start;
             size_t words;
@@ -5258,6 +5543,9 @@ static void check_unit_flow(Sem *s, const TcParseStmt *body, size_t nbody) {
 static void check_body(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
                        const TcParseStmt *body, size_t nbody) {
     size_t i;
+    tc_arena_destroy(&s->an->function_scratch);
+    tc_arena_init(&s->an->function_scratch, s->an->alloc);
+    s->scratch = &s->an->function_scratch;
     build_locals(s, func, sig, body, nbody);
     for (i = 0; i < nbody; i++) {
         s->stmt_index = (int)i;
@@ -5312,6 +5600,17 @@ static void check_body(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     s->skip_safety = 0;
     s->unsafe_context = 0;
     check_unit_flow(s, body, nbody);
+    s->scratch = NULL;
+    s->locals = NULL;
+    s->labels = NULL;
+    s->label_spans = NULL;
+    s->nlocals = 0;
+    s->nlabels = 0;
+ #ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_lifecycle_release(TC_MEM_LIFECYCLE_FUNCTION_SCRATCH,
+                                   s->an->function_scratch.total);
+ #endif
+    tc_arena_destroy(&s->an->function_scratch);
 }
 
 static TcMember *value_member_at(TcModuleSem *module, size_t decl_index) {
@@ -5452,6 +5751,17 @@ static void set_lexsyn_diag(TcAnalysis *an, const TcFrontendDiag *diag) {
     }
 }
 
+static void release_parse_arenas(TcAnalysis *an) {
+    if (an == NULL || an->parse_released) {
+        return;
+    }
+    tc_module_graph_release_parse(an->graph);
+    an->parse_released = 1;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_lifecycle_parse_released(an->nmodules);
+#endif
+}
+
 static TcAnalysis *analyze_impl(const char *root_path,
                                 const TcPlatformProfile *profile,
                                 unsigned addr_width,
@@ -5514,6 +5824,11 @@ static TcAnalysis *analyze_impl(const char *root_path,
     memset(an, 0, sizeof(*an));
     an->alloc = alloc;
     tc_arena_init(&an->arena, alloc);
+    tc_arena_init(&an->sem_scratch, alloc);
+    tc_arena_init(&an->function_scratch, alloc);
+    tc_arena_init(&an->ct_arena, alloc);
+    tc_arena_init(&an->ir_builder, alloc);
+    tc_arena_init(&an->ir_arena, alloc);
     an->W = addr_width;
     an->aot_mode = aot_mode;
     an->graph = graph;
@@ -5581,6 +5896,13 @@ static TcAnalysis *analyze_impl(const char *root_path,
         const TcDiagnostic *first = tc_diag_buffer_first(graph->import_diags);
         if (first != NULL) {
             set_result_diag(an, first);
+            if (tc_sem_publish_retained(an) != 0) {
+                an->impl = TC_IMPL_INTERNAL;
+                longjmp(an->env, 1);
+            }
+            if (sem_only) {
+                release_parse_arenas(an);
+            }
             *out_status = TC_ANALYSIS_DIAGNOSTIC;
             *out_diag = an->result_diag;
             return an;
@@ -5609,12 +5931,24 @@ static TcAnalysis *analyze_impl(const char *root_path,
         const TcDiagnostic *first = tc_diag_buffer_first(an->diags);
         if (first != NULL) {
             set_result_diag(an, first);
+            if (tc_sem_publish_retained(an) != 0) {
+                an->impl = TC_IMPL_INTERNAL;
+                longjmp(an->env, 1);
+            }
+            if (sem_only) {
+                release_parse_arenas(an);
+            }
             *out_status = TC_ANALYSIS_DIAGNOSTIC;
             *out_diag = an->result_diag;
             return an;
         }
     }
+    if (tc_sem_publish_retained(an) != 0) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
     if (sem_only) {
+        release_parse_arenas(an);
         *out_status = TC_ANALYSIS_OK;
         return an;
     }
@@ -5642,6 +5976,12 @@ static TcAnalysis *analyze_impl(const char *root_path,
         *out_impl = an->impl != TC_IMPL_OK ? an->impl : TC_IMPL_INTERNAL;
         return an;
     }
+    release_parse_arenas(an);
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_lifecycle_release(TC_MEM_LIFECYCLE_IR_BUILDER,
+                                   an->ir_builder.total);
+#endif
+    tc_arena_destroy(&an->ir_builder);
     *out_status = TC_ANALYSIS_OK;
     return an;
 }
@@ -5758,6 +6098,11 @@ void tc_analysis_destroy(TcAnalysis *analysis) {
     (void)mi;
     tc_type_table_destroy(analysis->types);
     tc_diag_buffer_destroy(analysis->diags);
+    tc_arena_destroy(&analysis->ir_builder);
+    tc_arena_destroy(&analysis->ct_arena);
+    tc_arena_destroy(&analysis->sem_scratch);
+    tc_arena_destroy(&analysis->function_scratch);
+    tc_arena_destroy(&analysis->ir_arena);
     if (analysis->graph != NULL) {
         tc_module_graph_destroy(analysis->graph);
     }
@@ -5833,9 +6178,9 @@ const TcStructDef *tc_analysis_find_struct(const TcAnalysis *analysis,
             continue;
         }
         {
-            TcMember *m = find_member(module, struct_name);
+            TcMemberRetained *m = find_retained_member(module, struct_name);
             if (m != NULL && m->kind == TC_MEM_STRUCT) {
-                return tc_member_sdef_const(m);
+                return tc_member_retained_sdef_const(m);
             }
         }
     }
@@ -5856,8 +6201,8 @@ const TcFuncSig *tc_analysis_find_func(const TcAnalysis *analysis,
             strcmp(module->info->path, module_path) != 0) {
             continue;
         }
-        for (i = 0; i < module->nmembers; i++) {
-            TcMember *member = &module->members[i];
+        for (i = 0; i < module->nretained; i++) {
+            TcMemberRetained *member = &module->retained[i];
             if (member->kind == TC_MEM_FUNC &&
                 strcmp(member->name, func_name) == 0) {
                 return &member->sig;
@@ -5880,7 +6225,7 @@ const char *tc_analysis_member_module(const TcAnalysis *analysis,
             strcmp(module->info->path, module_path) != 0) {
             continue;
         }
-        if (find_member(module, member_name) != NULL) {
+        if (find_retained_member(module, member_name) != NULL) {
             return module->info->path;
         }
     }
@@ -6166,19 +6511,53 @@ static int resolve_const_path(Sem *s, const TcParseValue *v,
 }
 
 int tc_sem_resolve_const_path(TcAnalysis *an, uint32_t module_index,
-                              const TcParseValue *v, TcMember **out_member,
+                               const TcParseValue *v,
+                               TcMemberRetained **out_member,
                               uint32_t *out_module, const char ***out_fields,
                               size_t *out_nfields) {
-    Sem s;
+    TcMemberRetained *member = NULL;
+    uint32_t module = module_index;
+    size_t consumed = 0;
     if (an == NULL || v == NULL || module_index >= an->nmodules) {
         return 0;
     }
-    memset(&s, 0, sizeof(s));
-    s.an = an;
-    s.module_index = module_index;
-    s.module = &an->modules[module_index];
-    return resolve_const_path(&s, v, out_member, out_module, out_fields,
-                              out_nfields);
+    if (v->kind != TC_PVAL_NAME) {
+        return 0;
+    }
+    if (v->nfields == 0) {
+        member = tc_sem_find_retained_member_in(an, module, v->base);
+    } else if (strcmp(v->base, "Self") == 0) {
+        member = tc_sem_find_retained_member_in(an, module, v->fields[0]);
+        consumed = 1;
+    } else {
+        TcMemberRetained *import = tc_sem_find_retained_member_in(
+            an, module, v->base);
+        if (import != NULL && import->kind == TC_MEM_IMPORT &&
+            tc_member_retained_import_target(import) != TC_MODULE_NO_TARGET) {
+            module = tc_member_retained_import_target(import);
+            member = tc_sem_find_retained_member_in(an, module, v->fields[0]);
+            consumed = 1;
+        } else {
+            member = tc_sem_find_retained_member_in(an, module, v->base);
+        }
+    }
+    if (member == NULL || member->kind != TC_MEM_CONST ||
+        tc_member_retained_type(member) == NULL) {
+        return 0;
+    }
+    if (out_member != NULL) {
+        *out_member = member;
+    }
+    if (out_module != NULL) {
+        *out_module = module;
+    }
+    if (out_fields != NULL) {
+        *out_fields = consumed == 0 ? v->fields : v->fields + consumed;
+    }
+    if (out_nfields != NULL) {
+        *out_nfields = v->nfields - consumed;
+    }
+    return 1;
 }
 
 static const TcType *infer_const_value_type(Sem *s, const TcParseValue *v) {

@@ -59,7 +59,7 @@ typedef struct {
 /* ------------------------------------------------------------------------- */
 
 static void *ir_alloc(TcAnalysis *an, size_t size) {
-    void *p = tc_arena_alloc0(&an->arena, size == 0 ? 1u : size);
+    void *p = tc_arena_alloc0(&an->ir_builder, size == 0 ? 1u : size);
     if (p == NULL) {
         an->impl = TC_IMPL_OOM;
         longjmp(an->env, 1);
@@ -388,7 +388,7 @@ static void build_static_objects(IrBuild *b) {
             size_t i;
             for (i = 0; i < parse->nconsts; i++) {
                 const TcParseConstDecl *decl = &parse->consts[i];
-                TcMember *member;
+                TcMemberRetained *member;
                 TcCtValue *value;
                 TcObject object;
                 int ok = 0;
@@ -397,14 +397,14 @@ static void build_static_objects(IrBuild *b) {
                 if (!decl->is_static) {
                     continue;
                 }
-                member = tc_sem_find_member(&an->modules[module], decl->name);
-                if (member == NULL || tc_member_type(member) == NULL) {
+                member = tc_sem_find_retained_member(&an->modules[module], decl->name);
+                if (member == NULL || tc_member_retained_type(member) == NULL) {
                     an->impl = TC_IMPL_INTERNAL;
                     return;
                 }
                 value = (TcCtValue *)tc_ct_module_value_by_member(
                     an, module, member);
-                size = tc_sem_type_size(an, tc_member_type(member), &ok);
+                size = tc_sem_type_size(an, tc_member_retained_type(member), &ok);
                 if (value == NULL || !ok) {
                     if (an->impl == TC_IMPL_OK) {
                         an->impl = TC_IMPL_INTERNAL;
@@ -426,7 +426,7 @@ static void build_static_objects(IrBuild *b) {
                 }
                 object.offset = offset;
                 object.size = size;
-                object.type = tc_member_type(member);
+                object.type = tc_member_retained_type(member);
                 object.lifetime = TC_LIFE_PROGRAM;
                 object.init = image;
                 object.writable = 1;
@@ -524,7 +524,7 @@ static void build_funcs(IrBuild *b) {
         size_t i;
         for (i = 0; i < parse->nfuncs; i++) {
             TcParseFunc *func = &parse->funcs[i];
-            TcMember *member = tc_sem_find_member(&an->modules[mi],
+            TcMemberRetained *member = tc_sem_find_retained_member(&an->modules[mi],
                                                   func->name);
             TcFunc *out;
             if (member == NULL || member->kind != TC_MEM_FUNC ||
@@ -565,15 +565,15 @@ static void build_consts(IrBuild *b) {
         size_t i;
         for (i = 0; i < parse->nconsts; i++) {
             const TcParseConstDecl *decl = &parse->consts[i];
-            TcMember *member;
+            TcMemberRetained *member;
             const TcCtValue *value;
             TcConst entry;
             int ok = 0;
             if (decl->is_static) {
                 continue;
             }
-            member = tc_sem_find_member(&an->modules[mi], decl->name);
-            if (member == NULL || tc_member_type(member) == NULL) {
+            member = tc_sem_find_retained_member(&an->modules[mi], decl->name);
+            if (member == NULL || tc_member_retained_type(member) == NULL) {
                 an->impl = TC_IMPL_INTERNAL;
                 return;
             }
@@ -587,7 +587,7 @@ static void build_consts(IrBuild *b) {
             memset(&entry, 0, sizeof(entry));
             entry.module = (uint32_t)mi;
             entry.name = decl->name;
-            entry.type = tc_member_type(member);
+            entry.type = tc_member_retained_type(member);
             if (value->kind == TC_CT_STRUCT) {
                 entry.bits = 0;
                 entry.init = tc_ct_value_image(an, value, &ok);
@@ -816,7 +816,7 @@ typedef struct {
 /* Resolve a value name path to its final SEM identity.  Like SEM, a bare name
  * first resolves a function/program local; then Self./import members. */
 static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
-    TcMember *member = NULL;
+    TcMemberRetained *member = NULL;
     uint32_t member_module = u->module;
     const char **fields = v->fields;
     size_t nfields = v->nfields;
@@ -829,18 +829,18 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
         if (nfields == 0) {
             return 0;
         }
-        member = tc_sem_find_member(&u->an->modules[member_module], fields[0]);
+        member = tc_sem_find_retained_member(&u->an->modules[member_module], fields[0]);
         consumed = 1;
     } else {
-        TcMember *import = tc_sem_find_member(&u->an->modules[u->module],
+        TcMemberRetained *import = tc_sem_find_retained_member(&u->an->modules[u->module],
                                               v->base);
         if (import != NULL && import->kind == TC_MEM_IMPORT) {
             if (nfields == 0 ||
-                tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
+                tc_member_retained_import_target(import) == TC_MODULE_NO_TARGET) {
                 return 0;
             }
-            member_module = tc_member_import_target(import);
-            member = tc_sem_find_member_in(u->an, member_module, fields[0]);
+            member_module = tc_member_retained_import_target(import);
+            member = tc_sem_find_retained_member_in(u->an, member_module, fields[0]);
             consumed = 1;
         }
     }
@@ -848,7 +848,10 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
         fields += consumed;
         nfields -= consumed;
         if (member->kind == TC_MEM_FUNC) {
-            uint32_t id = func_id_for(u->b, member_module, tc_member_func_const(member));
+            const TcParseFunc *func =
+                &u->an->modules[member_module].info->parse->funcs[
+                    member->parse_index];
+            uint32_t id = func_id_for(u->b, member_module, func);
             if (id == UINT32_MAX) {
                 return 0;
             }
@@ -897,11 +900,11 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
             uint32_t vreg;
             uint32_t *indices = NULL;
             const TcType *type = NULL;
-            if (object == UINT32_MAX || tc_member_type(member) == NULL) {
+            if (object == UINT32_MAX || tc_member_retained_type(member) == NULL) {
                 return 0;
             }
-            vreg = alloc_vreg(u, tc_member_type(member), object);
-            if (!lower_resolve_field_path(u, tc_member_type(member), fields, nfields,
+            vreg = alloc_vreg(u, tc_member_retained_type(member), object);
+            if (!lower_resolve_field_path(u, tc_member_retained_type(member), fields, nfields,
                                           &indices, &type)) {
                 return 0;
             }
@@ -2499,7 +2502,7 @@ static uint32_t frame_object(IrBuild *b, const TcType *type, int writable,
     return add_object(b, object);
 }
 
-static int build_unit(IrBuild *b, uint32_t module, TcMember *member,
+static int build_unit(IrBuild *b, uint32_t module, TcMemberRetained *member,
                       uint32_t func_id, const TcParseFunc *func,
                       size_t func_member, const TcParseStmt *body,
                       size_t nbody) {
@@ -2869,20 +2872,14 @@ static int build_units(IrBuild *b) {
         TcParseModule *parse = an->modules[mi].info->parse;
         size_t i;
         for (i = 0; i < parse->nfuncs; i++) {
-            TcMember *member = tc_sem_find_member(&an->modules[mi],
+            TcMemberRetained *member = tc_sem_find_retained_member(&an->modules[mi],
                                                   parse->funcs[i].name);
             size_t fm = SIZE_MAX;
-            size_t k;
             if (member == NULL || member->kind != TC_MEM_FUNC) {
                 an->impl = TC_IMPL_INTERNAL;
                 return 0;
             }
-            for (k = 0; k < an->modules[mi].nmembers; k++) {
-                if (&an->modules[mi].members[k] == member) {
-                    fm = k;
-                    break;
-                }
-            }
+            fm = (size_t)(member - an->modules[mi].retained);
             {
                 uint32_t fid = func_id_for(b, (uint32_t)mi,
                                            &parse->funcs[i]);
@@ -3010,6 +3007,325 @@ static int asm_target_matches_profile(const TcIR *ir, TcAsmTarget target) {
     return strstr(name, "riscv32") != NULL;
 }
 
+static void *freeze_alloc(TcAnalysis *an, size_t size) {
+    void *p = tc_arena_alloc0(&an->ir_arena, size == 0 ? 1u : size);
+    if (p == NULL) {
+        an->impl = TC_IMPL_OOM;
+        longjmp(an->env, 1);
+    }
+    return p;
+}
+
+static void *freeze_array(TcAnalysis *an, size_t count, size_t element) {
+    if (element != 0u && count > SIZE_MAX / element) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    return freeze_alloc(an, count * element);
+}
+
+static char *freeze_strdup(TcAnalysis *an, const char *text) {
+    size_t size;
+    char *copy;
+    if (text == NULL) {
+        return NULL;
+    }
+    size = strlen(text) + 1u;
+    copy = (char *)freeze_alloc(an, size);
+    memcpy(copy, text, size);
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_copy(size);
+#endif
+    return copy;
+}
+
+static TcSpan freeze_span(TcAnalysis *an, TcSpan span) {
+    size_t i;
+    if (span.file == NULL) {
+        return span;
+    }
+    for (i = 0u; i < an->freeze_file_count; i++) {
+        if (an->freeze_file_keys[i] == span.file) {
+            span.file = an->freeze_file_values[i];
+            return span;
+        }
+    }
+    if (an->freeze_file_count == an->freeze_file_cap) {
+        size_t cap = an->freeze_file_cap == 0 ? 8u : an->freeze_file_cap * 2u;
+        const char **keys;
+        const char **values;
+        if (cap < an->freeze_file_cap || cap > SIZE_MAX / sizeof(*keys) ||
+            cap > SIZE_MAX / sizeof(*values)) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        keys = (const char **)ir_alloc(an, cap * sizeof(*keys));
+        values = (const char **)ir_alloc(an, cap * sizeof(*values));
+        if (an->freeze_file_count != 0u) {
+            memcpy(keys, an->freeze_file_keys,
+                   an->freeze_file_count * sizeof(*keys));
+            memcpy(values, an->freeze_file_values,
+                   an->freeze_file_count * sizeof(*values));
+        }
+        an->freeze_file_keys = keys;
+        an->freeze_file_values = values;
+        an->freeze_file_cap = cap;
+    }
+    an->freeze_file_keys[an->freeze_file_count] = span.file;
+    an->freeze_file_values[an->freeze_file_count] =
+        freeze_strdup(an, span.file);
+    span.file = an->freeze_file_values[an->freeze_file_count++];
+    return span;
+}
+
+static const TcInitImage *freeze_image(TcAnalysis *an,
+                                       const TcInitImage *source) {
+    TcInitImage *image;
+    uint8_t *bytes;
+    if (source == NULL) {
+        return NULL;
+    }
+    image = (TcInitImage *)freeze_alloc(an, sizeof(TcInitImage));
+    bytes = (uint8_t *)freeze_alloc(an, source->size);
+    if (source->size != 0u) {
+        memcpy(bytes, source->bytes, source->size);
+#ifdef TC_FRONTEND_MEMORY_STATS
+        tc_mem_stats_copy(source->size);
+#endif
+    }
+    image->bytes = bytes;
+    image->size = source->size;
+    return image;
+}
+
+static TcOperand freeze_operand(TcAnalysis *an, TcOperand source);
+
+static const TcInstrAux *freeze_aux(TcAnalysis *an, const TcInstrAux *source) {
+    TcInstrAux *copy;
+    size_t i;
+    if (source == NULL) {
+        return NULL;
+    }
+    copy = (TcInstrAux *)freeze_alloc(an, sizeof(TcInstrAux));
+    copy->kind = source->kind;
+    if (source->kind == TC_INSTR_AUX_INTRINSIC) {
+        copy->u.intrinsic.id = source->u.intrinsic.id;
+        return copy;
+    }
+    copy->u.asm_body.target = source->u.asm_body.target;
+    copy->u.asm_body.flags = source->u.asm_body.flags;
+    copy->u.asm_body.text = freeze_strdup(an, source->u.asm_body.text);
+    copy->u.asm_body.text_size = source->u.asm_body.text_size;
+    copy->u.asm_body.operand_count = source->u.asm_body.operand_count;
+    copy->u.asm_body.operands = (TcAsmOperand *)freeze_array(
+        an, source->u.asm_body.operand_count, sizeof(TcAsmOperand));
+    for (i = 0; i < source->u.asm_body.operand_count; i++) {
+        copy->u.asm_body.operands[i] = source->u.asm_body.operands[i];
+        copy->u.asm_body.operands[i].src =
+            freeze_operand(an, source->u.asm_body.operands[i].src);
+        copy->u.asm_body.operands[i].span =
+            freeze_span(an, source->u.asm_body.operands[i].span);
+    }
+    copy->u.asm_body.output_object_count =
+        source->u.asm_body.output_object_count;
+    copy->u.asm_body.output_objects = (uint32_t *)freeze_array(
+        an, source->u.asm_body.output_object_count, sizeof(uint32_t));
+    if (source->u.asm_body.output_object_count != 0u) {
+        memcpy(copy->u.asm_body.output_objects,
+               source->u.asm_body.output_objects,
+               source->u.asm_body.output_object_count * sizeof(uint32_t));
+    }
+    copy->u.asm_body.clobber_count = source->u.asm_body.clobber_count;
+    copy->u.asm_body.clobbers = (TcAsmClobber *)freeze_array(
+        an, source->u.asm_body.clobber_count, sizeof(TcAsmClobber));
+    for (i = 0; i < source->u.asm_body.clobber_count; i++) {
+        copy->u.asm_body.clobbers[i] = source->u.asm_body.clobbers[i];
+        copy->u.asm_body.clobbers[i].name =
+            freeze_strdup(an, source->u.asm_body.clobbers[i].name);
+        copy->u.asm_body.clobbers[i].span =
+            freeze_span(an, source->u.asm_body.clobbers[i].span);
+    }
+    copy->u.asm_body.label_count = source->u.asm_body.label_count;
+    copy->u.asm_body.labels = (TcAsmLabel *)freeze_array(
+        an, source->u.asm_body.label_count, sizeof(TcAsmLabel));
+    for (i = 0; i < source->u.asm_body.label_count; i++) {
+        copy->u.asm_body.labels[i] = source->u.asm_body.labels[i];
+        copy->u.asm_body.labels[i].name =
+            freeze_strdup(an, source->u.asm_body.labels[i].name);
+    }
+    copy->u.asm_body.line_count = source->u.asm_body.line_count;
+    copy->u.asm_body.line_spans = (TcAsmLineSpan *)freeze_array(
+        an, source->u.asm_body.line_count, sizeof(TcAsmLineSpan));
+    for (i = 0; i < source->u.asm_body.line_count; i++) {
+        copy->u.asm_body.line_spans[i] = source->u.asm_body.line_spans[i];
+        copy->u.asm_body.line_spans[i].span =
+            freeze_span(an, source->u.asm_body.line_spans[i].span);
+    }
+    return copy;
+}
+
+static TcOperand freeze_operand(TcAnalysis *an, TcOperand source) {
+    TcOperand copy = source;
+    if (source.kind == TC_OP_FIELD) {
+        copy.field.fields = (uint32_t *)freeze_array(
+            an, source.field.nfields, sizeof(uint32_t));
+        if (source.field.nfields != 0u) {
+            memcpy(copy.field.fields, source.field.fields,
+                   source.field.nfields * sizeof(uint32_t));
+        }
+    }
+    return copy;
+}
+
+static TcInstr *freeze_instrs(TcAnalysis *an, const TcInstr *source,
+                              size_t count) {
+    TcInstr *copy;
+    size_t i;
+    copy = (TcInstr *)freeze_array(an, count, sizeof(TcInstr));
+    for (i = 0; i < count; i++) {
+        size_t j;
+        copy[i] = source[i];
+        copy[i].span = freeze_span(an, source[i].span);
+        copy[i].dst = freeze_operand(an, source[i].dst);
+        copy[i].args = (TcArg *)freeze_array(an, source[i].nargs, sizeof(TcArg));
+        for (j = 0; j < source[i].nargs; j++) {
+            copy[i].args[j] = source[i].args[j];
+            copy[i].args[j].name = freeze_strdup(an, source[i].args[j].name);
+            copy[i].args[j].value = freeze_operand(an, source[i].args[j].value);
+        }
+        copy[i].switch_targets = (uint32_t *)freeze_array(
+            an, source[i].ntargets, sizeof(uint32_t));
+        if (source[i].ntargets != 0u) {
+            memcpy(copy[i].switch_targets, source[i].switch_targets,
+                   source[i].ntargets * sizeof(uint32_t));
+        }
+        copy[i].aux = freeze_aux(an, source[i].aux);
+    }
+    return copy;
+}
+
+static TcBlock *freeze_blocks(TcAnalysis *an, const TcBlock *source,
+                              size_t count) {
+    TcBlock *copy;
+    size_t i;
+    copy = (TcBlock *)freeze_array(an, count, sizeof(TcBlock));
+    for (i = 0; i < count; i++) {
+        copy[i] = source[i];
+        copy[i].instrs = freeze_instrs(an, source[i].instrs, source[i].n);
+        copy[i].succs = (uint32_t *)freeze_array(
+            an, source[i].nsucc, sizeof(uint32_t));
+        copy[i].preds = (uint32_t *)freeze_array(
+            an, source[i].npred, sizeof(uint32_t));
+        if (source[i].nsucc != 0u) {
+            memcpy(copy[i].succs, source[i].succs,
+                   source[i].nsucc * sizeof(uint32_t));
+        }
+        if (source[i].npred != 0u) {
+            memcpy(copy[i].preds, source[i].preds,
+                   source[i].npred * sizeof(uint32_t));
+        }
+    }
+    return copy;
+}
+
+static TcUnit *freeze_units(TcAnalysis *an, const TcUnit *source,
+                            size_t count) {
+    TcUnit *copy;
+    size_t i;
+    copy = (TcUnit *)freeze_array(an, count, sizeof(TcUnit));
+    for (i = 0; i < count; i++) {
+        copy[i] = source[i];
+        copy[i].blocks = freeze_blocks(an, source[i].blocks, source[i].nblocks);
+        copy[i].vreg_types = (const TcType **)freeze_array(
+            an, source[i].nvregs, sizeof(const TcType *));
+        copy[i].vreg_objects = (uint32_t *)freeze_array(
+            an, source[i].nvreg_objects, sizeof(uint32_t));
+        if (source[i].nvregs != 0u) {
+            memcpy(copy[i].vreg_types, source[i].vreg_types,
+                   source[i].nvregs * sizeof(const TcType *));
+        }
+        if (source[i].nvreg_objects != 0u) {
+            memcpy(copy[i].vreg_objects, source[i].vreg_objects,
+                   source[i].nvreg_objects * sizeof(uint32_t));
+        }
+    }
+    return copy;
+}
+
+static TcIR *freeze_ir(TcAnalysis *an, const TcIR *source) {
+    TcIR *copy;
+    size_t i;
+    copy = (TcIR *)freeze_alloc(an, sizeof(TcIR));
+    copy->types = source->types;
+    copy->profile = source->profile;
+    copy->nmodules = source->nmodules;
+    copy->modules = (TcModule *)freeze_array(an, source->nmodules,
+                                             sizeof(TcModule));
+    for (i = 0; i < source->nmodules; i++) {
+        copy->modules[i] = source->modules[i];
+        copy->modules[i].path = freeze_strdup(an, source->modules[i].path);
+    }
+    copy->nstructs = source->nstructs;
+    copy->structs = (TcStructDef *)freeze_array(an, source->nstructs,
+                                                sizeof(TcStructDef));
+    for (i = 0; i < source->nstructs; i++) {
+        size_t f;
+        copy->structs[i] = source->structs[i];
+        copy->structs[i].name = freeze_strdup(an, source->structs[i].name);
+        copy->structs[i].fields = (TcField *)freeze_array(
+            an, source->structs[i].nfields, sizeof(TcField));
+        for (f = 0; f < source->structs[i].nfields; f++) {
+            copy->structs[i].fields[f] = source->structs[i].fields[f];
+            copy->structs[i].fields[f].name =
+                freeze_strdup(an, source->structs[i].fields[f].name);
+        }
+    }
+    copy->nobjects = source->nobjects;
+    copy->objects = (TcObject *)freeze_array(an, source->nobjects,
+                                             sizeof(TcObject));
+    for (i = 0; i < source->nobjects; i++) {
+        copy->objects[i] = source->objects[i];
+        copy->objects[i].init = freeze_image(an, source->objects[i].init);
+    }
+    copy->nconsts = source->nconsts;
+    copy->consts = (TcConst *)freeze_array(an, source->nconsts,
+                                           sizeof(TcConst));
+    for (i = 0; i < source->nconsts; i++) {
+        copy->consts[i] = source->consts[i];
+        copy->consts[i].name = freeze_strdup(an, source->consts[i].name);
+        copy->consts[i].init = freeze_image(an, source->consts[i].init);
+    }
+    copy->nunits = source->nunits;
+    copy->units = freeze_units(an, source->units, source->nunits);
+    copy->nfuncs = source->nfuncs;
+    copy->funcs = (TcFunc *)freeze_array(an, source->nfuncs, sizeof(TcFunc));
+    for (i = 0; i < source->nfuncs; i++) {
+        size_t p;
+        copy->funcs[i] = source->funcs[i];
+        copy->funcs[i].name = freeze_strdup(an, source->funcs[i].name);
+        copy->funcs[i].sig.params = (TcParam *)freeze_array(
+            an, source->funcs[i].sig.nparams, sizeof(TcParam));
+        for (p = 0; p < source->funcs[i].sig.nparams; p++) {
+            copy->funcs[i].sig.params[p] = source->funcs[i].sig.params[p];
+            copy->funcs[i].sig.params[p].name =
+                freeze_strdup(an, source->funcs[i].sig.params[p].name);
+        }
+        if (source->funcs[i].body != NULL) {
+            size_t unit_index = (size_t)(source->funcs[i].body - source->units);
+            if (unit_index >= source->nunits) {
+                an->impl = TC_IMPL_INTERNAL;
+                longjmp(an->env, 1);
+            }
+            copy->funcs[i].body = &copy->units[unit_index];
+        }
+    }
+    an->freeze_file_keys = NULL;
+    an->freeze_file_values = NULL;
+    an->freeze_file_count = 0u;
+    an->freeze_file_cap = 0u;
+    return copy;
+}
+
 static int validate_final_ir(TcAnalysis *an, const TcIR *ir) {
     size_t u;
     for (u = 0u; u < ir->nunits; u++) {
@@ -3079,6 +3395,7 @@ static int validate_final_ir(TcAnalysis *an, const TcIR *ir) {
 
 int tc_ir_build(TcAnalysis *an) {
     IrBuild b;
+    TcIR *frozen;
     if (an == NULL || an->ir != NULL || an->ct == NULL) {
         return -1;
     }
@@ -3117,12 +3434,14 @@ int tc_ir_build(TcAnalysis *an) {
 #ifdef TC_FRONTEND_MEMORY_STATS
     tc_mem_stats_set_stage(TC_MEM_STAGE_IR_FROZEN);
 #endif
-    if (!validate_final_ir(an, b.ir)) {
+    frozen = freeze_ir(an, b.ir);
+    if (!validate_final_ir(an, frozen)) {
         if (an->impl == TC_IMPL_OK) {
             an->impl = TC_IMPL_INTERNAL;
         }
         return -1;
     }
-    an->ir = b.ir;
+    tc_ct_release_arena(an);
+    an->ir = frozen;
     return 0;
 }
