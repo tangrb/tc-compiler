@@ -645,6 +645,63 @@ MUTANTS = [
         "target": "tc_oom_test",
         "test": ["{build}/tests/tc_oom_test"],
     },
+    {
+        "name": "di-cross-block-target-order",
+        "file": "src/frontend/sem.c",
+        "old": "    if (!bits_get(flow->nodes[node].in, (size_t)bit - flow->bit_base)) {\n"
+               "        s->flow_order = 0;\n"
+               "        sem_diag_flow(s, TC_CE_UNINITIALIZED, instr->dst_base_span);\n"
+               "    }",
+        "new": "    if (!bits_get(flow->nodes[node].in, (size_t)bit - flow->bit_base)) {\n"
+               "        s->flow_order = 2;\n"
+               "        sem_diag_flow(s, TC_CE_UNINITIALIZED, instr->dst_base_span);\n"
+               "    }",
+        "target": "tc_frontend_memory_probe",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "chunked-target-read-order"],
+    },
+    {
+        "name": "frontend-evidence-symlink-escape",
+        "file": "tests/tools/frontend_memory_contract.py",
+        "old": "    try:\n"
+               "        path.relative_to(resolved_root)\n"
+               "    except ValueError as exc:\n"
+               "        raise ContractError(f\"{label} escapes evidence root\") from exc",
+        "new": "    try:\n"
+               "        path.relative_to(resolved_root)\n"
+               "    except ValueError:\n"
+               "        pass",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/frontend_memory_adversary.py"],
+    },
+    {
+        "name": "frontend-stats-input-alias-disable",
+        "file": "src/frontend/mem_stats.c",
+        "old": "        tc_mem_stats_output_disabled = 1;",
+        "new": "        (void)tc_mem_stats_output_disabled;",
+        "target": "tc-vm",
+        "test": [sys.executable, "tests/tools/frontend_memory_stats_isolation.py",
+                 "--build-dir", "{build}", "--fixture", "FM-SMALL"],
+    },
+    {
+        "name": "frontend-stats-atomic-publish",
+        "file": "src/frontend/mem_stats.c",
+        "old": "    if (!failed && rename(temporary, path) == 0) {",
+        "new": "    if (!failed && rename(temporary, temporary) == 0) {",
+        "target": "tc-vm",
+        "test": [sys.executable, "tests/tools/frontend_memory_stats_isolation.py",
+                 "--build-dir", "{build}", "--fixture", "FM-SMALL"],
+    },
+    {
+        "name": "frontend-preflight-raw-state",
+        "file": "src/driver/aot_driver.c",
+        "old": "        if (raw_asm) {",
+        "new": "        if (0) {",
+        "target": "tc-aot",
+        "test": [sys.executable, "tests/tools/frontend_memory_preflight_fd.py",
+                 "--tc-aot", "{build}/src/driver/tc-aot"],
+    },
 ]
 
 

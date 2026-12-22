@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import random
 import subprocess
 import sys
 import tempfile
@@ -126,7 +127,8 @@ def render_case(case: Case) -> tuple[str, dict[tuple[int, str, str], tuple[int, 
             record(text, index, "read", base_name(stmt.value))
         elif kind == "ptr_copy_decl":
             text = f"var {stmt.name}: ptr<int32> = copy ptr<int32>, {stmt.value}"
-            record(text, index, "read", base_name(stmt.value))
+            record(text, index, "read", base_name(stmt.value),
+                   text.rfind(",") + 1)
         elif kind == "label":
             text = f"label {stmt.name}:"
         elif kind == "br":
@@ -367,6 +369,14 @@ def make_cases() -> list[Case]:
     cases.append(Case("chunked-diagnostic-order", ordered,
                       expected="TC_CE_UNINITIALIZED", expected_name="v299",
                       expected_candidates=300))
+    target_read: list[Stmt] = [Stmt("br", "L")]
+    target_read.extend(Stmt("var", f"v{i}") for i in range(300))
+    target_read.append(Stmt("label", "L"))
+    target_read.append(Stmt("assign", "v299", "v0"))
+    target_read.extend(Stmt("write", value=f"v{i}") for i in range(300))
+    cases.append(Case("chunked-target-read-order", target_read,
+                      expected="TC_CE_UNINITIALIZED", expected_name="v299",
+                      expected_candidates=300))
     for count in (4095, 4096, 4097):
         stmts = [Stmt("br", "L"), Stmt("var", "x"), Stmt("label", "L")]
         stmts.extend(Stmt("write", value="x") for _ in range(count))
@@ -375,6 +385,62 @@ def make_cases() -> list[Case]:
                           expected_candidates=1,
                           expect_impl_internal=count > MAX_DIAGNOSTICS))
     return cases
+
+
+def make_fuzz_case(seed: int) -> Case:
+    rng = random.Random(seed)
+    count = rng.randint(2, 40)
+    names = [f"v{i}" for i in range(count)]
+    bool_names = [f"b{i}" for i in range(rng.randint(0, min(4, count)))]
+    prefix: list[Stmt] = []
+    skipped: list[Stmt] = []
+    split = rng.randint(0, count)
+    for index, name in enumerate(names):
+        (prefix if index < split else skipped).append(Stmt("var", name))
+    for name in bool_names:
+        (prefix if rng.randrange(2) else skipped).append(Stmt("bool_var", name))
+    if count >= 2 and rng.randrange(2):
+        skipped.append(Stmt("addr_decl", "p", names[0]))
+        skipped.append(Stmt("ptr_copy_decl", "q", "p"))
+    labels = [f"L{i}" for i in range(rng.randint(1, 8))]
+    body: list[Stmt] = [Stmt("label", label) for label in labels]
+    emitted_r = False
+    for _ in range(rng.randint(5, 90)):
+        choice = rng.randrange(10)
+        if choice == 0:
+            body.append(Stmt("write", value=rng.choice(names)))
+        elif choice == 1:
+            body.append(Stmt("br", rng.choice(labels)))
+        elif choice == 2:
+            body.append(Stmt("br_if", rng.choice(labels),
+                             rng.choice(bool_names + ["true"])))
+        elif choice == 3:
+            targets = tuple(rng.choice(labels)
+                            for _ in range(rng.randint(1, 4)))
+            body.append(Stmt("switch", "S", rng.choice(names + ["1"]), targets))
+        elif choice == 4:
+            body.append(Stmt("write", value=rng.choice(names)))
+        elif choice == 5:
+            body.append(Stmt("assign", rng.choice(names),
+                             rng.choice(names + ["2"])))
+        elif choice == 6:
+            body.append(Stmt("read_target", rng.choice(names)))
+        elif choice == 7 and not emitted_r and "p" in {s.name for s in skipped}:
+            body.append(Stmt("ptr_copy_decl", "r", "p"))
+            emitted_r = True
+        elif choice == 8:
+            body.append(Stmt("trap"))
+        else:
+            body.append(Stmt("write", value=rng.choice(names)))
+    case = Case(f"fuzz-{seed}",
+                prefix + [Stmt("br", labels[0])] + skipped + body)
+    reference = build_reference(case)
+    case.expected_candidates = len(reference.candidates)
+    case.expected_linear = False
+    if reference.dense_diags:
+        case.expected = "TC_CE_UNINITIALIZED"
+        case.expected_name = reference.dense_diags[0][2]
+    return case
 
 
 def validate_expectation(case: Case, reference: Reference) -> None:
@@ -562,19 +628,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--require-m2", action="store_true")
     parser.add_argument("--case", action="append", default=[])
+    parser.add_argument("--fuzz-count", type=int, default=0)
+    parser.add_argument("--fuzz-seed", type=int, default=0)
     args = parser.parse_args(argv)
     tc_vm = args.build_dir / "src/driver/tc-vm"
     probe = args.build_dir / "tests/tc_frontend_memory_probe"
     require(tc_vm.is_file(), f"tc-vm is missing: {tc_vm}")
     require(probe.is_file(), f"frontend memory probe is missing: {probe}")
     require(args.timeout > 0, "timeout must be positive")
+    require(args.fuzz_count >= 0, "fuzz count must be nonnegative")
     args.work_dir.mkdir(parents=True, exist_ok=True)
     selected = set(args.case)
-    cases = [case for case in make_cases()
-             if not selected or case.name in selected]
+    base_cases = make_cases()
+    cases = [case for case in base_cases if not selected or case.name in selected]
+    if args.fuzz_count:
+        cases.extend(make_fuzz_case(args.fuzz_seed + index)
+                     for index in range(args.fuzz_count))
     require(bool(cases), "no selected DI cases")
-    require(selected <= {case.name for case in make_cases()},
-            f"unknown case selection: {sorted(selected - {case.name for case in make_cases()})}")
+    require(selected <= {case.name for case in base_cases},
+            f"unknown case selection: {sorted(selected - {case.name for case in base_cases})}")
 
     results = []
     with tempfile.TemporaryDirectory(prefix="m2-di-", dir=args.work_dir) as temporary:
@@ -596,7 +668,7 @@ def main(argv: list[str] | None = None) -> int:
             telemetry = check_probe(case, source_path, reference, probe,
                                     args.profile, args.timeout, args.require_m2)
             diag_order = None
-            if case.name == "chunked-diagnostic-order":
+            if len(reference.dense_diags) > 1 and not case.expect_impl_internal:
                 diag_order = check_diag_order(case, source_path, locations,
                                               reference, probe, args.profile,
                                               args.timeout)

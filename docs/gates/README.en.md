@@ -27,9 +27,9 @@ semantic authorities.
 ## Current conclusion
 
 - G0–G15 PASS. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- Version 0.0.52 M2 SEM DI sparsification is complete and FM-00 B2 meets the frozen M2 thresholds; M3–M5 and G16a/G16b remain pending.
+- Version 0.0.52 M2 SEM DI sparsification is frozen and FM-00 B2 meets the frozen M2 thresholds; M3–M5 and G16a/G16b remain pending.
 - The default suite registers 163 CTests (83 fast); statistics builds add 4 entries for 167 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
-- The current 0.0.52 M2 statistics build passes 167/167 CTests, 21/21 adversarial entries, 50/50 source mutants, 22/22 acceptance gates and 51/51 closeout checks.
+- Version 0.0.52 M2 is frozen with rollback point `m2-v0.0.52`; the current statistics build passes 167/167 CTests, 21/21 adversarial entries, 55/55 source mutants, 22/22 acceptance gates and 51/51 closeout checks.
 - PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. Long-branch coverage remains release-only and nightly.
 - Test infrastructure provides bounded parallelism, identity-bound resume, evidence reuse, candidate bundles, impact analysis, process-tree snapshots and targeted incremental mutation. Performance reports use frozen calibration and current toolchain identity only.
 - Current capabilities, implementation boundaries and reproduction commands are in the

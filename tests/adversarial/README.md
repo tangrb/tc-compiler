@@ -66,8 +66,8 @@ review obligations at PR, candidate and release layers.
 | `adversarial.backend_efficiency_m4` | `backend_efficiency_m4_adversary.py` | Bf evidence, report schema/CLI/publication failure closure, debug artifact invariance and O0/O2 determinism | `toolchain`, `aot`, `slow` |
 | `adversarial.harness_timeout` | `harness_timeout_adversary.py` | Deadline clamping, bounded cleanup, cleanup-result precedence, snapshot failure, PID reuse and cached libproc binding | `toolchain`, `fast` |
 | `adversarial.acceptance` | `acceptance_adversary.py` | Missing/duplicate shards, SKIP/disabled, identity mismatch, evidence tampering/path traversal and failed/incomplete resume rejection | `toolchain`, `fast` |
-| `adversarial.frontend_memory` | `frontend_memory_adversary.py` | PhaseSpec/fixture/report/evidence drift, profile/freeze identity, allocation/struct-size thresholds, RSS separation, rollback and conditional-item failure closure | `toolchain`, `fast` |
-| `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input, frame/call priority, three-backend FP-state save/restore, frontend scratch/vector/string contracts, bounded preflight descriptors, report contracts and stage evidence | `toolchain`, `slow` |
+| `adversarial.frontend_memory` | `frontend_memory_adversary.py` | PhaseSpec/fixture/report/evidence drift, evidence-root symlink escape, profile/freeze identity, allocation/struct-size thresholds, RSS separation, rollback and conditional-item failure closure | `toolchain`, `fast` |
+| `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input, frame/call priority, three-backend FP-state save/restore, frontend scratch/vector/string contracts, cross-block DI order, statistics aliases and atomic publication, raw-asm preflight state, bounded preflight descriptors, report contracts and stage evidence | `toolchain`, `slow` |
 | `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 44 negative mutants | `toolchain`, `aot`, `slow` |
 
 ## Coverage snapshot
@@ -90,7 +90,7 @@ The current suite covers:
 - 118 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 21 harness deadline/cleanup/process-identity/libproc fail-closed checks;
 - 22 acceptance state/evidence, bundle and impact-analysis fail-closed checks;
-- 50 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
+- 55 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for

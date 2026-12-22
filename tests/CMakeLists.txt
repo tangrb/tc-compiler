@@ -307,6 +307,7 @@ if(TC_FRONTEND_MEMORY_STATS)
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_di.py
                      --build-dir ${CMAKE_BINARY_DIR}
                      --require-m2
+                      --fuzz-count 64
                      --output ${CMAKE_BINARY_DIR}/frontend-memory-di.json)
     set_tests_properties(frontend.memory_di PROPERTIES
                          LABELS "unit;toolchain;fast" TIMEOUT 300)

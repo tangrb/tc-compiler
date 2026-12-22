@@ -136,6 +136,8 @@ contract check.
   arena block payload/peak, copy, vector and DI counters for the private frontend-memory
   probe and `TC_FRONTEND_MEMORY_STATS_OUT` exit snapshot. It adds no product CLI option,
   no freestanding fields and no target-runtime dependency.
+  The snapshot is written to a private same-directory temporary file and atomically
+  renamed only after a complete write; source/import aliases are rejected before reading.
   The 0.0.52 PhaseSpec freezes allocation-count, struct-size and CI-memory limits;
   reports must match the frozen fixture/profile and the freeze commit must be an ancestor
   of the validated candidate. The preflight matrix covers 125 file/pipe/devnull/closed/TTY
@@ -151,13 +153,15 @@ contract check.
 - Retained identifiers are interned in the compilation string pool. Token arenas are released
   after parsing; raw asm text and line spans are copied to the parse arena before that release.
   Driver import preflight destroys its token arena after each logical line and reopens one input
-  descriptor at a time, verifying its recorded identity before reading.
+  descriptor at a time, verifying its recorded identity before reading. Raw asm bodies
+  are tracked across physical lines so import-looking raw text is not queued as a module.
 - Vector telemetry roles are explicit parameters compiled out of default builds; default and
   statistics builds share the same `TcChunkVec` layout and default builds contain no statistics fields.
 - SEM DI retains bits only for reachable `var` reads, assignment/`read` targets, field-path bases
   and `addr` escapes. Parameters, constants and module statics do not consume DI bits. Linear CFGs
   use one source-order pass; general CFGs process 256-candidate blocks with one reusable in/out pool.
   Flow diagnostics carry a virtual `(node, check-order)` sequence and use private ordered insertion;
+  target checks precede operand reads even when they reside in different candidate blocks;
   the 4097th diagnostic is `TC_IMPL_INTERNAL`, while allocation failure remains `TC_IMPL_OOM`.
 - `performance_baseline.py --fixtures` delegates to
   `tests/tools/runtime_size_baseline.py` for the fixed 0.0.48 corpus. It runs the

@@ -137,6 +137,22 @@ def safe_relative(value: object, label: str) -> str:
     return value
 
 
+def evidence_file(root: Path, relative: str, label: str) -> Path:
+    safe_relative(relative, label)
+    try:
+        resolved_root = root.resolve(strict=True)
+        path = (root / relative).resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise ContractError(f"cannot resolve {label}: {exc}") from exc
+    require(resolved_root.is_dir(), f"{label} root is not a directory")
+    try:
+        path.relative_to(resolved_root)
+    except ValueError as exc:
+        raise ContractError(f"{label} escapes evidence root") from exc
+    require(path.is_file(), f"{label} is not a regular file: {relative}")
+    return path
+
+
 def string_list(value: object, label: str, allowed: set[str] | None = None) -> list[str]:
     require(isinstance(value, list) and value, f"{label} must be a nonempty array")
     require(all(isinstance(item, str) and item for item in value),
@@ -941,8 +957,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
         safe_relative(item["path"], "measurement.path")
         sha256(item["sha256"], "measurement.sha256")
         if evidence_root is not None:
-            path = evidence_root / item["path"]
-            require(path.is_file(), f"measurement artifact missing: {path}")
+            path = evidence_file(evidence_root, item["path"], "measurement artifact")
             require(file_sha256(path) == item["sha256"],
                     f"measurement artifact hash drifted: {path}")
             validate_measurement_artifact(path, item, phase, payload, manifest,
@@ -969,8 +984,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
         safe_relative(item["evidence"], "test.evidence")
         sha256(item["sha256"], "test evidence sha256")
         if evidence_root is not None:
-            path = evidence_root / item["evidence"]
-            require(path.is_file(), f"test evidence missing: {item['evidence']}")
+            path = evidence_file(evidence_root, item["evidence"], "test evidence")
             require(file_sha256(path) == item["sha256"],
                     f"test evidence hash drifted: {item['evidence']}")
             validate_test_artifact(path)
@@ -988,8 +1002,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
         safe_relative(item["evidence"], "mutation.evidence")
         sha256(item["sha256"], "mutation evidence sha256")
         if evidence_root is not None:
-            path = evidence_root / item["evidence"]
-            require(path.is_file(), f"mutation evidence missing: {item['evidence']}")
+            path = evidence_file(evidence_root, item["evidence"], "mutation evidence")
             require(file_sha256(path) == item["sha256"],
                     f"mutation evidence hash drifted: {item['evidence']}")
             validate_mutation_artifact(path)
@@ -1006,8 +1019,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
         safe_relative(item["evidence"], "conditional.evidence")
         sha256(item["sha256"], "conditional evidence sha256")
         if evidence_root is not None:
-            path = evidence_root / item["evidence"]
-            require(path.is_file(), f"conditional evidence missing: {item['evidence']}")
+            path = evidence_file(evidence_root, item["evidence"], "conditional evidence")
             require(file_sha256(path) == item["sha256"],
                     f"conditional evidence hash drifted: {item['evidence']}")
             require(path.stat().st_size > 0,
@@ -1024,8 +1036,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
         safe_relative(item["path"], "artifact.path")
         sha256(item["sha256"], "artifact.sha256")
         if evidence_root is not None:
-            path = evidence_root / item["path"]
-            require(path.is_file(), f"evidence artifact missing: {path}")
+            path = evidence_file(evidence_root, item["path"], "evidence artifact")
             require(file_sha256(path) == item["sha256"],
                     f"evidence artifact hash drifted: {path}")
             require(path.stat().st_size > 0, f"evidence artifact is empty: {path}")

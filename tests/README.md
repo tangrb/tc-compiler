@@ -236,13 +236,15 @@ python3 tests/tools/frontend_memory_baseline.py \
 ```
 
 `TC_FRONTEND_MEMORY_STATS` 默认关闭；启用后只构建宿主私有探针统计，不改变产品 CLI 或目标运行时。
-`frontend.memory_baseline` 仅在统计构建中注册，验证 FM-00 B1 deterministic_core 重复性与冻结门槛；RSS 与墙钟时间只进入
+`frontend.memory_baseline` 仅在统计构建中注册，验证 FM-00 B2 deterministic_core 重复性与冻结门槛；B1 结果见 M1 记录，RSS 与墙钟时间只进入
 `observational_full`。`frontend.memory_preflight` 在同一统计构建中运行 125 组 stdin/stdout/stderr 组合，
 覆盖普通文件、pipe、`/dev/null`、关闭和终端，并验证 `/dev/null` 同源别名仍按既有身份规则返回用法错误。
 `frontend.memory_stats_isolation`
-验证预检后阶段恢复、空统计路径不写文件以及启用后的快照形状。
+验证预检后阶段恢复、空统计路径不写文件、启用后的快照形状、符号链接/输入别名拒绝，
+以及写入失败时保留旧快照并清理临时文件。
 `frontend.memory_preflight_fd` 验证多导入预检在低 `RLIMIT_NOFILE` 下逐项重开输入描述符，
-诊断与有效 AOT 产物均不随描述符上限变化。
+诊断与有效 AOT 产物均不随描述符上限变化；raw asm 正文中的 import 文本不得进入模块队列，
+raw asm 后的真实导入仍须参与输出身份保护。
 
 `frontend.memory_unit` 覆盖 SmallVec 0/1/4/5、ChunkVec 255/256/257、精确冻结失败原子性、
 字符串 intern、token 跨 chunk、parse union 种类与错误 kind 断言，以及 source/token/raw asm
@@ -252,7 +254,7 @@ M1 当前结果与限制见 [M1 记录](../docs/gates/TC-M1记录-0.0.52.md)。
 - 独立算术/诊断/指针 Oracle、文件身份与输出发布攻击。
 - 发布工作流、审查证据 JSON/JUnit/worktree/输出身份与工具链失败关闭。
 - 后端效率证据、四 profile 深度 `D` trap 优先级、链接布局与运行时缓冲失败关闭。
-- 当前必须杀死 39 个关键源码/证据变异和 44 个 M1–M4 布局变异。
+- 当前必须杀死 55 个关键源码/证据变异和 44 个 M1–M4 布局变异。
 - 每次实现默认评估并补齐对抗覆盖；候选与分支收尾运行全套对抗并完成 `review-tc-code` 自审。
 
 完整入口与覆盖快照见 [adversarial/README.md](adversarial/README.md)。
@@ -469,8 +471,8 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 - 默认构建注册 163 项 CTest（fast 83）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 4 项，共 167 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过。
-- 0.0.52 前端内存：FM-00 B1/B2 均达到冻结门槛；`frontend.memory_di` 覆盖 20 个语义、分块顺序与 4095/4096/4097 场景。
-- 当前完整验证：统计构建 CTest 167/167、对抗 21/21、源码变异 50/50、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过。
+- 0.0.52 前端内存：FM-00 B1/B2 均达到冻结门槛；`frontend.memory_di` 覆盖 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景。
+- 当前完整验证：统计构建 CTest 167/167、对抗 21/21、源码变异 55/55、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

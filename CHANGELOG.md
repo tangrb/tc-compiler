@@ -11,7 +11,7 @@
 
 - FM-00 B1：parse peak 23,263,216 B、CLI peak 88,025,248 B、copied bytes 相对 B0 下降 64.46%。
 - FM-00 B2 达到冻结 M2 门槛：SEM peak 4,574,432 B、CLI peak 49,412,080 B；普通小程序 CLI peak 保持 196,608 B，时间双阈值通过。
-- 统计构建完整 CTest 167/167、对抗 21/21、源码变异 50/50、acceptance gates 22/22、closeout 51/51 通过；`frontend.memory_di` 覆盖 20 个语义、分块顺序与 4095/4096/4097 场景。
+- 统计构建完整 CTest 167/167、对抗 21/21、源码变异 55/55、acceptance gates 22/22、closeout 51/51 通过；`frontend.memory_di` 覆盖 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景。
 
 ## [0.0.51]
 

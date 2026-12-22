@@ -68,6 +68,7 @@ void tc_mem_stats_di(size_t candidate_locals, size_t blocks, size_t pool_bytes,
                      int linear_fast_path);
 void tc_mem_stats_preflight_line(void);
 void tc_mem_stats_register_flush(void);
+int tc_mem_stats_output_is_input(int fd);
 
 #endif
 

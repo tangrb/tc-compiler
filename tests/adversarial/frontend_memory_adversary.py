@@ -336,6 +336,25 @@ def main() -> int:
             item["sha256"] = hashlib.sha256(b"artifact").hexdigest()
         contract.validate_evidence(bundle, phase, tests, mutations, evidence_root=root)
         checks += 1
+        escaped = copy.deepcopy(bundle)
+        outside = root.parent / f"{root.name}-outside-artifact.bin"
+        outside.write_bytes(b"outside evidence root")
+        artifact = escaped["artifacts"][0]
+        artifact_path = root / artifact["path"]
+        artifact_path.unlink()
+        artifact_path.symlink_to(outside)
+        artifact["sha256"] = hashlib.sha256(outside.read_bytes()).hexdigest()
+        try:
+            contract.validate_evidence(escaped, phase, tests, mutations,
+                                       evidence_root=root)
+        except contract.ContractError:
+            checks += 1
+        else:
+            raise AssertionError("accepted evidence artifact symlink escape")
+        finally:
+            artifact_path.unlink(missing_ok=True)
+            artifact_path.write_bytes(b"artifact")
+            outside.unlink(missing_ok=True)
         broken = copy.deepcopy(bundle["measurements"][0])
         path = root / broken["path"]
         path.write_bytes(b"not-json")

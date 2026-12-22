@@ -637,12 +637,14 @@ static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
                                     size_t ninclude_roots,
                                     const struct stat *identity,
                                     const char *output_path,
-                                    TcInputQueue *queue) {
+                                    TcInputQueue *queue,
+                                    int *starts_raw_asm) {
     TcLexResult lexed;
     TcImplError impl = TC_IMPL_OK;
     size_t i;
     int parsed;
     memset(&lexed, 0, sizeof(lexed));
+    *starts_raw_asm = 0;
     parsed = tc_lex(display, bytes, size, arena, &lexed);
     if (parsed != 0) {
         return lexed.impl;
@@ -678,7 +680,47 @@ static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
         }
         free(named);
     }
+    if (!lexed.has_diag) {
+        int candidate = 0;
+        for (i = 0; i < lexed.count; i++) {
+            const TcToken *token = tc_lex_token_at(&lexed, i);
+            if (token->kind == TC_TOK_IDENT && strcmp(token->text, "asm") == 0 &&
+                i > 0u && i + 2u < lexed.count &&
+                tc_lex_token_at(&lexed, i - 1u)->kind == TC_TOK_EQ &&
+                tc_lex_token_at(&lexed, i + 1u)->kind == TC_TOK_DOT &&
+                tc_lex_token_at(&lexed, i + 2u)->kind == TC_TOK_IDENT) {
+                candidate = 1;
+            }
+            if (token->kind == TC_TOK_THEN && candidate) {
+                *starts_raw_asm = 1;
+                break;
+            }
+        }
+    }
     return impl;
+}
+
+static int raw_asm_line_ends(const uint8_t *bytes, size_t size) {
+    size_t content_end = size;
+    size_t comment = SIZE_MAX;
+    size_t start;
+    size_t end;
+    size_t i;
+    for (i = 0; i + 2u < content_end; i++) {
+        if (bytes[i] == '/' && bytes[i + 1u] == '/' && bytes[i + 2u] == '/') {
+            comment = i;
+            break;
+        }
+    }
+    start = 0u;
+    end = comment == SIZE_MAX ? content_end : comment;
+    while (start < end && (bytes[start] == ' ' || bytes[start] == '\t')) {
+        start++;
+    }
+    while (end > start && (bytes[end - 1u] == ' ' || bytes[end - 1u] == '\t')) {
+        end--;
+    }
+    return end - start == 3u && memcmp(bytes + start, "end", 3u) == 0;
 }
 
 static TcImplError scan_imports_fd(int fd, const char *path,
@@ -691,6 +733,7 @@ static TcImplError scan_imports_fd(int fd, const char *path,
     TcArena arena;
     char *directory = NULL;
     size_t start = 0u;
+    int raw_asm = 0;
     TcImplError impl;
     memset(&source, 0, sizeof(source));
     tc_arena_init(&arena, NULL);
@@ -715,9 +758,10 @@ static TcImplError scan_imports_fd(int fd, const char *path,
 #endif
         size_t end = start;
         size_t length;
+        int starts_raw_asm = 0;
         while (end < source.size) {
             uint8_t c = source.bytes[end];
-            if (c == '\\' && end + 1u < source.size &&
+            if (!raw_asm && c == '\\' && end + 1u < source.size &&
                 (source.bytes[end + 1u] == '\n' ||
                  source.bytes[end + 1u] == '\r')) {
                 end += source.bytes[end + 1u] == '\r' &&
@@ -733,10 +777,16 @@ static TcImplError scan_imports_fd(int fd, const char *path,
             end++;
         }
         length = end - start;
-        if (length != 0u) {
+        if (raw_asm) {
+            if (raw_asm_line_ends(source.bytes + start, length)) {
+                raw_asm = 0;
+            }
+        } else if (length != 0u) {
             impl = scan_import_line(source.bytes + start, length, path, &arena,
                                     directory, include_roots, ninclude_roots,
-                                    identity, output_path, queue);
+                                    identity, output_path, queue,
+                                    &starts_raw_asm);
+            raw_asm = starts_raw_asm;
             tc_arena_destroy(&arena);
             tc_arena_init(&arena, NULL);
         }

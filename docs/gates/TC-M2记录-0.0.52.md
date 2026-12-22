@@ -2,13 +2,13 @@
 
 ## 结论与范围
 
-M2 已完成 SEM DI 稀疏化：可达 `var` 候选过滤、参数不占位、线性 CFG 快速路径、256 候选分块 in/out pool、虚拟诊断 sequence 有序插入、4096 上限与 OOM 优先级，以及 candidate/block/pool/linear 遥测。语言语义、诊断集合、冻结 IR 和目标运行时不变。
+M2 已冻结 SEM DI 稀疏化：可达 `var` 候选过滤、参数不占位、线性 CFG 快速路径、256 候选分块 in/out pool、虚拟诊断 sequence 有序插入、4096 上限与 OOM 优先级，以及 candidate/block/pool/linear 遥测。语言语义、诊断集合、冻结 IR 和目标运行时不变。
 
-证据等级：E3（W64/W32 产品对拍与 B2 探针）；完整回归与对抗为 E4。G16a/G16b 尚未验收，M3–M5 未完成。
+证据等级：E3（W64/W32 产品对拍与 B2 探针）；完整回归与对抗为 E4。回滚点为 `m2-v0.0.52`。G16a/G16b 尚未验收，M3–M5 未完成。
 
 ## 证据入口
 
-- `frontend.memory_di`：独立数据流参考模型、20 个语义/规模/上限场景、W64/W32 对拍。
+- `frontend.memory_di`：独立数据流参考模型、21 个语义/规模/上限场景与 64 个固定种子生成式场景、W64/W32 对拍。
 - `frontend.memory_baseline`：FM-00 B2 deterministic_core、时间双阈值与正式门槛。
 - `oom.unit`：300 候选 DI 压力源码逐分配点失败注入。
 - `contract.unit`：诊断有序插入、非法记录与 OOM。
@@ -23,9 +23,10 @@ cmake --build .tmp/build-0.0.52 -j 4
 ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
   -R '^(frontend\.memory_di|frontend\.memory_baseline|oom\.unit|contract\.unit)$'
 python3 tests/tools/frontend_memory_di.py --build-dir .tmp/build-0.0.52 \
-  --require-m2 --output .tmp/frontend_memory/B2-di-w64.json
+  --require-m2 --fuzz-count 64 --output .tmp/frontend_memory/B2-di-w64.json
 python3 tests/tools/frontend_memory_di.py --build-dir .tmp/build-0.0.52 \
-  --profile arm32-baremetal --require-m2 --output .tmp/frontend_memory/B2-di-w32.json
+  --profile arm32-baremetal --require-m2 --fuzz-count 64 \
+  --output .tmp/frontend_memory/B2-di-w32.json
 python3 tests/tools/frontend_memory_baseline.py --build-dir .tmp/build-0.0.52 \
   --phase B2 --fixture FM-00 --output .tmp/frontend_memory/B2-FM-00.json \
   --repeat 2 --verify-repeat --check-thresholds
@@ -37,8 +38,8 @@ python3 tests/tools/frontend_memory_baseline.py --build-dir .tmp/build-0.0.52 \
 - FM-00 B2 CLI arena peak：49,412,080 B；门槛 83,886,080 B。
 - FM-SMALL B2 CLI arena peak：196,608 B，与 B0 一致。
 - B2 时间双阈值通过，无审查或失败带告警。
-- M2 DI：W64/W32 各 20 场景通过；4095/4096/4097 返回码为 1/1/71。
-- 统计构建完整 CTest 167/167、对抗 21/21、源码变异 50/50、acceptance gates 22/22、closeout 51/51 通过。
+- M2 DI：W64/W32 各 85 场景通过；4095/4096/4097 返回码为 1/1/71。
+- 统计构建完整 CTest 167/167、对抗 21/21、源码变异 55/55、acceptance gates 22/22、closeout 51/51 通过。
 
 ## 当前限制
 

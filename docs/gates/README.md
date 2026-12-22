@@ -25,9 +25,9 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 ## 当前结论
 
 - G0–G15 全部通过；0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
-- 0.0.52 M2 已完成 SEM DI 稀疏化，FM-00 B2 达到冻结 M2 门槛；M3–M5 与 G16a/G16b 尚未验收。
+- 0.0.52 M2 已冻结 SEM DI 稀疏化，FM-00 B2 达到冻结 M2 门槛；M3–M5 与 G16a/G16b 尚未验收。
 - 默认构建注册 163 项 CTest（fast 83）；统计构建额外注册 4 项，共 167 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
-- 0.0.52 M2 当前统计构建完整验证通过：CTest 167/167、对抗 21/21、源码变异 50/50、acceptance gates 22/22、closeout 51/51。
+- 0.0.52 M2 已冻结，回滚点为 `m2-v0.0.52`；当前统计构建完整验证通过：CTest 167/167、对抗 21/21、源码变异 55/55、acceptance gates 22/22、closeout 51/51。
 - PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。
 - 测试基建支持有界并行、身份绑定续跑、证据复用、候选 bundle、影响分析、进程树快照与定向增量 mutation；性能报告只使用冻结 calibration 和当前工具链身份。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与

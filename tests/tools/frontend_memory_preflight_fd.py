@@ -73,6 +73,28 @@ def main() -> int:
         require(high_output.read_bytes() == low_output.read_bytes(),
                 "AOT output depends on RLIMIT_NOFILE")
 
+        raw = root / "raw.tc"
+        raw.write_text("#program\nunsafe then\n"
+                       "    _ = asm.aarch64 then\n"
+                       "    import victim\n"
+                       "    end\nend\n", encoding="utf-8")
+        raw_output = root / "victim.tc"
+        raw_result = run(tc_aot, raw, raw_output, low_limit)
+        require(raw_result.returncode == 0,
+                f"raw asm import text was treated as a module import: "
+                f"{raw_result.stderr.decode(errors='replace')}")
+        require(raw_output.is_file(), "raw asm AOT output was not published")
+        real_import_output = root / "lib0.tc"
+        real_import = root / "real-import.tc"
+        real_import.write_text("#program\r\nunsafe then\r\n"
+                               "    _ = asm.aarch64 then\r\n"
+                               "    import victim\r\n"
+                               "    end /// raw end\r\n"
+                               "end\r\nimport lib0\r\n", encoding="utf-8")
+        real_import_result = run(tc_aot, real_import, real_import_output, low_limit)
+        require(real_import_result.returncode == 2,
+                "real import after a raw asm block was not protected")
+
     print("frontend-memory preflight fd: bounded descriptor probe passed")
     return 0
 

@@ -3,6 +3,10 @@
 #include "base/fd.h"
 #include "frontend/input.h"
 
+#ifdef TC_FRONTEND_MEMORY_STATS
+#include "frontend/mem_stats.h"
+#endif
+
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
@@ -39,6 +43,11 @@ TcImplError tc_source_read_fd(int fd, TcSourceBytes *out) {
     if (!S_ISREG(before.st_mode)) {
         return fd_fail(fd, TC_IMPL_IO);
     }
+#ifdef TC_FRONTEND_MEMORY_STATS
+    if (tc_mem_stats_output_is_input(fd)) {
+        return fd_fail(fd, TC_IMPL_USAGE);
+    }
+#endif
     if (before.st_size < 0) {
         return fd_fail(fd, TC_IMPL_IO);
     }

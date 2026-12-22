@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "frontend/mem_stats.h"
 
 #ifdef TC_FRONTEND_MEMORY_STATS
@@ -5,6 +7,9 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static TcMemStageStats tc_mem_stats[TC_MEM_STAGE_COUNT];
 static TcMemVectorStats tc_mem_vectors[TC_MEM_VECTOR_COUNT];
@@ -12,6 +17,7 @@ static TcMemDiStats tc_mem_di;
 static uint64_t tc_mem_global_live;
 static uint64_t tc_mem_global_peak_value;
 static TcMemStage tc_mem_current_stage = TC_MEM_STAGE_PARSE;
+static int tc_mem_stats_output_disabled;
 
 static uint64_t add_saturating(uint64_t value, uint64_t amount) {
     if (value > UINT64_MAX - amount) {
@@ -153,6 +159,22 @@ void tc_mem_stats_preflight_line(void) {
     stats->lines_scanned = add_saturating(stats->lines_scanned, 1);
 }
 
+int tc_mem_stats_output_is_input(int fd) {
+    const char *path = getenv("TC_FRONTEND_MEMORY_STATS_OUT");
+    struct stat input;
+    struct stat output;
+    if (path == NULL || path[0] == '\0' || fd < 0 || fstat(fd, &input) != 0 ||
+        stat(path, &output) != 0) {
+        return 0;
+    }
+    if (S_ISREG(input.st_mode) && S_ISREG(output.st_mode) &&
+        input.st_dev == output.st_dev && input.st_ino == output.st_ino) {
+        tc_mem_stats_output_disabled = 1;
+        return 1;
+    }
+    return 0;
+}
+
 static void tc_mem_stats_flush(void) {
     static const char *stage_names[] = {
         "lex", "parse", "sem", "ct", "ir_build", "ir_frozen"
@@ -161,13 +183,38 @@ static void tc_mem_stats_flush(void) {
     const TcMemVectorStats *vectors = tc_mem_vector_snapshot();
     const TcMemDiStats *di = tc_mem_di_snapshot();
     FILE *out;
+    char *temporary;
+    size_t path_length;
+    size_t template_length;
+    int fd;
+    int failed;
     size_t i;
     int first = 1;
-    if (path == NULL || path[0] == '\0') {
+    if (tc_mem_stats_output_disabled || path == NULL || path[0] == '\0') {
         return;
     }
-    out = fopen(path, "w");
+    path_length = strlen(path);
+    if (path[path_length - 1u] == '/' ||
+        path_length > SIZE_MAX - sizeof(".tmp.XXXXXX")) {
+        return;
+    }
+    template_length = path_length + sizeof(".tmp.XXXXXX");
+    temporary = (char *)malloc(template_length);
+    if (temporary == NULL) {
+        return;
+    }
+    memcpy(temporary, path, path_length);
+    memcpy(temporary + path_length, ".tmp.XXXXXX", sizeof(".tmp.XXXXXX"));
+    fd = mkstemp(temporary);
+    if (fd < 0) {
+        free(temporary);
+        return;
+    }
+    out = fdopen(fd, "w");
     if (out == NULL) {
+        close(fd);
+        unlink(temporary);
+        free(temporary);
         return;
     }
     fprintf(out, "{\"stages\":{");
@@ -224,7 +271,16 @@ static void tc_mem_stats_flush(void) {
             ",\"linear_fast_path\":%s},\"cli_arena_peak_bytes\":%" PRIu64 "}\n",
             di->candidate_locals, di->blocks, di->pool_bytes,
             di->linear_fast_path ? "true" : "false", tc_mem_global_peak());
-    fclose(out);
+    failed = ferror(out) != 0;
+    if (fclose(out) != 0) {
+        failed = 1;
+    }
+    if (!failed && rename(temporary, path) == 0) {
+        free(temporary);
+        return;
+    }
+    unlink(temporary);
+    free(temporary);
 }
 
 void tc_mem_stats_register_flush(void) {

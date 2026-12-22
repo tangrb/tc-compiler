@@ -4773,6 +4773,7 @@ static void flow_check_target(Sem *s, const TcFlow *flow, size_t node,
         return;
     }
     if (!bits_get(flow->nodes[node].in, (size_t)bit - flow->bit_base)) {
+        s->flow_order = 0;
         sem_diag_flow(s, TC_CE_UNINITIALIZED, instr->dst_base_span);
     }
 }
@@ -4788,6 +4789,7 @@ static void flow_check_reads(Sem *s, const TcFlow *flow, size_t node,
             for (i = 0u; i < body->operand_count; i++) {
                 const TcParseAsmOperand *operand = &body->operands[i];
                 if (operand->value.kind == TC_PVAL_NAME) {
+                    s->flow_order = (uint32_t)(i + 1u);
                     flow_check_value(s, flow, node, &operand->value);
                 }
             }
@@ -4802,6 +4804,7 @@ static void flow_check_reads(Sem *s, const TcFlow *flow, size_t node,
         /* args[0] is the condition/selector; the remaining args are labels. */
         for (i = 0; i < instr->nargs && i < 1u; i++) {
             if (instr->args[i].kind == TC_PARG_VALUE) {
+                s->flow_order = (uint32_t)(i + 1u);
                 flow_check_value(s, flow, node, tc_parse_arg_value_const(&instr->args[i]));
             }
         }
@@ -4815,6 +4818,7 @@ static void flow_check_reads(Sem *s, const TcFlow *flow, size_t node,
     }
     for (i = first; i < instr->nargs; i++) {
         if (instr->args[i].kind == TC_PARG_VALUE) {
+            s->flow_order = (uint32_t)(i + 1u);
             flow_check_value(s, flow, node, tc_parse_arg_value_const(&instr->args[i]));
         }
     }

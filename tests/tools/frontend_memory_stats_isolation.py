@@ -7,6 +7,8 @@ import argparse
 import json
 import os
 from pathlib import Path
+import resource
+import signal
 import subprocess
 import sys
 
@@ -78,8 +80,66 @@ def main(argv: list[str] | None = None) -> int:
     require(snapshot["cli_arena_peak_bytes"] > 0, "statistics snapshot has zero arena peak")
     require(snapshot["stages"]["lex"]["peak"] > 0 and
             snapshot["stages"]["parse"]["peak"] > 0, "frontend stages were not recorded")
+    victim = args.work_dir / "snapshot-victim.bin"
+    victim.write_bytes(b"do-not-truncate")
+    linked_output = args.work_dir / "snapshot-link.json"
+    linked_output.unlink(missing_ok=True)
+    linked_output.symlink_to(victim)
+    env["TC_FRONTEND_MEMORY_STATS_OUT"] = str(linked_output)
+    linked = run([str(tc_vm), "--static-only", str(source)], env)
+    require(linked.returncode == 0, "statistics symlink-output invocation failed")
+    require(victim.read_bytes() == b"do-not-truncate",
+            "statistics snapshot followed a symlink and truncated its target")
+    require(linked_output.is_file() and not linked_output.is_symlink(),
+            "statistics snapshot did not atomically replace the symlink")
+    json.loads(linked_output.read_text(encoding="utf-8"))
+    alias_source = args.work_dir / "alias-source.tc"
+    alias_source.write_bytes(source.read_bytes())
+    env["TC_FRONTEND_MEMORY_STATS_OUT"] = str(alias_source)
+    aliased = run([str(tc_vm), "--static-only", str(alias_source)], env)
+    require(aliased.returncode == 2,
+            f"statistics input alias was not rejected as usage: {aliased.returncode}")
+    require(alias_source.read_bytes() == source.read_bytes(),
+            "statistics snapshot replaced its source input")
+    hardlink_output = args.work_dir / "alias-hardlink.tc"
+    hardlink_output.unlink(missing_ok=True)
+    os.link(alias_source, hardlink_output)
+    env["TC_FRONTEND_MEMORY_STATS_OUT"] = str(hardlink_output)
+    hardlinked = run([str(tc_vm), "--static-only", str(alias_source)], env)
+    require(hardlinked.returncode == 2 and
+            alias_source.read_bytes() == source.read_bytes(),
+            "statistics snapshot input hardlink alias was not rejected")
+    imported_lib = args.work_dir / "imported_lib.tc"
+    imported_lib.write_text("#lib\n", encoding="utf-8")
+    import_main = args.work_dir / "import_main.tc"
+    import_main.write_text("#program\nimport imported_lib\n", encoding="utf-8")
+    env["TC_FRONTEND_MEMORY_STATS_OUT"] = str(imported_lib)
+    imported = run([str(tc_vm), "--static-only", str(import_main)], env)
+    require(imported.returncode == 2 and
+            imported_lib.read_text(encoding="utf-8") == "#lib\n",
+            "statistics snapshot replaced an imported module")
+    limited_output = args.work_dir / "limited.json"
+    limited_output.write_bytes(b"previous-snapshot")
+
+    def limit_file_size() -> None:
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (64, 64))
+
+    env["TC_FRONTEND_MEMORY_STATS_OUT"] = str(limited_output)
+    limited = subprocess.run(
+        [str(tc_vm), "--static-only", str(source)], cwd=ROOT, env=env,
+        stdin=subprocess.DEVNULL, capture_output=True, timeout=120, check=False,
+        preexec_fn=limit_file_size)
+    require(limited.returncode == 0, "file-size-limited statistics run failed")
+    require(limited_output.read_bytes() == b"previous-snapshot",
+            "failed statistics write truncated the previous snapshot")
+    require(not list(args.work_dir.glob("limited.json.tmp.*")),
+            "failed statistics write left a temporary snapshot")
     print(json.dumps({"stage_restore": True, "disabled_output": False,
-                      "enabled_snapshot": True}, sort_keys=True))
+                      "enabled_snapshot": True, "symlink_safe": True,
+                      "input_alias_safe": True, "hardlink_alias_safe": True,
+                      "import_alias_safe": True, "write_failure_atomic": True},
+                     sort_keys=True))
     return 0
 
 

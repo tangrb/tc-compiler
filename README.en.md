@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.51` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, and 0.0.51 release orchestration and safety hardening |
 | Gates | G0–G15 PASS |
-| Current stage | v0.0.51 is released; 0.0.52 M2 is complete, M3 may start, and G16a/G16b are not yet accepted |
+| Current stage | v0.0.51 is released; 0.0.52 M2 is frozen, M3 may start, and G16a/G16b are not yet accepted |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -276,7 +276,7 @@ publication.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G15 PASS.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- 0.0.52 M2 is complete: reachable DI candidate bits, a linear CFG path, 256-candidate chunk pools, virtual diagnostic ordering, the 4096 limit with OOM priority and DI telemetry are in place. FM-00 B2 reaches a 4,574,432 B SEM peak and a 49,412,080 B CLI peak without small-program memory regression. The statistics build passes 167/167 CTests, 21/21 adversarial entries, 50/50 source mutants, 22/22 acceptance gates and 51/51 closeout checks; M3–M5 and G16a/G16b remain pending.
+- 0.0.52 M2 is frozen: reachable DI candidate bits, a linear CFG path, 256-candidate chunk pools, virtual diagnostic ordering, the 4096 limit with OOM priority and DI telemetry are in place. FM-00 B2 reaches a 4,574,432 B SEM peak and a 49,412,080 B CLI peak without small-program memory regression. The rollback point is `m2-v0.0.52`. The statistics build passes 167/167 CTests, 21/21 adversarial entries, 55/55 source mutants, 22/22 acceptance gates and 51/51 closeout checks; M3–M5 and G16a/G16b remain pending.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
 - CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. Release verifies the same-commit bundles and runs only release-only long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),

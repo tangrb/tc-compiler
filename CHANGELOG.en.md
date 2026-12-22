@@ -11,7 +11,7 @@
 
 - FM-00 B1: parse peak 23,263,216 B, CLI peak 88,025,248 B and copied bytes down 64.46% from B0.
 - FM-00 B2 meets the frozen M2 thresholds: 4,574,432 B SEM peak and 49,412,080 B CLI peak; the small-program CLI peak remains 196,608 B and the dual time thresholds pass.
-- The statistics build passes 167/167 CTests, 21/21 adversarial entries, 50/50 source mutants, 22/22 acceptance gates and 51/51 closeout checks; `frontend.memory_di` covers 20 semantic, chunk-order and 4095/4096/4097 scenarios.
+- The statistics build passes 167/167 CTests, 21/21 adversarial entries, 55/55 source mutants, 22/22 acceptance gates and 51/51 closeout checks; `frontend.memory_di` covers 21 semantic, chunk-order and 4095/4096/4097 scenarios plus 64 fixed-seed generated scenarios.
 
 ## [0.0.51]
 

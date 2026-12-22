@@ -490,6 +490,52 @@ static void test_string_pool_bucket_collision(void) {
     tc_arena_destroy(&arena);
 }
 
+static void test_string_pool_oom_recovery(void) {
+    enum { NAME_COUNT = 300 };
+    FaultAllocator allocator;
+    TcArena arena;
+    TcStringPool pool;
+    char name[32];
+    size_t baseline;
+    size_t fail_at;
+    init_fault(&allocator);
+    tc_arena_init_with_allocator(&arena, &allocator.allocator);
+    tc_string_pool_init(&pool, &arena);
+    for (size_t i = 0; i < NAME_COUNT; i++) {
+        int length = snprintf(name, sizeof(name), "oom_pool_%zu", i);
+        int ok = 0;
+        CHECK(length > 0 && (size_t)length < sizeof(name));
+        CHECK(tc_string_pool_intern(&pool, name, (size_t)length, &ok) != NULL);
+        CHECK(ok);
+    }
+    baseline = allocator.calls;
+    tc_arena_destroy(&arena);
+    for (fail_at = 0; fail_at < baseline; fail_at++) {
+        int saw_failure = 0;
+        tc_arena_init_with_allocator(&arena, &allocator.allocator);
+        tc_string_pool_init(&pool, &arena);
+        allocator.calls = 0u;
+        allocator.fail_at = fail_at;
+        for (size_t i = 0; i < NAME_COUNT; i++) {
+            int length = snprintf(name, sizeof(name), "oom_pool_%zu", i);
+            int ok = 0;
+            const char *value = tc_string_pool_intern(&pool, name,
+                                                       (size_t)length, &ok);
+            if (value == NULL) {
+                CHECK(!ok && !saw_failure);
+                saw_failure = 1;
+                allocator.fail_at = SIZE_MAX;
+                value = tc_string_pool_intern(&pool, name, (size_t)length, &ok);
+            }
+            CHECK(ok && value != NULL && strcmp(value, name) == 0);
+        }
+        CHECK(saw_failure && pool.count == NAME_COUNT);
+        tc_arena_destroy(&arena);
+        CHECK(allocator.live == 0u);
+    }
+    allocator.fail_at = SIZE_MAX;
+}
+
 static void test_container_oom_atomicity(void) {
     FaultAllocator allocator;
     TcArena small_arena;
@@ -579,6 +625,53 @@ static void test_chunk_vec_first_chunk_oom_atomicity(void) {
     CHECK(allocator.live == 0u);
 }
 
+static void test_chunk_vec_oom_recovery(void) {
+    enum { ITEM_COUNT = 257 };
+    FaultAllocator allocator;
+    TcArena arena;
+    TcChunkVec vec;
+    size_t baseline;
+    size_t fail_at;
+    init_fault(&allocator);
+    tc_arena_init_with_allocator(&arena, &allocator.allocator);
+    CHECK(tc_chunk_vec_init(&vec, &arena, sizeof(int)) == 0);
+    for (size_t i = 0; i < ITEM_COUNT; i++) {
+        int value = (int)i;
+        CHECK(tc_chunk_vec_push(&vec, &value, TC_CHUNK_VEC_PARSE_OTHER) == 0);
+    }
+    baseline = allocator.calls;
+    tc_arena_destroy(&arena);
+    for (fail_at = 0; fail_at < baseline; fail_at++) {
+        int *first = NULL;
+        int saw_failure = 0;
+        tc_arena_init_with_allocator(&arena, &allocator.allocator);
+        CHECK(tc_chunk_vec_init(&vec, &arena, sizeof(int)) == 0);
+        allocator.calls = 0u;
+        allocator.fail_at = fail_at;
+        for (size_t i = 0; i < ITEM_COUNT; i++) {
+            int value = (int)i;
+            if (tc_chunk_vec_push(&vec, &value, TC_CHUNK_VEC_PARSE_OTHER) != 0) {
+                CHECK(!saw_failure && vec.count == i);
+                saw_failure = 1;
+                allocator.fail_at = SIZE_MAX;
+                CHECK(tc_chunk_vec_push(&vec, &value, TC_CHUNK_VEC_PARSE_OTHER) == 0);
+            }
+            if (i == 0u) {
+                first = (int *)tc_chunk_vec_at(&vec, 0u);
+            }
+        }
+        CHECK(saw_failure && vec.count == ITEM_COUNT);
+        CHECK(tc_chunk_vec_at(&vec, 0u) == first);
+        for (size_t i = 0; i < ITEM_COUNT; i++) {
+            int *value = (int *)tc_chunk_vec_at(&vec, i);
+            CHECK(value != NULL && *value == (int)i);
+        }
+        tc_arena_destroy(&arena);
+        CHECK(allocator.live == 0u);
+    }
+    allocator.fail_at = SIZE_MAX;
+}
+
 static void test_parse_oom_exhaustive(void) {
     static const char source[] =
         "#program\n"
@@ -618,6 +711,64 @@ static void test_parse_oom_exhaustive(void) {
         CHECK(allocator.live == 0u);
     }
     allocator.fail_at = SIZE_MAX;
+}
+
+static void test_parse_oom_exhaustive_large(void) {
+    enum { VAR_COUNT = 600, SOURCE_CAPACITY = 65536 };
+    char *source = (char *)malloc(SOURCE_CAPACITY);
+    FaultAllocator allocator;
+    TcParseModule *module;
+    TcFrontendDiag diag;
+    TcImplError impl;
+    size_t used = 0u;
+    size_t baseline;
+    size_t i;
+    CHECK(source != NULL);
+    if (source == NULL) {
+        return;
+    }
+#define APPEND_LINE(...)                                                       \
+    do {                                                                       \
+        int length = snprintf(source + used, SOURCE_CAPACITY - used,           \
+                              __VA_ARGS__);                                  \
+        CHECK(length > 0 && (size_t)length < SOURCE_CAPACITY - used);          \
+        if (length <= 0 || (size_t)length >= SOURCE_CAPACITY - used) {          \
+            free(source);                                                      \
+            return;                                                            \
+        }                                                                      \
+        used += (size_t)length;                                                \
+    } while (0)
+    APPEND_LINE("#program\n");
+    for (i = 0; i < VAR_COUNT; i++) {
+        APPEND_LINE("var v%zu: int32 = copy int32, 0\n", i);
+    }
+    APPEND_LINE("_ = add int32, v0, v1, v2, v3, v4\n");
+#undef APPEND_LINE
+    init_fault(&allocator);
+    module = NULL;
+    memset(&diag, 0, sizeof(diag));
+    impl = TC_IMPL_OK;
+    CHECK(tc_parse_source_with_allocator("oom-large.tc", (const uint8_t *)source,
+                                         used, &allocator.allocator, &module,
+                                         &diag, &impl) == 0);
+    CHECK(module != NULL && impl == TC_IMPL_OK);
+    baseline = allocator.calls;
+    tc_parse_module_destroy(module);
+    CHECK(allocator.live == 0u);
+    for (i = 0; i < baseline; i++) {
+        module = NULL;
+        memset(&diag, 0, sizeof(diag));
+        impl = TC_IMPL_OK;
+        allocator.calls = 0u;
+        allocator.fail_at = i;
+        CHECK(tc_parse_source_with_allocator("oom-large.tc", (const uint8_t *)source,
+                                             used, &allocator.allocator, &module,
+                                             &diag, &impl) == -1);
+        CHECK(module == NULL && impl == TC_IMPL_OOM);
+        CHECK(allocator.live == 0u);
+    }
+    allocator.fail_at = SIZE_MAX;
+    free(source);
 }
 
 static void expect_assertion(void (*function)(void)) {
@@ -988,10 +1139,13 @@ int main(void) {
     test_string_pool();
     test_string_pool_order_independence();
     test_string_pool_bucket_collision();
+    test_string_pool_oom_recovery();
     test_container_overflow_boundaries();
     test_container_oom_atomicity();
     test_chunk_vec_first_chunk_oom_atomicity();
+    test_chunk_vec_oom_recovery();
     test_parse_oom_exhaustive();
+    test_parse_oom_exhaustive_large();
     test_union_guards();
     test_asm_header_smallvec();
     test_parse_lifetimes();
