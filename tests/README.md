@@ -243,7 +243,8 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
 stage tag 重建。`frontend.memory_time` 执行时间双阈值，`frontend.memory_reproducible` 比较两次独立
 Release 统计构建的探针二进制与确定性报告，并保留两份报告文件。G16 bundle v2 将 stress、
 可复现构建和 ASan/UBSan 作为类型化补充证据，Release 验证器重新检查其语义、文件身份和七项聚焦
-JUnit；CMake 实际编译器路径必须与工具链清单一致。ASan/UBSan 构建自动跳过 Release 墙钟双阈值，但保留全部
+JUnit；核心阈值 CTest 可跨工具链比较冻结数值门槛，正式证据仍要求 B0 工具链身份与时间带，
+CMake 实际编译器路径必须与工具链清单一致。ASan/UBSan 构建自动跳过 Release 墙钟双阈值，但保留全部
 内存与语义检查；正式 G16 证据只从非 sanitizer Release 构建生成。`frontend.memory_preflight` 在同一统计构建中运行 125 组 stdin/stdout/stderr 组合，
 覆盖普通文件、pipe、`/dev/null`、关闭和终端，并验证 `/dev/null` 同源别名仍按既有身份规则返回用法错误。
 `frontend.memory_stats_isolation`

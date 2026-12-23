@@ -493,6 +493,19 @@ def check_release_surface(failures: list[str]) -> None:
     if "--jsonl ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-mutations.jsonl" not in tests:
         failures.append(
             f"{CASE_ID}: frontend-memory mutation records must remain beneath .tmp/")
+    for needle in (
+            "--output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-gate",
+            "--output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-time",
+            "--output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-reproducible",
+            "--output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-stress",
+            "--output ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-di.json",
+            "--output ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-preflight.json",
+            "FIXTURES_SETUP frontend-memory-fixtures",
+            "FIXTURES_REQUIRED frontend-memory-fixtures",
+            "FIXTURES_SETUP inline-asm-m0a",
+            "FIXTURES_REQUIRED inline-asm-m0a"):
+        if needle not in tests:
+            failures.append(f"{CASE_ID}: tests/CMakeLists.txt lacks {needle!r}")
     workflow = read(".github/workflows/release.yml")
     check_release_workflow(failures, workflow)
     check_release_gate_surface(failures)
@@ -884,6 +897,18 @@ def selftest() -> int:
          lambda text: re.sub(
              r"add_test\s*\(\s*NAME\s+release\.layout\b.*?\)", "",
              text, count=1, flags=re.S),
+         check_release_surface),
+        ("tests/CMakeLists.txt",
+         lambda text: text.replace(
+             "${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-reproducible",
+             "${CMAKE_BINARY_DIR}/frontend-memory-reproducible", 1),
+         check_release_surface),
+        ("tests/CMakeLists.txt",
+         lambda text: text.replace(
+             "FIXTURES_REQUIRED frontend-memory-fixtures", ""),
+         check_release_surface),
+        ("tests/CMakeLists.txt",
+         lambda text: text.replace("FIXTURES_REQUIRED inline-asm-m0a", "", 1),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace("  build:\n    needs: gate\n",

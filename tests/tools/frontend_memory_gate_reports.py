@@ -36,7 +36,7 @@ def uses_sanitizer(build_dir: Path) -> bool:
                for line in text.splitlines())
 
 
-def validate_sanitizer_report(path: Path, fixture: str) -> None:
+def validate_core_report(path: Path, fixture: str) -> None:
     phase = load_json(PHASE_SPEC)
     report = load_json(path)
     pair = phase["measurement"]["baseline_reports"][fixture]
@@ -44,7 +44,7 @@ def validate_sanitizer_report(path: Path, fixture: str) -> None:
     baseline_observational = load_json(ROOT / pair["observational"]["path"]) \
         if report["report_kind"] == "observational_full" else None
     validate_report_thresholds(report, phase, baseline, baseline_observational,
-                               check_time=False)
+                               check_time=False, require_baseline_identity=False)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -68,18 +68,14 @@ def main(argv: list[str] | None = None) -> int:
             repeat = args.time_repeat if report_kind == "observational_full" else args.repeat
             command = [sys.executable, str(BASELINE), "--build-dir", str(args.build_dir),
                        "--phase", phase, "--fixture", fixture, "--output", str(output),
-                       "--report-kind", report_kind, "--repeat", str(repeat),
-                       "--check-thresholds"]
+                       "--report-kind", report_kind, "--repeat", str(repeat)]
             if report_kind == "deterministic_core":
                 command.append("--verify-repeat")
-            if sanitizer:
-                command.remove("--check-thresholds")
             result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True,
                                     timeout=600, check=False)
             if result.returncode != 0:
                 raise RuntimeError(f"{phase}/{fixture}: {result.stderr.strip()}")
-            if sanitizer:
-                validate_sanitizer_report(output, fixture)
+            validate_core_report(output, fixture)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         print(f"frontend-memory gate reports: {exc}", file=sys.stderr)
         return 1

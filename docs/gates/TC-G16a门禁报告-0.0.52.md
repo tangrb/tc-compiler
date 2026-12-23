@@ -72,3 +72,4 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
 - 工具链清单绑定配置期工具路径；验证器要求 CMake 实际解析的 C 编译器路径与清单一致，探针二进制、
   测量脚本与报告分别由源码树、二进制和脚本摘要绑定，可复现构建使用与候选相同的编译器配置。
   签名 bundle 的实际生成与 GitHub attestation 验证在提交后的 CI/Release 中执行。
+- 核心阈值 CTest 可跨工具链比较冻结数值门槛；正式 G16 证据仍要求 B0 工具链身份与时间带。

@@ -978,7 +978,8 @@ def report_metric(report: dict, metric: str, baseline_report: dict | None) -> fl
 def validate_report_thresholds(report: dict, phase: dict,
                                baseline_report: dict | None = None,
                                baseline_observational: dict | None = None,
-                               check_time: bool = True) -> dict:
+                               check_time: bool = True,
+                               require_baseline_identity: bool = True) -> dict:
     validate_report(report)
     validate_report_profile(report, phase)
     if baseline_report is not None:
@@ -992,9 +993,10 @@ def validate_report_thresholds(report: dict, phase: dict,
         require(baseline_report["build"]["measurement_script_sha256"] ==
                 report["build"]["measurement_script_sha256"],
                 "threshold baseline measurement script drifted")
-        require(baseline_report["build"]["toolchain_manifest_sha256"] ==
-                report["build"]["toolchain_manifest_sha256"],
-                "threshold baseline toolchain drifted")
+        if require_baseline_identity:
+            require(baseline_report["build"]["toolchain_manifest_sha256"] ==
+                    report["build"]["toolchain_manifest_sha256"],
+                    "threshold baseline toolchain drifted")
     limit = phase["measurement"]["ci_memory_limit_bytes"]
     require(report["cli_arena_peak_bytes"] <= limit,
             "CLI arena peak exceeds the frozen CI memory limit")
@@ -1028,6 +1030,8 @@ def validate_report_thresholds(report: dict, phase: dict,
     if check_time and report["phase"] == final_phase and \
             baseline_observational is not None and \
             report["report_kind"] == "observational_full":
+        require(require_baseline_identity,
+                "time thresholds require baseline toolchain identity")
         for key in ("fixture_manifest_sha256",):
             require(report[key] == baseline_observational[key],
                     f"time baseline {key} drifted")

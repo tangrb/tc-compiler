@@ -300,6 +300,8 @@ add_test(NAME toolchain.frontend_memory_fixtures
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_fixtures.py
                  --check --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend_memory)
+set_tests_properties(toolchain.frontend_memory_fixtures PROPERTIES
+                     FIXTURES_SETUP frontend-memory-fixtures)
 add_test(NAME adversarial.frontend_memory
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_memory_adversary.py)
@@ -320,42 +322,47 @@ if(TC_FRONTEND_MEMORY_STATS)
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_gate_reports.py
                      --build-dir ${CMAKE_BINARY_DIR}
-                     --output-dir ${CMAKE_BINARY_DIR}/frontend-memory-gate
+                     --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-gate
                      --repeat 2)
     set_tests_properties(frontend.memory_baseline PROPERTIES
-                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
+                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-memory-fixtures)
     add_test(NAME frontend.memory_time
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_gate_reports.py
                      --build-dir ${CMAKE_BINARY_DIR}
-                     --output-dir ${CMAKE_BINARY_DIR}/frontend-memory-time
+                      --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-time
                      --time-only --time-repeat 5)
     set_tests_properties(frontend.memory_time PROPERTIES
-                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
+                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-memory-fixtures)
     add_test(NAME frontend.memory_reproducible
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_reproducible.py
-                     --output-dir ${CMAKE_BINARY_DIR}/frontend-memory-reproducible
+                      --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-reproducible
                      --jobs ${TC_TEST_JOBS})
     set_tests_properties(frontend.memory_reproducible PROPERTIES
-                         LABELS "toolchain;slow" TIMEOUT 1200 RUN_SERIAL TRUE)
+                         LABELS "toolchain;slow" TIMEOUT 1200 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-memory-fixtures)
     add_test(NAME frontend.memory_stress
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_stress.py
                      --build-dir ${CMAKE_BINARY_DIR}
-                     --output-dir ${CMAKE_BINARY_DIR}/frontend-memory-stress
+                      --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-stress
                      --repeat 2 --verify-repeat)
     set_tests_properties(frontend.memory_stress PROPERTIES
-                         LABELS "toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE)
+                         LABELS "toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-memory-fixtures)
     add_test(NAME frontend.memory_di
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_di.py
                      --build-dir ${CMAKE_BINARY_DIR}
                      --require-m2
                       --fuzz-count 64
-                     --output ${CMAKE_BINARY_DIR}/frontend-memory-di.json)
+                      --output ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-di.json)
     set_tests_properties(frontend.memory_di PROPERTIES
-                         LABELS "unit;toolchain;fast" TIMEOUT 300)
+                         LABELS "unit;toolchain;fast" TIMEOUT 300
+                         FIXTURES_REQUIRED frontend-memory-fixtures)
     add_test(NAME frontend.memory_lifecycle
              COMMAND tc_frontend_memory_lifecycle)
     set_tests_properties(frontend.memory_lifecycle PROPERTIES
@@ -365,16 +372,18 @@ if(TC_FRONTEND_MEMORY_STATS)
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_preflight.py
                      --build-dir ${CMAKE_BINARY_DIR}
                      --fixture FM-00
-                     --output ${CMAKE_BINARY_DIR}/frontend-memory-preflight.json)
+                      --output ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-preflight.json)
     set_tests_properties(frontend.memory_preflight PROPERTIES
-                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
+                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-memory-fixtures)
     add_test(NAME frontend.memory_stats_isolation
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_stats_isolation.py
                      --build-dir ${CMAKE_BINARY_DIR}
                      --fixture FM-00)
     set_tests_properties(frontend.memory_stats_isolation PROPERTIES
-                         LABELS "unit;toolchain;fast" TIMEOUT 180)
+                         LABELS "unit;toolchain;fast" TIMEOUT 180
+                         FIXTURES_REQUIRED frontend-memory-fixtures)
 endif()
 set_tests_properties(toolchain.frontend_memory_contract
                      toolchain.frontend_memory_fixtures
@@ -631,6 +640,8 @@ if(TC_ENABLE_AOT_TESTS)
                      --output ${CMAKE_BINARY_DIR}/inline-asm-m0a.json
                      --timeout 120)
     set_tests_properties(toolchain.inline_asm_m0a PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    set_tests_properties(toolchain.inline_asm_m0a PROPERTIES
+                         FIXTURES_SETUP inline-asm-m0a)
     add_test(NAME toolchain.inline_asm_b0
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_b0.py
@@ -644,7 +655,9 @@ if(TC_ENABLE_AOT_TESTS)
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/inline-asm-b0
                      --output ${CMAKE_BINARY_DIR}/inline-asm-b0.json
                      --timeout 120)
-    set_tests_properties(toolchain.inline_asm_b0 PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    set_tests_properties(toolchain.inline_asm_b0 PROPERTIES
+                         TIMEOUT 600 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED inline-asm-m0a)
     add_test(NAME frontend.inline_asm
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/inline_asm_frontend.py

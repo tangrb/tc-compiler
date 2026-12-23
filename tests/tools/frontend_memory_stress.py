@@ -36,7 +36,8 @@ def measure_fixture(args: argparse.Namespace, fixture_id: str) -> tuple[dict, di
     require(first == second, f"{fixture_id}: stress probe is not deterministic")
     phase = load_json(PHASE_SPEC)
     b0 = phase["measurement"]["baseline_reports"][fixture_id]["deterministic"]
-    thresholds = validate_report_thresholds(first, phase, load_json(ROOT / b0["path"]))
+    thresholds = validate_report_thresholds(
+        first, phase, load_json(ROOT / b0["path"]), require_baseline_identity=False)
     baseline.atomic_write(fixture_args.output, first)
     digest = hashlib.sha256(fixture_args.output.read_bytes()).hexdigest()
     summary = {
