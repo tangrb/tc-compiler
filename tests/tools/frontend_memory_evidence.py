@@ -429,6 +429,21 @@ def generate(args: argparse.Namespace) -> dict:
     if args.baseline_binary is not None:
         require(file_sha256(args.baseline_binary) == baseline_hash,
                 "optional baseline binary differs from the frozen B0 identity")
+    expected_iterations = phase["metrics"]["time_policy"]["parameters"]["iterations"]
+    require(args.time_iterations == expected_iterations,
+            "evidence time iterations differ from PhaseSpec")
+    require(args.time_warmup_runs >= 0, "evidence time warmup runs are invalid")
+    candidate_time_key = (("FM-00", "Bfa", "observational_full") if args.gate == "G16a"
+                          else ("FM-14", "Bfb", "observational_full"))
+    candidate_time_path = supplied[candidate_time_key]
+    baseline_time_path = ROOT / phase["measurement"]["baseline_reports"][
+        candidate_time_key[0]]["observational"]["path"]
+    time_sampling = {
+        "iterations": args.time_iterations,
+        "warmup_runs": args.time_warmup_runs,
+        "candidate_report_sha256": file_sha256(candidate_time_path),
+        "baseline_report_sha256": file_sha256(baseline_time_path),
+    }
     provenance = {
         "memory_report_schema_sha256": file_sha256(SCHEMAS["memory_report"]),
         "gate_evidence_schema_sha256": file_sha256(SCHEMAS["gate_evidence"]),
@@ -443,6 +458,7 @@ def generate(args: argparse.Namespace) -> dict:
         "validator_sha256": file_sha256(ROOT / "tests/tools/frontend_memory_contract.py"),
         "toolchain_manifest_path": toolchain_path.relative_to(output_dir).as_posix(),
         "candidate_binary_path": candidate_path.relative_to(output_dir).as_posix(),
+        "time_sampling": time_sampling,
     }
 
     measurements = []
@@ -784,32 +800,33 @@ def selftest() -> dict:
         else:
             raise ValueError("reproducible report accepted a different candidate report")
         asan_log = root / "asan.log"
+        asan_count = len(ASAN_TESTS)
         asan_text = "".join(
-            f"{index}/7 Test #{index}: {name}  Passed\n"
+            f"{index}/{asan_count} Test #{index}: {name}  Passed\n"
             for index, name in enumerate(sorted(ASAN_TESTS), 1))
-        asan_text += "100% tests passed, 0 tests failed out of 7\n"
+        asan_text += f"100% tests passed, 0 tests failed out of {asan_count}\n"
         asan_log.write_text(asan_text, encoding="utf-8")
         validate_asan_log(asan_log)
         asan_junit = root / "asan.xml"
         cases = "".join(f'<testcase name="{name}"/>' for name in sorted(ASAN_TESTS))
         asan_junit.write_text(
-            f'<testsuite tests="7" failures="0" errors="0" skipped="0" disabled="0">'
+            f'<testsuite tests="{asan_count}" failures="0" errors="0" skipped="0" disabled="0">'
             f'{cases}</testsuite>', encoding="utf-8")
         validate_asan_junit(asan_junit)
         asan_names = sorted(ASAN_TESTS | ASAN_FIXTURE_SETUPS)
         asan_text = "".join(
-            f"{index}/8 Test #{index}: {name}  Passed\n"
+            f"{index}/{len(asan_names)} Test #{index}: {name}  Passed\n"
             for index, name in enumerate(asan_names, 1))
-        asan_text += "100% tests passed, 0 tests failed out of 8\n"
+        asan_text += f"100% tests passed, 0 tests failed out of {len(asan_names)}\n"
         asan_log.write_text(asan_text, encoding="utf-8")
         validate_asan_log(asan_log)
         asan_cases = "".join(f'<testcase name="{name}"/>' for name in asan_names)
         asan_junit.write_text(
-            f'<testsuite tests="8" failures="0" errors="0" skipped="0" disabled="0">'
+            f'<testsuite tests="{len(asan_names)}" failures="0" errors="0" skipped="0" disabled="0">'
             f'{asan_cases}</testsuite>', encoding="utf-8")
         validate_asan_junit(asan_junit)
         asan_junit.write_text(
-            '<testsuite tests="8" failures="0" errors="0" skipped="0" disabled="0">'
+            f'<testsuite tests="{len(asan_names)}" failures="0" errors="0" skipped="0" disabled="0">'
             f'{cases}<testcase name="unrelated"/></testsuite>', encoding="utf-8")
         try:
             validate_asan_junit(asan_junit)
@@ -900,6 +917,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--asan-junit", type=Path)
     parser.add_argument("--artifact", action="append", type=Path, default=[])
     parser.add_argument("--generated-at")
+    parser.add_argument("--time-iterations", type=int)
+    parser.add_argument("--time-warmup-runs", type=int, default=0)
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -917,6 +936,8 @@ def main(argv: list[str] | None = None) -> int:
             if not args.commit:
                 args.commit = subprocess.check_output(
                     ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            if args.time_iterations is None:
+                parser.error("--time-iterations is required")
             result = generate(args)
     except (OSError, ValueError, ContractError, ET.ParseError,
             subprocess.SubprocessError, acceptance_bundle.BundleError) as exc:

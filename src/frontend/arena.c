@@ -150,7 +150,7 @@ TcRtStatus tc_arena_release(TcArena *arena, const TcArenaMark *mark) {
     }
     arena->head = keep;
     if (keep != NULL) {
-        keep->next = NULL;
+        /* Blocks allocated before the mark remain linked through keep->next. */
         keep->used = mark->used;
     }
     arena->nmarks--;

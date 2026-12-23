@@ -128,6 +128,7 @@ def registered_ctest_count() -> int:
            int("frontend.memory_preflight" in names) - \
            int("frontend.memory_stats_isolation" in names) - \
            int("frontend.memory_di" in names) - \
+           int("frontend.memory_di_w32" in names) - \
            int("frontend.memory_lifecycle" in names) - \
            int("frontend.memory_stress" in names) - \
            int("frontend.memory_time" in names) - \
@@ -144,6 +145,7 @@ def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
     tests = [test for test in tests if test.get("name") not in {
         "frontend.memory_baseline", "frontend.memory_preflight",
         "frontend.memory_stats_isolation", "frontend.memory_di",
+        "frontend.memory_di_w32",
         "frontend.memory_lifecycle", "frontend.memory_stress",
         "frontend.memory_time", "frontend.memory_reproducible",
     }]

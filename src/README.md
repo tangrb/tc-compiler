@@ -171,13 +171,13 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 ### Current suite
 
 - The default build registers 166 CTests, including 86 fast tests. The optional
-  frontend-memory statistics build adds eight entries, for 174 total.
+  frontend-memory statistics build adds nine entries, for 175 total.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16a are PASS; 0.0.48, 0.0.49, 0.0.50 and 0.0.51 are released.
-- Final Homebrew Clang statistics-build verification passes: 174/174 CTests, 51/51 closeout checks,
-  72/72 critical source/evidence mutants, 52 frontend-memory fail-closed checks, 7/7 focused
-  ASan/UBSan checks and 281 release-workflow adversarial checks.
+- Final Homebrew Clang statistics-build verification passes: 175/175 CTests, 51/51 closeout checks,
+  79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused
+  ASan/UBSan checks (plus one fixture setup) and 281 release-workflow adversarial checks.
 - `vm.gdb.protocol` currently runs 452 checks.
 
 ### Evidence entry points

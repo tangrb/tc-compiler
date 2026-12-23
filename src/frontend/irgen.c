@@ -3016,12 +3016,30 @@ static void *freeze_alloc(TcAnalysis *an, size_t size) {
     return p;
 }
 
+static void *freeze_object(TcAnalysis *an, size_t size) {
+    void *p = freeze_alloc(an, size);
+#ifdef TC_FRONTEND_MEMORY_STATS
+    tc_mem_stats_copy(size);
+#endif
+    return p;
+}
+
 static void *freeze_array(TcAnalysis *an, size_t count, size_t element) {
+    size_t bytes;
     if (element != 0u && count > SIZE_MAX / element) {
         an->impl = TC_IMPL_INTERNAL;
         longjmp(an->env, 1);
     }
-    return freeze_alloc(an, count * element);
+    bytes = count * element;
+    {
+        void *p = freeze_alloc(an, bytes);
+#ifdef TC_FRONTEND_MEMORY_STATS
+        if (bytes != 0u) {
+            tc_mem_stats_copy(bytes);
+        }
+#endif
+        return p;
+    }
 }
 
 static char *freeze_strdup(TcAnalysis *an, const char *text) {
@@ -3066,6 +3084,10 @@ static TcSpan freeze_span(TcAnalysis *an, TcSpan span) {
                    an->freeze_file_count * sizeof(*keys));
             memcpy(values, an->freeze_file_values,
                    an->freeze_file_count * sizeof(*values));
+#ifdef TC_FRONTEND_MEMORY_STATS
+            tc_mem_stats_copy(an->freeze_file_count *
+                              (sizeof(*keys) + sizeof(*values)));
+#endif
         }
         an->freeze_file_keys = keys;
         an->freeze_file_values = values;
@@ -3085,7 +3107,7 @@ static const TcInitImage *freeze_image(TcAnalysis *an,
     if (source == NULL) {
         return NULL;
     }
-    image = (TcInitImage *)freeze_alloc(an, sizeof(TcInitImage));
+    image = (TcInitImage *)freeze_object(an, sizeof(TcInitImage));
     bytes = (uint8_t *)freeze_alloc(an, source->size);
     if (source->size != 0u) {
         memcpy(bytes, source->bytes, source->size);
@@ -3106,7 +3128,7 @@ static const TcInstrAux *freeze_aux(TcAnalysis *an, const TcInstrAux *source) {
     if (source == NULL) {
         return NULL;
     }
-    copy = (TcInstrAux *)freeze_alloc(an, sizeof(TcInstrAux));
+    copy = (TcInstrAux *)freeze_object(an, sizeof(TcInstrAux));
     copy->kind = source->kind;
     if (source->kind == TC_INSTR_AUX_INTRINSIC) {
         copy->u.intrinsic.id = source->u.intrinsic.id;
@@ -3255,7 +3277,7 @@ static TcUnit *freeze_units(TcAnalysis *an, const TcUnit *source,
 static TcIR *freeze_ir(TcAnalysis *an, const TcIR *source) {
     TcIR *copy;
     size_t i;
-    copy = (TcIR *)freeze_alloc(an, sizeof(TcIR));
+    copy = (TcIR *)freeze_object(an, sizeof(TcIR));
     copy->types = source->types;
     copy->profile = source->profile;
     copy->nmodules = source->nmodules;

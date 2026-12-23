@@ -29,9 +29,9 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - G0–G16a 全部通过；0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
 - 0.0.52 G16a 已冻结，回滚点为 `gate-v0.0.52-g16a`；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。
 - G16b 尚未验收；M4–M5 未实现，不计入交付能力。
-- 默认构建注册 166 项 CTest（fast 86）；统计构建额外注册 8 项，共 174 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
-- G16a 统计构建注册 174 项；证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan 证据、closeout 日志/JUnit 与独立通过决策。
-- 最终 Homebrew Clang 统计构建：CTest 174/174、closeout 51/51、关键源码/证据变异 72/72、前端内存失败关闭 52 项、ASan/UBSan 聚焦 7/7、发布工作流对抗 281 项通过。
+- 默认构建注册 166 项 CTest（fast 86）；统计构建额外注册 9 项，共 175 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
+- G16a 统计构建注册 175 项；证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan 证据、closeout 日志/JUnit 与独立通过决策。
+- 最终 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过。
 - PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。
 - 测试基建支持有界并行、身份绑定续跑、证据复用、候选 bundle、影响分析、进程树快照与定向增量 mutation；性能报告只使用冻结 calibration 和当前工具链身份。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与

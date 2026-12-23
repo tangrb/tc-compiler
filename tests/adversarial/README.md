@@ -91,8 +91,8 @@ The current suite covers:
 - 118 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 21 harness deadline/cleanup/process-identity/libproc fail-closed checks;
 - 22 acceptance state/evidence, bundle and impact-analysis fail-closed checks;
-- 52 frontend-memory contract/evidence fail-closed checks, including typed supplemental evidence and closeout log/JUnit validation;
-- 72 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
+- 61 frontend-memory contract/evidence fail-closed checks, including typed supplemental evidence, time sampling and closeout log/JUnit validation;
+- 79 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for

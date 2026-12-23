@@ -12,6 +12,7 @@
 #include "frontend/sem.h"
 #include "frontend/sem_internal.h"
 #include "frontend/ct.h"
+#include "frontend/mem_stats.h"
 #include "ir/print.h"
 #include "runtime/profile.h"
 
@@ -192,6 +193,143 @@ static void check_span_file_identity(const TcIR *ir) {
     }
 }
 
+static size_t copy_bytes_string(size_t total, const char *text) {
+    return total + (text == NULL ? 0u : strlen(text) + 1u);
+}
+
+static size_t copy_bytes_operand(size_t total, TcOperand operand) {
+    if (operand.kind == TC_OP_FIELD) {
+        total += operand.field.nfields * sizeof(uint32_t);
+    }
+    return total;
+}
+
+static size_t copy_bytes_aux(size_t total, const TcInstrAux *aux) {
+    size_t i;
+    if (aux == NULL) {
+        return total;
+    }
+    total += sizeof(*aux);
+    if (aux->kind != TC_INSTR_AUX_ASM) {
+        return total;
+    }
+    total = copy_bytes_string(total, aux->u.asm_body.text);
+    total += aux->u.asm_body.operand_count * sizeof(TcAsmOperand);
+    for (i = 0; i < aux->u.asm_body.operand_count; i++) {
+        total = copy_bytes_operand(total, aux->u.asm_body.operands[i].src);
+    }
+    total += aux->u.asm_body.output_object_count * sizeof(uint32_t);
+    total += aux->u.asm_body.clobber_count * sizeof(TcAsmClobber);
+    for (i = 0; i < aux->u.asm_body.clobber_count; i++) {
+        total = copy_bytes_string(total, aux->u.asm_body.clobbers[i].name);
+    }
+    total += aux->u.asm_body.label_count * sizeof(TcAsmLabel);
+    for (i = 0; i < aux->u.asm_body.label_count; i++) {
+        total = copy_bytes_string(total, aux->u.asm_body.labels[i].name);
+    }
+    total += aux->u.asm_body.line_count * sizeof(TcAsmLineSpan);
+    return total;
+}
+
+static size_t copy_bytes_instr(size_t total, const TcInstr *instr) {
+    size_t i;
+    total = copy_bytes_operand(total, instr->dst);
+    total += instr->nargs * sizeof(TcArg);
+    for (i = 0; i < instr->nargs; i++) {
+        total = copy_bytes_string(total, instr->args[i].name);
+        total = copy_bytes_operand(total, instr->args[i].value);
+    }
+    total += instr->ntargets * sizeof(uint32_t);
+    return copy_bytes_aux(total, instr->aux);
+}
+
+static size_t ir_frozen_min_copy_bytes(const TcIR *ir) {
+    size_t total = sizeof(*ir);
+    size_t i;
+    total += ir->nmodules * sizeof(TcModule);
+    for (i = 0; i < ir->nmodules; i++) {
+        total = copy_bytes_string(total, ir->modules[i].path);
+    }
+    total += ir->nstructs * sizeof(TcStructDef);
+    for (i = 0; i < ir->nstructs; i++) {
+        size_t f;
+        total = copy_bytes_string(total, ir->structs[i].name);
+        total += ir->structs[i].nfields * sizeof(TcField);
+        for (f = 0; f < ir->structs[i].nfields; f++) {
+            total = copy_bytes_string(total, ir->structs[i].fields[f].name);
+        }
+    }
+    total += ir->nobjects * sizeof(TcObject);
+    for (i = 0; i < ir->nobjects; i++) {
+        if (ir->objects[i].init != NULL) {
+            total += sizeof(TcInitImage) + ir->objects[i].init->size;
+        }
+    }
+    total += ir->nconsts * sizeof(TcConst);
+    for (i = 0; i < ir->nconsts; i++) {
+        total = copy_bytes_string(total, ir->consts[i].name);
+        if (ir->consts[i].init != NULL) {
+            total += sizeof(TcInitImage) + ir->consts[i].init->size;
+        }
+    }
+    total += ir->nunits * sizeof(TcUnit);
+    for (i = 0; i < ir->nunits; i++) {
+        const TcUnit *unit = &ir->units[i];
+        size_t b;
+        total += unit->nblocks * sizeof(TcBlock);
+        total += unit->nvregs * sizeof(const TcType *);
+        total += unit->nvreg_objects * sizeof(uint32_t);
+        for (b = 0; b < unit->nblocks; b++) {
+            const TcBlock *block = &unit->blocks[b];
+            size_t k;
+            total += block->n * sizeof(TcInstr);
+            total += block->nsucc * sizeof(uint32_t);
+            total += block->npred * sizeof(uint32_t);
+            for (k = 0; k < block->n; k++) {
+                total = copy_bytes_instr(total, &block->instrs[k]);
+            }
+        }
+    }
+    total += ir->nfuncs * sizeof(TcFunc);
+    for (i = 0; i < ir->nfuncs; i++) {
+        size_t p;
+        total = copy_bytes_string(total, ir->funcs[i].name);
+        total += ir->funcs[i].sig.nparams * sizeof(TcParam);
+        for (p = 0; p < ir->funcs[i].sig.nparams; p++) {
+            total = copy_bytes_string(total, ir->funcs[i].sig.params[p].name);
+        }
+    }
+    return total;
+}
+
+static void check_ir_freeze_telemetry(const TcIR *ir) {
+    const TcMemStageStats *stages = tc_mem_stats_snapshot();
+    size_t minimum = ir_frozen_min_copy_bytes(ir);
+    uint64_t copied = stages[TC_MEM_STAGE_IR_FROZEN].copied;
+    uint64_t requested = stages[TC_MEM_STAGE_IR_FROZEN].requested;
+    CHECK(minimum <= copied);
+    CHECK(copied <= requested);
+}
+
+static void check_parse_other_telemetry(const char *source) {
+    TcSourceBytes bytes;
+    TcParseModule *module = NULL;
+    TcFrontendDiag diag;
+    TcImplError impl = TC_IMPL_OK;
+    const TcMemVectorStats *vectors;
+    int result;
+    memset(&diag, 0, sizeof(diag));
+    CHECK(tc_source_read(source, &bytes) == TC_IMPL_OK);
+    tc_mem_stats_reset();
+    result = tc_parse_source(source, bytes.bytes, bytes.size, &module, &diag, &impl);
+    CHECK(result == 0 && module != NULL && impl == TC_IMPL_OK);
+    vectors = tc_mem_vector_snapshot();
+    CHECK(vectors[TC_MEM_VECTOR_PARSE_OTHER].count >= 1u);
+    CHECK(vectors[TC_MEM_VECTOR_PARSE_OTHER].growths == 0u);
+    tc_parse_module_destroy(module);
+    tc_source_free(&bytes);
+}
+
 static void check_diagnostic_cleanup(const char *root, int sem_only) {
     TcPlatformProfile profile;
     TcAnalysisStatus status = TC_ANALYSIS_IMPL;
@@ -282,6 +420,7 @@ static void check_full_unguarded(const char *root, const char *library,
         return;
     }
     check_ir_ownership(analysis, ir);
+    check_ir_freeze_telemetry(ir);
     check_span_file_identity(ir);
     CHECK(ir->nfuncs == 2u && ir->funcs[0].body >= ir->units &&
           ir->funcs[0].body < ir->units + ir->nunits);
@@ -339,6 +478,7 @@ int main(void) {
     char dump[512];
     char bad_library[512];
     char bad_root[512];
+    char telemetry[512];
     if (mkdtemp(directory) == NULL) {
         perror("mkdtemp");
         return 1;
@@ -348,6 +488,7 @@ int main(void) {
     snprintf(dump, sizeof(dump), "%s/ir.txt", directory);
     snprintf(bad_library, sizeof(bad_library), "%s/badlib.tc", directory);
     snprintf(bad_root, sizeof(bad_root), "%s/bad-root.tc", directory);
+    snprintf(telemetry, sizeof(telemetry), "%s/telemetry.tc", directory);
     if (!write_text(library,
                     "#lib\n"
                     "public struct S then\n"
@@ -383,6 +524,15 @@ int main(void) {
         check_sem_only(root, library);
         check_full(root, library, dump);
     }
+    if (write_text(telemetry,
+                   "#program\n"
+                   "struct S then\n"
+                   "    var x: int32\n"
+                   "end\n")) {
+        check_parse_other_telemetry(telemetry);
+    } else {
+        CHECK(0);
+    }
     if (write_text(bad_library,
                    "#lib\n"
                    "public const K: int32 = 1\n"
@@ -398,6 +548,7 @@ int main(void) {
     (void)unlink(library);
     (void)unlink(bad_root);
     (void)unlink(bad_library);
+    (void)unlink(telemetry);
     (void)rmdir(directory);
     if (failures != 0) {
         fprintf(stderr, "frontend-memory lifecycle: %d failure(s)\n", failures);

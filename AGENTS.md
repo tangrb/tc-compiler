@@ -124,8 +124,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.51 已交付发布编排与发布安全加固；完整 CTest 158/158、对抗 20/20、ASan core 137/137、
   ASan gates 21/21、closeout 51/51、发布工作流对抗 257 项通过；G15 PASS，v0.0.51 已正式发布。
 - 0.0.52 G16a 已交付核心前端内存优化与证据 bundle v2；最终 Homebrew Clang 统计构建
-  CTest 174/174、closeout 51/51、关键源码/证据变异 72/72、前端内存失败关闭 52 项、
-  ASan/UBSan 聚焦 7/7、发布工作流对抗 281 项通过；回滚点为 `gate-v0.0.52-g16a`。
+   CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、
+   ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过；回滚点为 `gate-v0.0.52-g16a`。
 
 ### 测试与自动化
 
@@ -146,7 +146,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
-- 0.0.52 G16a 已冻结：M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足；FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。回滚点为 `gate-v0.0.52-g16a`。统计构建注册 174 项；G16b 尚未验收，M4–M5 未实现。
+- 0.0.52 G16a 已冻结：M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足；FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。回滚点为 `gate-v0.0.52-g16a`。统计构建注册 175 项；G16b 尚未验收，M4–M5 未实现。
 
 ### 实现边界与门禁
 
@@ -155,7 +155,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G16a PASS；0.0.48、0.0.49、0.0.50、0.0.51 均已正式发布。
-  默认构建注册 CTest 总数 166（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 8 项，共 174 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+  默认构建注册 CTest 总数 166（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
   PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件注册 22 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。

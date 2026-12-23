@@ -14,8 +14,8 @@
 ### 验证
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；copied bytes 相对 B0 下降 64.46%，FM-SMALL CLI peak 保持 196,608 B。
-- 统计构建注册 174 项，关键源码/证据变异 72 个，前端内存失败关闭检查 52 项；G16a 证据 bundle v2 校验 schema、阶段身份、类型化补充证据与逐文件哈希。
-- 最终 Homebrew Clang 统计构建：CTest 174/174、closeout 51/51、关键源码/证据变异 72/72、前端内存失败关闭 52 项、ASan/UBSan 聚焦 7/7、发布工作流对抗 281 项通过。
+- 统计构建注册 175 项，关键源码/证据变异 79 个，前端内存失败关闭检查 61 项；G16a 证据 bundle v2 校验 schema、阶段身份、类型化补充证据与逐文件哈希。
+- 最终 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过。
 
 ## [0.0.51]
 

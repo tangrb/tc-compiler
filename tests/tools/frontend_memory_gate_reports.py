@@ -36,7 +36,19 @@ def uses_sanitizer(build_dir: Path) -> bool:
                for line in text.splitlines())
 
 
-def validate_core_report(path: Path, fixture: str) -> None:
+def formal_time_enabled(time_only: bool, sanitizer: bool) -> bool:
+    return time_only and not sanitizer
+
+
+def require_time_iterations(phase_spec: dict, repeat: int) -> None:
+    expected = phase_spec["metrics"]["time_policy"]["parameters"]["iterations"]
+    if repeat != expected:
+        raise RuntimeError(
+            f"time repeat {repeat} differs from frozen iteration count {expected}")
+
+
+def validate_core_report(path: Path, fixture: str, *, check_time: bool = False,
+                         require_baseline_identity: bool = False) -> None:
     phase = load_json(PHASE_SPEC)
     report = load_json(path)
     pair = phase["measurement"]["baseline_reports"][fixture]
@@ -44,7 +56,8 @@ def validate_core_report(path: Path, fixture: str) -> None:
     baseline_observational = load_json(ROOT / pair["observational"]["path"]) \
         if report["report_kind"] == "observational_full" else None
     validate_report_thresholds(report, phase, baseline, baseline_observational,
-                               check_time=False, require_baseline_identity=False)
+                               check_time=check_time,
+                               require_baseline_identity=require_baseline_identity)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -60,6 +73,9 @@ def main(argv: list[str] | None = None) -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     try:
         sanitizer = uses_sanitizer(args.build_dir)
+        formal_time = formal_time_enabled(args.time_only, sanitizer)
+        if formal_time:
+            require_time_iterations(load_json(PHASE_SPEC), args.time_repeat)
         for phase, fixture, report_kind in REPORTS:
             if args.time_only and report_kind != "observational_full":
                 continue
@@ -71,11 +87,14 @@ def main(argv: list[str] | None = None) -> int:
                        "--report-kind", report_kind, "--repeat", str(repeat)]
             if report_kind == "deterministic_core":
                 command.append("--verify-repeat")
+            if formal_time:
+                command.append("--check-thresholds")
             result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True,
                                     timeout=600, check=False)
             if result.returncode != 0:
                 raise RuntimeError(f"{phase}/{fixture}: {result.stderr.strip()}")
-            validate_core_report(output, fixture)
+            validate_core_report(output, fixture, check_time=formal_time,
+                                 require_baseline_identity=formal_time)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         print(f"frontend-memory gate reports: {exc}", file=sys.stderr)
         return 1

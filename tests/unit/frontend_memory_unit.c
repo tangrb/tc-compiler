@@ -265,6 +265,61 @@ static void test_arena_marks(void) {
     CHECK(allocator.live == 0u);
 }
 
+static void test_arena_mark_preserves_older_blocks(void) {
+    FaultAllocator allocator;
+    TcArena arena;
+    TcArenaMark mark;
+    void *older;
+    void *marked;
+    void *newer;
+
+    init_fault(&allocator);
+    CHECK(tc_arena_init_with_allocator(&arena, &allocator.allocator) == TC_RT_OK);
+    older = tc_arena_alloc(&arena, 70000u);
+    marked = tc_arena_alloc(&arena, 70000u);
+    CHECK(older != NULL && marked != NULL);
+    CHECK(tc_arena_mark(&arena, &mark) == TC_RT_OK);
+    newer = tc_arena_alloc(&arena, 70000u);
+    CHECK(newer != NULL);
+    CHECK(tc_arena_release(&arena, &mark) == TC_RT_OK);
+    CHECK(tc_arena_contains(&arena, older));
+    CHECK(tc_arena_contains(&arena, marked));
+    CHECK(!tc_arena_contains(&arena, newer));
+    tc_arena_destroy(&arena);
+    CHECK(allocator.live == 0u);
+}
+
+static void test_arena_nested_marks_across_blocks(void) {
+    FaultAllocator allocator;
+    TcArena arena;
+    TcArenaMark outer;
+    TcArenaMark inner;
+    void *older;
+    void *middle;
+    void *newer;
+
+    init_fault(&allocator);
+    CHECK(tc_arena_init_with_allocator(&arena, &allocator.allocator) == TC_RT_OK);
+    older = tc_arena_alloc(&arena, 70000u);
+    CHECK(older != NULL);
+    CHECK(tc_arena_mark(&arena, &outer) == TC_RT_OK);
+    middle = tc_arena_alloc(&arena, 70000u);
+    CHECK(middle != NULL);
+    CHECK(tc_arena_mark(&arena, &inner) == TC_RT_OK);
+    newer = tc_arena_alloc(&arena, 70000u);
+    CHECK(newer != NULL);
+    CHECK(tc_arena_release(&arena, &inner) == TC_RT_OK);
+    CHECK(tc_arena_contains(&arena, older));
+    CHECK(tc_arena_contains(&arena, middle));
+    CHECK(!tc_arena_contains(&arena, newer));
+    CHECK(tc_arena_release(&arena, &outer) == TC_RT_OK);
+    CHECK(tc_arena_contains(&arena, older));
+    CHECK(!tc_arena_contains(&arena, middle));
+    CHECK(!tc_arena_contains(&arena, newer));
+    tc_arena_destroy(&arena);
+    CHECK(allocator.live == 0u);
+}
+
 TC_SMALL_VEC_TYPE(IntSmallVec, int);
 
 static void test_small_vec(void) {
@@ -1222,6 +1277,8 @@ int main(int argc, char **argv) {
         test_parse_lifetimes_guarded();
     } else {
         test_arena_marks();
+        test_arena_mark_preserves_older_blocks();
+        test_arena_nested_marks_across_blocks();
         test_small_vec();
         test_chunk_vec();
         test_chunk_vec_exact_compact();

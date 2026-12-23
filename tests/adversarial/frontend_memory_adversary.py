@@ -22,6 +22,22 @@ contract = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = contract
 SPEC.loader.exec_module(contract)
 
+GATE_PATH = ROOT / "tests/tools/frontend_memory_gate_reports.py"
+GATE_SPEC = importlib.util.spec_from_file_location("frontend_memory_gate_reports", GATE_PATH)
+if GATE_SPEC is None or GATE_SPEC.loader is None:
+    raise SystemExit("cannot load frontend memory gate reports")
+gate = importlib.util.module_from_spec(GATE_SPEC)
+sys.modules[GATE_SPEC.name] = gate
+GATE_SPEC.loader.exec_module(gate)
+
+REPRO_PATH = ROOT / "tests/tools/frontend_memory_reproducible.py"
+REPRO_SPEC = importlib.util.spec_from_file_location("frontend_memory_reproducible", REPRO_PATH)
+if REPRO_SPEC is None or REPRO_SPEC.loader is None:
+    raise SystemExit("cannot load frontend memory reproducible checker")
+repro = importlib.util.module_from_spec(REPRO_SPEC)
+sys.modules[REPRO_SPEC.name] = repro
+REPRO_SPEC.loader.exec_module(repro)
+
 
 def require(condition: bool, message: str) -> None:
     if not condition:
@@ -113,9 +129,7 @@ def valid_supplemental() -> dict:
 
 
 def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
-    tests = {"ctest.full_regression", "ctest.adversarial",
-             "frontend.memory_baseline", "toolchain.frontend_memory_contract",
-             "adversarial.frontend_memory"}
+    tests = expected_tests(phase, gate)
     mutations = set(phase["adversarial_mutations"][:2])
     fixtures = [item for item in manifest["fixtures"]
                 if item["id"] in ({"FM-00", "FM-SMALL"} if gate == "G16a"
@@ -162,6 +176,12 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
                     ROOT / "tests/tools/frontend_memory_contract.py"),
             "toolchain_manifest_path": "evidence/toolchain.json",
             "candidate_binary_path": "evidence/candidate.bin",
+            "time_sampling": {
+                "iterations": phase["metrics"]["time_policy"]["parameters"]["iterations"],
+                "warmup_runs": 0,
+                "candidate_report_sha256": "0" * 64,
+                "baseline_report_sha256": "0" * 64,
+            },
         },
         "fixtures": [{"id": item["id"], "source_bytes": item["source_bytes"],
                       "sha256": item["sha256"]} for item in fixtures],
@@ -195,12 +215,73 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
     }
 
 
+def expected_tests(phase: dict, gate: str) -> set[str]:
+    tests = {"ctest.full_regression", "ctest.adversarial", "closeout",
+             "release.s10_audit", "docs.cleanup"}
+    for criterion in phase["acceptance_criteria"]:
+        if criterion["gate"] == gate:
+            tests.update(criterion["tests"])
+    return tests
+
+
 def main() -> int:
     phase = contract.load_json(contract.PHASE_SPEC)
     manifest = contract.load_json(contract.FIXTURE_MANIFEST)
     contract.validate_phase_spec(phase)
     contract.validate_manifest(manifest)
     checks = 0
+
+    require(gate.formal_time_enabled(True, False),
+            "formal time mode is disabled for a non-sanitizer build")
+    require(not gate.formal_time_enabled(True, True),
+            "sanitizer build enabled formal wall-clock time mode")
+    require(not gate.formal_time_enabled(False, False),
+            "baseline mode enabled formal wall-clock time mode")
+    checks += 3
+    gate.require_time_iterations(phase, phase["metrics"]["time_policy"]["parameters"]["iterations"])
+    try:
+        gate.require_time_iterations(phase, 4)
+    except RuntimeError:
+        checks += 1
+    else:
+        raise AssertionError("accepted a time iteration count that differs from PhaseSpec")
+
+    with tempfile.TemporaryDirectory(prefix="frontend-reproducible-", dir=ROOT / ".tmp") as tmp:
+        build = Path(tmp)
+        (build / "tc-toolchain.json").write_text(json.dumps(
+            {"tools": {"clang": sys.executable}}), encoding="utf-8")
+        (build / "CMakeCache.txt").write_text(
+            "CMAKE_CACHE_MAJOR_VERSION:INTERNAL=4\n"
+            "CMAKE_CACHE_MINOR_VERSION:INTERNAL=4\n"
+            "CMAKE_CACHE_PATCH_VERSION:INTERNAL=2\n"
+            "CMAKE_BUILD_TYPE:STRING=Release\n"
+            "CMAKE_C_FLAGS:STRING=\n"
+            "CMAKE_C_FLAGS_RELEASE:STRING=-O3 -DNDEBUG\n"
+            "CMAKE_EXE_LINKER_FLAGS:STRING=\n"
+            "CMAKE_EXE_LINKER_FLAGS_RELEASE:STRING=\n"
+            "TC_ENABLE_AOT_TESTS:BOOL=ON\n"
+            "TC_FRONTEND_MEMORY_STATS:BOOL=ON\n", encoding="utf-8")
+        compiler_dir = build / "CMakeFiles" / "4.4.2"
+        compiler_dir.mkdir(parents=True)
+        (compiler_dir / "CMakeCCompiler.cmake").write_text(
+            f'set(CMAKE_C_COMPILER "{sys.executable}")\n', encoding="utf-8")
+        config = repro.candidate_build_config(build)
+        require(config["CMAKE_C_COMPILER"] == sys.executable and
+                config["TC_FRONTEND_MEMORY_STATS"] == "ON",
+                "reproducible checker did not read the candidate configuration")
+        candidate = build / "probe.bin"
+        candidate.write_bytes(b"candidate")
+        candidate_report = {"schema": "candidate"}
+        repro.require_candidate_match(candidate, candidate_report,
+                                      repro.digest(candidate), candidate_report)
+        checks += 1
+        try:
+            repro.require_candidate_match(candidate, candidate_report,
+                                          "0" * 64, candidate_report)
+        except ValueError:
+            checks += 1
+        else:
+            raise AssertionError("accepted a reproducible probe that differs from the candidate")
 
     mutant = copy.deepcopy(phase)
     mutant["status"] = "frozen"
@@ -297,34 +378,59 @@ def main() -> int:
             check_time=False), sanitizer_memory)
     checks += 1
 
-    tests = {"ctest.full_regression", "ctest.adversarial",
-             "frontend.memory_baseline", "toolchain.frontend_memory_contract",
-             "adversarial.frontend_memory"}
+    baseline_pair = phase["measurement"]["baseline_reports"]["FM-00"]
+    frozen_baseline = contract.load_json(ROOT / baseline_pair["deterministic"]["path"])
+    time_report = copy.deepcopy(report)
+    time_report["phase"] = "Bfa"
+    time_report["report_kind"] = "observational_full"
+    time_report["build"]["toolchain_manifest_sha256"] = \
+        frozen_baseline["build"]["toolchain_manifest_sha256"]
+    time_report["build"]["measurement_script_sha256"] = \
+        frozen_baseline["build"]["measurement_script_sha256"]
+    time_report.update({"process_peak_rss_bytes": 1, "wall_time_ns": 10000000000,
+                        "user_time_ns": 1, "system_time_ns": 1})
+    with tempfile.TemporaryDirectory(prefix="frontend-time-gate-", dir=ROOT / ".tmp") as tmp:
+        time_path = Path(tmp) / "time.json"
+        time_path.write_text(json.dumps(time_report), encoding="utf-8")
+        gate.validate_core_report(time_path, "FM-00", check_time=False,
+                                  require_baseline_identity=False)
+        expect_reject("formal time gate fail-open", lambda value: \
+            gate.validate_core_report(value, "FM-00", check_time=True,
+                                      require_baseline_identity=True), time_path)
+        checks += 1
+
+    tests = expected_tests(phase, "G16a")
     mutations = set(phase["adversarial_mutations"][:2])
     g16a = valid_evidence(phase, manifest, "G16a")
     contract.validate_evidence(g16a, phase, tests, mutations)
+    mutant = copy.deepcopy(g16a)
+    mutant["provenance"]["time_sampling"]["iterations"] = 4
+    expect_reject("evidence time iteration drift", lambda value: \
+        contract.validate_evidence(value, phase, tests, mutations), mutant)
+    checks += 1
     mutant = copy.deepcopy(g16a)
     mutant["fixtures"] = [item for item in mutant["fixtures"] if item["id"] != "FM-SMALL"]
     expect_reject("G16a without small-program fixture", lambda value: \
         contract.validate_evidence(value, phase, tests, mutations), mutant)
     checks += 1
     evidence = valid_evidence(phase, manifest, "G16b")
-    contract.validate_evidence(evidence, phase, tests, mutations,
+    g16b_tests = expected_tests(phase, "G16b")
+    contract.validate_evidence(evidence, phase, g16b_tests, mutations,
                                require_gate_tag=False)
     mutant = copy.deepcopy(evidence)
     mutant["conditional_items"] = []
     expect_reject("G16b without M4 decision", lambda value: contract.validate_evidence(
-        value, phase, tests, mutations), mutant)
+        value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["fixtures"] = [item for item in mutant["fixtures"] if item["id"] != "FM-15"]
     expect_reject("G16b without four MiB fixture", lambda value: contract.validate_evidence(
-        value, phase, tests, mutations), mutant)
+        value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["measurements"].append(copy.deepcopy(mutant["measurements"][0]))
     expect_reject("duplicate measurement", lambda value: contract.validate_evidence(
-        value, phase, tests, mutations), mutant)
+        value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["measurements"] = [
@@ -332,22 +438,22 @@ def main() -> int:
         if not (item["fixture_id"] == "FM-15" and item["kind"] == "Bfb")
     ]
     expect_reject("G16b missing per-fixture Bfb", lambda value: contract.validate_evidence(
-        value, phase, tests, mutations), mutant)
+        value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["tests"] = mutant["tests"][:1]
     expect_reject("incomplete test evidence", lambda value: contract.validate_evidence(
-        value, phase, tests, mutations), mutant)
+        value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["generated_at"] = "2026-99-99T00:00:00Z"
     expect_reject("invalid evidence timestamp", lambda value: contract.validate_evidence(
-        value, phase, tests, mutations), mutant)
+        value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["tests"][0]["sha256"] = "bad"
     expect_reject("invalid test evidence hash", lambda value: contract.validate_evidence(
-        value, phase, tests, mutations), mutant)
+        value, phase, g16b_tests, mutations), mutant)
     checks += 1
 
     with tempfile.TemporaryDirectory(prefix="frontend-evidence-", dir=ROOT / ".tmp") as tmp:
@@ -483,6 +589,16 @@ def main() -> int:
                 "path": relative.relative_to(ROOT).as_posix(),
                 "sha256": hashlib.sha256(relative.read_bytes()).hexdigest(),
             }
+        candidate_time_item = next(
+            item for item in bundle["measurements"]
+            if (item["fixture_id"], item["kind"], item["report_kind"]) ==
+            ("FM-00", "Bfa", "observational_full"))
+        bundle["provenance"]["time_sampling"]["candidate_report_sha256"] = \
+            candidate_time_item["sha256"]
+        baseline_time_relative = synthetic_phase["measurement"]["baseline_reports"][
+            "FM-00"]["observational"]["path"]
+        bundle["provenance"]["time_sampling"]["baseline_report_sha256"] = \
+            hashlib.sha256((ROOT / baseline_time_relative).read_bytes()).hexdigest()
         synthetic_phase_path.write_text(json.dumps(synthetic_phase), encoding="utf-8")
         bundle["phase_spec_sha256"] = hashlib.sha256(
             synthetic_phase_path.read_bytes()).hexdigest()
@@ -579,16 +695,17 @@ def main() -> int:
         }), encoding="utf-8")
         asan_dir = root / "evidence/supplemental/asan"
         asan_dir.mkdir(parents=True, exist_ok=True)
+        asan_count = len(contract.ASAN_TESTS)
         asan_log = asan_dir / "ctest.log"
         asan_log.write_text("".join(
-            f"{index}/7 Test #{index}: {name}  Passed\n"
+            f"{index}/{asan_count} Test #{index}: {name}  Passed\n"
             for index, name in enumerate(sorted(contract.ASAN_TESTS), 1)) +
-            "100% tests passed, 0 tests failed out of 7\n", encoding="utf-8")
+            f"100% tests passed, 0 tests failed out of {asan_count}\n", encoding="utf-8")
         asan_junit = asan_dir / "junit.xml"
         asan_cases = "".join(f'<testcase name="{name}"/>'
                              for name in sorted(contract.ASAN_TESTS))
         asan_junit.write_text(
-            f'<testsuite tests="7" failures="0" errors="0" skipped="0" disabled="0">'
+            f'<testsuite tests="{asan_count}" failures="0" errors="0" skipped="0" disabled="0">'
             f'{asan_cases}</testsuite>', encoding="utf-8")
         bundle["supplemental"] = {
             "stress": {
@@ -657,6 +774,15 @@ def main() -> int:
             record["evidence"]["log_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
         contract.validate_evidence(bundle, synthetic_phase, tests, mutations,
                                    evidence_root=root, phase_spec_path=synthetic_phase_path)
+        checks += 1
+        time_hash_drift = copy.deepcopy(bundle)
+        time_hash_drift["provenance"]["time_sampling"]["candidate_report_sha256"] = \
+            "0" * 64
+        expect_reject("evidence time report hash drift", lambda value: \
+            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                       evidence_root=root,
+                                       phase_spec_path=synthetic_phase_path),
+                      time_hash_drift)
         checks += 1
 
         missing_closeout = copy.deepcopy(bundle)
@@ -755,9 +881,7 @@ def main() -> int:
                                            phase_spec_path=synthetic_phase_path), stress_drift)
             checks += 1
 
-        expected_full = {"frontend.memory_baseline",
-                         "toolchain.frontend_memory_contract",
-                         "adversarial.frontend_memory"}
+        expected_full = tests - {"closeout", "ctest.full_regression", "ctest.adversarial"}
         expected_adversarial = {"adversarial.frontend_memory"}
         extra_full_test = copy.deepcopy(bundle)
         item = next(item for item in extra_full_test["tests"]

@@ -165,7 +165,7 @@
 | live bytes | 当前尚未销毁的 arena block payload；M0 不按 block 内对象可达性拆分 |
 | peak bytes | 每次 arena block 分配/销毁事件后同步观测到的最大 live bytes |
 | copied bytes | growth、compact、finalize 等路径写入目标缓冲的字节数；每次目标写入只计一次 |
-| allocation count | 底层 allocator 调用次数；arena 子分配次数单独报告 |
+| allocation count | arena 向底层 allocator 申请 block 的次数；arena 子分配次数单独报告 |
 | process peak RSS | 进程高水位，仅用于 observational_full，不进入确定性比较 |
 
 `TcArena.total` 保持累计 payload 语义，release 不递减；live/peak 是独立遥测值。所有字节乘法、加法和 chunk index 计算必须在 32/64 位宿主上显式检查溢出。
@@ -561,7 +561,7 @@ M3 完成后进入 `M3-G16a`，执行 §10 全套 G16a 验收并生成 Bfa、证
 - arena payload、RSS、copied bytes、allocation count 分开；
 - 时间按 §2.2.2 取中位数和冻结尾统计量，B0/Bf 使用相同迭代数；
 - macOS 使用 `/usr/bin/time -l`，Linux 使用 `/usr/bin/time -v` 或 `resource.getrusage()`；
-- 分配次数固定为底层 allocator 调用次数，arena 子分配次数单独报告。
+- 分配次数固定为 arena 向底层 allocator 申请 block 的次数，arena 子分配次数单独报告。
 
 ### 8.2 M0 注册后的验收命令
 

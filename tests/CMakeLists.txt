@@ -339,6 +339,7 @@ if(TC_FRONTEND_MEMORY_STATS)
     add_test(NAME frontend.memory_reproducible
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_reproducible.py
+                       --build-dir ${CMAKE_BINARY_DIR}
                       --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-reproducible
                      --jobs ${TC_TEST_JOBS})
     set_tests_properties(frontend.memory_reproducible PROPERTIES
@@ -361,6 +362,17 @@ if(TC_FRONTEND_MEMORY_STATS)
                       --fuzz-count 64
                       --output ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-di.json)
     set_tests_properties(frontend.memory_di PROPERTIES
+                         LABELS "unit;toolchain;fast" TIMEOUT 300
+                         FIXTURES_REQUIRED frontend-memory-fixtures)
+    add_test(NAME frontend.memory_di_w32
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_di.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --profile arm32-baremetal
+                     --require-m2
+                     --fuzz-count 64
+                     --output ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-di-w32.json)
+    set_tests_properties(frontend.memory_di_w32 PROPERTIES
                          LABELS "unit;toolchain;fast" TIMEOUT 300
                          FIXTURES_REQUIRED frontend-memory-fixtures)
     add_test(NAME frontend.memory_lifecycle
@@ -1272,7 +1284,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "frontend.memory_preflight_fd")
         list(APPEND tc_labels toolchain)
-    elseif(tc_test_name STREQUAL "frontend.memory_di")
+    elseif(tc_test_name STREQUAL "frontend.memory_di" OR
+           tc_test_name STREQUAL "frontend.memory_di_w32")
         list(APPEND tc_labels unit toolchain)
     elseif(tc_test_name STREQUAL "frontend.memory_lifecycle")
         list(APPEND tc_labels unit toolchain)

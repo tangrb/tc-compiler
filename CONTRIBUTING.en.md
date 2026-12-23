@@ -120,7 +120,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-The default build registers 166 tests (86 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 8 entries for 174 total. There are 2 automation gates and 51 closing checks; G0–G16a PASS, both 0.0.50 and 0.0.51 are released, and 0.0.52 G16a is frozen and passes final verification.
+The default build registers 166 tests (86 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 9 entries for 175 total. There are 2 automation gates and 51 closing checks; G0–G16a PASS, both 0.0.50 and 0.0.51 are released, and 0.0.52 G16a is frozen and passes final verification.
 PRs run fast/impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

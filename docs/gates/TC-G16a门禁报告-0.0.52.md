@@ -12,9 +12,9 @@
 - 512 KiB、1 MiB、4 MiB 固定压力 fixture 均通过确定性探针与 6 GiB CI 内存限制。
 - DI 独立参考模型、候选/线性/分块、4096 上限、retained index、早期释放、token/source/CT/IR
   所有权、OOM、hash 碰撞、悬垂与文件身份对抗通过。
-- 统计构建注册 174 项，关键源码/证据变异 72 个。
-- 最终 Homebrew Clang 统计构建：CTest 174/174、closeout 51/51、关键源码/证据变异 72/72、
-  前端内存失败关闭 52 项、ASan/UBSan 聚焦 7/7、发布工作流对抗 281 项通过。
+- 统计构建注册 175 项，关键源码/证据变异 79 个。
+- 最终 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、
+  前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过。
 
 ## 证据入口
 
@@ -22,16 +22,16 @@
 | --- | --- |
 | `frontend.memory_baseline` | Bfa deterministic_core/observational_full 与 FM-SMALL 报告、冻结阈值 |
 | `frontend.memory_time` | B0/Bfa 同迭代数时间双阈值 |
-| `frontend.memory_reproducible` | 两次独立 Release 统计构建的探针与确定性报告一致性 |
+| `frontend.memory_reproducible` | 两次独立 Release 统计构建与候选编译器/探针/确定性报告绑定 |
 | `frontend_memory_stage_reports.py` | 从 m1/m2/m3 annotated stage tag 重建 B1/B2/B3 与对应二进制 |
 | `frontend.memory_stress` | FM-00/FM-14/FM-15 确定性压力探针 |
-| `frontend.memory_di` | 独立 DI 参考模型、W32/W64、分块顺序与 4095/4096/4097 |
+| `frontend.memory_di` / `frontend.memory_di_w32` | 独立 DI 参考模型、W64/W32、分块顺序与 4095/4096/4097 |
 | `frontend.memory_lifecycle` | retained lookup、scratch/ParseArena/CT/IR builder 释放与深度所有权 |
 | `frontend.memory_unit` | arena mark/release、SmallVec/ChunkVec、parse union、OOM 与规模边界 |
 | `adversarial.frontend_memory` | PhaseSpec、报告、schema、证据根、阈值、类型化补充证据、closeout 与回滚失败关闭 |
 | `adversarial.frontend_memory_lifecycle` | 50 轮独立生命周期与四 profile 确定性对抗 |
-| `adversarial.mutation` | 72 个关键源码/证据变异必须全部杀死 |
-| `toolchain.frontend_memory_evidence` | G16 bundle v2 生成器自测与身份/JUnit/结构化变异/类型化补充证据失败关闭 |
+| `adversarial.mutation` | 79 个关键源码/证据变异必须全部杀死 |
+| `toolchain.frontend_memory_evidence` | G16 bundle v2 生成器自测与身份/JUnit/结构化变异/类型化补充证据/时间采样证明失败关闭 |
 | `toolchain.frontend_memory_attestation` | G16 bundle 与 CI attestation 绑定、失败关闭 |
 | 完整 CTest / closeout / ASan | 全 profile 回归、51 项收尾与宿主消毒器证据 |
 

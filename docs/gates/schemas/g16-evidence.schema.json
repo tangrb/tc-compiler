@@ -24,7 +24,7 @@
         "phase_spec_schema_sha256", "toolchain_manifest_sha256",
         "measurement_script_sha256", "baseline_binary_sha256",
         "source_tree_sha256", "candidate_binary_sha256", "validator_sha256",
-        "toolchain_manifest_path", "candidate_binary_path"
+        "toolchain_manifest_path", "candidate_binary_path", "time_sampling"
       ],
       "properties": {
         "memory_report_schema_sha256": { "$ref": "#/$defs/sha256" },
@@ -39,7 +39,21 @@
         "candidate_binary_sha256": { "$ref": "#/$defs/sha256" },
         "validator_sha256": { "$ref": "#/$defs/sha256" },
         "toolchain_manifest_path": { "type": "string", "minLength": 1 },
-        "candidate_binary_path": { "type": "string", "minLength": 1 }
+        "candidate_binary_path": { "type": "string", "minLength": 1 },
+        "time_sampling": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "iterations", "warmup_runs", "candidate_report_sha256",
+            "baseline_report_sha256"
+          ],
+          "properties": {
+            "iterations": { "type": "integer", "minimum": 1 },
+            "warmup_runs": { "type": "integer", "minimum": 0 },
+            "candidate_report_sha256": { "$ref": "#/$defs/sha256" },
+            "baseline_report_sha256": { "$ref": "#/$defs/sha256" }
+          }
+        }
       }
     },
     "fixtures": {

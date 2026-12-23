@@ -184,7 +184,7 @@
       "live_bytes": "arena block payload not yet destroyed; M0 does not split objects within a block",
       "peak_bytes": "maximum live_bytes observed immediately after every arena block allocation or destruction",
       "copied_bytes": "bytes copied by growth, compact or finalize paths, counted once per destination write",
-      "allocation_count": "underlying allocator calls; arena suballocations are reported separately",
+      "allocation_count": "arena block allocations from the underlying allocator; arena suballocations are reported separately",
       "process_peak_rss_bytes": "observational only; excluded from deterministic comparison"
     },
     "time_policy": {
@@ -482,6 +482,8 @@
       "contract": "M1-M3 meet frozen memory, copied-byte, allocation-count and struct-size targets",
       "tests": [
         "frontend.memory_baseline",
+        "frontend.memory_time",
+        "frontend.memory_reproducible",
         "frontend.memory_stress"
       ]
     },
@@ -505,6 +507,7 @@
       "contract": "DI candidate, linear, chunked and independent reference results agree",
       "tests": [
         "frontend.memory_di",
+        "frontend.memory_di_w32",
         "adversarial.diagnostics"
       ]
     },

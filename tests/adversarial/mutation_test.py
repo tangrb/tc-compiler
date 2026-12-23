@@ -731,6 +731,27 @@ MUTANTS = [
                  "--build-dir", "{build}", "--fixture", "FM-SMALL"],
     },
     {
+        "name": "frontend-parse-other-telemetry",
+        "file": "src/frontend/mem_stats.c",
+        "old": "    if ((unsigned)kind >= (unsigned)TC_MEM_VECTOR_COUNT) {",
+        "new": "    if ((unsigned)kind < (unsigned)TC_MEM_VECTOR_TOKENS ||\n"
+               "        (unsigned)kind >= (unsigned)TC_MEM_VECTOR_COUNT) {",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
+        "name": "frontend-ir-freeze-copy-underflow",
+        "file": "src/frontend/irgen.c",
+        "old": "        if (bytes != 0u) {\n"
+               "            tc_mem_stats_copy(bytes);\n"
+               "        }",
+        "new": "        if (0) {\n"
+               "            tc_mem_stats_copy(bytes);\n"
+               "        }",
+        "target": "tc_frontend_memory_lifecycle",
+        "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
+    },
+    {
         "name": "frontend-stats-atomic-publish",
         "file": "src/frontend/mem_stats.c",
         "old": "    if (!failed && rename(temporary, path) == 0) {",
@@ -762,10 +783,51 @@ MUTANTS = [
                  "--tc-aot", "{build}/src/driver/tc-aot"],
     },
     {
+        "name": "frontend-time-mode-disabled",
+        "file": "tests/tools/frontend_memory_gate_reports.py",
+        "old": "    return time_only and not sanitizer",
+        "new": "    return False",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/frontend_memory_adversary.py"],
+    },
+    {
+        "name": "frontend-time-iteration-drift",
+        "file": "tests/tools/frontend_memory_gate_reports.py",
+        "old": "    if repeat != expected:",
+        "new": "    if False:",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/frontend_memory_adversary.py"],
+    },
+    {
+        "name": "frontend-reproducible-candidate-binding",
+        "file": "tests/tools/frontend_memory_reproducible.py",
+        "old": "    require(digest(candidate_binary) == binary_sha256,",
+        "new": "    require(True,",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/frontend_memory_adversary.py"],
+    },
+    {
+        "name": "frontend-evidence-time-sampling",
+        "file": "tests/tools/frontend_memory_contract.py",
+        "old": "            time_sampling[\"iterations\"] ==\n"
+               "            phase[\"metrics\"][\"time_policy\"][\"parameters\"][\"iterations\"],",
+        "new": "            True,",
+        "target": None,
+        "test": [sys.executable, "tests/adversarial/frontend_memory_adversary.py"],
+    },
+    {
         "name": "arena-mark-generation-check",
         "file": "src/frontend/arena.c",
         "old": "        mark->generation != arena->generation || arena->nmarks == 0u ||",
         "new": "        0 || arena->nmarks == 0u ||",
+        "target": "tc_frontend_memory_unit",
+        "test": ["{build}/tests/tc_frontend_memory_unit"],
+    },
+    {
+        "name": "arena-release-older-chain",
+        "file": "src/frontend/arena.c",
+        "old": "        keep->used = mark->used;",
+        "new": "        keep->next = NULL;\n        keep->used = mark->used;",
         "target": "tc_frontend_memory_unit",
         "test": ["{build}/tests/tc_frontend_memory_unit"],
     },
@@ -810,12 +872,12 @@ MUTANTS = [
         "old": "    if (source == NULL) {\n"
                "        return NULL;\n"
                "    }\n"
-               "    image = (TcInitImage *)freeze_alloc(an, sizeof(TcInitImage));",
+               "    image = (TcInitImage *)freeze_object(an, sizeof(TcInitImage));",
         "new": "    if (source == NULL) {\n"
                "        return NULL;\n"
                "    }\n"
                "    return source;\n"
-               "    image = (TcInitImage *)freeze_alloc(an, sizeof(TcInitImage));",
+               "    image = (TcInitImage *)freeze_object(an, sizeof(TcInitImage));",
         "target": "tc_frontend_memory_lifecycle",
         "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
     },

@@ -428,7 +428,7 @@ jobs:
       - name: Generate candidate reports
         run: |
           python3 tests/tools/frontend_memory_gate_reports.py \
-            --build-dir build --output-dir .tmp/g16-final --repeat 2
+            --build-dir build --output-dir .tmp/g16-final --repeat 2 --time-repeat 5
 
       - name: Run frontend memory stress probes
         run: |
@@ -439,6 +439,7 @@ jobs:
       - name: Verify reproducible statistics builds
         run: |
           python3 tests/tools/frontend_memory_reproducible.py \
+            --build-dir build \
             --output-dir .tmp/g16-repro --jobs 4
 
       - name: Run focused ASan and UBSan checks
@@ -452,7 +453,7 @@ jobs:
           set +e
           ctest --test-dir build-asan --output-on-failure \
             --output-junit "$PWD/.tmp/g16-asan.xml" \
-            -R '^(frontend\.memory_unit|frontend\.memory_lifecycle|frontend\.memory_di|oom\.unit|contract\.unit|sem\.unit|frontend\.memory_baseline)$' \
+            -R '^(frontend\.memory_unit|frontend\.memory_lifecycle|frontend\.memory_di|frontend\.memory_di_w32|oom\.unit|contract\.unit|sem\.unit|frontend\.memory_baseline)$' \
             > .tmp/g16-asan.log 2>&1
           status=$?
           set -e
@@ -480,7 +481,8 @@ jobs:
             --stress-report .tmp/g16-stress/frontend-memory-stress.json \
             --reproducible-report .tmp/g16-repro/reproducible.json \
             --asan-log .tmp/g16-asan.log \
-            --asan-junit .tmp/g16-asan.xml
+            --asan-junit .tmp/g16-asan.xml \
+            --time-iterations 5 --time-warmup-runs 0
 
       - name: Attest G16 evidence bundle
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0

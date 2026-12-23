@@ -66,6 +66,7 @@ STAGE_TAGS = {
 }
 ASAN_TESTS = {
     "frontend.memory_unit", "frontend.memory_lifecycle", "frontend.memory_di",
+    "frontend.memory_di_w32",
     "oom.unit", "contract.unit", "sem.unit", "frontend.memory_baseline",
 }
 ASAN_FIXTURE_SETUPS = {"toolchain.frontend_memory_fixtures"}
@@ -1347,15 +1348,13 @@ def validate_asan_log(path: Path) -> None:
     fixture_name = "toolchain.frontend_memory_fixtures"
     has_fixture = re.search(
         rf"\bTest\s+#\d+:\s+{re.escape(fixture_name)}\b", text) is not None
+    expected_count = len(ASAN_TESTS) + (1 if has_fixture else 0)
     summaries = (
-        ("100% tests passed out of 8",
-         "100% tests passed, 0 tests failed out of 8")
-        if has_fixture else
-        ("100% tests passed out of 7",
-         "100% tests passed, 0 tests failed out of 7")
+        f"100% tests passed out of {expected_count}",
+        f"100% tests passed, 0 tests failed out of {expected_count}",
     )
     require(any(summary in text for summary in summaries),
-            "ASan log does not record all seven focused checks passing")
+            f"ASan log does not record all {expected_count} focused checks passing")
     for name in sorted(ASAN_TESTS):
         require(re.search(rf"\bTest\s+#\d+:\s+{re.escape(name)}\b", text) is not None,
                 f"ASan log is missing focused test {name}")
@@ -1489,7 +1488,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
         "phase_spec_schema_sha256", "toolchain_manifest_sha256",
         "measurement_script_sha256", "baseline_binary_sha256",
         "source_tree_sha256", "candidate_binary_sha256", "validator_sha256",
-        "toolchain_manifest_path", "candidate_binary_path",
+        "toolchain_manifest_path", "candidate_binary_path", "time_sampling",
     }, "evidence provenance")
     hash_fields = {
         "memory_report_schema_sha256", "gate_evidence_schema_sha256",
@@ -1501,6 +1500,21 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
     for key in hash_fields:
         value = provenance[key]
         sha256(value, f"provenance.{key}")
+    time_sampling = exact_fields(provenance["time_sampling"], {
+        "iterations", "warmup_runs", "candidate_report_sha256",
+        "baseline_report_sha256",
+    }, "evidence time sampling")
+    require(type(time_sampling["iterations"]) is int and
+            time_sampling["iterations"] ==
+            phase["metrics"]["time_policy"]["parameters"]["iterations"],
+            "evidence time iteration count differs from PhaseSpec")
+    require(type(time_sampling["warmup_runs"]) is int and
+            time_sampling["warmup_runs"] >= 0,
+            "evidence time warmup count is invalid")
+    sha256(time_sampling["candidate_report_sha256"],
+           "evidence candidate time report hash")
+    sha256(time_sampling["baseline_report_sha256"],
+           "evidence baseline time report hash")
     for key in ("toolchain_manifest_path", "candidate_binary_path"):
         safe_relative(provenance[key], f"provenance.{key}")
     require(provenance["memory_report_schema_sha256"] ==
@@ -1614,6 +1628,18 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
                 require(bundled == frozen,
                         f"B0 report differs from the frozen baseline: {fixture_id}/{report_kind}")
                 baseline_cache[fixture_id][report_kind] = bundled
+        candidate_fixture, candidate_kind = (("FM-00", "Bfa") if gate == "G16a"
+                                              else ("FM-14", "Bfb"))
+        candidate_key = (candidate_fixture, candidate_kind, "observational_full")
+        candidate_item = next(
+            item for item in measurements
+            if (item["fixture_id"], item["kind"], item["report_kind"]) == candidate_key)
+        require(time_sampling["candidate_report_sha256"] == candidate_item["sha256"],
+                "evidence candidate time report hash drifted")
+        baseline_time_path = ROOT / phase["measurement"]["baseline_reports"][
+            candidate_fixture]["observational"]["path"]
+        require(time_sampling["baseline_report_sha256"] == file_sha256(baseline_time_path),
+                "evidence baseline time report hash drifted")
         threshold_count = 0
         warnings: list[str] = []
         for (fixture_id, kind, report_kind), report in sorted(measurement_reports.items()):
@@ -1923,6 +1949,12 @@ def selftest() -> dict:
             "validator_sha256": file_sha256(Path(__file__)),
             "toolchain_manifest_path": "evidence/toolchain.json",
             "candidate_binary_path": "evidence/candidate.bin",
+            "time_sampling": {
+                "iterations": phase["metrics"]["time_policy"]["parameters"]["iterations"],
+                "warmup_runs": 0,
+                "candidate_report_sha256": "0" * 64,
+                "baseline_report_sha256": "0" * 64,
+            },
         },
         "fixtures": [
             {"id": item["id"], "source_bytes": item["source_bytes"],

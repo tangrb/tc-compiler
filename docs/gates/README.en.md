@@ -31,9 +31,9 @@ semantic authorities.
 - G0–G16a PASS. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
 - Version 0.0.52 G16a is frozen with rollback point `gate-v0.0.52-g16a`; all M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass.
 - G16b remains pending; M4–M5 are not implemented and do not count as delivered capability.
-- The default suite registers 166 CTests (86 fast); statistics builds add 8 entries for 174 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
-- The G16a statistics build registers 174 CTests; evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, closeout logs/JUnit and an independent pass decision.
-- Final Homebrew Clang statistics-build verification passes: 174/174 CTests, 51/51 closeout checks, 72/72 critical source/evidence mutants, 52 frontend-memory fail-closed checks, 7/7 focused ASan/UBSan checks and 281 release-workflow adversarial checks.
+- The default suite registers 166 CTests (86 fast); statistics builds add 9 entries for 175 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
+- The G16a statistics build registers 175 CTests; evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, closeout logs/JUnit and an independent pass decision.
+- Final Homebrew Clang statistics-build verification passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 281 release-workflow adversarial checks.
 - PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. Long-branch coverage remains release-only and nightly.
 - Test infrastructure provides bounded parallelism, identity-bound resume, evidence reuse, candidate bundles, impact analysis, process-tree snapshots and targeted incremental mutation. Performance reports use frozen calibration and current toolchain identity only.
 - Current capabilities, implementation boundaries and reproduction commands are in the

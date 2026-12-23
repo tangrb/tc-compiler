@@ -142,7 +142,7 @@ uint64_t tc_mem_global_peak(void) {
 }
 
 void tc_mem_stats_vector_push(TcMemVectorKind kind) {
-    if (kind < TC_MEM_VECTOR_TOKENS || kind >= TC_MEM_VECTOR_COUNT) {
+    if ((unsigned)kind >= (unsigned)TC_MEM_VECTOR_COUNT) {
         return;
     }
     tc_mem_vectors[kind].count = add_saturating(tc_mem_vectors[kind].count, 1);
@@ -154,7 +154,7 @@ void tc_mem_stats_vector_inline_hit(void) {
 }
 
 void tc_mem_stats_vector_growth(TcMemVectorKind kind, size_t copied) {
-    if (kind < TC_MEM_VECTOR_TOKENS || kind >= TC_MEM_VECTOR_COUNT) {
+    if ((unsigned)kind >= (unsigned)TC_MEM_VECTOR_COUNT) {
         return;
     }
     tc_mem_vectors[kind].growths = add_saturating(tc_mem_vectors[kind].growths, 1);

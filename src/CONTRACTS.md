@@ -144,6 +144,10 @@ contract check.
   combinations. Linux CI, ASan and the Release gate build with statistics enabled.
   Core threshold CTests compare the frozen numeric thresholds across toolchains; formal
   evidence generation additionally requires the B0 toolchain identity and time bands.
+  Formal evidence records the frozen iteration count, warmup count and hashes of the
+  candidate and baseline observational reports.
+  Allocation counts are arena block allocations from the underlying allocator; arena
+  suballocations are reported separately.
 - Hosted arena blocks grow from 64 KiB through 1 MiB as cumulative payload grows;
   ConstructScratchArena uses a compact 4 KiB geometric policy for small builders and grows to
   1 MiB for large builders. Analysis-owned compilation/SEM/function/CT/IR-builder/frozen-IR arenas
