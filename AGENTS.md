@@ -103,7 +103,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   构建与发布复用门禁结果，且强制校验 G11 签名证据。发布审计还强制 action SHA 固定、
   默认只读权限、禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit 与
   候选目录限定清理。`tests/adversarial/` 提供独立算术/诊断/指针 Oracle、文件身份攻击、
-  发布工作流负向变异与关键源码变异测试。`UBScan` 不是仓库工作流；UBSan 已包含在
+  发布工作流负向变异与关键源码变异测试；push/tag 的 macOS `g16-evidence` job 生成并签名 G16 bundle，Release 强制验证。`UBScan` 不是仓库工作流；UBSan 已包含在
   `ASan` 工作流中。合成 `tc_ir_pc` 使用
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
@@ -123,6 +123,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   缺少账户或不可遍历 fixture 均失败关闭；property 支持确定性分片，`lex_random` 保持原随机序列并报告全局 trial。
 - 0.0.51 已交付发布编排与发布安全加固；完整 CTest 158/158、对抗 20/20、ASan core 137/137、
   ASan gates 21/21、closeout 51/51、发布工作流对抗 257 项通过；G15 PASS，v0.0.51 已正式发布。
+- 0.0.52 G16a 已交付核心前端内存优化与证据 bundle v2；最终 Homebrew Clang 统计构建
+  CTest 174/174、closeout 51/51、关键源码/证据变异 72/72、前端内存失败关闭 52 项、
+  ASan/UBSan 聚焦 7/7、发布工作流对抗 281 项通过；回滚点为 `gate-v0.0.52-g16a`。
 
 ### 测试与自动化
 
@@ -143,16 +146,16 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
-- 0.0.52 G16a 已冻结：M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足；FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。回滚点为 `gate-v0.0.52-g16a`。统计构建 CTest 171/171、对抗 22/22、源码变异 70/70、50 轮生命周期对抗、ASan/UBSan 聚焦 7/7、acceptance gates 22/22、closeout 51/51 通过；G16b 尚未验收，M4 未启动。
+- 0.0.52 G16a 已冻结：M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足；FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。回滚点为 `gate-v0.0.52-g16a`。统计构建注册 174 项；G16b 尚未验收，M4–M5 未实现。
 
 ### 实现边界与门禁
 
-- 版本：0.0.51 工具链、0.0.50 语言与契约 2 已落地；产品行为已实现。工具链版本不参与语言契约检查。
+- 版本：0.0.52 工具链、0.0.50 语言与契约 2 已落地；产品行为已实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G16a PASS；0.0.48、0.0.49、0.0.50、0.0.51 均已正式发布。
-  默认构建注册 CTest 总数 165（fast 85）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 6 项，共 171 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+  默认构建注册 CTest 总数 166（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 8 项，共 174 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
   PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件注册 22 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
@@ -197,7 +200,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
    其中 `adversarial.backend_efficiency_m2`、`adversarial.backend_efficiency_m4`、
-   `adversarial.mutation`、`adversarial.inline_asm` 与 `adversarial.runtime_layout` 为 slow，其余 16 项为 fast。发布工作流变更还必须通过
+   `adversarial.mutation`、`adversarial.inline_asm` 与 `adversarial.runtime_layout` 为 slow，其余 17 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
 6. **临时文件隔离**：所有临时测试脚本、数据、fixture、日志与编译产物必须保存在项目根目录下的
    `.tmp/` 中；不得使用系统临时目录或其它项目外位置，避免污染系统目录。
@@ -319,6 +322,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_driver.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |
 | VM 调试 ELF / GDBstub | `src/vm/debug_elf.h`、`debug_elf.c`、`gdb.h`、`gdb.c`、`gdb_rsp.h`、`gdb_rsp.c`、`gdb_journal.h`、`gdb_journal.c`；P4b 入口 `toolchain.debug_elf`，T3 入口 `gdb_journal.unit`/`gdb_rsp.unit`/`vm.gdb.protocol`/`vm.gdb.semantics`/`vm.gdb.e2e` |
 | G11 证据 / 发布审计 | `tests/tools/g11_evidence.py`、`s10_release_audit.py`；入口 `toolchain.g11_evidence`、`release.audit_selftest`、`release.s10_audit`；发布工作流约束见 `src/CONTRACTS.md` |
+| G16 证据 / 前端内存 | `tests/tools/frontend_memory_contract.py`、`frontend_memory_evidence.py`、`frontend_memory_attestation.py`、`frontend_memory_reproducible.py`、`frontend_memory_stage_reports.py`；入口 `toolchain.frontend_memory_*`、`frontend.memory_*`、`adversarial.frontend_memory` |
 | 对抗审查证据 schema | `docs/gates/schemas/adversarial-review-evidence.schema.json`、`tests/tools/review_evidence_collect.py`、`tests/tools/review_evidence_check.py`；校验身份、时间、commit/SHA、JSON/JUnit/worktree 与输出身份完整性，由 `toolchain.presets` 与 `release.s10_audit` 消费 |
 | VM/AOT 观测 | `src/driver/observe.h`、`observe.c`、`src/vm/observe.h`、`observe.c`、`src/backend/common/emit_stats.h`、`emit_stats.c`；T1 入口 `t1.observe` |
 | 诊断 JSON / 测试基建 / 可复现发布 | T4 入口 `t4.diag`/`toolchain.diag_json`；T5 入口 `toolchain.presets`/`toolchain.reduce`；T6 入口 `release.t6_repro` |

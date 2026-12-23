@@ -8,11 +8,14 @@
 - Delivered 0.0.52 frontend-memory optimization: a private statistics build, deterministic fixtures/PhaseSpec/schemas, parse hot-spot reduction and SEM DI sparsification, without changing the default product CLI, language semantics, frozen IR or target runtime.
 - Delivered 0.0.52 M3 lifecycle work: separate compilation/SEM/function/CT/IR-builder/frozen-IR arenas, publish retained member indices, deep-freeze IR ownership and release scratch/ParseArenas after their last consumers.
 - Delivered 0.0.52 G16a: arena mark/release, compact analysis arenas, 512 KiB/1 MiB/4 MiB stress tests and a fail-closed G16 evidence-bundle tool; the gate passes with rollback point `gate-v0.0.52-g16a`.
+- Fixed duplicate diagnostic virtual sequence numbers across functions with a private structured ordering key while preserving the frozen `TcDiagnostic` layout.
+- Upgraded G16 evidence to v2 with fail-closed stage tag/commit, source/binary/actual-compiler/toolchain identity, threshold recomputation, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, closeout logs/JUnit and an independent pass decision; added time-threshold and reproducible-build CTests.
 
 ### Verification
 
 - FM-00 Bfa: parse peak 23,263,216 B, SEM peak 4,512,992 B and CLI peak 49,412,080 B; copied bytes are down 64.46% from B0 and FM-SMALL remains 196,608 B.
-- The statistics build passes 171/171 CTests, 22/22 adversarial entries, 70/70 source mutants, 50 lifecycle-adversarial rounds, 7/7 focused ASan/UBSan checks, 22/22 acceptance gates and 51/51 closeout checks; the G16a bundle passes schema, identity and per-file hash validation.
+- The statistics build registers 174 CTests, 72 critical source/evidence mutants and 52 frontend-memory fail-closed checks; G16a evidence bundle v2 validates schema, stage identity, typed supplemental evidence and per-file hashes.
+- Final Homebrew Clang statistics-build verification passes: 174/174 CTests, 51/51 closeout checks, 72/72 critical source/evidence mutants, 52 frontend-memory fail-closed checks, 7/7 focused ASan/UBSan checks and 281 release-workflow adversarial checks.
 
 ## [0.0.51]
 

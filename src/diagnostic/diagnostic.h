@@ -108,6 +108,15 @@ typedef struct {
     uint64_t sequence; /* deterministic emission order; final tie only */
 } TcDiagnostic;
 
+/* Private total-order key for producers that analyze independent chunks or
+ * units out of source order.  The frozen TcDiagnostic layout is unchanged. */
+typedef struct {
+    uint32_t module_index;
+    uint32_t unit_index;
+    uint32_t node_index;
+    uint32_t check_order;
+} TcDiagOrder;
+
 /* Fill table-derived defaults.  Returns 0 for an unknown code. */
 int tc_diag_make(TcDiagnostic *out, TcDiagCode code, TcStage stage,
                  uint32_t module_index, const char *file, uint32_t line,
@@ -136,9 +145,14 @@ void tc_diag_buffer_destroy(TcDiagBuffer *buffer);
  * diagnostics. */
 TcImplError tc_diag_buffer_push(TcDiagBuffer *buffer, const TcDiagnostic *diag);
 /* Private ordered insertion for producers that analyze independent chunks.
- * The sequence field defines the original emission order. */
+ * The sequence field defines the original emission order.  Keyed records form
+ * a suffix sorted by their private key; unkeyed records retain emission order
+ * before that suffix. */
 TcImplError tc_diag_buffer_push_ordered(TcDiagBuffer *buffer,
                                         const TcDiagnostic *diag);
+TcImplError tc_diag_buffer_push_ordered_key(TcDiagBuffer *buffer,
+                                            const TcDiagnostic *diag,
+                                            const TcDiagOrder *order);
 
 size_t tc_diag_buffer_count(const TcDiagBuffer *buffer);
 const TcDiagnostic *tc_diag_buffer_at(const TcDiagBuffer *buffer, size_t index);

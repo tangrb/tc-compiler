@@ -17,37 +17,37 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
+import acceptance_bundle  # noqa: E402
+
 from frontend_memory_contract import (
     FIXTURE_MANIFEST,
     PHASE_SPEC,
     ROOT,
     SCHEMAS,
+    MUTATION_MAP,
+    REQUIRED_MEASUREMENTS,
+    STAGE_TAGS,
+    ASAN_TESTS,
     ContractError,
+    annotated_tag_commit,
+    ctest_test_names,
+    evidence_file,
     file_sha256,
     load_json,
     safe_relative,
+    source_tree_sha256,
+    validate_closeout_records,
+    validate_evidence_build,
     validate_evidence,
+    validate_reproducible_report,
     validate_report_thresholds,
+    validate_stress_identity,
+    validate_stress_report,
     validate_test_artifact,
     validate_mutation_artifact,
+    validate_asan_log,
+    validate_asan_junit,
 )
-
-MUTATION_MAP = {
-    "DI candidate omission": "di-candidate-omission",
-    "chunked DI sequence reordering": "di-cross-block-target-order",
-    "linear CFG false equivalence": "di-linear-force",
-    "token string early release": "token-string-early-release",
-    "IR builder scratch use after freeze": "m3-ir-shallow-args",
-    "arena mark reuse or cross-arena release": "arena-mark-generation-check",
-    "SmallVec finalize partial mutation": "smallvec-finalize-partial-mutation",
-    "ChunkVec compact count or overflow error": "chunkvec-compact-capacity",
-    "hash collision ordering dependency": "string-pool-dense-rehash",
-    "driver preflight file identity alias": "frontend-preflight-identity-bypass",
-}
-REQUIRED_MEASUREMENTS = {
-    "G16a": {("FM-00", kind) for kind in ("B0", "B1", "B2", "B3", "Bfa")} |
-            {("FM-SMALL", "B0"), ("FM-SMALL", "Bfa")},
-}
 
 
 def require(condition: bool, message: str) -> None:
@@ -84,17 +84,27 @@ def copy_artifact(source: Path, target: Path) -> str:
     return sha256_bytes(data)
 
 
-def parse_measurement(value: str) -> tuple[str, str, Path]:
-    match = re.fullmatch(r"(B0|B1|B2|B3|Bfa|Bfb):(FM-00|FM-14|FM-15|FM-SMALL)=(.+)", value)
+def parse_measurement(value: str) -> tuple[str, str, str, Path]:
+    match = re.fullmatch(
+        r"(B0|B1|B2|B3|Bfa|Bfb):(FM-00|FM-14|FM-15|FM-SMALL)"
+        r"(?::(deterministic_core|observational_full))?=(.+)", value)
     require(match is not None, f"invalid measurement: {value}")
+    kind, fixture, report_kind, path = match.groups()
+    return kind, fixture, report_kind or "deterministic_core", Path(path)
+
+
+def parse_binary(value: str) -> tuple[str, str, Path]:
+    match = re.fullmatch(r"(B1|B2|B3|Bfa|Bfb):(FM-00|FM-14|FM-15|FM-SMALL)=(.+)",
+                         value)
+    require(match is not None, f"invalid measurement binary: {value}")
     kind, fixture, path = match.groups()
     return kind, fixture, Path(path)
 
 
 def testcases(path: Path) -> dict[str, ET.Element]:
     require(path.is_file() and not path.is_symlink(), f"invalid JUnit: {path}")
+    names = validate_test_artifact(path)
     root = ET.parse(path).getroot()
-    require(root.tag in {"testsuite", "testsuites"}, f"invalid JUnit root: {path}")
     result = {}
     for case in root.findall(".//testcase"):
         name = case.get("name")
@@ -103,7 +113,7 @@ def testcases(path: Path) -> dict[str, ET.Element]:
                 not case.findall("skipped") and not case.findall("disabled"),
                 f"non-passing testcase {name}: {path}")
         result[name] = case
-    require(bool(result), f"JUnit has no testcases: {path}")
+    require(set(result) == names, f"JUnit extraction differs from validated names: {path}")
     return result
 
 
@@ -112,31 +122,8 @@ def write_testcase(path: Path, case: ET.Element) -> str:
                                      "skipped": "0", "disabled": "0"})
     suite.append(copy.deepcopy(case))
     atomic_write(path, ET.tostring(suite, encoding="utf-8", xml_declaration=True))
-    validate_test_artifact(path)
+    validate_test_artifact(path, expected_name=case.get("name"))
     return file_sha256(path)
-
-
-def write_testcases(path: Path, cases: dict[str, ET.Element]) -> str:
-    require(bool(cases), "cannot write an empty JUnit suite")
-    suite = ET.Element("testsuite", {"tests": str(len(cases)), "failures": "0",
-                                     "errors": "0", "skipped": "0", "disabled": "0"})
-    for name in sorted(cases):
-        suite.append(copy.deepcopy(cases[name]))
-    atomic_write(path, ET.tostring(suite, encoding="utf-8", xml_declaration=True))
-    validate_test_artifact(path)
-    return file_sha256(path)
-
-
-def closeout_testcase(log: Path) -> ET.Element:
-    require(log.is_file() and not log.is_symlink(), f"invalid closeout log: {log}")
-    text = log.read_text(encoding="utf-8", errors="replace")
-    require("closeout: acceptance gates verified" in text and
-            re.search(r"closeout: 51 checks passed", text) is not None,
-            "closeout log does not record all 51 checks and gates passing")
-    case = ET.Element("testcase", {"name": "closeout", "classname": "closeout"})
-    output = ET.SubElement(case, "system-out")
-    output.text = "closeout: acceptance gates verified\ncloseout: 51 checks passed\n"
-    return case
 
 
 def mutation_kill(line: str) -> bool:
@@ -152,37 +139,226 @@ def expected_tests(phase: dict, gate: str) -> set[str]:
     return tests
 
 
-def validate_stress_report(path: Path) -> dict:
-    require(path.is_file() and not path.is_symlink(), f"invalid stress report: {path}")
-    report = load_json(path)
-    require(report.get("schema") == "tc-frontend-memory-stress-v1",
-            "stress report schema drifted")
-    require([item.get("fixture_id") for item in report.get("fixtures", [])] ==
-            ["FM-00", "FM-14", "FM-15"], "stress report fixture set drifted")
-    require(isinstance(report.get("reports"), list) and len(report["reports"]) == 3,
-            "stress report embedded measurement set drifted")
-    phase = load_json(PHASE_SPEC)
-    for index, item in enumerate(report["fixtures"]):
-        relative = safe_relative(item.get("path"), "stress measurement path")
-        measured = path.parent / relative
+def copy_binary(source: Path, target: Path) -> str:
+    require(source.is_file() and not source.is_symlink(), f"invalid binary: {source}")
+    data = source.read_bytes()
+    require(bool(data), f"empty binary: {source}")
+    atomic_write(target, data)
+    return sha256_bytes(data)
+
+
+def copy_stress_evidence(source: Path, output_dir: Path) -> dict:
+    report = load_json(source)
+    target_dir = output_dir / "evidence/supplemental/stress"
+    target = target_dir / "frontend-memory-stress.json"
+    digest = copy_artifact(source, target)
+    measurements = []
+    for item in report["fixtures"]:
+        relative = safe_relative(item["path"], "stress measurement path")
+        measured = evidence_file(source.parent, relative, "stress measurement")
+        measurement_target = target_dir / relative
+        measurement_digest = copy_artifact(measured, measurement_target)
+        measurements.append({
+            "fixture_id": item["fixture_id"],
+            "path": measurement_target.relative_to(output_dir).as_posix(),
+            "sha256": measurement_digest,
+        })
+    return {
+        "path": target.relative_to(output_dir).as_posix(),
+        "sha256": digest,
+        "measurements": measurements,
+    }
+
+
+def copy_reproducible_evidence(source: Path, output_dir: Path) -> dict:
+    report = load_json(source)
+    target_dir = output_dir / "evidence/supplemental/reproducible"
+    target = target_dir / "reproducible.json"
+    digest = copy_artifact(source, target)
+    reports = []
+    for item in report["reports"]:
+        relative = safe_relative(item["path"], "reproducible report path")
+        measured = evidence_file(source.parent, relative, "reproducible measurement")
+        measurement_target = target_dir / relative
+        measurement_digest = copy_artifact(measured, measurement_target)
+        reports.append({
+            "path": measurement_target.relative_to(output_dir).as_posix(),
+            "sha256": measurement_digest,
+        })
+    return {
+        "path": target.relative_to(output_dir).as_posix(),
+        "sha256": digest,
+        "reports": reports,
+    }
+
+
+def copy_asan_evidence(log: Path, junit: Path, output_dir: Path) -> dict:
+    target_dir = output_dir / "evidence/supplemental/asan"
+    log_target = target_dir / "ctest.log"
+    junit_target = target_dir / "junit.xml"
+    return {
+        "log": log_target.relative_to(output_dir).as_posix(),
+        "log_sha256": copy_artifact(log, log_target),
+        "junit": junit_target.relative_to(output_dir).as_posix(),
+        "junit_sha256": copy_artifact(junit, junit_target),
+    }
+
+
+def mutation_records(path: Path) -> dict[str, dict]:
+    require(path.is_file() and not path.is_symlink(), f"invalid mutation JSONL: {path}")
+    records: dict[str, dict] = {}
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        require(bool(line.strip()), f"empty mutation JSONL record at {line_number}")
         try:
-            measured.resolve(strict=True).relative_to(path.parent.resolve(strict=True))
-        except (OSError, ValueError) as exc:
-            raise ValueError(f"stress measurement escapes report root: {relative}") from exc
-        require(measured.is_file() and not measured.is_symlink(),
-                f"stress measurement is missing: {measured}")
-        require(file_sha256(measured) == item["sha256"],
-                f"stress measurement hash drifted: {measured}")
-        embedded = load_json(measured)
-        require(embedded == report["reports"][index],
-                f"stress embedded measurement differs: {item['fixture_id']}")
-        b0 = load_json(ROOT / phase["measurement"]["baseline_reports"][item["fixture_id"]]
-                       ["deterministic"]["path"])
-        validate_report_thresholds(embedded, phase, b0)
-    return report
+            record = json.loads(line)
+        except ValueError as exc:
+            raise ValueError(f"invalid mutation JSONL record at {line_number}: {exc}") from exc
+        require(isinstance(record, dict) and isinstance(record.get("mutant"), str),
+                f"mutation JSONL record has no mutant at {line_number}")
+        mutant = record["mutant"]
+        require(mutant not in records, f"duplicate mutation JSONL record: {mutant}")
+        records[mutant] = record
+    require(bool(records), "mutation JSONL is empty")
+    return records
+
+
+def report_records(report_dir: Path, phase: str) -> tuple[dict, list[dict]]:
+    import acceptance_bundle
+    discovered = acceptance_bundle.discover_phase(report_dir, phase)
+    return discovered, discovered["records"]
+
+
+def record_testcase(record: dict, report_dir: Path) -> ET.Element | None:
+    evidence = record.get("evidence")
+    if not isinstance(evidence, dict) or "junit" not in evidence:
+        return None
+    relative = evidence["junit"]
+    safe_relative(relative, "acceptance JUnit path")
+    path = report_dir / relative
+    require(path.is_file() and not path.is_symlink(), f"invalid acceptance JUnit: {path}")
+    require(file_sha256(path) == evidence.get("junit_sha256"),
+            f"acceptance JUnit hash drifted: {path}")
+    root = ET.parse(path).getroot()
+    matches = [case for case in root.findall(".//testcase")
+               if case.get("name") == record["id"]]
+    require(len(matches) == 1, f"acceptance JUnit missing {record['id']}: {path}")
+    case = matches[0]
+    require(not case.findall("failure") and not case.findall("error") and
+            not case.findall("skipped") and not case.findall("disabled"),
+            f"acceptance JUnit contains non-passing {record['id']}: {path}")
+    return copy.deepcopy(case)
+
+
+def aggregate_testcases(report_dirs: list[tuple[Path, str]],
+                        predicate) -> dict[str, ET.Element]:
+    result: dict[str, ET.Element] = {}
+    for report_dir, phase in report_dirs:
+        _, records = report_records(report_dir, phase)
+        for record in records:
+            if not predicate(record):
+                continue
+            case = record_testcase(record, report_dir)
+            if case is None:
+                continue
+            name = record["id"]
+            if name in result:
+                require(ET.tostring(result[name]) == ET.tostring(case),
+                        f"conflicting JUnit testcase {name}")
+            else:
+                result[name] = case
+    require(bool(result), "acceptance reports contain no matching JUnit testcases")
+    return result
+
+
+def write_junit(path: Path, cases: dict[str, ET.Element]) -> str:
+    suite = ET.Element("testsuite", {
+        "tests": str(len(cases)), "failures": "0", "errors": "0",
+        "skipped": "0", "disabled": "0",
+    })
+    for name in sorted(cases):
+        suite.append(copy.deepcopy(cases[name]))
+    atomic_write(path, ET.tostring(suite, encoding="utf-8", xml_declaration=True))
+    validate_test_artifact(path, expected_names=set(cases), exact_names=True)
+    return file_sha256(path)
+
+
+def closeout_testcase_from_reports(report_dir: Path) -> ET.Element:
+    discovered, records = report_records(report_dir, "closeout")
+    require(len(records) == 51, f"closeout report must contain 51 checks, got {len(records)}")
+    require(all(record.get("status") == "passed" for record in records),
+            "closeout report contains non-passing checks")
+    case = ET.Element("testcase", {"name": "closeout", "classname": "closeout"})
+    output = ET.SubElement(case, "system-out")
+    output.text = "closeout: acceptance gates verified\ncloseout: 51 checks passed\n"
+    return case
+
+
+def validate_report_identities(report_dirs: list[tuple[Path, str]], commit: str) -> None:
+    content_identity = None
+    for report_dir, phase in report_dirs:
+        discovered, _ = report_records(report_dir, phase)
+        identity = discovered.get("identity")
+        require(isinstance(identity, dict), f"{phase}: acceptance identity is missing")
+        require(identity.get("head") == commit,
+                f"{phase}: acceptance report commit does not match the evidence commit")
+        current = acceptance_bundle.content_identity(identity)
+        if content_identity is None:
+            content_identity = current
+        else:
+            require(current == content_identity,
+                    f"{phase}: acceptance content identity differs from ctest")
+
+
+def structured_closeout(report_dir: Path, output_dir: Path,
+                        commit: str) -> tuple[dict, Path]:
+    _, records = report_records(report_dir, "closeout")
+    require(len(records) == 51, f"closeout report must contain 51 checks, got {len(records)}")
+    require(all(record.get("status") == "passed" for record in records),
+            "closeout report contains non-passing checks")
+    copied = acceptance_bundle.copy_evidence(records, report_dir, output_dir, "closeout")
+    payload = {
+        "schema": "tc-g16-closeout-v1",
+        "commit": commit,
+        "records": [{"id": record["id"], "status": record["status"],
+                     "evidence": record["evidence"]} for record in copied],
+    }
+    path = output_dir / "evidence/closeout.json"
+    atomic_write(path, (json.dumps(payload, indent=2) + "\n").encode("utf-8"))
+    validate_closeout_records(payload, commit, output_dir)
+    return payload, path
+
+
+def acceptance_testcases(report_dirs: list[tuple[Path, str]],
+                         expected_names: set[str] | None = None,
+                         adversarial_only: bool = False) -> dict[str, ET.Element]:
+    result: dict[str, ET.Element] = {}
+    for report_dir, phase in report_dirs:
+        discovered, records = report_records(report_dir, phase)
+        for record in records:
+            name = record.get("id")
+            if not isinstance(name, str):
+                continue
+            if adversarial_only and not name.startswith("adversarial."):
+                continue
+            if expected_names is not None and name not in expected_names:
+                continue
+            case = record_testcase(record, report_dir)
+            if case is None:
+                continue
+            if name in result:
+                require(ET.tostring(result[name]) == ET.tostring(case),
+                        f"conflicting acceptance testcase {name}")
+            else:
+                result[name] = case
+    require(bool(result), "acceptance reports contain no matching testcases")
+    if expected_names is not None:
+        require(expected_names <= set(result),
+                f"acceptance reports are missing tests: {sorted(expected_names - set(result))}")
+    return result
 
 
 def generate(args: argparse.Namespace) -> dict:
+    validate_evidence_build(args.build_dir)
     phase = load_json(PHASE_SPEC)
     manifest = load_json(FIXTURE_MANIFEST)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -201,53 +377,140 @@ def generate(args: argparse.Namespace) -> dict:
 
     supplied = {}
     for value in args.measurement:
-        kind, fixture, path = parse_measurement(value)
-        key = (fixture, kind)
-        require(key not in supplied, f"duplicate measurement: {fixture}/{kind}")
+        kind, fixture, report_kind, path = parse_measurement(value)
+        key = (fixture, kind, report_kind)
+        require(key not in supplied, f"duplicate measurement: {key}")
         supplied[key] = path
     required = REQUIRED_MEASUREMENTS[args.gate]
     required_candidate = {key for key in required if key[1] != "B0"}
     require(set(supplied) == required_candidate,
             f"candidate measurement set differs for {args.gate}")
 
+    supplied_binaries = {}
+    for value in args.measurement_binary:
+        kind, fixture, path = parse_binary(value)
+        key = (fixture, kind)
+        require(key not in supplied_binaries, f"duplicate measurement binary: {key}")
+        supplied_binaries[key] = path
+    required_stage_binaries = {(fixture, kind) for fixture, kind, _ in required
+                               if kind in STAGE_TAGS}
+    require(set(supplied_binaries) == required_stage_binaries,
+            "stage measurement binary set differs from the frozen gate contract")
+
+    toolchain_source = args.toolchain_manifest or args.build_dir / "tc-toolchain.json"
+    candidate_source = args.candidate_binary or args.build_dir / "tests/tc_frontend_memory_probe"
+    provenance_dir = output_dir / "evidence/provenance"
+    toolchain_path = provenance_dir / "tc-toolchain.json"
+    candidate_path = provenance_dir / "candidate.bin"
+    toolchain_hash = copy_artifact(toolchain_source, toolchain_path)
+    candidate_hash = copy_binary(candidate_source, candidate_path)
+    baseline_hashes = set()
+    for fixture_id in sorted({key[0] for key in required if key[1] == "B0"}):
+        for key in ("deterministic", "observational"):
+            frozen = load_json(ROOT / phase["measurement"]["baseline_reports"]
+                               [fixture_id][key]["path"])
+            baseline_hashes.add(frozen["build"]["binary_sha256"])
+    require(len(baseline_hashes) == 1,
+            "frozen B0 reports do not share one baseline binary identity")
+    baseline_hash = baseline_hashes.pop()
+    if args.baseline_binary is not None:
+        require(file_sha256(args.baseline_binary) == baseline_hash,
+                "optional baseline binary differs from the frozen B0 identity")
+    provenance = {
+        "memory_report_schema_sha256": file_sha256(SCHEMAS["memory_report"]),
+        "gate_evidence_schema_sha256": file_sha256(SCHEMAS["gate_evidence"]),
+        "fixture_manifest_sha256": file_sha256(FIXTURE_MANIFEST),
+        "fixture_manifest_schema_sha256": file_sha256(SCHEMAS["fixture_manifest"]),
+        "phase_spec_schema_sha256": file_sha256(SCHEMAS["phase_spec"]),
+        "toolchain_manifest_sha256": toolchain_hash,
+        "measurement_script_sha256": file_sha256(ROOT / "tests/tools/frontend_memory_baseline.py"),
+        "baseline_binary_sha256": baseline_hash,
+        "source_tree_sha256": source_tree_sha256(commit),
+        "candidate_binary_sha256": candidate_hash,
+        "validator_sha256": file_sha256(ROOT / "tests/tools/frontend_memory_contract.py"),
+        "toolchain_manifest_path": toolchain_path.relative_to(output_dir).as_posix(),
+        "candidate_binary_path": candidate_path.relative_to(output_dir).as_posix(),
+    }
+
     measurements = []
-    for fixture, kind in sorted(required):
+    binary_cache: dict[tuple[str, str], tuple[str, str]] = {}
+    for fixture, kind, report_kind in sorted(required):
         if kind == "B0":
-            source = ROOT / phase["measurement"]["baseline_reports"][fixture]["deterministic"]["path"]
+            baseline_key = "deterministic" if report_kind == "deterministic_core" \
+                else "observational"
+            source = ROOT / phase["measurement"]["baseline_reports"][fixture][baseline_key]["path"]
+            binary_source = None
+            expected_commit = phase["freeze"]["commit"]
         else:
-            source = supplied[(fixture, kind)]
-        target = output_dir / "evidence/measurements" / f"{fixture}-{kind}.json"
-        digest = copy_artifact(source, target)
-        measurements.append({"kind": kind, "fixture_id": fixture,
-                             "path": target.relative_to(output_dir).as_posix(),
-                             "sha256": digest, "report_schema": "tc-frontend-memory-v1"})
+            source = supplied[(fixture, kind, report_kind)]
+            binary_source = candidate_source if kind in {"Bfa", "Bfb"} \
+                else supplied_binaries[(fixture, kind)]
+            expected_commit = annotated_tag_commit(STAGE_TAGS[kind], kind) \
+                if kind in STAGE_TAGS else commit
+        report = load_json(source)
+        require(report["report_kind"] == report_kind,
+                f"report kind mismatch: {fixture}/{kind}")
+        require(report["build"]["commit"] == expected_commit,
+                f"report commit mismatch: {fixture}/{kind}")
+        require(report["build"]["toolchain_manifest_sha256"] == toolchain_hash,
+                f"report toolchain mismatch: {fixture}/{kind}")
         if kind != "B0":
-            report = load_json(source)
+            require(report["build"]["source_tree_sha256"] ==
+                    source_tree_sha256(expected_commit),
+                    f"report source tree mismatch: {fixture}/{kind}")
+        binary_key = (fixture, kind)
+        if binary_source is None:
+            binary_relative = None
+            binary_hash = baseline_hash
+        elif binary_key not in binary_cache:
+            binary_target = output_dir / "evidence/binaries" / f"{fixture}-{kind}.bin"
+            binary_hash = copy_binary(binary_source, binary_target)
+            binary_cache[binary_key] = (
+                binary_target.relative_to(output_dir).as_posix(), binary_hash)
+        else:
+            binary_relative, binary_hash = binary_cache[binary_key]
+        require(report["build"]["binary_sha256"] == binary_hash,
+                f"report binary mismatch: {fixture}/{kind}")
+        target = output_dir / "evidence/measurements" / \
+            f"{fixture}-{kind}-{report_kind}.json"
+        digest = copy_artifact(source, target)
+        measurements.append({
+            "kind": kind, "fixture_id": fixture, "report_kind": report_kind,
+            "path": target.relative_to(output_dir).as_posix(),
+            "sha256": digest, "report_schema": "tc-frontend-memory-v1",
+            "commit": expected_commit,
+            "source_tree_sha256": report["build"]["source_tree_sha256"],
+            "binary_path": binary_relative, "binary_sha256": binary_hash,
+        })
+        if kind != "B0":
             b0 = load_json(ROOT / phase["measurement"]["baseline_reports"][fixture]
                            ["deterministic"]["path"])
             validate_report_thresholds(report, phase, b0)
 
-    full_cases = testcases(args.ctest_junit)
-    if args.adversarial_junit is None:
-        adversarial_cases = {name: case for name, case in full_cases.items()
-                             if name.startswith("adversarial.")}
-        require(bool(adversarial_cases), "full CTest evidence has no adversarial testcases")
-    else:
-        adversarial_cases = testcases(args.adversarial_junit)
+    require(args.ctest_report_dir is not None and args.gates_report_dir is not None and
+            args.closeout_report_dir is not None,
+            "ctest, gates and closeout acceptance report directories are required")
+    report_dirs = [
+        (args.ctest_report_dir.resolve(), "ctest"),
+        (args.gates_report_dir.resolve(), "gates"),
+        (args.closeout_report_dir.resolve(), "closeout"),
+    ]
+    validate_report_identities(report_dirs, commit)
+    full_cases = aggregate_testcases(
+        report_dirs, lambda record: record.get("kind") == "ctest")
+    adversarial_cases = aggregate_testcases(
+        [report_dirs[1]], lambda record: record.get("id", "").startswith("adversarial."))
+    closeout_case = closeout_testcase_from_reports(report_dirs[2][0])
+    closeout, closeout_path = structured_closeout(report_dirs[2][0], output_dir, commit)
     tests = []
     for index, name in enumerate(sorted(expected_tests(phase, args.gate))):
         target = output_dir / "evidence/tests" / f"{index:02d}-{re.sub(r'[^A-Za-z0-9_.-]', '_', name)}.xml"
         if name == "ctest.full_regression":
-            digest = copy_artifact(args.ctest_junit, target)
-            validate_test_artifact(target)
+            digest = write_junit(target, full_cases)
         elif name == "ctest.adversarial":
-            if args.adversarial_junit is None:
-                digest = write_testcases(target, adversarial_cases)
-            else:
-                digest = copy_artifact(args.adversarial_junit, target)
-                validate_test_artifact(target)
+            digest = write_junit(target, adversarial_cases)
         elif name == "closeout":
-            digest = write_testcase(target, closeout_testcase(args.closeout_log))
+            digest = write_testcase(target, closeout_case)
         else:
             case = full_cases.get(name, adversarial_cases.get(name))
             require(case is not None, f"missing CTest evidence: {name}")
@@ -255,30 +518,39 @@ def generate(args: argparse.Namespace) -> dict:
         tests.append({"name": name, "result": "pass",
                       "evidence": target.relative_to(output_dir).as_posix(), "sha256": digest})
 
-    require(args.mutation_log.is_file() and not args.mutation_log.is_symlink(),
-            f"invalid mutation log: {args.mutation_log}")
-    mutation_lines = args.mutation_log.read_text(encoding="utf-8", errors="replace").splitlines()
+    records = mutation_records(args.mutation_jsonl)
     mutations = []
     for index, label in enumerate(phase["adversarial_mutations"]):
         mutant = MUTATION_MAP[label]
-        matches = [line for line in mutation_lines if line.startswith(mutant + ":")]
-        require(len(matches) == 1 and mutation_kill(matches[0]),
-                f"mutation was not killed exactly once: {label} ({mutant})")
-        target = output_dir / "evidence/mutations" / f"{index:02d}.log"
-        atomic_write(target, (matches[0] + "\n").encode("utf-8"))
-        validate_mutation_artifact(target)
+        require(mutant in records, f"mutation was not recorded: {label} ({mutant})")
+        target = output_dir / "evidence/mutations" / f"{index:02d}.json"
+        atomic_write(target, (json.dumps(records[mutant], sort_keys=True) + "\n").encode(
+            "utf-8"))
+        validate_mutation_artifact(target, mutant, commit)
         mutations.append({"id": label, "killed": True,
                           "evidence": target.relative_to(output_dir).as_posix(),
                           "sha256": file_sha256(target)})
 
-    stress = validate_stress_report(args.stress_report)
-    artifact_sources = [args.ctest_junit, args.adversarial_junit, args.closeout_log,
-                        args.mutation_log, args.stress_report, args.build_dir / "tc-toolchain.json"]
+    candidate_report = load_json(supplied[("FM-00", "Bfa", "deterministic_core")]) \
+        if args.gate == "G16a" else None
+    require(args.asan_junit is not None, "ASan JUnit evidence is required")
+    validate_reproducible_report(args.reproducible_report, candidate_hash,
+                                 candidate_report)
+    validate_asan_log(args.asan_log)
+    validate_asan_junit(args.asan_junit)
+    stress = validate_stress_report(
+        args.stress_report,
+        evidence={"commit": commit, "provenance": provenance,
+                  "measurements": measurements},
+        evidence_root=output_dir, phase=phase, manifest=manifest)
+    supplemental = {
+        "stress": copy_stress_evidence(args.stress_report, output_dir),
+        "reproducible": copy_reproducible_evidence(args.reproducible_report, output_dir),
+        "asan": copy_asan_evidence(args.asan_log, args.asan_junit, output_dir),
+    }
+    artifact_sources = [args.baseline_binary, args.mutation_jsonl, toolchain_source]
     artifact_sources = [source for source in artifact_sources if source is not None]
-    artifact_sources.extend(args.stress_report.parent / item["path"]
-                            for item in stress["fixtures"])
     artifact_sources.extend(args.artifact)
-    artifact_sources.append(args.asan_log)
     artifacts = []
     seen = set()
     for index, source in enumerate(artifact_sources):
@@ -294,30 +566,29 @@ def generate(args: argparse.Namespace) -> dict:
     fixtures = [{"id": item["id"], "source_bytes": item["source_bytes"],
                  "sha256": item["sha256"]} for item in manifest["fixtures"]
                 if item["id"] in fixture_ids]
-    b0 = load_json(ROOT / phase["measurement"]["baseline_reports"][sorted(fixture_ids)[0]]
-                   ["deterministic"]["path"])
     generated_at = args.generated_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     bundle = {
-        "schema": "tc-g16-evidence-v1", "gate": args.gate,
+        "schema": "tc-g16-evidence-v2", "gate": args.gate,
         "generated_at": generated_at, "commit": commit,
         "phase_spec_sha256": file_sha256(PHASE_SPEC),
-        "provenance": {
-            "memory_report_schema_sha256": file_sha256(SCHEMAS["memory_report"]),
-            "gate_evidence_schema_sha256": file_sha256(SCHEMAS["gate_evidence"]),
-            "fixture_manifest_sha256": file_sha256(FIXTURE_MANIFEST),
-            "fixture_manifest_schema_sha256": file_sha256(SCHEMAS["fixture_manifest"]),
-            "phase_spec_schema_sha256": file_sha256(SCHEMAS["phase_spec"]),
-            "toolchain_manifest_sha256": file_sha256(args.build_dir / "tc-toolchain.json"),
-            "measurement_script_sha256": file_sha256(ROOT / "tests/tools/frontend_memory_baseline.py"),
-            "baseline_binary_sha256": b0["build"]["binary_sha256"],
-        },
+        "provenance": provenance,
         "fixtures": fixtures, "measurements": measurements, "tests": tests,
-        "adversarial_mutations": mutations, "conditional_items": [],
+        "adversarial_mutations": mutations, "closeout": closeout,
+        "supplemental": supplemental,
+        "conditional_items": [],
         "artifacts": artifacts, "rollback_tag": f"gate-v0.0.52-{args.gate.lower()}",
         "decision": {"result": "pass", "reason": "all frozen G16 artifacts validated"},
     }
+    artifacts.append({"path": closeout_path.relative_to(output_dir).as_posix(),
+                      "sha256": file_sha256(closeout_path)})
     result = validate_evidence(bundle, phase, expected_tests(phase, args.gate),
-                               set(phase["adversarial_mutations"]), evidence_root=output_dir)
+                               set(phase["adversarial_mutations"]), evidence_root=output_dir,
+                               expected_full_tests=(
+                                   ctest_test_names(args.build_dir) -
+                                   {"conformance.s10_long_branch"}),
+                               expected_adversarial_tests={
+                                   name for name in ctest_test_names(args.build_dir)
+                                   if name.startswith("adversarial.")})
     bundle_path = output_dir / "g16-evidence.json"
     atomic_write(bundle_path, (json.dumps(bundle, indent=2) + "\n").encode("utf-8"))
     return {"output": str(bundle_path), **result}
@@ -339,7 +610,12 @@ def selftest() -> dict:
     require(bool(mutant_names) and set(MUTATION_MAP.values()) <= mutant_names,
             "mutation map references unknown mutants")
     require(parse_measurement("Bfa:FM-00=.tmp/report.json") ==
-            ("Bfa", "FM-00", Path(".tmp/report.json")), "measurement parser failed")
+            ("Bfa", "FM-00", "deterministic_core", Path(".tmp/report.json")),
+            "measurement parser failed")
+    require(parse_measurement(
+        "Bfa:FM-00:observational_full=.tmp/report.json") ==
+        ("Bfa", "FM-00", "observational_full", Path(".tmp/report.json")),
+        "observational measurement parser failed")
     try:
         parse_measurement("../escape")
     except ValueError:
@@ -352,11 +628,47 @@ def selftest() -> dict:
             "G16a test set is missing the stress entry")
     with tempfile.TemporaryDirectory(prefix="frontend-evidence-selftest-", dir=ROOT / ".tmp") as tmp:
         root = Path(tmp)
+        build = root / "build"
+        build.mkdir()
+        compiler_dir = build / "CMakeFiles/4.4.2"
+        compiler_dir.mkdir(parents=True)
+        (compiler_dir / "CMakeCCompiler.cmake").write_text(
+            'set(CMAKE_C_COMPILER "/usr/bin/clang")\n', encoding="utf-8")
+        (build / "tc-toolchain.json").write_text(json.dumps({
+            "schema": 1, "tools": {"clang": "/usr/bin/clang"},
+        }), encoding="utf-8")
+        cache = build / "CMakeCache.txt"
+        cache.write_text(
+            "CMAKE_BUILD_TYPE:STRING=Release\n"
+            "TC_FRONTEND_MEMORY_STATS:BOOL=ON\n"
+            "CMAKE_C_FLAGS:STRING=\n", encoding="utf-8")
+        validate_evidence_build(build)
+        cache.write_text(
+            "CMAKE_BUILD_TYPE:STRING=Release\n"
+            "TC_FRONTEND_MEMORY_STATS:BOOL=ON\n"
+            "CMAKE_C_FLAGS:STRING=-fsanitize=address\n", encoding="utf-8")
+        try:
+            validate_evidence_build(build)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("evidence build check accepted sanitizer flags")
+        (build / "tc-toolchain.json").write_text(json.dumps({
+            "schema": 1, "tools": {"clang": "/forged/clang"},
+        }), encoding="utf-8")
+        try:
+            validate_evidence_build(build)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("evidence build check accepted a compiler identity mismatch")
         passing = root / "pass.xml"
-        passing.write_text('<testsuite><testcase name="pass"/></testsuite>', encoding="utf-8")
+        passing.write_text('<testsuite tests="1" failures="0" skipped="0">'
+                           '<testcase name="pass"/></testsuite>', encoding="utf-8")
         require(set(testcases(passing)) == {"pass"}, "JUnit extraction failed")
         failing = root / "fail.xml"
-        failing.write_text('<testsuite><testcase name="fail"><failure/></testcase></testsuite>',
+        failing.write_text('<testsuite tests="1" failures="1" skipped="0">'
+                           '<testcase name="fail"><failure/></testcase></testsuite>',
                            encoding="utf-8")
         try:
             testcases(failing)
@@ -367,8 +679,11 @@ def selftest() -> dict:
         escaping = root / "escaping-stress.json"
         escaping.write_text(json.dumps({
             "schema": "tc-frontend-memory-stress-v1",
-            "fixtures": [{"fixture_id": fixture, "path": "../escape.json",
-                          "sha256": "0" * 64} for fixture in ("FM-00", "FM-14", "FM-15")],
+            "fixtures": [{
+                "fixture_id": fixture, "path": "../escape.json", "sha256": "0" * 64,
+                "cli_arena_peak_bytes": 0, "frontend_nallocations": 0,
+                "driver_preflight_nallocations": 0, "thresholds": 0, "warnings": [],
+            } for fixture in ("FM-00", "FM-14", "FM-15")],
             "reports": [{}, {}, {}],
         }), encoding="utf-8")
         try:
@@ -377,7 +692,145 @@ def selftest() -> dict:
             pass
         else:
             raise ValueError("stress report accepted a path escape")
-    return {"mutations": len(MUTATION_MAP), "negative_cases": 4}
+        stress_evidence = {
+            "commit": "a" * 40,
+            "provenance": {
+                "source_tree_sha256": "b" * 64,
+                "candidate_binary_sha256": "c" * 64,
+                "toolchain_manifest_sha256": "d" * 64,
+                "measurement_script_sha256": "e" * 64,
+                "fixture_manifest_sha256": "f" * 64,
+            },
+        }
+        stress_report = {
+            "phase": "Bfa", "report_kind": "deterministic_core",
+            "fixture_id": "FM-00", "fixture_manifest_sha256": "f" * 64,
+            "build": {
+                "commit": "a" * 40, "source_tree_sha256": "b" * 64,
+                "binary_sha256": "c" * 64,
+                "toolchain_manifest_sha256": "d" * 64,
+                "measurement_script_sha256": "e" * 64,
+                "worktree_dirty": False,
+            },
+        }
+        validate_stress_identity(stress_report, "FM-00", stress_evidence)
+        stress_report["build"]["binary_sha256"] = "0" * 64
+        try:
+            validate_stress_identity(stress_report, "FM-00", stress_evidence)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("stress identity check accepted a forged binary")
+        candidate_report = load_json(
+            ROOT / phase["measurement"]["baseline_reports"]["FM-00"]
+            ["deterministic"]["path"])
+        candidate_report["phase"] = "Bfa"
+        report_references = []
+        for name in ("a", "b"):
+            retained = root / f"reproducible-{name}.json"
+            retained.write_text(json.dumps(candidate_report), encoding="utf-8")
+            report_references.append({"path": retained.name,
+                                      "sha256": file_sha256(retained)})
+        candidate_digest = hashlib.sha256(
+            json.dumps(candidate_report, sort_keys=True).encode("utf-8")).hexdigest()
+        reproducible = root / "reproducible.json"
+        reproducible.write_text(json.dumps({
+            "schema": "tc-frontend-memory-reproducible-v1", "status": "passed",
+            "binary_sha256": "c" * 64,
+            "report_sha256": [candidate_digest, candidate_digest], "builds": 2,
+            "reports": report_references,
+        }), encoding="utf-8")
+        validate_reproducible_report(reproducible, "c" * 64, candidate_report)
+        forged = json.loads(reproducible.read_text(encoding="utf-8"))
+        forged["binary_sha256"] = "0" * 64
+        reproducible.write_text(json.dumps(forged), encoding="utf-8")
+        try:
+            validate_reproducible_report(reproducible, "c" * 64, candidate_report)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("reproducible report accepted a forged candidate binary")
+        forged["binary_sha256"] = "c" * 64
+        forged["report_sha256"] = ["0" * 64, "0" * 64]
+        reproducible.write_text(json.dumps(forged), encoding="utf-8")
+        try:
+            validate_reproducible_report(reproducible, "c" * 64, candidate_report)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("reproducible report accepted a different candidate report")
+        asan_log = root / "asan.log"
+        asan_text = "".join(
+            f"{index}/7 Test #{index}: {name}  Passed\n"
+            for index, name in enumerate(sorted(ASAN_TESTS), 1))
+        asan_text += "100% tests passed, 0 tests failed out of 7\n"
+        asan_log.write_text(asan_text, encoding="utf-8")
+        validate_asan_log(asan_log)
+        asan_junit = root / "asan.xml"
+        cases = "".join(f'<testcase name="{name}"/>' for name in sorted(ASAN_TESTS))
+        asan_junit.write_text(
+            f'<testsuite tests="7" failures="0" errors="0" skipped="0" disabled="0">'
+            f'{cases}</testsuite>', encoding="utf-8")
+        validate_asan_junit(asan_junit)
+        asan_log.write_text("1/7 tests passed\nERROR: AddressSanitizer: failure\n",
+                            encoding="utf-8")
+        try:
+            validate_asan_log(asan_log)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("ASan log accepted a sanitizer failure")
+        mutation = root / "mutation.json"
+        mutation.write_text(json.dumps({
+            "schema": "tc-g16-mutation-v1", "mutant": "di-candidate-omission",
+            "killed": True, "kill_kind": "test", "test_id": "frontend.memory_di",
+            "exit_code": 1, "expected_failure": True, "commit": "0" * 40,
+            "file": "src/frontend/sem.c", "target": "tc_frontend_memory_probe",
+            "command": ["mutation-test"],
+        }), encoding="utf-8")
+        validate_mutation_artifact(mutation, "di-candidate-omission")
+        mutation.write_text("not killed by any test; mutation survived\n",
+                            encoding="utf-8")
+        try:
+            validate_mutation_artifact(mutation)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("mutation validator accepted a false kill")
+        acceptance = acceptance_bundle.acceptance
+        identity = {
+            "head": "a" * 40, "worktree": "b" * 64,
+            "build_dir": str(root / "build"), "toolchain_sha256": "c" * 64,
+            "cmake_cache_sha256": "d" * 64, "build_artifacts_sha256": "e" * 64,
+            "base": None,
+        }
+        for phase, name in (("ctest", "frontend.memory_baseline"),
+                            ("gates", "adversarial.frontend_memory")):
+            report_dir = root / phase
+            report_dir.mkdir()
+            log = report_dir / f"{name}.log"
+            junit = report_dir / f"{name}.xml"
+            log.write_bytes(b"passed\n")
+            junit.write_text('<testsuite tests="1" failures="0" skipped="0">'
+                             f'<testcase name="{name}"/></testsuite>',
+                             encoding="utf-8")
+            phase_identity = dict(identity, phase=phase, shard_count=1,
+                                  test_jobs=1, selection={})
+            identity_hash = acceptance.sha256_bytes(
+                acceptance.canonical_json(phase_identity))
+            record = acceptance.item_record(
+                acceptance.Item(id=name, kind="ctest"), acceptance.PASSED,
+                evidence=acceptance.evidence_record(log, report_dir, junit))
+            acceptance.write_state(
+                acceptance.state_path(report_dir, identity_hash, phase, 0, 1),
+                phase_identity, identity_hash, phase, 0, 1,
+                acceptance.PASSED, [record])
+        aggregated = acceptance_testcases(
+            [(root / "ctest", "ctest"), (root / "gates", "gates")],
+            expected_names={"frontend.memory_baseline", "adversarial.frontend_memory"})
+        require(set(aggregated) == {"frontend.memory_baseline", "adversarial.frontend_memory"},
+                "acceptance JUnit aggregation failed")
+    return {"mutations": len(MUTATION_MAP), "negative_cases": 10}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -387,12 +840,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--commit", default="")
     parser.add_argument("--measurement", action="append", default=[])
-    parser.add_argument("--ctest-junit", type=Path)
-    parser.add_argument("--adversarial-junit", type=Path)
-    parser.add_argument("--closeout-log", type=Path)
-    parser.add_argument("--mutation-log", type=Path)
+    parser.add_argument("--measurement-binary", action="append", default=[])
+    parser.add_argument("--baseline-binary", type=Path,
+                        help="optional independent B0 binary identity check")
+    parser.add_argument("--candidate-binary", type=Path)
+    parser.add_argument("--toolchain-manifest", type=Path)
+    parser.add_argument("--ctest-report-dir", type=Path)
+    parser.add_argument("--gates-report-dir", type=Path)
+    parser.add_argument("--closeout-report-dir", type=Path)
+    parser.add_argument("--mutation-jsonl", type=Path)
     parser.add_argument("--stress-report", type=Path)
+    parser.add_argument("--reproducible-report", type=Path)
     parser.add_argument("--asan-log", type=Path)
+    parser.add_argument("--asan-junit", type=Path)
     parser.add_argument("--artifact", action="append", type=Path, default=[])
     parser.add_argument("--generated-at")
     parser.add_argument("--selftest", action="store_true")
@@ -403,8 +863,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             if args.output_dir is None:
                 parser.error("--output-dir is required")
-            required = ("ctest_junit", "closeout_log",
-                        "mutation_log", "stress_report", "asan_log")
+            required = ("ctest_report_dir", "gates_report_dir", "closeout_report_dir",
+                        "mutation_jsonl", "stress_report", "reproducible_report",
+                        "asan_log", "asan_junit")
             for name in required:
                 if getattr(args, name) is None:
                     parser.error(f"--{name.replace('_', '-')} is required")
@@ -412,7 +873,8 @@ def main(argv: list[str] | None = None) -> int:
                 args.commit = subprocess.check_output(
                     ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
             result = generate(args)
-    except (OSError, ValueError, ContractError, ET.ParseError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, ContractError, ET.ParseError,
+            subprocess.SubprocessError, acceptance_bundle.BundleError) as exc:
         print(f"frontend-memory evidence: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))

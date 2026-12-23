@@ -83,7 +83,7 @@ EXTERNAL_EVIDENCE_PATTERNS = [
 
 MAX_GATE_LINES = 120
 CLOSING_CHECKS = 51
-FAST_CTESTS = 85
+FAST_CTESTS = 86
 
 
 def strip_cmake_comments(text: str) -> str:
@@ -129,7 +129,9 @@ def registered_ctest_count() -> int:
            int("frontend.memory_stats_isolation" in names) - \
            int("frontend.memory_di" in names) - \
            int("frontend.memory_lifecycle" in names) - \
-           int("frontend.memory_stress" in names)
+           int("frontend.memory_stress" in names) - \
+           int("frontend.memory_time" in names) - \
+           int("frontend.memory_reproducible" in names)
 
 
 def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
@@ -143,6 +145,7 @@ def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
         "frontend.memory_baseline", "frontend.memory_preflight",
         "frontend.memory_stats_isolation", "frontend.memory_di",
         "frontend.memory_lifecycle", "frontend.memory_stress",
+        "frontend.memory_time", "frontend.memory_reproducible",
     }]
     fast = 0
     for test in tests:

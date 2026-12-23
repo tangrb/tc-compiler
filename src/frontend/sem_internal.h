@@ -197,6 +197,7 @@ struct TcAnalysis {
     int retained_published;
     int parse_released;
     int ct_released;
+    uint32_t next_diag_unit;
     const char **freeze_file_keys;
     const char **freeze_file_values;
     size_t freeze_file_count;

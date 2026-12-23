@@ -119,8 +119,8 @@ English: [README.en.md](README.en.md)。
 [tests/README.md](../tests/README.md)，门禁结论见 [门禁状态](gates/README.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
-- 当前工具链版本为 0.0.51，语言版本为 0.0.50，契约版本为 2；G0–G16a 全部通过，v0.0.50 与 v0.0.51 均已正式发布。
-- 0.0.52 G16a 已冻结并通过；G16b 尚未验收，M4–M5 未实现。
+- 当前工具链版本为 0.0.52，语言版本为 0.0.50，契约版本为 2；G0–G16a 全部通过，v0.0.50 与 v0.0.51 均已正式发布。
+- 0.0.52 G16a 已冻结并通过最终复验；G16b 尚未验收，M4–M5 未实现。
 - 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。
 - 实现安全边界与资源预算见 [`src/CONTRACTS.md`](../src/CONTRACTS.md)，回归入口为 `adversarial.security_hardening`。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。

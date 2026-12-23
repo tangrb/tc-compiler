@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "frontend/sem.h"
@@ -447,6 +448,21 @@ static void test_integer_semantics(TcTypeTable *types) {
     CHECK(tc_sem_compare(64, tc_type_scalar(types, TC_TY_BOOL), TC_NE, 0, 1,
                          &out));
     CHECK_EQ_INT(out, 1);
+}
+
+static void test_integer_semantics_guarded(TcTypeTable *types) {
+    pid_t child = fork();
+    int status = 0;
+    CHECK(child >= 0);
+    if (child == 0) {
+        alarm(30);
+        test_integer_semantics(types);
+        _exit(failures == 0 ? 0 : 1);
+    }
+    if (child > 0) {
+        CHECK(waitpid(child, &status, 0) == child);
+        CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    }
 }
 
 static void test_float_semantics(TcTypeTable *types) {
@@ -1357,12 +1373,27 @@ static void test_gdb_peer_credentials(void) {
     CHECK(!tc_gdb_peer_allowed(-1));
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     TcTypeTable *types = tc_type_table_create(tc_allocator_libc());
     Harness h;
+    int integer_only = argc == 2 && strcmp(argv[1], "integer-semantics") == 0;
+    if (argc != 1 && !integer_only) {
+        fprintf(stderr, "usage: %s [integer-semantics]\n", argv[0]);
+        return 2;
+    }
     if (types == NULL) {
         printf("vm.unit: cannot create type table\n");
         return 1;
+    }
+    if (integer_only) {
+        test_integer_semantics_guarded(types);
+        tc_type_table_destroy(types);
+        if (failures != 0) {
+            printf("vm.unit: %d failure(s), %d checks\n", failures, checks);
+            return 1;
+        }
+        printf("vm.unit: %d checks passed\n", checks);
+        return 0;
     }
     test_integer_semantics(types);
     test_float_semantics(types);

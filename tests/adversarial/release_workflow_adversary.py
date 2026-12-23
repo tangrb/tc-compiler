@@ -150,8 +150,16 @@ def ci_structure_failures(text: str) -> list[str]:
             "if: github.event_name == 'pull_request'",
             "runs-on: macos-15", "test-core:", "test-gates:",
             "test-closeout:", "test-gdb-peer:", "--require-cross-user",
-            "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]",
+            "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
             "candidate-bundle:",
+            "g16-evidence:",
+            "tests/tools/frontend_memory_stage_reports.py",
+            "tests/tools/frontend_memory_evidence.py",
+            "tests/tools/frontend_memory_reproducible.py",
+             "path: .tmp/frontend-memory-mutations\n",
+             "--mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl",
+            "name: g16-evidence-bundle",
+            "subject-path: .tmp/g16-evidence/g16-evidence.json",
             "test-gdb-peer:\n    if: github.event_name == 'push'",
             "candidate-bundle:\n    if: github.event_name == 'push'"):
         if needle not in text:
@@ -537,6 +545,20 @@ def main() -> int:
             "            --build-dir build \\\n", "", 1)),
         ("bundle-artifact", release.replace(
             "candidate-acceptance-bundle", "forged-candidate-bundle", 1)),
+        ("g16-bundle-artifact", release.replace(
+            "g16-evidence-bundle", "forged-g16-evidence-bundle", 1)),
+        ("g16-attestation-bypass", release.replace(
+            "tests/tools/frontend_memory_attestation.py", "true", 1)),
+        ("g16-attestation-commit", release.replace(
+            '--workflow .github/workflows/ci.yml \\\n'
+            '            --ref "refs/tags/$RELEASE_TAG" \\\n'
+            '            --commit "$RELEASE_COMMIT"',
+            '--workflow .github/workflows/ci.yml \\\n'
+            '            --ref "refs/tags/$RELEASE_TAG" \\\n'
+            '            --commit "0000000000000000000000000000000000000000"', 1)),
+        ("g16-release-build-type", release.replace(
+            "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang",
+            "cmake -S . -B build -DCMAKE_C_COMPILER=clang", 1)),
         ("release-only-long-branch", release.replace(
             "conformance\\.s10_long_branch", "conformance\\.s10_longterm", 1)),
         ("duplicate-audit", release.replace(
@@ -667,15 +689,25 @@ def main() -> int:
             ("gdb-peer-not-push-only", ci.replace(
                 "test-gdb-peer:\n    if: github.event_name == 'push'",
                 "test-gdb-peer:\n    if: true", 1)),
-            ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04", 1)),
+            ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04")),
             ("gdb-peer-gate-missing", ci.replace("test-gdb-peer:", "test-gdb-peer-disabled:", 1)),
             ("gdb-peer-not-required", ci.replace("--require-cross-user", "", 1)),
             ("gdb-peer-not-candidate-dependency", ci.replace(
-                 "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]",
-                 "needs: [test-core, test-gates, test-host, test-closeout]", 1)),
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
+                  "needs: [test-core, test-gates, test-host, test-closeout, g16-evidence]", 1)),
+             ("g16-not-candidate-dependency", ci.replace(
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]", 1)),
+             ("g16-job-missing", ci.replace("g16-evidence:", "g16-evidence-disabled:", 1)),
+             ("g16-artifact-missing", ci.replace("name: g16-evidence-bundle", "name: forged-g16-bundle", 1)),
+              ("g16-mutation-download-path", ci.replace(
+                  "path: .tmp/frontend-memory-mutations",
+                  "path: .tmp/frontend-memory-mutations.jsonl", 1)),
+             ("g16-attestation-missing", ci.replace(
+                  "subject-path: .tmp/g16-evidence/g16-evidence.json", "", 1)),
              ("host-not-candidate-dependency", ci.replace(
-                 "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]",
-                 "needs: [test-core, test-gates, test-gdb-peer, test-closeout]", 1)),
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
+                  "needs: [test-core, test-gates, test-gdb-peer, test-closeout, g16-evidence]", 1)),
             ("arm-qemu-missing", ci.replace("qemu-system-arm", "")),
             ("invalid-aarch64-package", ci.replace(
                 "qemu-system-arm", "qemu-system-arm qemu-system-aarch64", 1))):

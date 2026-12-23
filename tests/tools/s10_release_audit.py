@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S10 release audit (test plan S10 / design §12/§14/§15).
 
-Checks the release surface of the 0.0.51 toolchain with frozen 0.0.50
+Checks the release surface of the 0.0.52 toolchain with frozen 0.0.50
 language contracts:
 
   * closed diagnostic set (72 TC_CE_* + 15 TC_RE_*), no extra codes;
@@ -183,9 +183,16 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "--build-dir build",
             "candidate-acceptance-bundle",
             "asan-acceptance-bundle",
+            "g16-evidence-bundle",
+            "tests/tools/frontend_memory_attestation.py",
+            "--check .tmp/g16-evidence",
+            "--workflow .github/workflows/ci.yml",
+            '--ref "refs/tags/$RELEASE_TAG"',
+            '--commit "$RELEASE_COMMIT"',
             "--require-closeout",
             "conformance\\.s10_long_branch",
             "git diff --check \"$RELEASE_BASE_COMMIT..HEAD\"",
+             "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang",
             '-DTC_TEST_JOBS="$TC_TEST_JOBS"',
             "      - name: Run release audit\n"
             "        env:\n"
@@ -219,7 +226,22 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
         failures.append(f"{CASE_ID}: release must reuse candidate bundles, not rerun full phases")
     if workflow.count("tests/tools/acceptance_bundle.py verify") != 2:
         failures.append(f"{CASE_ID}: release must verify both candidate and ASan bundles")
-    if workflow.count("--build-dir build") != 2:
+    if workflow.count("tests/tools/frontend_memory_attestation.py") != 1:
+        failures.append(f"{CASE_ID}: release must verify the G16 evidence bundle exactly once")
+    require(
+        "python3 tests/tools/frontend_memory_attestation.py \\\n"
+        "            --check .tmp/g16-evidence \\\n"
+        "            --build-dir build \\\n"
+        "            --repo \"$GITHUB_REPOSITORY\" \\\n"
+        "            --workflow .github/workflows/ci.yml \\\n"
+        "            --ref \"refs/tags/$RELEASE_TAG\" \\\n"
+        "            --commit \"$RELEASE_COMMIT\"",
+        "G16 attestation is not bound to the audited repository, workflow, tag and commit")
+    g16_download = workflow.find('gh run download "$ci_run_id" --name g16-evidence-bundle')
+    g16_verify = workflow.find("tests/tools/frontend_memory_attestation.py")
+    if not 0 <= g16_download < g16_verify:
+        failures.append(f"{CASE_ID}: G16 evidence is verified before its signed artifact is downloaded")
+    if workflow.count("--build-dir build") != 3:
         failures.append(f"{CASE_ID}: bundle verification must bind the audited build")
     require_pattern(
         r"gh run list --workflow gdb-evidence\.yml\s+\\\s*"
@@ -473,9 +495,20 @@ def check_release_surface(failures: list[str]) -> None:
     check_release_gate_surface(failures)
     check_gdb_workflow(failures)
     ci_workflow = read(".github/workflows/ci.yml")
-    if "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]" not in ci_workflow:
+    if "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]" not in ci_workflow:
         failures.append(
             f"{CASE_ID}: candidate bundle does not depend on the macOS host job")
+    for needle in (
+            "g16-evidence:",
+            "tests/tools/frontend_memory_stage_reports.py",
+            "tests/tools/frontend_memory_evidence.py",
+            "tests/tools/frontend_memory_reproducible.py",
+             "path: .tmp/frontend-memory-mutations\n",
+             "--mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl",
+            "name: g16-evidence-bundle",
+            "subject-path: .tmp/g16-evidence/g16-evidence.json"):
+        if needle not in ci_workflow:
+            failures.append(f"{CASE_ID}: CI workflow lacks G16 evidence gate {needle!r}")
     for name in ("tc", "tc-vm", "tc-aot"):
         if f"add_executable({name} " not in driver:
             failures.append(f"{CASE_ID}: missing CLI entry point {name}")
@@ -574,9 +607,9 @@ def check_artifacts(failures: list[str]) -> None:
     finally:
         shutil.rmtree(directory, ignore_errors=True)
     versions = {
-        "tc": ("TC_PROJECT", "tc 0.0.51 (language 0.0.50; project tool)\n"),
-        "tc-vm": ("TC_VM", "tc-vm 0.0.51 (language 0.0.50; reference VM)\n"),
-        "tc-aot": ("TC_AOT", "tc-aot 0.0.51 (language 0.0.50; native AOT)\n"),
+        "tc": ("TC_PROJECT", "tc 0.0.52 (language 0.0.50; project tool)\n"),
+        "tc-vm": ("TC_VM", "tc-vm 0.0.52 (language 0.0.50; reference VM)\n"),
+        "tc-aot": ("TC_AOT", "tc-aot 0.0.52 (language 0.0.50; native AOT)\n"),
     }
     for name, (env, expected) in versions.items():
         proc = subprocess.run([tool(name, env), "--version"],
@@ -656,6 +689,9 @@ def check_docs(failures: list[str]) -> None:
         failures.append(f"{CASE_ID}: release process does not cite the 0.0.50 standard")
     if "TC语言及编译器标准-0.0.46.md" in process:
         failures.append(f"{CASE_ID}: release process still cites the 0.0.46 standard")
+    for needle in ("g16-evidence", "G16 attestation", "frontend_memory_attestation.py"):
+        if needle not in process:
+            failures.append(f"{CASE_ID}: release process does not require {needle}")
     release_steps = re.findall(
         r"(?m)^## (\d+)\. (快进 master|生成签名 G11 证据|创建并推送发布 tag)$",
         process)
@@ -678,7 +714,7 @@ def check_docs(failures: list[str]) -> None:
     workflow_checks = re.search(
         r"(\d+) release-workflow structure/mutation/shell",
         read("tests/adversarial/README.md"))
-    if workflow_checks is None or workflow_checks.group(1) != "256":
+    if workflow_checks is None or workflow_checks.group(1) != "281":
         failures.append(
             f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
     gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
@@ -687,28 +723,39 @@ def check_docs(failures: list[str]) -> None:
     g15 = ROOT / "docs/gates/TC-G15门禁报告-0.0.51.md"
     if not g15.is_file():
         failures.append(f"{CASE_ID}: missing G15 gate record")
+    g16a = ROOT / "docs/gates/TC-G16a门禁报告-0.0.52.md"
+    if not g16a.is_file():
+        failures.append(f"{CASE_ID}: missing G16a gate record")
     for relative in ("docs/plans/TC开发计划-0.0.51.md",
                      "docs/designs/TC发布编排详细设计-0.0.51.md"):
         if "重建版草案" in read(relative):
             failures.append(f"{CASE_ID}: {relative} is still a draft")
-    if 'SIGNER_REF = "refs/heads/tc-0.0.51"' not in read("tests/tools/g11_evidence.py"):
-        failures.append(f"{CASE_ID}: G11 signer ref is not the 0.0.51 release branch")
-    if "| 工具链版本 | `0.0.51` |" not in read("README.md"):
+    if 'SIGNER_REF = "refs/heads/tc-0.0.52"' not in read("tests/tools/g11_evidence.py"):
+        failures.append(f"{CASE_ID}: G11 signer ref is not the 0.0.52 release branch")
+    if "| 工具链版本 | `0.0.52` |" not in read("README.md"):
         failures.append(f"{CASE_ID}: README.md has a stale toolchain version")
-    if "| Toolchain version | `0.0.51` |" not in read("README.en.md"):
+    if "| Toolchain version | `0.0.52` |" not in read("README.en.md"):
         failures.append(f"{CASE_ID}: README.en.md has a stale toolchain version")
+    for relative, needle in (
+            ("AGENTS.md", "版本：0.0.52 工具链"),
+            ("src/CONTRACTS.md", "Toolchain version: 0.0.52"),
+            ("docs/README.md", "当前工具链版本为 0.0.52")):
+        if needle not in read(relative):
+            failures.append(f"{CASE_ID}: {relative} has a stale toolchain version")
     version_h = read("src/base/version.h")
     if '#define TC_LANGUAGE_VERSION "0.0.50"' not in version_h:
         failures.append(f"{CASE_ID}: language version is not 0.0.50")
-    if '#define TC_TOOLCHAIN_VERSION "0.0.51"' not in version_h:
-        failures.append(f"{CASE_ID}: toolchain version is not 0.0.51")
-    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.51(?:\s|\))",
+    if '#define TC_TOOLCHAIN_VERSION "0.0.52"' not in version_h:
+        failures.append(f"{CASE_ID}: toolchain version is not 0.0.52")
+    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.52(?:\s|\))",
                      read("CMakeLists.txt")):
-        failures.append(f"{CASE_ID}: CMake project version is not 0.0.51")
+        failures.append(f"{CASE_ID}: CMake project version is not 0.0.52")
     for changelog in ("CHANGELOG.md", "CHANGELOG.en.md"):
         text = read(changelog)
         if "0.0.50" not in text:
             failures.append(f"{CASE_ID}: {changelog} lacks the language version")
+        if "## [Unreleased]" not in text:
+            failures.append(f"{CASE_ID}: {changelog} lacks the current Unreleased entry")
         for version in ("0.0.50", "0.0.51"):
             if len(re.findall(rf"(?m)^## \[{re.escape(version)}\](?:\s|$)", text)) != 1:
                 failures.append(
@@ -924,6 +971,16 @@ def selftest() -> int:
                                    "true", 1),
          check_release_surface),
         (".github/workflows/release.yml",
+         lambda text: text.replace("tests/tools/frontend_memory_attestation.py",
+                                   "true", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("g16-evidence-bundle", "forged-g16-bundle", 1),
+         check_release_surface),
+        (".github/workflows/ci.yml",
+         lambda text: text.replace("g16-evidence:", "g16-evidence-disabled:", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
          lambda text: text.replace("            --build-dir build \\\n", "", 1),
          check_release_surface),
         (".github/workflows/release.yml",
@@ -949,18 +1006,18 @@ def selftest() -> int:
                                    "name: forged-evidence", 1),
          check_release_surface),
         ("CMakeLists.txt",
-         lambda text: text.replace("VERSION 0.0.51", "VERSION 0.0.510"),
+         lambda text: text.replace("VERSION 0.0.52", "VERSION 0.0.520"),
          check_docs),
         ("src/base/version.h",
-         lambda text: text.replace('TC_TOOLCHAIN_VERSION "0.0.51"',
+         lambda text: text.replace('TC_TOOLCHAIN_VERSION "0.0.52"',
                                    'TC_TOOLCHAIN_VERSION "0.0.50"', 1),
          check_docs),
         ("tests/tools/g11_evidence.py",
-         lambda text: text.replace('SIGNER_REF = "refs/heads/tc-0.0.51"',
+         lambda text: text.replace('SIGNER_REF = "refs/heads/tc-0.0.52"',
                                    'SIGNER_REF = "refs/heads/tc-0.0.50"', 1),
          check_docs),
         ("README.md",
-         lambda text: text.replace("| 工具链版本 | `0.0.51` |",
+         lambda text: text.replace("| 工具链版本 | `0.0.52` |",
                                    "| 工具链版本 | `0.0.50` |", 1),
          check_docs),
         ("docs/plans/TC开发计划-0.0.51.md",
@@ -1030,8 +1087,8 @@ def selftest() -> int:
          check_release_surface),
         (".github/workflows/ci.yml",
          lambda text: text.replace(
-             "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]",
-             "needs: [test-core, test-gates, test-gdb-peer, test-closeout]", 1),
+             "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
+             "needs: [test-core, test-gates, test-gdb-peer, test-closeout, g16-evidence]", 1),
          check_release_surface),
         ("docs/process/TC发布流程.md",
          lambda text: text.replace("TC语言及编译器标准-0.0.50.md",
@@ -1041,6 +1098,9 @@ def selftest() -> int:
          lambda text: text.replace("## 4. 快进 master", "## 5. 快进 master", 1)
          .replace("## 5. 生成签名 G11 证据", "## 4. 生成签名 G11 证据", 1),
          check_docs),
+         ("docs/process/TC发布流程.md",
+          lambda text: text.replace("G16 attestation", "G16 evidence"),
+          check_docs),
         ("tests/README.md",
          lambda text: text.replace("37 个扩展对抗样本", "32 个扩展对抗样本", 1),
          check_docs),
@@ -1048,8 +1108,8 @@ def selftest() -> int:
          lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
          check_docs),
         ("tests/adversarial/README.md",
-         lambda text: text.replace("256 release-workflow structure/mutation/shell",
-                                   "246 release-workflow structure/mutation/shell", 1),
+          lambda text: text.replace("281 release-workflow structure/mutation/shell",
+                                    "271 release-workflow structure/mutation/shell", 1),
          check_docs),
     )
     for target, replacement, checker in mutations:

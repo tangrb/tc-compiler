@@ -154,7 +154,7 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.52 M1 | Chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, raw-asm ownership, consts capacity fix and per-line preflight reclamation | `frontend.memory_unit`, `frontend.memory_baseline`, `adversarial.frontend_memory`, `adversarial.mutation` |
 | 0.0.52 M2 | Reachable DI candidate filtering, linear CFG, 256-candidate chunk pools, virtual diagnostic ordering, 4096/OOM priority and DI telemetry | `frontend.memory_di`, `frontend.memory_baseline`, `oom.unit`, `contract.unit` |
 | 0.0.52 M3 | Lifecycle arena partitions, retained member index, per-function scratch release, stable CT results, deep IR freeze and ParseArena release | `frontend.memory_lifecycle`, `frontend.memory_baseline`, `oom.unit`, `ct.unit`, `ir.unit`, `adversarial.frontend_memory_lifecycle` |
-| 0.0.52 G16a | Frozen core frontend-memory thresholds, compact analysis arenas, arena mark/release, three-scale stress probes and fail-closed evidence bundling | `frontend.memory_baseline`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence` |
+| 0.0.52 G16a | Frozen core frontend-memory thresholds, compact analysis arenas, arena mark/release, stage-tag-bound B1/B2/B3 reports, deterministic/observational Bfa reports, Release time and reproducible-build checks, three-scale stress probes and fail-closed evidence bundle v2 with typed supplemental evidence and actual-compiler identity | `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation` |
 
 The 0.0.52 M1, M2 and M3 records are in
 [TC-M1记录-0.0.52.md](../docs/gates/TC-M1记录-0.0.52.md),
@@ -170,12 +170,14 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 165 CTests, including 85 fast tests. The optional
-  frontend-memory statistics build adds six entries, for 171 total.
-- The current statistics-build validation passes 171/171 CTests and 22/22 adversarial entries.
+- The default build registers 166 CTests, including 86 fast tests. The optional
+  frontend-memory statistics build adds eight entries, for 174 total.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
-- G0–G15 are PASS; 0.0.48, 0.0.49, 0.0.50 and 0.0.51 are released.
+- G0–G16a are PASS; 0.0.48, 0.0.49, 0.0.50 and 0.0.51 are released.
+- Final Homebrew Clang statistics-build verification passes: 174/174 CTests, 51/51 closeout checks,
+  72/72 critical source/evidence mutants, 52 frontend-memory fail-closed checks, 7/7 focused
+  ASan/UBSan checks and 281 release-workflow adversarial checks.
 - `vm.gdb.protocol` currently runs 452 checks.
 
 ### Evidence entry points
@@ -188,6 +190,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 | Runtime size/layout | `toolchain.runtime_size_fixtures`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `toolchain.arena_prototype`, `conformance.s11_artifact`, `conformance.s11_runtime_alloc`, `determinism.s11` |
 | Backend efficiency | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
 | Inline asm/intrinsics | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
+| Frontend memory/G16 | `toolchain.frontend_memory_contract`, `toolchain.frontend_memory_fixtures`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `frontend.memory_unit`, `frontend.memory_di`, `frontend.memory_lifecycle`, `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `adversarial.frontend_memory`, `adversarial.frontend_memory_lifecycle` |
 
 ### Harness, determinism and performance
 
@@ -212,7 +215,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   Closeout supports `--base <revision>`, `--phase static` and `--no-reuse-gates` for focused, resumed
   or raw gate runs. S1 sharding is covered by `determinism.s1_runner`.
 - Adversarial coverage includes independent arithmetic/diagnostic/pointer oracles, filesystem identity
-  attacks, release-workflow and evidence-integrity negatives, 44 layout mutants and 36 critical
+  attacks, release-workflow and evidence-integrity negatives, 44 layout mutants and 72 critical
   source/evidence mutants.
 - Release gates require SHA-pinned actions, read-only default permissions, no `pull_request_target`
   or fail-open steps, commit-bound evidence queries and identity-scoped candidate cleanup.

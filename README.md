@@ -9,8 +9,8 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | ---- | -------- |
 | 语言版本 | `0.0.50` |
 | 契约版本 | `2` |
-| 工具链版本 | `0.0.51` |
-| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固 |
+| 工具链版本 | `0.0.52` |
+| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化 |
 | 门禁 | G0–G16a 全部通过 |
 | 当前阶段 | v0.0.51 已正式发布；0.0.52 G16a 已冻结，回滚点为 `gate-v0.0.52-g16a`；G16b 尚未验收 |
 
@@ -226,7 +226,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、工具/模块/运行时缓冲失败关闭、
-   harness deadline/清理/进程身份检查、44 个布局变异与 70 个关键源码/证据变异测试。
+   harness deadline/清理/进程身份检查、44 个布局变异与 72 个关键源码/证据变异测试。
 - 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
   与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
 - `tests/closeout.py --base <revision>` 增加分支提交差异的 `git diff --check` 门禁；对抗审查证据使用
@@ -243,18 +243,19 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- 默认构建注册 165 项 CTest，其中 fast 85；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 6 项，共 171 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- 默认构建注册 166 项 CTest，其中 fast 86；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 8 项，共 174 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
 - PR 运行 fast 与受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16a PASS**；0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
-- 0.0.52 G16a 已冻结：M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足；FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。回滚点为 `gate-v0.0.52-g16a`。统计构建 CTest 171/171、对抗 22/22、源码变异 70/70、ASan/UBSan 聚焦 7/7、acceptance gates 22/22、closeout 51/51 通过；G16b 尚未验收。
+- 0.0.52 G16a 已冻结并通过：M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足；FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。回滚点为 `gate-v0.0.52-g16a`。统计构建注册 174 项；G16b 尚未验收。
+- 0.0.52 最终 Homebrew Clang 统计构建复验：CTest **174/174**、closeout **51/51**、关键源码/证据变异 **72/72**、前端内存失败关闭 **52 项**、ASan/UBSan 聚焦 **7/7**、发布工作流对抗 **281 项**通过。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
-- CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；Release 验证同一提交的 bundle 后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
+- CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；CI 的 macOS `g16-evidence` job 还生成并签名 G16 证据 bundle，其中 stress、可复现构建和 ASan/UBSan 为类型化补充证据。Release 验证同一提交的三类 bundle 及其语义后只补跑 release-only 长跳转、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
   [0.0.52 M0 记录](docs/gates/TC-M0基线记录-0.0.52.md)、[0.0.52 M1 记录](docs/gates/TC-M1记录-0.0.52.md)、
   [0.0.52 M2 记录](docs/gates/TC-M2记录-0.0.52.md)、
-  [0.0.52 M3 记录](docs/gates/TC-M3记录-0.0.52.md)、
+   [0.0.52 M3 记录](docs/gates/TC-M3记录-0.0.52.md)、
    [0.0.52 G16a 记录](docs/gates/TC-G16a门禁报告-0.0.52.md)、
   [G12 记录](docs/gates/TC-G12门禁报告-0.0.48.md)、
   [G13 记录](docs/gates/TC-G13门禁报告-0.0.49.md)、

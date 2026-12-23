@@ -55,7 +55,7 @@ def main() -> int:
     try:
         payload = json.loads(result.stderr)
         report.validate_report(payload)
-        check(payload["toolchain_version"] == "0.0.51", "report toolchain version drifted")
+        check(payload["toolchain_version"] == "0.0.52", "report toolchain version drifted")
         function = payload["functions"][0]
         check(function["native_float_ops"] > 0, "native float operations were not counted")
         check(function["software_arithmetic_ops"] == 0,

@@ -56,6 +56,7 @@ typedef struct {
     int flow_ordered;
     size_t flow_node;
     uint32_t flow_order;
+    uint32_t diag_unit;
     TcArena *scratch;
 } Sem;
 
@@ -134,9 +135,14 @@ static void sem_emit_diag(Sem *s, TcDiagnostic *diag) {
         s->an->impl = TC_IMPL_INTERNAL;
         longjmp(s->an->env, 1);
     }
-    diag->sequence = ((uint64_t)s->flow_node << 32) | (uint64_t)s->flow_order++;
     {
-        TcImplError status = tc_diag_buffer_push_ordered(s->an->diags, diag);
+        TcDiagOrder order;
+        TcImplError status;
+        order.module_index = s->module_index;
+        order.unit_index = s->diag_unit;
+        order.node_index = (uint32_t)s->flow_node;
+        order.check_order = s->flow_order++;
+        status = tc_diag_buffer_push_ordered_key(s->an->diags, diag, &order);
         if (status != TC_IMPL_OK) {
             s->an->impl = status == TC_IMPL_OOM ? TC_IMPL_OOM : TC_IMPL_INTERNAL;
             longjmp(s->an->env, 1);
@@ -5646,6 +5652,7 @@ static void check_module_values(Sem *s) {
 
 static void check_all_units(TcAnalysis *an) {
     size_t mi;
+    an->next_diag_unit = 0u;
     for (mi = 0; mi < an->nmodules; mi++) {
         TcModuleSem *module = &an->modules[mi];
         TcParseModule *parse = module->info->parse;
@@ -5666,6 +5673,11 @@ static void check_all_units(TcAnalysis *an) {
             s.is_program = 1;
             s.func = NULL;
             s.ret = NULL;
+            if (an->next_diag_unit == UINT32_MAX) {
+                an->impl = TC_IMPL_INTERNAL;
+                longjmp(an->env, 1);
+            }
+            s.diag_unit = an->next_diag_unit++;
             check_body(&s, NULL, NULL, parse->body, parse->nbody);
         } else {
             for (i = 0; i < module->nmembers; i++) {
@@ -5687,6 +5699,11 @@ static void check_all_units(TcAnalysis *an) {
                 fs.public_position = 0;
                 parse_func_effects(tc_member_func(m), &fs.fn_unsafe, &fs.fast,
                                    &fs.fn_safe);
+                if (an->next_diag_unit == UINT32_MAX) {
+                    an->impl = TC_IMPL_INTERNAL;
+                    longjmp(an->env, 1);
+                }
+                fs.diag_unit = an->next_diag_unit++;
                 check_body(&fs, tc_member_func(m), &m->sig, tc_member_func(m)->body,
                            tc_member_func(m)->nbody);
             }

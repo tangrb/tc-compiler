@@ -66,7 +66,7 @@ review obligations at PR, candidate and release layers.
 | `adversarial.backend_efficiency_m4` | `backend_efficiency_m4_adversary.py` | Bf evidence, report schema/CLI/publication failure closure, debug artifact invariance and O0/O2 determinism | `toolchain`, `aot`, `slow` |
 | `adversarial.harness_timeout` | `harness_timeout_adversary.py` | Deadline clamping, bounded cleanup, cleanup-result precedence, snapshot failure, PID reuse and cached libproc binding | `toolchain`, `fast` |
 | `adversarial.acceptance` | `acceptance_adversary.py` | Missing/duplicate shards, SKIP/disabled, identity mismatch, evidence tampering/path traversal and failed/incomplete resume rejection | `toolchain`, `fast` |
-| `adversarial.frontend_memory` | `frontend_memory_adversary.py` | PhaseSpec/fixture/report/evidence drift, evidence-root symlink escape, profile/freeze identity, allocation/struct-size thresholds, RSS separation, rollback and conditional-item failure closure | `toolchain`, `fast` |
+| `adversarial.frontend_memory` | `frontend_memory_adversary.py` | PhaseSpec/fixture/report/evidence drift, evidence-root symlink escape, profile/freeze identity, allocation/struct-size thresholds, RSS separation, typed stress/reproducible/ASan evidence, closeout log/JUnit, rollback and conditional-item failure closure | `toolchain`, `fast` |
 | `adversarial.frontend_memory_lifecycle` | `frontend_memory_lifecycle_adversary.py` | 50 independent M3 rounds covering retained lookup, CT/IR ownership, raw-asm aux, field/switch graphs, diamond imports, scratch release, diagnostics and W32/W64/four-profile determinism | `toolchain`, `fast` |
 | `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input, frame/call priority, three-backend FP-state save/restore, frontend scratch/vector/string contracts, cross-block DI order, statistics aliases/atomic publication, raw-asm preflight state, retained index, CT/IR ownership, scratch/ParseArena release, report contracts and stage evidence | `toolchain`, `slow` |
 | `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 44 negative mutants | `toolchain`, `aot`, `slow` |
@@ -80,7 +80,7 @@ The current suite covers:
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
 - security-hardening checks covering layout overflow, import/diagnostic budgets, 100k-member/20k-label scale, binary sidecars, test-runner root/entry types and GDB peer access;
-- 256 release-workflow structure/mutation/shell checks, including PhaseSpec-driven gate-tag identity/ancestry and conditional N/A records, direct tag lookup and fail-closed errors, manual-only draft recovery, tag CI/ASan waiting, macOS host dependency and duplicate-release protection, plus review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
+- 281 release-workflow structure/mutation/shell checks, including PhaseSpec-driven gate-tag identity/ancestry and conditional N/A records, direct tag lookup and fail-closed errors, manual-only draft recovery, tag CI/ASan waiting, macOS host dependency, G16 evidence signing/verification and duplicate-release protection, plus review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 tool fail-closed checks and 20 backend-efficiency manifest/Trace/ELF/report checks;
 - 21 inline-asm gate negatives, 20 B0 identity/report/baseline negatives, 8 registration checks and 1 sidecar-identity negative;
 - 113 frozen raw-asm frontend subcases plus 37 expanded samples covering diagnostic positions, contextual keywords, managed-label duplicate/forward references, placeholders, clobbers, DI and asm-header continuation;
@@ -91,7 +91,8 @@ The current suite covers:
 - 118 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 21 harness deadline/cleanup/process-identity/libproc fail-closed checks;
 - 22 acceptance state/evidence, bundle and impact-analysis fail-closed checks;
-- 70 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
+- 52 frontend-memory contract/evidence fail-closed checks, including typed supplemental evidence and closeout log/JUnit validation;
+- 72 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
 Counts are maintained in the individual scripts and summarized here only for

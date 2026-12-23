@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import copy
+from contextlib import contextmanager
 import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
@@ -32,6 +34,18 @@ def expect_reject(label: str, function, value) -> None:
     except contract.ContractError:
         return
     raise AssertionError(f"accepted {label}")
+
+
+@contextmanager
+def mutated_files(changes: list[tuple[Path, bytes]]):
+    originals = [(path, path.read_bytes()) for path, _ in changes]
+    try:
+        for path, data in changes:
+            path.write_bytes(data)
+        yield
+    finally:
+        for path, data in originals:
+            path.write_bytes(data)
 
 
 def valid_report(manifest: dict) -> dict:
@@ -65,8 +79,8 @@ def valid_report(manifest: dict) -> dict:
                    "linear_fast_path": False},
         "struct_sizes": {
             "TcToken": 104, "TcSpan": 24, "TcParseValue": 144,
-            "TcParseType": 104, "TcParseArg": 288, "TcParseInstr": 192,
-            "TcParseConstInit": 368, "TcParseStmt": 1120,
+            "TcParseType": 104, "TcParseArg": 184, "TcParseInstr": 192,
+            "TcParseConstInit": 224, "TcParseStmt": 568,
             "TcParseFunc": 264, "TcType": 32, "TcInstr": 112,
             "TcDiagnostic": 88,
         },
@@ -74,25 +88,61 @@ def valid_report(manifest: dict) -> dict:
     }
 
 
+def valid_supplemental() -> dict:
+    return {
+        "stress": {
+            "path": "evidence/stress.json", "sha256": "0" * 64,
+            "measurements": [
+                {"fixture_id": fixture, "path": f"evidence/stress-{fixture}.json",
+                 "sha256": "0" * 64}
+                for fixture in ("FM-00", "FM-14", "FM-15")
+            ],
+        },
+        "reproducible": {
+            "path": "evidence/reproducible.json", "sha256": "0" * 64,
+            "reports": [
+                {"path": f"evidence/reproducible-{name}.json", "sha256": "0" * 64}
+                for name in ("a", "b")
+            ],
+        },
+        "asan": {
+            "log": "evidence/asan.log", "log_sha256": "0" * 64,
+            "junit": "evidence/asan.xml", "junit_sha256": "0" * 64,
+        },
+    }
+
+
 def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
-    tests = {"ctest.full_regression", "frontend.memory_baseline",
-             "toolchain.frontend_memory_contract"}
+    tests = {"ctest.full_regression", "ctest.adversarial",
+             "frontend.memory_baseline", "toolchain.frontend_memory_contract",
+             "adversarial.frontend_memory"}
     mutations = set(phase["adversarial_mutations"][:2])
     fixtures = [item for item in manifest["fixtures"]
                 if item["id"] in ({"FM-00", "FM-SMALL"} if gate == "G16a"
                                   else {"FM-14", "FM-15"})]
-    measurements = [
-        {"kind": kind, "fixture_id": item["id"],
-         "path": f"evidence/{item['id']}-{kind}.json", "sha256": "0" * 64,
-         "report_schema": "tc-frontend-memory-v1"}
-        for item in fixtures
-        for kind in (("B0", "Bfa") if item["id"] == "FM-SMALL" else
-                     (("B0", "B1", "B2", "B3", "Bfa") if gate == "G16a" else
-                      ("B0", "Bfa", "Bfb")))
-    ]
+    commit = contract.git_output(["rev-parse", "HEAD"], "adversary HEAD")
+    baseline = contract.load_json(
+        ROOT / phase["measurement"]["baseline_reports"]["FM-00"]["deterministic"]["path"])
+    measurements = []
+    for fixture_id, kind, report_kind in sorted(contract.REQUIRED_MEASUREMENTS[gate]):
+        if kind == "B0":
+            measurement_commit = phase["freeze"]["commit"]
+            measurement_source = baseline["build"]["source_tree_sha256"]
+        else:
+            measurement_commit = contract.annotated_tag_commit(
+                contract.STAGE_TAGS[kind], kind) if kind in contract.STAGE_TAGS else commit
+            measurement_source = contract.source_tree_sha256(measurement_commit)
+        measurements.append({
+            "kind": kind, "fixture_id": fixture_id, "report_kind": report_kind,
+            "path": f"evidence/{fixture_id}-{kind}-{report_kind}.json",
+            "sha256": "0" * 64, "report_schema": "tc-frontend-memory-v1",
+            "commit": measurement_commit, "source_tree_sha256": measurement_source,
+            "binary_path": f"evidence/{fixture_id}-{kind}-{report_kind}.bin",
+            "binary_sha256": "0" * 64,
+        })
     return {
-        "schema": "tc-g16-evidence-v1", "gate": gate,
-        "generated_at": "2026-12-20T00:00:00Z", "commit": "0" * 40,
+        "schema": "tc-g16-evidence-v2", "gate": gate,
+        "generated_at": "2026-12-20T00:00:00Z", "commit": commit,
         "phase_spec_sha256": contract.file_sha256(contract.PHASE_SPEC),
         "provenance": {
             "memory_report_schema_sha256": contract.file_sha256(contract.SCHEMAS["memory_report"]),
@@ -105,6 +155,13 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
             "measurement_script_sha256": contract.file_sha256(
                 ROOT / "tests/tools/frontend_memory_baseline.py"),
             "baseline_binary_sha256": "0" * 64,
+            "source_tree_sha256": contract.source_tree_sha256(commit),
+            "candidate_binary_sha256": "0" * 64,
+            "validator_sha256": contract.file_sha256(contract.CONTRACT_PATH)
+                if hasattr(contract, "CONTRACT_PATH") else contract.file_sha256(
+                    ROOT / "tests/tools/frontend_memory_contract.py"),
+            "toolchain_manifest_path": "evidence/toolchain.json",
+            "candidate_binary_path": "evidence/candidate.bin",
         },
         "fixtures": [{"id": item["id"], "source_bytes": item["source_bytes"],
                       "sha256": item["sha256"]} for item in fixtures],
@@ -117,6 +174,17 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
              "sha256": "0" * 64}
             for name in sorted(mutations)
         ],
+        "closeout": {
+            "schema": "tc-g16-closeout-v1",
+            "commit": commit,
+            "records": [
+                {"id": f"closeout:{index}", "status": "passed",
+                 "evidence": {"log": f"evidence/closeout/{index}.log",
+                              "log_sha256": "0" * 64}}
+                for index in range(51)
+            ],
+        },
+        **({"supplemental": valid_supplemental()} if gate == "G16a" else {}),
         "conditional_items": [] if gate == "G16a" else [
             {"id": "M4", "status": "not_applicable", "evidence": "evidence/M4.json",
              "sha256": "0" * 64}
@@ -217,9 +285,21 @@ def main() -> int:
         contract.validate_report_thresholds(
             value, phase, small_baseline, small_time_baseline), small_time_final)
     checks += 1
+    contract.validate_report_thresholds(
+        small_time_final, phase, small_baseline, small_time_baseline,
+        check_time=False)
+    checks += 1
+    sanitizer_memory = copy.deepcopy(small_time_final)
+    sanitizer_memory["cli_arena_peak_bytes"] = 101
+    expect_reject("sanitizer memory threshold", lambda value: \
+        contract.validate_report_thresholds(
+            value, phase, small_baseline, small_time_baseline,
+            check_time=False), sanitizer_memory)
+    checks += 1
 
-    tests = {"ctest.full_regression", "frontend.memory_baseline",
-             "toolchain.frontend_memory_contract"}
+    tests = {"ctest.full_regression", "ctest.adversarial",
+             "frontend.memory_baseline", "toolchain.frontend_memory_contract",
+             "adversarial.frontend_memory"}
     mutations = set(phase["adversarial_mutations"][:2])
     g16a = valid_evidence(phase, manifest, "G16a")
     contract.validate_evidence(g16a, phase, tests, mutations)
@@ -229,7 +309,8 @@ def main() -> int:
         contract.validate_evidence(value, phase, tests, mutations), mutant)
     checks += 1
     evidence = valid_evidence(phase, manifest, "G16b")
-    contract.validate_evidence(evidence, phase, tests, mutations)
+    contract.validate_evidence(evidence, phase, tests, mutations,
+                               require_gate_tag=False)
     mutant = copy.deepcopy(evidence)
     mutant["conditional_items"] = []
     expect_reject("G16b without M4 decision", lambda value: contract.validate_evidence(
@@ -300,42 +381,601 @@ def main() -> int:
 
         bundle = copy.deepcopy(g16a)
         fixture_by_id = {item["id"]: item for item in manifest["fixtures"]}
+        synthetic_phase = copy.deepcopy(phase)
+        baseline_payloads: dict[tuple[str, str], dict] = {}
+        for fixture_id in ("FM-00", "FM-SMALL"):
+            fixture = fixture_by_id[fixture_id]
+            for report_kind, key in (("deterministic_core", "deterministic"),
+                                     ("observational_full", "observational")):
+                report = valid_report(manifest)
+                report["fixture_id"] = fixture_id
+                report["report_kind"] = report_kind
+                report["source"] = {"display_path": fixture["path"],
+                                    "bytes": fixture["source_bytes"],
+                                    "sha256": fixture["sha256"]}
+                report["stages"]["lex"]["copied"] = 50
+                report["stages"]["parse"]["copied"] = 50
+                report["builder_copied_bytes"] = 100
+                report["cli_arena_peak_bytes"] = 100
+                report["build"]["commit"] = phase["freeze"]["commit"]
+                report["build"]["worktree_dirty"] = True
+                report["build"]["binary_sha256"] = hashlib.sha256(b"baseline").hexdigest()
+                if report_kind == "observational_full":
+                    report.update({"process_peak_rss_bytes": 1, "wall_time_ns": 1000,
+                                   "user_time_ns": 1, "system_time_ns": 1})
+                baseline_payloads[(fixture_id, report_kind)] = report
+                relative = root / "baseline" / f"{fixture_id}-{report_kind}.json"
+                relative.parent.mkdir(parents=True, exist_ok=True)
+                relative.write_text(json.dumps(report), encoding="utf-8")
+                synthetic_phase["measurement"]["baseline_reports"][fixture_id][key] = {
+                    "path": relative.relative_to(ROOT).as_posix(),
+                    "sha256": hashlib.sha256(relative.read_bytes()).hexdigest(),
+                }
+        synthetic_phase_path = root / "phase-spec.json"
+        synthetic_phase_path.write_text(json.dumps(synthetic_phase), encoding="utf-8")
+        bundle["phase_spec_sha256"] = hashlib.sha256(
+            synthetic_phase_path.read_bytes()).hexdigest()
+        bundle["provenance"]["baseline_binary_sha256"] = hashlib.sha256(b"baseline").hexdigest()
+        bundle["provenance"]["candidate_binary_sha256"] = hashlib.sha256(b"candidate").hexdigest()
+        measurement_reports: dict[tuple[str, str, str], dict] = {}
+        for path_key, data in (("toolchain_manifest_path", b"{}"),
+                               ("candidate_binary_path", b"candidate")):
+            path = root / bundle["provenance"][path_key]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        bundle["provenance"]["toolchain_manifest_sha256"] = hashlib.sha256(b"{}").hexdigest()
         for item in bundle["measurements"]:
             fixture = fixture_by_id[item["fixture_id"]]
-            report = valid_report(manifest)
+            if item["kind"] == "B0":
+                report = copy.deepcopy(baseline_payloads[(item["fixture_id"],
+                                                          item["report_kind"])])
+                binary = b"baseline"
+            else:
+                report = valid_report(manifest)
+                binary = b"candidate" if item["kind"] == "Bfa" else \
+                    f"{item['kind']}-{item['fixture_id']}".encode("utf-8")
+                if item["kind"] == "Bfa" and item["report_kind"] == "observational_full":
+                    core = measurement_reports[(item["fixture_id"], "Bfa",
+                                                "deterministic_core")]
+                    report = copy.deepcopy(core)
+                    report.update({"report_kind": "observational_full",
+                                   "process_peak_rss_bytes": 1, "wall_time_ns": 1000,
+                                   "user_time_ns": 1, "system_time_ns": 1})
+            measurement_reports[(item["fixture_id"], item["kind"],
+                                 item["report_kind"])] = report
             report["phase"] = item["kind"]
             report["fixture_id"] = item["fixture_id"]
+            report["report_kind"] = item["report_kind"]
+            if item["kind"] != "B0":
+                report["stages"]["lex"]["copied"] = 25
+                report["stages"]["parse"]["copied"] = 25
+                report["builder_copied_bytes"] = 50
+                report["cli_arena_peak_bytes"] = 0
             report["source"] = {"display_path": fixture["path"],
                                 "bytes": fixture["source_bytes"],
                                 "sha256": fixture["sha256"]}
             report["fixture_manifest_sha256"] = bundle["provenance"]["fixture_manifest_sha256"]
             report["build"]["measurement_script_sha256"] = bundle["provenance"]["measurement_script_sha256"]
             report["build"]["toolchain_manifest_sha256"] = bundle["provenance"]["toolchain_manifest_sha256"]
-            report["build"]["commit"] = phase["freeze"]["commit"] if item["kind"] == "B0" else bundle["commit"]
+            report["build"]["commit"] = item["commit"]
+            report["build"]["source_tree_sha256"] = item["source_tree_sha256"]
+            report["build"]["binary_sha256"] = hashlib.sha256(binary).hexdigest()
             report["build"]["worktree_dirty"] = item["kind"] == "B0"
+            item["binary_sha256"] = report["build"]["binary_sha256"]
+            if item["kind"] == "B0":
+                item["binary_path"] = None
+            else:
+                binary_path = root / item["binary_path"]
+                binary_path.parent.mkdir(parents=True, exist_ok=True)
+                binary_path.write_bytes(binary)
             path = root / item["path"]
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(report), encoding="utf-8")
             item["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-        junit = (b'<testsuite tests="1" failures="0" errors="0" skipped="0" disabled="0">'
-                 b'<testcase name="pass"/></testsuite>')
+            if item["kind"] == "B0":
+                baseline_payloads[(item["fixture_id"], item["report_kind"])] = \
+                    copy.deepcopy(report)
+        for (fixture_id, report_kind), report in baseline_payloads.items():
+            key = "deterministic" if report_kind == "deterministic_core" else "observational"
+            relative = root / "baseline" / f"{fixture_id}-{report_kind}.json"
+            relative.write_text(json.dumps(report), encoding="utf-8")
+            synthetic_phase["measurement"]["baseline_reports"][fixture_id][key] = {
+                "path": relative.relative_to(ROOT).as_posix(),
+                "sha256": hashlib.sha256(relative.read_bytes()).hexdigest(),
+            }
+        synthetic_phase_path.write_text(json.dumps(synthetic_phase), encoding="utf-8")
+        bundle["phase_spec_sha256"] = hashlib.sha256(
+            synthetic_phase_path.read_bytes()).hexdigest()
+        stress_dir = root / "evidence/supplemental/stress"
+        stress_dir.mkdir(parents=True, exist_ok=True)
+        stress_fixtures = []
+        stress_reports = []
+        for fixture_id in ("FM-00", "FM-14", "FM-15"):
+            fixture = fixture_by_id[fixture_id]
+            if fixture_id == "FM-00":
+                baseline = copy.deepcopy(baseline_payloads[
+                    (fixture_id, "deterministic_core")])
+            else:
+                baseline = valid_report(manifest)
+                baseline["fixture_id"] = fixture_id
+                baseline["source"] = {"display_path": fixture["path"],
+                                      "bytes": fixture["source_bytes"],
+                                      "sha256": fixture["sha256"]}
+                baseline["stages"]["lex"]["copied"] = 50
+                baseline["stages"]["parse"]["copied"] = 50
+                baseline["builder_copied_bytes"] = 100
+                baseline["cli_arena_peak_bytes"] = 100
+                baseline["build"]["toolchain_manifest_sha256"] = \
+                    bundle["provenance"]["toolchain_manifest_sha256"]
+                baseline["build"]["measurement_script_sha256"] = \
+                    bundle["provenance"]["measurement_script_sha256"]
+                baseline["build"]["binary_sha256"] = hashlib.sha256(b"baseline").hexdigest()
+                baseline_path = root / "baseline" / f"{fixture_id}-stress-baseline.json"
+                baseline_path.write_text(json.dumps(baseline), encoding="utf-8")
+                synthetic_phase["measurement"]["baseline_reports"][fixture_id][
+                    "deterministic"] = {
+                        "path": baseline_path.relative_to(ROOT).as_posix(),
+                        "sha256": hashlib.sha256(baseline_path.read_bytes()).hexdigest(),
+                    }
+            if fixture_id == "FM-00":
+                report = copy.deepcopy(measurement_reports[
+                    (fixture_id, "Bfa", "deterministic_core")])
+            else:
+                report = valid_report(manifest)
+                report["phase"] = "Bfa"
+                report["fixture_id"] = fixture_id
+                report["source"] = copy.deepcopy(baseline["source"])
+                report["build"]["commit"] = bundle["commit"]
+                report["build"]["source_tree_sha256"] = \
+                    bundle["provenance"]["source_tree_sha256"]
+                report["build"]["binary_sha256"] = \
+                    bundle["provenance"]["candidate_binary_sha256"]
+                report["build"]["toolchain_manifest_sha256"] = \
+                    bundle["provenance"]["toolchain_manifest_sha256"]
+                report["build"]["measurement_script_sha256"] = \
+                    bundle["provenance"]["measurement_script_sha256"]
+                report["build"]["worktree_dirty"] = False
+                report["stages"]["lex"]["copied"] = 25
+                report["stages"]["parse"]["copied"] = 25
+                report["builder_copied_bytes"] = 50
+            thresholds = contract.validate_report_thresholds(report, synthetic_phase, baseline)
+            report_path = stress_dir / f"frontend-memory-stress-{fixture_id}.json"
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            stress_reports.append(report)
+            stress_fixtures.append({
+                "fixture_id": fixture_id, "path": report_path.name,
+                "sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+                "cli_arena_peak_bytes": report["cli_arena_peak_bytes"],
+                "frontend_nallocations": sum(
+                    stage["nallocations"] for stage in report["stages"].values()),
+                "driver_preflight_nallocations": report["driver_preflight"]["nallocations"],
+                "thresholds": thresholds["thresholds"],
+                "warnings": thresholds["warnings"],
+            })
+        stress_path = stress_dir / "frontend-memory-stress.json"
+        stress_path.write_text(json.dumps({
+            "schema": "tc-frontend-memory-stress-v1",
+            "fixtures": stress_fixtures, "reports": stress_reports,
+        }), encoding="utf-8")
+        reproducible_dir = root / "evidence/supplemental/reproducible"
+        reproducible_dir.mkdir(parents=True, exist_ok=True)
+        candidate_report = measurement_reports[("FM-00", "Bfa", "deterministic_core")]
+        candidate_digest = hashlib.sha256(
+            json.dumps(candidate_report, sort_keys=True).encode("utf-8")).hexdigest()
+        reproducible_reports = []
+        for name in ("a", "b"):
+            report_path = reproducible_dir / f"core-{name}.json"
+            report_path.write_text(json.dumps(candidate_report), encoding="utf-8")
+            reproducible_reports.append({
+                "path": report_path.name,
+                "sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+            })
+        reproducible_path = reproducible_dir / "reproducible.json"
+        reproducible_path.write_text(json.dumps({
+            "schema": "tc-frontend-memory-reproducible-v1", "status": "passed",
+            "binary_sha256": bundle["provenance"]["candidate_binary_sha256"],
+            "report_sha256": [candidate_digest, candidate_digest],
+            "builds": 2, "reports": reproducible_reports,
+        }), encoding="utf-8")
+        asan_dir = root / "evidence/supplemental/asan"
+        asan_dir.mkdir(parents=True, exist_ok=True)
+        asan_log = asan_dir / "ctest.log"
+        asan_log.write_text("".join(
+            f"{index}/7 Test #{index}: {name}  Passed\n"
+            for index, name in enumerate(sorted(contract.ASAN_TESTS), 1)) +
+            "100% tests passed, 0 tests failed out of 7\n", encoding="utf-8")
+        asan_junit = asan_dir / "junit.xml"
+        asan_cases = "".join(f'<testcase name="{name}"/>'
+                             for name in sorted(contract.ASAN_TESTS))
+        asan_junit.write_text(
+            f'<testsuite tests="7" failures="0" errors="0" skipped="0" disabled="0">'
+            f'{asan_cases}</testsuite>', encoding="utf-8")
+        bundle["supplemental"] = {
+            "stress": {
+                "path": stress_path.relative_to(root).as_posix(),
+                "sha256": hashlib.sha256(stress_path.read_bytes()).hexdigest(),
+                "measurements": [{
+                    "fixture_id": item["fixture_id"],
+                    "path": (stress_dir / item["path"]).relative_to(root).as_posix(),
+                    "sha256": item["sha256"],
+                } for item in stress_fixtures],
+            },
+            "reproducible": {
+                "path": reproducible_path.relative_to(root).as_posix(),
+                "sha256": hashlib.sha256(reproducible_path.read_bytes()).hexdigest(),
+                "reports": [{
+                    "path": (reproducible_dir / item["path"]).relative_to(root).as_posix(),
+                    "sha256": item["sha256"],
+                } for item in reproducible_reports],
+            },
+            "asan": {
+                "log": asan_log.relative_to(root).as_posix(),
+                "log_sha256": hashlib.sha256(asan_log.read_bytes()).hexdigest(),
+                "junit": asan_junit.relative_to(root).as_posix(),
+                "junit_sha256": hashlib.sha256(asan_junit.read_bytes()).hexdigest(),
+            },
+        }
+        synthetic_phase_path.write_text(json.dumps(synthetic_phase), encoding="utf-8")
+        bundle["phase_spec_sha256"] = hashlib.sha256(
+            synthetic_phase_path.read_bytes()).hexdigest()
         for item in bundle["tests"]:
             path = root / item["evidence"]
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(junit)
-            item["sha256"] = hashlib.sha256(junit).hexdigest()
+            if item["name"] == "ctest.full_regression":
+                names = sorted(tests - {"closeout", "ctest.full_regression",
+                                        "ctest.adversarial"})
+            elif item["name"] == "ctest.adversarial":
+                names = sorted(name for name in tests if name.startswith("adversarial."))
+            else:
+                names = [item["name"]]
+            cases = "".join(f'<testcase name="{name}"/>' for name in names)
+            junit = (f'<testsuite tests="{len(names)}" failures="0" errors="0" skipped="0" '
+                     f'disabled="0">{cases}</testsuite>')
+            path.write_text(junit, encoding="utf-8")
+            item["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
         for item in bundle["adversarial_mutations"]:
             path = root / item["evidence"]
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"killed by test")
-            item["sha256"] = hashlib.sha256(b"killed by test").hexdigest()
+            mutation = {"schema": "tc-g16-mutation-v1",
+                        "mutant": contract.MUTATION_MAP[item["id"]], "killed": True,
+                        "kill_kind": "test", "test_id": "frontend.memory_di",
+                        "exit_code": 1, "expected_failure": True,
+                        "commit": bundle["commit"], "file": "src/frontend/sem.c",
+                        "target": "tc_frontend_memory_probe",
+                        "command": ["mutation-test", item["id"]]}
+            path.write_text(json.dumps(mutation), encoding="utf-8")
+            item["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
         for item in bundle["artifacts"]:
             path = root / item["path"]
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"artifact")
             item["sha256"] = hashlib.sha256(b"artifact").hexdigest()
-        contract.validate_evidence(bundle, phase, tests, mutations, evidence_root=root)
+        for record in bundle["closeout"]["records"]:
+            path = root / record["evidence"]["log"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"closeout passed\n")
+            record["evidence"]["log_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        contract.validate_evidence(bundle, synthetic_phase, tests, mutations,
+                                   evidence_root=root, phase_spec_path=synthetic_phase_path)
         checks += 1
+
+        missing_closeout = copy.deepcopy(bundle)
+        missing_closeout["closeout"]["records"].pop()
+        expect_reject("incomplete closeout record set", lambda value: \
+            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                       evidence_root=root,
+                                       phase_spec_path=synthetic_phase_path), missing_closeout)
+        checks += 1
+
+        closeout_drift = copy.deepcopy(bundle)
+        record = closeout_drift["closeout"]["records"][0]
+        path = root / record["evidence"]["log"]
+        with mutated_files([(path, b"forged closeout\n")]):
+            expect_reject("closeout evidence hash drift", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path),
+                          closeout_drift)
+            checks += 1
+
+        empty_closeout = copy.deepcopy(bundle)
+        record = empty_closeout["closeout"]["records"][0]
+        path = root / record["evidence"]["log"]
+        record["evidence"]["log_sha256"] = hashlib.sha256(b"").hexdigest()
+        with mutated_files([(path, b"")]):
+            expect_reject("empty closeout log", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path),
+                          empty_closeout)
+            checks += 1
+
+        invalid_closeout_junit = copy.deepcopy(bundle)
+        record = invalid_closeout_junit["closeout"]["records"][0]
+        junit_path = root / "evidence/closeout/invalid.xml"
+        junit_path.parent.mkdir(parents=True, exist_ok=True)
+        junit_path.write_bytes(b"not-xml")
+        record["evidence"]["junit"] = junit_path.relative_to(root).as_posix()
+        record["evidence"]["junit_sha256"] = hashlib.sha256(junit_path.read_bytes()).hexdigest()
+        expect_reject("invalid closeout JUnit", lambda value: \
+            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                       evidence_root=root,
+                                       phase_spec_path=synthetic_phase_path),
+                      invalid_closeout_junit)
+        checks += 1
+
+        asan_drift = copy.deepcopy(bundle)
+        asan = asan_drift["supplemental"]["asan"]
+        path = root / asan["log"]
+        text = path.read_text(encoding="utf-8")
+        removed = sorted(contract.ASAN_TESTS)[0]
+        mutated = "".join(line for line in text.splitlines(keepends=True)
+                          if f"Test #" not in line or removed not in line).encode("utf-8")
+        asan["log_sha256"] = hashlib.sha256(mutated).hexdigest()
+        with mutated_files([(path, mutated)]):
+            expect_reject("incomplete ASan test log", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path), asan_drift)
+            checks += 1
+
+        reproducible_drift = copy.deepcopy(bundle)
+        reproducible = reproducible_drift["supplemental"]["reproducible"]
+        report_path = root / reproducible["path"]
+        report_payload = json.loads(report_path.read_text(encoding="utf-8"))
+        reference = report_payload["reports"][0]
+        measurement_path = root / (Path(reproducible["path"]).parent / reference["path"])
+        measurement = json.loads(measurement_path.read_text(encoding="utf-8"))
+        measurement["cli_arena_peak_bytes"] += 1
+        mutated_measurement = json.dumps(measurement).encode("utf-8")
+        reference["sha256"] = hashlib.sha256(mutated_measurement).hexdigest()
+        reproducible["reports"][0]["sha256"] = reference["sha256"]
+        mutated_report = json.dumps(report_payload).encode("utf-8")
+        reproducible["sha256"] = hashlib.sha256(mutated_report).hexdigest()
+        with mutated_files([(measurement_path, mutated_measurement),
+                            (report_path, mutated_report)]):
+            expect_reject("reproducible measurement drift", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path),
+                          reproducible_drift)
+            checks += 1
+
+        stress_drift = copy.deepcopy(bundle)
+        stress = stress_drift["supplemental"]["stress"]
+        path = root / stress["path"]
+        stress_payload = json.loads(path.read_text(encoding="utf-8"))
+        stress_payload["fixtures"][0]["cli_arena_peak_bytes"] += 1
+        mutated = json.dumps(stress_payload).encode("utf-8")
+        stress["sha256"] = hashlib.sha256(mutated).hexdigest()
+        with mutated_files([(path, mutated)]):
+            expect_reject("stress summary drift", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path), stress_drift)
+            checks += 1
+
+        expected_full = {"frontend.memory_baseline",
+                         "toolchain.frontend_memory_contract",
+                         "adversarial.frontend_memory"}
+        expected_adversarial = {"adversarial.frontend_memory"}
+        extra_full_test = copy.deepcopy(bundle)
+        item = next(item for item in extra_full_test["tests"]
+                    if item["name"] == "ctest.full_regression")
+        path = root / item["evidence"]
+        mutated = ('<testsuite tests="4" failures="0" errors="0" skipped="0" '
+                   'disabled="0"><testcase name="frontend.memory_baseline"/>'
+                   '<testcase name="toolchain.frontend_memory_contract"/>'
+                   '<testcase name="adversarial.frontend_memory"/>'
+                   '<testcase name="unrelated-pass"/></testsuite>').encode("utf-8")
+        with mutated_files([(path, mutated)]):
+            item["sha256"] = hashlib.sha256(mutated).hexdigest()
+            expect_reject("unrelated full-regression test", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path,
+                                           expected_full_tests=expected_full), extra_full_test)
+        checks += 1
+
+        wrong_adversarial = copy.deepcopy(bundle)
+        item = next(item for item in wrong_adversarial["tests"]
+                    if item["name"] == "ctest.adversarial")
+        path = root / item["evidence"]
+        mutated = ('<testsuite tests="1" failures="0" errors="0" skipped="0" '
+                   'disabled="0"><testcase name="adversarial.unrelated"/>'
+                   '</testsuite>').encode("utf-8")
+        with mutated_files([(path, mutated)]):
+            item["sha256"] = hashlib.sha256(mutated).hexdigest()
+            expect_reject("incomplete adversarial test set", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path,
+                                           expected_adversarial_tests=expected_adversarial),
+                          wrong_adversarial)
+        checks += 1
+
+        for invalid_exit in (-11, 124, 137):
+            invalid_mutation = copy.deepcopy(bundle)
+            item = invalid_mutation["adversarial_mutations"][0]
+            path = root / item["evidence"]
+            mutation = json.loads(path.read_text(encoding="utf-8"))
+            mutation["exit_code"] = invalid_exit
+            mutated = json.dumps(mutation).encode("utf-8")
+            with mutated_files([(path, mutated)]):
+                item["sha256"] = hashlib.sha256(mutated).hexdigest()
+                expect_reject(f"invalid mutation exit {invalid_exit}", lambda value: \
+                    contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                               evidence_root=root,
+                                               phase_spec_path=synthetic_phase_path),
+                              invalid_mutation)
+            checks += 1
+
+        drifted = copy.deepcopy(bundle)
+        item = next(item for item in drifted["measurements"]
+                    if item["kind"] == "Bfa" and item["fixture_id"] == "FM-00")
+        path = root / item["path"]
+        report = json.loads(path.read_text(encoding="utf-8"))
+        report["cli_arena_peak_bytes"] = 63 * 1024 * 1024
+        mutated = json.dumps(report).encode("utf-8")
+        with mutated_files([(path, mutated)]):
+            item["sha256"] = hashlib.sha256(mutated).hexdigest()
+            try:
+                contract.validate_evidence(drifted, phase, tests, mutations,
+                                           evidence_root=root)
+            except contract.ContractError:
+                checks += 1
+            else:
+                raise AssertionError("accepted measurement above frozen threshold")
+
+        unrelated = copy.deepcopy(bundle)
+        item = unrelated["tests"][0]
+        path = root / item["evidence"]
+        mutated = (b'<testsuite tests="1" failures="0" errors="0" '
+                   b'skipped="0" disabled="0"><testcase name="unrelated-pass"/>'
+                   b'</testsuite>')
+        with mutated_files([(path, mutated)]):
+            item["sha256"] = hashlib.sha256(mutated).hexdigest()
+            try:
+                contract.validate_evidence(unrelated, phase, tests, mutations,
+                                           evidence_root=root)
+            except contract.ContractError:
+                checks += 1
+            else:
+                raise AssertionError("accepted unrelated JUnit evidence")
+
+        false_mutation = copy.deepcopy(bundle)
+        item = false_mutation["adversarial_mutations"][0]
+        path = root / item["evidence"]
+        mutated = b"not killed by any test; mutation survived\n"
+        with mutated_files([(path, mutated)]):
+            item["sha256"] = hashlib.sha256(mutated).hexdigest()
+            try:
+                contract.validate_evidence(false_mutation, phase, tests, mutations,
+                                           evidence_root=root)
+            except contract.ContractError:
+                checks += 1
+            else:
+                raise AssertionError("accepted false mutation kill evidence")
+
+        missing_commit = copy.deepcopy(bundle)
+        missing_commit["commit"] = "0" * 40
+        changes = []
+        for item in missing_commit["measurements"]:
+            if item["kind"] == "B0":
+                continue
+            path = root / item["path"]
+            report = json.loads(path.read_text(encoding="utf-8"))
+            report["build"]["commit"] = "0" * 40
+            mutated = json.dumps(report).encode("utf-8")
+            changes.append((path, mutated))
+            item["sha256"] = hashlib.sha256(mutated).hexdigest()
+        with mutated_files(changes):
+            try:
+                contract.validate_evidence(missing_commit, phase, tests, mutations,
+                                           evidence_root=root)
+            except contract.ContractError:
+                checks += 1
+            else:
+                raise AssertionError("accepted nonexistent evidence commit")
+
+        wrong_kind = copy.deepcopy(bundle)
+        item = next(item for item in wrong_kind["measurements"]
+                    if item["kind"] == "Bfa" and
+                    item["fixture_id"] == "FM-00" and
+                    item["report_kind"] == "deterministic_core")
+        item["report_kind"] = "observational_full"
+        expect_reject("measurement report kind mismatch", lambda value: \
+            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                       evidence_root=root,
+                                       phase_spec_path=synthetic_phase_path), wrong_kind)
+        checks += 1
+
+        source_drift = copy.deepcopy(bundle)
+        item = next(item for item in source_drift["measurements"]
+                    if item["kind"] == "Bfa" and
+                    item["fixture_id"] == "FM-00" and
+                    item["report_kind"] == "deterministic_core")
+        path = root / item["path"]
+        report = json.loads(path.read_text(encoding="utf-8"))
+        item["source_tree_sha256"] = "0" * 64
+        report["build"]["source_tree_sha256"] = "0" * 64
+        mutated = json.dumps(report).encode("utf-8")
+        with mutated_files([(path, mutated)]):
+            item["sha256"] = hashlib.sha256(mutated).hexdigest()
+            expect_reject("measurement source tree mismatch", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path), source_drift)
+        checks += 1
+
+        binary_drift = copy.deepcopy(bundle)
+        binary_path = root / binary_drift["provenance"]["candidate_binary_path"]
+        with mutated_files([(binary_path, b"forged candidate")]):
+            expect_reject("candidate binary artifact mismatch", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path), binary_drift)
+        checks += 1
+
+        missing_candidate_binary = copy.deepcopy(bundle)
+        item = next(item for item in missing_candidate_binary["measurements"]
+                    if item["kind"] == "Bfa" and item["fixture_id"] == "FM-00")
+        item["binary_path"] = None
+        expect_reject("candidate measurement without binary artifact", lambda value: \
+            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                       evidence_root=root,
+                                       phase_spec_path=synthetic_phase_path),
+                      missing_candidate_binary)
+        checks += 1
+
+        toolchain_drift = copy.deepcopy(bundle)
+        item = next(item for item in toolchain_drift["measurements"]
+                    if item["kind"] == "Bfa" and
+                    item["fixture_id"] == "FM-00" and
+                    item["report_kind"] == "deterministic_core")
+        path = root / item["path"]
+        report = json.loads(path.read_text(encoding="utf-8"))
+        report["build"]["toolchain_manifest_sha256"] = "0" * 64
+        mutated = json.dumps(report).encode("utf-8")
+        with mutated_files([(path, mutated)]):
+            item["sha256"] = hashlib.sha256(mutated).hexdigest()
+            expect_reject("measurement toolchain mismatch", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path), toolchain_drift)
+        checks += 1
+
+        tag_drift = copy.deepcopy(bundle)
+        tag_drift["commit"] = contract.annotated_tag_commit("m1-v0.0.52", "M1 tag")
+        expect_reject("rollback tag commit mismatch", lambda value: \
+            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                       evidence_root=root,
+                                       phase_spec_path=synthetic_phase_path), tag_drift)
+        checks += 1
+
+        decision_drift = copy.deepcopy(bundle)
+        decision_drift["decision"] = {"result": "fail", "reason": "forged failure"}
+        decision_drift["rollback_tag"] = None
+        expect_reject("non-independent fail decision", lambda value: \
+            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                       evidence_root=root,
+                                       phase_spec_path=synthetic_phase_path), decision_drift)
+        checks += 1
+
+        junit_count = copy.deepcopy(bundle)
+        item = next(item for item in junit_count["tests"]
+                    if item["name"] == "frontend.memory_baseline")
+        path = root / item["evidence"]
+        mutated = (b'<testsuite tests="2" failures="0" skipped="0">'
+                   b'<testcase name="frontend.memory_baseline"/></testsuite>')
+        with mutated_files([(path, mutated)]):
+            item["sha256"] = hashlib.sha256(mutated).hexdigest()
+            expect_reject("JUnit testcase count mismatch", lambda value: \
+                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                                           evidence_root=root,
+                                           phase_spec_path=synthetic_phase_path), junit_count)
+        checks += 1
+
         escaped = copy.deepcopy(bundle)
         outside = root.parent / f"{root.name}-outside-artifact.bin"
         outside.write_bytes(b"outside evidence root")

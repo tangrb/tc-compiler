@@ -54,7 +54,7 @@ static void test_contract_and_code_table(void) {
     CHECK(tc_contract_check() == NULL);
     CHECK(tc_diag_contract_violation() == NULL);
     CHECK(strcmp(TC_LANGUAGE_VERSION, "0.0.50") == 0);
-    CHECK(strcmp(TC_TOOLCHAIN_VERSION, "0.0.51") == 0);
+    CHECK(strcmp(TC_TOOLCHAIN_VERSION, "0.0.52") == 0);
     CHECK_EQ_INT(TC_CONTRACT_VERSION, 2);
     CHECK_EQ_INT(87, TC_DIAG_CODE_COUNT);
     CHECK_EQ_INT(72, TC_DIAG_CE_COUNT);
@@ -666,6 +666,62 @@ static void test_diag_buffer(void) {
     tc_diag_buffer_destroy(NULL);
 }
 
+static void test_diag_buffer_ordered_key(void) {
+    TcDiagBuffer *buffer = tc_diag_buffer_create(NULL);
+    TcDiagnostic first = make_diag(TC_CE_UNINITIALIZED, TC_STAGE_SEM, 0, 1, 1);
+    TcDiagnostic second = make_diag(TC_CE_UNINITIALIZED, TC_STAGE_SEM, 0, 2, 1);
+    TcDiagnostic third = make_diag(TC_CE_UNINITIALIZED, TC_STAGE_SEM, 0, 3, 1);
+    TcDiagnostic unkeyed = make_diag(TC_CE_UNINITIALIZED, TC_STAGE_SEM, 0, 4, 1);
+    TcDiagOrder later_unit = {0, 1, 0, 0};
+    TcDiagOrder earlier_unit = {0, 0, 0, 0};
+    TcDiagOrder later_check = {0, 0, 0, 1};
+    size_t i;
+    CHECK(buffer != NULL);
+    CHECK_EQ_INT(TC_IMPL_OK, tc_diag_buffer_push_ordered_key(buffer, &first,
+                                                            &later_unit));
+    CHECK_EQ_INT(TC_IMPL_OK, tc_diag_buffer_push_ordered_key(buffer, &second,
+                                                            &earlier_unit));
+    CHECK_EQ_INT(TC_IMPL_OK, tc_diag_buffer_push_ordered_key(buffer, &third,
+                                                            &later_check));
+    CHECK_EQ_INT(TC_IMPL_INTERNAL, tc_diag_buffer_push_ordered_key(buffer, &first,
+                                                                  NULL));
+    CHECK_EQ_INT(3, tc_diag_buffer_count(buffer));
+    CHECK(tc_diag_buffer_at(buffer, 0)->primary.line == 2);
+    CHECK(tc_diag_buffer_at(buffer, 1)->primary.line == 3);
+    CHECK(tc_diag_buffer_at(buffer, 2)->primary.line == 1);
+    for (i = 0; i < 3u; i++) {
+        CHECK_EQ_INT((int)i + 1, (int)tc_diag_buffer_at(buffer, i)->sequence);
+    }
+
+    CHECK_EQ_INT(TC_IMPL_OK, tc_diag_buffer_push(buffer, &unkeyed));
+    CHECK_EQ_INT(4, tc_diag_buffer_count(buffer));
+    CHECK(tc_diag_buffer_at(buffer, 0)->primary.line == 4);
+    CHECK(tc_diag_buffer_at(buffer, 1)->primary.line == 2);
+    CHECK(tc_diag_buffer_at(buffer, 2)->primary.line == 3);
+    CHECK(tc_diag_buffer_at(buffer, 3)->primary.line == 1);
+    for (i = 0; i < 4u; i++) {
+        CHECK_EQ_INT((int)i + 1, (int)tc_diag_buffer_at(buffer, i)->sequence);
+    }
+
+    {
+        TcDiagnostic high = make_diag(TC_CE_UNINITIALIZED, TC_STAGE_SEM, 0, 5, 1);
+        TcDiagnostic automatic = make_diag(TC_CE_UNINITIALIZED, TC_STAGE_SEM, 0, 6, 1);
+        TcDiagnostic middle = make_diag(TC_CE_UNINITIALIZED, TC_STAGE_SEM, 0, 7, 1);
+        TcDiagOrder last = {0, 3, 0, 0};
+        high.sequence = 100u;
+        middle.sequence = 101u;
+        CHECK_EQ_INT(TC_IMPL_OK, tc_diag_buffer_push_ordered(buffer, &high));
+        CHECK_EQ_INT(TC_IMPL_OK, tc_diag_buffer_push_ordered_key(buffer, &automatic,
+                                                                &last));
+        CHECK_EQ_INT(TC_IMPL_OK, tc_diag_buffer_push_ordered_key(buffer, &middle,
+                                                                &last));
+        CHECK(tc_diag_buffer_at(buffer, 1)->primary.line == 5);
+        CHECK(tc_diag_buffer_at(buffer, 5)->primary.line == 7);
+        CHECK(tc_diag_buffer_at(buffer, 6)->primary.line == 6);
+    }
+    tc_diag_buffer_destroy(buffer);
+}
+
 /* TC-L0-CONTRACT-0001: frozen struct/enum/field/default/unit checks. */
 static void test_contract_declarations(void) {
     TcTypeTable *types = tc_type_table_create(NULL);
@@ -1166,6 +1222,7 @@ int main(void) {
     test_site_id_scope();
     test_negative_shift_first();
     test_diag_buffer();
+    test_diag_buffer_ordered_key();
     test_contract_declarations();
     test_pointer_states();
     test_ir_shape_and_zero_pass();

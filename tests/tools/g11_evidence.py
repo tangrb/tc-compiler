@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CASE_ID = "TC-G11-EVIDENCE-0001"
 SCHEMA_VERSION = 1
 SIGNER_WORKFLOW = ".github/workflows/gdb-evidence.yml"
-SIGNER_REF = "refs/heads/tc-0.0.51"
+SIGNER_REF = "refs/heads/tc-0.0.52"
 REQUIRED_PROFILES = {
     "aarch64-linux-user",
     "aarch64-baremetal",

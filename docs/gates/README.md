@@ -28,9 +28,10 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 
 - G0–G16a 全部通过；0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
 - 0.0.52 G16a 已冻结，回滚点为 `gate-v0.0.52-g16a`；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。
-- G16b 尚未验收；M4 流式 Lexer 未启动，不计入交付能力。
-- 默认构建注册 165 项 CTest（fast 85）；统计构建额外注册 6 项，共 171 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
-- G16a 统计构建验收通过：CTest 171/171、对抗 22/22、源码变异 70/70、50 轮生命周期对抗、ASan/UBSan 聚焦 7/7、acceptance gates 22/22、closeout 51/51；系统 `leaks` 对三个内存探针报告 0 leaks。
+- G16b 尚未验收；M4–M5 未实现，不计入交付能力。
+- 默认构建注册 166 项 CTest（fast 86）；统计构建额外注册 8 项，共 174 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
+- G16a 统计构建注册 174 项；证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan 证据、closeout 日志/JUnit 与独立通过决策。
+- 最终 Homebrew Clang 统计构建：CTest 174/174、closeout 51/51、关键源码/证据变异 72/72、前端内存失败关闭 52 项、ASan/UBSan 聚焦 7/7、发布工作流对抗 281 项通过。
 - PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。
 - 测试基建支持有界并行、身份绑定续跑、证据复用、候选 bundle、影响分析、进程树快照与定向增量 mutation；性能报告只使用冻结 calibration 和当前工具链身份。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与
@@ -53,7 +54,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | 0.0.52 M1 | [M1 记录](TC-M1记录-0.0.52.md)、`frontend.memory_unit`、`frontend.memory_baseline`、`frontend.memory_preflight_fd`、`adversarial.frontend_memory`、`adversarial.mutation` |
 | 0.0.52 M2 | [M2 记录](TC-M2记录-0.0.52.md)、`frontend.memory_di`、`frontend.memory_baseline`、`oom.unit`、`contract.unit`、`adversarial.frontend_memory`、`adversarial.mutation` |
 | 0.0.52 M3 | [M3 记录](TC-M3记录-0.0.52.md)、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`oom.unit`、`ct.unit`、`ir.unit`、`adversarial.frontend_memory_lifecycle`、`adversarial.mutation` |
-| 0.0.52 G16a | [G16a 记录](TC-G16a门禁报告-0.0.52.md)、`frontend.memory_baseline`、`frontend.memory_stress`、`frontend.memory_di`、`frontend.memory_lifecycle`、`toolchain.frontend_memory_evidence`、完整 CTest、closeout、ASan/UBSan 与 G16 证据 bundle |
+| 0.0.52 G16a | [G16a 记录](TC-G16a门禁报告-0.0.52.md)、`frontend.memory_baseline`、`frontend.memory_time`、`frontend.memory_reproducible`、`frontend.memory_stress`、`frontend.memory_di`、`frontend.memory_lifecycle`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_attestation`、完整 CTest、closeout、ASan/UBSan 与 G16 证据 bundle |
 
 0.0.50 产品入口均已实现为真实套件，G14 PASS，v0.0.50 已正式发布。各阶段结论、复现命令与当前限制见
 [0.0.48 记录](TC-G12门禁报告-0.0.48.md)、[0.0.49 记录](TC-G13门禁报告-0.0.49.md)与

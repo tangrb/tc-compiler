@@ -135,6 +135,14 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+      - name: Upload frontend memory mutation records
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-memory-mutations
+          path: build/frontend-memory-mutations.jsonl
+          retention-days: 30
+          if-no-files-found: error
+
   test-gdb-peer:
     if: github.event_name == 'push'
     runs-on: ubuntu-26.04
@@ -351,9 +359,140 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  g16-evidence:
+    if: github.event_name == 'push'
+    needs: [test-core, test-gates, test-closeout]
+    runs-on: macos-15
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: |
+          brew install llvm lld qemu gdb
+          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+
+      - name: Verify required tools
+        run: bash .github/scripts/required-tools.sh
+
+      - name: Configure candidate statistics build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON
+          cmake --build build --target tc_frontend_memory_probe \
+            -j "$(sysctl -n hw.ncpu)"
+
+      - name: Download core acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-core-Linux
+          path: .tmp/acceptance/ci-core
+
+      - name: Download gate acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-gates-Linux
+          path: .tmp/acceptance/ci-gates
+
+      - name: Download closeout acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-closeout-Linux
+          path: .tmp/acceptance/ci-closeout
+
+      - name: Download frontend memory mutation records
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: frontend-memory-mutations
+          path: .tmp/frontend-memory-mutations
+
+      - name: Rebuild stage reports and binaries
+        run: |
+          python3 tests/tools/frontend_memory_stage_reports.py \
+            --output-dir .tmp/g16-stages --jobs 4 --repeat 2
+
+      - name: Generate candidate reports
+        run: |
+          python3 tests/tools/frontend_memory_gate_reports.py \
+            --build-dir build --output-dir .tmp/g16-final --repeat 2
+
+      - name: Run frontend memory stress probes
+        run: |
+          python3 tests/tools/frontend_memory_stress.py \
+            --build-dir build --output-dir .tmp/g16-stress \
+            --repeat 2 --verify-repeat
+
+      - name: Verify reproducible statistics builds
+        run: |
+          python3 tests/tools/frontend_memory_reproducible.py \
+            --output-dir .tmp/g16-repro --jobs 4
+
+      - name: Run focused ASan and UBSan checks
+        run: |
+          echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
+          cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build-asan -j "$(sysctl -n hw.ncpu)"
+          set +e
+          ctest --test-dir build-asan --output-on-failure \
+            --output-junit "$PWD/.tmp/g16-asan.xml" \
+            -R '^(frontend\.memory_unit|frontend\.memory_lifecycle|frontend\.memory_di|oom\.unit|contract\.unit|sem\.unit|frontend\.memory_baseline)$' \
+            > .tmp/g16-asan.log 2>&1
+          status=$?
+          set -e
+          cat .tmp/g16-asan.log
+          exit "$status"
+
+      - name: Create G16 evidence bundle
+        run: |
+          python3 tests/tools/frontend_memory_evidence.py \
+            --build-dir build --output-dir .tmp/g16-evidence \
+            --ctest-report-dir .tmp/acceptance/ci-core \
+            --gates-report-dir .tmp/acceptance/ci-gates \
+            --closeout-report-dir .tmp/acceptance/ci-closeout \
+            --mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl \
+            --measurement B1:FM-00=.tmp/g16-stages/B1-FM-00.json \
+            --measurement-binary B1:FM-00=.tmp/g16-stages/B1-FM-00.bin \
+            --measurement B2:FM-00=.tmp/g16-stages/B2-FM-00.json \
+            --measurement-binary B2:FM-00=.tmp/g16-stages/B2-FM-00.bin \
+            --measurement B3:FM-00=.tmp/g16-stages/B3-FM-00.json \
+            --measurement-binary B3:FM-00=.tmp/g16-stages/B3-FM-00.bin \
+            --measurement Bfa:FM-00=.tmp/g16-final/Bfa-FM-00.json \
+            --measurement Bfa:FM-00:observational_full=.tmp/g16-final/Bfa-FM-00-observational.json \
+            --measurement Bfa:FM-SMALL=.tmp/g16-final/Bfa-FM-SMALL.json \
+            --measurement Bfa:FM-SMALL:observational_full=.tmp/g16-final/Bfa-FM-SMALL-observational.json \
+            --stress-report .tmp/g16-stress/frontend-memory-stress.json \
+            --reproducible-report .tmp/g16-repro/reproducible.json \
+            --asan-log .tmp/g16-asan.log \
+            --asan-junit .tmp/g16-asan.xml
+
+      - name: Attest G16 evidence bundle
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: .tmp/g16-evidence/g16-evidence.json
+
+      - name: Upload G16 evidence bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16-evidence-bundle
+          path: .tmp/g16-evidence/
+          retention-days: 30
+          if-no-files-found: error
+
   candidate-bundle:
     if: github.event_name == 'push'
-    needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]
+    needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:

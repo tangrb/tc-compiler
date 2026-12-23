@@ -9,7 +9,9 @@ failure also kills the mutant.  The real working tree is never modified.
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -77,7 +79,7 @@ MUTANTS = [
                "        *trap = TC_SEM_NO_TRAP;\n"
                "    }",
         "target": "tc_vm_test",
-        "test": ["{build}/tests/tc_vm_test"],
+        "test": ["{build}/tests/tc_vm_test", "integer-semantics"],
     },
     {
         "name": "frame-analysis-null-object-map",
@@ -95,7 +97,8 @@ MUTANTS = [
                "            continue;\n"
                "        }",
         "target": "tc_backend_efficiency_test",
-        "test": ["{build}/tests/tc_backend_efficiency_test", "frame_analysis"],
+        "test": ["{build}/tests/tc_backend_efficiency_test", "frame_analysis",
+                 "guarded"],
     },
     {
         "name": "frame-analysis-null-objects",
@@ -104,7 +107,8 @@ MUTANTS = [
                "        (ir->objects == NULL && ir->nobjects != 0)) {",
         "new": "    if (profile == NULL || ir == NULL || unit == NULL) {",
         "target": "tc_backend_efficiency_test",
-        "test": ["{build}/tests/tc_backend_efficiency_test", "frame_analysis"],
+        "test": ["{build}/tests/tc_backend_efficiency_test", "frame_analysis",
+                 "guarded"],
     },
     {
         "name": "aarch64-composite-threshold",
@@ -328,7 +332,7 @@ MUTANTS = [
         "new": "    if (collector == NULL || ir == NULL || profile == NULL ||\n"
                "        optimization_level == NULL) {",
         "target": "tc_backend_efficiency_test",
-        "test": ["{build}/tests/tc_backend_efficiency_test", "report"],
+        "test": ["{build}/tests/tc_backend_efficiency_test", "report", "guarded"],
     },
     {
         "name": "stage-trace-digest",
@@ -396,7 +400,7 @@ MUTANTS = [
                "    parse_module_body(parser, module);\n"
                "    if (parser->nscratch != 0u) {",
         "target": "tc_frontend_memory_unit",
-        "test": ["{build}/tests/tc_frontend_memory_unit"],
+        "test": ["{build}/tests/tc_frontend_memory_unit", "parse-lifetimes"],
     },
     {
         "name": "parse-union-kind-guard",
@@ -584,24 +588,48 @@ MUTANTS = [
     },
     {
         "name": "di-sequence-constant",
-        "file": "src/frontend/sem.c",
-        "old": "    diag->sequence = ((uint64_t)s->flow_node << 32) | (uint64_t)s->flow_order++;",
-        "new": "    diag->sequence = 1;",
+        "file": "src/diagnostic/diagnostic.c",
+        "old": "        buffer->items[i].diag.sequence = (uint64_t)i + 1u;",
+        "new": "        buffer->items[i].diag.sequence = 1;",
         "target": "tc_frontend_memory_probe",
         "test": [sys.executable, "tests/tools/frontend_memory_di.py",
                  "--build-dir", "{build}", "--require-m2",
-                 "--case", "chunked-diagnostic-order"],
+                 "--case", "linear-ok"],
+    },
+    {
+        "name": "di-sequence-counter-reset",
+        "file": "src/diagnostic/diagnostic.c",
+        "old": "static void diag_buffer_renumber(TcDiagBuffer *buffer) {\n"
+               "    size_t i;\n"
+               "    for (i = 0; i < buffer->count; i++) {\n"
+               "        buffer->items[i].diag.sequence = (uint64_t)i + 1u;\n"
+               "    }\n"
+               "}",
+        "new": "static void diag_buffer_renumber(TcDiagBuffer *buffer) {\n"
+               "    size_t i;\n"
+               "    for (i = 0; i < buffer->count; i++) {\n"
+               "        buffer->items[i].diag.sequence = (uint64_t)i + 1u;\n"
+               "    }\n"
+               "    buffer->next_sequence = (uint64_t)buffer->count + 1u;\n"
+               "}",
+        "target": "tc_contract_test",
+        "test": ["{build}/tests/tc_contract_test"],
+    },
+    {
+        "name": "di-unit-ordinal-reset",
+        "file": "src/frontend/sem.c",
+        "old": "                fs.diag_unit = an->next_diag_unit++;",
+        "new": "                fs.diag_unit = 0;",
+        "target": "tc_frontend_memory_probe",
+        "test": [sys.executable, "tests/tools/frontend_memory_di.py",
+                 "--build-dir", "{build}", "--require-m2",
+                 "--case", "linear-ok"],
     },
     {
         "name": "di-ordered-append",
         "file": "src/diagnostic/diagnostic.c",
-        "old": "    index = buffer->count;\n"
-               "    while (index > 0u && buffer->items[index - 1u].sequence > copy.sequence) {\n"
-               "        index--;\n"
-               "    }\n"
-               "    memmove(&buffer->items[index + 1u], &buffer->items[index],\n"
-               "            (buffer->count - index) * sizeof(TcDiagnostic));",
-        "new": "    index = buffer->count;",
+        "old": "        if (diag_entry_compare(&candidate, &buffer->items[index - 1u]) >= 0) {",
+        "new": "        if (1) {",
         "target": "tc_contract_test",
         "test": ["{build}/tests/tc_contract_test"],
     },
@@ -618,30 +646,40 @@ MUTANTS = [
     {
         "name": "di-oom-priority",
         "file": "src/frontend/sem.c",
-        "old": "    diag->sequence = ((uint64_t)s->flow_node << 32) | (uint64_t)s->flow_order++;\n"
-               "    {\n"
-               "        TcImplError status = tc_diag_buffer_push_ordered(s->an->diags, diag);\n"
-               "        if (status != TC_IMPL_OK) {\n"
-               "            s->an->impl = status == TC_IMPL_OOM ? TC_IMPL_OOM : TC_IMPL_INTERNAL;\n"
-               "            longjmp(s->an->env, 1);\n"
-               "        }\n"
-               "    }\n"
-               "    if (tc_diag_buffer_count(s->an->diags) > TC_FRONTEND_MAX_DIAGNOSTICS) {\n"
-               "        s->an->impl = TC_IMPL_INTERNAL;\n"
-               "        longjmp(s->an->env, 1);\n"
-               "    }",
+        "old": "    {\n"
+                "        TcDiagOrder order;\n"
+                "        TcImplError status;\n"
+                "        order.module_index = s->module_index;\n"
+                "        order.unit_index = s->diag_unit;\n"
+                "        order.node_index = (uint32_t)s->flow_node;\n"
+                "        order.check_order = s->flow_order++;\n"
+                "        status = tc_diag_buffer_push_ordered_key(s->an->diags, diag, &order);\n"
+                "        if (status != TC_IMPL_OK) {\n"
+                "            s->an->impl = status == TC_IMPL_OOM ? TC_IMPL_OOM : TC_IMPL_INTERNAL;\n"
+                "            longjmp(s->an->env, 1);\n"
+                "        }\n"
+                "    }\n"
+                "    if (tc_diag_buffer_count(s->an->diags) > TC_FRONTEND_MAX_DIAGNOSTICS) {\n"
+                "        s->an->impl = TC_IMPL_INTERNAL;\n"
+                "        longjmp(s->an->env, 1);\n"
+                "    }",
         "new": "    if (tc_diag_buffer_count(s->an->diags) >= TC_FRONTEND_MAX_DIAGNOSTICS) {\n"
-               "        s->an->impl = TC_IMPL_INTERNAL;\n"
-               "        longjmp(s->an->env, 1);\n"
-               "    }\n"
-               "    diag->sequence = ((uint64_t)s->flow_node << 32) | (uint64_t)s->flow_order++;\n"
-               "    {\n"
-               "        TcImplError status = tc_diag_buffer_push_ordered(s->an->diags, diag);\n"
-               "        if (status != TC_IMPL_OK) {\n"
-               "            s->an->impl = status == TC_IMPL_OOM ? TC_IMPL_OOM : TC_IMPL_INTERNAL;\n"
-               "            longjmp(s->an->env, 1);\n"
-               "        }\n"
-               "    }",
+                "        s->an->impl = TC_IMPL_INTERNAL;\n"
+                "        longjmp(s->an->env, 1);\n"
+                "    }\n"
+                "    {\n"
+                "        TcDiagOrder order;\n"
+                "        TcImplError status;\n"
+                "        order.module_index = s->module_index;\n"
+                "        order.unit_index = s->diag_unit;\n"
+                "        order.node_index = (uint32_t)s->flow_node;\n"
+                "        order.check_order = s->flow_order++;\n"
+                "        status = tc_diag_buffer_push_ordered_key(s->an->diags, diag, &order);\n"
+                "        if (status != TC_IMPL_OK) {\n"
+                "            s->an->impl = status == TC_IMPL_OOM ? TC_IMPL_OOM : TC_IMPL_INTERNAL;\n"
+                "            longjmp(s->an->env, 1);\n"
+                "        }\n"
+                "    }",
         "target": "tc_oom_test",
         "test": ["{build}/tests/tc_oom_test"],
     },
@@ -677,7 +715,7 @@ MUTANTS = [
     },
     {
         "name": "frontend-evidence-mutation-map",
-        "file": "tests/tools/frontend_memory_evidence.py",
+        "file": "tests/tools/frontend_memory_contract.py",
         "old": "    \"DI candidate omission\": \"di-candidate-omission\",",
         "new": "    \"DI candidate omission\": \"wrong-mutant\",",
         "target": None,
@@ -942,17 +980,40 @@ def build_target(repo: Path, build: Path, target: str, jobs: int) -> subprocess.
                 "-j", str(jobs)], repo, 900)
 
 
+def focused_test_id(mutant: dict) -> str:
+    for part in mutant["test"]:
+        if part.endswith(".py"):
+            return Path(part).stem
+    return mutant["target"] or "source-mutation"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--only", action="append", default=[],
                         help="run only named mutants (repeatable)")
+    parser.add_argument("--jsonl", type=Path,
+                        help="write structured kill records beneath .tmp/")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     TMP_ROOT.mkdir(parents=True, exist_ok=True)
+    jsonl_path = None
+    if args.jsonl is not None:
+        jsonl_path = args.jsonl.resolve()
+        try:
+            jsonl_path.relative_to(TMP_ROOT.resolve())
+        except ValueError:
+            parser.error("--jsonl must remain beneath .tmp/")
+        jsonl_path.parent.mkdir(parents=True, exist_ok=True)
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                                     text=True).strip()
     failures: list[str] = []
-    with tempfile.TemporaryDirectory(prefix="adversarial-mutation-", dir=TMP_ROOT) as temporary:
+    jsonl_context = jsonl_path.open("w", encoding="utf-8") \
+        if jsonl_path is not None else nullcontext(None)
+    with jsonl_context as jsonl_stream, \
+            tempfile.TemporaryDirectory(prefix="adversarial-mutation-",
+                                        dir=TMP_ROOT) as temporary:
         work = Path(temporary)
         repo = work / "repo"
         shutil.copytree(
@@ -1032,7 +1093,26 @@ def main() -> int:
                     if core_library.is_file():
                         core_library.unlink()
                     built = build_target(repo, build, mutant["target"], args.jobs)
+                    if built.returncode < 0 or built.returncode in {124, 137}:
+                        failures.append(
+                            f"{mutant['name']}: mutant build died by signal or timeout")
+                        print(f"{mutant['name']}: INVALID BUILD KILL\n"
+                              f"{failure_tail(built, 2000)}")
+                        continue
                     if built.returncode != 0:
+                        if jsonl_stream is not None:
+                            record = {
+                                "schema": "tc-g16-mutation-v1", "mutant": mutant["name"],
+                                "killed": True, "kill_kind": "build",
+                                "test_id": focused_test_id(mutant),
+                                "exit_code": built.returncode, "expected_failure": True,
+                                "commit": commit, "file": mutant["file"],
+                                "target": mutant["target"],
+                                "command": ["cmake", "--build", str(build), "--target",
+                                            mutant["target"], "-j", str(args.jobs)],
+                            }
+                            jsonl_stream.write(json.dumps(record, sort_keys=True) + "\n")
+                            jsonl_stream.flush()
                         print(f"{mutant['name']}: killed at build")
                         continue
                     after = file_digest(binary)
@@ -1047,7 +1127,21 @@ def main() -> int:
                 if result.returncode == 0:
                     failures.append(f"{mutant['name']}: mutant survived")
                     print(f"{mutant['name']}: SURVIVED\n{failure_tail(result, 2000)}")
+                elif result.returncode < 0 or result.returncode in {124, 137}:
+                    failures.append(f"{mutant['name']}: mutant died by signal or timeout")
+                    print(f"{mutant['name']}: INVALID KILL\n{failure_tail(result, 2000)}")
                 else:
+                    if jsonl_stream is not None:
+                        record = {
+                            "schema": "tc-g16-mutation-v1", "mutant": mutant["name"],
+                            "killed": True, "kill_kind": "test",
+                            "test_id": focused_test_id(mutant),
+                            "exit_code": result.returncode, "expected_failure": True,
+                            "commit": commit, "file": mutant["file"],
+                            "target": mutant["target"], "command": command,
+                        }
+                        jsonl_stream.write(json.dumps(record, sort_keys=True) + "\n")
+                        jsonl_stream.flush()
                     print(f"{mutant['name']}: killed by test")
             finally:
                 path.write_text(original, encoding="utf-8")

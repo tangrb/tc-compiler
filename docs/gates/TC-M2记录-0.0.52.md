@@ -39,7 +39,7 @@ python3 tests/tools/frontend_memory_baseline.py --build-dir .tmp/build-0.0.52 \
 - FM-SMALL B2 CLI arena peak：196,608 B，与 B0 一致。
 - B2 时间双阈值通过，无审查或失败带告警。
 - M2 DI：W64/W32 各 85 场景通过；4095/4096/4097 返回码为 1/1/71。
-- 统计构建完整 CTest 167/167、对抗 21/21、源码变异 55/55、acceptance gates 22/22、closeout 51/51 通过。
+- M2 阶段的完整回归计数已由 G16a 最终复验取代；当前结果见 [G16a 记录](TC-G16a门禁报告-0.0.52.md)。
 
 ## 当前限制
 

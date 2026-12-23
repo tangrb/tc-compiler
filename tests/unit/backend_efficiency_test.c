@@ -1,5 +1,9 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include <stdio.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "backend/common/frame_analysis.h"
 #include "backend/common/opt_facts.h"
@@ -336,17 +340,48 @@ static void test_report(void) {
     fclose(stream);
 }
 
+static int run_group_guarded(const char *group) {
+    pid_t child = fork();
+    int status = 0;
+    if (child < 0) {
+        return 1;
+    }
+    if (child == 0) {
+        alarm(30);
+        if (strcmp(group, "frame_analysis") == 0) {
+            test_frame_analysis();
+        } else {
+            test_report();
+        }
+        _exit(failures == 0 ? 0 : 1);
+    }
+    if (waitpid(child, &status, 0) != child ||
+        !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        fprintf(stderr, "backend.%s: guarded test failed\n", group);
+        return 1;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
-    if (argc != 2) {
-        fprintf(stderr, "usage: %s opt_facts|frame_analysis|report\n", argv[0]);
+    int guarded = argc == 3 && strcmp(argv[2], "guarded") == 0;
+    if (argc != 2 && !guarded) {
+        fprintf(stderr, "usage: %s opt_facts|frame_analysis|report [guarded]\n",
+                argv[0]);
         return 2;
     }
     if (strcmp(argv[1], "opt_facts") == 0) {
         test_target_caps();
         test_opt_facts();
     } else if (strcmp(argv[1], "frame_analysis") == 0) {
+        if (guarded) {
+            return run_group_guarded(argv[1]);
+        }
         test_frame_analysis();
     } else if (strcmp(argv[1], "report") == 0) {
+        if (guarded) {
+            return run_group_guarded(argv[1]);
+        }
         test_report();
     } else {
         fprintf(stderr, "unknown test group: %s\n", argv[1]);

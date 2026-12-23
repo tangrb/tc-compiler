@@ -8,11 +8,14 @@
 - 0.0.52 前端内存优化：私有统计构建、确定性 fixture/PhaseSpec/schema、Parse 热点瘦身与 SEM DI 稀疏化；默认产品 CLI、语言语义、冻结 IR 和目标运行时不变。
 - 0.0.52 M3 生命周期：分离 compilation/SEM/function/CT/IR builder/冻结 IR arena，发布 retained member 索引，深度冻结 IR 所有权，并在最后消费者后释放 scratch 与 ParseArena。
 - 0.0.52 G16a：补齐 arena mark/release、compact 分析 arena、512 KiB/1 MiB/4 MiB 压力测试与失败关闭的 G16 证据 bundle 工具；门禁通过并建立 `gate-v0.0.52-g16a` 回滚点。
+- 修复跨函数诊断虚拟序号重复，引入私有结构化诊断排序键并保持 `TcDiagnostic` 冻结布局不变。
+- G16 证据升级为 v2：阶段 tag/commit、源码/二进制/实际编译器/工具链身份、阈值重算、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan 证据、closeout 日志/JUnit 与独立通过决策全部失败关闭；新增时间双阈值和可复现构建 CTest。
 
 ### 验证
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；copied bytes 相对 B0 下降 64.46%，FM-SMALL CLI peak 保持 196,608 B。
-- 统计构建完整 CTest 171/171、对抗 22/22、源码变异 70/70、50 轮生命周期对抗、ASan/UBSan 聚焦 7/7、acceptance gates 22/22、closeout 51/51 通过；G16a 证据 bundle 通过 schema、身份与逐文件哈希校验。
+- 统计构建注册 174 项，关键源码/证据变异 72 个，前端内存失败关闭检查 52 项；G16a 证据 bundle v2 校验 schema、阶段身份、类型化补充证据与逐文件哈希。
+- 最终 Homebrew Clang 统计构建：CTest 174/174、closeout 51/51、关键源码/证据变异 72/72、前端内存失败关闭 52 项、ASan/UBSan 聚焦 7/7、发布工作流对抗 281 项通过。
 
 ## [0.0.51]
 

@@ -1,6 +1,12 @@
+#define _POSIX_C_SOURCE 200809L
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "frontend/sem.h"
@@ -239,8 +245,8 @@ static void check_sem_only(const char *root, const char *library) {
     tc_analysis_destroy(analysis);
 }
 
-static void check_full(const char *root, const char *library,
-                       const char *dump_path) {
+static void check_full_unguarded(const char *root, const char *library,
+                                 const char *dump_path) {
     TcPlatformProfile profile;
     TcAnalysisStatus status = TC_ANALYSIS_IMPL;
     TcAnalysisDiag diag;
@@ -308,6 +314,22 @@ static void check_full(const char *root, const char *library,
         CHECK(fclose(dump) == 0);
     }
     tc_analysis_destroy(analysis);
+}
+
+static void check_full(const char *root, const char *library,
+                       const char *dump_path) {
+    pid_t child = fork();
+    int status = 0;
+    CHECK(child >= 0);
+    if (child == 0) {
+        alarm(30);
+        check_full_unguarded(root, library, dump_path);
+        _exit(failures == 0 ? 0 : 1);
+    }
+    if (child > 0) {
+        CHECK(waitpid(child, &status, 0) == child);
+        CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    }
 }
 
 int main(void) {

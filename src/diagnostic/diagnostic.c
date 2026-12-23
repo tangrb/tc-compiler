@@ -173,9 +173,16 @@ int tc_diag_compare(const TcDiagnostic *a, const TcDiagnostic *b) {
     return 0;
 }
 
+typedef struct {
+    TcDiagnostic diag;
+    TcDiagOrder order;
+    uint64_t emission_sequence;
+    int has_order;
+} TcDiagEntry;
+
 struct TcDiagBuffer {
     const TcAllocator *alloc;
-    TcDiagnostic *items;
+    TcDiagEntry *items;
     size_t count;
     size_t cap;
     uint64_t next_sequence;
@@ -205,10 +212,10 @@ void tc_diag_buffer_destroy(TcDiagBuffer *buffer) {
     }
     for (i = 0; i < buffer->count; i++) {
         buffer->alloc->free(buffer->alloc->ctx,
-                            (void *)buffer->items[i].primary.file);
-        if (buffer->items[i].has_related) {
+                            (void *)buffer->items[i].diag.primary.file);
+        if (buffer->items[i].diag.has_related) {
             buffer->alloc->free(buffer->alloc->ctx,
-                                (void *)buffer->items[i].related.file);
+                                (void *)buffer->items[i].diag.related.file);
         }
     }
     if (buffer->items != NULL) {
@@ -298,8 +305,12 @@ static TcImplError diag_buffer_reserve(TcDiagBuffer *buffer) {
     }
     {
         size_t cap = buffer->cap ? buffer->cap * 2u : 8u;
-        TcDiagnostic *items = (TcDiagnostic *)buffer->alloc->realloc(
-            buffer->alloc->ctx, buffer->items, cap * sizeof(TcDiagnostic));
+        TcDiagEntry *items;
+        if (cap < buffer->cap || cap > SIZE_MAX / sizeof(*items)) {
+            return TC_IMPL_INTERNAL;
+        }
+        items = (TcDiagEntry *)buffer->alloc->realloc(
+            buffer->alloc->ctx, buffer->items, cap * sizeof(*items));
         if (items == NULL) {
             return TC_IMPL_OOM;
         }
@@ -318,9 +329,49 @@ static void diag_buffer_assign_sequence(TcDiagBuffer *buffer,
     }
 }
 
+static int diag_order_compare(const TcDiagOrder *a, const TcDiagOrder *b) {
+    if (a->module_index != b->module_index) {
+        return a->module_index < b->module_index ? -1 : 1;
+    }
+    if (a->unit_index != b->unit_index) {
+        return a->unit_index < b->unit_index ? -1 : 1;
+    }
+    if (a->node_index != b->node_index) {
+        return a->node_index < b->node_index ? -1 : 1;
+    }
+    if (a->check_order != b->check_order) {
+        return a->check_order < b->check_order ? -1 : 1;
+    }
+    return 0;
+}
+
+static int diag_entry_compare(const TcDiagEntry *a, const TcDiagEntry *b) {
+    if (a->has_order && b->has_order) {
+        int compared = diag_order_compare(&a->order, &b->order);
+        if (compared != 0) {
+            return compared;
+        }
+    } else if (a->has_order != b->has_order) {
+        return a->has_order ? 1 : -1;
+    }
+    if (a->emission_sequence != b->emission_sequence) {
+        return a->emission_sequence < b->emission_sequence ? -1 : 1;
+    }
+    return 0;
+}
+
+static void diag_buffer_renumber(TcDiagBuffer *buffer) {
+    size_t i;
+    for (i = 0; i < buffer->count; i++) {
+        buffer->items[i].diag.sequence = (uint64_t)i + 1u;
+    }
+}
+
 TcImplError tc_diag_buffer_push(TcDiagBuffer *buffer, const TcDiagnostic *diag) {
     TcDiagnostic copy;
     TcImplError status = diag_buffer_copy(buffer, diag, &copy);
+    size_t index;
+    int before_keyed;
     if (status != TC_IMPL_OK) {
         return status;
     }
@@ -334,7 +385,21 @@ TcImplError tc_diag_buffer_push(TcDiagBuffer *buffer, const TcDiagnostic *diag) 
         return status;
     }
     diag_buffer_assign_sequence(buffer, &copy);
-    buffer->items[buffer->count++] = copy;
+    index = buffer->count;
+    while (index > 0u && buffer->items[index - 1u].has_order) {
+        index--;
+    }
+    before_keyed = index < buffer->count;
+    memmove(&buffer->items[index + 1u], &buffer->items[index],
+            (buffer->count - index) * sizeof(TcDiagEntry));
+    buffer->items[index].diag = copy;
+    buffer->items[index].order = (TcDiagOrder){0};
+    buffer->items[index].emission_sequence = copy.sequence;
+    buffer->items[index].has_order = 0;
+    buffer->count++;
+    if (before_keyed) {
+        diag_buffer_renumber(buffer);
+    }
     return TC_IMPL_OK;
 }
 
@@ -357,13 +422,74 @@ TcImplError tc_diag_buffer_push_ordered(TcDiagBuffer *buffer,
     }
     diag_buffer_assign_sequence(buffer, &copy);
     index = buffer->count;
-    while (index > 0u && buffer->items[index - 1u].sequence > copy.sequence) {
+    while (index > 0u) {
+        if (buffer->items[index - 1u].has_order) {
+            index--;
+            continue;
+        }
+        if (buffer->items[index - 1u].emission_sequence <= copy.sequence) {
+            break;
+        }
         index--;
     }
     memmove(&buffer->items[index + 1u], &buffer->items[index],
-            (buffer->count - index) * sizeof(TcDiagnostic));
-    buffer->items[index] = copy;
+            (buffer->count - index) * sizeof(TcDiagEntry));
+    buffer->items[index].diag = copy;
+    buffer->items[index].order = (TcDiagOrder){0};
+    buffer->items[index].emission_sequence = copy.sequence;
+    buffer->items[index].has_order = 0;
     buffer->count++;
+    if (index < buffer->count - 1u &&
+        buffer->items[buffer->count - 1u].has_order) {
+        diag_buffer_renumber(buffer);
+    }
+    return TC_IMPL_OK;
+}
+
+TcImplError tc_diag_buffer_push_ordered_key(TcDiagBuffer *buffer,
+                                            const TcDiagnostic *diag,
+                                            const TcDiagOrder *order) {
+    TcDiagnostic copy;
+    TcImplError status;
+    size_t index;
+    if (buffer == NULL || diag == NULL || order == NULL) {
+        return TC_IMPL_INTERNAL;
+    }
+    status = diag_buffer_copy(buffer, diag, &copy);
+    if (status != TC_IMPL_OK) {
+        return status;
+    }
+    status = diag_buffer_reserve(buffer);
+    if (status != TC_IMPL_OK) {
+        buffer->alloc->free(buffer->alloc->ctx, (void *)copy.primary.file);
+        if (copy.has_related) {
+            buffer->alloc->free(buffer->alloc->ctx,
+                                (void *)copy.related.file);
+        }
+        return status;
+    }
+    diag_buffer_assign_sequence(buffer, &copy);
+    index = buffer->count;
+    while (index > 0u) {
+        TcDiagEntry candidate;
+        memset(&candidate, 0, sizeof(candidate));
+        candidate.diag = copy;
+        candidate.order = *order;
+        candidate.emission_sequence = copy.sequence;
+        candidate.has_order = 1;
+        if (diag_entry_compare(&candidate, &buffer->items[index - 1u]) >= 0) {
+            break;
+        }
+        index--;
+    }
+    memmove(&buffer->items[index + 1u], &buffer->items[index],
+            (buffer->count - index) * sizeof(TcDiagEntry));
+    buffer->items[index].diag = copy;
+    buffer->items[index].order = *order;
+    buffer->items[index].emission_sequence = copy.sequence;
+    buffer->items[index].has_order = 1;
+    buffer->count++;
+    diag_buffer_renumber(buffer);
     return TC_IMPL_OK;
 }
 
@@ -375,7 +501,7 @@ const TcDiagnostic *tc_diag_buffer_at(const TcDiagBuffer *buffer, size_t index) 
     if (buffer == NULL || index >= buffer->count) {
         return NULL;
     }
-    return &buffer->items[index];
+    return &buffer->items[index].diag;
 }
 
 const TcDiagnostic *tc_diag_buffer_first(const TcDiagBuffer *buffer) {
@@ -385,8 +511,8 @@ const TcDiagnostic *tc_diag_buffer_first(const TcDiagBuffer *buffer) {
         return NULL;
     }
     for (i = 0; i < buffer->count; i++) {
-        if (best == NULL || tc_diag_compare(&buffer->items[i], best) < 0) {
-            best = &buffer->items[i];
+        if (best == NULL || tc_diag_compare(&buffer->items[i].diag, best) < 0) {
+            best = &buffer->items[i].diag;
         }
     }
     return best;

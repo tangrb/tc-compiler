@@ -995,6 +995,21 @@ static void test_parse_lifetimes(void) {
     CHECK(allocator.live == 0u);
 }
 
+static void test_parse_lifetimes_guarded(void) {
+    pid_t child = fork();
+    int status = 0;
+    CHECK(child >= 0);
+    if (child == 0) {
+        alarm(30);
+        test_parse_lifetimes();
+        _exit(failures == 0 ? 0 : 1);
+    }
+    if (child > 0) {
+        CHECK(waitpid(child, &status, 0) == child);
+        CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    }
+}
+
 static void test_token_chunks(void) {
     size_t count = 1000u;
     size_t size = count * 2u;
@@ -1202,29 +1217,33 @@ static void test_parse_scratch_released_per_builder(void) {
     CHECK(allocator.live_bytes == 0u);
 }
 
-int main(void) {
-    test_arena_marks();
-    test_small_vec();
-    test_chunk_vec();
-    test_chunk_vec_exact_compact();
-    test_chunk_vec_inline_spill();
-    test_string_pool();
-    test_string_pool_order_independence();
-    test_string_pool_bucket_collision();
-    test_string_pool_oom_recovery();
-    test_container_overflow_boundaries();
-    test_container_oom_atomicity();
-    test_chunk_vec_first_chunk_oom_atomicity();
-    test_chunk_vec_oom_recovery();
-    test_parse_oom_exhaustive();
-    test_parse_oom_exhaustive_large();
-    test_union_guards();
-    test_asm_header_smallvec();
-    test_parse_lifetimes();
-    test_token_chunks();
-    test_lexer_chunk_text_lifetimes();
-    test_parse_smallvec_scopes();
-    test_parse_scratch_released_per_builder();
+int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "parse-lifetimes") == 0) {
+        test_parse_lifetimes_guarded();
+    } else {
+        test_arena_marks();
+        test_small_vec();
+        test_chunk_vec();
+        test_chunk_vec_exact_compact();
+        test_chunk_vec_inline_spill();
+        test_string_pool();
+        test_string_pool_order_independence();
+        test_string_pool_bucket_collision();
+        test_string_pool_oom_recovery();
+        test_container_overflow_boundaries();
+        test_container_oom_atomicity();
+        test_chunk_vec_first_chunk_oom_atomicity();
+        test_chunk_vec_oom_recovery();
+        test_parse_oom_exhaustive();
+        test_parse_oom_exhaustive_large();
+        test_union_guards();
+        test_asm_header_smallvec();
+        test_parse_lifetimes();
+        test_token_chunks();
+        test_lexer_chunk_text_lifetimes();
+        test_parse_smallvec_scopes();
+        test_parse_scratch_released_per_builder();
+    }
     if (failures != 0) {
         printf("frontend-memory unit: %d failure(s) in %zu checks\n", failures, checks);
         return 1;

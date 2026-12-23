@@ -73,7 +73,7 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 行表与源级调试 | `linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` |
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
 | 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
-| 前端内存与 G16a 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`frontend.memory_stress`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation` |
+| 前端内存与 G16a 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_attestation`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`frontend.memory_time`、`frontend.memory_reproducible`、`frontend.memory_stress`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation` |
 
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
@@ -217,7 +217,8 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 
 `adversarial.frontend_memory` 覆盖 PhaseSpec、fixture manifest、确定性报告与 G16 证据的缺失、
 重复、路径逃逸、弱证据集合、profile/冻结 commit 漂移、分配次数与结构体尺寸门槛失败、
-RSS 混入 core、错误回滚 tag 和条件项缺失；对应正常路径由
+RSS 混入 core、类型化 stress/可复现/ASan 证据漂移、closeout 空日志/无效 JUnit、错误回滚 tag
+和条件项缺失；对应正常路径由
 `toolchain.frontend_memory_contract` 与 `toolchain.frontend_memory_fixtures` 验证。
 
 ### 前端内存基线与 Parse 热点（0.0.52 M0/M1）
@@ -230,14 +231,20 @@ python3 tests/tools/frontend_memory_fixtures.py --check
 python3 tests/tools/frontend_memory_baseline.py \
   --build-dir .tmp/build-0.0.52 --phase B0 --fixture FM-00 \
   --output .tmp/frontend_memory/B0-FM-00.json --verify-repeat --check-thresholds
-python3 tests/tools/frontend_memory_baseline.py \
-  --build-dir .tmp/build-0.0.52 --phase B1 --fixture FM-00 \
-  --output .tmp/frontend_memory/B1-FM-00.json --repeat 2 --verify-repeat --check-thresholds
+python3 tests/tools/frontend_memory_stage_reports.py \
+  --output-dir .tmp/frontend_memory/stages --jobs 4 --repeat 2
+ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
+  -R '^(frontend\.memory_baseline|frontend\.memory_time|frontend\.memory_reproducible)$'
 ```
 
 `TC_FRONTEND_MEMORY_STATS` 默认关闭；启用后只构建宿主私有探针统计，不改变产品 CLI 或目标运行时。
-`frontend.memory_baseline` 仅在统计构建中注册，验证 FM-00 B3 deterministic_core 重复性与冻结门槛；B1/B2 结果见 M1/M2 记录，RSS 与墙钟时间只进入
-`observational_full`。`frontend.memory_preflight` 在同一统计构建中运行 125 组 stdin/stdout/stderr 组合，
+`frontend.memory_baseline` 仅在统计构建中注册，验证 FM-00/FM-SMALL Bfa deterministic_core 与
+`observational_full` 冻结门槛；B1/B2/B3 由 `frontend_memory_stage_reports.py` 从对应 annotated
+stage tag 重建。`frontend.memory_time` 执行时间双阈值，`frontend.memory_reproducible` 比较两次独立
+Release 统计构建的探针二进制与确定性报告，并保留两份报告文件。G16 bundle v2 将 stress、
+可复现构建和 ASan/UBSan 作为类型化补充证据，Release 验证器重新检查其语义、文件身份和七项聚焦
+JUnit；CMake 实际编译器路径必须与工具链清单一致。ASan/UBSan 构建自动跳过 Release 墙钟双阈值，但保留全部
+内存与语义检查；正式 G16 证据只从非 sanitizer Release 构建生成。`frontend.memory_preflight` 在同一统计构建中运行 125 组 stdin/stdout/stderr 组合，
 覆盖普通文件、pipe、`/dev/null`、关闭和终端，并验证 `/dev/null` 同源别名仍按既有身份规则返回用法错误。
 `frontend.memory_stats_isolation`
 验证预检后阶段恢复、空统计路径不写文件、启用后的快照形状、符号链接/输入别名拒绝，
@@ -256,7 +263,7 @@ M1 当前结果与限制见 [M1 记录](../docs/gates/TC-M1记录-0.0.52.md)。
 - 独立算术/诊断/指针 Oracle、文件身份与输出发布攻击。
 - 发布工作流、审查证据 JSON/JUnit/worktree/输出身份与工具链失败关闭。
 - 后端效率证据、四 profile 深度 `D` trap 优先级、链接布局与运行时缓冲失败关闭。
-- 当前必须杀死 67 个关键源码/证据变异和 44 个 M1–M4 布局变异。
+- 当前必须杀死 72 个关键源码/证据变异和 44 个 M1–M4 布局变异。
 - 每次实现默认评估并补齐对抗覆盖；候选与分支收尾运行全套对抗并完成 `review-tc-code` 自审。
 
 完整入口与覆盖快照见 [adversarial/README.md](adversarial/README.md)。
@@ -471,10 +478,11 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 165 项 CTest（fast 85）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 6 项，共 171 项。
+- 默认构建注册 166 项 CTest（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 8 项，共 174 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16a 全部通过。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 覆盖 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
-- 当前完整验证：统计构建 CTest 171/171、对抗 22/22、源码变异 70/70、ASan/UBSan 聚焦 7/7、acceptance gates 22/22、closeout 51/51、`docs.cleanup` 与 `git diff --check` 通过；G16a 证据 bundle 通过 schema、身份与逐文件哈希校验。
+- 当前统计构建注册 174 项；G16a 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化补充证据与独立通过决策。
+- 最终 Homebrew Clang 统计构建：CTest 174/174、closeout 51/51、关键源码/证据变异 72/72、前端内存失败关闭 52 项、ASan/UBSan 聚焦 7/7、发布工作流对抗 281 项通过。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

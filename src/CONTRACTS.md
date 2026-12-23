@@ -1,6 +1,6 @@
 # TC frozen contracts and toolchain governance
 
-**Language status: frozen at 0.0.50. Toolchain version: 0.0.51.** This file is the
+**Language status: frozen at 0.0.50. Toolchain version: 0.0.52.** This file is the
 index for frozen language contracts and current private implementation conventions.
 Language legality, diagnostics and observable behavior are governed by
 [the 0.0.50 standard](../docs/standards/TC语言及编译器标准-0.0.50.md); architecture is
@@ -22,7 +22,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 
 | Contract | Header(s) | Owner | Frozen facts | Consumers |
 | --- | --- | --- | --- | --- |
-| Foundation | `base/assert.h`, `base/version.h` | contract/build | compile-time assertions; language 0.0.50, contract 2, toolchain 0.0.50 | all modules |
+| Foundation | `base/assert.h`, `base/version.h` | contract/build | compile-time assertions; language 0.0.50, contract 2, toolchain 0.0.52 | all modules |
 | Type identity | `ir/type.h` | IR + SEM | scalar singletons; interned `ptr`/`fnptr`/struct nodes; pointer equality; no W-dependent layout in a type; freeze after Analyze | SEM, CT, VM, AOT |
 | Span | `ir/span.h` | LEX/SYN | file + 1-based line/column (Unicode scalar column); LEX valid-prefix bytes + 0-based invalid byte offset; `TC_SPAN_NO_INVALID_BYTE` | all diagnostics |
 | Operands/args | `ir/operand.h` | SYN + SEM | VREG/FIELD/CONST/LABEL/FUNC/STRUCT/DISCARD; `_` is LHS-only; `TcArg.name == NULL` means positional; field names disappear after SEM | SEM, IR freeze, VM, AOT |
@@ -58,7 +58,7 @@ contract check.
 ## Toolchain governance
 
 - `TC_LANGUAGE_VERSION` is `0.0.50`, `TC_CONTRACT_VERSION` is `2`, and
-  `TC_TOOLCHAIN_VERSION` is `0.0.51`. Version output identifies both versions and
+  `TC_TOOLCHAIN_VERSION` is `0.0.52`. Version output identifies both versions and
   the tool role; the three exact lines are asserted by the CLI and release tests.
 - `tc_impl_error_exit()` in `driver/cli.c` is the only private implementation-error
   mapping: `TC_IMPL_OK`→0, `TC_IMPL_USAGE`→2, `TC_IMPL_IO`→70,
@@ -164,7 +164,8 @@ contract check.
 - SEM DI retains bits only for reachable `var` reads, assignment/`read` targets, field-path bases
   and `addr` escapes. Parameters, constants and module statics do not consume DI bits. Linear CFGs
   use one source-order pass; general CFGs process 256-candidate blocks with one reusable in/out pool.
-  Flow diagnostics carry a virtual `(node, check-order)` sequence and use private ordered insertion;
+  Flow diagnostics carry a private `(module, unit, node, check-order)` total-order key and use
+  ordered insertion without changing the frozen `TcDiagnostic` layout;
   target checks precede operand reads even when they reside in different candidate blocks;
   the 4097th diagnostic is `TC_IMPL_INTERNAL`, while allocation failure remains `TC_IMPL_OOM`.
 - Analysis-owned host memory is partitioned into compilation, SEM scratch, per-function scratch,
@@ -479,6 +480,13 @@ contract check.
   release-audit checks. Bundle verification requires the audited build directory
   and compares each phase's records with the complete CTest, gate or closeout item
   set. Missing, corrupted, incomplete or mismatched bundles fail closed.
+  G16 evidence bundle v2 additionally treats stress measurements, both retained
+  reproducible-build reports and the focused ASan/UBSan log/JUnit as typed
+  supplemental evidence. Release validation recomputes their identities and
+  semantic checks; closeout logs must be nonempty and any closeout JUnit must be
+  strict passing JUnit. The configured C compiler resolved by CMake must match
+  the compiler recorded in the toolchain manifest, and reproducible probe builds
+  use the same compiler configuration as the candidate.
   Performance, long-term and extended fuzz suites run in the independent nightly
   workflow and do not replace release gates.
 - Automatic Release is triggered by `workflow_run` and reads the workflow file
@@ -1131,7 +1139,7 @@ Current implementation status:
 | 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds |
 | 0.0.52 M2 SEM DI sparsification | reachable candidate filtering, parameter-free DI bits, linear CFG fast path, 256-candidate chunk pools, virtual diagnostic sequence/ordered insertion, 4096/OOM priority and DI telemetry implemented; FM-00 B2 meets frozen M2 thresholds |
 | 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds |
-| 0.0.52 G16a core frontend memory | compact analysis arenas, host-only arena mark/release, final-commit B1/B2/B3/Bfa reports, 512 KiB/1 MiB/4 MiB stress probes and schema/identity/hash-validated evidence bundling implemented; G16a PASS with rollback tag `gate-v0.0.52-g16a`; G16b pending |
+| 0.0.52 G16a core frontend memory | compact analysis arenas, host-only arena mark/release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, Release time and reproducible-build checks, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 implemented; typed stress/reproducible/ASan supplemental evidence, strict closeout logs/JUnit and actual-compiler identity are validated; sanitizer builds skip only Release wall-time bands; G16a PASS with rollback tag `gate-v0.0.52-g16a`; G16b pending |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

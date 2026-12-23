@@ -1,16 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:tc-compiler:g16-evidence:1",
+  "$id": "urn:tc-compiler:g16-evidence:2",
   "title": "TC G16 gate evidence",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schema", "gate", "generated_at", "commit", "phase_spec_sha256",
     "provenance", "fixtures", "measurements", "tests", "adversarial_mutations",
-    "conditional_items", "artifacts", "rollback_tag", "decision"
+    "closeout", "conditional_items", "artifacts", "rollback_tag", "decision"
   ],
   "properties": {
-    "schema": { "const": "tc-g16-evidence-v1" },
+    "schema": { "const": "tc-g16-evidence-v2" },
     "gate": { "enum": ["G16a", "G16b"] },
     "generated_at": { "type": "string", "format": "date-time" },
     "commit": { "$ref": "#/$defs/commit" },
@@ -22,7 +22,9 @@
         "memory_report_schema_sha256", "gate_evidence_schema_sha256",
         "fixture_manifest_sha256", "fixture_manifest_schema_sha256",
         "phase_spec_schema_sha256", "toolchain_manifest_sha256",
-        "measurement_script_sha256", "baseline_binary_sha256"
+        "measurement_script_sha256", "baseline_binary_sha256",
+        "source_tree_sha256", "candidate_binary_sha256", "validator_sha256",
+        "toolchain_manifest_path", "candidate_binary_path"
       ],
       "properties": {
         "memory_report_schema_sha256": { "$ref": "#/$defs/sha256" },
@@ -32,7 +34,12 @@
         "phase_spec_schema_sha256": { "$ref": "#/$defs/sha256" },
         "toolchain_manifest_sha256": { "$ref": "#/$defs/sha256" },
         "measurement_script_sha256": { "$ref": "#/$defs/sha256" },
-        "baseline_binary_sha256": { "$ref": "#/$defs/sha256" }
+        "baseline_binary_sha256": { "$ref": "#/$defs/sha256" },
+        "source_tree_sha256": { "$ref": "#/$defs/sha256" },
+        "candidate_binary_sha256": { "$ref": "#/$defs/sha256" },
+        "validator_sha256": { "$ref": "#/$defs/sha256" },
+        "toolchain_manifest_path": { "type": "string", "minLength": 1 },
+        "candidate_binary_path": { "type": "string", "minLength": 1 }
       }
     },
     "fixtures": {
@@ -55,13 +62,26 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "fixture_id", "path", "sha256", "report_schema"],
+        "required": [
+          "kind", "fixture_id", "report_kind", "path", "sha256", "report_schema",
+          "commit", "source_tree_sha256", "binary_path", "binary_sha256"
+        ],
         "properties": {
           "kind": { "enum": ["B0", "B1", "B2", "B3", "Bfa", "Bfb"] },
           "fixture_id": { "enum": ["FM-00", "FM-14", "FM-15", "FM-16", "FM-17", "FM-SMALL"] },
+          "report_kind": { "enum": ["deterministic_core", "observational_full"] },
           "path": { "type": "string", "minLength": 1 },
           "sha256": { "$ref": "#/$defs/sha256" },
-          "report_schema": { "const": "tc-frontend-memory-v1" }
+          "report_schema": { "const": "tc-frontend-memory-v1" },
+          "commit": { "$ref": "#/$defs/commit" },
+          "source_tree_sha256": { "$ref": "#/$defs/sha256" },
+          "binary_path": {
+            "anyOf": [
+              { "type": "string", "minLength": 1 },
+              { "type": "null" }
+            ]
+          },
+          "binary_sha256": { "$ref": "#/$defs/sha256" }
         }
       }
     },
@@ -95,6 +115,40 @@
         }
       }
     },
+    "closeout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "commit", "records"],
+      "properties": {
+        "schema": { "const": "tc-g16-closeout-v1" },
+        "commit": { "$ref": "#/$defs/commit" },
+        "records": {
+          "type": "array",
+          "minItems": 51,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "status", "evidence"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "status": { "const": "passed" },
+              "evidence": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["log", "log_sha256"],
+                "properties": {
+                  "log": { "type": "string", "minLength": 1 },
+                  "log_sha256": { "$ref": "#/$defs/sha256" },
+                  "junit": { "type": "string", "minLength": 1 },
+                  "junit_sha256": { "$ref": "#/$defs/sha256" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "supplemental": { "$ref": "#/$defs/supplemental" },
     "conditional_items": {
       "type": "array",
       "items": {
@@ -142,6 +196,7 @@
     {
       "if": { "properties": { "gate": { "const": "G16a" } } },
       "then": {
+        "required": ["supplemental"],
         "properties": {
           "fixtures": {
             "allOf": [
@@ -151,13 +206,17 @@
           },
           "measurements": {
             "allOf": [
-              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "B1" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "B2" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "B3" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-00" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-SMALL" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-SMALL" } }, "required": ["kind", "fixture_id"] } }
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-00" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-00" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B1" }, "fixture_id": { "const": "FM-00" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B2" }, "fixture_id": { "const": "FM-00" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B3" }, "fixture_id": { "const": "FM-00" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-00" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-00" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-SMALL" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-SMALL" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-SMALL" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-SMALL" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } }
             ]
           }
         }
@@ -175,12 +234,18 @@
           },
           "measurements": {
             "allOf": [
-              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-14" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-15" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-14" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-15" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfb" }, "fixture_id": { "const": "FM-14" } }, "required": ["kind", "fixture_id"] } },
-              { "contains": { "properties": { "kind": { "const": "Bfb" }, "fixture_id": { "const": "FM-15" } }, "required": ["kind", "fixture_id"] } }
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-14" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-14" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-15" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "B0" }, "fixture_id": { "const": "FM-15" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-14" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-14" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-15" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfa" }, "fixture_id": { "const": "FM-15" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfb" }, "fixture_id": { "const": "FM-14" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfb" }, "fixture_id": { "const": "FM-14" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfb" }, "fixture_id": { "const": "FM-15" }, "report_kind": { "const": "deterministic_core" } }, "required": ["kind", "fixture_id", "report_kind"] } },
+              { "contains": { "properties": { "kind": { "const": "Bfb" }, "fixture_id": { "const": "FM-15" }, "report_kind": { "const": "observational_full" } }, "required": ["kind", "fixture_id", "report_kind"] } }
             ]
           },
           "conditional_items": { "contains": { "properties": { "id": { "const": "M4" } }, "required": ["id"] } }
@@ -222,6 +287,70 @@
   "$defs": {
     "bytes": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "artifact_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "supplemental": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stress", "reproducible", "asan"],
+      "properties": {
+        "stress": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256", "measurements"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "measurements": {
+              "type": "array",
+              "minItems": 3,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["fixture_id", "path", "sha256"],
+                "properties": {
+                  "fixture_id": { "enum": ["FM-00", "FM-14", "FM-15"] },
+                  "path": { "type": "string", "minLength": 1 },
+                  "sha256": { "$ref": "#/$defs/sha256" }
+                }
+              }
+            }
+          }
+        },
+        "reproducible": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256", "reports"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "reports": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "$ref": "#/$defs/artifact_ref" }
+            }
+          }
+        },
+        "asan": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["log", "log_sha256", "junit", "junit_sha256"],
+          "properties": {
+            "log": { "type": "string", "minLength": 1 },
+            "log_sha256": { "$ref": "#/$defs/sha256" },
+            "junit": { "type": "string", "minLength": 1 },
+            "junit_sha256": { "$ref": "#/$defs/sha256" }
+          }
+        }
+      }
+    }
   }
 }

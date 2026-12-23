@@ -610,6 +610,52 @@ def check_probe(case: Case, source: Path, reference: Reference,
     return di
 
 
+def check_multi_unit_order(work: Path, probe: Path, profile: str,
+                           timeout: int) -> dict:
+    lib_path = work / "multi_lib.tc"
+    root_path = work / "multi_root.tc"
+    lib_path.write_text(
+        "#lib\n"
+        "public func f() void then\n"
+        "    _ = br L\n"
+        "    var x: int32 = copy int32, 0\n"
+        "    label L:\n"
+        "    x = copy int32, x\n"
+        "end\n"
+        "public func g() void then\n"
+        "    _ = br M\n"
+        "    var y: int32 = copy int32, 0\n"
+        "    label M:\n"
+        "    y = copy int32, y\n"
+        "end\n",
+        encoding="utf-8")
+    root_path.write_text("#program\nimport multi_lib\n", encoding="utf-8")
+    result = run_command([str(probe), "diag-order", str(root_path), profile],
+                         timeout)
+    require(result.returncode == 0,
+            f"multi-unit diag-order probe failed: {result.stderr.strip()}")
+    try:
+        payload = json.loads(result.stdout)
+    except ValueError as exc:
+        raise DiTestError("multi-unit diag-order probe returned invalid JSON") from exc
+    diags = payload.get("diags")
+    expected = [(6, 5), (6, 21), (12, 5), (12, 21)]
+    require(isinstance(diags, list) and len(diags) == len(expected),
+            f"multi-unit diagnostic count mismatch: {payload}")
+    previous = 0
+    for index, (item, position) in enumerate(zip(diags, expected)):
+        sequence = item.get("sequence")
+        require(type(sequence) is int and sequence > previous,
+                f"multi-unit diagnostic sequence is not strictly increasing at {index}: "
+                f"{item}")
+        require(item.get("code") == "TC_CE_UNINITIALIZED" and
+                (item.get("line"), item.get("col")) == position,
+                f"multi-unit diagnostic order mismatch at {index}: {item}")
+        previous = sequence
+    return {"count": len(diags), "first_sequence": diags[0]["sequence"],
+            "last_sequence": diags[-1]["sequence"]}
+
+
 def write_report(path: Path, report: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
@@ -676,9 +722,11 @@ def main(argv: list[str] | None = None) -> int:
                             len(reference.candidates), "reference_diagnostics":
                             len(reference.dense_diags), "cli": cli,
                             "sem_di": telemetry, "diag_order": diag_order})
+        multi_unit = check_multi_unit_order(work, probe, args.profile,
+                                            args.timeout)
     report = {"schema": "tc-frontend-memory-di-v1", "status": "passed",
               "require_m2": args.require_m2, "profile": args.profile,
-              "cases": results}
+              "cases": results, "multi_unit_order": multi_unit}
     if args.output is not None:
         write_report(args.output, report)
     print(json.dumps({"status": "passed", "cases": len(results),

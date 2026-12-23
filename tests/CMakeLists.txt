@@ -245,7 +245,8 @@ set_tests_properties(adversarial.backend_efficiency_m4 PROPERTIES
 add_test(NAME adversarial.mutation
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/mutation_test.py
-                 --jobs ${TC_TEST_JOBS})
+                 --jobs ${TC_TEST_JOBS}
+                 --jsonl ${CMAKE_BINARY_DIR}/frontend-memory-mutations.jsonl)
 set_tests_properties(adversarial.semantics_oracle adversarial.diagnostics
                      adversarial.pointer_state adversarial.filesystem
                      adversarial.release_workflow adversarial.runtime_size
@@ -289,6 +290,12 @@ add_test(NAME toolchain.frontend_memory_evidence
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_evidence.py
                  --selftest)
+add_test(NAME toolchain.frontend_memory_attestation
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_attestation.py
+                 --selftest --repo owner/repo
+                 --workflow .github/workflows/ci.yml
+                 --ref refs/tags/v0.0.52 --commit 0000000000000000000000000000000000000000)
 add_test(NAME toolchain.frontend_memory_fixtures
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_fixtures.py
@@ -317,6 +324,21 @@ if(TC_FRONTEND_MEMORY_STATS)
                      --repeat 2)
     set_tests_properties(frontend.memory_baseline PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME frontend.memory_time
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_gate_reports.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --output-dir ${CMAKE_BINARY_DIR}/frontend-memory-time
+                     --time-only --time-repeat 5)
+    set_tests_properties(frontend.memory_time PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME frontend.memory_reproducible
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_reproducible.py
+                     --output-dir ${CMAKE_BINARY_DIR}/frontend-memory-reproducible
+                     --jobs ${TC_TEST_JOBS})
+    set_tests_properties(frontend.memory_reproducible PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 1200 RUN_SERIAL TRUE)
     add_test(NAME frontend.memory_stress
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_stress.py
@@ -356,6 +378,7 @@ if(TC_FRONTEND_MEMORY_STATS)
 endif()
 set_tests_properties(toolchain.frontend_memory_contract
                      toolchain.frontend_memory_fixtures
+                     toolchain.frontend_memory_attestation
                      adversarial.frontend_memory
                      PROPERTIES LABELS "toolchain;fast" TIMEOUT 180)
 add_test(NAME toolchain.runtime_size_fixtures
@@ -1240,6 +1263,9 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit toolchain)
     elseif(tc_test_name STREQUAL "frontend.memory_lifecycle")
         list(APPEND tc_labels unit toolchain)
+    elseif(tc_test_name STREQUAL "frontend.memory_time" OR
+           tc_test_name STREQUAL "frontend.memory_reproducible")
+        list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "frontend.memory_stress")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "adversarial.frontend_memory_lifecycle")
@@ -1286,6 +1312,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
     set(tc_is_slow FALSE)
     if(tc_test_name STREQUAL "adversarial.mutation" OR
        tc_test_name STREQUAL "frontend.memory_baseline" OR
+       tc_test_name STREQUAL "frontend.memory_time" OR
+       tc_test_name STREQUAL "frontend.memory_reproducible" OR
        tc_test_name STREQUAL "frontend.memory_stress" OR
        tc_test_name STREQUAL "frontend.memory_preflight" OR
        tc_test_name MATCHES "long_branch|longterm|frontend_scale|fuzz|release\\.s10_audit" OR

@@ -186,7 +186,7 @@ jobs:
 
       - name: Configure and build audited commit
         run: |
-          cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON
           cmake --build build -j "$(nproc)"
 
       - name: Verify candidate acceptance bundles
@@ -212,6 +212,8 @@ jobs:
             --dir .tmp/candidate-bundle
           gh run download "$asan_run_id" --name asan-acceptance-bundle \
             --dir .tmp/asan-bundle
+          gh run download "$ci_run_id" --name g16-evidence-bundle \
+            --dir .tmp/g16-evidence
           python3 tests/tools/acceptance_bundle.py verify \
             --bundle .tmp/candidate-bundle \
             --build-dir build \
@@ -227,6 +229,13 @@ jobs:
             --commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/asan.yml \
             --event push --ref "refs/tags/$RELEASE_TAG"
+          python3 tests/tools/frontend_memory_attestation.py \
+            --check .tmp/g16-evidence \
+            --build-dir build \
+            --repo "$GITHUB_REPOSITORY" \
+            --workflow .github/workflows/ci.yml \
+            --ref "refs/tags/$RELEASE_TAG" \
+            --commit "$RELEASE_COMMIT"
 
       - name: Run release-only verification
         timeout-minutes: 30

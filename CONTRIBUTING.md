@@ -77,7 +77,7 @@ python3 tests/run.py --build-dir .tmp/build
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 # PR 影响分析（基础设施或共享契约变更自动回退全量）
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
-# 对抗测试（16 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
+# 对抗测试（17 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # harness 高负载压力回归
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure
@@ -104,7 +104,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 165 项（fast 85），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 6 项，共 171 项；收尾包含 2 项自动门禁与 51 项收尾检查，G0–G16a 全部通过；0.0.50 与 0.0.51 均已正式发布，0.0.52 G16a 已冻结。
+默认构建注册 166 项（fast 86），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 8 项，共 174 项；收尾包含 2 项自动门禁与 51 项收尾检查，G0–G16a 全部通过；0.0.50 与 0.0.51 均已正式发布，0.0.52 G16a 已冻结并通过最终复验。
 PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；
 `conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。发布工作流变更必须保持自动/手动 tag 的
 commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止
