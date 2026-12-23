@@ -68,6 +68,7 @@ ASAN_TESTS = {
     "frontend.memory_unit", "frontend.memory_lifecycle", "frontend.memory_di",
     "oom.unit", "contract.unit", "sem.unit", "frontend.memory_baseline",
 }
+ASAN_FIXTURE_SETUPS = {"toolchain.frontend_memory_fixtures"}
 REQUIRED_MEASUREMENTS = {
     "G16a": {
         ("FM-00", "B0", "deterministic_core"),
@@ -1343,8 +1344,17 @@ def validate_reproducible_report(path: Path, candidate_hash: str,
 def validate_asan_log(path: Path) -> None:
     require(path.is_file() and not path.is_symlink(), f"invalid ASan log: {path}")
     text = path.read_text(encoding="utf-8", errors="replace")
-    require("100% tests passed out of 7" in text or
-            "100% tests passed, 0 tests failed out of 7" in text,
+    fixture_name = "toolchain.frontend_memory_fixtures"
+    has_fixture = re.search(
+        rf"\bTest\s+#\d+:\s+{re.escape(fixture_name)}\b", text) is not None
+    summaries = (
+        ("100% tests passed out of 8",
+         "100% tests passed, 0 tests failed out of 8")
+        if has_fixture else
+        ("100% tests passed out of 7",
+         "100% tests passed, 0 tests failed out of 7")
+    )
+    require(any(summary in text for summary in summaries),
             "ASan log does not record all seven focused checks passing")
     for name in sorted(ASAN_TESTS):
         require(re.search(rf"\bTest\s+#\d+:\s+{re.escape(name)}\b", text) is not None,
@@ -1355,7 +1365,9 @@ def validate_asan_log(path: Path) -> None:
 
 
 def validate_asan_junit(path: Path) -> None:
-    validate_test_artifact(path, expected_names=ASAN_TESTS, exact_names=True)
+    actual = validate_test_artifact(path, expected_names=ASAN_TESTS, exact_names=False)
+    require(actual <= ASAN_TESTS | ASAN_FIXTURE_SETUPS,
+            "ASan JUnit contains unrelated tests")
 
 
 def validate_supplemental(evidence: dict, phase: dict, manifest: dict,

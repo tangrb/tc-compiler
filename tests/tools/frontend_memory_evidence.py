@@ -28,6 +28,7 @@ from frontend_memory_contract import (
     REQUIRED_MEASUREMENTS,
     STAGE_TAGS,
     ASAN_TESTS,
+    ASAN_FIXTURE_SETUPS,
     ContractError,
     annotated_tag_commit,
     ctest_test_names,
@@ -772,6 +773,27 @@ def selftest() -> dict:
             f'<testsuite tests="7" failures="0" errors="0" skipped="0" disabled="0">'
             f'{cases}</testsuite>', encoding="utf-8")
         validate_asan_junit(asan_junit)
+        asan_names = sorted(ASAN_TESTS | ASAN_FIXTURE_SETUPS)
+        asan_text = "".join(
+            f"{index}/8 Test #{index}: {name}  Passed\n"
+            for index, name in enumerate(asan_names, 1))
+        asan_text += "100% tests passed, 0 tests failed out of 8\n"
+        asan_log.write_text(asan_text, encoding="utf-8")
+        validate_asan_log(asan_log)
+        asan_cases = "".join(f'<testcase name="{name}"/>' for name in asan_names)
+        asan_junit.write_text(
+            f'<testsuite tests="8" failures="0" errors="0" skipped="0" disabled="0">'
+            f'{asan_cases}</testsuite>', encoding="utf-8")
+        validate_asan_junit(asan_junit)
+        asan_junit.write_text(
+            '<testsuite tests="8" failures="0" errors="0" skipped="0" disabled="0">'
+            f'{cases}<testcase name="unrelated"/></testsuite>', encoding="utf-8")
+        try:
+            validate_asan_junit(asan_junit)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("ASan JUnit accepted an unrelated testcase")
         asan_log.write_text("1/7 tests passed\nERROR: AddressSanitizer: failure\n",
                             encoding="utf-8")
         try:
