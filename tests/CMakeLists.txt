@@ -246,7 +246,7 @@ add_test(NAME adversarial.mutation
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/mutation_test.py
                  --jobs ${TC_TEST_JOBS}
-                 --jsonl ${CMAKE_BINARY_DIR}/frontend-memory-mutations.jsonl)
+                 --jsonl ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-mutations.jsonl)
 set_tests_properties(adversarial.semantics_oracle adversarial.diagnostics
                      adversarial.pointer_state adversarial.filesystem
                      adversarial.release_workflow adversarial.runtime_size

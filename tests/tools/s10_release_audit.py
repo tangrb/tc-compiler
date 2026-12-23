@@ -490,6 +490,9 @@ def check_release_surface(failures: list[str]) -> None:
     tests = cmake("tests/CMakeLists.txt")
     if not re.search(r"add_test\s*\(\s*NAME\s+release\.layout\b", tests, re.S):
         failures.append(f"{CASE_ID}: relocated release-layout test is not registered")
+    if "--jsonl ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-mutations.jsonl" not in tests:
+        failures.append(
+            f"{CASE_ID}: frontend-memory mutation records must remain beneath .tmp/")
     workflow = read(".github/workflows/release.yml")
     check_release_workflow(failures, workflow)
     check_release_gate_surface(failures)
@@ -503,6 +506,7 @@ def check_release_surface(failures: list[str]) -> None:
             "tests/tools/frontend_memory_stage_reports.py",
             "tests/tools/frontend_memory_evidence.py",
             "tests/tools/frontend_memory_reproducible.py",
+             "path: .tmp/frontend-memory-mutations.jsonl\n",
              "path: .tmp/frontend-memory-mutations\n",
              "--mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl",
             "name: g16-evidence-bundle",

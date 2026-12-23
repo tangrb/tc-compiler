@@ -156,6 +156,7 @@ def ci_structure_failures(text: str) -> list[str]:
             "tests/tools/frontend_memory_stage_reports.py",
             "tests/tools/frontend_memory_evidence.py",
             "tests/tools/frontend_memory_reproducible.py",
+             "path: .tmp/frontend-memory-mutations.jsonl\n",
              "path: .tmp/frontend-memory-mutations\n",
              "--mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl",
             "name: g16-evidence-bundle",
@@ -700,6 +701,9 @@ def main() -> int:
                   "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]", 1)),
              ("g16-job-missing", ci.replace("g16-evidence:", "g16-evidence-disabled:", 1)),
              ("g16-artifact-missing", ci.replace("name: g16-evidence-bundle", "name: forged-g16-bundle", 1)),
+               ("g16-mutation-upload-path", ci.replace(
+                   "path: .tmp/frontend-memory-mutations.jsonl",
+                   "path: build/frontend-memory-mutations.jsonl", 1)),
               ("g16-mutation-download-path", ci.replace(
                   "path: .tmp/frontend-memory-mutations",
                   "path: .tmp/frontend-memory-mutations.jsonl", 1)),
