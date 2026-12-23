@@ -23,17 +23,18 @@ semantic authorities.
 | G13 | 0.0.49 backend execution efficiency | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
 | G14 | 0.0.50 inline assembly and private intrinsics | **PASS** | [Gate report](TC-G14门禁报告-0.0.50.md), [Development test plan](../plans/TC开发计划-0.0.50.md), [Detailed design](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 | G15 | 0.0.51 release orchestration and safety | **PASS** | [Gate report](TC-G15门禁报告-0.0.51.md), [Development test plan](../plans/TC开发计划-0.0.51.md), [Detailed design](../designs/TC发布编排详细设计-0.0.51.md) |
-| G16a | 0.0.52 core frontend memory | **PASS** | [Gate report](TC-G16a门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md), [Detailed design](../designs/TC前端内存优化设计-0.0.52.md) |
+| G16a | 0.0.52 core frontend memory | **PASS (local candidate)** | [Gate report](TC-G16a门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md), [Detailed design](../designs/TC前端内存优化设计-0.0.52.md) |
 | G16b | 0.0.52 scale expansion | Pending | [Development test plan](../plans/TC开发计划-0.0.52.md) |
 
 ## Current conclusion
 
-- G0–G16a PASS. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- Version 0.0.52 G16a is frozen with rollback point `gate-v0.0.52-g16a`; all M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass.
+- G0–G15 PASS. The current repaired G16a candidate `2da89b2f` passes local verification. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
+- The existing `gate-v0.0.52-g16a` points to `f3dcee3`, an ancestor of the current candidate, but it is not the current candidate's formal freeze tag. CI/ASan, the signed G16 bundle and a corrective gate tag for the current candidate have not been generated.
+- The current G16a candidate preserves older arena blocks on release, enforces the time gate with frozen five-iteration sampling, binds reproducible builds to the candidate compiler, corrects `parse_other`/IR copied-byte telemetry and automates W32 DI. All M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass.
 - G16b remains pending; M4–M5 are not implemented and do not count as delivered capability.
 - The default suite registers 166 CTests (86 fast); statistics builds add 9 entries for 175 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
-- The G16a statistics build registers 175 CTests; evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, closeout logs/JUnit and an independent pass decision.
-- Final Homebrew Clang statistics-build verification passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 281 release-workflow adversarial checks.
+- The G16a statistics build registers 175 CTests; evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision.
+- Local Homebrew Clang statistics-build verification of the current candidate passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 281 release-workflow adversarial checks.
 - PRs run fast/impacted tests; pushes/tags run the full Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. Long-branch coverage remains release-only and nightly.
 - Test infrastructure provides bounded parallelism, identity-bound resume, evidence reuse, candidate bundles, impact analysis, process-tree snapshots and targeted incremental mutation. Performance reports use frozen calibration and current toolchain identity only.
 - Current capabilities, implementation boundaries and reproduction commands are in the
@@ -54,9 +55,9 @@ semantic authorities.
 | 0.0.51 release orchestration | `adversarial.release_workflow`, `release.s10_audit`, macOS `test-host` dependency, annotated gate-tag identity/ancestry, direct Release lookup, manual draft recovery, bounded tag CI/ASan wait and duplicate-release protection |
 | 0.0.52 M0 | [M0 record](TC-M0基线记录-0.0.52.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json), [development test plan](../plans/TC开发计划-0.0.52.md), [PhaseSpec schema](schemas/frontend-memory-phase-spec.schema.json), [fixture manifest schema](schemas/frontend-memory-fixture-manifest.schema.json), [frontend memory report schema](schemas/frontend-memory-report.schema.json), [G16 evidence schema](schemas/g16-evidence.schema.json) |
 | 0.0.52 M1 | [M1 record](TC-M1记录-0.0.52.md), `frontend.memory_unit`, `frontend.memory_baseline`, `frontend.memory_preflight_fd`, `adversarial.frontend_memory`, `adversarial.mutation` |
-| 0.0.52 M2 | [M2 record](TC-M2记录-0.0.52.md), `frontend.memory_di`, `frontend.memory_baseline`, `oom.unit`, `contract.unit`, `adversarial.frontend_memory`, `adversarial.mutation` |
+| 0.0.52 M2 | [M2 record](TC-M2记录-0.0.52.md), `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_baseline`, `oom.unit`, `contract.unit`, `adversarial.frontend_memory`, `adversarial.mutation` |
 | 0.0.52 M3 | [M3 record](TC-M3记录-0.0.52.md), `frontend.memory_lifecycle`, `frontend.memory_baseline`, `oom.unit`, `ct.unit`, `ir.unit`, `adversarial.frontend_memory_lifecycle`, `adversarial.mutation` |
-| 0.0.52 G16a | [G16a record](TC-G16a门禁报告-0.0.52.md), `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, full CTest, closeout, ASan/UBSan and the G16 evidence bundle |
+| 0.0.52 G16a | [G16a record](TC-G16a门禁报告-0.0.52.md), `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, full CTest, closeout, ASan/UBSan and the G16 evidence bundle |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the

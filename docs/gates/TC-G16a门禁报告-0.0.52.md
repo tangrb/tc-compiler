@@ -2,8 +2,14 @@
 
 ## 结论与范围
 
-**G16a PASS，回滚点为 `gate-v0.0.52-g16a`。** M1–M3 的前端内存、复制字节、分配次数、
-结构体尺寸与生命周期目标已满足；语言语义、诊断集合、冻结 IR、VM/AOT 产物、调试与确定性不变。
+**当前修复候选 `2da89b2f` 的 G16a 本地复验 PASS；正式冻结待 CI/签名证据与纠正 gate tag。**
+M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命周期目标已满足；语言语义、诊断集合、
+冻结 IR、VM/AOT 产物、调试与确定性不变。
+
+- 当前候选包含 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的
+  可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化。
+- 既有 `gate-v0.0.52-g16a` 指向 `f3dcee3`，是当前候选的祖先，但不是当前候选的正式冻结 tag；
+  当前候选的 CI/ASan、签名 G16 bundle 与纠正 gate tag 尚未生成。
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；
   builder copied bytes 16,239,167 B，相对 B0 下降 64.46%；前端分配 87 次，驱动预检 14,981 次。
@@ -13,7 +19,7 @@
 - DI 独立参考模型、候选/线性/分块、4096 上限、retained index、早期释放、token/source/CT/IR
   所有权、OOM、hash 碰撞、悬垂与文件身份对抗通过。
 - 统计构建注册 175 项，关键源码/证据变异 79 个。
-- 最终 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、
+- 当前候选本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、
   前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过。
 
 ## 证据入口
@@ -21,17 +27,17 @@
 | 入口 | 覆盖 |
 | --- | --- |
 | `frontend.memory_baseline` | Bfa deterministic_core/observational_full 与 FM-SMALL 报告、冻结阈值 |
-| `frontend.memory_time` | B0/Bfa 同迭代数时间双阈值 |
-| `frontend.memory_reproducible` | 两次独立 Release 统计构建与候选编译器/探针/确定性报告绑定 |
+| `frontend.memory_time` | 非 sanitizer `--time-only` 严格时间双阈值、冻结 5 次迭代与 B0 工具链身份 |
+| `frontend.memory_reproducible` | 读取 CMake 实际编译器/参数，比较候选与两次独立构建的探针及确定性报告 |
 | `frontend_memory_stage_reports.py` | 从 m1/m2/m3 annotated stage tag 重建 B1/B2/B3 与对应二进制 |
 | `frontend.memory_stress` | FM-00/FM-14/FM-15 确定性压力探针 |
 | `frontend.memory_di` / `frontend.memory_di_w32` | 独立 DI 参考模型、W64/W32、分块顺序与 4095/4096/4097 |
-| `frontend.memory_lifecycle` | retained lookup、scratch/ParseArena/CT/IR builder 释放与深度所有权 |
-| `frontend.memory_unit` | arena mark/release、SmallVec/ChunkVec、parse union、OOM 与规模边界 |
+| `frontend.memory_lifecycle` | retained lookup、scratch/ParseArena/CT/IR builder 释放、深度所有权、IR copied-byte 与 `parse_other` 遥测 |
+| `frontend.memory_unit` | arena mark/release 旧 block 链与嵌套 mark、SmallVec/ChunkVec、parse union、OOM 与规模边界 |
 | `adversarial.frontend_memory` | PhaseSpec、报告、schema、证据根、阈值、类型化补充证据、closeout 与回滚失败关闭 |
 | `adversarial.frontend_memory_lifecycle` | 50 轮独立生命周期与四 profile 确定性对抗 |
 | `adversarial.mutation` | 79 个关键源码/证据变异必须全部杀死 |
-| `toolchain.frontend_memory_evidence` | G16 bundle v2 生成器自测与身份/JUnit/结构化变异/类型化补充证据/时间采样证明失败关闭 |
+| `toolchain.frontend_memory_evidence` | G16 bundle v2 生成器自测与身份/JUnit/结构化变异/类型化补充证据/`time_sampling` 证明失败关闭 |
 | `toolchain.frontend_memory_attestation` | G16 bundle 与 CI attestation 绑定、失败关闭 |
 | 完整 CTest / closeout / ASan | 全 profile 回归、51 项收尾与宿主消毒器证据 |
 
@@ -45,8 +51,9 @@ CI 的 `g16-evidence` job 生成并签名 `g16-evidence-bundle` artifact，其 s
 ## 复现命令
 
 ```sh
+# 正式证据使用与 B0 相同的 Homebrew LLVM Clang；路径按本机调整。
 env -u PWD cmake -S . -B .tmp/build-0.0.52 -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON
+  -DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang -DTC_FRONTEND_MEMORY_STATS=ON
 env -u PWD cmake --build .tmp/build-0.0.52 -j 4
 env -u PWD ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
   --output-junit .tmp/g16a-ctest.xml
@@ -71,5 +78,5 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
   共同绑定。B1/B2/B3 则在证据宿主上从各自 annotated stage tag 重建，并绑定实际二进制。
 - 工具链清单绑定配置期工具路径；验证器要求 CMake 实际解析的 C 编译器路径与清单一致，探针二进制、
   测量脚本与报告分别由源码树、二进制和脚本摘要绑定，可复现构建使用与候选相同的编译器配置。
-  签名 bundle 的实际生成与 GitHub attestation 验证在提交后的 CI/Release 中执行。
+  当前候选的签名 bundle 实际生成与 GitHub attestation 验证在提交后的 CI/Release 中执行。
 - 核心阈值 CTest 可跨工具链比较冻结数值门槛；正式 G16 证据仍要求 B0 工具链身份与时间带。

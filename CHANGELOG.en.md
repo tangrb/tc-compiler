@@ -7,15 +7,16 @@
 - Acceptance now defaults to itemized CTest execution with per-item checkpoints, a soft time budget and identity-bound resume, preventing external timeouts from discarding batch progress.
 - Delivered 0.0.52 frontend-memory optimization: a private statistics build, deterministic fixtures/PhaseSpec/schemas, parse hot-spot reduction and SEM DI sparsification, without changing the default product CLI, language semantics, frozen IR or target runtime.
 - Delivered 0.0.52 M3 lifecycle work: separate compilation/SEM/function/CT/IR-builder/frozen-IR arenas, publish retained member indices, deep-freeze IR ownership and release scratch/ParseArenas after their last consumers.
-- Delivered 0.0.52 G16a: arena mark/release, compact analysis arenas, 512 KiB/1 MiB/4 MiB stress tests and a fail-closed G16 evidence-bundle tool; the gate passes with rollback point `gate-v0.0.52-g16a`.
+- Delivered 0.0.52 G16a: compact analysis arenas, 512 KiB/1 MiB/4 MiB stress tests and a fail-closed G16 evidence-bundle tool. The current repaired candidate passes local verification; formal CI/signed evidence and a corrective gate tag have not been generated. The existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`.
+- Current 0.0.52 G16a candidate: arena release preserves older blocks, the time gate runs strictly only in non-sanitizer `--time-only` mode with frozen five-iteration sampling, reproducible builds bind the actual CMake compiler and candidate probe, `parse_other`/IR copied-byte telemetry is corrected, and W32 DI is automated.
 - Fixed duplicate diagnostic virtual sequence numbers across functions with a private structured ordering key while preserving the frozen `TcDiagnostic` layout.
-- Upgraded G16 evidence to v2 with fail-closed stage tag/commit, source/binary/actual-compiler/toolchain identity, threshold recomputation, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, closeout logs/JUnit and an independent pass decision; added time-threshold and reproducible-build CTests.
+- Upgraded G16 evidence to v2 with fail-closed stage tag/commit, source/binary/actual-compiler/toolchain identity, threshold recomputation, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision; added strict time-threshold, candidate-bound reproducible-build and W32 DI CTests.
 
 ### Verification
 
 - FM-00 Bfa: parse peak 23,263,216 B, SEM peak 4,512,992 B and CLI peak 49,412,080 B; copied bytes are down 64.46% from B0 and FM-SMALL remains 196,608 B.
 - The statistics build registers 175 CTests, 79 critical source/evidence mutants and 61 frontend-memory fail-closed checks; G16a evidence bundle v2 validates schema, stage identity, typed supplemental evidence and per-file hashes.
-- Final Homebrew Clang statistics-build verification passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 281 release-workflow adversarial checks.
+- Local Homebrew Clang statistics-build verification of the current candidate passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 281 release-workflow adversarial checks.
 
 ## [0.0.51]
 

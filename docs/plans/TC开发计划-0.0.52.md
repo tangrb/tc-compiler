@@ -217,6 +217,9 @@
 | `frontend.memory_unit` | arena mark、SmallVec、ChunkVec、parse union、尺寸 | `unit`, `fast` |
 | `frontend.memory_baseline` | 直接 API 与 CLI 分阶段 B0/B1/B2/B3/Bfa/Bfb、正式门槛 | `toolchain`, `slow` |
 | `frontend.memory_di` | DI 候选、线性、分块、4096 上限、顺序 | `unit`, `fast` |
+| `frontend.memory_di_w32` | W32 DI 候选、线性、分块、4096 上限与顺序 | `unit`, `fast` |
+| `frontend.memory_time` | 非 sanitizer Release 时间双阈值、冻结 5 次迭代与 B0 工具链身份 | `toolchain`, `slow` |
+| `frontend.memory_reproducible` | CMake 实际编译器/参数绑定的候选与独立构建探针/报告一致性 | `toolchain`, `slow` |
 | `frontend.memory_lifecycle` | retained index、早期释放、IR 字符串所有权 | `unit`, `fast` |
 | `frontend.memory_preflight` | stdio 矩阵、import 预检、文件身份 | `toolchain`, `slow` |
 | `frontend.memory_stress` | 512 KiB/1 MiB/4 MiB 压力 fixture | `toolchain`, `slow` |
@@ -381,7 +384,7 @@ cmake -S . -B .tmp/build-0.0.52 -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON
 cmake --build .tmp/build-0.0.52 -j 4
 ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
-  -R '^(frontend\.memory_lifecycle|frontend\.memory_unit|frontend\.memory_di|oom\.unit|ct\.unit|ir\.unit|sem\.unit)$'
+  -R '^(frontend\.memory_lifecycle|frontend\.memory_unit|frontend\.memory_di|frontend\.memory_di_w32|oom\.unit|ct\.unit|ir\.unit|sem\.unit)$'
 python3 tests/tools/frontend_memory_baseline.py --build-dir .tmp/build-0.0.52 \
   --phase B3 --fixture FM-00 --output .tmp/frontend_memory/B3-FM-00.json \
   --repeat 2 --verify-repeat --check-thresholds

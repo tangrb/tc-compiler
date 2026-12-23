@@ -11,9 +11,9 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Language version | `0.0.50` |
 | Contract version | `2` |
 | Toolchain version | `0.0.52` |
-| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, and 0.0.52 core frontend-memory optimization |
-| Gates | G0–G16a PASS |
-| Current stage | v0.0.51 is released; 0.0.52 G16a is frozen with rollback point `gate-v0.0.52-g16a`; G16b is not yet accepted |
+| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, and 0.0.52 core frontend-memory optimization (current G16a candidate) |
+| Gates | G0–G15 PASS; the current repaired G16a candidate passes locally, with formal CI/signed evidence and a corrective tag pending |
+| Current stage | v0.0.51 is released; the current 0.0.52 G16a candidate is `2da89b2f`, while the existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`; G16b is not yet accepted |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -251,7 +251,7 @@ publication.
   joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
   negative mutations, tool/module/runtime-buffer failure closure, harness deadline/cleanup/
-  process-identity checks, 44 layout mutants and 72 critical source/evidence mutants.
+  process-identity checks, 44 layout mutants and 79 critical source/evidence mutants.
 - The real runtime allocator aligns headers and payloads to 16 bytes; `runtime.allocator` covers
   alignment, splitting, reuse, realloc and capacity boundaries, while
   `conformance.s11_runtime_alloc` covers four-profile 16 KiB float tokens and mixed reads.
@@ -275,11 +275,11 @@ publication.
 - PRs run fast and impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
-- **G0–G16a PASS.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- 0.0.52 G16a is frozen and passes: M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets all pass. FM-00 Bfa CLI peak is 49,412,080 B, FM-SMALL remains 196,608 B, and the 512 KiB/1 MiB/4 MiB stress fixtures pass. The rollback point is `gate-v0.0.52-g16a`. The statistics build registers 175 CTests; G16b remains pending.
-- Final Homebrew Clang statistics-build verification for 0.0.52 passes: **175/175** CTests, **51/51** closeout checks, **79/79** critical source/evidence mutants, **61** frontend-memory fail-closed checks, **8/8** focused ASan/UBSan checks (plus one fixture setup) and **281** release-workflow adversarial checks.
+- **G0–G15 PASS; the current repaired G16a candidate passes locally.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
+- The current 0.0.52 G16a candidate `2da89b2f` preserves older arena blocks on release, enforces the time gate with frozen five-iteration sampling, binds reproducible builds to the candidate compiler, corrects `parse_other`/IR copied-byte telemetry and automates W32 DI. All M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass. FM-00 Bfa CLI peak is 49,412,080 B, FM-SMALL remains 196,608 B, and the 512 KiB/1 MiB/4 MiB stress fixtures pass. The existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3` and is not the current candidate's formal freeze tag; CI/ASan, the signed G16 bundle and a corrective gate tag for the current candidate have not been generated. G16b remains pending.
+- Local Homebrew Clang statistics-build verification of the current 0.0.52 candidate passes: **175/175** CTests, **51/51** closeout checks, **79/79** critical source/evidence mutants, **61** frontend-memory fail-closed checks, **8/8** focused ASan/UBSan checks (plus one fixture setup) and **281** release-workflow adversarial checks.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
-- CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. The macOS `g16-evidence` CI job also generates and signs the G16 evidence bundle with typed stress, reproducible-build and ASan/UBSan supplemental evidence. Release verifies all three same-commit bundles and their semantics, then runs only release-only long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
+- CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. The macOS `g16-evidence` CI job also generates and signs the G16 evidence bundle with typed stress, reproducible-build and ASan/UBSan supplemental evidence. `time_sampling` binds the frozen iteration count, warmup count and candidate/baseline observational report hashes. Release verifies all three same-commit bundles and their semantics, then runs only release-only long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
   the [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md) and
   [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md),
@@ -362,7 +362,7 @@ from `PATH`.
 | [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, B1 results, evidence entry points and current limits |
 | [0.0.52 M2 record](docs/gates/TC-M2记录-0.0.52.md) | SEM DI sparsification, B2 results, evidence entry points and current limits |
 | [0.0.52 M3 record](docs/gates/TC-M3记录-0.0.52.md) | Lifecycle and retained index, B3 results, evidence entry points and current limits |
-| [0.0.52 G16a record](docs/gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and rollback point |
+| [0.0.52 G16a record](docs/gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and current-candidate formal-freeze status |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
 | [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |

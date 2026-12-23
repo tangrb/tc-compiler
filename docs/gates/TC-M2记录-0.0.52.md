@@ -4,11 +4,11 @@
 
 M2 已冻结 SEM DI 稀疏化：可达 `var` 候选过滤、参数不占位、线性 CFG 快速路径、256 候选分块 in/out pool、虚拟诊断 sequence 有序插入、4096 上限与 OOM 优先级，以及 candidate/block/pool/linear 遥测。语言语义、诊断集合、冻结 IR 和目标运行时不变。
 
-证据等级：E3（W64/W32 产品对拍与 B2 探针）；完整回归与对抗为 E4。回滚点为 `m2-v0.0.52`。G16a 已通过，见 [G16a 记录](TC-G16a门禁报告-0.0.52.md)；G16b 尚未验收。
+证据等级：E3（W64/W32 产品对拍与 B2 探针）；完整回归与对抗为 E4。回滚点为 `m2-v0.0.52`。G16a 当前修复候选 `2da89b2f` 本地复验通过，正式 CI/签名证据与纠正 gate tag 尚未生成，见 [G16a 记录](TC-G16a门禁报告-0.0.52.md)；G16b 尚未验收。
 
 ## 证据入口
 
-- `frontend.memory_di`：独立数据流参考模型、21 个语义/规模/上限场景与 64 个固定种子生成式场景、W64/W32 对拍。
+- `frontend.memory_di`、`frontend.memory_di_w32`：独立数据流参考模型、21 个语义/规模/上限场景与 64 个固定种子生成式场景、W64/W32 对拍。
 - `frontend.memory_baseline`：FM-00 B2 deterministic_core、时间双阈值与正式门槛。
 - `oom.unit`：300 候选 DI 压力源码逐分配点失败注入。
 - `contract.unit`：诊断有序插入、非法记录与 OOM。
@@ -21,7 +21,7 @@ cmake -S . -B .tmp/build-0.0.52 -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON
 cmake --build .tmp/build-0.0.52 -j 4
 ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
-  -R '^(frontend\.memory_di|frontend\.memory_baseline|oom\.unit|contract\.unit)$'
+  -R '^(frontend\.memory_di|frontend\.memory_di_w32|frontend\.memory_baseline|oom\.unit|contract\.unit)$'
 python3 tests/tools/frontend_memory_di.py --build-dir .tmp/build-0.0.52 \
   --require-m2 --fuzz-count 64 --output .tmp/frontend_memory/B2-di-w64.json
 python3 tests/tools/frontend_memory_di.py --build-dir .tmp/build-0.0.52 \

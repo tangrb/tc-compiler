@@ -7,15 +7,16 @@
 - acceptance 全量运行默认改为逐项 CTest 执行与逐项 checkpoint，新增软时间预算和身份绑定续跑，避免外层超时丢失整批进度。
 - 0.0.52 前端内存优化：私有统计构建、确定性 fixture/PhaseSpec/schema、Parse 热点瘦身与 SEM DI 稀疏化；默认产品 CLI、语言语义、冻结 IR 和目标运行时不变。
 - 0.0.52 M3 生命周期：分离 compilation/SEM/function/CT/IR builder/冻结 IR arena，发布 retained member 索引，深度冻结 IR 所有权，并在最后消费者后释放 scratch 与 ParseArena。
-- 0.0.52 G16a：补齐 arena mark/release、compact 分析 arena、512 KiB/1 MiB/4 MiB 压力测试与失败关闭的 G16 证据 bundle 工具；门禁通过并建立 `gate-v0.0.52-g16a` 回滚点。
+- 0.0.52 G16a：补齐 compact 分析 arena、512 KiB/1 MiB/4 MiB 压力测试与失败关闭的 G16 证据 bundle 工具；当前修复候选本地复验通过，正式 CI/签名证据与纠正 gate tag 尚未生成。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`。
+- 0.0.52 G16a 当前候选：arena release 保留旧 block 链，时间门禁仅在非 sanitizer `--time-only` 模式严格执行并绑定冻结 5 次采样，可复现构建绑定 CMake 实际编译器与候选探针，修正 `parse_other` 与 IR copied-byte 遥测，自动化 W32 DI。
 - 修复跨函数诊断虚拟序号重复，引入私有结构化诊断排序键并保持 `TcDiagnostic` 冻结布局不变。
-- G16 证据升级为 v2：阶段 tag/commit、源码/二进制/实际编译器/工具链身份、阈值重算、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan 证据、closeout 日志/JUnit 与独立通过决策全部失败关闭；新增时间双阈值和可复现构建 CTest。
+- G16 证据升级为 v2：阶段 tag/commit、源码/二进制/实际编译器/工具链身份、阈值重算、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan 证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策全部失败关闭；新增严格时间双阈值、候选绑定可复现构建与 W32 DI CTest。
 
 ### 验证
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；copied bytes 相对 B0 下降 64.46%，FM-SMALL CLI peak 保持 196,608 B。
 - 统计构建注册 175 项，关键源码/证据变异 79 个，前端内存失败关闭检查 61 项；G16a 证据 bundle v2 校验 schema、阶段身份、类型化补充证据与逐文件哈希。
-- 最终 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过。
+- 当前候选本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过。
 
 ## [0.0.51]
 

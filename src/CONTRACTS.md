@@ -153,7 +153,8 @@ contract check.
   1 MiB for large builders. Analysis-owned compilation/SEM/function/CT/IR-builder/frozen-IR arenas
   also use the compact policy so independent arenas do not add 64 KiB reservations to tiny programs.
   Host-only `tc_arena_mark()`/`tc_arena_release()` use a monotonically increasing generation cookie,
-  LIFO mark stack and fail-closed validation; release preserves cumulative `total` semantics.
+  LIFO mark stack and fail-closed validation; release preserves the older block chain and cumulative
+  `total` semantics.
   `TC_TARGET_RUNTIME` retains the fixed 64 KiB block policy and frozen layout.
 - Frontend tokens use stable 16 KiB chunks. Small construction vectors keep four inline items,
   spill to a nested ConstructScratchArena and freeze to exact retained arrays. Each body, field,
@@ -165,8 +166,9 @@ contract check.
   Driver import preflight destroys its token arena after each logical line and reopens one input
   descriptor at a time, verifying its recorded identity before reading. Raw asm bodies
   are tracked across physical lines so import-looking raw text is not queued as a module.
-- Vector telemetry roles are explicit parameters compiled out of default builds; default and
-  statistics builds share the same `TcChunkVec` layout and default builds contain no statistics fields.
+- Vector telemetry roles are explicit parameters compiled out of default builds, including the
+  zero-valued `parse_other` role; default and statistics builds share the same `TcChunkVec` layout and
+  default builds contain no statistics fields.
 - SEM DI retains bits only for reachable `var` reads, assignment/`read` targets, field-path bases
   and `addr` escapes. Parameters, constants and module statics do not consume DI bits. Linear CFGs
   use one source-order pass; general CFGs process 256-candidate blocks with one reusable in/out pool.
@@ -180,7 +182,8 @@ contract check.
   CFG/DI/flow storage is released when `check_body` returns.
 - CT values and cached images belong to the CT arena. IR finalization deep-copies every retained
   array, string, operand field path, raw-asm auxiliary array and initializer image into the frozen
-  IR arena before publishing `TcIR`; builder and CT arenas are then destroyed. Parse arenas are
+  IR arena before publishing `TcIR`; copied-byte telemetry accounts for every retained write and
+  span-index growth. Builder and CT arenas are then destroyed. Parse arenas are
   released after SEM-only retained publication or after successful IR finalization. Stable CT
   result tables and value trees are retained in the compilation arena so existing private CT
   queries remain valid after analysis returns; later image materialization uses that arena.
@@ -1145,7 +1148,7 @@ Current implementation status:
 | 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds |
 | 0.0.52 M2 SEM DI sparsification | reachable candidate filtering, parameter-free DI bits, linear CFG fast path, 256-candidate chunk pools, virtual diagnostic sequence/ordered insertion, 4096/OOM priority and DI telemetry implemented; FM-00 B2 meets frozen M2 thresholds |
 | 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds |
-| 0.0.52 G16a core frontend memory | compact analysis arenas, host-only arena mark/release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, Release time and reproducible-build checks, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 implemented; typed stress/reproducible/ASan supplemental evidence, strict closeout logs/JUnit and actual-compiler identity are validated; sanitizer builds skip only Release wall-time bands; G16a PASS with rollback tag `gate-v0.0.52-g16a`; G16b pending |
+| 0.0.52 G16a core frontend memory | compact analysis arenas, older-block-preserving host arena release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, strict non-sanitizer time checks with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, W32/W64 DI automation, complete `parse_other`/IR copied-byte telemetry, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 with `time_sampling` implemented; typed stress/reproducible/ASan supplemental evidence, strict closeout logs/JUnit and actual-compiler identity are validated; sanitizer builds skip only Release wall-time bands; current candidate `2da89b2f` passes local G16a verification, while its CI/ASan, signed bundle and corrective gate tag remain pending; the existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`; G16b pending |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

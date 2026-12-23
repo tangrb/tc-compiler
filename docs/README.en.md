@@ -101,7 +101,7 @@ Chinese: [README.md](README.md)。
 | [0.0.52 M1 record](gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, FM-00 B1, evidence entry points and current limits |
 | [0.0.52 M2 record](gates/TC-M2记录-0.0.52.md) | SEM DI sparsification, FM-00 B2, evidence entry points and current limits |
 | [0.0.52 M3 record](gates/TC-M3记录-0.0.52.md) | Lifecycle partitions, retained index, deep IR freeze, B3 and 50 adversarial rounds |
-| [0.0.52 G16a record](gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and rollback point |
+| [0.0.52 G16a record](gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and current-candidate formal-freeze status |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |
 | [Acceptance bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | Candidate/ASan content identity, phase summaries, evidence and file hashes |
 | [Acceptance bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | Repository, workflow, run, event, ref, timestamp and runner identity for a bundle |
@@ -121,8 +121,8 @@ Current capabilities, verification scope and limits are maintained in
 [gate status](gates/README.en.md). This page is navigation only and does not duplicate
 capability lists or test counts.
 
-- Current toolchain version is 0.0.52, language version is 0.0.50 and contract version is 2; G0–G16a PASS and both v0.0.50 and v0.0.51 are released.
-- Version 0.0.52 G16a is frozen and passes final verification; G16b remains pending and M4–M5 are not implemented.
+- Current toolchain version is 0.0.52, language version is 0.0.50 and contract version is 2. G0–G15 PASS, the current repaired G16a candidate `2da89b2f` passes local verification, and both v0.0.50 and v0.0.51 are released.
+- Formal CI/signed evidence and a corrective gate tag for the current 0.0.52 G16a candidate have not been generated; the existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`. G16b remains pending and M4–M5 are not implemented.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),
   [inline assembly/runtime intrinsics design](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
   and [development test plan](plans/TC开发计划-0.0.50.md) are frozen; G14 PASS, branch closeout is complete and v0.0.50 is released.
