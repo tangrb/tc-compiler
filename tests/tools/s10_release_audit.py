@@ -516,6 +516,7 @@ def check_release_surface(failures: list[str]) -> None:
             f"{CASE_ID}: candidate bundle does not depend on the macOS host job")
     for needle in (
             "g16-evidence:",
+            "tests/tools/frontend_memory_fixtures.py",
             "tests/tools/frontend_memory_stage_reports.py",
             "tests/tools/frontend_memory_evidence.py",
             "tests/tools/frontend_memory_reproducible.py",

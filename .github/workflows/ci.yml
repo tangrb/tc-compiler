@@ -415,6 +415,11 @@ jobs:
           name: frontend-memory-mutations
           path: .tmp/frontend-memory-mutations
 
+      - name: Materialize frontend memory fixtures
+        run: |
+          python3 tests/tools/frontend_memory_fixtures.py \
+            --check --output-dir .tmp/frontend_memory
+
       - name: Rebuild stage reports and binaries
         run: |
           python3 tests/tools/frontend_memory_stage_reports.py \
