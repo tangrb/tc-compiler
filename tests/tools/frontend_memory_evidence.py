@@ -148,6 +148,18 @@ def copy_binary(source: Path, target: Path) -> str:
     return sha256_bytes(data)
 
 
+def measurement_binary_artifact(source: Path | None, target: Path, output_dir: Path,
+                                key: tuple[str, str],
+                                cache: dict[tuple[str, str], tuple[str, str]],
+                                baseline_hash: str) -> tuple[str | None, str]:
+    if source is None:
+        return None, baseline_hash
+    if key not in cache:
+        digest = copy_binary(source, target)
+        cache[key] = (target.relative_to(output_dir).as_posix(), digest)
+    return cache[key]
+
+
 def copy_stress_evidence(source: Path, output_dir: Path) -> dict:
     report = load_json(source)
     target_dir = output_dir / "evidence/supplemental/stress"
@@ -460,16 +472,10 @@ def generate(args: argparse.Namespace) -> dict:
                     source_tree_sha256(expected_commit),
                     f"report source tree mismatch: {fixture}/{kind}")
         binary_key = (fixture, kind)
-        if binary_source is None:
-            binary_relative = None
-            binary_hash = baseline_hash
-        elif binary_key not in binary_cache:
-            binary_target = output_dir / "evidence/binaries" / f"{fixture}-{kind}.bin"
-            binary_hash = copy_binary(binary_source, binary_target)
-            binary_cache[binary_key] = (
-                binary_target.relative_to(output_dir).as_posix(), binary_hash)
-        else:
-            binary_relative, binary_hash = binary_cache[binary_key]
+        binary_target = output_dir / "evidence/binaries" / f"{fixture}-{kind}.bin"
+        binary_relative, binary_hash = measurement_binary_artifact(
+            binary_source, binary_target, output_dir, binary_key, binary_cache,
+            baseline_hash)
         require(report["build"]["binary_sha256"] == binary_hash,
                 f"report binary mismatch: {fixture}/{kind}")
         target = output_dir / "evidence/measurements" / \
@@ -629,6 +635,23 @@ def selftest() -> dict:
             "G16a test set is missing the stress entry")
     with tempfile.TemporaryDirectory(prefix="frontend-evidence-selftest-", dir=ROOT / ".tmp") as tmp:
         root = Path(tmp)
+        binary = root / "candidate.bin"
+        binary.write_bytes(b"candidate")
+        binary_cache = {}
+        binary_target = root / "evidence/binaries/FM-00-Bfa.bin"
+        binary_artifact = measurement_binary_artifact(
+            binary, binary_target, root, ("FM-00", "Bfa"), binary_cache, "a" * 64)
+        require(binary_artifact == (
+            "evidence/binaries/FM-00-Bfa.bin", sha256_bytes(b"candidate")),
+            "measurement binary artifact path was not retained")
+        require(measurement_binary_artifact(
+            binary, binary_target, root, ("FM-00", "Bfa"), binary_cache,
+            "a" * 64) == binary_artifact,
+            "measurement binary artifact cache changed identity")
+        require(measurement_binary_artifact(
+            None, binary_target, root, ("FM-00", "B0"), binary_cache,
+            "a" * 64) == (None, "a" * 64),
+            "frozen B0 measurement binary identity changed")
         build = root / "build"
         build.mkdir()
         compiler_dir = build / "CMakeFiles/4.4.2"
