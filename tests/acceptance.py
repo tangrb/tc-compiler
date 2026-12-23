@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
+import functools
 import hashlib
 import json
 import math
@@ -1034,7 +1035,39 @@ def reuse_closeout_records(items: list[Item], identity: dict,
     return records
 
 
-def parse_junit(path: Path, expected: list[Item]) -> dict[str, dict]:
+@functools.lru_cache(maxsize=None)
+def ctest_fixture_setups(build_dir: Path) -> dict[str, frozenset[str]]:
+    result = subprocess.run(
+        ["ctest", "--test-dir", str(build_dir), "--show-only=json-v1"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    if result.returncode != 0:
+        raise AcceptanceError(
+            "cannot inspect CTest fixtures: " +
+            result.stderr.decode("utf-8", "replace").strip())
+    try:
+        tests = json.loads(result.stdout.decode("utf-8"))["tests"]
+    except (KeyError, TypeError, ValueError) as exc:
+        raise AcceptanceError("CTest returned invalid fixture metadata") from exc
+    fixture_setups: dict[str, set[str]] = {}
+    required: dict[str, set[str]] = {}
+    for test in tests:
+        name = test.get("name")
+        if not isinstance(name, str) or not name:
+            raise AcceptanceError("CTest fixture metadata has an unnamed test")
+        properties = {item["name"]: item.get("value")
+                      for item in test.get("properties", [])}
+        for fixture in properties.get("FIXTURES_SETUP", []):
+            fixture_setups.setdefault(fixture, set()).add(name)
+        required[name] = set(properties.get("FIXTURES_REQUIRED", []))
+    return {
+        name: frozenset().union(*(fixture_setups[fixture]
+                                  for fixture in fixtures))
+        for name, fixtures in required.items()
+    }
+
+
+def parse_junit(path: Path, expected: list[Item],
+                allowed_extra: set[str] | frozenset[str] = frozenset()) -> dict[str, dict]:
     try:
         descriptor = _open_regular_file(path)
         with os.fdopen(descriptor, "rb") as stream:
@@ -1078,12 +1111,22 @@ def parse_junit(path: Path, expected: list[Item]) -> dict[str, dict]:
                        "returncode": 0 if status == PASSED else 1,
                        "reason": reason}
     expected_ids = {item.id for item in expected}
+    allowed_extra_ids = set(allowed_extra) - expected_ids
     missing = sorted(expected_ids - set(cases))
-    unexpected = sorted(set(cases) - expected_ids)
+    unexpected = sorted(set(cases) - expected_ids - allowed_extra_ids)
     if missing:
         raise AcceptanceError("JUnit is missing testcases: " + ", ".join(missing))
+    missing_setups = sorted(allowed_extra_ids - set(cases))
+    if missing_setups:
+        raise AcceptanceError(
+            "JUnit is missing fixture setup testcases: " + ", ".join(missing_setups))
     if unexpected:
         raise AcceptanceError("JUnit has unexpected testcases: " + ", ".join(unexpected))
+    failed_setups = sorted(name for name in allowed_extra_ids
+                           if cases[name]["status"] != PASSED)
+    if failed_setups:
+        raise AcceptanceError(
+            "CTest fixture setup failed: " + ", ".join(failed_setups))
     raw_count = root.get("tests")
     if raw_count is not None:
         try:
@@ -1107,10 +1150,13 @@ def execute_ctest_batch(items: list[Item], build_dir: Path,
     command = ["ctest", "--test-dir", str(build_dir), "--output-on-failure",
                "-j", str(test_jobs), "-R", pattern,
                "--output-junit", str(junit_temporary)]
+    fixture_setups = ctest_fixture_setups(build_dir)
+    allowed_extra = set().union(*(fixture_setups.get(item.id, frozenset())
+                                  for item in items))
     print(f"[acceptance] ctest {len(items)} item(s), jobs={test_jobs}", flush=True)
     try:
         returncode, duration = run_logged(command, environment, log_path, remaining)
-        observed = parse_junit(junit_temporary, items)
+        observed = parse_junit(junit_temporary, items, allowed_extra)
         parent_fd = _open_directory(report_dir)
         try:
             os.replace(junit_temporary.name, junit_path.name,

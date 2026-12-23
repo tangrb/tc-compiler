@@ -137,6 +137,42 @@ def main() -> int:
         check(observed["skip"]["status"] == acceptance.FAILED,
               "SKIP must fail closed")
 
+        fixture_junit = root / "fixture-junit.xml"
+        fixture_junit.write_text(
+            '<testsuite tests="2"><testcase name="selected" time="0.1"/>'
+            '<testcase name="fixture-setup" time="0.2"/></testsuite>',
+            encoding="utf-8")
+        fixture_observed = acceptance.parse_junit(
+            fixture_junit, [acceptance.Item(id="selected", kind="ctest")],
+            {"fixture-setup"})
+        check(fixture_observed["selected"]["status"] == acceptance.PASSED and
+              fixture_observed["fixture-setup"]["status"] == acceptance.PASSED,
+              "declared CTest fixture setups must be accepted")
+        fixture_junit.write_text(
+            '<testsuite tests="2"><testcase name="selected" time="0.1"/>'
+            '<testcase name="fixture-setup"><failure message="setup failed"/>'
+            '</testcase></testsuite>', encoding="utf-8")
+        try:
+            acceptance.parse_junit(
+                fixture_junit, [acceptance.Item(id="selected", kind="ctest")],
+                {"fixture-setup"})
+        except acceptance.AcceptanceError:
+            check(True, "failed CTest fixture setups must fail closed")
+        else:
+            check(False, "failed CTest fixture setups must fail closed")
+        fixture_junit.write_text(
+            '<testsuite tests="2"><testcase name="selected" time="0.1"/>'
+            '<testcase name="unexpected" time="0.1"/></testsuite>',
+            encoding="utf-8")
+        try:
+            acceptance.parse_junit(
+                fixture_junit, [acceptance.Item(id="selected", kind="ctest")],
+                {"fixture-setup"})
+        except acceptance.AcceptanceError:
+            check(True, "undeclared extra JUnit testcases must still be rejected")
+        else:
+            check(False, "undeclared extra JUnit testcases must still be rejected")
+
         check(acceptance_report.percentile([1, 2, 3, 4], 95) == 4,
               "report percentile must use nearest-rank ordering")
         check(acceptance_report.deadline_class("harness.selftest") == "semantic",
