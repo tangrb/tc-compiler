@@ -233,7 +233,8 @@ def ci_matrix_failures(text: str) -> list[str]:
             "build-artifact.py unpack"),
         "test-host": (
             "needs: build-macos-stats", "name: build-macos-stats",
-            "build-artifact.py unpack", "name: acceptance-reports-host-macOS"),
+            "build-artifact.py unpack", "name: acceptance-reports-host-macOS",
+            '-j "$TC_TEST_JOBS"'),
         "build-macos-stats": (
             "runs-on: macos-15", "name: build-macos-stats",
             "build-artifact.py pack", ".tmp/build-macos-stats.tar.gz",
@@ -271,6 +272,8 @@ def ci_matrix_failures(text: str) -> list[str]:
             failures.append(f"CI {job} must execute one matrix shard, not all shards")
         if "--max-seconds" not in sections.get(job, ""):
             failures.append(f"CI {job} has no wall-clock budget")
+    if sections.get("test-host", "").count('-j "$TC_TEST_JOBS"') != 2:
+        failures.append("CI macOS host smoke does not parallelize both CTest runs")
     for script in ("frontend_memory_stage_reports.py",
                    "frontend_memory_gate_reports.py",
                    "frontend_memory_stress.py",
@@ -863,6 +866,7 @@ def main() -> int:
                 "test-gdb-peer:\n    if: github.event_name == 'push'",
                 "test-gdb-peer:\n    if: true", 1)),
             ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04")),
+            ("macos-host-serial", ci.replace('-j "$TC_TEST_JOBS"', "", 1)),
             ("gdb-peer-gate-missing", ci.replace("test-gdb-peer:", "test-gdb-peer-disabled:", 1)),
             ("gdb-peer-not-required", ci.replace("--require-cross-user", "", 1)),
             ("gdb-peer-not-candidate-dependency", ci.replace(

@@ -19,8 +19,8 @@ M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命
 - DI 独立参考模型、候选/线性/分块、4096 上限、retained index、早期释放、token/source/CT/IR
   所有权、OOM、hash 碰撞、悬垂与文件身份对抗通过。
 - 统计构建注册 175 项，关键源码/证据变异 79 个。
-- 当前候选本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、
-  前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过。
+- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、
+  前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 404 项通过。
 
 ## 证据入口
 

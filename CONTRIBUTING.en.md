@@ -56,6 +56,9 @@ python3 tests/run.py --preset fast
 python3 tests/run.py --preset ci
 # Full local verification
 python3 tests/run.py --build-dir .tmp/build
+# macOS daily fast / full verification
+python3 tests/run.py --preset macos-dev --parallel
+python3 tests/run.py --preset macos-dev-full --parallel
 ```
 
 Build requirements: Clang with strict C11 and GNU language extensions disabled,
@@ -86,6 +89,10 @@ review-evidence JSON/JUnit/worktree/output-identity integrity validation, build-
 product-tool discovery, root-aware permission tests and deterministic LEX-fuzz sharding. Under root,
 permission-negative children drop to `nobody`; a missing account or non-traversable fixture fails
 closed instead of skipping. Common commands:
+
+`tests/run.py --parallel` defaults builds and fast CTest runs to at most four jobs.
+`macos-dev-full` uses a separate build with two internal and two CTest jobs to avoid QEMU
+contention. Override with `--jobs`/`--test-jobs` when needed.
 
 ```sh
 # Fast regressions
@@ -122,7 +129,7 @@ contracts and rules → validation and evidence → references”. Link capabili
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
 The default build registers 166 tests (86 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 9 entries for 175 total. There are 2 automation gates and 51 closing checks. G0–G15 PASS and G16a candidate `2da89b2f` passes local verification; both 0.0.50 and 0.0.51 are released. The existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`; formal CI/signed evidence and a corrective gate tag for the current candidate have not been generated.
-PRs run fast/impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
+PRs run fast/impacted tests with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,
 `qemu-system-aarch64`, `qemu-system-arm` and `qemu-system-riscv32`; P4a also needs

@@ -130,7 +130,7 @@ def main() -> int:
     configure = {item.get("name"): item for item in presets.get("configurePresets", [])}
     build = {item.get("name"): item for item in presets.get("buildPresets", [])}
     test = {item.get("name"): item for item in presets.get("testPresets", [])}
-    for name in ("fast", "ci", "release"):
+    for name in ("fast", "ci", "release", "macos-dev", "macos-dev-full"):
         check(name in configure, f"missing configure preset {name}")
         check(name in build, f"missing build preset {name}")
         check(name in test, f"missing test preset {name}")
@@ -139,6 +139,22 @@ def main() -> int:
                   f"preset {name} builds beneath .tmp")
     check(test.get("fast", {}).get("filter", {}).get("include", {}).get("label") == "^fast$",
           "fast test preset selects the fast label")
+    for name in ("macos-dev", "macos-dev-full"):
+        variables = configure[name].get("cacheVariables", {})
+        check(variables.get("CMAKE_BUILD_TYPE") == "Release",
+              f"{name} uses Release builds")
+        check(variables.get("TC_FRONTEND_MEMORY_STATS") == "ON",
+              f"{name} enables frontend memory statistics")
+        expected_internal = 2 if name == "macos-dev-full" else 4
+        check(variables.get("TC_TEST_JOBS") == str(expected_internal),
+              f"{name} bounds internal test parallelism")
+        expected_jobs = 2 if name == "macos-dev-full" else 4
+        check(test[name].get("execution", {}).get("jobs") == expected_jobs,
+              f"{name} uses {expected_jobs} CTest jobs")
+    check(test["macos-dev"].get("filter", {}).get("include", {}).get("label") == "^fast$",
+          "macOS dev preset selects the fast label")
+    check("filter" not in test["macos-dev-full"],
+          "macOS full dev preset retains the complete selection")
     ci_execution = test.get("ci", {}).get("execution", {})
     ci_filter = test.get("ci", {}).get("filter", {})
     check("exclude" not in ci_execution,
@@ -669,6 +685,13 @@ def main() -> int:
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     check(runner.returncode == 0, "tests/run.py --list succeeds")
     check(runner.stdout.lstrip().startswith(b"{"), "tests/run.py --list emits CTest JSON")
+    parallel_runner = subprocess.run(
+        [sys.executable, str(ROOT / "tests" / "run.py"),
+         "--build-dir", str(build_dir), "--no-build", "--parallel", "--list"],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    check(parallel_runner.returncode == 0 and
+          parallel_runner.stdout.lstrip().startswith(b"{"),
+          "tests/run.py --parallel preserves CTest JSON queries")
     for option in ("--jobs", "--test-jobs"):
         invalid = subprocess.run(
             [sys.executable, str(ROOT / "tests" / "run.py"), option, "0"],

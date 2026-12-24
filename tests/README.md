@@ -12,6 +12,13 @@ python3 tests/run.py --preset fast
 python3 tests/run.py --preset ci
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
+# macOS 日常验证：Release statistics，最多 4 个 CTest 并行
+python3 tests/run.py --preset macos-dev --parallel
+# macOS 完整验证；独立构建使用内部 2 并发，CTest 默认 2 路并行
+python3 tests/run.py --preset macos-dev-full --parallel
+# 复用已有构建，只跑 fast
+python3 tests/run.py --build-dir .tmp/build-macos-ci --no-build --parallel -L '^fast$'
+
 # PR 影响分析；共享契约、CMake、测试基建或工作流变更自动回退全量
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
 
@@ -38,6 +45,9 @@ python3 tests/closeout.py --build-dir .tmp/build
 | S1 确定性分片反馈 | `python3 tests/determinism/s1_determinism.py ... --phase repeated --shard-index 0 --shard-count 8` |
 
 CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
+`--parallel` 默认将构建与 fast CTest 并行度上限设为 4；`macos-dev-full` 的 CTest 默认 2 路并行。
+可用 `--jobs`/`--test-jobs` 显式覆盖。
+日常源码改动可先用 `tests/tools/test_impact.py` 生成受影响测试正则，再交给 `ctest -R` 执行。
 
 ## 测试层级与套件索引
 
@@ -490,8 +500,9 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
   `backend.perf` 按 profile 并行，`frontend.memory_stress` 按 fixture 并行，`frontend.memory_preflight`
   按 125 个 stdio case 并行，报告仍按固定顺序聚合。
 - closeout job 下载 core acceptance 证据并复用 48 项 CTest 检查，只执行 3 项独立审计；macOS 构建与 host
-  冒烟分离，G16 的 reports、stress/reproducible、ASan 三个准备 job 与 Linux matrix 并行，最终 job 只组 bundle、
-  签名和上传。
+  冒烟分离且 host CTest 使用 `-j2`；G16 的 reports、stress/reproducible、ASan 三个准备 job 与 Linux matrix
+  并行，最终 job 只组 bundle、签名和上传。`workflow_dispatch` 可运行完整测试验证，candidate bundle 与特权
+  GDB peer 门禁仍只在 push/tag 执行。
 - ASan 工作流同样只构建一次并使用校验归档，core 运行 4/4 个 correctness/evidence 分片、gates 运行
   2 个矩阵分片后聚合，再生成签名 ASan bundle。
 - core/evidence 分片软预算为 1500 秒，gates 为 900 秒；aggregate 同时生成 `timing.json`，用于观察关键路径，
@@ -509,7 +520,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过，G16a 当前修复候选 `2da89b2f` 本地复验通过，正式 CI/签名证据与纠正 gate tag 尚未生成。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
 - 当前统计构建注册 175 项；G16a 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化补充证据、`time_sampling` 与独立通过决策。
-- 当前候选 `2da89b2f` 的本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，不是当前候选的正式冻结 tag。
+- 当前分支的本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 404 项通过。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，不是当前候选的正式冻结 tag。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

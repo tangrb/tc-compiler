@@ -51,6 +51,9 @@ python3 tests/run.py --preset fast
 python3 tests/run.py --preset ci
 # 完整本地验证
 python3 tests/run.py --build-dir .tmp/build
+# macOS 日常 fast / 完整验证
+python3 tests/run.py --preset macos-dev --parallel
+python3 tests/run.py --preset macos-dev-full --parallel
 ```
 
 构建依赖：Clang（严格 C11，禁用 GNU 语言扩展）、CMake 3.16+、Python 3、POSIX 2008 环境。
@@ -71,6 +74,10 @@ python3 tests/run.py --build-dir .tmp/build
 审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树产品工具发现、root 权限负向测试
 与 LEX fuzz 确定性分片。root 执行时，权限负向子进程会切换到 `nobody`，缺少账户或 fixture
 不可遍历均失败关闭，不以 SKIP 跳过。常用命令：
+
+`tests/run.py --parallel` 默认将构建与 fast CTest 并行度上限设为 4；`macos-dev-full`
+使用独立构建、内部 2 并发与 CTest 2 路并行，避免 QEMU 高并发争用。可用 `--jobs`/
+`--test-jobs` 显式覆盖。
 
 ```sh
 # 快速回归
@@ -105,7 +112,8 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
 默认构建注册 166 项（fast 86），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G15 全部通过，G16a 当前候选 `2da89b2f` 本地复验通过；0.0.50 与 0.0.51 均已正式发布。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，当前候选的正式 CI/签名证据与纠正 gate tag 尚未生成。
-PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout 与特权 GDB peer 门禁，macOS 运行 fast 与代表性 AOT 冒烟；
+PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux 运行完整
+core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast 与代表性 AOT 冒烟；
 `conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。发布工作流变更必须保持自动/手动 tag 的
 commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止
 `pull_request_target` 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。

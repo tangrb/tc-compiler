@@ -61,7 +61,8 @@ def _query_only_argument(arguments: list[str]) -> str | None:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="tests/run.py")
-    parser.add_argument("--preset", choices=("fast", "ci", "release"),
+    parser.add_argument("--preset",
+                        choices=("fast", "ci", "release", "macos-dev", "macos-dev-full"),
                         help="preset for preset-managed builds; defaults to fast, "
                              "or all tests with --build-dir")
     parser.add_argument("--build-dir")
@@ -72,7 +73,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--jobs", type=int,
                         help="parallel build jobs (default: toolchain default)")
     parser.add_argument("--test-jobs", type=int,
-                        help="parallel CTest jobs (default: serial)")
+                        help="parallel CTest jobs (default: serial; --parallel uses 4 for fast "
+                             "and 2 for macos-dev-full)")
+    parser.add_argument("--parallel", action="store_true",
+                        help="use up to four host CPUs for builds and fast CTest runs")
     parser.add_argument("--exec", dest="execute", action="store_true",
                         help="run an arbitrary command with the configured toolchain environment")
     parser.add_argument("ctest_args", nargs=argparse.REMAINDER)
@@ -82,6 +86,12 @@ def main(argv: list[str]) -> int:
     if args.test_jobs is not None and args.test_jobs < 1:
         parser.error("--test-jobs must be positive")
     preset = args.preset or ("fast" if args.build_dir is None else "ci")
+    if args.parallel:
+        detected = min(4, os.cpu_count() or 1)
+        if args.jobs is None:
+            args.jobs = detected
+        if args.test_jobs is None:
+            args.test_jobs = 2 if preset == "macos-dev-full" else detected
     ctest_args = args.ctest_args
     if ctest_args and ctest_args[0] == "--":
         ctest_args = ctest_args[1:]

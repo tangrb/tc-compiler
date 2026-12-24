@@ -8,6 +8,7 @@
 - CI 实验：Linux/macOS/ASan 构建以 SHA-256 校验归档复用并保留可执行权限，core/gates 矩阵分片与同身份 aggregate，closeout 跨 job 复用 core 证据；签名 candidate/ASan/G16 bundle 与 Release 门禁保持不变。
 - Core 耗时优化：拆分为 4 个 correctness 与 4 个 evidence 分片，`backend.perf` 按 profile、前端 stress 按 fixture、preflight 按 stdio case 有界并行，报告保持固定顺序。
 - CI 墙钟预算：固定重型 evidence lane，PR 全量回退改为单批 CTest；macOS 构建与 host 冒烟分离，G16 reports、stress/reproducible 与 ASan 准备并行，最终 job 只做签名打包；core/evidence/gates 增加软预算与 timing 报告，并支持 `workflow_dispatch` 全量测试验证。
+- macOS 本地验证：新增 `macos-dev`/`macos-dev-full` preset 与 `tests/run.py --parallel`，日常 fast 默认最多 4 路并行，完整套件因 QEMU 资源争用默认 2 路并行；CI macOS host 冒烟同步启用 CTest 并行。
 - 0.0.52 前端内存优化：私有统计构建、确定性 fixture/PhaseSpec/schema、Parse 热点瘦身与 SEM DI 稀疏化；默认产品 CLI、语言语义、冻结 IR 和目标运行时不变。
 - 0.0.52 M3 生命周期：分离 compilation/SEM/function/CT/IR builder/冻结 IR arena，发布 retained member 索引，深度冻结 IR 所有权，并在最后消费者后释放 scratch 与 ParseArena。
 - 0.0.52 G16a：补齐 compact 分析 arena、512 KiB/1 MiB/4 MiB 压力测试与失败关闭的 G16 证据 bundle 工具；当前修复候选本地复验通过，正式 CI/签名证据与纠正 gate tag 尚未生成。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`。
@@ -19,7 +20,7 @@
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；copied bytes 相对 B0 下降 64.46%，FM-SMALL CLI peak 保持 196,608 B。
 - 统计构建注册 175 项，关键源码/证据变异 79 个，前端内存失败关闭检查 61 项；G16a 证据 bundle v2 校验 schema、阶段身份、类型化补充证据与逐文件哈希。
-- 当前候选本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 281 项通过。
+- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 404 项通过。
 
 ## [0.0.51]
 

@@ -8,6 +8,7 @@
 - CI experiment: reuse Linux/macOS/ASan builds through SHA-256-verified archives that preserve executable modes, run core/gates as matrix shards with same-identity aggregation, and reuse core evidence across the closeout job; signed candidate/ASan/G16 bundles and Release gates remain unchanged.
 - Core runtime optimization: split core into four correctness and four evidence shards, parallelize `backend.perf` by profile, frontend stress by fixture and preflight by stdio case while preserving report order.
 - CI wall-clock budget: pin heavy evidence lanes, run PR full fallback as one CTest batch, separate the macOS build from host smoke, overlap G16 reports/stress/reproducible/ASan preparation, and keep the final G16 job to signed bundling; core/evidence/gates now have soft budgets and timing reports, with full test verification available through `workflow_dispatch`.
+- macOS local verification: add `macos-dev`/`macos-dev-full` presets and `tests/run.py --parallel`, defaulting fast runs to at most four CTest jobs and full runs to two because additional QEMU concurrency contends for resources; CI macOS host smoke now uses parallel CTest as well.
 - Delivered 0.0.52 frontend-memory optimization: a private statistics build, deterministic fixtures/PhaseSpec/schemas, parse hot-spot reduction and SEM DI sparsification, without changing the default product CLI, language semantics, frozen IR or target runtime.
 - Delivered 0.0.52 M3 lifecycle work: separate compilation/SEM/function/CT/IR-builder/frozen-IR arenas, publish retained member indices, deep-freeze IR ownership and release scratch/ParseArenas after their last consumers.
 - Delivered 0.0.52 G16a: compact analysis arenas, 512 KiB/1 MiB/4 MiB stress tests and a fail-closed G16 evidence-bundle tool. The current repaired candidate passes local verification; formal CI/signed evidence and a corrective gate tag have not been generated. The existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`.
@@ -19,7 +20,7 @@
 
 - FM-00 Bfa: parse peak 23,263,216 B, SEM peak 4,512,992 B and CLI peak 49,412,080 B; copied bytes are down 64.46% from B0 and FM-SMALL remains 196,608 B.
 - The statistics build registers 175 CTests, 79 critical source/evidence mutants and 61 frontend-memory fail-closed checks; G16a evidence bundle v2 validates schema, stage identity, typed supplemental evidence and per-file hashes.
-- Local Homebrew Clang statistics-build verification of the current candidate passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 281 release-workflow adversarial checks.
+- Local Homebrew Clang statistics-build verification on the current branch passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 404 release-workflow adversarial checks.
 
 ## [0.0.51]
 

@@ -48,6 +48,11 @@ cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
 ctest --test-dir .tmp/build --output-on-failure
 
+# macOS daily fast verification (Release statistics, up to four CTest jobs)
+python3 tests/run.py --preset macos-dev --parallel
+# macOS full verification (separate build, two internal and two CTest jobs)
+python3 tests/run.py --preset macos-dev-full --parallel
+
 # Run a direct script with the CMake-configured toolchain environment
 python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/tools/s9_capacity_report.py --check
@@ -245,6 +250,9 @@ publication.
   `tests/tools/test_impact.py` PR impact analysis, `tests/tools/acceptance_report.py` telemetry,
   build-tree toolchain manifests, `tc-reduce`, deterministic shards and performance/scale baselines.
   CI/ASan/Release share candidate evidence, while nightly runs performance and long-scale suites independently.
+  macOS daily verification uses the `macos-dev`/`macos-dev-full` presets and `tests/run.py --parallel`.
+  CI uses fixed correctness/evidence lanes, verified build-artifact reuse, parallel G16 preparation and
+  soft wall-clock budgets; aggregate jobs emit `timing.json`.
 - Test infrastructure supports bounded `--jobs` parallelism, Linux procfs/cached macOS libproc
   process snapshots, targeted incremental mutation builds, and observational `TC_TEST_METRICS=1`
   timing/subprocess counters. Harness case/cleanup deadlines are independent, process/watcher
@@ -272,14 +280,14 @@ publication.
 ### Verification status
 
 - The default build registers 166 CTests, including 86 fast tests; `TC_FRONTEND_MEMORY_STATS=ON` adds 9 entries for 175 total. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
-- PRs run fast and impacted tests. Pushes/tags run the complete Linux core/gates/closeout matrix plus the privileged GDB peer gate, while macOS runs fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
+- PRs run fast and impacted tests, with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests and representative AOT smoke tests. `conformance.s10_long_branch` is covered by release-only and nightly runs.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G15 PASS; the current repaired G16a candidate passes locally.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
 - The current 0.0.52 G16a candidate `2da89b2f` preserves older arena blocks on release, enforces the time gate with frozen five-iteration sampling, binds reproducible builds to the candidate compiler, corrects `parse_other`/IR copied-byte telemetry and automates W32 DI. All M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass. FM-00 Bfa CLI peak is 49,412,080 B, FM-SMALL remains 196,608 B, and the 512 KiB/1 MiB/4 MiB stress fixtures pass. The existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3` and is not the current candidate's formal freeze tag; CI/ASan, the signed G16 bundle and a corrective gate tag for the current candidate have not been generated. G16b remains pending.
-- Local Homebrew Clang statistics-build verification of the current 0.0.52 candidate passes: **175/175** CTests, **51/51** closeout checks, **79/79** critical source/evidence mutants, **61** frontend-memory fail-closed checks, **8/8** focused ASan/UBSan checks (plus one fixture setup) and **281** release-workflow adversarial checks.
+- Local Homebrew Clang statistics-build verification on the current branch passes: **175/175** CTests, **51/51** closeout checks, **79/79** critical source/evidence mutants, **61** frontend-memory fail-closed checks, **8/8** focused ASan/UBSan checks (plus one fixture setup) and **404** release-workflow adversarial checks.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
-- CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. The macOS `g16-evidence` CI job also generates and signs the G16 evidence bundle with typed stress, reproducible-build and ASan/UBSan supplemental evidence. `time_sampling` binds the frozen iteration count, warmup count and candidate/baseline observational report hashes. Release verifies all three same-commit bundles and their semantics, then runs only release-only long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
+- CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. The macOS `g16-evidence` job also generates and signs the G16 evidence bundle; report, stress/reproducible and ASan preparation jobs overlap the Linux matrix, leaving the final job to bundling, attestation and upload. Typed stress, reproducible-build and ASan/UBSan evidence is included, and `time_sampling` binds the frozen iteration count, warmup count and candidate/baseline observational report hashes. Release verifies all three same-commit bundles and their semantics, then runs only release-only long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
   the [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md) and
   [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md),

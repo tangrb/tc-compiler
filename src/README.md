@@ -179,9 +179,9 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 - G0–G15 are PASS; the current G16a candidate `2da89b2f` passes local verification. Versions 0.0.48,
   0.0.49, 0.0.50 and 0.0.51 are released. Formal G16a CI/signed evidence and a corrective gate tag for
   the current candidate remain pending.
-- Local verification of the current candidate passes: 175/175 CTests, 51/51 closeout checks,
+- Local verification on the current branch passes: 175/175 CTests, 51/51 closeout checks,
   79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused
-  ASan/UBSan checks (plus one fixture setup) and 281 release-workflow adversarial checks.
+  ASan/UBSan checks (plus one fixture setup) and 404 release-workflow adversarial checks.
 - `vm.gdb.protocol` currently runs 452 checks.
 
 ### Evidence entry points

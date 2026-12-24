@@ -92,8 +92,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `tc-vm --gdb`（兼容 `--gdb=0`；Linux/macOS 私有 Unix socket，Linux `SO_PEERCRED`、macOS `getpeereid`）、强制 `--gdb-stdout-journal=<dir>`、
   合成 IR 地址、`target.xml`、断点/单步/继续、monitor、extended restart、可恢复 stdin 与受限写入；
   `tc-vm --gdb-elf-out=<path>` 的私有调试 ELF writer，支持 AArch64、ARM32 与
-  RISC-V32 档案并经四种 profile 的真实 gdb 验证；诊断 JSONL、CMake presets、固定标签、
-  统一 `tests/run.py`（含 `--exec`）、`tests/closeout.py`、构建树 `tc-toolchain.json`
+   RISC-V32 档案并经四种 profile 的真实 gdb 验证；诊断 JSONL、CMake presets（含
+   `macos-dev`/`macos-dev-full`）、固定标签、统一 `tests/run.py`（含 `--exec`/`--parallel`）、
+   `tests/closeout.py`、构建树 `tc-toolchain.json`
   与 `tests/toolchain.py` 工具链解析、`tc-reduce` 及三架构调试产物重复/跨根确定性。证据入口为
   `t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、`gdb_rsp.unit`、
   `vm.gdb.protocol`（452 checks）、`vm.gdb.semantics`、`vm.gdb.e2e`、
@@ -106,7 +107,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   构建与发布复用门禁结果，且强制校验 G11 签名证据。发布审计还强制 action SHA 固定、
   默认只读权限、禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit 与
   候选目录限定清理。`tests/adversarial/` 提供独立算术/诊断/指针 Oracle、文件身份攻击、
-  发布工作流负向变异与关键源码变异测试；push/tag 的 macOS `g16-evidence` job 生成并签名 G16 bundle，Release 强制验证。`UBScan` 不是仓库工作流；UBSan 已包含在
+   发布工作流负向变异与关键源码变异测试；push/tag/`workflow_dispatch` 的 macOS `g16-evidence`
+   job 生成并签名 G16 bundle，reports、stress/reproducible 与 ASan 准备 job 同 Linux matrix 并行，Release 强制验证。`UBScan` 不是仓库工作流；UBSan 已包含在
   `ASan` 工作流中。合成 `tc_ir_pc` 使用
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
@@ -129,7 +131,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 G16a 当前修复候选 `2da89b2f` 已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、
   遥测修正、W32 DI 自动化与证据 bundle v2；本地 Homebrew Clang 统计构建 CTest 175/175、
    closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8
-  （另 1 项 fixture setup）、发布工作流对抗 281 项通过。正式 CI/签名证据与纠正 gate tag 尚未生成；
+   （另 1 项 fixture setup）、发布工作流对抗 404 项通过。正式 CI/签名证据与纠正 gate tag 尚未生成；
   既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`。
 
 ### 测试与自动化
@@ -141,7 +143,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。CTest 通过 `TC_TEST_JOBS` 与默认资源规格
   避免嵌套并发；`tests/acceptance.py` 提供确定性分片、身份绑定续跑、JUnit/JSON 证据与聚合，
   `tests/tools/acceptance_report.py` 提供耗时分位数和基础设施超时校准建议，不改变语义 deadline 或性能阈值。
-- 测试分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；性能、longterm、长跳转和扩展 fuzz 由独立 nightly 工作流运行。
+- CI 分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量，且全量回退使用单批 CTest；push/tag/`workflow_dispatch` 复用校验过的 Linux statistics build，core 运行 4 个 correctness 与 4 个固定 evidence 分片，gates 运行 2 个分片；macOS host 冒烟启用 CTest 并行，G16 准备 job 与 Linux matrix 重叠；core/evidence/gates 使用 1500/1500/900 秒软预算并生成 `timing.json`。性能、longterm、长跳转和扩展 fuzz 由独立 nightly 工作流运行。
+- macOS 日常验证：`python3 tests/run.py --preset macos-dev --parallel` 运行 Release statistics fast 套件，构建与 CTest 最多 4 路并行；`python3 tests/run.py --preset macos-dev-full --parallel` 使用独立构建、内部 2 并发与 CTest 2 路并行。完整套件不盲目拉高 CTest 并发，避免 QEMU 资源争用。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
    `tests/closeout.py` 默认验证并复用身份匹配的 acceptance gates 证据，再执行 51 项收尾检查；其中 48 项复用 CTest 证据，3 项独立审计有界并行。gates 与收尾检查均逐项保存证据，中断后可用同一命令续跑。`--phase static` 仅跑收尾检查，`--no-reuse-gates` 与 `--no-resume-static` 分别强制重跑对应门禁；`tests/acceptance.py --mode auto` 对全量运行使用逐项 CTest 调度、逐项 checkpoint 和身份绑定续跑，`--max-seconds` 可在项与项之间让出、延后历史耗时超过剩余预算的长项并终止超预算的当前子进程，CI/ASan/Release 与 PR 模板同步强制。
@@ -162,7 +165,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 门禁：G0–G15 PASS；G16a 当前修复候选本地 PASS，正式 CI/签名证据与纠正 gate tag 待完成；
   0.0.48、0.0.49、0.0.50、0.0.51 均已正式发布。
   默认构建注册 CTest 总数 166（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-  PR 运行 fast/受影响测试；push/tag 在 Linux 运行完整 core/gates/closeout，macOS 运行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件注册 22 项，见 `docs/gates/README.md`。
+   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件注册 22 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -322,7 +325,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.53–0.0.60 详细设计 / 开发测试计划 | `docs/designs/` 与 `docs/plans/` 中对应版本文件；统一索引见路线图 §0 |
 | 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/TC-M4集成对抗记录-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
 | 正式发布 / master 快进 / tag / Release | `docs/process/TC发布流程.md` |
-| 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
+| 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`/`--parallel`、`macos-dev`/`macos-dev-full`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner.c`；P3 入口 `project.test_runner` |
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_driver.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |

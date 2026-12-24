@@ -30,6 +30,26 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "macos-dev",
+      "displayName": "macOS development fast verification",
+      "binaryDir": "${sourceDir}/.tmp/build-macos-dev",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "TC_FRONTEND_MEMORY_STATS": "ON",
+        "TC_TEST_JOBS": "4"
+      }
+    },
+    {
+      "name": "macos-dev-full",
+      "displayName": "macOS development full verification",
+      "binaryDir": "${sourceDir}/.tmp/build-macos-dev-full",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "TC_FRONTEND_MEMORY_STATS": "ON",
+        "TC_TEST_JOBS": "2"
+      }
     }
   ],
   "buildPresets": [
@@ -44,6 +64,14 @@
     {
       "name": "release",
       "configurePreset": "release"
+    },
+    {
+      "name": "macos-dev",
+      "configurePreset": "macos-dev"
+    },
+    {
+      "name": "macos-dev-full",
+      "configurePreset": "macos-dev-full"
     }
   ],
   "testPresets": [
@@ -84,6 +112,33 @@
         "outputOnFailure": true
       },
       "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "macos-dev",
+      "configurePreset": "macos-dev",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 4,
+        "noTestsAction": "error"
+      },
+      "filter": {
+        "include": {
+          "label": "^fast$"
+        }
+      }
+    },
+    {
+      "name": "macos-dev-full",
+      "configurePreset": "macos-dev-full",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 2,
         "noTestsAction": "error"
       }
     }

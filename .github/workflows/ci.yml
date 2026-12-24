@@ -681,9 +681,9 @@ jobs:
 
       - name: Run macOS host tests
         run: |
-          ctest --test-dir build --output-on-failure -L '^fast$' \
+          ctest --test-dir build --output-on-failure -j "$TC_TEST_JOBS" -L '^fast$' \
             --output-log .tmp/host-fast.log
-          ctest --test-dir build --output-on-failure \
+          ctest --test-dir build --output-on-failure -j "$TC_TEST_JOBS" \
             -R '^(project\.paths_aot|t2\.gdb|conformance\.s7_diff|conformance\.s9_baremetal|toolchain\.debug_elf)$' \
             --output-log .tmp/host-aot.log
 
