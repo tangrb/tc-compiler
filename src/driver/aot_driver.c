@@ -2295,7 +2295,7 @@ static int run_aot(const TcAnalysis *analysis,
                    TcBeOptCollector *opt_collector) {
     const TcIR *ir;
     char error_message[512];
-    TcAotWorkspace workspace = {-1, {0}, {0}};
+    TcAotWorkspace workspace = {.fd = -1, .parent_fd = -1};
     TcAotTemp assembly = {-1, {0}, NULL, {0}};
     TcAotTemp object = {-1, {0}, NULL, {0}};
     TcAotTemp image = {-1, {0}, NULL, {0}};

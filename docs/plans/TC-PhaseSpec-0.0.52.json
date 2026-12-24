@@ -498,7 +498,8 @@
         "ir.unit",
         "determinism.s1",
         "t2.debug",
-        "vm.gdb.semantics"
+        "vm.gdb.semantics",
+        "conformance.s10_long_branch"
       ]
     },
     {

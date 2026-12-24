@@ -398,7 +398,7 @@ M3 完成后进入 `M3-G16a`，执行 §10 全套 G16a 验收并生成 Bfa、证
 ### M3-G16a：G16a 验证与回滚点
 
 - 执行本计划 §10 的 G16a 全套验收，生成 Bfa、证据 bundle 和 `gate-v0.0.52-g16a`；
-- G16a tag 必须绑定通过提交，并作为后续 G16b 工作的回滚点；
+- G16a tag 必须为 annotated tag 并精确指向 evidence commit，作为后续 G16b 工作的回滚点；
 - 未通过时不得进入 M4 或 G16b 规模验收。
 
 ### M4：流式 Lexer（G16b 条件项）
@@ -623,10 +623,10 @@ G16a 通过必须同时满足：
 4. DI 独立参考模型、候选、线性、分块和 4096 上限对拍通过；
 5. retained index、早期释放、token/source/CT/IR 所有权对抗通过；
 6. OOM、ASan/LSan、hash 碰撞、悬垂指针和文件身份对抗通过；
-7. 全量 CTest、全套对抗、closeout、release audit 和 `docs.cleanup` 通过；
+7. 全量 CTest、全套对抗、closeout、release audit 和 `docs.cleanup` 通过；`conformance.s10_long_branch` 的隔离日志/JUnit 纳入签名 G16 bundle；
 8. 无 SKIP，无未实现项冒充完成；
 9. 文档、CHANGELOG、测试计数和当前限制同步。
-10. `gate-v0.0.52-g16a`、符合 schema 的证据 bundle 和回滚说明完整。
+10. `gate-v0.0.52-g16a` 为 annotated tag 且精确指向 evidence commit；符合 schema 的证据 bundle 和回滚说明完整。
 
 G16b 通过必须同时满足：
 
@@ -656,22 +656,26 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
 # 每个 gate 的完整回归与收尾
 ctest --test-dir .tmp/build-0.0.52 --output-on-failure
 ctest --test-dir .tmp/build-0.0.52 --output-on-failure -R '^adversarial\.'
+ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
+  -R '^conformance\.s10_long_branch$' \
+  --output-log .tmp/g16a-long-branch.log \
+  --output-junit .tmp/g16a-long-branch.xml
 python3 tests/closeout.py --build-dir .tmp/build-0.0.52
 python3 tests/tools/docs_cleanup_check.py
 ```
 
-`frontend.memory_baseline` 必须分别生成 Bfa/Bfb 报告，并由 `toolchain.frontend_memory_contract` 校验 PhaseSpec 哈希、fixture 哈希、schema、条件项和 gate tag 命名。
+`frontend.memory_baseline` 必须分别生成 Bfa/Bfb 报告，并由 `toolchain.frontend_memory_contract` 校验 PhaseSpec 哈希、fixture 哈希、schema、条件项、gate tag 命名与精确提交绑定。G16a bundle 生成必须消费上面的长分支日志/JUnit。
 
 ### 10.3 证据 bundle 与回滚
 
-- G16 证据 bundle 至少包含 PhaseSpec SHA-256、commit、fixture 清单、B0/B1/B2/B3/Bfa/Bfb 产物、CTest 结果、对抗变异结果、条件项决策、产物哈希和回滚 tag；
+- G16 证据 bundle 至少包含 PhaseSpec SHA-256、commit、fixture 清单、B0/B1/B2/B3/Bfa/Bfb 产物、CTest 结果、对抗变异结果、条件项决策、产物哈希和回滚 tag；G16a 还必须包含隔离长分支日志/JUnit；
 - measurement 以 `(kind, fixture_id)` 为唯一键；G16b 必须为 FM-14 与 FM-15 分别提供 B0/Bfa/Bfb，不得用另一 fixture 的报告代替；
 - test、adversarial mutation 与 conditional item 的证据文件必须同时记录 SHA-256；验证器在提供 evidence root 时逐文件复核，时间戳必须是合法 RFC3339；
-- JSON schema 只验证形状；`toolchain.frontend_memory_contract` 必须另行验证完整 fixture/measurement/test 集合、唯一 ID、profile、工具链与脚本身份、归一化相对路径、条件项和 gate tag 语义；
+- JSON schema 只验证形状；`toolchain.frontend_memory_contract` 必须另行验证完整 fixture/measurement/test 集合、唯一 ID、profile、工具链与脚本身份、归一化相对路径、条件项和 gate tag 语义；passing evidence 的 annotated rollback tag 必须精确指向 evidence commit；
 - 证据 bundle 是 gate 提交生成的外部产物，不把自身提交 SHA 写入版本控制文件后再修改该文件；`commit` 字段绑定被验证的候选提交；
 - 条件项未启动时写入 `not_applicable` 决策记录，绑定 Bfb 测量和冻结预算比较，不计入交付能力；
 - G16a 失败回滚到 M0/0.0.51 发布基线，不生成能力 gate tag；G16b 失败只回滚规模与可选流式 Lexer 改动，不撤销已通过的 G16a；失败证据的 `rollback_tag` 为 `null`，通过证据才填写对应 gate tag；
-- 证据缺失、schema 不匹配、fixture 哈希漂移或 gate tag 非祖先均失败关闭。
+- 证据缺失、schema 不匹配、fixture 哈希漂移、长分支证据缺失或 gate tag 未精确绑定 evidence commit 均失败关闭。
 
 ## 11. 环境与复现
 

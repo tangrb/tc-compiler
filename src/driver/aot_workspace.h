@@ -9,8 +9,11 @@
 
 typedef struct {
     int fd;
+    int parent_fd;
     char path[PATH_MAX];
     char raw_path[PATH_MAX];
+    char leaf[PATH_MAX];
+    struct stat identity;
 } TcAotWorkspace;
 
 typedef struct {

@@ -19,7 +19,8 @@
    测试和门禁结论以仓库内部文档与可复现验证为准。
 8. **Gate tag 与 Release 列车分离**：单 gate 生成不可变 `gate-vX.Y.Z` 回滚 tag，子 gate 生成
     `gate-vX.Y.Z-g<gate>` tag；正式 Release 在 R0–R4 列车终点生成 `vX.Y.Z` tag。Release gate
-    验证所有必需 gate tag 均为最终候选提交的祖先且证据链完整；条件子 gate 未启动时以显式 N/A 决策记录替代。R0 单 gate 可同提交。
+    验证所有必需 gate tag 均为最终候选提交的祖先且证据链完整；G16 passing evidence 还要求
+    annotated rollback tag 精确指向 evidence commit，仅祖先关系不足。条件子 gate 未启动时以显式 N/A 决策记录替代。R0 单 gate 可同提交。
 
 ## 2. 发布前检查
 
@@ -50,7 +51,7 @@ CANDIDATE="$(git rev-parse HEAD)"
   `TC_TOOLCHAIN_JSON`，且 `adversarial.release_workflow` 覆盖这些绑定。
 - candidate bundle 必须依赖 macOS `test-host` 与 `g16-evidence`；Release gate 必须包含 CI/ASan 有界等待、
   G16 attestation 验证与重复发布保护，`adversarial.release_workflow` 必须覆盖这些依赖。
-- 列车内所有必需 gate tag 均存在、不可变、绑定各自 gate 通过提交，且为 `CANDIDATE` 的祖先；条件子 gate 未启动时具有显式 N/A 决策记录；R1–R4 的 Release workflow 扩展必须在列车开始前完成。
+- 列车内所有必需 gate tag 均存在、不可变、绑定各自 gate 通过提交，且为 `CANDIDATE` 的祖先；G16 evidence 的 rollback tag 必须精确指向 evidence commit；条件子 gate 未启动时具有显式 N/A 决策记录；R1–R4 的 Release workflow 扩展必须在列车开始前完成。
 
 本地完整验证：
 
@@ -123,6 +124,8 @@ git push origin "$GATE_TAG"
 
 R0 中 `GATE_COMMIT` 等于 `CANDIDATE`；后续列车中每个必需 gate 使用各自的 `GATE_COMMIT`。Gate tag 不可移动，
 后续 gate tag 可以是早期 gate tag 的后代，但不得移动或重写早期 tag。
+既有 tag 已指向旧提交时，不得通过移动或重写该 tag 适配新候选；应为新候选创建新的 annotated
+corrective gate tag，并同步 PhaseSpec、证据生成器和发布审计。
 
 ### 6.2 Release tag
 
@@ -144,17 +147,17 @@ git push --force origin "$TAG"
 
 Release tag push 会触发 tag CI 与 ASan。candidate bundle 必须等 macOS `test-host` 成功后生成；tag CI 成功后，
 `workflow_run` 会从 master 读取 Release workflow 并自动执行。Release gate 先有界等待 tag CI 与 tag ASan
-均成功；`GateEvidenceReady` 状态验证列车内所有必需 gate tag 均为最终候选提交的祖先且证据链完整、条件子 gate 具有显式 N/A 决策记录，然后下载并验证最终候选提交的 candidate/ASan/G16 bundle；G16 bundle 由 `tests/tools/frontend_memory_attestation.py` 校验签名与提交/tag/工作流身份，只补跑
-CI 未覆盖的 release-only 长跳转、分支 diff 和发布审计，不重复完整 CTest/adversarial。CI/ASan 任一失败、
+均成功；`GateEvidenceReady` 状态验证列车内所有必需 gate tag 均为最终候选提交的祖先且证据链完整、G16 rollback tag 精确指向 evidence commit、条件子 gate 具有显式 N/A 决策记录，然后下载并验证最终候选提交的 candidate/ASan/G16 bundle；G16 bundle 由 `tests/tools/frontend_memory_attestation.py` 校验签名与提交/tag/工作流身份，并复跑
+长分支、分支 diff 和发布审计，不重复完整 CTest/adversarial。CI/ASan 任一失败、
 取消或等待超时均失败关闭；已正式发布的 Release 不得重复构建或覆盖资产。
 性能、longterm 与扩展 fuzz 由独立 nightly 工作流运行，只作持续观测，不替代发布门禁。
 标准流程不需要手动触发 Release。
 
 依次确认：
 
-- tag CI 的 Linux correctness/evidence core lane、gates 矩阵分片与 aggregate、closeout 证据复用 job 成功，macOS 宿主 fast/AOT 冒烟成功，candidate bundle 与已签名的 G16 evidence bundle 已生成；
+- tag CI 的 Linux correctness/evidence core lane、gates 矩阵分片与 aggregate、closeout 证据复用 job 成功，macOS 宿主 fast/AOT 冒烟与隔离长分支证据成功，candidate bundle 与已签名的 G16 evidence bundle 已生成；
 - tag ASan 成功，ASan bundle 已生成；
-- 列车内所有必需 gate tag 均为最终候选提交的祖先且证据完整；条件子 gate 未启动时具有显式 N/A 决策记录；
+- 列车内所有必需 gate tag 均为最终候选提交的祖先且证据完整；G16 rollback tag 精确指向 evidence commit；条件子 gate 未启动时具有显式 N/A 决策记录；
 - Release 的 `Wait for tag CI and ASan` 成功；
 - Release 的 `Verify candidate acceptance bundles` 与 G16 attestation 验证成功；
 - Release 的 `Run release-only verification` 成功；

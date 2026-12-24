@@ -24,16 +24,42 @@ static TcImplError open_error(void) {
     return errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
 }
 
+static TcImplError remove_workspace(TcAotWorkspace *workspace) {
+    struct stat current;
+    if (workspace->parent_fd < 0 || workspace->leaf[0] == '\0') {
+        return TC_IMPL_OK;
+    }
+    if (fstatat(workspace->parent_fd, workspace->leaf, &current,
+                AT_SYMLINK_NOFOLLOW) != 0) {
+        return open_error();
+    }
+    if (!S_ISDIR(current.st_mode) || !same_identity(&current, &workspace->identity)) {
+        return TC_IMPL_IO;
+    }
+    if (unlinkat(workspace->parent_fd, workspace->leaf, AT_REMOVEDIR) != 0) {
+        return open_error();
+    }
+    return TC_IMPL_OK;
+}
+
 int tc_aot_workspace_make(TcAotWorkspace *workspace) {
     const char *root = getenv("TMPDIR");
+    char resolved_root[PATH_MAX];
+    char parent_path[PATH_MAX];
     char *resolved;
     size_t resolved_length;
     int directory_fd;
+    int parent_fd;
     int error_number;
     int length;
+    char *slash;
+    size_t leaf_length;
     workspace->fd = -1;
+    workspace->parent_fd = -1;
     workspace->path[0] = '\0';
     workspace->raw_path[0] = '\0';
+    workspace->leaf[0] = '\0';
+    memset(&workspace->identity, 0, sizeof(workspace->identity));
     if (root == NULL || root[0] == '\0') {
         root = "/tmp";
     }
@@ -57,8 +83,7 @@ int tc_aot_workspace_make(TcAotWorkspace *workspace) {
         errno = error_number;
         return -1;
     }
-    resolved = realpath(workspace->raw_path, NULL);
-    if (resolved == NULL) {
+    if (fstat(directory_fd, &workspace->identity) != 0) {
         error_number = errno;
         close(directory_fd);
         (void)rmdir(workspace->raw_path);
@@ -66,12 +91,83 @@ int tc_aot_workspace_make(TcAotWorkspace *workspace) {
         errno = error_number;
         return -1;
     }
+    if (!S_ISDIR(workspace->identity.st_mode)) {
+        error_number = EINVAL;
+        close(directory_fd);
+        (void)rmdir(workspace->raw_path);
+        workspace->raw_path[0] = '\0';
+        errno = error_number;
+        return -1;
+    }
+    slash = strrchr(workspace->raw_path, '/');
+    if (slash == NULL) {
+        error_number = EINVAL;
+        close(directory_fd);
+        (void)rmdir(workspace->raw_path);
+        workspace->raw_path[0] = '\0';
+        errno = error_number;
+        return -1;
+    }
+    leaf_length = strlen(slash + 1u);
+    if (leaf_length >= sizeof(workspace->leaf)) {
+        error_number = ENAMETOOLONG;
+        close(directory_fd);
+        (void)rmdir(workspace->raw_path);
+        workspace->raw_path[0] = '\0';
+        errno = error_number;
+        return -1;
+    }
+    memcpy(workspace->leaf, slash + 1u, leaf_length + 1u);
+    if (slash == workspace->raw_path) {
+        parent_path[0] = '/';
+        parent_path[1] = '\0';
+    } else {
+        size_t parent_length = (size_t)(slash - workspace->raw_path);
+        memcpy(parent_path, workspace->raw_path, parent_length);
+        parent_path[parent_length] = '\0';
+    }
+    if (realpath(parent_path, resolved_root) == NULL) {
+        error_number = errno;
+        close(directory_fd);
+        (void)rmdir(workspace->raw_path);
+        workspace->raw_path[0] = '\0';
+        workspace->leaf[0] = '\0';
+        errno = error_number;
+        return -1;
+    }
+    parent_fd = tc_fd_open(resolved_root,
+                           O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (parent_fd < 0) {
+        error_number = errno;
+        close(directory_fd);
+        (void)rmdir(workspace->raw_path);
+        workspace->raw_path[0] = '\0';
+        workspace->leaf[0] = '\0';
+        errno = error_number;
+        return -1;
+    }
+    workspace->parent_fd = parent_fd;
+    resolved = realpath(workspace->raw_path, NULL);
+    if (resolved == NULL) {
+        error_number = errno;
+        close(directory_fd);
+        (void)remove_workspace(workspace);
+        close(workspace->parent_fd);
+        workspace->parent_fd = -1;
+        workspace->raw_path[0] = '\0';
+        workspace->leaf[0] = '\0';
+        errno = error_number;
+        return -1;
+    }
     resolved_length = strlen(resolved);
     if (resolved_length >= sizeof(workspace->path)) {
         free(resolved);
         close(directory_fd);
-        (void)rmdir(workspace->raw_path);
+        (void)remove_workspace(workspace);
+        close(workspace->parent_fd);
+        workspace->parent_fd = -1;
         workspace->raw_path[0] = '\0';
+        workspace->leaf[0] = '\0';
         errno = ENAMETOOLONG;
         return -1;
     }
@@ -170,19 +266,34 @@ static TcImplError cleanup_temp(TcAotTemp *temporary,
 TcImplError tc_aot_workspace_cleanup(TcAotWorkspace *workspace, int keep) {
     TcImplError impl = TC_IMPL_OK;
     if (workspace->fd >= 0) {
-        if (close(workspace->fd) != 0) {
+        struct stat current;
+        if (fstat(workspace->fd, &current) != 0) {
             impl = open_error();
+        } else if (!same_identity(&current, &workspace->identity)) {
+            impl = TC_IMPL_IO;
+        }
+        if (close(workspace->fd) != 0) {
+            if (impl == TC_IMPL_OK) {
+                impl = open_error();
+            }
         }
         workspace->fd = -1;
     }
-    if (!keep && workspace->raw_path[0] != '\0' &&
-        rmdir(workspace->raw_path) != 0 && errno != ENOENT) {
+    if (!keep) {
+        TcImplError removed = remove_workspace(workspace);
         if (impl == TC_IMPL_OK) {
-            impl = TC_IMPL_IO;
+            impl = removed;
         }
+    }
+    if (workspace->parent_fd >= 0) {
+        if (close(workspace->parent_fd) != 0 && impl == TC_IMPL_OK) {
+            impl = open_error();
+        }
+        workspace->parent_fd = -1;
     }
     workspace->path[0] = '\0';
     workspace->raw_path[0] = '\0';
+    workspace->leaf[0] = '\0';
     return impl;
 }
 

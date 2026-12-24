@@ -162,6 +162,10 @@ def ci_structure_failures(text: str) -> list[str]:
              "path: .tmp/frontend-memory-mutations.jsonl\n",
              "path: .tmp/frontend-memory-mutations\n",
              "--mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl",
+             "Run isolated long-branch evidence",
+             "g16-long-branch",
+             "--long-branch-log .tmp/g16-long-branch/g16-long-branch.log",
+             "--long-branch-junit .tmp/g16-long-branch/g16-long-branch.xml",
             "name: g16-evidence-bundle",
             "subject-path: .tmp/g16-evidence/g16-evidence.json",
             "test-gdb-peer:\n    if: github.event_name == 'push'",
@@ -805,6 +809,8 @@ def main() -> int:
 
     for relative in WORKFLOWS:
         text = (ROOT / relative).read_text(encoding="utf-8")
+        check(re.search(r"(?m)^permissions:\s*\n\s+contents: read\s*$", text) is not None,
+              f"{relative}: default token permissions are not read-only")
         check("pull_request_target:" not in text,
               f"{relative}: pull_request_target is forbidden")
         check("continue-on-error: true" not in text,
@@ -868,6 +874,8 @@ def main() -> int:
           f"CI layered structure baseline rejected: {ci_structure_failures(ci)}")
     for name, mutated in (
             ("pr-impact-bypass", ci.replace("tests/tools/test_impact.py", "true", 1)),
+            ("long-branch-evidence-bypass", ci.replace(
+                "--long-branch-log", "--long-branch-log-disabled", 1)),
             ("candidate-not-push-only", ci.replace(
                 "candidate-bundle:\n    if: github.event_name == 'push'",
                 "candidate-bundle:\n    if: true", 1)),

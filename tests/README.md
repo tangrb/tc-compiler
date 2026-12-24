@@ -83,7 +83,7 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 行表与源级调试 | `linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` |
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
 | 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
-| 前端内存与 G16a 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_attestation`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_di_w32`、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`frontend.memory_time`、`frontend.memory_reproducible`、`frontend.memory_stress`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation` |
+| 前端内存与 G16a 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_attestation`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_di_w32`、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`frontend.memory_time`、`frontend.memory_reproducible`、`frontend.memory_stress`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation`、`conformance.s10_long_branch` |
 
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
@@ -227,8 +227,8 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 
 `adversarial.frontend_memory` 覆盖 PhaseSpec、fixture manifest、确定性报告与 G16 证据的缺失、
 重复、路径逃逸、弱证据集合、profile/冻结 commit 漂移、分配次数与结构体尺寸门槛失败、
-RSS 混入 core、类型化 stress/可复现/ASan 证据漂移、closeout 空日志/无效 JUnit、错误回滚 tag
-和条件项缺失；对应正常路径由
+RSS 混入 core、类型化 stress/可复现/ASan/长分支证据漂移、closeout 空日志/无效 JUnit、
+回滚 tag 未精确绑定 evidence commit 和条件项缺失；对应正常路径由
 `toolchain.frontend_memory_contract` 与 `toolchain.frontend_memory_fixtures` 验证。
 
 ### 前端内存基线与 Parse 热点（0.0.52 M0/M1）
@@ -513,18 +513,18 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
   不改变单项 CTest 的语义超时或验收阈值。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle。Release 使用
   `tests/tools/acceptance_bundle.py verify --build-dir <build>` 校验同一提交的 workflow、ref、
-  内容身份、证据哈希、完整记录集合与 attestation，只补跑 release-only 长跳转、分支 diff 和发布审计。
-- 性能、longterm、长跳转和扩展 fuzz 由 `.github/workflows/nightly.yml` 运行，不进入 PR 或
-  Release 关键路径；`conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。
+  内容身份、证据哈希、完整记录集合与 attestation，再复跑长分支、分支 diff 和发布审计。
+- 性能、longterm 和扩展 fuzz 由 `.github/workflows/nightly.yml` 运行；`conformance.s10_long_branch`
+  在 macOS `test-host` 隔离运行，日志/JUnit 纳入签名 G16 bundle，Release 仍独立复跑。
 - `UBScan` 不是当前仓库配置的工作流；UBSan 已包含在 `ASan` 工作流中。
 
 ## 当前验证状态
 
 - 默认构建注册 166 项 CTest（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项。
-- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过，G16a 当前修复候选 `2da89b2f` 本地复验通过，正式 CI/签名证据与纠正 gate tag 尚未生成。
+- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过，G16a 当前工作树候选本地复验通过，正式 CI/签名证据与纠正 gate tag 尚未生成。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
-- 当前统计构建注册 175 项；G16a 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化补充证据、`time_sampling` 与独立通过决策。
-- 当前分支的本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 72 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 400 项通过。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，不是当前候选的正式冻结 tag。
+- 当前统计构建注册 175 项；G16a 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支补充证据、`time_sampling`、rollback tag 精确提交绑定与独立通过决策。
+- 当前分支的本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 74 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 409 项通过。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，不是当前候选的正式冻结 tag。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

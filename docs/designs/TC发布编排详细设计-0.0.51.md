@@ -79,6 +79,6 @@ Release gate 必须验证：
 ## 7. 验收设计
 
 - 自动/手动 tag 使用同一 candidate、bundle 和证据校验路径。
-- 负向变异覆盖：等待步骤删除、超时清零、ASan 失败开放、重复保护移除、macOS host 依赖移除、commit/ref 错配、bundle 损坏、候选目录逃逸、必需 gate tag 或 N/A 记录缺失、gate tag 非祖先和子 gate tag 碰撞。
+- 负向变异覆盖：等待步骤删除、超时清零、ASan 失败开放、重复保护移除、macOS host 依赖移除、commit/ref 错配、bundle 损坏、候选目录逃逸、必需 gate tag 或 N/A 记录缺失、gate tag 非祖先/错提交和子 gate tag 碰撞。
 - 发布审计必须验证 action SHA、只读默认权限、`pull_request_target`/失败开放禁令和签名证据。
 - G15 只有在完整 CTest、全套对抗、closeout、release audit 和实际发布流程验证均通过后关闭。

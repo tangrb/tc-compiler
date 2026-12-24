@@ -15,6 +15,9 @@ on:
     branches: [master, "tc-0.0.*"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-linux-stats:
     runs-on: ubuntu-26.04
@@ -646,6 +649,14 @@ jobs:
             -R '^(project\.paths_aot|t2\.gdb|conformance\.s7_diff|conformance\.s9_baremetal|toolchain\.debug_elf)$' \
             --output-log .tmp/host-aot.log
 
+      - name: Run isolated long-branch evidence
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          ctest --test-dir build --output-on-failure \
+            -R '^conformance\.s10_long_branch$' \
+            --output-log .tmp/g16-long-branch.log \
+            --output-junit "$PWD/.tmp/g16-long-branch.xml"
+
       - name: Upload macOS host reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -654,6 +665,17 @@ jobs:
           path: .tmp/host-*.log
           retention-days: 30
           if-no-files-found: warn
+
+      - name: Upload G16 long-branch evidence
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16-long-branch
+          path: |
+            .tmp/g16-long-branch.log
+            .tmp/g16-long-branch.xml
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Record macOS frontend memory time evidence
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -812,6 +834,12 @@ jobs:
           name: g16-host-ctest
           path: .tmp/acceptance/ci-host
 
+      - name: Download G16 long-branch evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: g16-long-branch
+          path: .tmp/g16-long-branch
+
       - name: Download core acceptance reports
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -882,6 +910,8 @@ jobs:
             --reproducible-report .tmp/g16-repro/reproducible.json \
             --asan-log .tmp/g16-asan.log \
             --asan-junit .tmp/g16-asan.xml \
+            --long-branch-log .tmp/g16-long-branch/g16-long-branch.log \
+            --long-branch-junit .tmp/g16-long-branch/g16-long-branch.xml \
             --time-iterations 5 --time-warmup-runs 0
 
       - name: Attest G16 evidence bundle

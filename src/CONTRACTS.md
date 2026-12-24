@@ -105,8 +105,10 @@ contract check.
 - AOT compilation creates a per-invocation `0700` workspace with `mkdtemp`.
   Assembly, object and image entries use fixed basenames and directory-fd-relative
   `openat` with `O_CREAT|O_EXCL|O_NOFOLLOW`; external tools receive file
-  descriptors rather than temporary pathnames. Cleanup uses identity-checked
-  `fstatat`/`unlinkat` and removes the workspace before publishing output;
+  descriptors rather than temporary pathnames. Workspace creation records the
+  parent directory fd, leaf name and directory identity. Cleanup rechecks that
+  identity with `fstatat`, removes only the original directory with
+  `unlinkat(AT_REMOVEDIR)`, and fails closed on replacement before publishing output;
   `--keep-temps` retains the workspace. GDB journal publication uses a no-replace
   `linkat` commit. `mkstemps`, `renameatx_np` and `MSG_NOSIGNAL` are not used; the
   GDB entry point ignores `SIGPIPE` before serving clients.
@@ -491,15 +493,19 @@ contract check.
   Evidence run queries must bind the audited commit, manual-dispatch event and
   successful status. Candidate cleanup is limited to the `mktemp` directory.
   `adversarial.release_workflow` and `release.s10_audit` enforce these controls.
+- G16 passing evidence requires an annotated rollback tag whose resolved commit
+  equals the evidence commit exactly. Ancestor-only acceptance is insufficient;
+  an existing immutable tag that points to an older commit must not be moved or
+  reused as proof for a later candidate.
 - CI and ASan push runs produce signed candidate/ASan acceptance bundles. Release
   verifies the same commit, workflow, event, ref, content identity, evidence hashes
-  and attestations before running only release-only long-branch, branch-diff and
-  release-audit checks. Bundle verification requires the audited build directory
+  and attestations before rerunning long-branch, branch-diff and release-audit
+  checks. Bundle verification requires the audited build directory
   and compares each phase's records with the complete CTest, gate or closeout item
   set. Missing, corrupted, incomplete or mismatched bundles fail closed.
   G16 evidence bundle v2 additionally treats stress measurements, both retained
-  reproducible-build reports and the focused ASan/UBSan log/JUnit as typed
-  supplemental evidence. Release validation recomputes their identities and
+  reproducible-build reports, the focused ASan/UBSan log/JUnit and isolated
+  long-branch log/JUnit as typed evidence. Release validation recomputes their identities and
   semantic checks; closeout logs must be nonempty and any closeout JUnit must be
   strict passing JUnit. The configured C compiler resolved by CMake must match
   the compiler recorded in the toolchain manifest, and reproducible probe builds
@@ -1156,7 +1162,7 @@ Current implementation status:
 | 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds |
 | 0.0.52 M2 SEM DI sparsification | reachable candidate filtering, parameter-free DI bits, linear CFG fast path, 256-candidate chunk pools, virtual diagnostic sequence/ordered insertion, 4096/OOM priority and DI telemetry implemented; FM-00 B2 meets frozen M2 thresholds |
 | 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds |
-| 0.0.52 G16a core frontend memory | compact analysis arenas, older-block-preserving host arena release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, strict non-sanitizer time checks with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, W32/W64 DI automation, complete `parse_other`/IR copied-byte telemetry, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 with `time_sampling` implemented; typed stress/reproducible/ASan supplemental evidence, strict closeout logs/JUnit and actual-compiler identity are validated; sanitizer builds skip only Release wall-time bands; current candidate `2da89b2f` passes local G16a verification, while its CI/ASan, signed bundle and corrective gate tag remain pending; the existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`; G16b pending |
+| 0.0.52 G16a core frontend memory | compact analysis arenas, older-block-preserving host arena release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, strict non-sanitizer time checks with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, W32/W64 DI automation, complete `parse_other`/IR copied-byte telemetry, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 with `time_sampling` implemented; typed stress/reproducible/ASan/long-branch evidence, exact rollback-tag commit binding, strict closeout logs/JUnit and actual-compiler identity are validated; CI defaults to read-only token permissions and AOT workspace cleanup records parent-fd/leaf/directory identity; sanitizer builds skip only Release wall-time bands; current worktree candidate passes local G16a verification, while its CI/ASan, signed bundle and corrective gate tag remain pending; the existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`; G16b pending |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

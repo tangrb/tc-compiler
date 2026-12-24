@@ -27,7 +27,7 @@ raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符�
 0.0.51 已交付发布编排与发布安全加固：Release gate 校验 annotated gate tag、直接查询 Release、
 仅允许手动恢复 draft、有界等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布；
 G15 PASS，v0.0.51 已正式发布。
-0.0.52 G16a 当前修复候选 `2da89b2f` 已通过本地完整复验；既有 `gate-v0.0.52-g16a` 指向
+0.0.52 G16a 当前工作树候选已通过本地完整复验；既有 `gate-v0.0.52-g16a` 指向
 祖先 `f3dcee3`，不是当前候选的正式冻结 tag。当前候选的 CI/ASan、签名 G16 bundle 与纠正 gate tag
 尚未生成，不得把本地复验表述为新的正式冻结或发布完成。
 
@@ -128,11 +128,14 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   缺少账户或不可遍历 fixture 均失败关闭；property 支持确定性分片，`lex_random` 保持原随机序列并报告全局 trial。
 - 0.0.51 已交付发布编排与发布安全加固；完整 CTest 158/158、对抗 20/20、ASan core 137/137、
   ASan gates 21/21、closeout 51/51、发布工作流对抗 257 项通过；G15 PASS，v0.0.51 已正式发布。
-- 0.0.52 G16a 当前修复候选 `2da89b2f` 已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、
+- 0.0.52 G16a 当前工作树候选已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、
   遥测修正、W32 DI 自动化与证据 bundle v2；本地 Homebrew Clang 统计构建 CTest 175/175、
-   closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 72 项、ASan/UBSan 聚焦 8/8
-   （另 1 项 fixture setup）、发布工作流对抗 400 项通过。正式 CI/签名证据与纠正 gate tag 尚未生成；
+   closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 74 项、ASan/UBSan 聚焦 8/8
+   （另 1 项 fixture setup）、发布工作流对抗 409 项通过。正式 CI/签名证据与纠正 gate tag 尚未生成；
   既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`。
+- 当前门禁契约：G16 passing evidence 要求 annotated rollback tag 精确指向 evidence commit；
+  长分支日志/JUnit 纳入签名 G16 bundle；CI 顶层默认 `contents: read`；AOT 工作区清理记录父目录
+  fd、叶子名和目录身份，替换时返回 70 并保留替换项。
 
 ### 测试与自动化
 
@@ -143,7 +146,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。CTest 通过 `TC_TEST_JOBS` 与默认资源规格
   避免嵌套并发；`tests/acceptance.py` 提供确定性分片、身份绑定续跑、JUnit/JSON 证据与聚合，
   `tests/tools/acceptance_report.py` 提供耗时分位数和基础设施超时校准建议，不改变语义 deadline 或性能阈值。
-- CI 分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量，且全量回退使用单批 CTest；push/tag/`workflow_dispatch` 复用校验过的 Linux Release statistics build，core 运行 4 个 correctness 与 4 个固定 evidence 分片，gates 运行 2 个分片；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后合入 G16 bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible`；macOS build、host 与 G16 准备合并为单个 job，避免多次获取 hosted runner，最终 bundle 在 Linux 组装、签名和上传；core/evidence/gates 使用 1500/1500/900 秒软预算并生成 `timing.json`。性能、longterm、长跳转和扩展 fuzz 由独立 nightly 工作流运行。
+- CI 分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量，且全量回退使用单批 CTest；push/tag/`workflow_dispatch` 复用校验过的 Linux Release statistics build，core 运行 4 个 correctness 与 4 个固定 evidence 分片，gates 运行 2 个分片；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后合入 G16 bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible`；macOS build、host、隔离长分支证据与 G16 准备合并为单个 job，避免多次获取 hosted runner，最终 bundle 在 Linux 组装、签名和上传；core/evidence/gates 使用 1500/1500/900 秒软预算并生成 `timing.json`。性能、longterm 和扩展 fuzz 由独立 nightly 工作流运行，长分支由 macOS 隔离证据与 Release 独立复跑覆盖。
 - macOS 日常验证：`python3 tests/run.py --preset macos-dev --parallel` 运行 Release statistics fast 套件，构建与 CTest 最多 4 路并行；`python3 tests/run.py --preset macos-dev-full --parallel` 使用独立构建、内部 2 并发与 CTest 2 路并行。完整套件不盲目拉高 CTest 并发，避免 QEMU 资源争用。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
@@ -165,7 +168,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 门禁：G0–G15 PASS；G16a 当前修复候选本地 PASS，正式 CI/签名证据与纠正 gate tag 待完成；
   0.0.48、0.0.49、0.0.50、0.0.51 均已正式发布。
   默认构建注册 CTest 总数 166（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast 与代表性 AOT 冒烟；长跳转由 Release-only 与 nightly 覆盖。对抗套件注册 22 项，见 `docs/gates/README.md`。
+   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16 bundle，Release 仍独立复跑。对抗套件注册 22 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

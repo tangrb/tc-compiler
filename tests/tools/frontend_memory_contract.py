@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tarfile
 import xml.etree.ElementTree as ET
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 PHASE_SPEC = ROOT / "docs/plans/TC-PhaseSpec-0.0.52.json"
@@ -70,6 +71,7 @@ ASAN_TESTS = {
     "oom.unit", "contract.unit", "sem.unit", "frontend.memory_baseline",
 }
 ASAN_FIXTURE_SETUPS = {"toolchain.frontend_memory_fixtures"}
+LONG_BRANCH_TEST = "conformance.s10_long_branch"
 REQUIRED_MEASUREMENTS = {
     "G16a": {
         ("FM-00", "B0", "deterministic_core"),
@@ -265,6 +267,14 @@ def annotated_tag_commit(value: str, label: str) -> str:
     resolved = git_output(["rev-parse", f"{value}^{{commit}}"], label)
     commit(resolved, f"{label} commit")
     return resolved
+
+
+def validate_rollback_tag_binding(payload: dict, require_gate_tag: bool = True) -> None:
+    if not require_gate_tag:
+        return
+    tagged_commit = annotated_tag_commit(payload["rollback_tag"], "rollback tag")
+    require(tagged_commit == payload["commit"],
+            "rollback tag must point exactly at the evidence commit")
 
 
 @functools.lru_cache(maxsize=None)
@@ -1369,6 +1379,24 @@ def validate_asan_junit(path: Path) -> None:
             "ASan JUnit contains unrelated tests")
 
 
+def validate_long_branch_log(path: Path) -> None:
+    require(path.is_file() and not path.is_symlink(), f"invalid long-branch log: {path}")
+    text = path.read_text(encoding="utf-8", errors="replace")
+    require(re.search(
+        rf"\bTest\s+#\d+:\s+{re.escape(LONG_BRANCH_TEST)}\b", text) is not None,
+        "long-branch log is missing the required test")
+    require(any(summary in text for summary in (
+        "100% tests passed out of 1",
+        "100% tests passed, 0 tests failed out of 1",
+    )), "long-branch log does not record a passing single-test run")
+    require("***Failed" not in text and "Timeout" not in text,
+            "long-branch log contains a failure or timeout")
+
+
+def validate_long_branch_junit(path: Path) -> None:
+    validate_test_artifact(path, expected_names={LONG_BRANCH_TEST}, exact_names=True)
+
+
 def validate_supplemental(evidence: dict, phase: dict, manifest: dict,
                           evidence_root: Path, measurement_reports: dict,
                           manifest_path: Path = FIXTURE_MANIFEST) -> dict:
@@ -1766,14 +1794,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             "passing evidence has wrong rollback tag")
     require(all(item["result"] == "pass" for item in tests), "passing evidence has failed tests")
     require(all(item["killed"] for item in mutations), "passing evidence has surviving mutations")
-    if require_gate_tag:
-        tagged_commit = annotated_tag_commit(payload["rollback_tag"], "rollback tag")
-        ancestor = subprocess.run(
-            ["git", "merge-base", "--is-ancestor", tagged_commit, payload["commit"]],
-            cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            check=False)
-        require(ancestor.returncode == 0,
-                "rollback tag is not an ancestor of the evidence commit")
+    validate_rollback_tag_binding(payload, require_gate_tag)
     return {
         "gate": gate, "tests": len(tests), "mutations": len(mutations),
         "measurements": len(measurements),
@@ -2006,7 +2027,15 @@ def selftest() -> dict:
         "rollback_tag": "gate-v0.0.52-g16a",
         "decision": {"result": "pass", "reason": "selftest"},
     }
-    validate_evidence(evidence, phase, tests, mutations)
+    validate_evidence(evidence, phase, tests, mutations, require_gate_tag=False)
+    with mock.patch.object(sys.modules[__name__], "annotated_tag_commit",
+                           return_value=evidence_commit):
+        validate_rollback_tag_binding(evidence, require_gate_tag=True)
+    with mock.patch.object(sys.modules[__name__], "annotated_tag_commit",
+                           return_value="0" * 40):
+        reject("evidence-rollback-tag-not-exact",
+               lambda value: validate_rollback_tag_binding(value, require_gate_tag=True),
+               evidence)
     mutant = copy.deepcopy(evidence)
     mutant["measurements"] = [item for item in mutant["measurements"]
                               if item["kind"] != "B1"]

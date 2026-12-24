@@ -8,7 +8,7 @@ M0 基线已冻结：前端内存测量、正式门槛、四个 fixture、B0 报
 
 - 证据等级：M0 本地证据为 E1–E3；E4 跨 profile/确定性/对抗/发布证据由 G16a/G16b 全量验收产生。
 - 正式门槛由 [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json) 冻结，覆盖 arena peak、copied bytes、分配次数、结构体尺寸、时间双阈值和 6 GiB CI 内存限制。
-- 报告必须匹配冻结 fixture/profile；冻结 commit 必须存在且为当前候选祖先。
+- 报告必须匹配冻结 fixture/profile；B0 freeze commit 必须存在且为当前候选祖先；gate rollback tag 另按精确提交绑定校验。
 - `deterministic_core` 可重复且不含 RSS/墙钟；`observational_full` 才包含观测字段。
 - 统计构建默认关闭，仅用于宿主私有探针和 CI 证据。
 

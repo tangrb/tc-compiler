@@ -29,6 +29,7 @@ from frontend_memory_contract import (
     STAGE_TAGS,
     ASAN_TESTS,
     ASAN_FIXTURE_SETUPS,
+    LONG_BRANCH_TEST,
     ContractError,
     annotated_tag_commit,
     ctest_test_names,
@@ -48,6 +49,8 @@ from frontend_memory_contract import (
     validate_mutation_artifact,
     validate_asan_log,
     validate_asan_junit,
+    validate_long_branch_log,
+    validate_long_branch_junit,
 )
 
 
@@ -219,6 +222,18 @@ def copy_asan_evidence(log: Path, junit: Path, output_dir: Path) -> dict:
         "junit": junit_target.relative_to(output_dir).as_posix(),
         "junit_sha256": copy_artifact(junit, junit_target),
     }
+
+
+def copy_long_branch_evidence(log: Path, junit: Path, output_dir: Path) -> list[dict]:
+    target_dir = output_dir / "evidence/tests/long-branch"
+    log_target = target_dir / "ctest.log"
+    junit_target = target_dir / "junit.xml"
+    return [
+        {"path": log_target.relative_to(output_dir).as_posix(),
+         "sha256": copy_artifact(log, log_target)},
+        {"path": junit_target.relative_to(output_dir).as_posix(),
+         "sha256": copy_artifact(junit, junit_target)},
+    ]
 
 
 def mutation_records(path: Path) -> dict[str, dict]:
@@ -585,8 +600,19 @@ def generate(args: argparse.Namespace) -> dict:
         (args.closeout_report_dir.resolve(), "closeout"),
     ]
     validate_report_identities(report_dirs, commit)
+    require(args.long_branch_log is not None and args.long_branch_junit is not None,
+            "long-branch log and JUnit evidence are required")
+    validate_long_branch_log(args.long_branch_log)
+    validate_long_branch_junit(args.long_branch_junit)
+    long_branch_cases = testcases(args.long_branch_junit)
+    require(set(long_branch_cases) == {LONG_BRANCH_TEST},
+            "long-branch JUnit must contain exactly the required test")
+    long_branch_artifacts = copy_long_branch_evidence(
+        args.long_branch_log, args.long_branch_junit, output_dir)
     full_cases = aggregate_testcases(
         report_dirs, lambda record: record.get("kind") == "ctest")
+    require(LONG_BRANCH_TEST not in full_cases,
+            "long-branch evidence must remain isolated from hosted core reports")
     host_artifacts = []
     if args.host_ctest_report_dir is not None:
         host_report_dir = args.host_ctest_report_dir.resolve()
@@ -611,7 +637,8 @@ def generate(args: argparse.Namespace) -> dict:
         elif name == "closeout":
             digest = write_testcase(target, closeout_case)
         else:
-            case = full_cases.get(name, adversarial_cases.get(name))
+            case = full_cases.get(name, adversarial_cases.get(name,
+                                                              long_branch_cases.get(name)))
             require(case is not None, f"missing CTest evidence: {name}")
             digest = write_testcase(target, case)
         tests.append({"name": name, "result": "pass",
@@ -650,7 +677,7 @@ def generate(args: argparse.Namespace) -> dict:
     artifact_sources = [args.baseline_binary, args.mutation_jsonl, toolchain_source]
     artifact_sources = [source for source in artifact_sources if source is not None]
     artifact_sources.extend(args.artifact)
-    artifacts = list(host_artifacts)
+    artifacts = list(host_artifacts) + long_branch_artifacts
     seen = set()
     for index, source in enumerate(artifact_sources):
         require(source.is_file() and not source.is_symlink(), f"invalid artifact: {source}")
@@ -918,6 +945,23 @@ def selftest() -> dict:
             pass
         else:
             raise ValueError("ASan log accepted a sanitizer failure")
+        long_branch_log = root / "long-branch.log"
+        long_branch_log.write_text(
+            f"1/1 Test #1: {LONG_BRANCH_TEST}  Passed\n"
+            "100% tests passed, 0 tests failed out of 1\n", encoding="utf-8")
+        validate_long_branch_log(long_branch_log)
+        long_branch_junit = root / "long-branch.xml"
+        long_branch_junit.write_text(
+            '<testsuite tests="1" failures="0" errors="0" skipped="0" disabled="0">'
+            f'<testcase name="{LONG_BRANCH_TEST}"/></testsuite>', encoding="utf-8")
+        validate_long_branch_junit(long_branch_junit)
+        long_branch_log.write_text("1/1 tests passed\n", encoding="utf-8")
+        try:
+            validate_long_branch_log(long_branch_log)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("long-branch log accepted an incomplete run")
         mutation = root / "mutation.json"
         mutation.write_text(json.dumps({
             "schema": "tc-g16-mutation-v1", "mutant": "di-candidate-omission",
@@ -1044,6 +1088,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reproducible-report", type=Path)
     parser.add_argument("--asan-log", type=Path)
     parser.add_argument("--asan-junit", type=Path)
+    parser.add_argument("--long-branch-log", type=Path)
+    parser.add_argument("--long-branch-junit", type=Path)
     parser.add_argument("--artifact", action="append", type=Path, default=[])
     parser.add_argument("--generated-at")
     parser.add_argument("--time-iterations", type=int)

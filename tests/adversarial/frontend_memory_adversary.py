@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests/tools"))
@@ -61,6 +62,17 @@ def expect_reject(label: str, function, value) -> None:
     except contract.ContractError:
         return
     raise AssertionError(f"accepted {label}")
+
+
+def validate_evidence(*args, **kwargs):
+    kwargs.setdefault("require_gate_tag", False)
+    if len(args) >= 3 and args[2] is not None:
+        kwargs.setdefault(
+            "expected_full_tests",
+            set(args[2]) - {"closeout", "ctest.full_regression", "ctest.adversarial",
+                            contract.LONG_BRANCH_TEST},
+        )
+    return contract.validate_evidence(*args, **kwargs)
 
 
 def write_host_report(root: Path, identity: dict, *, status: str | None = None,
@@ -512,34 +524,40 @@ def main() -> int:
     tests = expected_tests(phase, "G16a")
     mutations = set(phase["adversarial_mutations"][:2])
     g16a = valid_evidence(phase, manifest, "G16a")
-    contract.validate_evidence(g16a, phase, tests, mutations)
+    validate_evidence(g16a, phase, tests, mutations)
+    with mock.patch.object(contract, "annotated_tag_commit", return_value=g16a["commit"]):
+        contract.validate_rollback_tag_binding(g16a, require_gate_tag=True)
+    with mock.patch.object(contract, "annotated_tag_commit", return_value="0" * 40):
+        expect_reject("rollback tag is not the evidence commit", lambda value: \
+            contract.validate_rollback_tag_binding(value, require_gate_tag=True), g16a)
+    checks += 2
     mutant = copy.deepcopy(g16a)
     mutant["provenance"]["time_sampling"]["iterations"] = 4
     expect_reject("evidence time iteration drift", lambda value: \
-        contract.validate_evidence(value, phase, tests, mutations), mutant)
+        validate_evidence(value, phase, tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(g16a)
     mutant["fixtures"] = [item for item in mutant["fixtures"] if item["id"] != "FM-SMALL"]
     expect_reject("G16a without small-program fixture", lambda value: \
-        contract.validate_evidence(value, phase, tests, mutations), mutant)
+        validate_evidence(value, phase, tests, mutations), mutant)
     checks += 1
     evidence = valid_evidence(phase, manifest, "G16b")
     g16b_tests = expected_tests(phase, "G16b")
-    contract.validate_evidence(evidence, phase, g16b_tests, mutations,
+    validate_evidence(evidence, phase, g16b_tests, mutations,
                                require_gate_tag=False)
     mutant = copy.deepcopy(evidence)
     mutant["conditional_items"] = []
-    expect_reject("G16b without M4 decision", lambda value: contract.validate_evidence(
+    expect_reject("G16b without M4 decision", lambda value: validate_evidence(
         value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["fixtures"] = [item for item in mutant["fixtures"] if item["id"] != "FM-15"]
-    expect_reject("G16b without four MiB fixture", lambda value: contract.validate_evidence(
+    expect_reject("G16b without four MiB fixture", lambda value: validate_evidence(
         value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["measurements"].append(copy.deepcopy(mutant["measurements"][0]))
-    expect_reject("duplicate measurement", lambda value: contract.validate_evidence(
+    expect_reject("duplicate measurement", lambda value: validate_evidence(
         value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
@@ -547,22 +565,22 @@ def main() -> int:
         item for item in mutant["measurements"]
         if not (item["fixture_id"] == "FM-15" and item["kind"] == "Bfb")
     ]
-    expect_reject("G16b missing per-fixture Bfb", lambda value: contract.validate_evidence(
+    expect_reject("G16b missing per-fixture Bfb", lambda value: validate_evidence(
         value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["tests"] = mutant["tests"][:1]
-    expect_reject("incomplete test evidence", lambda value: contract.validate_evidence(
+    expect_reject("incomplete test evidence", lambda value: validate_evidence(
         value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["generated_at"] = "2026-99-99T00:00:00Z"
-    expect_reject("invalid evidence timestamp", lambda value: contract.validate_evidence(
+    expect_reject("invalid evidence timestamp", lambda value: validate_evidence(
         value, phase, g16b_tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(evidence)
     mutant["tests"][0]["sha256"] = "bad"
-    expect_reject("invalid test evidence hash", lambda value: contract.validate_evidence(
+    expect_reject("invalid test evidence hash", lambda value: validate_evidence(
         value, phase, g16b_tests, mutations), mutant)
     checks += 1
 
@@ -850,7 +868,7 @@ def main() -> int:
             path.parent.mkdir(parents=True, exist_ok=True)
             if item["name"] == "ctest.full_regression":
                 names = sorted(tests - {"closeout", "ctest.full_regression",
-                                        "ctest.adversarial"})
+                                        "ctest.adversarial", contract.LONG_BRANCH_TEST})
             elif item["name"] == "ctest.adversarial":
                 names = sorted(name for name in tests if name.startswith("adversarial."))
             else:
@@ -882,14 +900,14 @@ def main() -> int:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"closeout passed\n")
             record["evidence"]["log_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-        contract.validate_evidence(bundle, synthetic_phase, tests, mutations,
+        validate_evidence(bundle, synthetic_phase, tests, mutations,
                                    evidence_root=root, phase_spec_path=synthetic_phase_path)
         checks += 1
         time_hash_drift = copy.deepcopy(bundle)
         time_hash_drift["provenance"]["time_sampling"]["candidate_report_sha256"] = \
             "0" * 64
         expect_reject("evidence time report hash drift", lambda value: \
-            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+            validate_evidence(value, synthetic_phase, tests, mutations,
                                        evidence_root=root,
                                        phase_spec_path=synthetic_phase_path),
                       time_hash_drift)
@@ -898,7 +916,7 @@ def main() -> int:
         missing_closeout = copy.deepcopy(bundle)
         missing_closeout["closeout"]["records"].pop()
         expect_reject("incomplete closeout record set", lambda value: \
-            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+            validate_evidence(value, synthetic_phase, tests, mutations,
                                        evidence_root=root,
                                        phase_spec_path=synthetic_phase_path), missing_closeout)
         checks += 1
@@ -908,7 +926,7 @@ def main() -> int:
         path = root / record["evidence"]["log"]
         with mutated_files([(path, b"forged closeout\n")]):
             expect_reject("closeout evidence hash drift", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path),
                           closeout_drift)
@@ -920,7 +938,7 @@ def main() -> int:
         record["evidence"]["log_sha256"] = hashlib.sha256(b"").hexdigest()
         with mutated_files([(path, b"")]):
             expect_reject("empty closeout log", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path),
                           empty_closeout)
@@ -934,7 +952,7 @@ def main() -> int:
         record["evidence"]["junit"] = junit_path.relative_to(root).as_posix()
         record["evidence"]["junit_sha256"] = hashlib.sha256(junit_path.read_bytes()).hexdigest()
         expect_reject("invalid closeout JUnit", lambda value: \
-            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+            validate_evidence(value, synthetic_phase, tests, mutations,
                                        evidence_root=root,
                                        phase_spec_path=synthetic_phase_path),
                       invalid_closeout_junit)
@@ -950,7 +968,7 @@ def main() -> int:
         asan["log_sha256"] = hashlib.sha256(mutated).hexdigest()
         with mutated_files([(path, mutated)]):
             expect_reject("incomplete ASan test log", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path), asan_drift)
             checks += 1
@@ -971,7 +989,7 @@ def main() -> int:
         with mutated_files([(measurement_path, mutated_measurement),
                             (report_path, mutated_report)]):
             expect_reject("reproducible measurement drift", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path),
                           reproducible_drift)
@@ -986,7 +1004,7 @@ def main() -> int:
         stress["sha256"] = hashlib.sha256(mutated).hexdigest()
         with mutated_files([(path, mutated)]):
             expect_reject("stress summary drift", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path), stress_drift)
             checks += 1
@@ -1005,7 +1023,7 @@ def main() -> int:
         with mutated_files([(path, mutated)]):
             item["sha256"] = hashlib.sha256(mutated).hexdigest()
             expect_reject("unrelated full-regression test", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path,
                                            expected_full_tests=expected_full), extra_full_test)
@@ -1021,7 +1039,7 @@ def main() -> int:
         with mutated_files([(path, mutated)]):
             item["sha256"] = hashlib.sha256(mutated).hexdigest()
             expect_reject("incomplete adversarial test set", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path,
                                            expected_adversarial_tests=expected_adversarial),
@@ -1038,7 +1056,7 @@ def main() -> int:
             with mutated_files([(path, mutated)]):
                 item["sha256"] = hashlib.sha256(mutated).hexdigest()
                 expect_reject(f"invalid mutation exit {invalid_exit}", lambda value: \
-                    contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                    validate_evidence(value, synthetic_phase, tests, mutations,
                                                evidence_root=root,
                                                phase_spec_path=synthetic_phase_path),
                               invalid_mutation)
@@ -1054,7 +1072,7 @@ def main() -> int:
         with mutated_files([(path, mutated)]):
             item["sha256"] = hashlib.sha256(mutated).hexdigest()
             try:
-                contract.validate_evidence(drifted, phase, tests, mutations,
+                validate_evidence(drifted, phase, tests, mutations,
                                            evidence_root=root)
             except contract.ContractError:
                 checks += 1
@@ -1070,7 +1088,7 @@ def main() -> int:
         with mutated_files([(path, mutated)]):
             item["sha256"] = hashlib.sha256(mutated).hexdigest()
             try:
-                contract.validate_evidence(unrelated, phase, tests, mutations,
+                validate_evidence(unrelated, phase, tests, mutations,
                                            evidence_root=root)
             except contract.ContractError:
                 checks += 1
@@ -1084,7 +1102,7 @@ def main() -> int:
         with mutated_files([(path, mutated)]):
             item["sha256"] = hashlib.sha256(mutated).hexdigest()
             try:
-                contract.validate_evidence(false_mutation, phase, tests, mutations,
+                validate_evidence(false_mutation, phase, tests, mutations,
                                            evidence_root=root)
             except contract.ContractError:
                 checks += 1
@@ -1105,7 +1123,7 @@ def main() -> int:
             item["sha256"] = hashlib.sha256(mutated).hexdigest()
         with mutated_files(changes):
             try:
-                contract.validate_evidence(missing_commit, phase, tests, mutations,
+                validate_evidence(missing_commit, phase, tests, mutations,
                                            evidence_root=root)
             except contract.ContractError:
                 checks += 1
@@ -1119,7 +1137,7 @@ def main() -> int:
                     item["report_kind"] == "deterministic_core")
         item["report_kind"] = "observational_full"
         expect_reject("measurement report kind mismatch", lambda value: \
-            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+            validate_evidence(value, synthetic_phase, tests, mutations,
                                        evidence_root=root,
                                        phase_spec_path=synthetic_phase_path), wrong_kind)
         checks += 1
@@ -1137,7 +1155,7 @@ def main() -> int:
         with mutated_files([(path, mutated)]):
             item["sha256"] = hashlib.sha256(mutated).hexdigest()
             expect_reject("measurement source tree mismatch", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path), source_drift)
         checks += 1
@@ -1146,7 +1164,7 @@ def main() -> int:
         binary_path = root / binary_drift["provenance"]["candidate_binary_path"]
         with mutated_files([(binary_path, b"forged candidate")]):
             expect_reject("candidate binary artifact mismatch", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path), binary_drift)
         checks += 1
@@ -1156,7 +1174,7 @@ def main() -> int:
                     if item["kind"] == "Bfa" and item["fixture_id"] == "FM-00")
         item["binary_path"] = None
         expect_reject("candidate measurement without binary artifact", lambda value: \
-            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+            validate_evidence(value, synthetic_phase, tests, mutations,
                                        evidence_root=root,
                                        phase_spec_path=synthetic_phase_path),
                       missing_candidate_binary)
@@ -1174,7 +1192,7 @@ def main() -> int:
         with mutated_files([(path, mutated)]):
             item["sha256"] = hashlib.sha256(mutated).hexdigest()
             expect_reject("measurement toolchain mismatch", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path), toolchain_drift)
         checks += 1
@@ -1182,7 +1200,7 @@ def main() -> int:
         tag_drift = copy.deepcopy(bundle)
         tag_drift["commit"] = contract.annotated_tag_commit("m1-v0.0.52", "M1 tag")
         expect_reject("rollback tag commit mismatch", lambda value: \
-            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+            validate_evidence(value, synthetic_phase, tests, mutations,
                                        evidence_root=root,
                                        phase_spec_path=synthetic_phase_path), tag_drift)
         checks += 1
@@ -1191,7 +1209,7 @@ def main() -> int:
         decision_drift["decision"] = {"result": "fail", "reason": "forged failure"}
         decision_drift["rollback_tag"] = None
         expect_reject("non-independent fail decision", lambda value: \
-            contract.validate_evidence(value, synthetic_phase, tests, mutations,
+            validate_evidence(value, synthetic_phase, tests, mutations,
                                        evidence_root=root,
                                        phase_spec_path=synthetic_phase_path), decision_drift)
         checks += 1
@@ -1205,7 +1223,7 @@ def main() -> int:
         with mutated_files([(path, mutated)]):
             item["sha256"] = hashlib.sha256(mutated).hexdigest()
             expect_reject("JUnit testcase count mismatch", lambda value: \
-                contract.validate_evidence(value, synthetic_phase, tests, mutations,
+                validate_evidence(value, synthetic_phase, tests, mutations,
                                            evidence_root=root,
                                            phase_spec_path=synthetic_phase_path), junit_count)
         checks += 1
@@ -1219,7 +1237,7 @@ def main() -> int:
         artifact_path.symlink_to(outside)
         artifact["sha256"] = hashlib.sha256(outside.read_bytes()).hexdigest()
         try:
-            contract.validate_evidence(escaped, phase, tests, mutations,
+            validate_evidence(escaped, phase, tests, mutations,
                                        evidence_root=root)
         except contract.ContractError:
             checks += 1
@@ -1235,7 +1253,7 @@ def main() -> int:
         broken["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
         bundle["measurements"][0] = broken
         try:
-            contract.validate_evidence(bundle, phase, tests, mutations, evidence_root=root)
+            validate_evidence(bundle, phase, tests, mutations, evidence_root=root)
         except contract.ContractError:
             checks += 1
         else:

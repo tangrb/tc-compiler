@@ -99,6 +99,7 @@ PhaseSpec {
 
 - 单 gate 生成不可变 `gate-vX.Y.Z` tag；子 gate 生成 `gate-vX.Y.Z-g<gate>` tag。
 - gate tag 绑定该 gate 的通过提交；同版子 gate 共享版本号，但 tag 必须唯一。
+- G16 passing evidence 的 annotated rollback tag 必须精确指向 evidence commit；仅祖先关系不足，旧 tag 不得移动或重写以适配新候选。
 - 条件子 gate 未启动时不生成能力 gate tag，只生成显式 N/A 决策记录。
 - 正式 Release 在列车终点生成 `vX.Y.Z` tag。
 - Release gate 验证列车内所有必需 gate tag 均为最终候选提交的祖先且证据链完整；条件子 gate 未启动时以显式 N/A 决策记录替代。R0 单 gate 可与 Release tag 同提交。

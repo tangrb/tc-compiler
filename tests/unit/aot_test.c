@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "backend/aarch64/emit.h"
@@ -25,6 +26,7 @@
 #include "backend/common/asm_emit.h"
 #include "backend/common/intrinsic_bits.h"
 #include "driver/aot_driver.h"
+#include "driver/aot_workspace.h"
 #include "frontend/sem.h"
 #include "runtime/profile.h"
 #include "vm/vm.h"
@@ -1034,6 +1036,64 @@ static void test_aot_output_cleanup_error_domain(void) {
     tc_aot_outputs_discard(&outputs);
 }
 
+static void test_aot_workspace_identity_cleanup(void) {
+    char root[1024];
+    char moved[1200];
+    char original[1200];
+    char *old_tmp = getenv("TMPDIR");
+    TcAotWorkspace workspace;
+    struct stat st;
+    if (old_tmp != NULL) {
+        old_tmp = strdup(old_tmp);
+        CHECK(old_tmp != NULL);
+        if (old_tmp == NULL) {
+            return;
+        }
+    }
+    snprintf(root, sizeof(root), TC_TEST_TMP_ROOT "/tc-aot-workspace-XXXXXX");
+    if (mkdtemp(root) == NULL) {
+        free(old_tmp);
+        return;
+    }
+    CHECK(access(root, F_OK) == 0);
+    if (old_tmp != NULL) {
+        CHECK(setenv("TMPDIR", root, 1) == 0);
+    } else {
+        CHECK(unsetenv("TMPDIR") == 0);
+        CHECK(setenv("TMPDIR", root, 1) == 0);
+    }
+    CHECK(tc_aot_workspace_make(&workspace) == 0);
+    if (workspace.fd >= 0) {
+        CHECK(workspace.parent_fd >= 0);
+        CHECK(fstat(workspace.fd, &st) == 0);
+        CHECK(st.st_dev == workspace.identity.st_dev &&
+              st.st_ino == workspace.identity.st_ino);
+        snprintf(original, sizeof(original), "%s", workspace.raw_path);
+        snprintf(moved, sizeof(moved), "%s.old", workspace.raw_path);
+        CHECK(rename(workspace.raw_path, moved) == 0);
+        CHECK(mkdir(workspace.raw_path, 0700) == 0);
+        CHECK(tc_aot_workspace_cleanup(&workspace, 0) == TC_IMPL_IO);
+        CHECK(lstat(original, &st) == 0 && S_ISDIR(st.st_mode));
+        CHECK(stat(moved, &st) == 0 && S_ISDIR(st.st_mode));
+        CHECK(rmdir(original) == 0);
+        CHECK(rmdir(moved) == 0);
+        CHECK(tc_aot_workspace_make(&workspace) == 0);
+        if (workspace.fd >= 0) {
+            snprintf(original, sizeof(original), "%s", workspace.raw_path);
+            CHECK(tc_aot_workspace_cleanup(&workspace, 0) == TC_IMPL_OK);
+            CHECK(access(original, F_OK) != 0);
+            CHECK(tc_aot_workspace_cleanup(&workspace, 0) == TC_IMPL_OK);
+        }
+    }
+    if (old_tmp != NULL) {
+        CHECK(setenv("TMPDIR", old_tmp, 1) == 0);
+    } else {
+        CHECK(unsetenv("TMPDIR") == 0);
+    }
+    free(old_tmp);
+    CHECK(rmdir(root) == 0);
+}
+
 static void test_inline_asm_audit_edges(void) {
     TcInstrAux aux;
     TcAsmClobber clobbers[10];
@@ -1113,6 +1173,7 @@ int main(void) {
     test_intrinsic_backend_rejects_type_mismatch();
     test_intrinsic_bits_fold();
     test_aot_output_cleanup_error_domain();
+    test_aot_workspace_identity_cleanup();
     test_inline_asm_audit_edges();
     if (failures != 0) {
         printf("aot.unit: %d failure(s), %d checks\n", failures, checks);

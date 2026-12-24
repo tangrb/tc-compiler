@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -158,6 +159,41 @@ def main() -> int:
         result = run([aot, "--emit=asm", f"--output={reserved_asm}", str(bad)], root)
         check(result.returncode == 1 and not reserved_asm.exists(),
               "AOT diagnostic removes newly reserved output")
+
+        clang = shutil.which("clang")
+        check(clang is not None, "clang is required for the workspace replacement probe")
+        if clang is not None:
+            race_tmp = root / "workspace-race-tmp"
+            race_tmp.mkdir()
+            wrapper = root / "workspace-race-cc"
+            wrapper.write_text(
+                "#!/bin/sh\n"
+                "d=$(find \"$TMPDIR\" -maxdepth 1 -type d -name 'tc-aot-*' | head -n 1)\n"
+                "if [ -n \"$d\" ]; then\n"
+                "  mv \"$d\" \"$d.old\"\n"
+                "  mkdir \"$d\"\n"
+                "fi\n"
+                f"exec \"{clang}\" \"$@\"\n",
+                encoding="utf-8")
+            wrapper.chmod(0o700)
+            race_env = os.environ.copy()
+            race_env.update({"LC_ALL": "C", "LANG": "C", "TZ": "UTC",
+                             "TMPDIR": str(race_tmp)})
+            raced = subprocess.run(
+                [aot, "--emit=obj", f"--cc={wrapper}",
+                 f"--output={root / 'workspace-race.o'}", str(source)],
+                cwd=root, capture_output=True, timeout=30, env=race_env)
+            entries = list(race_tmp.iterdir())
+            replacements = [entry for entry in entries
+                            if entry.name.startswith("tc-aot-") and
+                            not entry.name.endswith(".old")]
+            renamed = [entry for entry in entries if entry.name.endswith(".old")]
+            check(raced.returncode == 70 and bool(replacements),
+                  f"AOT workspace replacement was not failed closed: rc={raced.returncode} "
+                  f"entries={[entry.name for entry in entries]!r}")
+            for entry in replacements + renamed:
+                entry.rmdir()
+            race_tmp.rmdir()
 
     if failures:
         for failure in failures:
