@@ -39,7 +39,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
 
       - name: Build
         run: cmake --build build -j "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
@@ -109,6 +109,7 @@ jobs:
           python3 tests/acceptance.py --build-dir build --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
+            --exclude '^frontend\.memory_time$' \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -179,6 +180,7 @@ jobs:
           python3 tests/acceptance.py --build-dir build --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
+            --exclude '^frontend\.memory_time$' \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -236,6 +238,7 @@ jobs:
             --test-jobs "$TC_TEST_JOBS" \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
+            --exclude '^frontend\.memory_time$' \
             --report-dir .tmp/acceptance/ci-core
 
       - name: Record core acceptance timing
@@ -571,6 +574,7 @@ jobs:
             python3 tests/acceptance.py --build-dir build --phase ctest \
               --exclude '^adversarial\.' \
               --exclude '^conformance\.s10_long_branch$' \
+              --exclude '^frontend\.memory_time$' \
               --shard-count 4 --all-shards --mode single \
               --test-jobs "$TC_TEST_JOBS" --max-seconds 1100 \
               --report-dir .tmp/acceptance/pr
@@ -589,6 +593,7 @@ jobs:
             python3 tests/acceptance.py --build-dir build --phase ctest \
               --include "$include" --exclude '^adversarial\.' \
               --exclude '^conformance\.s10_long_branch$' \
+              --exclude '^frontend\.memory_time$' \
               --shard-count 2 --all-shards --mode single \
               --test-jobs "$TC_TEST_JOBS" --max-seconds 600 \
               --report-dir .tmp/acceptance/pr

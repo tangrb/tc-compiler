@@ -192,23 +192,27 @@ def ci_matrix_failures(text: str) -> list[str]:
     required = {
         "build-linux-stats": (
             "name: build-linux-stats", "build-artifact.py pack",
+            "-DCMAKE_BUILD_TYPE=Release",
             ".tmp/build-linux-stats.tar.gz",
             ".tmp/build-linux-stats.tar.gz.sha256"),
         "test-core-shards": (
             "needs: build-linux-stats", "shard_index: [0, 1, 2, 3]",
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
+            "--exclude '^frontend\\.memory_time$'",
             "name: build-linux-stats", "build-artifact.py unpack"),
         "test-evidence-shards": (
             "needs: build-linux-stats", "shard_index: [4, 5, 6, 7]",
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
+            "--exclude '^frontend\\.memory_time$'",
             "name: build-linux-stats", "build-artifact.py unpack"),
         "test-core": (
             "needs: [build-linux-stats, test-core-shards, test-evidence-shards]",
             "pattern: acceptance-reports-core-Linux-*",
             "--phase aggregate", "--target-phase ctest",
             "--shard-count 8", "--evidence-shards 4",
+            "--exclude '^frontend\\.memory_time$'",
             "name: acceptance-reports-core-Linux", "build-artifact.py unpack"),
         "test-gates-shards": (
             "needs: build-linux-stats", "shard_index: [0, 1]",
@@ -230,7 +234,7 @@ def ci_matrix_failures(text: str) -> list[str]:
         "test-pr": (
             "if: github.event_name == 'pull_request'",
             "needs: build-linux-stats", "name: build-linux-stats",
-            "build-artifact.py unpack"),
+            "build-artifact.py unpack", "--exclude '^frontend\\.memory_time$'"),
         "test-host": (
             "needs: build-macos-stats", "name: build-macos-stats",
             "build-artifact.py unpack", "name: acceptance-reports-host-macOS",
@@ -300,17 +304,20 @@ def asan_matrix_failures(text: str) -> list[str]:
             "needs: build-asan", "shard_index: [0, 1, 2, 3]",
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
+            "--exclude '^frontend\\.memory_reproducible$'",
             "name: build-linux-asan", "build-artifact.py unpack"),
         "asan-evidence-shards": (
             "needs: build-asan", "shard_index: [4, 5, 6, 7]",
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
+            "--exclude '^frontend\\.memory_reproducible$'",
             "name: build-linux-asan", "build-artifact.py unpack"),
         "asan-core": (
             "needs: [build-asan, asan-core-shards, asan-evidence-shards]",
             "pattern: acceptance-reports-asan-core-*",
             "--phase aggregate", "--target-phase ctest",
             "--shard-count 8", "--evidence-shards 4",
+            "--exclude '^frontend\\.memory_reproducible$'",
             "name: acceptance-reports-asan-core", "build-artifact.py unpack"),
         "asan-gates-shards": (
             "needs: build-asan", "shard_index: [0, 1]",
@@ -913,6 +920,9 @@ def main() -> int:
                 ".tmp/build-linux-stats.tar.gz.sha256", "")),
             ("linux-build-unpack-missing", ci.replace(
                 "build-artifact.py unpack", "true", 1)),
+            ("linux-release-missing", ci.replace("-DCMAKE_BUILD_TYPE=Release ", "", 1)),
+            ("linux-time-gate-included", ci.replace(
+                "--exclude '^frontend\\.memory_time$'", "", 1)),
             ("core-shard-matrix-missing", ci.replace(
                 "shard_index: [0, 1, 2, 3]", "shard_index: [0]", 1)),
             ("evidence-lane-missing", ci.replace(
@@ -982,6 +992,8 @@ def main() -> int:
                 ".tmp/build-linux-asan.tar.gz.sha256", "")),
             ("asan-build-unpack-missing", asan.replace(
                 "build-artifact.py unpack", "true", 1)),
+            ("asan-reproducible-included", asan.replace(
+                "--exclude '^frontend\\.memory_reproducible$'", "", 1)),
             ("asan-core-matrix-missing", asan.replace(
                 "shard_index: [0, 1, 2, 3]", "shard_index: [0]", 1)),
             ("asan-evidence-lane-missing", asan.replace(

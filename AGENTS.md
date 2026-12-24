@@ -131,7 +131,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 G16a 当前修复候选 `2da89b2f` 已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、
   遥测修正、W32 DI 自动化与证据 bundle v2；本地 Homebrew Clang 统计构建 CTest 175/175、
    closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8
-   （另 1 项 fixture setup）、发布工作流对抗 404 项通过。正式 CI/签名证据与纠正 gate tag 尚未生成；
+   （另 1 项 fixture setup）、发布工作流对抗 407 项通过。正式 CI/签名证据与纠正 gate tag 尚未生成；
   既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`。
 
 ### 测试与自动化
@@ -143,7 +143,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。CTest 通过 `TC_TEST_JOBS` 与默认资源规格
   避免嵌套并发；`tests/acceptance.py` 提供确定性分片、身份绑定续跑、JUnit/JSON 证据与聚合，
   `tests/tools/acceptance_report.py` 提供耗时分位数和基础设施超时校准建议，不改变语义 deadline 或性能阈值。
-- CI 分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量，且全量回退使用单批 CTest；push/tag/`workflow_dispatch` 复用校验过的 Linux statistics build，core 运行 4 个 correctness 与 4 个固定 evidence 分片，gates 运行 2 个分片；macOS host 冒烟启用 CTest 并行，G16 准备 job 与 Linux matrix 重叠；core/evidence/gates 使用 1500/1500/900 秒软预算并生成 `timing.json`。性能、longterm、长跳转和扩展 fuzz 由独立 nightly 工作流运行。
+- CI 分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量，且全量回退使用单批 CTest；push/tag/`workflow_dispatch` 复用校验过的 Linux Release statistics build，core 运行 4 个 correctness 与 4 个固定 evidence 分片，gates 运行 2 个分片；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible`；macOS host 冒烟启用 CTest 并行，G16 准备 job 与 Linux matrix 重叠；core/evidence/gates 使用 1500/1500/900 秒软预算并生成 `timing.json`。性能、longterm、长跳转和扩展 fuzz 由独立 nightly 工作流运行。
 - macOS 日常验证：`python3 tests/run.py --preset macos-dev --parallel` 运行 Release statistics fast 套件，构建与 CTest 最多 4 路并行；`python3 tests/run.py --preset macos-dev-full --parallel` 使用独立构建、内部 2 并发与 CTest 2 路并行。完整套件不盲目拉高 CTest 并发，避免 QEMU 资源争用。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。

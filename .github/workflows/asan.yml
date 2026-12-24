@@ -119,6 +119,7 @@ jobs:
           python3 tests/acceptance.py --build-dir build-asan --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
+            --exclude '^frontend\.memory_reproducible$' \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -183,6 +184,7 @@ jobs:
           python3 tests/acceptance.py --build-dir build-asan --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
+            --exclude '^frontend\.memory_reproducible$' \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -239,6 +241,7 @@ jobs:
             --test-jobs "$TC_TEST_JOBS" \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
+            --exclude '^frontend\.memory_reproducible$' \
             --report-dir .tmp/acceptance/asan-core
 
       - name: Record core ASan acceptance timing

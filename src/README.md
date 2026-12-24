@@ -181,7 +181,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   the current candidate remain pending.
 - Local verification on the current branch passes: 175/175 CTests, 51/51 closeout checks,
   79/79 critical source/evidence mutants, 61 frontend-memory fail-closed checks, 8/8 focused
-  ASan/UBSan checks (plus one fixture setup) and 404 release-workflow adversarial checks.
+  ASan/UBSan checks (plus one fixture setup) and 407 release-workflow adversarial checks.
 - `vm.gdb.protocol` currently runs 452 checks.
 
 ### Evidence entry points

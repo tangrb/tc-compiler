@@ -112,8 +112,10 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
 默认构建注册 166 项（fast 86），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G15 全部通过，G16a 当前候选 `2da89b2f` 本地复验通过；0.0.50 与 0.0.51 均已正式发布。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，当前候选的正式 CI/签名证据与纠正 gate tag 尚未生成。
-PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux 运行完整
-core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast 与代表性 AOT 冒烟；
+PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics
+构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast 与代表性 AOT 冒烟；
+Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的
+`frontend.memory_reproducible`；
 `conformance.s10_long_branch` 由 Release-only 与 nightly 覆盖。发布工作流变更必须保持自动/手动 tag 的
 commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止
 `pull_request_target` 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。

@@ -141,9 +141,13 @@ contract check.
   The 0.0.52 PhaseSpec freezes allocation-count, struct-size and CI-memory limits;
   reports must match the frozen fixture/profile and the freeze commit must be an ancestor
   of the validated candidate. The preflight matrix covers 125 file/pipe/devnull/closed/TTY
-  combinations. Linux CI, ASan and the Release gate build with statistics enabled.
-  Core threshold CTests compare the frozen numeric thresholds across toolchains; formal
-  evidence generation additionally requires the B0 toolchain identity and time bands.
+   combinations. Linux CI, ASan and the Release gate build with statistics enabled;
+   the Linux CI statistics build is Release. Linux core excludes `frontend.memory_time`
+   because formal time evidence requires the macOS B0 toolchain identity, and ASan core
+   excludes `frontend.memory_reproducible` because it requires a non-sanitizer Release
+   candidate. Both checks remain in the macOS G16 preparation and non-sanitizer local builds.
+   Core threshold CTests compare the frozen numeric thresholds across toolchains; formal
+   evidence generation additionally requires the B0 toolchain identity and time bands.
   Formal evidence records the frozen iteration count, warmup count and hashes of the
   candidate and baseline observational reports.
   Allocation counts are arena block allocations from the underlying allocator; arena
