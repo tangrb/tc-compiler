@@ -1,9 +1,9 @@
 # CI — pull-request feedback and full candidate verification.
 #
 # PRs run impact-selected tests with fail-closed full fallback. Pushes/tags reuse
-# one Linux statistics build across matrix-sharded core/gates jobs, aggregate
-# same-identity evidence, reuse core evidence in closeout, and retain macOS host
-# smoke plus the privileged cross-user GDB peer gate.
+# one Linux statistics build across correctness/evidence matrix lanes, aggregate
+# the same eight-shard identity, reuse core evidence in closeout, and retain macOS
+# host smoke plus the privileged cross-user GDB peer gate.
 
 name: CI
 
@@ -108,7 +108,8 @@ jobs:
           python3 tests/acceptance.py --build-dir build --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
-            --shard-index "${{ matrix.shard_index }}" --shard-count 4 \
+            --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
+            --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
             --report-dir .tmp/acceptance/ci-core
 
@@ -131,9 +132,69 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  test-evidence-shards:
+    if: github.event_name == 'push'
+    needs: build-linux-stats
+    strategy:
+      fail-fast: false
+      matrix:
+        shard_index: [4, 5, 6, 7]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    env:
+      TC_TEST_JOBS: 4
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies (Ubuntu)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Verify required tools
+        run: bash .github/scripts/required-tools.sh
+
+      - name: Download Linux statistics build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-linux-stats
+          path: .tmp/build-artifact
+
+      - name: Unpack Linux statistics build
+        run: |
+          python3 .github/scripts/build-artifact.py unpack \
+            --archive .tmp/build-artifact/build-linux-stats.tar.gz \
+            --checksum .tmp/build-artifact/build-linux-stats.tar.gz.sha256 \
+            --destination "$GITHUB_WORKSPACE"
+
+      - name: Run evidence CTest shard
+        timeout-minutes: 45
+        run: |
+          python3 tests/acceptance.py --build-dir build --phase ctest \
+            --exclude '^adversarial\.' \
+            --exclude '^conformance\.s10_long_branch$' \
+            --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
+            --evidence-shards 4 \
+            --test-jobs "$TC_TEST_JOBS" --mode itemized \
+            --report-dir .tmp/acceptance/ci-core
+
+      - name: Upload evidence acceptance shard
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-core-Linux-${{ matrix.shard_index }}
+          path: .tmp/acceptance/ci-core/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
+
   test-core:
     if: github.event_name == 'push'
-    needs: [build-linux-stats, test-core-shards]
+    needs: [build-linux-stats, test-core-shards, test-evidence-shards]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
@@ -168,7 +229,8 @@ jobs:
       - name: Aggregate core acceptance shards
         run: |
           python3 tests/acceptance.py --build-dir build --phase aggregate \
-            --target-phase ctest --shard-count 4 --test-jobs "$TC_TEST_JOBS" \
+            --target-phase ctest --shard-count 8 --evidence-shards 4 \
+            --test-jobs "$TC_TEST_JOBS" \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --report-dir .tmp/acceptance/ci-core

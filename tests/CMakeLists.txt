@@ -348,9 +348,9 @@ if(TC_FRONTEND_MEMORY_STATS)
     add_test(NAME frontend.memory_stress
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_stress.py
-                     --build-dir ${CMAKE_BINARY_DIR}
+                      --build-dir ${CMAKE_BINARY_DIR}
                       --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-stress
-                     --repeat 2 --verify-repeat)
+                      --repeat 2 --verify-repeat --jobs ${TC_TEST_JOBS})
     set_tests_properties(frontend.memory_stress PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE
                          FIXTURES_REQUIRED frontend-memory-fixtures)
@@ -383,8 +383,9 @@ if(TC_FRONTEND_MEMORY_STATS)
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_preflight.py
                      --build-dir ${CMAKE_BINARY_DIR}
-                     --fixture FM-00
-                      --output ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-preflight.json)
+                      --fixture FM-00
+                      --output ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-preflight.json
+                      --jobs ${TC_TEST_JOBS})
     set_tests_properties(frontend.memory_preflight PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE
                          FIXTURES_REQUIRED frontend-memory-fixtures)
@@ -1235,6 +1236,8 @@ set(TC_INTERNAL_PARALLEL_TESTS
     adversarial.mutation
     harness.selftest_stress
     backend.perf
+    frontend.memory_stress
+    frontend.memory_preflight
     toolchain.size_baseline
     toolchain.runtime_layout
     conformance.s11_artifact
@@ -1310,6 +1313,12 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels toolchain)
     else()
         list(APPEND tc_labels unit)
+    endif()
+
+    if(tc_test_name STREQUAL "backend.perf" OR
+       tc_test_name STREQUAL "toolchain.backend_efficiency_perf" OR
+       tc_test_name MATCHES "^frontend\\.memory_(baseline|time|reproducible|stress|preflight)$")
+        list(APPEND tc_labels evidence)
     endif()
 
     set(tc_is_aot FALSE)

@@ -341,7 +341,8 @@ def cache_value(build_dir: Path, name: str) -> str | None:
 
 
 def build_identity(build_dir: Path, phase: str, shard_count: int,
-                   test_jobs: int, selection: dict, base: str | None) -> tuple[dict, str]:
+                   test_jobs: int, selection: dict, base: str | None,
+                   evidence_shards: int = 0) -> tuple[dict, str]:
     manifest = build_dir / "tc-toolchain.json"
     cache = build_dir / "CMakeCache.txt"
     identity = {
@@ -354,6 +355,7 @@ def build_identity(build_dir: Path, phase: str, shard_count: int,
         "build_artifacts_sha256": build_fingerprint(build_dir),
         "phase": phase,
         "shard_count": shard_count,
+        "evidence_shards": evidence_shards,
         "test_jobs": test_jobs,
         "selection": selection,
         "base": base,
@@ -587,7 +589,7 @@ def select_gate_items(build_dir: Path, base: str | None,
     return sorted(items, key=lambda item: item.id)
 
 
-def weighted_shards(items: list[Item], count: int) -> list[Shard]:
+def _weighted_shards(items: list[Item], count: int) -> list[Shard]:
     if count < 1:
         raise AcceptanceError("shard count must be positive")
     if len({item.id for item in items}) != len(items):
@@ -608,6 +610,31 @@ def weighted_shards(items: list[Item], count: int) -> list[Shard]:
     return [Shard(index=index, items=sorted(bucket, key=lambda item: (-execution_weight(item),
                                                                        item.id)))
             for index, bucket in enumerate(buckets)]
+
+
+def weighted_shards(items: list[Item], count: int,
+                    evidence_shards: int = 0) -> list[Shard]:
+    if count < 1:
+        raise AcceptanceError("shard count must be positive")
+    if evidence_shards < 0 or evidence_shards > count:
+        raise AcceptanceError("evidence shard count must be within the total shard count")
+    if len({item.id for item in items}) != len(items):
+        raise AcceptanceError("duplicate acceptance item id")
+    if evidence_shards == 0:
+        return _weighted_shards(items, count)
+    core = [item for item in items
+            if "evidence" not in item.metadata.get("labels", [])]
+    evidence = [item for item in items
+                if "evidence" in item.metadata.get("labels", [])]
+    core_count = count - evidence_shards
+    if core and core_count == 0:
+        raise AcceptanceError("core items require at least one core shard")
+    core_shards = _weighted_shards(core, core_count) if core_count else []
+    evidence_buckets = _weighted_shards(evidence, evidence_shards) \
+        if evidence_shards else []
+    for shard in evidence_buckets:
+        shard.index += core_count
+    return [*core_shards, *evidence_buckets]
 
 
 def state_path(report_dir: Path, identity_hash: str, phase: str,
@@ -1439,6 +1466,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         help="phase to aggregate (required with --phase aggregate)")
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--shard-count", type=int, default=1)
+    parser.add_argument("--evidence-shards", type=int, default=0,
+                        help="reserve the final N shards for evidence-labeled CTests")
     parser.add_argument("--test-jobs", type=int,
                         help="CTest parallel jobs (default: TC_TEST_JOBS cache value)")
     parser.add_argument("--resume", action="store_true")
@@ -1467,6 +1496,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.shard_count < 1:
         parser.error("--shard-count must be positive")
+    if args.evidence_shards < 0 or args.evidence_shards > args.shard_count:
+        parser.error("--evidence-shards must be within --shard-count")
     if not 0 <= args.shard_index < args.shard_count:
         parser.error("--shard-index must be in [0, --shard-count)")
     if args.test_jobs is not None and args.test_jobs < 1:
@@ -1645,9 +1676,10 @@ def main(argv: list[str] | None = None) -> int:
     deadline = time.monotonic() + args.max_seconds \
         if args.max_seconds is not None else None
     items, selection = select_items(args, build_dir, phase, duration_model)
-    shards = weighted_shards(items, args.shard_count)
+    shards = weighted_shards(items, args.shard_count, args.evidence_shards)
     identity, identity_hash = build_identity(
-        build_dir, phase, args.shard_count, test_jobs, selection, base)
+        build_dir, phase, args.shard_count, test_jobs, selection, base,
+        args.evidence_shards)
     if args.list:
         listing = {"identity_sha256": identity_hash, "phase": phase,
                    "shard_count": args.shard_count,

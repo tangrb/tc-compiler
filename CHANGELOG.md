@@ -6,6 +6,7 @@
 
 - acceptance 全量运行默认改为逐项 CTest 执行与逐项 checkpoint，新增软时间预算和身份绑定续跑，避免外层超时丢失整批进度。
 - CI 实验：Linux/macOS/ASan 构建以 SHA-256 校验归档复用并保留可执行权限，core/gates 矩阵分片与同身份 aggregate，closeout 跨 job 复用 core 证据；签名 candidate/ASan/G16 bundle 与 Release 门禁保持不变。
+- Core 耗时优化：拆分为 4 个 correctness 与 4 个 evidence 分片，`backend.perf` 按 profile、前端 stress 按 fixture、preflight 按 stdio case 有界并行，报告保持固定顺序。
 - 0.0.52 前端内存优化：私有统计构建、确定性 fixture/PhaseSpec/schema、Parse 热点瘦身与 SEM DI 稀疏化；默认产品 CLI、语言语义、冻结 IR 和目标运行时不变。
 - 0.0.52 M3 生命周期：分离 compilation/SEM/function/CT/IR builder/冻结 IR arena，发布 retained member 索引，深度冻结 IR 所有权，并在最后消费者后释放 scratch 与 ParseArena。
 - 0.0.52 G16a：补齐 compact 分析 arena、512 KiB/1 MiB/4 MiB 压力测试与失败关闭的 G16 证据 bundle 工具；当前修复候选本地复验通过，正式 CI/签名证据与纠正 gate tag 尚未生成。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`。

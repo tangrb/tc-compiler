@@ -15,7 +15,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
-ALLOWED = {"unit", "conformance", "determinism", "toolchain", "aot", "slow", "fast"}
+ALLOWED = {"unit", "conformance", "determinism", "toolchain", "aot", "slow", "fast", "evidence"}
 FAST_FORBIDDEN = re.compile(
     r"(^|\.)(gdb|qemu|aot_debug|debug_smoke|codegen_invariance)|"
     r"long_branch|longterm|frontend_scale|fuzz|release\.s10_audit"
@@ -46,6 +46,8 @@ FIXED_LABELS = {
     "adversarial.backend_efficiency_m2": {"toolchain", "aot", "slow"},
     "adversarial.backend_efficiency_m4": {"toolchain", "aot", "slow"},
     "toolchain.backend_efficiency_fp_state": {"toolchain", "aot", "slow"},
+    "backend.perf": {"toolchain", "aot", "slow", "evidence"},
+    "toolchain.backend_efficiency_perf": {"toolchain", "aot", "slow", "evidence"},
     "adversarial.harness_timeout": {"toolchain", "fast"},
     "harness.selftest_stress": {"conformance", "slow"},
     "toolchain.inline_asm_fd": {"toolchain", "fast"},
@@ -68,9 +70,11 @@ FIXED_LABELS = {
     "frontend.memory_di": {"unit", "toolchain", "fast"},
     "frontend.memory_di_w32": {"unit", "toolchain", "fast"},
     "frontend.memory_lifecycle": {"unit", "toolchain", "fast"},
-    "frontend.memory_stress": {"toolchain", "slow"},
-    "frontend.memory_time": {"toolchain", "slow"},
-    "frontend.memory_reproducible": {"toolchain", "slow"},
+    "frontend.memory_baseline": {"unit", "slow", "evidence"},
+    "frontend.memory_stress": {"toolchain", "slow", "evidence"},
+    "frontend.memory_time": {"toolchain", "slow", "evidence"},
+    "frontend.memory_reproducible": {"toolchain", "slow", "evidence"},
+    "frontend.memory_preflight": {"unit", "slow", "evidence"},
     "adversarial.frontend_memory_lifecycle": {"toolchain", "fast"},
 }
 TOTAL_CTESTS = 166
@@ -79,6 +83,8 @@ INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "harness.selftest_stress",
     "backend.perf",
+    "frontend.memory_stress",
+    "frontend.memory_preflight",
     "toolchain.size_baseline",
     "toolchain.runtime_layout",
     "conformance.s11_artifact",
@@ -449,6 +455,8 @@ def main() -> int:
               f"{workflow} runs the explicit adversarial gate")
         check("--phase aggregate" in text,
               f"{workflow} aggregates matrix shard evidence")
+        check("--evidence-shards 4" in text,
+              f"{workflow} reserves evidence lane shards")
         check("build-artifact.py pack" in text and
               "build-artifact.py unpack" in text,
               f"{workflow} uses verified build archives")
@@ -462,7 +470,8 @@ def main() -> int:
               "build artifact pack/unpack selftest failed")
     asan_text = (ROOT / ".github/workflows/asan.yml").read_text(encoding="utf-8")
     for required in ("build-asan:", "name: build-linux-asan",
-                     "asan-core-shards:", "asan-gates-shards:"):
+                     "asan-core-shards:", "asan-evidence-shards:",
+                     "asan-gates-shards:"):
         check(required in asan_text,
               f"ASan build/matrix reuse is wired: {required}")
     check(".github/scripts/asan-options.sh" in asan_text,
@@ -512,6 +521,7 @@ def main() -> int:
     for required in ("test-pr:", "test-host:", "tests/tools/test_impact.py",
                      "if: github.event_name == 'pull_request'",
                      "build-linux-stats:", "test-core-shards:",
+                     "test-evidence-shards:",
                      "test-gates-shards:", "name: build-macos-stats",
                      "name: acceptance-reports-core-Linux\n          path: .tmp/acceptance/ci-closeout"):
         check(required in ci_text,

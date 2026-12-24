@@ -481,11 +481,16 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 - PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享契约、CMake、测试基建和
   工作流变更自动升级为全量，并复用同一 Linux statistics build artifact。
-- push/tag 在 Linux 复用一次构建，构建以带 SHA-256 校验的 tar 归档传递并保留可执行权限；core 运行 4 个矩阵分片、gates 运行 2 个矩阵分片；aggregate job
-  下载并合并报告，验证同一 HEAD/worktree/build/toolchain 身份、分片集合完整且无重复或隐藏失败。
+- push/tag 在 Linux 复用一次构建，构建以带 SHA-256 校验的 tar 归档传递并保留可执行权限；core 拆为
+  4 个 correctness 分片和 4 个 evidence 分片，gates 运行 2 个矩阵分片；aggregate job 下载并合并报告，
+  验证同一 HEAD/worktree/build/toolchain 身份、完整 8-shard 集合、无重复或隐藏失败。
+- evidence lane 承载 `backend.perf`、`toolchain.backend_efficiency_perf` 与慢速前端内存门禁；
+  `backend.perf` 按 profile 并行，`frontend.memory_stress` 按 fixture 并行，`frontend.memory_preflight`
+  按 125 个 stdio case 并行，报告仍按固定顺序聚合。
 - closeout job 下载 core acceptance 证据并复用 48 项 CTest 检查，只执行 3 项独立审计；macOS 执行
   fast 与代表性 AOT 冒烟，并将其 Release statistics build 复用于 G16 evidence job。
-- ASan 工作流同样只构建一次并使用校验归档，core/gates 分别运行 4/2 个矩阵分片后聚合，再生成签名 ASan bundle。
+- ASan 工作流同样只构建一次并使用校验归档，core 运行 4/4 个 correctness/evidence 分片、gates 运行
+  2 个矩阵分片后聚合，再生成签名 ASan bundle。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle。Release 使用
   `tests/tools/acceptance_bundle.py verify --build-dir <build>` 校验同一提交的 workflow、ref、
   内容身份、证据哈希、完整记录集合与 attestation，只补跑 release-only 长跳转、分支 diff 和发布审计。

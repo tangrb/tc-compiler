@@ -187,12 +187,19 @@ def ci_matrix_failures(text: str) -> list[str]:
             ".tmp/build-linux-stats.tar.gz.sha256"),
         "test-core-shards": (
             "needs: build-linux-stats", "shard_index: [0, 1, 2, 3]",
-            '--shard-index "${{ matrix.shard_index }}" --shard-count 4',
+            '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
+            "--evidence-shards 4",
+            "name: build-linux-stats", "build-artifact.py unpack"),
+        "test-evidence-shards": (
+            "needs: build-linux-stats", "shard_index: [4, 5, 6, 7]",
+            '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
+            "--evidence-shards 4",
             "name: build-linux-stats", "build-artifact.py unpack"),
         "test-core": (
-            "needs: [build-linux-stats, test-core-shards]",
+            "needs: [build-linux-stats, test-core-shards, test-evidence-shards]",
             "pattern: acceptance-reports-core-Linux-*",
             "--phase aggregate", "--target-phase ctest",
+            "--shard-count 8", "--evidence-shards 4",
             "name: acceptance-reports-core-Linux", "build-artifact.py unpack"),
         "test-gates-shards": (
             "needs: build-linux-stats", "shard_index: [0, 1]",
@@ -233,7 +240,7 @@ def ci_matrix_failures(text: str) -> list[str]:
         for needle in needles:
             if needle not in section:
                 failures.append(f"CI {job} lacks {needle!r}")
-    for job in ("test-core-shards", "test-gates-shards"):
+    for job in ("test-core-shards", "test-evidence-shards", "test-gates-shards"):
         if "--all-shards" in sections.get(job, ""):
             failures.append(f"CI {job} must execute one matrix shard, not all shards")
     if text.count("cmake --build build -j") != 2:
@@ -250,12 +257,19 @@ def asan_matrix_failures(text: str) -> list[str]:
             ".tmp/build-linux-asan.tar.gz.sha256"),
         "asan-core-shards": (
             "needs: build-asan", "shard_index: [0, 1, 2, 3]",
-            '--shard-index "${{ matrix.shard_index }}" --shard-count 4',
+            '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
+            "--evidence-shards 4",
+            "name: build-linux-asan", "build-artifact.py unpack"),
+        "asan-evidence-shards": (
+            "needs: build-asan", "shard_index: [4, 5, 6, 7]",
+            '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
+            "--evidence-shards 4",
             "name: build-linux-asan", "build-artifact.py unpack"),
         "asan-core": (
-            "needs: [build-asan, asan-core-shards]",
+            "needs: [build-asan, asan-core-shards, asan-evidence-shards]",
             "pattern: acceptance-reports-asan-core-*",
             "--phase aggregate", "--target-phase ctest",
+            "--shard-count 8", "--evidence-shards 4",
             "name: acceptance-reports-asan-core", "build-artifact.py unpack"),
         "asan-gates-shards": (
             "needs: build-asan", "shard_index: [0, 1]",
@@ -278,7 +292,7 @@ def asan_matrix_failures(text: str) -> list[str]:
         for needle in needles:
             if needle not in section:
                 failures.append(f"ASan {job} lacks {needle!r}")
-    for job in ("asan-core-shards", "asan-gates-shards"):
+    for job in ("asan-core-shards", "asan-evidence-shards", "asan-gates-shards"):
         if "--all-shards" in sections.get(job, ""):
             failures.append(f"ASan {job} must execute one matrix shard, not all shards")
     if text.count("cmake --build build-asan -j") != 1:
@@ -840,13 +854,19 @@ def main() -> int:
                 "build-artifact.py unpack", "true", 1)),
             ("core-shard-matrix-missing", ci.replace(
                 "shard_index: [0, 1, 2, 3]", "shard_index: [0]", 1)),
+            ("evidence-lane-missing", ci.replace(
+                "test-evidence-shards:", "test-evidence-shards-disabled:", 1)),
+            ("evidence-shard-count-drift", ci.replace(
+                "--evidence-shards 4", "--evidence-shards 2", 1)),
+            ("evidence-matrix-overlap", ci.replace(
+                "shard_index: [4, 5, 6, 7]", "shard_index: [0, 1]", 1)),
             ("gates-shard-matrix-missing", ci.replace(
                 "shard_index: [0, 1]", "shard_index: [0]", 1)),
             ("core-aggregate-missing", ci.replace(
                 "--phase aggregate", "--phase ctest", 1)),
             ("core-all-shards-regression", ci.replace(
-                '--shard-index "${{ matrix.shard_index }}" --shard-count 4',
-                "--shard-count 4 --all-shards", 1)),
+                '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
+                "--shard-count 8 --all-shards", 1)),
             ("closeout-reuse-missing", ci.replace(
                 "name: acceptance-reports-core-Linux\n          path: .tmp/acceptance/ci-closeout",
                 "name: acceptance-reports-core-Linux\n          path: .tmp/acceptance/ci-core", 1)),
@@ -903,6 +923,12 @@ def main() -> int:
                 "build-artifact.py unpack", "true", 1)),
             ("asan-core-matrix-missing", asan.replace(
                 "shard_index: [0, 1, 2, 3]", "shard_index: [0]", 1)),
+            ("asan-evidence-lane-missing", asan.replace(
+                "asan-evidence-shards:", "asan-evidence-shards-disabled:", 1)),
+            ("asan-evidence-shard-count-drift", asan.replace(
+                "--evidence-shards 4", "--evidence-shards 2", 1)),
+            ("asan-evidence-matrix-overlap", asan.replace(
+                "shard_index: [4, 5, 6, 7]", "shard_index: [0, 1]", 1)),
             ("asan-gates-matrix-missing", asan.replace(
                 "shard_index: [0, 1]", "shard_index: [0]", 1)),
             ("asan-core-aggregate-missing", asan.replace(

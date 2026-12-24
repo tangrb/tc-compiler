@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -63,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--probe", type=Path)
     parser.add_argument("--profile", default="aarch64-linux-user")
     parser.add_argument("--repeat", type=int, default=2)
+    parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--report-kind", choices=("deterministic_core",),
                         default="deterministic_core")
     parser.add_argument("--verify-repeat", action="store_true")
@@ -71,15 +73,19 @@ def main(argv: list[str] | None = None) -> int:
         args.probe = args.build_dir / "tests/tc_frontend_memory_probe"
     if args.repeat < 1:
         parser.error("--repeat must be positive")
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     args.phase = "Bfa"
     args.output_dir.mkdir(parents=True, exist_ok=True)
     try:
-        reports = []
-        summaries = []
-        for fixture_id in FIXTURES:
-            report, summary = measure_fixture(args, fixture_id)
-            reports.append(report)
-            summaries.append(summary)
+        if args.jobs == 1:
+            results = [measure_fixture(args, fixture_id) for fixture_id in FIXTURES]
+        else:
+            with ThreadPoolExecutor(max_workers=min(args.jobs, len(FIXTURES))) as pool:
+                results = list(pool.map(
+                    lambda fixture_id: measure_fixture(args, fixture_id), FIXTURES))
+        reports = [report for report, _ in results]
+        summaries = [summary for _, summary in results]
         output = args.output_dir / "frontend-memory-stress.json"
         payload = {
             "schema": "tc-frontend-memory-stress-v1",

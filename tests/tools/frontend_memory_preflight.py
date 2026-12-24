@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import errno
+from functools import partial
 import hashlib
 import itertools
 import json
@@ -165,6 +167,11 @@ def run_case(tc_vm: Path, source: Path, work_dir: Path, index: int,
     }
 
 
+def run_case_spec(tc_vm: Path, source: Path, work_dir: Path,
+                  spec: tuple[int, str, str, str]) -> dict:
+    return run_case(tc_vm, source, work_dir, *spec)
+
+
 def measure(args: argparse.Namespace) -> dict:
     manifest = load_json(args.manifest)
     fixture = next((item for item in manifest["fixtures"] if item["id"] == args.fixture), None)
@@ -175,12 +182,19 @@ def measure(args: argparse.Namespace) -> dict:
     require(sha256(source) == fixture["sha256"], "fixture hash drifted")
     require(args.tc_vm.is_file(), "tc-vm is missing")
     args.work_dir.mkdir(parents=True, exist_ok=True)
-    cases = []
+    case_specs = []
     index = 0
     for stdin_mode, stdout_mode, stderr_mode in itertools.product(MODES, repeat=3):
         index += 1
-        cases.append(run_case(args.tc_vm, source, args.work_dir, index,
-                              stdin_mode, stdout_mode, stderr_mode))
+        case_specs.append((index, stdin_mode, stdout_mode, stderr_mode))
+    if args.jobs == 1:
+        cases = [run_case(args.tc_vm, source, args.work_dir, *spec)
+                 for spec in case_specs]
+    else:
+        with ProcessPoolExecutor(max_workers=min(args.jobs, len(case_specs))) as pool:
+            cases = list(pool.map(
+                partial(run_case_spec, args.tc_vm, source, args.work_dir),
+                case_specs))
     failures = [item["id"] for item in cases
                 if item["exit_code"] != item["expected_exit_code"]]
     require(not failures, f"stdio matrix cases failed: {failures}")
@@ -231,10 +245,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fixtures-dir", type=Path, default=ROOT / ".tmp/frontend_memory")
     parser.add_argument("--work-dir", type=Path, default=ROOT / ".tmp/frontend_memory/preflight")
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     if args.tc_vm is None:
         args.tc_vm = args.build_dir / "src/driver/tc-vm"
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     try:
         if args.check:
             report = load_json(args.output)

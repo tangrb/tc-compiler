@@ -69,6 +69,40 @@ def main() -> int:
           "historical duration must override timeout weight")
     check(acceptance.ctest_weight({"TIMEOUT": 1800}, "slow", {}) == 1800,
           "timeout weight must remain the fallback")
+    lane_items = [
+        acceptance.Item(id=f"core-{index}", kind="ctest", weight=index + 1)
+        for index in range(6)
+    ] + [
+        acceptance.Item(id=f"evidence-{index}", kind="ctest", weight=10 + index,
+                        metadata={"labels": ["toolchain", "evidence"]})
+        for index in range(3)
+    ]
+    lane_shards = acceptance.weighted_shards(lane_items, 8, 2)
+    check([shard.index for shard in lane_shards] == list(range(8)),
+          "lane sharding must retain contiguous global shard indices")
+    check(all("evidence" not in item.metadata.get("labels", [])
+              for shard in lane_shards[:6] for item in shard.items),
+          "evidence items must not enter correctness shards")
+    check(all("evidence" in item.metadata.get("labels", [])
+              for shard in lane_shards[6:] for item in shard.items),
+          "evidence shards must contain only evidence items")
+    check(sorted(item.id for shard in lane_shards for item in shard.items) ==
+          sorted(item.id for item in lane_items),
+          "lane sharding must partition every item exactly once")
+    check([[item.id for item in shard.items] for shard in lane_shards] ==
+          [[item.id for item in shard.items]
+           for shard in acceptance.weighted_shards(list(reversed(lane_items)), 8, 2)],
+          "lane sharding must be deterministic")
+    check(sorted(item.id for shard in acceptance.weighted_shards(lane_items, 4)
+                 for item in shard.items) == sorted(item.id for item in lane_items),
+          "zero evidence shards must retain the complete default selection")
+    for invalid_count in (-1, 5):
+        try:
+            acceptance.weighted_shards(lane_items, 4, invalid_count)
+        except acceptance.AcceptanceError:
+            check(True, "invalid evidence shard count must be rejected")
+        else:
+            check(False, "invalid evidence shard count must be rejected")
     try:
         acceptance.check_deadline(acceptance.time.monotonic() - 1.0)
     except acceptance.AcceptanceBudgetExceeded:

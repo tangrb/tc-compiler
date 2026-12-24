@@ -475,6 +475,53 @@ def validate_measurement_inputs(args: argparse.Namespace) -> tuple[dict, dict, P
     return baseline, calibration, baseline_path
 
 
+def measure_profile(args: argparse.Namespace, profile: str, baseline: dict,
+                    calibration: dict, qemu_for: dict[str, str]) -> tuple[str, dict]:
+    print(f"{args.stage} {profile}", file=sys.stderr)
+    profile_dir = args.work_dir / profile
+    empty_iterations = baseline["profiles"][profile]["empty.tc"].get(
+        "iterations",
+        calibration["profiles"][profile]["workloads"]["empty.tc"]["iterations"])
+    empty = [perf.measure_once(args.tc_aot, qemu_for[profile], profile, "empty.tc",
+                               empty_iterations, profile_dir / f"empty-{index}",
+                               args.timeout) for index in range(3)]
+    require(len({item["dynamic_insns"] for item in empty}) == 1,
+            f"{profile}: repeated empty counts differ")
+    workloads = {"startup_dynamic_insns": empty[0]["dynamic_insns"],
+                 "startup_repeats": [item["dynamic_insns"] for item in empty]}
+    for name in STAGES[args.stage]:
+        if not applicable(args.stage, profile, name):
+            continue
+        iterations = baseline["profiles"][profile][name].get(
+            "iterations",
+            calibration["profiles"][profile]["workloads"][name]["iterations"])
+        root_a = profile_dir / name / "root-a"
+        root_b = profile_dir / name / "root-b"
+        hashes_a = b0.build_root(args.tc_aot, profile, perf.PERF_DIR / name,
+                                 iterations, root_a, args.timeout)
+        hashes_b = b0.build_root(args.tc_aot, profile, perf.PERF_DIR / name,
+                                 iterations, root_b, args.timeout)
+        require(hashes_a == hashes_b, f"{profile}/{name}: cross-root artifacts differ")
+        repeats = [perf.measure_once(args.tc_aot, qemu_for[profile], profile, name,
+                                     iterations, profile_dir / name / f"measure-{index}",
+                                     args.timeout) for index in range(3)]
+        counts = [item["dynamic_insns"] for item in repeats]
+        require(len(set(counts)) == 1, f"{profile}/{name}: repeated counts differ: {counts}")
+        require(all(item["elf_sha256"] == hashes_a["elf"] for item in repeats),
+                f"{profile}/{name}: measured ELF differs from cross-root artifact")
+        baseline_entry = baseline["profiles"][profile][name]
+        workloads[name] = {
+            "baseline_dynamic_insns": baseline_entry["dynamic_insns"],
+            "dynamic_insns": counts[0], "repeats": counts,
+            "baseline_elf": baseline_entry["elf"],
+            "elf": perf.elf_metrics(root_a / "program.elf"),
+            "artifacts": hashes_a,
+            "trace_gz_sha256": [item["trace_gz_sha256"] for item in repeats],
+            "duplicate_trace_records": [item["duplicate_trace_records"] for item in repeats],
+        }
+    return profile, workloads
+
+
 def collect(args: argparse.Namespace) -> dict:
     baseline, calibration, baseline_path = validate_measurement_inputs(args)
     tools = {"clang": args.clang, "llvm-ar": args.llvm_ar, "ld.lld": args.lld,
@@ -491,49 +538,11 @@ def collect(args: argparse.Namespace) -> dict:
                   profile: baseline["profiles"][profile]["empty.tc"]["dynamic_insns"]
                   for profile in perf.PROFILES},
               "profiles": {}}
-    for profile in perf.PROFILES:
-        print(f"{args.stage} {profile}", file=sys.stderr)
-        profile_dir = args.work_dir / profile
-        empty_iterations = baseline["profiles"][profile]["empty.tc"].get(
-            "iterations",
-            calibration["profiles"][profile]["workloads"]["empty.tc"]["iterations"])
-        empty = [perf.measure_once(args.tc_aot, qemu_for[profile], profile, "empty.tc",
-                                   empty_iterations, profile_dir / f"empty-{index}",
-                                   args.timeout) for index in range(3)]
-        require(len({item["dynamic_insns"] for item in empty}) == 1,
-                f"{profile}: repeated empty counts differ")
-        workloads = {"startup_dynamic_insns": empty[0]["dynamic_insns"],
-                     "startup_repeats": [item["dynamic_insns"] for item in empty]}
-        for name in STAGES[args.stage]:
-            if not applicable(args.stage, profile, name):
-                continue
-            iterations = baseline["profiles"][profile][name].get(
-                "iterations",
-                calibration["profiles"][profile]["workloads"][name]["iterations"])
-            root_a = profile_dir / name / "root-a"
-            root_b = profile_dir / name / "root-b"
-            hashes_a = b0.build_root(args.tc_aot, profile, perf.PERF_DIR / name,
-                                     iterations, root_a, args.timeout)
-            hashes_b = b0.build_root(args.tc_aot, profile, perf.PERF_DIR / name,
-                                     iterations, root_b, args.timeout)
-            require(hashes_a == hashes_b, f"{profile}/{name}: cross-root artifacts differ")
-            repeats = [perf.measure_once(args.tc_aot, qemu_for[profile], profile, name,
-                                         iterations, profile_dir / name / f"measure-{index}",
-                                         args.timeout) for index in range(3)]
-            counts = [item["dynamic_insns"] for item in repeats]
-            require(len(set(counts)) == 1, f"{profile}/{name}: repeated counts differ: {counts}")
-            require(all(item["elf_sha256"] == hashes_a["elf"] for item in repeats),
-                    f"{profile}/{name}: measured ELF differs from cross-root artifact")
-            baseline_entry = baseline["profiles"][profile][name]
-            workloads[name] = {
-                "baseline_dynamic_insns": baseline_entry["dynamic_insns"],
-                "dynamic_insns": counts[0], "repeats": counts,
-                "baseline_elf": baseline_entry["elf"],
-                "elf": perf.elf_metrics(root_a / "program.elf"),
-                "artifacts": hashes_a,
-                "trace_gz_sha256": [item["trace_gz_sha256"] for item in repeats],
-                "duplicate_trace_records": [item["duplicate_trace_records"] for item in repeats],
-            }
+    results = perf.run_ordered(
+        perf.PROFILES,
+        lambda profile: measure_profile(args, profile, baseline, calibration, qemu_for),
+        args.jobs)
+    for profile, workloads in results:
         report["profiles"][profile] = workloads
     validate_stage_report(report, args.stage)
     encoded = canonical_report(report)
