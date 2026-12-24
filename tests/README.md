@@ -432,6 +432,14 @@ python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
 python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
   --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single
 
+# CI matrix 只执行一个分片；aggregate 在下载并合并全部分片后验证完整身份集合
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --exclude '^conformance\.s10_long_branch$' \
+  --shard-index 0 --shard-count 4 --mode itemized
+python3 tests/acceptance.py --build-dir .tmp/build --phase aggregate \
+  --target-phase ctest --shard-count 4 \
+  --exclude '^adversarial\.' --exclude '^conformance\.s10_long_branch$'
+
 # diff 与全套 adversarial：单独执行，避免与核心 CTest 重复
 python3 tests/acceptance.py --build-dir .tmp/build --phase gates \
   --shard-count 2 --all-shards
@@ -472,8 +480,12 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 ### CI 分层
 
 - PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享契约、CMake、测试基建和
-  工作流变更自动升级为全量。
-- push/tag 的完整 core/gates/closeout 在 Linux 执行，macOS 执行 fast 与代表性 AOT 冒烟。
+  工作流变更自动升级为全量，并复用同一 Linux statistics build artifact。
+- push/tag 在 Linux 复用一次构建，构建以带 SHA-256 校验的 tar 归档传递并保留可执行权限；core 运行 4 个矩阵分片、gates 运行 2 个矩阵分片；aggregate job
+  下载并合并报告，验证同一 HEAD/worktree/build/toolchain 身份、分片集合完整且无重复或隐藏失败。
+- closeout job 下载 core acceptance 证据并复用 48 项 CTest 检查，只执行 3 项独立审计；macOS 执行
+  fast 与代表性 AOT 冒烟，并将其 Release statistics build 复用于 G16 evidence job。
+- ASan 工作流同样只构建一次并使用校验归档，core/gates 分别运行 4/2 个矩阵分片后聚合，再生成签名 ASan bundle。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle。Release 使用
   `tests/tools/acceptance_bundle.py verify --build-dir <build>` 校验同一提交的 workflow、ref、
   内容身份、证据哈希、完整记录集合与 attestation，只补跑 release-only 长跳转、分支 diff 和发布审计。

@@ -447,7 +447,24 @@ def main() -> int:
         text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
         check("Run adversarial and diff gate" in text,
               f"{workflow} runs the explicit adversarial gate")
+        check("--phase aggregate" in text,
+              f"{workflow} aggregates matrix shard evidence")
+        check("build-artifact.py pack" in text and
+              "build-artifact.py unpack" in text,
+              f"{workflow} uses verified build archives")
+    artifact_script = ROOT / ".github/scripts/build-artifact.py"
+    check(artifact_script.is_file(), "build artifact pack/unpack script exists")
+    if artifact_script.is_file():
+        artifact_selftest = subprocess.run(
+            [sys.executable, str(artifact_script), "selftest"],
+            cwd=ROOT, check=False, capture_output=True, text=True)
+        check(artifact_selftest.returncode == 0,
+              "build artifact pack/unpack selftest failed")
     asan_text = (ROOT / ".github/workflows/asan.yml").read_text(encoding="utf-8")
+    for required in ("build-asan:", "name: build-linux-asan",
+                     "asan-core-shards:", "asan-gates-shards:"):
+        check(required in asan_text,
+              f"ASan build/matrix reuse is wired: {required}")
     check(".github/scripts/asan-options.sh" in asan_text,
           "ASan workflow selects platform options through the shared script")
     check("ASAN_OPTIONS: detect_leaks=1" not in asan_text,
@@ -493,7 +510,10 @@ def main() -> int:
           "release workflow retains release-only verification")
     ci_text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     for required in ("test-pr:", "test-host:", "tests/tools/test_impact.py",
-                     "if: github.event_name == 'pull_request'"):
+                     "if: github.event_name == 'pull_request'",
+                     "build-linux-stats:", "test-core-shards:",
+                     "test-gates-shards:", "name: build-macos-stats",
+                     "name: acceptance-reports-core-Linux\n          path: .tmp/acceptance/ci-closeout"):
         check(required in ci_text,
               f"CI layered verification is wired: {required}")
     nightly_text = (ROOT / ".github/workflows/nightly.yml").read_text(

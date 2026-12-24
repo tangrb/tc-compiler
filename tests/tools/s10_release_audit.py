@@ -732,7 +732,7 @@ def check_docs(failures: list[str]) -> None:
     workflow_checks = re.search(
         r"(\d+) release-workflow structure/mutation/shell",
         read("tests/adversarial/README.md"))
-    if workflow_checks is None or workflow_checks.group(1) != "281":
+    if workflow_checks is None or workflow_checks.group(1) != "352":
         failures.append(
             f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
     gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
@@ -1138,8 +1138,8 @@ def selftest() -> int:
          lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
          check_docs),
         ("tests/adversarial/README.md",
-          lambda text: text.replace("281 release-workflow structure/mutation/shell",
-                                    "271 release-workflow structure/mutation/shell", 1),
+          lambda text: text.replace("352 release-workflow structure/mutation/shell",
+                                    "342 release-workflow structure/mutation/shell", 1),
          check_docs),
     )
     for target, replacement, checker in mutations:

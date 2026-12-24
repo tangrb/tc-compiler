@@ -5,6 +5,7 @@
 ### Delivery
 
 - Acceptance now defaults to itemized CTest execution with per-item checkpoints, a soft time budget and identity-bound resume, preventing external timeouts from discarding batch progress.
+- CI experiment: reuse Linux/macOS/ASan builds through SHA-256-verified archives that preserve executable modes, run core/gates as matrix shards with same-identity aggregation, and reuse core evidence across the closeout job; signed candidate/ASan/G16 bundles and Release gates remain unchanged.
 - Delivered 0.0.52 frontend-memory optimization: a private statistics build, deterministic fixtures/PhaseSpec/schemas, parse hot-spot reduction and SEM DI sparsification, without changing the default product CLI, language semantics, frozen IR or target runtime.
 - Delivered 0.0.52 M3 lifecycle work: separate compilation/SEM/function/CT/IR-builder/frozen-IR arenas, publish retained member indices, deep-freeze IR ownership and release scratch/ParseArenas after their last consumers.
 - Delivered 0.0.52 G16a: compact analysis arenas, 512 KiB/1 MiB/4 MiB stress tests and a fail-closed G16 evidence-bundle tool. The current repaired candidate passes local verification; formal CI/signed evidence and a corrective gate tag have not been generated. The existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`.

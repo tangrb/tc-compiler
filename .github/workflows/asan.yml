@@ -1,7 +1,7 @@
 # ASan — AddressSanitizer + UndefinedBehaviorSanitizer verification.
 #
-# Core and adversarial jobs run independently; the workflow succeeds only when
-# both complete successfully.
+# One sanitizer build is shared by matrix-sharded core and adversarial jobs; the
+# workflow succeeds only after both shard sets aggregate successfully.
 
 name: ASan
 
@@ -17,9 +17,9 @@ permissions:
   contents: read
 
 jobs:
-  asan-core:
+  build-asan:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 30
     env:
       TC_TEST_JOBS: 2
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
@@ -52,31 +52,145 @@ jobs:
       - name: Build with sanitizers
         run: cmake --build build-asan -j "$(nproc)"
 
-      - name: Run core CTest shards with sanitizers
+      - name: Pack Linux ASan build
+        run: |
+          python3 .github/scripts/build-artifact.py pack \
+            --source build-asan --output .tmp/build-linux-asan.tar.gz \
+            --checksum .tmp/build-linux-asan.tar.gz.sha256
+
+      - name: Upload Linux ASan build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-linux-asan
+          path: |
+            .tmp/build-linux-asan.tar.gz
+            .tmp/build-linux-asan.tar.gz.sha256
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+  asan-core-shards:
+    needs: build-asan
+    strategy:
+      fail-fast: false
+      matrix:
+        shard_index: [0, 1, 2, 3]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      TC_TEST_JOBS: 2
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Configure ASan options
+        run: echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Verify required tools
+        run: bash .github/scripts/required-tools.sh
+
+      - name: Download Linux ASan build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-linux-asan
+          path: .tmp/build-artifact
+
+      - name: Unpack Linux ASan build
+        run: |
+          python3 .github/scripts/build-artifact.py unpack \
+            --archive .tmp/build-artifact/build-linux-asan.tar.gz \
+            --checksum .tmp/build-artifact/build-linux-asan.tar.gz.sha256 \
+            --destination "$GITHUB_WORKSPACE"
+
+      - name: Run core CTest shard with sanitizers
         # The 30000-instruction far-branch case multiplies its ~5 GB peak RSS
         # under sanitizers beyond hosted-runner capacity.
-        timeout-minutes: 60
+        timeout-minutes: 50
         run: |
           python3 tests/acceptance.py --build-dir build-asan --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
-            --shard-count 4 --all-shards --test-jobs "$TC_TEST_JOBS" \
-            --mode itemized \
+            --shard-index "${{ matrix.shard_index }}" --shard-count 4 \
+            --test-jobs "$TC_TEST_JOBS" --mode itemized \
             --report-dir .tmp/acceptance/asan-core
 
       - name: Upload core ASan acceptance reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: acceptance-reports-asan-core
+          name: acceptance-reports-asan-core-${{ matrix.shard_index }}
           path: .tmp/acceptance/asan-core/
           include-hidden-files: true
           retention-days: 30
           if-no-files-found: warn
 
-  asan-gates:
+  asan-core:
+    needs: [build-asan, asan-core-shards]
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 15
+    env:
+      TC_TEST_JOBS: 2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Download Linux ASan build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-linux-asan
+          path: .tmp/build-artifact
+
+      - name: Unpack Linux ASan build
+        run: |
+          python3 .github/scripts/build-artifact.py unpack \
+            --archive .tmp/build-artifact/build-linux-asan.tar.gz \
+            --checksum .tmp/build-artifact/build-linux-asan.tar.gz.sha256 \
+            --destination "$GITHUB_WORKSPACE"
+
+      - name: Download core ASan acceptance shards
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: acceptance-reports-asan-core-*
+          path: .tmp/acceptance/asan-core
+          merge-multiple: true
+
+      - name: Aggregate core ASan acceptance shards
+        run: |
+          python3 tests/acceptance.py --build-dir build-asan --phase aggregate \
+            --target-phase ctest --shard-count 4 --test-jobs "$TC_TEST_JOBS" \
+            --exclude '^adversarial\.' \
+            --exclude '^conformance\.s10_long_branch$' \
+            --report-dir .tmp/acceptance/asan-core
+
+      - name: Upload core ASan acceptance reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-asan-core
+          path: .tmp/acceptance/asan-core/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: error
+
+  asan-gates-shards:
+    needs: build-asan
+    strategy:
+      fail-fast: false
+      matrix:
+        shard_index: [0, 1]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
     env:
       TC_TEST_JOBS: 2
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
@@ -98,34 +212,84 @@ jobs:
       - name: Verify required tools
         run: bash .github/scripts/required-tools.sh
 
-      - name: Configure with sanitizers
+      - name: Download Linux ASan build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-linux-asan
+          path: .tmp/build-artifact
+
+      - name: Unpack Linux ASan build
         run: |
-          cmake -S . -B build-asan -DCMAKE_C_COMPILER=clang \
-            -DTC_TEST_JOBS="$TC_TEST_JOBS" \
-            -DTC_FRONTEND_MEMORY_STATS=ON \
-            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g" \
-            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          python3 .github/scripts/build-artifact.py unpack \
+            --archive .tmp/build-artifact/build-linux-asan.tar.gz \
+            --checksum .tmp/build-artifact/build-linux-asan.tar.gz.sha256 \
+            --destination "$GITHUB_WORKSPACE"
 
-      - name: Build with sanitizers
-        run: cmake --build build-asan -j "$(nproc)"
-
-      - name: Run adversarial and diff gates with sanitizers
+      - name: Run adversarial and diff gate shard with sanitizers
         timeout-minutes: 35
         run: |
           python3 tests/acceptance.py --build-dir build-asan --phase gates \
-            --shard-count 2 --all-shards --test-jobs "$TC_TEST_JOBS" \
-            --mode itemized \
+            --shard-index "${{ matrix.shard_index }}" --shard-count 2 \
+            --test-jobs "$TC_TEST_JOBS" --mode itemized \
+            --report-dir .tmp/acceptance/asan-gates
+
+      - name: Upload gate ASan acceptance shard
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-reports-asan-gates-${{ matrix.shard_index }}
+          path: .tmp/acceptance/asan-gates/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
+
+  asan-gates:
+    needs: [build-asan, asan-gates-shards]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      TC_TEST_JOBS: 2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Download Linux ASan build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-linux-asan
+          path: .tmp/build-artifact
+
+      - name: Unpack Linux ASan build
+        run: |
+          python3 .github/scripts/build-artifact.py unpack \
+            --archive .tmp/build-artifact/build-linux-asan.tar.gz \
+            --checksum .tmp/build-artifact/build-linux-asan.tar.gz.sha256 \
+            --destination "$GITHUB_WORKSPACE"
+
+      - name: Download gate ASan acceptance shards
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: acceptance-reports-asan-gates-*
+          path: .tmp/acceptance/asan-gates
+          merge-multiple: true
+
+      - name: Aggregate gate ASan acceptance shards
+        run: |
+          python3 tests/acceptance.py --build-dir build-asan --phase aggregate \
+            --target-phase gates --shard-count 2 --test-jobs "$TC_TEST_JOBS" \
             --report-dir .tmp/acceptance/asan-gates
 
       - name: Upload gate ASan acceptance reports
-        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: acceptance-reports-asan-gates
           path: .tmp/acceptance/asan-gates/
           include-hidden-files: true
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
 
   asan-bundle:
     if: github.event_name == 'push'

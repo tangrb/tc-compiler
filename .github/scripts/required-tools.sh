@@ -22,15 +22,22 @@ else
     missing=1
 fi
 
-for fixture in \
+if [ -f .github/scripts/build-artifact.py ]; then
+    echo "OK   .github/scripts/build-artifact.py"
+else
+    echo "MISS .github/scripts/build-artifact.py" >&2
+    missing=1
+fi
+
+for required_file in \
     tests/fixtures/inline_asm/external_symbol_root/asm_test_root.S \
     tests/fixtures/inline_asm/external_symbol_allowlist/asm_test_root.S \
     tests/fixtures/inline_asm/external_symbol_allowlist/my_tc_x.S \
     tests/fixtures/inline_asm/external_symbol_allowlist/foo.tc_bar.S; do
-    if git ls-files --error-unmatch "$fixture" >/dev/null 2>&1; then
-        echo "OK   tracked $fixture"
+    if git ls-files --error-unmatch "$required_file" >/dev/null 2>&1; then
+        echo "OK   tracked $required_file"
     else
-        echo "MISS tracked $fixture" >&2
+        echo "MISS tracked $required_file" >&2
         missing=1
     fi
 done

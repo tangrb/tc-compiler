@@ -7,6 +7,7 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -414,6 +415,62 @@ def main() -> int:
         check(not acceptance.reuse_closeout_records(
                   [reuse_item], reuse_identity, reuse_report),
               "closeout must not reuse tampered CTest evidence")
+
+        ci_report = root / "ci-merged-report"
+        ci_identity = {
+            "head": "a" * 40,
+            "worktree": "b" * 64,
+            "build_dir": str(build_dir),
+            "toolchain_sha256": "c" * 64,
+            "cmake_cache_sha256": "d" * 64,
+            "build_artifacts_sha256": "e" * 64,
+            "base": None,
+        }
+        ci_ctest_identity = dict(ci_identity, phase="ctest", shard_count=2,
+                                 test_jobs=1, selection={})
+        ci_hash = acceptance.sha256_bytes(
+            acceptance.canonical_json(ci_ctest_identity))
+        ci_items = [acceptance.Item(id=name, kind="ctest")
+                    for name in ("ci-alpha", "ci-beta")]
+        ci_shards = acceptance.weighted_shards(ci_items, 2)
+        for shard in ci_shards:
+            shard_report = root / f"ci-shard-{shard.index}"
+            records = []
+            for item in shard.items:
+                log = shard_report / f"{item.id}.log"
+                log.parent.mkdir(parents=True, exist_ok=True)
+                log.write_bytes(b"passed\n")
+                record = acceptance.item_record(item, acceptance.PASSED)
+                record["evidence"] = acceptance.evidence_record(log, shard_report)
+                records.append(record)
+            acceptance.write_state(
+                acceptance.state_path(shard_report, ci_hash, "ctest",
+                                      shard.index, 2),
+                ci_ctest_identity, ci_hash, "ctest", shard.index, 2,
+                acceptance.PASSED, records)
+            shutil.copytree(shard_report, ci_report, dirs_exist_ok=True)
+        ci_output = io.StringIO()
+        with redirect_stdout(ci_output):
+            ci_status = acceptance.aggregate(
+                ci_report, ci_ctest_identity, ci_hash, "ctest", ci_shards, 2)
+        check(ci_status == 0,
+              "matrix shard artifacts must aggregate after download and merge")
+        ci_closeout_identity = dict(ci_identity, phase="closeout", shard_count=1,
+                                    test_jobs=1, selection={})
+        ci_closeout_item = acceptance.Item(
+            id="closeout:ci-alpha", kind="command", weight=1,
+            metadata={"satisfied_by_ctest": "ci-alpha"})
+        ci_reused = acceptance.reuse_closeout_records(
+            [ci_closeout_item], ci_closeout_identity, ci_report)
+        check(ci_reused.get(ci_closeout_item.id, {}).get("status") ==
+              acceptance.PASSED and acceptance.evidence_valid(
+                  ci_reused[ci_closeout_item.id], ci_report),
+              "closeout must reuse merged matrix CTest evidence")
+        check(not acceptance.reuse_closeout_records(
+                  [ci_closeout_item],
+                  dict(ci_closeout_identity, build_artifacts_sha256="f" * 64),
+                  ci_report),
+              "closeout must reject matrix evidence from another build artifact")
 
         parallel_items = [
             acceptance.Item(id=f"closeout:parallel:{index}", kind="command",

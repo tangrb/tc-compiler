@@ -145,6 +145,7 @@ def release_layout_failures(text: str) -> list[str]:
 
 def ci_structure_failures(text: str) -> list[str]:
     failures = dependency_failures(text)
+    failures.extend(ci_matrix_failures(text))
     for needle in (
             "test-pr:", "test-host:", "tests/tools/test_impact.py",
             "if: github.event_name == 'pull_request'",
@@ -168,6 +169,120 @@ def ci_structure_failures(text: str) -> list[str]:
             failures.append(f"CI workflow lacks {needle!r}")
     if text.count("if: github.event_name == 'push'") < 4:
         failures.append("CI full candidate jobs are not push-only")
+    return failures
+
+
+def job_section(text: str, name: str) -> str:
+    match = re.search(
+        rf"(?ms)^  {re.escape(name)}:\n.*?(?=^  [A-Za-z0-9_-]+:\n|\Z)", text)
+    return match.group(0) if match else ""
+
+
+def ci_matrix_failures(text: str) -> list[str]:
+    failures = []
+    required = {
+        "build-linux-stats": (
+            "name: build-linux-stats", "build-artifact.py pack",
+            ".tmp/build-linux-stats.tar.gz",
+            ".tmp/build-linux-stats.tar.gz.sha256"),
+        "test-core-shards": (
+            "needs: build-linux-stats", "shard_index: [0, 1, 2, 3]",
+            '--shard-index "${{ matrix.shard_index }}" --shard-count 4',
+            "name: build-linux-stats", "build-artifact.py unpack"),
+        "test-core": (
+            "needs: [build-linux-stats, test-core-shards]",
+            "pattern: acceptance-reports-core-Linux-*",
+            "--phase aggregate", "--target-phase ctest",
+            "name: acceptance-reports-core-Linux", "build-artifact.py unpack"),
+        "test-gates-shards": (
+            "needs: build-linux-stats", "shard_index: [0, 1]",
+            '--shard-index "${{ matrix.shard_index }}" --shard-count 2',
+            "name: build-linux-stats", "build-artifact.py unpack"),
+        "test-gates": (
+            "needs: [build-linux-stats, test-gates-shards]",
+            "pattern: acceptance-reports-gates-Linux-*",
+            "--phase aggregate", "--target-phase gates",
+            "name: acceptance-reports-gates-Linux",
+            "name: frontend-memory-mutations", "build-artifact.py unpack"),
+        "test-gdb-peer": (
+            "needs: build-linux-stats", "name: build-linux-stats",
+            "build-artifact.py unpack"),
+        "test-closeout": (
+            "needs: [build-linux-stats, test-core]",
+            "name: build-linux-stats", "build-artifact.py unpack",
+            "name: acceptance-reports-core-Linux\n          path: .tmp/acceptance/ci-closeout"),
+        "test-pr": (
+            "if: github.event_name == 'pull_request'",
+            "needs: build-linux-stats", "name: build-linux-stats",
+            "build-artifact.py unpack"),
+        "test-host": (
+            "name: build-macos-stats", "build-artifact.py pack",
+            ".tmp/build-macos-stats.tar.gz",
+            ".tmp/build-macos-stats.tar.gz.sha256"),
+        "g16-evidence": (
+            "needs: [test-core, test-gates, test-closeout, test-host]",
+            "name: build-macos-stats", "build-artifact.py unpack"),
+    }
+    sections = {}
+    for job, needles in required.items():
+        section = job_section(text, job)
+        sections[job] = section
+        if not section:
+            failures.append(f"CI job is missing: {job}")
+            continue
+        for needle in needles:
+            if needle not in section:
+                failures.append(f"CI {job} lacks {needle!r}")
+    for job in ("test-core-shards", "test-gates-shards"):
+        if "--all-shards" in sections.get(job, ""):
+            failures.append(f"CI {job} must execute one matrix shard, not all shards")
+    if text.count("cmake --build build -j") != 2:
+        failures.append("CI must build the Linux statistics configuration exactly once")
+    return failures
+
+
+def asan_matrix_failures(text: str) -> list[str]:
+    failures = []
+    required = {
+        "build-asan": (
+            "name: build-linux-asan", "build-artifact.py pack",
+            ".tmp/build-linux-asan.tar.gz",
+            ".tmp/build-linux-asan.tar.gz.sha256"),
+        "asan-core-shards": (
+            "needs: build-asan", "shard_index: [0, 1, 2, 3]",
+            '--shard-index "${{ matrix.shard_index }}" --shard-count 4',
+            "name: build-linux-asan", "build-artifact.py unpack"),
+        "asan-core": (
+            "needs: [build-asan, asan-core-shards]",
+            "pattern: acceptance-reports-asan-core-*",
+            "--phase aggregate", "--target-phase ctest",
+            "name: acceptance-reports-asan-core", "build-artifact.py unpack"),
+        "asan-gates-shards": (
+            "needs: build-asan", "shard_index: [0, 1]",
+            '--shard-index "${{ matrix.shard_index }}" --shard-count 2',
+            "name: build-linux-asan", "build-artifact.py unpack"),
+        "asan-gates": (
+            "needs: [build-asan, asan-gates-shards]",
+            "pattern: acceptance-reports-asan-gates-*",
+            "--phase aggregate", "--target-phase gates",
+            "name: acceptance-reports-asan-gates", "build-artifact.py unpack"),
+        "asan-bundle": ("needs: [asan-core, asan-gates]",),
+    }
+    sections = {}
+    for job, needles in required.items():
+        section = job_section(text, job)
+        sections[job] = section
+        if not section:
+            failures.append(f"ASan job is missing: {job}")
+            continue
+        for needle in needles:
+            if needle not in section:
+                failures.append(f"ASan {job} lacks {needle!r}")
+    for job in ("asan-core-shards", "asan-gates-shards"):
+        if "--all-shards" in sections.get(job, ""):
+            failures.append(f"ASan {job} must execute one matrix shard, not all shards")
+    if text.count("cmake --build build-asan -j") != 1:
+        failures.append("ASan must build the sanitizer configuration exactly once")
     return failures
 
 
@@ -658,6 +773,8 @@ def main() -> int:
     for fixture in required_fixtures:
         check(fixture in required_text,
               f"required-tools script does not check tracked fixture {fixture}")
+    check(".github/scripts/build-artifact.py" in required_text,
+          "required-tools script does not check the build artifact helper")
     missing_tool = subprocess.run(
         ["/bin/bash", str(required_script)], cwd=ROOT,
         env={**os.environ, "PATH": "/nonexistent"},
@@ -715,6 +832,29 @@ def main() -> int:
              ("host-not-candidate-dependency", ci.replace(
                   "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
                   "needs: [test-core, test-gates, test-gdb-peer, test-closeout, g16-evidence]", 1)),
+            ("linux-build-artifact-missing", ci.replace(
+                "name: build-linux-stats", "name: forged-build-linux-stats", 1)),
+            ("linux-build-checksum-missing", ci.replace(
+                ".tmp/build-linux-stats.tar.gz.sha256", "")),
+            ("linux-build-unpack-missing", ci.replace(
+                "build-artifact.py unpack", "true", 1)),
+            ("core-shard-matrix-missing", ci.replace(
+                "shard_index: [0, 1, 2, 3]", "shard_index: [0]", 1)),
+            ("gates-shard-matrix-missing", ci.replace(
+                "shard_index: [0, 1]", "shard_index: [0]", 1)),
+            ("core-aggregate-missing", ci.replace(
+                "--phase aggregate", "--phase ctest", 1)),
+            ("core-all-shards-regression", ci.replace(
+                '--shard-index "${{ matrix.shard_index }}" --shard-count 4',
+                "--shard-count 4 --all-shards", 1)),
+            ("closeout-reuse-missing", ci.replace(
+                "name: acceptance-reports-core-Linux\n          path: .tmp/acceptance/ci-closeout",
+                "name: acceptance-reports-core-Linux\n          path: .tmp/acceptance/ci-core", 1)),
+            ("pr-build-reuse-missing", ci.replace(
+                "test-pr:\n    if: github.event_name == 'pull_request'\n    needs: build-linux-stats",
+                "test-pr:\n    if: github.event_name == 'pull_request'", 1)),
+            ("g16-build-artifact-missing", ci.replace(
+                "name: build-macos-stats", "name: forged-build-macos-stats", 1)),
             ("arm-qemu-missing", ci.replace("qemu-system-arm", "")),
             ("invalid-aarch64-package", ci.replace(
                 "qemu-system-arm", "qemu-system-arm qemu-system-aarch64", 1))):
@@ -751,6 +891,26 @@ def main() -> int:
         check(mutated_gdb != gdb and bool(evidence_audit_failures(mutated_gdb)),
               f"GDB evidence audit mutation was not rejected: {name}")
     asan = (ROOT / WORKFLOWS[2]).read_text(encoding="utf-8")
+    asan_failures = asan_matrix_failures(asan)
+    check(not asan_failures,
+          f"ASan matrix/build reuse baseline rejected: {asan_failures}")
+    for name, mutated in (
+            ("asan-build-artifact-missing", asan.replace(
+                "name: build-linux-asan", "name: forged-build-linux-asan", 1)),
+            ("asan-build-checksum-missing", asan.replace(
+                ".tmp/build-linux-asan.tar.gz.sha256", "")),
+            ("asan-build-unpack-missing", asan.replace(
+                "build-artifact.py unpack", "true", 1)),
+            ("asan-core-matrix-missing", asan.replace(
+                "shard_index: [0, 1, 2, 3]", "shard_index: [0]", 1)),
+            ("asan-gates-matrix-missing", asan.replace(
+                "shard_index: [0, 1]", "shard_index: [0]", 1)),
+            ("asan-core-aggregate-missing", asan.replace(
+                "--phase aggregate", "--phase ctest", 1)),
+            ("asan-bundle-dependency-missing", asan.replace(
+                "needs: [asan-core, asan-gates]", "needs: [asan-core]", 1))):
+        check(mutated != asan and bool(asan_matrix_failures(mutated)),
+              f"ASan matrix mutation was not rejected: {name}")
     for name, text in (("CI", ci), ("ASan", asan)):
         check('branches: [master, "tc-0.0.*"]' in text,
               f"{name}: branch trigger is missing")

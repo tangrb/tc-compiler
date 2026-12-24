@@ -152,7 +152,7 @@ CI 未覆盖的 release-only 长跳转、分支 diff 和发布审计，不重复
 
 依次确认：
 
-- tag CI 的 Linux 完整 core/gates/closeout job 成功，macOS 宿主 fast/AOT 冒烟成功，candidate bundle 与已签名的 G16 evidence bundle 已生成；
+- tag CI 的 Linux core/gates 矩阵分片与 aggregate、closeout 证据复用 job 成功，macOS 宿主 fast/AOT 冒烟成功，candidate bundle 与已签名的 G16 evidence bundle 已生成；
 - tag ASan 成功，ASan bundle 已生成；
 - 列车内所有必需 gate tag 均为最终候选提交的祖先且证据完整；条件子 gate 未启动时具有显式 N/A 决策记录；
 - Release 的 `Wait for tag CI and ASan` 成功；
