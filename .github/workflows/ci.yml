@@ -703,7 +703,7 @@ jobs:
 
   g16-prepare-reports:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: build-macos-stats
+    needs: [build-macos-stats, g16-prepare-stress]
     runs-on: macos-15
     timeout-minutes: 30
 
@@ -763,7 +763,7 @@ jobs:
 
   g16-prepare-stress:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: build-macos-stats
+    needs: [build-macos-stats, test-host]
     runs-on: macos-15
     timeout-minutes: 30
 
@@ -824,7 +824,7 @@ jobs:
 
   g16-prepare-asan:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: build-macos-stats
+    needs: [build-macos-stats, g16-prepare-reports]
     runs-on: macos-15
     timeout-minutes: 30
 

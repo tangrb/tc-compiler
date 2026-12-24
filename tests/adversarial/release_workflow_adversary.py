@@ -244,15 +244,15 @@ def ci_matrix_failures(text: str) -> list[str]:
             "build-artifact.py pack", ".tmp/build-macos-stats.tar.gz",
             ".tmp/build-macos-stats.tar.gz.sha256"),
         "g16-prepare-reports": (
-            "needs: build-macos-stats", "name: build-macos-stats",
+            "needs: [build-macos-stats, g16-prepare-stress]", "name: build-macos-stats",
             "build-artifact.py unpack", "tests/tools/frontend_memory_stage_reports.py",
             "tests/tools/frontend_memory_gate_reports.py", "name: g16-prepared-reports"),
         "g16-prepare-stress": (
-            "needs: build-macos-stats", "name: build-macos-stats",
+            "needs: [build-macos-stats, test-host]", "name: build-macos-stats",
             "build-artifact.py unpack", "tests/tools/frontend_memory_stress.py",
             "tests/tools/frontend_memory_reproducible.py", "name: g16-prepared-stress"),
         "g16-prepare-asan": (
-            "needs: build-macos-stats", "cmake -S . -B build-asan",
+            "needs: [build-macos-stats, g16-prepare-reports]", "cmake -S . -B build-asan",
             "frontend\\.memory_unit", "name: g16-prepared-asan"),
         "g16-evidence": (
             "needs: [test-core, test-gates, test-closeout, test-host,\n"
@@ -874,6 +874,9 @@ def main() -> int:
                 "test-gdb-peer:\n    if: true", 1)),
             ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04")),
             ("macos-host-serial", ci.replace('-j "$TC_TEST_JOBS"', "", 1)),
+            ("macos-g16-parallel-capacity", ci.replace(
+                "needs: [build-macos-stats, g16-prepare-stress]",
+                "needs: build-macos-stats", 1)),
             ("gdb-peer-gate-missing", ci.replace("test-gdb-peer:", "test-gdb-peer-disabled:", 1)),
             ("gdb-peer-not-required", ci.replace("--require-cross-user", "", 1)),
             ("gdb-peer-not-candidate-dependency", ci.replace(

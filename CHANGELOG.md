@@ -9,6 +9,7 @@
 - Core 耗时优化：拆分为 4 个 correctness 与 4 个 evidence 分片，`backend.perf` 按 profile、前端 stress 按 fixture、preflight 按 stdio case 有界并行，报告保持固定顺序。
 - CI 墙钟预算：固定重型 evidence lane，PR 全量回退改为单批 CTest；macOS 构建与 host 冒烟分离，G16 reports、stress/reproducible 与 ASan 准备并行，最终 job 只做签名打包；core/evidence/gates 增加软预算与 timing 报告，并支持 `workflow_dispatch` 全量测试验证。
 - CI evidence 边界：Linux statistics 构建固定为 Release；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible`，正式时间与可复现证据仍由 macOS G16 和非 sanitizer 本地构建覆盖。
+- macOS CI 容量：build、host 与 G16 准备 job 改为依赖链串行执行，避免 GitHub hosted macOS arm64 runner 容量不足导致 job 取消，同时继续与 Linux matrix 重叠。
 - macOS 本地验证：新增 `macos-dev`/`macos-dev-full` preset 与 `tests/run.py --parallel`，日常 fast 默认最多 4 路并行，完整套件因 QEMU 资源争用默认 2 路并行；CI macOS host 冒烟同步启用 CTest 并行。
 - 0.0.52 前端内存优化：私有统计构建、确定性 fixture/PhaseSpec/schema、Parse 热点瘦身与 SEM DI 稀疏化；默认产品 CLI、语言语义、冻结 IR 和目标运行时不变。
 - 0.0.52 M3 生命周期：分离 compilation/SEM/function/CT/IR builder/冻结 IR arena，发布 retained member 索引，深度冻结 IR 所有权，并在最后消费者后释放 scratch 与 ParseArena。
@@ -21,7 +22,7 @@
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；copied bytes 相对 B0 下降 64.46%，FM-SMALL CLI peak 保持 196,608 B。
 - 统计构建注册 175 项，关键源码/证据变异 79 个，前端内存失败关闭检查 61 项；G16a 证据 bundle v2 校验 schema、阶段身份、类型化补充证据与逐文件哈希。
-- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 407 项通过。
+- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 408 项通过。
 
 ## [0.0.51]
 
