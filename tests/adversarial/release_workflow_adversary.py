@@ -148,8 +148,7 @@ def ci_structure_failures(text: str) -> list[str]:
     failures.extend(ci_matrix_failures(text))
     for needle in (
             "test-pr:", "test-host:", "tests/tools/test_impact.py",
-            "workflow_dispatch:", "build-macos-stats:",
-            "g16-prepare-reports:", "g16-prepare-stress:", "g16-prepare-asan:",
+            "workflow_dispatch:",
             "if: github.event_name == 'pull_request'",
             "runs-on: macos-15", "test-core:", "test-gates:",
             "test-closeout:", "test-gdb-peer:", "--require-cross-user",
@@ -173,9 +172,7 @@ def ci_structure_failures(text: str) -> list[str]:
         if "if: github.event_name == 'push'" not in job_section(text, job):
             failures.append(f"CI {job} is not push-only")
     for job in ("test-core-shards", "test-evidence-shards", "test-core",
-                "test-gates-shards", "test-gates", "test-closeout",
-                "g16-prepare-reports", "g16-prepare-stress",
-                "g16-prepare-asan", "g16-evidence"):
+                "test-gates-shards", "test-gates", "test-closeout", "g16-evidence"):
         if "github.event_name == 'workflow_dispatch'" not in job_section(text, job):
             failures.append(f"CI {job} does not support manual verification")
     return failures
@@ -236,27 +233,17 @@ def ci_matrix_failures(text: str) -> list[str]:
             "needs: build-linux-stats", "name: build-linux-stats",
             "build-artifact.py unpack", "--exclude '^frontend\\.memory_time$'"),
         "test-host": (
-            "needs: build-macos-stats", "name: build-macos-stats",
-            "build-artifact.py unpack", "name: acceptance-reports-host-macOS",
-            '-j "$TC_TEST_JOBS"'),
-        "build-macos-stats": (
             "runs-on: macos-15", "name: build-macos-stats",
             "build-artifact.py pack", ".tmp/build-macos-stats.tar.gz",
-            ".tmp/build-macos-stats.tar.gz.sha256"),
-        "g16-prepare-reports": (
-            "needs: [build-macos-stats, g16-prepare-stress]", "name: build-macos-stats",
-            "build-artifact.py unpack", "tests/tools/frontend_memory_stage_reports.py",
-            "tests/tools/frontend_memory_gate_reports.py", "name: g16-prepared-reports"),
-        "g16-prepare-stress": (
-            "needs: [build-macos-stats, test-host]", "name: build-macos-stats",
-            "build-artifact.py unpack", "tests/tools/frontend_memory_stress.py",
-            "tests/tools/frontend_memory_reproducible.py", "name: g16-prepared-stress"),
-        "g16-prepare-asan": (
-            "needs: [build-macos-stats, g16-prepare-reports]", "cmake -S . -B build-asan",
-            "frontend\\.memory_unit", "name: g16-prepared-asan"),
+            ".tmp/build-macos-stats.tar.gz.sha256", "name: acceptance-reports-host-macOS",
+            '-j "$TC_TEST_JOBS"', "tests/tools/frontend_memory_stage_reports.py",
+            "tests/tools/frontend_memory_gate_reports.py", "tests/tools/frontend_memory_stress.py",
+            "tests/tools/frontend_memory_reproducible.py", "cmake -S . -B build-asan",
+            "name: g16-prepared-reports", "name: g16-prepared-stress",
+            "name: g16-prepared-asan"),
         "g16-evidence": (
-            "needs: [test-core, test-gates, test-closeout, test-host,\n"
-            "            g16-prepare-reports, g16-prepare-stress, g16-prepare-asan]",
+            "needs: [test-core, test-gates, test-closeout, test-host]",
+            "runs-on: ubuntu-26.04",
             "name: build-macos-stats", "build-artifact.py unpack",
             "name: g16-prepared-reports", "name: g16-prepared-stress",
             "name: g16-prepared-asan", "tests/tools/frontend_memory_evidence.py"),
@@ -278,6 +265,8 @@ def ci_matrix_failures(text: str) -> list[str]:
             failures.append(f"CI {job} has no wall-clock budget")
     if sections.get("test-host", "").count('-j "$TC_TEST_JOBS"') != 2:
         failures.append("CI macOS host smoke does not parallelize both CTest runs")
+    if text.count("runs-on: macos-15") != 1:
+        failures.append("CI must acquire exactly one hosted macOS runner")
     for script in ("frontend_memory_stage_reports.py",
                    "frontend_memory_gate_reports.py",
                    "frontend_memory_stress.py",
@@ -874,9 +863,16 @@ def main() -> int:
                 "test-gdb-peer:\n    if: true", 1)),
             ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04")),
             ("macos-host-serial", ci.replace('-j "$TC_TEST_JOBS"', "", 1)),
-            ("macos-g16-parallel-capacity", ci.replace(
-                "needs: [build-macos-stats, g16-prepare-stress]",
-                "needs: build-macos-stats", 1)),
+            ("macos-g16-split-job", ci.replace(
+                "  g16-evidence:\n",
+                "  g16-prepare-reports:\n    runs-on: macos-15\n\n  g16-evidence:\n", 1)),
+            ("g16-evidence-macos", ci.replace(
+                "    needs: [test-core, test-gates, test-closeout, test-host]\n"
+                "    runs-on: ubuntu-26.04",
+                "    needs: [test-core, test-gates, test-closeout, test-host]\n"
+                "    runs-on: macos-15", 1)),
+            ("macos-host-g16-missing", ci.replace(
+                "tests/tools/frontend_memory_stage_reports.py", "", 1)),
             ("gdb-peer-gate-missing", ci.replace("test-gdb-peer:", "test-gdb-peer-disabled:", 1)),
             ("gdb-peer-not-required", ci.replace("--require-cross-user", "", 1)),
             ("gdb-peer-not-candidate-dependency", ci.replace(
@@ -887,12 +883,6 @@ def main() -> int:
                   "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]", 1)),
              ("g16-job-missing", ci.replace("g16-evidence:", "g16-evidence-disabled:", 1)),
              ("workflow-dispatch-missing", ci.replace("  workflow_dispatch:\n", "", 1)),
-             ("g16-prepare-reports-missing", ci.replace(
-                 "g16-prepare-reports:", "g16-prepare-reports-disabled:", 1)),
-             ("g16-prepare-dependency-missing", ci.replace(
-                 "needs: [test-core, test-gates, test-closeout, test-host,\n"
-                 "            g16-prepare-reports, g16-prepare-stress, g16-prepare-asan]",
-                 "needs: [test-core, test-gates, test-closeout, test-host]", 1)),
              ("g16-finalizer-heavy-work", ci.replace(
                  "      - name: Create G16 evidence bundle\n",
                  "      - name: Rebuild stage reports and binaries\n"

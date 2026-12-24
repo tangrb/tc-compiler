@@ -503,10 +503,9 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
   `backend.perf` 按 profile 并行，`frontend.memory_stress` 按 fixture 并行，`frontend.memory_preflight`
   按 125 个 stdio case 并行，报告仍按固定顺序聚合。
 - closeout job 下载 core acceptance 证据并复用 48 项 CTest 检查，只执行 3 项独立审计；macOS 构建与 host
-  冒烟分离且 host CTest 使用 `-j2`；macOS build、host、G16 reports、stress/reproducible、ASan 准备 job
-  按依赖链串行执行，避免 hosted macOS arm64 runner 容量不足导致取消，同时与 Linux matrix 重叠；最终 job
-  只组 bundle、签名和上传。`workflow_dispatch` 可运行完整测试验证，candidate bundle 与特权 GDB peer 门禁
-  仍只在 push/tag 执行。
+  冒烟合并为单个 macOS job，host CTest 使用 `-j2`，并在同一 runner 上完成 G16 reports、stress/reproducible
+  与 ASan 准备，避免多次获取 hosted macOS arm64 runner；最终 bundle 在 Linux 上组装、签名和上传。
+  `workflow_dispatch` 可运行完整测试验证，candidate bundle 与特权 GDB peer 门禁仍只在 push/tag 执行。
 - ASan 工作流同样只构建一次并使用校验归档，core 运行 4/4 个 correctness/evidence 分片、gates 运行
   2 个矩阵分片后聚合，再生成签名 ASan bundle。
 - core/evidence 分片软预算为 1500 秒，gates 为 900 秒；aggregate 同时生成 `timing.json`，用于观察关键路径，
@@ -524,7 +523,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过，G16a 当前修复候选 `2da89b2f` 本地复验通过，正式 CI/签名证据与纠正 gate tag 尚未生成。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
 - 当前统计构建注册 175 项；G16a 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化补充证据、`time_sampling` 与独立通过决策。
-- 当前分支的本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 408 项通过。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，不是当前候选的正式冻结 tag。
+- 当前分支的本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 392 项通过。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，不是当前候选的正式冻结 tag。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

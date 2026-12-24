@@ -145,7 +145,8 @@ contract check.
    the Linux CI statistics build is Release. Linux core excludes `frontend.memory_time`
    because formal time evidence requires the macOS B0 toolchain identity, and ASan core
    excludes `frontend.memory_reproducible` because it requires a non-sanitizer Release
-   candidate. Both checks remain in the macOS G16 preparation and non-sanitizer local builds.
+   candidate. Both checks remain in the single macOS build/host/G16-preparation job and
+   non-sanitizer local builds; the final evidence bundle is assembled and attested on Linux.
    Core threshold CTests compare the frozen numeric thresholds across toolchains; formal
    evidence generation additionally requires the B0 toolchain identity and time bands.
   Formal evidence records the frozen iteration count, warmup count and hashes of the

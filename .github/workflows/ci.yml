@@ -611,9 +611,9 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-  build-macos-stats:
+  test-host:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       TC_TEST_JOBS: 2
 
@@ -628,6 +628,9 @@ jobs:
           brew install llvm lld qemu gdb
           echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
           echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
+
+      - name: Verify required tools
+        run: bash .github/scripts/required-tools.sh
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
@@ -652,38 +655,6 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  test-host:
-    needs: build-macos-stats
-    runs-on: macos-15
-    timeout-minutes: 30
-    env:
-      TC_TEST_JOBS: 2
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-
-      - name: Install dependencies
-        run: |
-          brew install llvm lld qemu gdb
-          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
-          echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
-
-      - name: Download macOS statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: build-macos-stats
-          path: .tmp/build-artifact
-
-      - name: Unpack macOS statistics build
-        run: |
-          python3 .github/scripts/build-artifact.py unpack \
-            --archive .tmp/build-artifact/build-macos-stats.tar.gz \
-            --checksum .tmp/build-artifact/build-macos-stats.tar.gz.sha256 \
-            --destination "$GITHUB_WORKSPACE"
-
       - name: Run macOS host tests
         run: |
           ctest --test-dir build --output-on-failure -j "$TC_TEST_JOBS" -L '^fast$' \
@@ -701,149 +672,39 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-  g16-prepare-reports:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [build-macos-stats, g16-prepare-stress]
-    runs-on: macos-15
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-
-      - name: Install dependencies
-        run: |
-          brew install llvm lld qemu gdb
-          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
-          echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
-
-      - name: Verify required tools
-        run: bash .github/scripts/required-tools.sh
-
-      - name: Download macOS statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: build-macos-stats
-          path: .tmp/build-artifact
-
-      - name: Unpack macOS statistics build
-        run: |
-          python3 .github/scripts/build-artifact.py unpack \
-            --archive .tmp/build-artifact/build-macos-stats.tar.gz \
-            --checksum .tmp/build-artifact/build-macos-stats.tar.gz.sha256 \
-            --destination "$GITHUB_WORKSPACE"
-
       - name: Materialize frontend memory fixtures
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           python3 tests/tools/frontend_memory_fixtures.py \
             --check --output-dir .tmp/frontend_memory
 
       - name: Rebuild stage reports and binaries
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           python3 tests/tools/frontend_memory_stage_reports.py \
             --output-dir .tmp/g16-stages --jobs 4 --repeat 2
 
       - name: Generate candidate reports
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           python3 tests/tools/frontend_memory_gate_reports.py \
             --build-dir build --output-dir .tmp/g16-final --repeat 2 --time-repeat 5
 
-      - name: Upload prepared G16 reports
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: g16-prepared-reports
-          path: |
-            .tmp/g16-stages/
-            .tmp/g16-final/
-          include-hidden-files: true
-          retention-days: 7
-          if-no-files-found: error
-
-  g16-prepare-stress:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [build-macos-stats, test-host]
-    runs-on: macos-15
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-
-      - name: Install dependencies
-        run: |
-          brew install llvm lld qemu gdb
-          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
-          echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
-
-      - name: Verify required tools
-        run: bash .github/scripts/required-tools.sh
-
-      - name: Download macOS statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: build-macos-stats
-          path: .tmp/build-artifact
-
-      - name: Unpack macOS statistics build
-        run: |
-          python3 .github/scripts/build-artifact.py unpack \
-            --archive .tmp/build-artifact/build-macos-stats.tar.gz \
-            --checksum .tmp/build-artifact/build-macos-stats.tar.gz.sha256 \
-            --destination "$GITHUB_WORKSPACE"
-
-      - name: Materialize frontend memory fixtures
-        run: |
-          python3 tests/tools/frontend_memory_fixtures.py \
-            --check --output-dir .tmp/frontend_memory
-
       - name: Run frontend memory stress probes
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           python3 tests/tools/frontend_memory_stress.py \
             --build-dir build --output-dir .tmp/g16-stress \
             --repeat 2 --verify-repeat --jobs 4
 
       - name: Verify reproducible statistics builds
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           python3 tests/tools/frontend_memory_reproducible.py \
             --build-dir build --output-dir .tmp/g16-repro --jobs 4
 
-      - name: Upload prepared G16 stress evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: g16-prepared-stress
-          path: |
-            .tmp/g16-stress/
-            .tmp/g16-repro/
-          include-hidden-files: true
-          retention-days: 7
-          if-no-files-found: error
-
-  g16-prepare-asan:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [build-macos-stats, g16-prepare-reports]
-    runs-on: macos-15
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-
-      - name: Install dependencies
-        run: |
-          brew install llvm lld qemu gdb
-          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
-          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
-
-      - name: Verify required tools
-        run: bash .github/scripts/required-tools.sh
-
       - name: Run focused ASan and UBSan checks
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
           cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Release \
@@ -861,7 +722,32 @@ jobs:
           cat .tmp/g16-asan.log
           exit "$status"
 
+      - name: Upload prepared G16 reports
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16-prepared-reports
+          path: |
+            .tmp/g16-stages/
+            .tmp/g16-final/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload prepared G16 stress evidence
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16-prepared-stress
+          path: |
+            .tmp/g16-stress/
+            .tmp/g16-repro/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Upload prepared G16 ASan evidence
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: g16-prepared-asan
@@ -874,9 +760,8 @@ jobs:
 
   g16-evidence:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [test-core, test-gates, test-closeout, test-host,
-            g16-prepare-reports, g16-prepare-stress, g16-prepare-asan]
-    runs-on: macos-15
+    needs: [test-core, test-gates, test-closeout, test-host]
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -888,15 +773,6 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-
-      - name: Install dependencies
-        run: |
-          brew install llvm lld qemu gdb
-          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
-          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
-
-      - name: Verify required tools
-        run: bash .github/scripts/required-tools.sh
 
       - name: Download macOS statistics build
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
