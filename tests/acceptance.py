@@ -612,6 +612,23 @@ def _weighted_shards(items: list[Item], count: int) -> list[Shard]:
             for index, bucket in enumerate(buckets)]
 
 
+def evidence_lane(item: Item) -> int | None:
+    labels = item.metadata.get("labels", [])
+    if isinstance(labels, str):
+        labels = labels.split(";")
+    lanes = []
+    for label in labels:
+        if not label.startswith("evidence-lane-"):
+            continue
+        suffix = label[len("evidence-lane-"):]
+        if not suffix.isdigit():
+            raise AcceptanceError(f"invalid evidence lane label on {item.id}: {label!r}")
+        lanes.append(int(suffix))
+    if len(lanes) > 1:
+        raise AcceptanceError(f"duplicate evidence lane labels on {item.id}")
+    return lanes[0] if lanes else None
+
+
 def weighted_shards(items: list[Item], count: int,
                     evidence_shards: int = 0) -> list[Shard]:
     if count < 1:
@@ -622,6 +639,10 @@ def weighted_shards(items: list[Item], count: int,
         raise AcceptanceError("duplicate acceptance item id")
     if evidence_shards == 0:
         return _weighted_shards(items, count)
+    for item in items:
+        lane = evidence_lane(item)
+        if lane is not None and "evidence" not in item.metadata.get("labels", []):
+            raise AcceptanceError(f"evidence lane label on non-evidence item: {item.id}")
     core = [item for item in items
             if "evidence" not in item.metadata.get("labels", [])]
     evidence = [item for item in items
@@ -630,11 +651,35 @@ def weighted_shards(items: list[Item], count: int,
     if core and core_count == 0:
         raise AcceptanceError("core items require at least one core shard")
     core_shards = _weighted_shards(core, core_count) if core_count else []
-    evidence_buckets = _weighted_shards(evidence, evidence_shards) \
-        if evidence_shards else []
-    for shard in evidence_buckets:
-        shard.index += core_count
-    return [*core_shards, *evidence_buckets]
+    evidence_buckets: list[list[Item]] = [[] for _ in range(evidence_shards)]
+    loads = [0] * evidence_shards
+    unassigned = []
+    for item in evidence:
+        lane = evidence_lane(item)
+        if lane is None:
+            unassigned.append(item)
+            continue
+        if lane >= evidence_shards:
+            raise AcceptanceError(
+                f"evidence lane {lane} on {item.id} exceeds {evidence_shards} shards")
+        evidence_buckets[lane].append(item)
+        loads[lane] += item.weight
+    for item in sorted(unassigned, key=lambda value: (
+            -value.weight, sha256_bytes(value.id.encode("utf-8")), value.id)):
+        index = min(range(evidence_shards), key=lambda value: (loads[value], value))
+        evidence_buckets[index].append(item)
+        loads[index] += item.weight
+
+    def execution_weight(item: Item) -> float:
+        return item.estimated_duration_s \
+            if item.estimated_duration_s is not None else float(item.weight)
+
+    evidence_shards_list = [
+        Shard(index=core_count + index,
+              items=sorted(bucket, key=lambda item: (-execution_weight(item), item.id)))
+        for index, bucket in enumerate(evidence_buckets)
+    ]
+    return [*core_shards, *evidence_shards_list]
 
 
 def state_path(report_dir: Path, identity_hash: str, phase: str,

@@ -480,17 +480,22 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 ### CI 分层
 
 - PR 使用 `tests/tools/test_impact.py` 选择 fast 与受影响测试；共享契约、CMake、测试基建和
-  工作流变更自动升级为全量，并复用同一 Linux statistics build artifact。
-- push/tag 在 Linux 复用一次构建，构建以带 SHA-256 校验的 tar 归档传递并保留可执行权限；core 拆为
-  4 个 correctness 分片和 4 个 evidence 分片，gates 运行 2 个矩阵分片；aggregate job 下载并合并报告，
+  工作流变更自动升级为全量，并复用同一 Linux statistics build artifact；全量回退使用单批 CTest，
+  ctest/gates/closeout 的软预算分别为 1100/400/100 秒。
+- push/tag/`workflow_dispatch` 在 Linux 复用一次构建，构建以带 SHA-256 校验的 tar 归档传递并保留可执行权限；
+  core 拆为 4 个 correctness 分片和 4 个 evidence 分片，gates 运行 2 个矩阵分片；aggregate job 下载并合并报告，
   验证同一 HEAD/worktree/build/toolchain 身份、完整 8-shard 集合、无重复或隐藏失败。
-- evidence lane 承载 `backend.perf`、`toolchain.backend_efficiency_perf` 与慢速前端内存门禁；
+- evidence lane 使用显式固定归属：`backend.perf`、`frontend.memory_stress`、`frontend.memory_preflight`
+  各占一个分片，`toolchain.backend_efficiency_perf` 与其余慢速前端内存门禁共享第四个分片；
   `backend.perf` 按 profile 并行，`frontend.memory_stress` 按 fixture 并行，`frontend.memory_preflight`
   按 125 个 stdio case 并行，报告仍按固定顺序聚合。
-- closeout job 下载 core acceptance 证据并复用 48 项 CTest 检查，只执行 3 项独立审计；macOS 执行
-  fast 与代表性 AOT 冒烟，并将其 Release statistics build 复用于 G16 evidence job。
+- closeout job 下载 core acceptance 证据并复用 48 项 CTest 检查，只执行 3 项独立审计；macOS 构建与 host
+  冒烟分离，G16 的 reports、stress/reproducible、ASan 三个准备 job 与 Linux matrix 并行，最终 job 只组 bundle、
+  签名和上传。
 - ASan 工作流同样只构建一次并使用校验归档，core 运行 4/4 个 correctness/evidence 分片、gates 运行
   2 个矩阵分片后聚合，再生成签名 ASan bundle。
+- core/evidence 分片软预算为 1500 秒，gates 为 900 秒；aggregate 同时生成 `timing.json`，用于观察关键路径，
+  不改变单项 CTest 的语义超时或验收阈值。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle。Release 使用
   `tests/tools/acceptance_bundle.py verify --build-dir <build>` 校验同一提交的 workflow、ref、
   内容身份、证据哈希、完整记录集合与 attestation，只补跑 release-only 长跳转、分支 diff 和发布审计。

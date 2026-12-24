@@ -148,6 +148,8 @@ def ci_structure_failures(text: str) -> list[str]:
     failures.extend(ci_matrix_failures(text))
     for needle in (
             "test-pr:", "test-host:", "tests/tools/test_impact.py",
+            "workflow_dispatch:", "build-macos-stats:",
+            "g16-prepare-reports:", "g16-prepare-stress:", "g16-prepare-asan:",
             "if: github.event_name == 'pull_request'",
             "runs-on: macos-15", "test-core:", "test-gates:",
             "test-closeout:", "test-gdb-peer:", "--require-cross-user",
@@ -167,8 +169,15 @@ def ci_structure_failures(text: str) -> list[str]:
             "candidate-bundle:\n    if: github.event_name == 'push'"):
         if needle not in text:
             failures.append(f"CI workflow lacks {needle!r}")
-    if text.count("if: github.event_name == 'push'") < 4:
-        failures.append("CI full candidate jobs are not push-only")
+    for job in ("candidate-bundle", "test-gdb-peer"):
+        if "if: github.event_name == 'push'" not in job_section(text, job):
+            failures.append(f"CI {job} is not push-only")
+    for job in ("test-core-shards", "test-evidence-shards", "test-core",
+                "test-gates-shards", "test-gates", "test-closeout",
+                "g16-prepare-reports", "g16-prepare-stress",
+                "g16-prepare-asan", "g16-evidence"):
+        if "github.event_name == 'workflow_dispatch'" not in job_section(text, job):
+            failures.append(f"CI {job} does not support manual verification")
     return failures
 
 
@@ -223,12 +232,29 @@ def ci_matrix_failures(text: str) -> list[str]:
             "needs: build-linux-stats", "name: build-linux-stats",
             "build-artifact.py unpack"),
         "test-host": (
-            "name: build-macos-stats", "build-artifact.py pack",
-            ".tmp/build-macos-stats.tar.gz",
+            "needs: build-macos-stats", "name: build-macos-stats",
+            "build-artifact.py unpack", "name: acceptance-reports-host-macOS"),
+        "build-macos-stats": (
+            "runs-on: macos-15", "name: build-macos-stats",
+            "build-artifact.py pack", ".tmp/build-macos-stats.tar.gz",
             ".tmp/build-macos-stats.tar.gz.sha256"),
+        "g16-prepare-reports": (
+            "needs: build-macos-stats", "name: build-macos-stats",
+            "build-artifact.py unpack", "tests/tools/frontend_memory_stage_reports.py",
+            "tests/tools/frontend_memory_gate_reports.py", "name: g16-prepared-reports"),
+        "g16-prepare-stress": (
+            "needs: build-macos-stats", "name: build-macos-stats",
+            "build-artifact.py unpack", "tests/tools/frontend_memory_stress.py",
+            "tests/tools/frontend_memory_reproducible.py", "name: g16-prepared-stress"),
+        "g16-prepare-asan": (
+            "needs: build-macos-stats", "cmake -S . -B build-asan",
+            "frontend\\.memory_unit", "name: g16-prepared-asan"),
         "g16-evidence": (
-            "needs: [test-core, test-gates, test-closeout, test-host]",
-            "name: build-macos-stats", "build-artifact.py unpack"),
+            "needs: [test-core, test-gates, test-closeout, test-host,\n"
+            "            g16-prepare-reports, g16-prepare-stress, g16-prepare-asan]",
+            "name: build-macos-stats", "build-artifact.py unpack",
+            "name: g16-prepared-reports", "name: g16-prepared-stress",
+            "name: g16-prepared-asan", "tests/tools/frontend_memory_evidence.py"),
     }
     sections = {}
     for job, needles in required.items():
@@ -243,6 +269,18 @@ def ci_matrix_failures(text: str) -> list[str]:
     for job in ("test-core-shards", "test-evidence-shards", "test-gates-shards"):
         if "--all-shards" in sections.get(job, ""):
             failures.append(f"CI {job} must execute one matrix shard, not all shards")
+        if "--max-seconds" not in sections.get(job, ""):
+            failures.append(f"CI {job} has no wall-clock budget")
+    for script in ("frontend_memory_stage_reports.py",
+                   "frontend_memory_gate_reports.py",
+                   "frontend_memory_stress.py",
+                   "frontend_memory_reproducible.py"):
+        if script in sections.get("g16-evidence", ""):
+            failures.append(f"CI g16-evidence still runs prepared workload {script}")
+    pr_section = sections.get("test-pr", "")
+    if "--shard-count 4 --all-shards --mode single" not in pr_section or \
+            "--max-seconds 1100" not in pr_section:
+        failures.append("CI PR full fallback is not budgeted single-run verification")
     if text.count("cmake --build build -j") != 2:
         failures.append("CI must build the Linux statistics configuration exactly once")
     return failures
@@ -295,6 +333,8 @@ def asan_matrix_failures(text: str) -> list[str]:
     for job in ("asan-core-shards", "asan-evidence-shards", "asan-gates-shards"):
         if "--all-shards" in sections.get(job, ""):
             failures.append(f"ASan {job} must execute one matrix shard, not all shards")
+        if "--max-seconds" not in sections.get(job, ""):
+            failures.append(f"ASan {job} has no wall-clock budget")
     if text.count("cmake --build build-asan -j") != 1:
         failures.append("ASan must build the sanitizer configuration exactly once")
     return failures
@@ -832,8 +872,25 @@ def main() -> int:
                   "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
                   "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]", 1)),
              ("g16-job-missing", ci.replace("g16-evidence:", "g16-evidence-disabled:", 1)),
+             ("workflow-dispatch-missing", ci.replace("  workflow_dispatch:\n", "", 1)),
+             ("g16-prepare-reports-missing", ci.replace(
+                 "g16-prepare-reports:", "g16-prepare-reports-disabled:", 1)),
+             ("g16-prepare-dependency-missing", ci.replace(
+                 "needs: [test-core, test-gates, test-closeout, test-host,\n"
+                 "            g16-prepare-reports, g16-prepare-stress, g16-prepare-asan]",
+                 "needs: [test-core, test-gates, test-closeout, test-host]", 1)),
+             ("g16-finalizer-heavy-work", ci.replace(
+                 "      - name: Create G16 evidence bundle\n",
+                 "      - name: Rebuild stage reports and binaries\n"
+                 "        run: python3 tests/tools/frontend_memory_stage_reports.py "
+                 "--output-dir .tmp/g16-stages --jobs 4 --repeat 2\n\n"
+                 "      - name: Create G16 evidence bundle\n", 1)),
+             ("pr-full-fallback-itemized", ci.replace(
+                 "--shard-count 4 --all-shards --mode single",
+                 "--shard-count 4 --all-shards", 1)),
+             ("core-budget-missing", ci.replace("--max-seconds 1500", "", 1)),
               ("g16-fixtures-missing", ci.replace(
-                  "tests/tools/frontend_memory_fixtures.py", "", 1)),
+                   "tests/tools/frontend_memory_fixtures.py", "")),
              ("g16-artifact-missing", ci.replace("name: g16-evidence-bundle", "name: forged-g16-bundle", 1)),
                ("g16-mutation-upload-path", ci.replace(
                    "path: .tmp/frontend-memory-mutations.jsonl",
@@ -933,6 +990,7 @@ def main() -> int:
                 "shard_index: [0, 1]", "shard_index: [0]", 1)),
             ("asan-core-aggregate-missing", asan.replace(
                 "--phase aggregate", "--phase ctest", 1)),
+            ("asan-core-budget-missing", asan.replace("--max-seconds 1500", "", 1)),
             ("asan-bundle-dependency-missing", asan.replace(
                 "needs: [asan-core, asan-gates]", "needs: [asan-core]", 1))):
         check(mutated != asan and bool(asan_matrix_failures(mutated)),

@@ -15,7 +15,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
-ALLOWED = {"unit", "conformance", "determinism", "toolchain", "aot", "slow", "fast", "evidence"}
+ALLOWED = {
+    "unit", "conformance", "determinism", "toolchain", "aot", "slow", "fast", "evidence",
+    "evidence-lane-0", "evidence-lane-1", "evidence-lane-2", "evidence-lane-3",
+}
 FAST_FORBIDDEN = re.compile(
     r"(^|\.)(gdb|qemu|aot_debug|debug_smoke|codegen_invariance)|"
     r"long_branch|longterm|frontend_scale|fuzz|release\.s10_audit"
@@ -46,8 +49,9 @@ FIXED_LABELS = {
     "adversarial.backend_efficiency_m2": {"toolchain", "aot", "slow"},
     "adversarial.backend_efficiency_m4": {"toolchain", "aot", "slow"},
     "toolchain.backend_efficiency_fp_state": {"toolchain", "aot", "slow"},
-    "backend.perf": {"toolchain", "aot", "slow", "evidence"},
-    "toolchain.backend_efficiency_perf": {"toolchain", "aot", "slow", "evidence"},
+    "backend.perf": {"toolchain", "aot", "slow", "evidence", "evidence-lane-0"},
+    "toolchain.backend_efficiency_perf": {
+        "toolchain", "aot", "slow", "evidence", "evidence-lane-3"},
     "adversarial.harness_timeout": {"toolchain", "fast"},
     "harness.selftest_stress": {"conformance", "slow"},
     "toolchain.inline_asm_fd": {"toolchain", "fast"},
@@ -70,11 +74,11 @@ FIXED_LABELS = {
     "frontend.memory_di": {"unit", "toolchain", "fast"},
     "frontend.memory_di_w32": {"unit", "toolchain", "fast"},
     "frontend.memory_lifecycle": {"unit", "toolchain", "fast"},
-    "frontend.memory_baseline": {"unit", "slow", "evidence"},
-    "frontend.memory_stress": {"toolchain", "slow", "evidence"},
-    "frontend.memory_time": {"toolchain", "slow", "evidence"},
-    "frontend.memory_reproducible": {"toolchain", "slow", "evidence"},
-    "frontend.memory_preflight": {"unit", "slow", "evidence"},
+    "frontend.memory_baseline": {"unit", "slow", "evidence", "evidence-lane-3"},
+    "frontend.memory_stress": {"toolchain", "slow", "evidence", "evidence-lane-1"},
+    "frontend.memory_time": {"toolchain", "slow", "evidence", "evidence-lane-3"},
+    "frontend.memory_reproducible": {"toolchain", "slow", "evidence", "evidence-lane-3"},
+    "frontend.memory_preflight": {"unit", "slow", "evidence", "evidence-lane-2"},
     "adversarial.frontend_memory_lifecycle": {"toolchain", "fast"},
 }
 TOTAL_CTESTS = 166

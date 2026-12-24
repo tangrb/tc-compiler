@@ -96,6 +96,57 @@ def main() -> int:
     check(sorted(item.id for shard in acceptance.weighted_shards(lane_items, 4)
                  for item in shard.items) == sorted(item.id for item in lane_items),
           "zero evidence shards must retain the complete default selection")
+    pinned_items = [
+        acceptance.Item(id=f"pinned-core-{index}", kind="ctest", weight=index + 1)
+        for index in range(4)
+    ] + [
+        acceptance.Item(id="backend.perf", kind="ctest", weight=1,
+                        metadata={"labels": ["evidence", "evidence-lane-0"]}),
+        acceptance.Item(id="frontend.memory_stress", kind="ctest", weight=999,
+                        metadata={"labels": ["evidence", "evidence-lane-1"]}),
+        acceptance.Item(id="frontend.memory_preflight", kind="ctest", weight=999,
+                        metadata={"labels": ["evidence", "evidence-lane-2"]}),
+        acceptance.Item(id="frontend.memory_baseline", kind="ctest", weight=999,
+                        metadata={"labels": ["evidence", "evidence-lane-3"]}),
+    ]
+    pinned = acceptance.weighted_shards(pinned_items, 8, 4)
+    check([{item.id for item in shard.items} for shard in pinned[4:]] == [
+        {"backend.perf"}, {"frontend.memory_stress"},
+        {"frontend.memory_preflight"}, {"frontend.memory_baseline"},
+    ], "explicit evidence lanes must override timeout weights")
+    check([[item.id for item in shard.items] for shard in pinned] ==
+          [[item.id for item in shard.items]
+           for shard in acceptance.weighted_shards(list(reversed(pinned_items)), 8, 4)],
+          "explicit evidence lanes must be deterministic")
+    fallback_items = pinned_items[:4] + [
+        acceptance.Item(id="evidence-auto", kind="ctest", weight=7,
+                        metadata={"labels": ["evidence"]}),
+    ]
+    fallback = acceptance.weighted_shards(fallback_items, 8, 4)
+    check(sorted(item.id for shard in fallback for item in shard.items) ==
+          sorted(item.id for item in fallback_items),
+          "unlabelled evidence items must retain weighted fallback")
+    invalid_lane_items = (
+        [acceptance.Item(id="bad-range", kind="ctest",
+                         metadata={"labels": ["evidence", "evidence-lane-4"]})],
+        [acceptance.Item(id="bad-duplicate", kind="ctest", metadata={"labels": [
+            "evidence", "evidence-lane-0", "evidence-lane-1"]})],
+        [acceptance.Item(id="bad-name", kind="ctest",
+                         metadata={"labels": ["evidence", "evidence-lane-x"]})],
+        [acceptance.Item(id="bad-core", kind="ctest",
+                         metadata={"labels": ["evidence-lane-0"]})],
+    )
+    for invalid_items in invalid_lane_items:
+        try:
+            acceptance.weighted_shards(invalid_items, 8, 4)
+        except acceptance.AcceptanceError:
+            check(True, "invalid evidence lane metadata rejected")
+        else:
+            check(False, "invalid evidence lane metadata accepted")
+    for item in acceptance.select_ctest_items(build_dir, [], [], []):
+        if "evidence" in item.metadata.get("labels", []):
+            check(acceptance.evidence_lane(item) is not None,
+                  f"evidence test has no explicit CI lane: {item.id}")
     for invalid_count in (-1, 5):
         try:
             acceptance.weighted_shards(lane_items, 4, invalid_count)
