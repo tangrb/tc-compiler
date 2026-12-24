@@ -80,7 +80,7 @@ The current suite covers:
 - 18 pointer-state cases;
 - 48 filesystem identity/publication checks;
 - security-hardening checks covering layout overflow, import/diagnostic budgets, 100k-member/20k-label scale, binary sidecars, test-runner root/entry types and GDB peer access;
-- 392 release-workflow structure/mutation/shell checks, including PhaseSpec-driven gate-tag identity/ancestry and conditional N/A records, direct tag lookup and fail-closed errors, manual-only draft recovery, tag CI/ASan waiting, parallel macOS host smoke, a single macOS build/host/G16-preparation job to avoid hosted-runner capacity cancellation, Linux G16 finalization, Release Linux statistics builds, platform-specific frontend-memory evidence boundaries, G16 preparation/finalization separation and signing, duplicate-release protection, CI/ASan verified build-artifact reuse, fixed evidence lanes, matrix shard completeness, wall-clock budgets, aggregate failure closure and closeout evidence reuse, plus review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
+- 400 release-workflow structure/mutation/shell checks, including PhaseSpec-driven gate-tag identity/ancestry and conditional N/A records, direct tag lookup and fail-closed errors, manual-only draft recovery, tag CI/ASan waiting, parallel macOS host smoke, a single macOS build/host/G16-preparation job to avoid hosted-runner capacity cancellation, Linux G16 finalization, Release Linux statistics builds, platform-specific frontend-memory evidence boundaries, isolated macOS time-test acceptance evidence, G16 preparation/finalization separation and signing, duplicate-release protection, CI/ASan verified build-artifact reuse, fixed evidence lanes, matrix shard completeness, wall-clock budgets, aggregate failure closure and closeout evidence reuse, plus review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
 - 49 tool fail-closed checks and 20 backend-efficiency manifest/Trace/ELF/report checks;
 - 21 inline-asm gate negatives, 20 B0 identity/report/baseline negatives, 8 registration checks and 1 sidecar-identity negative;
 - 113 frozen raw-asm frontend subcases plus 37 expanded samples covering diagnostic positions, contextual keywords, managed-label duplicate/forward references, placeholders, clobbers, DI and asm-header continuation;
@@ -91,7 +91,7 @@ The current suite covers:
 - 118 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 21 harness deadline/cleanup/process-identity/libproc fail-closed checks;
 - 22 acceptance state/evidence, bundle and impact-analysis fail-closed checks;
-- 61 frontend-memory contract/evidence fail-closed checks, including typed supplemental evidence, time sampling and closeout log/JUnit validation;
+- 72 frontend-memory contract/evidence fail-closed checks, including isolated macOS time-test acceptance identity, typed supplemental evidence, time sampling and closeout log/JUnit validation;
 - 79 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 

@@ -20,7 +20,7 @@ M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命
   所有权、OOM、hash 碰撞、悬垂与文件身份对抗通过。
 - 统计构建注册 175 项，关键源码/证据变异 79 个。
 - 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、
-  前端内存失败关闭 61 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 392 项通过。
+  前端内存失败关闭 72 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 400 项通过。
 
 ## 证据入口
 
@@ -43,7 +43,10 @@ M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命
 
 CI 的 `g16-evidence` job 生成并签名 `g16-evidence-bundle` artifact，其 subject 为
 `g16-evidence.json`；bundle 内 stress、两次可复现构建报告与 ASan/UBSan 日志/JUnit 均为类型化
-证据。Release gate 使用 `tests/tools/frontend_memory_attestation.py` 复核 schema、集合、提交/tag/
+证据。macOS `test-host` 先以隔离 acceptance 运行 `frontend.memory_time`，Linux 按同一提交的
+worktree、toolchain、CMake cache 与 build-artifact fingerprint 校验该报告后，仅合并通过的 JUnit
+testcase，并保留 host acceptance state、identity、日志与 JUnit。Release gate 使用
+`tests/tools/frontend_memory_attestation.py` 复核 schema、集合、提交/tag/
 工作流身份、attestation、逐文件哈希及其语义，并验证 closeout 日志非空、JUnit 严格通过。
 本地生成器自测入口为
 `toolchain.frontend_memory_evidence`，不得把本地未签名产物替代 CI attestation。

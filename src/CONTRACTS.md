@@ -146,7 +146,10 @@ contract check.
    because formal time evidence requires the macOS B0 toolchain identity, and ASan core
    excludes `frontend.memory_reproducible` because it requires a non-sanitizer Release
    candidate. Both checks remain in the single macOS build/host/G16-preparation job and
-   non-sanitizer local builds; the final evidence bundle is assembled and attested on Linux.
+   non-sanitizer local builds. The macOS job records `frontend.memory_time` as an isolated
+   acceptance report; Linux validates its commit, worktree, toolchain, CMake cache and
+   build-artifact fingerprint against the unpacked macOS build before merging its passing
+   JUnit testcase into the final evidence bundle, which is assembled and attested on Linux.
    Core threshold CTests compare the frozen numeric thresholds across toolchains; formal
    evidence generation additionally requires the B0 toolchain identity and time bands.
   Formal evidence records the frozen iteration count, warmup count and hashes of the

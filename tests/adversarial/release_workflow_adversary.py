@@ -236,6 +236,10 @@ def ci_matrix_failures(text: str) -> list[str]:
             "runs-on: macos-15", "name: build-macos-stats",
             "build-artifact.py pack", ".tmp/build-macos-stats.tar.gz",
             ".tmp/build-macos-stats.tar.gz.sha256", "name: acceptance-reports-host-macOS",
+            "tests/acceptance.py --build-dir build --phase ctest",
+            "--include '^frontend\\.memory_time$'",
+            "--report-dir .tmp/acceptance/ci-host", "name: g16-host-ctest",
+            "path: .tmp/acceptance/ci-host/",
             '-j "$TC_TEST_JOBS"', "tests/tools/frontend_memory_stage_reports.py",
             "tests/tools/frontend_memory_gate_reports.py", "tests/tools/frontend_memory_stress.py",
             "tests/tools/frontend_memory_reproducible.py", "cmake -S . -B build-asan",
@@ -245,6 +249,8 @@ def ci_matrix_failures(text: str) -> list[str]:
             "needs: [test-core, test-gates, test-closeout, test-host]",
             "runs-on: ubuntu-26.04",
             "name: build-macos-stats", "build-artifact.py unpack",
+            "name: g16-host-ctest", "path: .tmp/acceptance/ci-host",
+            "--host-ctest-report-dir .tmp/acceptance/ci-host",
             "name: g16-prepared-reports", "name: g16-prepared-stress",
             "name: g16-prepared-asan", "tests/tools/frontend_memory_evidence.py"),
     }
@@ -265,6 +271,13 @@ def ci_matrix_failures(text: str) -> list[str]:
             failures.append(f"CI {job} has no wall-clock budget")
     if sections.get("test-host", "").count('-j "$TC_TEST_JOBS"') != 2:
         failures.append("CI macOS host smoke does not parallelize both CTest runs")
+    host_section = sections.get("test-host", "")
+    acceptance_step = host_section.find("Record macOS frontend memory time evidence")
+    pack_step = host_section.find("Pack macOS statistics build")
+    if acceptance_step < 0 or pack_step < 0 or acceptance_step > pack_step:
+        failures.append("CI macOS time acceptance must run before packing the build artifact")
+    if host_section.count("--include '^frontend\\.memory_time$'") != 1:
+        failures.append("CI macOS time acceptance is not an isolated single-test run")
     if text.count("runs-on: macos-15") != 1:
         failures.append("CI must acquire exactly one hosted macOS runner")
     for script in ("frontend_memory_stage_reports.py",
@@ -873,6 +886,19 @@ def main() -> int:
                 "    runs-on: macos-15", 1)),
             ("macos-host-g16-missing", ci.replace(
                 "tests/tools/frontend_memory_stage_reports.py", "", 1)),
+            ("macos-host-time-acceptance-missing", ci.replace(
+                "python3 tests/acceptance.py --build-dir build --phase ctest \\\n"
+                "            --include '^frontend\\.memory_time$' \\\n",
+                "true \\\n", 1)),
+            ("macos-host-time-selection-broad", ci.replace(
+                "--include '^frontend\\.memory_time$'", "--include '.*'", 1)),
+            ("macos-host-time-artifact-missing", ci.replace(
+                "name: g16-host-ctest", "name: forged-g16-host-ctest", 1)),
+            ("macos-host-time-download-missing", ci.replace(
+                "name: g16-host-ctest\n          path: .tmp/acceptance/ci-host\n",
+                "name: g16-host-ctest\n          path: .tmp/forged-host-ctest\n", 1)),
+            ("macos-host-time-argument-missing", ci.replace(
+                "            --host-ctest-report-dir .tmp/acceptance/ci-host \\\n", "", 1)),
             ("gdb-peer-gate-missing", ci.replace("test-gdb-peer:", "test-gdb-peer-disabled:", 1)),
             ("gdb-peer-not-required", ci.replace("--require-cross-user", "", 1)),
             ("gdb-peer-not-candidate-dependency", ci.replace(

@@ -56,6 +56,10 @@ def require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
+HOST_TIME_TEST = "frontend.memory_time"
+HOST_TIME_INCLUDE = r"^frontend\.memory_time$"
+
+
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -260,6 +264,68 @@ def record_testcase(record: dict, report_dir: Path) -> ET.Element | None:
             not case.findall("skipped") and not case.findall("disabled"),
             f"acceptance JUnit contains non-passing {record['id']}: {path}")
     return copy.deepcopy(case)
+
+
+def validate_host_testcase(report_dir: Path, build_dir: Path,
+                           commit: str) -> tuple[ET.Element, dict, list[dict]]:
+    discovered, records = report_records(report_dir, "ctest")
+    identity = discovered.get("identity")
+    require(isinstance(identity, dict), "host ctest: acceptance identity is missing")
+    require(identity.get("schema") == acceptance_bundle.acceptance.SCHEMA,
+            "host ctest: unsupported acceptance identity schema")
+    require(identity.get("head") == commit,
+            "host ctest: acceptance report commit does not match the evidence commit")
+    require(identity.get("worktree") == acceptance_bundle.acceptance.worktree_fingerprint(),
+            "host ctest: acceptance worktree identity does not match")
+    require(identity.get("phase") == "ctest", "host ctest: acceptance phase is not ctest")
+    require(identity.get("shard_count") == 1, "host ctest: expected exactly one shard")
+    require(identity.get("evidence_shards") == 0,
+            "host ctest: evidence shards are not valid for the host time test")
+    require(identity.get("base") is None, "host ctest: unexpected base revision")
+    require(identity.get("selection") == {
+        "include": [HOST_TIME_INCLUDE], "exclude": [], "labels": [],
+    }, "host ctest: selection is not the isolated frontend.memory_time test")
+    build_dir = build_dir.resolve()
+    expected_identity = {
+        "toolchain_sha256": acceptance_bundle.sha256_file(build_dir / "tc-toolchain.json"),
+        "cmake_cache_sha256": acceptance_bundle.sha256_file(build_dir / "CMakeCache.txt"),
+        "build_artifacts_sha256": acceptance_bundle.acceptance.build_fingerprint(build_dir),
+    }
+    for field, expected in expected_identity.items():
+        require(identity.get(field) == expected,
+                f"host ctest: {field} does not match the macOS build artifact")
+    require(len(records) == 1, "host ctest: expected exactly one acceptance record")
+    record = records[0]
+    require(record.get("id") == HOST_TIME_TEST and record.get("kind") == "ctest",
+            "host ctest: acceptance record is not frontend.memory_time")
+    case = record_testcase(record, report_dir)
+    require(case is not None, "host ctest: frontend.memory_time has no JUnit evidence")
+    return case, discovered, records
+
+
+def copy_host_acceptance(report_dir: Path, discovered: dict, records: list[dict],
+                         output_dir: Path) -> list[dict]:
+    copied = acceptance_bundle.copy_evidence(records, report_dir, output_dir, "host-ctest")
+    states = sorted(report_dir.glob("*/ctest/shard-*-of-*.json"))
+    require(len(states) == 1, "host ctest: expected exactly one acceptance state")
+    state_target = output_dir / "evidence/host-ctest/state.json"
+    artifacts = [{
+        "path": state_target.relative_to(output_dir).as_posix(),
+        "sha256": copy_artifact(states[0], state_target),
+    }]
+    for record in copied:
+        evidence = record["evidence"]
+        for key, hash_key in (("log", "log_sha256"), ("junit", "junit_sha256")):
+            if key in evidence:
+                artifacts.append({"path": evidence[key], "sha256": evidence[hash_key]})
+    identity_target = output_dir / "evidence/host-ctest/identity.json"
+    atomic_write(identity_target, (json.dumps(discovered["identity"], indent=2,
+                                              sort_keys=True) + "\n").encode("utf-8"))
+    artifacts.append({
+        "path": identity_target.relative_to(output_dir).as_posix(),
+        "sha256": file_sha256(identity_target),
+    })
+    return artifacts
 
 
 def aggregate_testcases(report_dirs: list[tuple[Path, str]],
@@ -521,6 +587,16 @@ def generate(args: argparse.Namespace) -> dict:
     validate_report_identities(report_dirs, commit)
     full_cases = aggregate_testcases(
         report_dirs, lambda record: record.get("kind") == "ctest")
+    host_artifacts = []
+    if args.host_ctest_report_dir is not None:
+        host_report_dir = args.host_ctest_report_dir.resolve()
+        host_case, host_discovered, host_records = validate_host_testcase(
+            host_report_dir, args.build_dir, commit)
+        require(HOST_TIME_TEST not in full_cases,
+                "host ctest: frontend.memory_time duplicates a Linux testcase")
+        full_cases[HOST_TIME_TEST] = host_case
+        host_artifacts = copy_host_acceptance(
+            host_report_dir, host_discovered, host_records, output_dir)
     adversarial_cases = aggregate_testcases(
         [report_dirs[1]], lambda record: record.get("id", "").startswith("adversarial."))
     closeout_case = closeout_testcase_from_reports(report_dirs[2][0])
@@ -574,7 +650,7 @@ def generate(args: argparse.Namespace) -> dict:
     artifact_sources = [args.baseline_binary, args.mutation_jsonl, toolchain_source]
     artifact_sources = [source for source in artifact_sources if source is not None]
     artifact_sources.extend(args.artifact)
-    artifacts = []
+    artifacts = list(host_artifacts)
     seen = set()
     for index, source in enumerate(artifact_sources):
         require(source.is_file() and not source.is_symlink(), f"invalid artifact: {source}")
@@ -892,6 +968,57 @@ def selftest() -> dict:
             expected_names={"frontend.memory_baseline", "adversarial.frontend_memory"})
         require(set(aggregated) == {"frontend.memory_baseline", "adversarial.frontend_memory"},
                 "acceptance JUnit aggregation failed")
+        host_build = root / "host-build"
+        host_build.mkdir()
+        (host_build / "tc-toolchain.json").write_text(
+            json.dumps({"schema": 1, "tools": {"clang": "/opt/homebrew/bin/clang"}}),
+            encoding="utf-8")
+        (host_build / "CMakeCache.txt").write_text(
+            "CMAKE_BUILD_TYPE:STRING=Release\n", encoding="utf-8")
+        (host_build / "src/driver").mkdir(parents=True)
+        (host_build / "src/driver/tc").write_bytes(b"host candidate")
+        host_report = root / "host-ctest"
+        host_report.mkdir()
+        host_log = host_report / "frontend.memory_time.log"
+        host_junit = host_report / "frontend.memory_time.xml"
+        host_log.write_bytes(b"passed\n")
+        host_junit.write_text(
+            '<testsuite tests="1" failures="0" errors="0" skipped="0" disabled="0">'
+            '<testcase name="frontend.memory_time"/></testsuite>', encoding="utf-8")
+        host_commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        host_identity = {
+            "schema": acceptance.SCHEMA, "head": host_commit,
+            "worktree": acceptance.worktree_fingerprint(),
+            "build_dir": str(host_build), "toolchain_sha256": acceptance.sha256_file(
+                host_build / "tc-toolchain.json"),
+            "cmake_cache_sha256": acceptance.sha256_file(host_build / "CMakeCache.txt"),
+            "build_artifacts_sha256": acceptance.build_fingerprint(host_build),
+            "phase": "ctest", "shard_count": 1, "evidence_shards": 0,
+            "test_jobs": 1, "selection": {
+                "include": [HOST_TIME_INCLUDE], "exclude": [], "labels": [],
+            }, "base": None,
+        }
+        host_identity_hash = acceptance.sha256_bytes(
+            acceptance.canonical_json(host_identity))
+        host_record = acceptance.item_record(
+            acceptance.Item(id=HOST_TIME_TEST, kind="ctest"), acceptance.PASSED,
+            evidence=acceptance.evidence_record(host_log, host_report, host_junit))
+        acceptance.write_state(
+            acceptance.state_path(host_report, host_identity_hash, "ctest", 0, 1),
+            host_identity, host_identity_hash, "ctest", 0, 1,
+            acceptance.PASSED, [host_record])
+        host_case, host_discovered, host_records = validate_host_testcase(
+            host_report, host_build, host_commit)
+        require(host_case.get("name") == HOST_TIME_TEST and len(host_records) == 1,
+                "isolated host time acceptance validation failed")
+        host_output = root / "host-output"
+        host_output.mkdir()
+        host_artifacts = copy_host_acceptance(
+            host_report, host_discovered, host_records, host_output)
+        require(len(host_artifacts) == 4 and all(
+            file_sha256(host_output / item["path"]) == item["sha256"]
+            for item in host_artifacts), "host acceptance artifacts were not retained")
     return {"mutations": len(MUTATION_MAP), "negative_cases": 10}
 
 
@@ -910,6 +1037,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ctest-report-dir", type=Path)
     parser.add_argument("--gates-report-dir", type=Path)
     parser.add_argument("--closeout-report-dir", type=Path)
+    parser.add_argument("--host-ctest-report-dir", type=Path,
+                        help="isolated macOS frontend.memory_time acceptance report")
     parser.add_argument("--mutation-jsonl", type=Path)
     parser.add_argument("--stress-report", type=Path)
     parser.add_argument("--reproducible-report", type=Path)

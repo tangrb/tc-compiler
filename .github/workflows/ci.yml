@@ -638,23 +638,6 @@ jobs:
       - name: Build
         run: cmake --build build -j "$(sysctl -n hw.ncpu)"
 
-      - name: Pack macOS statistics build
-        run: |
-          python3 .github/scripts/build-artifact.py pack \
-            --source build --output .tmp/build-macos-stats.tar.gz \
-            --checksum .tmp/build-macos-stats.tar.gz.sha256
-
-      - name: Upload macOS statistics build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: build-macos-stats
-          path: |
-            .tmp/build-macos-stats.tar.gz
-            .tmp/build-macos-stats.tar.gz.sha256
-          include-hidden-files: true
-          retention-days: 7
-          if-no-files-found: error
-
       - name: Run macOS host tests
         run: |
           ctest --test-dir build --output-on-failure -j "$TC_TEST_JOBS" -L '^fast$' \
@@ -671,6 +654,42 @@ jobs:
           path: .tmp/host-*.log
           retention-days: 30
           if-no-files-found: warn
+
+      - name: Record macOS frontend memory time evidence
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 tests/acceptance.py --build-dir build --phase ctest \
+            --include '^frontend\.memory_time$' \
+            --shard-count 1 --all-shards --mode itemized \
+            --test-jobs "$TC_TEST_JOBS" --max-seconds 600 \
+            --report-dir .tmp/acceptance/ci-host
+
+      - name: Upload macOS frontend memory time evidence
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16-host-ctest
+          path: .tmp/acceptance/ci-host/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Pack macOS statistics build
+        run: |
+          python3 .github/scripts/build-artifact.py pack \
+            --source build --output .tmp/build-macos-stats.tar.gz \
+            --checksum .tmp/build-macos-stats.tar.gz.sha256
+
+      - name: Upload macOS statistics build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-macos-stats
+          path: |
+            .tmp/build-macos-stats.tar.gz
+            .tmp/build-macos-stats.tar.gz.sha256
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Materialize frontend memory fixtures
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -787,6 +806,12 @@ jobs:
             --checksum .tmp/build-artifact/build-macos-stats.tar.gz.sha256 \
             --destination "$GITHUB_WORKSPACE"
 
+      - name: Download macOS frontend memory time evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: g16-host-ctest
+          path: .tmp/acceptance/ci-host
+
       - name: Download core acceptance reports
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -841,6 +866,7 @@ jobs:
             --ctest-report-dir .tmp/acceptance/ci-core \
             --gates-report-dir .tmp/acceptance/ci-gates \
             --closeout-report-dir .tmp/acceptance/ci-closeout \
+            --host-ctest-report-dir .tmp/acceptance/ci-host \
             --mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl \
             --measurement B1:FM-00=.tmp/g16-stages/B1-FM-00.json \
             --measurement-binary B1:FM-00=.tmp/g16-stages/B1-FM-00.bin \

@@ -12,8 +12,10 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests/tools"))
 CONTRACT_PATH = ROOT / "tests/tools/frontend_memory_contract.py"
 SPEC = importlib.util.spec_from_file_location("frontend_memory_contract", CONTRACT_PATH)
 if SPEC is None or SPEC.loader is None:
@@ -38,6 +40,15 @@ repro = importlib.util.module_from_spec(REPRO_SPEC)
 sys.modules[REPRO_SPEC.name] = repro
 REPRO_SPEC.loader.exec_module(repro)
 
+EVIDENCE_PATH = ROOT / "tests/tools/frontend_memory_evidence.py"
+EVIDENCE_SPEC = importlib.util.spec_from_file_location(
+    "frontend_memory_evidence", EVIDENCE_PATH)
+if EVIDENCE_SPEC is None or EVIDENCE_SPEC.loader is None:
+    raise SystemExit("cannot load frontend memory evidence generator")
+evidence = importlib.util.module_from_spec(EVIDENCE_SPEC)
+sys.modules[EVIDENCE_SPEC.name] = evidence
+EVIDENCE_SPEC.loader.exec_module(evidence)
+
 
 def require(condition: bool, message: str) -> None:
     if not condition:
@@ -50,6 +61,105 @@ def expect_reject(label: str, function, value) -> None:
     except contract.ContractError:
         return
     raise AssertionError(f"accepted {label}")
+
+
+def write_host_report(root: Path, identity: dict, *, status: str | None = None,
+                      extra_record: bool = False, failing_junit: bool = False) -> Path:
+    acceptance = evidence.acceptance_bundle.acceptance
+    report_dir = root / "host-ctest"
+    report_dir.mkdir(parents=True)
+    log = report_dir / "frontend.memory_time.log"
+    junit = report_dir / "frontend.memory_time.xml"
+    log.write_bytes(b"acceptance completed\n")
+    failure = "<failure/>" if failing_junit else ""
+    extra = '<testcase name="unrelated"/>' if extra_record else ""
+    count = 2 if extra_record else 1
+    junit.write_text(
+        f'<testsuite tests="{count}" failures="{1 if failing_junit else 0}" '
+        f'errors="0" skipped="0" disabled="0">'
+        f'<testcase name="frontend.memory_time">{failure}</testcase>{extra}</testsuite>',
+        encoding="utf-8")
+    observed_status = status or acceptance.PASSED
+    record = acceptance.item_record(
+        acceptance.Item(id=evidence.HOST_TIME_TEST, kind="ctest"), observed_status,
+        evidence=acceptance.evidence_record(log, report_dir, junit))
+    records = [record]
+    if extra_record:
+        records.append(acceptance.item_record(
+            acceptance.Item(id="unrelated", kind="ctest"), acceptance.PASSED,
+            evidence=acceptance.evidence_record(log, report_dir, junit)))
+    identity_hash = acceptance.sha256_bytes(acceptance.canonical_json(identity))
+    acceptance.write_state(
+        acceptance.state_path(report_dir, identity_hash, "ctest", 0, 1),
+        identity, identity_hash, "ctest", 0, 1, observed_status, records)
+    return report_dir
+
+
+def host_evidence_checks() -> int:
+    acceptance = evidence.acceptance_bundle.acceptance
+    checks = 0
+    with tempfile.TemporaryDirectory(prefix="frontend-host-evidence-",
+                                     dir=ROOT / ".tmp") as temporary:
+        root = Path(temporary)
+        build = root / "build"
+        build.mkdir()
+        (build / "tc-toolchain.json").write_text(
+            json.dumps({"schema": 1, "tools": {"clang": "/opt/homebrew/bin/clang"}}),
+            encoding="utf-8")
+        (build / "CMakeCache.txt").write_text(
+            "CMAKE_BUILD_TYPE:STRING=Release\n", encoding="utf-8")
+        (build / "src/driver").mkdir(parents=True)
+        (build / "src/driver/tc").write_bytes(b"candidate")
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        identity = {
+            "schema": acceptance.SCHEMA, "head": commit,
+            "worktree": acceptance.worktree_fingerprint(), "build_dir": str(build),
+            "toolchain_sha256": acceptance.sha256_file(build / "tc-toolchain.json"),
+            "cmake_cache_sha256": acceptance.sha256_file(build / "CMakeCache.txt"),
+            "build_artifacts_sha256": acceptance.build_fingerprint(build),
+            "phase": "ctest", "shard_count": 1, "evidence_shards": 0,
+            "test_jobs": 1, "selection": {
+                "include": [evidence.HOST_TIME_INCLUDE], "exclude": [], "labels": [],
+            }, "base": None,
+        }
+
+        def reject(label: str, report_dir: Path) -> None:
+            nonlocal checks
+            try:
+                evidence.validate_host_testcase(report_dir, build, commit)
+            except (ValueError, RuntimeError, OSError, ET.ParseError):
+                checks += 1
+            else:
+                raise AssertionError(f"accepted {label}")
+
+        valid = write_host_report(root / "valid", identity)
+        case, _, records = evidence.validate_host_testcase(valid, build, commit)
+        require(case.get("name") == evidence.HOST_TIME_TEST and len(records) == 1,
+                "valid isolated host time evidence was rejected")
+        checks += 1
+        reject("missing host acceptance report", root / "missing")
+        for label, field, value in (
+                ("host commit mismatch", "head", "0" * 40),
+                ("host worktree mismatch", "worktree", "0" * 64),
+                ("host toolchain mismatch", "toolchain_sha256", "0" * 64),
+                ("host CMake cache mismatch", "cmake_cache_sha256", "0" * 64),
+                ("host build artifact mismatch", "build_artifacts_sha256", "0" * 64)):
+            mutated = dict(identity, **{field: value})
+            reject(label, write_host_report(root / label.replace(" ", "-"), mutated))
+        wrong_selection = dict(identity, selection={
+            "include": [".*"], "exclude": [], "labels": [],
+        })
+        reject("broad host acceptance selection",
+               write_host_report(root / "broad-selection", wrong_selection))
+        reject("extra host acceptance record",
+               write_host_report(root / "extra-record", identity, extra_record=True))
+        reject("failed host acceptance state",
+               write_host_report(root / "failed-state", identity,
+                                 status=acceptance.FAILED))
+        reject("failing host JUnit",
+               write_host_report(root / "failed-junit", identity, failing_junit=True))
+    return checks
 
 
 @contextmanager
@@ -1152,6 +1262,7 @@ def main() -> int:
         value, manifest), mutant)
     checks += 1
 
+    checks += host_evidence_checks()
     print(f"adversarial frontend-memory: {checks} fail-closed checks passed")
     return 0
 
