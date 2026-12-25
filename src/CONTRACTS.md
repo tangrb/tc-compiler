@@ -496,7 +496,10 @@ contract check.
 - G16 passing evidence requires an annotated rollback tag whose resolved commit
   equals the evidence commit exactly. Ancestor-only acceptance is insufficient;
   an existing immutable tag that points to an older commit must not be moved or
-  reused as proof for a later candidate.
+  reused as proof for a later candidate. Corrective subgate tags use
+  `gate-vX.Y.Z-g<gate>-corrective-<N>` with a positive decimal `N` without leading
+  zeros; the active tag is recorded in `PhaseSpec.gates[].tag` and consumed by the
+  evidence schema, generator, validator and release audit.
 - CI and ASan push runs produce signed candidate/ASan acceptance bundles. Release
   verifies the same commit, workflow, event, ref, content identity, evidence hashes
   and attestations before rerunning long-branch, branch-diff and release-audit

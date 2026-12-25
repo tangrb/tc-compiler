@@ -256,7 +256,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G15 PASS；G16a 当前修复候选本地 PASS**。0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
 - 0.0.52 G16a 当前工作树候选包含 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，不是当前候选的正式冻结 tag；当前候选的 CI/ASan、签名 G16 bundle 与纠正 gate tag 尚未生成。G16b 尚未验收。
-- 当前分支的本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **74 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **409 项**通过。
+- 当前分支的本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **76 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **409 项**通过。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16 bundle；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；CI 的 macOS `test-host` job 在同一 runner 上完成构建、host 冒烟、隔离的 `frontend.memory_time` acceptance、长分支证据与 G16 reports、stress/reproducible、ASan 准备，避免多次获取 hosted macOS arm64 runner；Linux `g16-evidence` job 校验 macOS acceptance 的 commit/worktree/toolchain/cache/build-artifact 身份后组 bundle、签名和上传。stress、可复现构建和 ASan/UBSan 为类型化补充证据，`time_sampling` 绑定冻结迭代数、warmup 数与候选/基线观测报告哈希。Release 验证同一提交的三类 bundle 及其语义后复跑长分支、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。

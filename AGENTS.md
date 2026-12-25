@@ -130,7 +130,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   ASan gates 21/21、closeout 51/51、发布工作流对抗 257 项通过；G15 PASS，v0.0.51 已正式发布。
 - 0.0.52 G16a 当前工作树候选已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、
   遥测修正、W32 DI 自动化与证据 bundle v2；本地 Homebrew Clang 统计构建 CTest 175/175、
-   closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 74 项、ASan/UBSan 聚焦 8/8
+   closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8
    （另 1 项 fixture setup）、发布工作流对抗 409 项通过。正式 CI/签名证据与纠正 gate tag 尚未生成；
   既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`。
 - 当前门禁契约：G16 passing evidence 要求 annotated rollback tag 精确指向 evidence commit；

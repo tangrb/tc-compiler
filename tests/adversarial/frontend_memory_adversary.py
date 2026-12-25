@@ -332,7 +332,7 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
              "sha256": "0" * 64}
         ],
         "artifacts": [{"path": "evidence/bundle.json", "sha256": "0" * 64}],
-        "rollback_tag": f"gate-v0.0.52-{gate.lower()}",
+        "rollback_tag": contract.gate_tag(phase, gate),
         "decision": {"result": "pass", "reason": "adversarial selftest"},
     }
 
@@ -534,6 +534,16 @@ def main() -> int:
     mutant = copy.deepcopy(g16a)
     mutant["provenance"]["time_sampling"]["iterations"] = 4
     expect_reject("evidence time iteration drift", lambda value: \
+        validate_evidence(value, phase, tests, mutations), mutant)
+    checks += 1
+    mutant = copy.deepcopy(g16a)
+    mutant["rollback_tag"] = "gate-v0.0.52-g16a"
+    expect_reject("stale G16a rollback tag", lambda value: \
+        validate_evidence(value, phase, tests, mutations), mutant)
+    checks += 1
+    mutant = copy.deepcopy(g16a)
+    mutant["rollback_tag"] = "gate-v0.0.52-g16b-corrective-1"
+    expect_reject("wrong-gate corrective rollback tag", lambda value: \
         validate_evidence(value, phase, tests, mutations), mutant)
     checks += 1
     mutant = copy.deepcopy(g16a)

@@ -35,6 +35,7 @@ from frontend_memory_contract import (
     ctest_test_names,
     evidence_file,
     file_sha256,
+    gate_tag,
     load_json,
     safe_relative,
     source_tree_sha256,
@@ -702,7 +703,7 @@ def generate(args: argparse.Namespace) -> dict:
         "adversarial_mutations": mutations, "closeout": closeout,
         "supplemental": supplemental,
         "conditional_items": [],
-        "artifacts": artifacts, "rollback_tag": f"gate-v0.0.52-{args.gate.lower()}",
+        "artifacts": artifacts, "rollback_tag": gate_tag(phase, args.gate),
         "decision": {"result": "pass", "reason": "all frozen G16 artifacts validated"},
     }
     artifacts.append({"path": closeout_path.relative_to(output_dir).as_posix(),

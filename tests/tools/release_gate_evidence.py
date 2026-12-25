@@ -61,7 +61,8 @@ def validate_phase_spec(payload: object, version: str) -> tuple[list[dict], list
     require(isinstance(gates, list) and bool(gates), "PhaseSpec gates must be a nonempty array")
     gate_ids: set[str] = set()
     gate_tags: set[str] = set()
-    tag_pattern = re.compile(rf"gate-v{re.escape(version)}(?:-g[a-z0-9]+)?\Z")
+    tag_pattern = re.compile(
+        rf"gate-v{re.escape(version)}(?:-g[a-z0-9]+(?:-corrective-[1-9][0-9]*)?)?\Z")
     id_pattern = re.compile(r"[A-Za-z0-9_-]+\Z")
     for gate in gates:
         require(isinstance(gate, dict), "PhaseSpec gate must be an object")
@@ -198,7 +199,8 @@ def selftest() -> int:
             "schema": "tc-phase-spec-v1", "version": "0.0.52", "status": "frozen",
             "freeze": {"frozen": True},
             "gates": [
-                {"id": "G16a", "tag": "gate-v0.0.52-g16a", "depends_on": ["G15"]},
+                {"id": "G16a", "tag": "gate-v0.0.52-g16a-corrective-1",
+                 "depends_on": ["G15"]},
                 {"id": "G16b", "tag": "gate-v0.0.52-g16b", "depends_on": ["G16a"]},
             ],
             "conditional_items": [{
@@ -217,7 +219,7 @@ def selftest() -> int:
         _git(root, "add", ".")
         _git(root, "commit", "-qm", "base")
         first = _git(root, "rev-parse", "HEAD")
-        _git(root, "tag", "-a", "gate-v0.0.52-g16a", "-m", "G16a", first)
+        _git(root, "tag", "-a", "gate-v0.0.52-g16a-corrective-1", "-m", "G16a", first)
         (root / "second").write_text("second\n", encoding="utf-8")
         _git(root, "add", "second")
         _git(root, "commit", "-qm", "second")
@@ -265,6 +267,17 @@ def selftest() -> int:
                     "duplicate gate tag was misclassified")
         else:
             raise GateEvidenceError("duplicate gate tag was accepted")
+        phase_spec.write_text(original_phase, encoding="utf-8")
+        invalid_tag = json.loads(original_phase)
+        invalid_tag["gates"][0]["tag"] = "gate-v0.0.52-g16a-corrective-0"
+        phase_spec.write_text(json.dumps(invalid_tag), encoding="utf-8")
+        try:
+            verify(phase_spec, "v0.0.52", release_commit, root=root)
+        except GateEvidenceError as exc:
+            require("invalid gate tag" in str(exc),
+                    "invalid corrective gate tag was misclassified")
+        else:
+            raise GateEvidenceError("invalid corrective gate tag was accepted")
         phase_spec.write_text(original_phase, encoding="utf-8")
         _git(root, "checkout", "-qb", "side", first)
         (root / "side").write_text("side\n", encoding="utf-8")

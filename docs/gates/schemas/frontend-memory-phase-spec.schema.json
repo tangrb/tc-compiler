@@ -135,7 +135,7 @@
       "required": ["id", "tag", "title", "depends_on", "product_outcome"],
       "properties": {
         "id": { "enum": ["G16a", "G16b"] },
-        "tag": { "enum": ["gate-v0.0.52-g16a", "gate-v0.0.52-g16b"] },
+        "tag": { "type": "string", "pattern": "^gate-v0\\.0\\.52-g16[ab](?:-corrective-[1-9][0-9]*)?$" },
         "title": { "type": "string", "minLength": 1 },
         "depends_on": { "$ref": "#/$defs/stringArray" },
         "product_outcome": { "type": "string", "minLength": 1 }

@@ -32,7 +32,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - G16b 尚未验收；M4–M5 未实现，不计入交付能力。
 - 默认构建注册 166 项 CTest（fast 86）；统计构建额外注册 9 项，共 175 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
 - G16a 统计构建注册 175 项；证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策。
-- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 74 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 409 项通过。
+- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 409 项通过。
 - 当前门禁契约：rollback tag 必须精确指向 evidence commit；长分支日志/JUnit 纳入签名 G16 bundle；CI 默认 token 权限为只读；AOT 工作区替换失败关闭，symlinked TMPDIR 路径脱敏由 `release.layout` 覆盖。
 - PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后合入 G16 bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible`；core 使用 4 个 correctness 与 4 个固定 evidence 分片，macOS build、host、长分支证据与 G16 准备合并为单个 job，最终 bundle 在 Linux 组装、签名和上传，避免多次获取 hosted runner；长分支日志/JUnit 纳入签名 G16 bundle，Release 仍独立复跑。
 - 测试基建支持有界并行、身份绑定续跑、证据复用、候选 bundle、影响分析、进程树快照与定向增量 mutation；性能报告只使用冻结 calibration 和当前工具链身份。

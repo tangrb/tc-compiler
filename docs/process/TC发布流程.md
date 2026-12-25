@@ -125,7 +125,9 @@ git push origin "$GATE_TAG"
 R0 中 `GATE_COMMIT` 等于 `CANDIDATE`；后续列车中每个必需 gate 使用各自的 `GATE_COMMIT`。Gate tag 不可移动，
 后续 gate tag 可以是早期 gate tag 的后代，但不得移动或重写早期 tag。
 既有 tag 已指向旧提交时，不得通过移动或重写该 tag 适配新候选；应为新候选创建新的 annotated
-corrective gate tag，并同步 PhaseSpec、证据生成器和发布审计。
+corrective gate tag，并同步 PhaseSpec、证据生成器和发布审计。子 gate 的纠正 tag 使用
+`gate-vX.Y.Z-g<gate>-corrective-<N>`，其中 `N` 为无前导零的正十进制整数；当前 active tag 以
+PhaseSpec 的 `gates[].tag` 为准，schema、证据生成器、校验器与发布审计均消费该字段。
 
 ### 6.2 Release tag
 

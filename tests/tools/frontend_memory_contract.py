@@ -269,6 +269,21 @@ def annotated_tag_commit(value: str, label: str) -> str:
     return resolved
 
 
+def validate_gate_tag(gate: str, value: object) -> str:
+    pattern = rf"gate-v0\.0\.52-{gate.lower()}(?:-corrective-[1-9][0-9]*)?"
+    require(isinstance(value, str) and re.fullmatch(pattern, value) is not None,
+            f"wrong tag for {gate}")
+    return value
+
+
+def gate_tag(phase: dict, gate: str) -> str:
+    require(gate in GATES, f"invalid gate {gate}")
+    for item in phase["gates"]:
+        if item.get("id") == gate:
+            return validate_gate_tag(gate, item.get("tag"))
+    raise ContractError(f"missing gate {gate}")
+
+
 def validate_rollback_tag_binding(payload: dict, require_gate_tag: bool = True) -> None:
     if not require_gate_tag:
         return
@@ -451,8 +466,7 @@ def validate_phase_spec(payload: dict) -> dict:
     for gate in gates:
         exact_fields(gate, {"id", "tag", "title", "depends_on", "product_outcome"},
                      f"gate {gate.get('id')}")
-        require(gate["tag"] == f"gate-v0.0.52-{gate['id'].lower()}",
-                f"wrong tag for {gate['id']}")
+        validate_gate_tag(gate["id"], gate["tag"])
         string_list(gate["depends_on"], f"{gate['id']}.depends_on")
     require(gates[0]["depends_on"] == ["G15"], "G16a must depend on G15")
     require(gates[1]["depends_on"] == ["G16a"], "G16b must depend on G16a")
@@ -1790,7 +1804,7 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
     require(isinstance(decision["reason"], str) and decision["reason"], "decision reason required")
     require(decision["result"] == "pass",
             "evidence admission requires an independently validated pass decision")
-    require(payload["rollback_tag"] == f"gate-v0.0.52-{gate.lower()}",
+    require(payload["rollback_tag"] == gate_tag(phase, gate),
             "passing evidence has wrong rollback tag")
     require(all(item["result"] == "pass" for item in tests), "passing evidence has failed tests")
     require(all(item["killed"] for item in mutations), "passing evidence has surviving mutations")
@@ -1831,6 +1845,13 @@ def selftest() -> dict:
     mutant = copy.deepcopy(phase)
     mutant["metrics"]["threshold_metrics"].pop("four_mib_budget_bytes")
     reject("phase-unbound-threshold", validate_phase_spec, mutant)
+    mutant = copy.deepcopy(phase)
+    mutant["gates"][0]["tag"] = "gate-v0.0.52-g16b"
+    reject("phase-wrong-gate-tag", validate_phase_spec, mutant)
+    for suffix in ("-corrective-0", "-corrective-01", "-corrective-x"):
+        mutant = copy.deepcopy(phase)
+        mutant["gates"][0]["tag"] = f"gate-v0.0.52-g16a{suffix}"
+        reject(f"phase-invalid-corrective-tag{suffix}", validate_phase_spec, mutant)
     mutant = copy.deepcopy(phase)
     mutant["rollback"]["g16a"] = "revert through gate-v0.0.52-g16a"
     reject("phase-rollback", validate_phase_spec, mutant)
@@ -2024,7 +2045,7 @@ def selftest() -> dict:
         },
         "conditional_items": [],
         "artifacts": [{"path": "evidence/bundle.json", "sha256": "0" * 64}],
-        "rollback_tag": "gate-v0.0.52-g16a",
+        "rollback_tag": gate_tag(phase, "G16a"),
         "decision": {"result": "pass", "reason": "selftest"},
     }
     validate_evidence(evidence, phase, tests, mutations, require_gate_tag=False)
@@ -2057,6 +2078,10 @@ def selftest() -> dict:
     mutant["rollback_tag"] = None
     reject("evidence-rollback", lambda value: validate_evidence(
         value, phase, tests, mutations), mutant)
+    mutant = copy.deepcopy(evidence)
+    mutant["rollback_tag"] = "gate-v0.0.52-g16a"
+    reject("evidence-stale-rollback-tag", lambda value: validate_evidence(
+        value, phase, tests, mutations, require_gate_tag=False), mutant)
     mutant = copy.deepcopy(evidence)
     mutant["generated_at"] = "2026-99-99T00:00:00Z"
     reject("evidence-timestamp", lambda value: validate_evidence(

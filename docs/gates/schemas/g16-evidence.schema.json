@@ -192,7 +192,7 @@
     },
     "rollback_tag": {
       "anyOf": [
-        { "enum": ["gate-v0.0.52-g16a", "gate-v0.0.52-g16b"] },
+        { "type": "string", "pattern": "^gate-v0\\.0\\.52-g16[ab](?:-corrective-[1-9][0-9]*)?$" },
         { "type": "null" }
       ]
     },
@@ -273,7 +273,7 @@
           "decision": { "properties": { "result": { "const": "pass" } } }
         }
       },
-      "then": { "properties": { "rollback_tag": { "const": "gate-v0.0.52-g16a" } } }
+      "then": { "properties": { "rollback_tag": { "type": "string", "pattern": "^gate-v0\\.0\\.52-g16a(?:-corrective-[1-9][0-9]*)?$" } } }
     },
     {
       "if": {
@@ -282,7 +282,7 @@
           "decision": { "properties": { "result": { "const": "pass" } } }
         }
       },
-      "then": { "properties": { "rollback_tag": { "const": "gate-v0.0.52-g16b" } } }
+      "then": { "properties": { "rollback_tag": { "type": "string", "pattern": "^gate-v0\\.0\\.52-g16b(?:-corrective-[1-9][0-9]*)?$" } } }
     },
     {
       "if": { "properties": { "decision": { "properties": { "result": { "const": "fail" } } } } },

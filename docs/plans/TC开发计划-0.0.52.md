@@ -676,6 +676,7 @@ python3 tests/tools/docs_cleanup_check.py
 - 条件项未启动时写入 `not_applicable` 决策记录，绑定 Bfb 测量和冻结预算比较，不计入交付能力；
 - G16a 失败回滚到 M0/0.0.51 发布基线，不生成能力 gate tag；G16b 失败只回滚规模与可选流式 Lexer 改动，不撤销已通过的 G16a；失败证据的 `rollback_tag` 为 `null`，通过证据才填写对应 gate tag；
 - 证据缺失、schema 不匹配、fixture 哈希漂移、长分支证据缺失或 gate tag 未精确绑定 evidence commit 均失败关闭。
+- 既有 gate tag 已指向旧候选时不可移动或重写；新候选使用 `gate-v0.0.52-g<gate>-corrective-<N>` 的新 annotated tag（`N` 为无前导零的正十进制整数），当前 active tag 记录在 PhaseSpec `gates[].tag`，证据 schema、生成器、校验器和发布审计必须一致消费。
 
 ## 11. 环境与复现
 

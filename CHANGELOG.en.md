@@ -18,12 +18,13 @@
 - Fixed duplicate diagnostic virtual sequence numbers across functions with a private structured ordering key while preserving the frozen `TcDiagnostic` layout.
 - Upgraded G16 evidence to v2 with fail-closed stage tag/commit, source/binary/actual-compiler/toolchain identity, threshold recomputation, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision; added strict time-threshold, candidate-bound reproducible-build and W32 DI CTests.
 - G16a evidence and security-workflow hardening: require exact rollback-tag/evidence-commit binding, include isolated long-branch log/JUnit evidence in the signed G16 bundle, default CI token permissions to read-only, record AOT workspace parent-fd/leaf/directory identity with fail-closed replacement handling, and cover symlinked-TMPDIR path redaction in `release.layout`.
+- G16a corrective gate tag: when an immutable tag points at an older candidate, the PhaseSpec, evidence schema, generator, validator and release audit consistently use `gate-v0.0.52-g16a-corrective-1` without moving or rewriting the old tag.
 
 ### Verification
 
 - FM-00 Bfa: parse peak 23,263,216 B, SEM peak 4,512,992 B and CLI peak 49,412,080 B; copied bytes are down 64.46% from B0 and FM-SMALL remains 196,608 B.
-- The statistics build registers 175 CTests, 79 critical source/evidence mutants and 74 frontend-memory fail-closed checks; G16a evidence bundle v2 validates schema, stage identity, typed supplemental evidence and per-file hashes.
-- Local Homebrew Clang statistics-build verification on the current branch passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 74 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 409 release-workflow adversarial checks.
+- The statistics build registers 175 CTests, 79 critical source/evidence mutants and 76 frontend-memory fail-closed checks; G16a evidence bundle v2 validates schema, stage identity, typed supplemental evidence and per-file hashes.
+- Local Homebrew Clang statistics-build verification on the current branch passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 76 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 409 release-workflow adversarial checks.
 
 ## [0.0.51]
 

@@ -18,12 +18,13 @@
 - 修复跨函数诊断虚拟序号重复，引入私有结构化诊断排序键并保持 `TcDiagnostic` 冻结布局不变。
 - G16 证据升级为 v2：阶段 tag/commit、源码/二进制/实际编译器/工具链身份、阈值重算、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan 证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策全部失败关闭；新增严格时间双阈值、候选绑定可复现构建与 W32 DI CTest。
 - G16a 证据与安全工作流加固：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16 bundle；CI 默认 token 权限为只读；AOT 工作区清理记录父目录 fd、叶子名和目录身份，替换时失败关闭；`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
+- G16a corrective gate tag：既有不可变 tag 指向旧候选时，PhaseSpec、证据 schema、生成器、校验器与发布审计统一使用 `gate-v0.0.52-g16a-corrective-1`，不移动或重写旧 tag。
 
 ### 验证
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；copied bytes 相对 B0 下降 64.46%，FM-SMALL CLI peak 保持 196,608 B。
-- 统计构建注册 175 项，关键源码/证据变异 79 个，前端内存失败关闭检查 74 项；G16a 证据 bundle v2 校验 schema、阶段身份、类型化补充证据与逐文件哈希。
-- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 74 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 409 项通过。
+- 统计构建注册 175 项，关键源码/证据变异 79 个，前端内存失败关闭检查 76 项；G16a 证据 bundle v2 校验 schema、阶段身份、类型化补充证据与逐文件哈希。
+- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 409 项通过。
 
 ## [0.0.51]
 
