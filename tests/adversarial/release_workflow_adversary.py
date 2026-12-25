@@ -353,6 +353,12 @@ def asan_matrix_failures(text: str) -> list[str]:
             failures.append(f"ASan {job} has no wall-clock budget")
     if text.count("cmake --build build-asan -j") != 1:
         failures.append("ASan must build the sanitizer configuration exactly once")
+    if text.count("      - name: Install dependencies\n        timeout-minutes: 15") != 4:
+        failures.append("ASan dependency installation must have a bounded step timeout")
+    if text.count("Acquire::Retries=3") != 8:
+        failures.append("ASan apt commands must use bounded retries")
+    if "timeout-minutes: 30" not in sections.get("asan-gates-shards", ""):
+        failures.append("ASan gates shards need the full 30-minute job budget")
     return failures
 
 
@@ -1035,7 +1041,12 @@ def main() -> int:
                 "--phase aggregate", "--phase ctest", 1)),
             ("asan-core-budget-missing", asan.replace("--max-seconds 1500", "", 1)),
             ("asan-bundle-dependency-missing", asan.replace(
-                "needs: [asan-core, asan-gates]", "needs: [asan-core]", 1))):
+                "needs: [asan-core, asan-gates]", "needs: [asan-core]", 1)),
+            ("asan-dependency-timeout-missing", asan.replace(
+                "      - name: Install dependencies\n        timeout-minutes: 15",
+                "      - name: Install dependencies", 1)),
+            ("asan-dependency-retry-missing", asan.replace(
+                "Acquire::Retries=3", "Acquire::Retries=0", 1))):
         check(mutated != asan and bool(asan_matrix_failures(mutated)),
               f"ASan matrix mutation was not rejected: {name}")
     for name, text in (("CI", ci), ("ASan", asan)):

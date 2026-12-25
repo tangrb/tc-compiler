@@ -11,8 +11,8 @@ Later version order is defined in the
 [TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
-The current development branch is **`tc-0.0.52`**. G16a passes local verification, CI/ASan and signed evidence
-with active tag `gate-v0.0.52-g16a-corrective-2`; G16b is not yet accepted.
+The current development branch is **`tc-0.0.52`**. G16a candidate verification is in progress with active tag
+`gate-v0.0.52-g16a-corrective-3`, awaiting final ASan; G16b is not yet accepted.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 

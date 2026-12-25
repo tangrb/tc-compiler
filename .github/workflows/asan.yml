@@ -34,9 +34,13 @@ jobs:
         run: echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
+        timeout-minutes: 15
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq
+          sudo apt-get -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
+            install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Verify required tools
         run: bash .github/scripts/required-tools.sh
@@ -91,9 +95,13 @@ jobs:
         run: echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
+        timeout-minutes: 15
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq
+          sudo apt-get -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
+            install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Verify required tools
         run: bash .github/scripts/required-tools.sh
@@ -158,9 +166,13 @@ jobs:
         run: echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
+        timeout-minutes: 15
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq
+          sudo apt-get -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
+            install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Verify required tools
         run: bash .github/scripts/required-tools.sh
@@ -267,7 +279,7 @@ jobs:
       matrix:
         shard_index: [0, 1]
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       TC_TEST_JOBS: 2
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
@@ -282,9 +294,13 @@ jobs:
         run: echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
+        timeout-minutes: 15
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+          sudo apt-get -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update -qq
+          sudo apt-get -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
+            install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
 
       - name: Verify required tools
         run: bash .github/scripts/required-tools.sh

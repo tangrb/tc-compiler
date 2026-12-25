@@ -4,7 +4,7 @@
 
 M3 实现前端生命周期分层与 retained index：compilation、SEM scratch、function scratch、CT、IR builder 与冻结 IR arena 分离；SEM 发布稳定 member 索引后释放 scratch；CT 结果在 IR 冻结后复制到 compilation arena；IR 全部数组、字符串、operand field path、raw asm aux 与 init image 深度冻结后释放 builder/CT；ParseArena 在最后消费者完成后释放。语言语义、诊断集合、冻结 IR 和目标运行时不变。
 
-证据等级：E4（生命周期单测、直接 API、B3 探针、完整回归、50 轮对抗与 closeout）。回滚点为 `m3-v0.0.52`。G16a 已通过 CI/ASan 与签名 evidence，见 [G16a 记录](TC-G16a门禁报告-0.0.52.md)；G16b 尚未验收，M4–M5 未完成。
+证据等级：E4（生命周期单测、直接 API、B3 探针、完整回归、50 轮对抗与 closeout）。回滚点为 `m3-v0.0.52`。G16a 候选验收中，见 [G16a 记录](TC-G16a门禁报告-0.0.52.md)；G16b 尚未验收，M4–M5 未完成。
 
 ## 证据入口
 

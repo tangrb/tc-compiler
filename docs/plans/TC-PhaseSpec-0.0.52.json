@@ -11,7 +11,7 @@
   "gates": [
     {
       "id": "G16a",
-      "tag": "gate-v0.0.52-g16a-corrective-2",
+      "tag": "gate-v0.0.52-g16a-corrective-3",
       "title": "核心前端内存",
       "depends_on": [
         "G15"
@@ -147,7 +147,7 @@
       "outputs": [
         "Bfa",
         "G16a evidence",
-        "gate-v0.0.52-g16a-corrective-2"
+        "gate-v0.0.52-g16a-corrective-3"
       ]
     },
     {
@@ -609,7 +609,7 @@
   },
   "rollback": {
     "unit": "independent M0-M3 commits and immutable gate tags",
-    "g16a": "on failure revert to M0/0.0.51 and emit no capability tag; on success gate-v0.0.52-g16a-corrective-2 is the rollback point",
+    "g16a": "on failure revert to M0/0.0.51 and emit no capability tag; on success gate-v0.0.52-g16a-corrective-3 is the rollback point",
     "g16b": "on failure revert scale and optional streaming-lexer changes while preserving G16a; on success gate-v0.0.52-g16b is the rollback point",
     "release_train": "R1",
     "release_tag": "v0.0.52"

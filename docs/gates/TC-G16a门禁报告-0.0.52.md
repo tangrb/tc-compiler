@@ -2,14 +2,14 @@
 
 ## 结论与范围
 
-**G16a PASS（E4）：本地复验、CI/ASan、签名 G16 evidence 与 annotated corrective gate tag 均已通过。**
+**G16a 候选验收中：本地复验与 CI 已通过，等待 CI 依赖安装加固后的最终 ASan 与签名 evidence。**
 M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命周期目标已满足；语言语义、诊断集合、
 冻结 IR、VM/AOT 产物、调试与确定性不变。
 
 - 当前候选包含 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的
   可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化。
 - 既有 `gate-v0.0.52-g16a` 指向 `f3dcee3`，保持不可变；active annotated tag
-  `gate-v0.0.52-g16a-corrective-2` 精确绑定 evidence commit，CI/ASan 与签名 G16 bundle 已通过。
+  `gate-v0.0.52-g16a-corrective-3` 用于最终候选验证。
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；
   builder copied bytes 16,239,167 B，相对 B0 下降 64.46%；前端分配 87 次，驱动预检 14,981 次。
@@ -20,7 +20,7 @@ M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命
   所有权、OOM、hash 碰撞、悬垂与文件身份对抗通过。
 - 统计构建注册 175 项，关键源码/证据变异 79 个。
 - 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、
-  前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 409 项通过。
+  前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 411 项通过。
 - 当前契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16 bundle；CI 默认
   token 权限为只读；AOT 工作区清理记录父目录 fd、叶子名和目录身份，替换时失败关闭。
 
@@ -93,7 +93,7 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
   共同绑定。B1/B2/B3 则在证据宿主上从各自 annotated stage tag 重建，并绑定实际二进制。
 - 工具链清单绑定配置期工具路径；验证器要求 CMake 实际解析的 C 编译器路径与清单一致，探针二进制、
   测量脚本与报告分别由源码树、二进制和脚本摘要绑定，可复现构建使用与候选相同的编译器配置。
-  当前候选的签名 bundle 已在 CI 生成，GitHub attestation 验证通过。
+  最终候选的签名 bundle 与 GitHub attestation 需在 CI/ASan 成功后确认。
 - 核心阈值 CTest 可跨工具链比较冻结数值门槛；正式 G16 证据仍要求 B0 工具链身份与时间带。
 - 既有 `gate-v0.0.52-g16a` 指向旧提交 `f3dcee3`，不可移动或重写。active annotated corrective
-  gate tag `gate-v0.0.52-g16a-corrective-2` 满足 `tagged_commit == evidence["commit"]`；仅祖先关系不足。
+  gate tag `gate-v0.0.52-g16a-corrective-3` 必须满足 `tagged_commit == evidence["commit"]`；仅祖先关系不足。
