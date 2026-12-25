@@ -160,9 +160,9 @@ The 0.0.52 M1, M2 and M3 records are in
 [TC-M1记录-0.0.52.md](../docs/gates/TC-M1记录-0.0.52.md),
 [TC-M2记录-0.0.52.md](../docs/gates/TC-M2记录-0.0.52.md) and
 [TC-M3记录-0.0.52.md](../docs/gates/TC-M3记录-0.0.52.md) and
-[TC-G16a门禁报告-0.0.52.md](../docs/gates/TC-G16a门禁报告-0.0.52.md). The current G16a worktree
-candidate passes local verification; its formal CI/signed evidence and corrective gate tag remain
-pending. The existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`. G16b remains pending.
+[TC-G16a门禁报告-0.0.52.md](../docs/gates/TC-G16a门禁报告-0.0.52.md). G16a passes local verification,
+CI/ASan and signed evidence with active tag `gate-v0.0.52-g16a-corrective-2`. The existing
+`gate-v0.0.52-g16a` remains immutable at ancestor `f3dcee3`. G16b remains pending.
 
 The 0.0.50 intrinsics registry uses only TC core types; helper calling conventions are implementation
 details, not ABI contracts. Raw-asm directive boundaries cover labels, statement separators and block
@@ -176,11 +176,9 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   frontend-memory statistics build adds nine entries, for 175 total.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
-- G0–G15 are PASS; the current G16a worktree candidate passes local verification. Versions 0.0.48,
-  0.0.49, 0.0.50 and 0.0.51 are released. Formal G16a CI/signed evidence and a corrective gate tag for
-  the current candidate remain pending.
+- G0–G16a are PASS. Versions 0.0.48, 0.0.49, 0.0.50 and 0.0.51 are released.
 - Local verification on the current branch passes: 175/175 CTests, 51/51 closeout checks,
-  79/79 critical source/evidence mutants, 74 frontend-memory fail-closed checks, 8/8 focused
+  79/79 critical source/evidence mutants, 76 frontend-memory fail-closed checks, 8/8 focused
   ASan/UBSan checks (plus one fixture setup) and 409 release-workflow adversarial checks.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16 bundle, default CI token permissions to read-only, and

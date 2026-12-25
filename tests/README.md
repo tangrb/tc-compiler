@@ -521,7 +521,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 ## 当前验证状态
 
 - 默认构建注册 166 项 CTest（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项。
-- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过，G16a 当前工作树候选本地复验通过，正式 CI/签名证据与纠正 gate tag 尚未生成。
+- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16a 全部通过，G16a 的 CI/ASan、签名 evidence 与 active corrective tag 已生成。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
 - 当前统计构建注册 175 项；G16a 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支补充证据、`time_sampling`、PhaseSpec active rollback tag 精确提交绑定与独立通过决策。
 - 当前分支的本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 409 项通过。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，不是当前候选的正式冻结 tag。

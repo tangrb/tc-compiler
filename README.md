@@ -10,9 +10,9 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 语言版本 | `0.0.50` |
 | 契约版本 | `2` |
 | 工具链版本 | `0.0.52` |
-| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a 证据/安全加固（当前候选） |
-| 门禁 | G0–G15 PASS；G16a 当前修复候选本地 PASS，正式 CI/签名证据与纠正 tag 待完成 |
-| 当前阶段 | v0.0.51 已正式发布；0.0.52 G16a 当前工作树候选本地复验通过，既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`；G16b 尚未验收 |
+| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a 证据/安全加固 |
+| 门禁 | G0–G16a PASS；G16b 待验收 |
+| 当前阶段 | v0.0.51 已正式发布；0.0.52 G16a 已正式冻结，active tag 为 `gate-v0.0.52-g16a-corrective-2`；G16b 尚未验收 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -254,8 +254,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16 bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible`；长分支日志/JUnit 纳入签名 G16 bundle，Release 仍独立复跑。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
-- **G0–G15 PASS；G16a 当前修复候选本地 PASS**。0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
-- 0.0.52 G16a 当前工作树候选包含 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。既有 `gate-v0.0.52-g16a` 指向祖先 `f3dcee3`，不是当前候选的正式冻结 tag；当前候选的 CI/ASan、签名 G16 bundle 与纠正 gate tag 尚未生成。G16b 尚未验收。
+- **G0–G16a PASS**。0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
+- 0.0.52 G16a 已交付 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。CI/ASan 与签名 G16 bundle 已通过，active corrective tag `gate-v0.0.52-g16a-corrective-2` 精确绑定 evidence commit；G16b 尚未验收。
 - 当前分支的本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **76 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **409 项**通过。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16 bundle；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。

@@ -2,14 +2,14 @@
 
 ## 结论与范围
 
-**当前工作树候选的 G16a 本地复验 PASS；正式冻结待 CI/签名证据与纠正 gate tag。**
+**G16a PASS（E4）：本地复验、CI/ASan、签名 G16 evidence 与 annotated corrective gate tag 均已通过。**
 M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命周期目标已满足；语言语义、诊断集合、
 冻结 IR、VM/AOT 产物、调试与确定性不变。
 
 - 当前候选包含 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的
   可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化。
-- 既有 `gate-v0.0.52-g16a` 指向 `f3dcee3`，是当前候选的祖先，但不是当前候选的正式冻结 tag；
-  当前候选配置的纠正 tag 为 `gate-v0.0.52-g16a-corrective-1`，实际 tag、CI/ASan 与签名 G16 bundle 尚未生成。
+- 既有 `gate-v0.0.52-g16a` 指向 `f3dcee3`，保持不可变；active annotated tag
+  `gate-v0.0.52-g16a-corrective-2` 精确绑定 evidence commit，CI/ASan 与签名 G16 bundle 已通过。
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；
   builder copied bytes 16,239,167 B，相对 B0 下降 64.46%；前端分配 87 次，驱动预检 14,981 次。
@@ -93,8 +93,7 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
   共同绑定。B1/B2/B3 则在证据宿主上从各自 annotated stage tag 重建，并绑定实际二进制。
 - 工具链清单绑定配置期工具路径；验证器要求 CMake 实际解析的 C 编译器路径与清单一致，探针二进制、
   测量脚本与报告分别由源码树、二进制和脚本摘要绑定，可复现构建使用与候选相同的编译器配置。
-  当前候选的签名 bundle 实际生成与 GitHub attestation 验证在提交后的 CI/Release 中执行。
+  当前候选的签名 bundle 已在 CI 生成，GitHub attestation 验证通过。
 - 核心阈值 CTest 可跨工具链比较冻结数值门槛；正式 G16 证据仍要求 B0 工具链身份与时间带。
-- 既有 `gate-v0.0.52-g16a` 指向旧提交 `f3dcee3`，不可移动或重写。当前候选生成正式证据前必须创建新的
-  annotated corrective gate tag `gate-v0.0.52-g16a-corrective-1`，并满足
-  `tagged_commit == evidence["commit"]`；仅祖先关系不再足够。
+- 既有 `gate-v0.0.52-g16a` 指向旧提交 `f3dcee3`，不可移动或重写。active annotated corrective
+  gate tag `gate-v0.0.52-g16a-corrective-2` 满足 `tagged_commit == evidence["commit"]`；仅祖先关系不足。
