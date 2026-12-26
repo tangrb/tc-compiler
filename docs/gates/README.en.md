@@ -30,9 +30,9 @@ semantic authorities.
 ## Current conclusion
 
 - G0–G15 PASS; G16a candidate verification is in progress. Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- G16a active annotated tag is `gate-v0.0.52-g16a-corrective-6`, awaiting final ASan after CI dependency-install hardening. The existing `gate-v0.0.52-g16a` still points to `f3dcee3` and remains immutable.
+- G16a active annotated tag is `gate-v0.0.52-g16a-corrective-7`, awaiting final ASan after CI dependency-install hardening. The existing `gate-v0.0.52-g16a` still points to `f3dcee3` and remains immutable.
 - G16a preserves older arena blocks on release, enforces the time gate with frozen five-iteration sampling, binds reproducible builds to the candidate compiler, corrects `parse_other`/IR copied-byte telemetry and automates W32 DI. All M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass.
-- G16b local Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; the active annotated tag is `gate-v0.0.52-g16b-corrective-2`, and formal PASS awaits signed evidence and CI/ASan acceptance.
+- G16b local Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; the active annotated tag is `gate-v0.0.52-g16b-corrective-3`, and formal PASS awaits signed evidence and CI/ASan acceptance.
 - G16c is on the roadmap as a mandatory prerequisite for G17 standard-library implementation; R1/`v0.0.52` is unchanged and G16c belongs to R2.
 - The default suite registers 166 CTests (86 fast); statistics builds add 9 entries for 175 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
 - The G16a statistics build registers 175 CTests; evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan/long-branch evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision.

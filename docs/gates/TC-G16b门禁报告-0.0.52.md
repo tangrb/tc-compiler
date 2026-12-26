@@ -32,6 +32,7 @@
 | `toolchain.frontend_memory_attestation` | G16a/G16b bundle 与 CI attestation 绑定 |
 | `adversarial.frontend_memory` | G16b fixture、Bfb、M4 决策与 evidence 缺失负向覆盖 |
 | `adversarial.release_workflow` | 双 bundle 下载、 attestation 与 Release 依赖对抗 |
+| `TC-0.0.52-M4-NA.json` | Release gate 的 M4 显式 N/A 记录 |
 | 完整 CTest / closeout / ASan | 全 profile 回归、51 项收尾与消毒器证据 |
 
 ## 复现命令
@@ -52,7 +53,7 @@ python3 tests/tools/s10_release_audit.py --check
 ## 当前限制
 
 - 正式 evidence 生成与 gate tag 绑定要求干净候选提交；当前本地收尾结果不替代 CI 签名证据。
-- active annotated tag 为 `gate-v0.0.52-g16b-corrective-2`；既有 `gate-v0.0.52-g16b` 保持不可变，不得表述为 G16b PASS。
+- active annotated tag 为 `gate-v0.0.52-g16b-corrective-3`；既有 `gate-v0.0.52-g16b` 保持不可变，不得表述为 G16b PASS。
 - 正式 Release 还需要 CI 生成并签名 G16a/G16b bundle、tag CI/ASan 成功和 Release attestation。
 - 32 位宿主未验证；W32 由 target profile 回归覆盖。
 - 性能报告只覆盖冻结 fixture，不构成任意规模源码或广义生产就绪度保证。

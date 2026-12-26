@@ -7,6 +7,7 @@
 - 路线图新增 0.0.53/G16c 编译性能架构与算法复杂度门禁，原 0.0.53–0.0.60 后移至 0.0.54–0.0.61；G16c 成为 G17 标准库实现的强制前置，R1/`v0.0.52` 范围不变。
 - 补齐 0.0.53/G16c 详细设计、开发测试计划、验收方案、PhaseSpec 与性能报告/fixture/evidence schema；当前均为草案，正式阈值和 fixture 哈希待 M0 冻结。
 - G16b 收尾工具链：`frontend.memory_baseline` 生成 FM-14/FM-15 Bfa/Bfb，新增 M4 N/A 决策校验、Bfb/FM-14 可复现构建、G16b evidence/attestation 与 CI/Release 双 bundle 验证；正式 gate tag 仍待干净候选提交和签名 CI/ASan 证据。
+- 补齐 Release gate 使用的 `TC-0.0.52-M4-NA.json` 显式条件项记录，并绑定 G16b 门禁报告与 PhaseSpec。
 - acceptance 全量运行默认改为逐项 CTest 执行与逐项 checkpoint，新增软时间预算和身份绑定续跑，避免外层超时丢失整批进度。
 - CI 实验：Linux/macOS/ASan 构建以 SHA-256 校验归档复用并保留可执行权限，core/gates 矩阵分片与同身份 aggregate，closeout 跨 job 复用 core 证据；签名 candidate/ASan/G16a/G16b bundle 与 Release 门禁保持不变。
 - Core 耗时优化：拆分为 4 个 correctness 与 4 个 evidence 分片，`backend.perf` 按 profile、前端 stress 按 fixture、preflight 按 stdio case 有界并行，报告保持固定顺序。
@@ -16,7 +17,7 @@
 - macOS 本地验证：新增 `macos-dev`/`macos-dev-full` preset 与 `tests/run.py --parallel`，日常 fast 默认最多 4 路并行，完整套件因 QEMU 资源争用默认 2 路并行；CI macOS host 冒烟同步启用 CTest 并行。
 - 0.0.52 前端内存优化：私有统计构建、确定性 fixture/PhaseSpec/schema、Parse 热点瘦身与 SEM DI 稀疏化；默认产品 CLI、语言语义、冻结 IR 和目标运行时不变。
 - 0.0.52 M3 生命周期：分离 compilation/SEM/function/CT/IR builder/冻结 IR arena，发布 retained member 索引，深度冻结 IR 所有权，并在最后消费者后释放 scratch 与 ParseArena。
-- 0.0.52 G16a：补齐 compact 分析 arena、512 KiB/1 MiB/4 MiB 压力测试与失败关闭的 G16 证据 bundle 工具；active annotated tag 为 `gate-v0.0.52-g16a-corrective-6`，等待 CI 依赖安装加固后的最终 ASan。既有 `gate-v0.0.52-g16a` 仍指向祖先 `f3dcee3`。
+- 0.0.52 G16a：补齐 compact 分析 arena、512 KiB/1 MiB/4 MiB 压力测试与失败关闭的 G16 证据 bundle 工具；active annotated tag 为 `gate-v0.0.52-g16a-corrective-7`，等待 CI 依赖安装加固后的最终 ASan。既有 `gate-v0.0.52-g16a` 仍指向祖先 `f3dcee3`。
 - 0.0.52 G16a 当前候选：arena release 保留旧 block 链，时间门禁仅在非 sanitizer `--time-only` 模式严格执行并绑定冻结 5 次采样，可复现构建绑定 CMake 实际编译器与候选探针，修正 `parse_other` 与 IR copied-byte 遥测，自动化 W32 DI。
 - 修复跨函数诊断虚拟序号重复，引入私有结构化诊断排序键并保持 `TcDiagnostic` 冻结布局不变。
 - G16 证据升级为 v2：阶段 tag/commit、源码/二进制/实际编译器/工具链身份、阈值重算、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan 证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策全部失败关闭；新增严格时间双阈值、候选绑定可复现构建与 W32 DI CTest。
