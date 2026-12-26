@@ -20,7 +20,7 @@ M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命
   所有权、OOM、hash 碰撞、悬垂与文件身份对抗通过。
 - 统计构建注册 175 项，关键源码/证据变异 79 个。
 - 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、
-  前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 417 项通过。
+  前端内存失败关闭 79 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 417 项通过。
 - 当前契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认
   token 权限为只读；AOT 工作区清理记录父目录 fd、叶子名和目录身份，替换时失败关闭。
 

@@ -27,8 +27,8 @@
 ### Verification
 
 - FM-00 Bfa: parse peak 23,263,216 B, SEM peak 4,512,992 B and CLI peak 49,412,080 B; copied bytes are down 64.46% from B0 and FM-SMALL remains 196,608 B.
-- The statistics build registers 175 CTests, 79 critical source/evidence mutants and 76 frontend-memory fail-closed checks; G16a evidence bundle v2 validates schema, stage identity, typed supplemental evidence and per-file hashes.
-- Local Homebrew Clang statistics-build verification on the current branch passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 76 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 417 release-workflow adversarial checks.
+- The statistics build registers 175 CTests, 79 critical source/evidence mutants and 79 frontend-memory fail-closed checks; G16a/G16b evidence bundle v2 validates schema, stage identity, typed supplemental evidence and per-file hashes.
+- Local Homebrew Clang statistics-build verification on the current branch passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 79 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 417 release-workflow adversarial checks.
 - G16b local closeout passes FM-14/FM-15 Bfa/Bfb thresholds, M4 N/A, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle Release verification; the formal gate tag awaits a clean candidate commit and signed CI/ASan evidence.
 
 ## [0.0.51]

@@ -825,8 +825,7 @@ def generate(args: argparse.Namespace) -> dict:
         "artifacts": artifacts, "rollback_tag": gate_tag(phase, args.gate),
         "decision": {"result": "pass", "reason": "all frozen G16 artifacts validated"},
     }
-    if args.gate == "G16a":
-        bundle["supplemental"] = supplemental
+    bundle["supplemental"] = supplemental
     artifacts.append({"path": closeout_path.relative_to(output_dir).as_posix(),
                       "sha256": file_sha256(closeout_path)})
     result = validate_evidence(bundle, phase, expected_tests(phase, args.gate),

@@ -326,7 +326,7 @@ def valid_evidence(phase: dict, manifest: dict, gate: str = "G16a") -> dict:
                 for index in range(51)
             ],
         },
-        **({"supplemental": valid_supplemental()} if gate == "G16a" else {}),
+        "supplemental": valid_supplemental(),
         "conditional_items": [] if gate == "G16a" else [
             {"id": "M4", "status": "not_applicable", "evidence": "evidence/M4.json",
              "sha256": "0" * 64}
@@ -555,6 +555,38 @@ def main() -> int:
     g16b_tests = expected_tests(phase, "G16b")
     validate_evidence(evidence, phase, g16b_tests, mutations,
                                require_gate_tag=False)
+    mutant = copy.deepcopy(evidence)
+    mutant.pop("supplemental")
+    expect_reject("G16b without typed supplemental evidence", lambda value: \
+        validate_evidence(value, phase, g16b_tests, mutations), mutant)
+    checks += 1
+    supplemental_root = ROOT / ".tmp"
+    supplemental_measurements = {
+        ("FM-14", "Bfb", "deterministic_core"): {
+            "phase": "Bfb", "fixture_id": "FM-14",
+        }
+    }
+    with mock.patch.object(contract, "evidence_file",
+                           return_value=supplemental_root / "unused"), \
+         mock.patch.object(contract, "file_sha256", return_value="0" * 64), \
+         mock.patch.object(contract, "validate_stress_report", return_value={}), \
+         mock.patch.object(contract, "validate_reproducible_report") as reproducible, \
+         mock.patch.object(contract, "validate_asan_log"), \
+         mock.patch.object(contract, "validate_asan_junit"):
+        contract.validate_supplemental(evidence, phase, manifest, supplemental_root,
+                                       supplemental_measurements)
+        require(reproducible.call_args.kwargs.get("expected_phase") == "Bfb" and
+                reproducible.call_args.kwargs.get("expected_fixture") == "FM-14",
+                "G16b supplemental reproducible evidence used the wrong candidate")
+        checks += 1
+        try:
+            contract.validate_supplemental(evidence, phase, manifest,
+                                           supplemental_root, {})
+        except contract.ContractError:
+            checks += 1
+        else:
+            raise AssertionError(
+                "accepted G16b supplemental evidence without Bfb/FM-14")
     mutant = copy.deepcopy(evidence)
     mutant["conditional_items"] = []
     expect_reject("G16b without M4 decision", lambda value: validate_evidence(

@@ -1432,11 +1432,17 @@ def validate_supplemental(evidence: dict, phase: dict, manifest: dict,
                                       "reproducible report")
     require(file_sha256(reproducible_path) == reproducible["sha256"],
             "reproducible report hash drifted")
-    candidate = measurement_reports.get(("FM-00", "Bfa", "deterministic_core"))
-    require(candidate is not None, "reproducible evidence needs the FM-00 Bfa report")
+    candidate_key = (("FM-00", "Bfa", "deterministic_core")
+                     if evidence["gate"] == "G16a"
+                     else ("FM-14", "Bfb", "deterministic_core"))
+    candidate = measurement_reports.get(candidate_key)
+    require(candidate is not None,
+            f"reproducible evidence needs the {candidate_key[0]} {candidate_key[1]} report")
     validate_reproducible_report(reproducible_path,
                                  evidence["provenance"]["candidate_binary_sha256"],
-                                 candidate, reproducible)
+                                 candidate, reproducible,
+                                 expected_phase=candidate_key[1],
+                                 expected_fixture=candidate_key[0])
 
     asan = exact_fields(supplemental["asan"],
                         {"log", "log_sha256", "junit", "junit_sha256"},
@@ -1494,10 +1500,9 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
     fields = {
         "schema", "gate", "generated_at", "commit", "phase_spec_sha256",
         "provenance", "fixtures", "measurements", "tests", "adversarial_mutations",
-        "closeout", "conditional_items", "artifacts", "rollback_tag", "decision",
+        "closeout", "supplemental", "conditional_items", "artifacts", "rollback_tag",
+        "decision",
     }
-    if payload.get("gate") == "G16a":
-        fields.add("supplemental")
     exact_fields(payload, fields, "gate evidence")
     validator_path = ROOT / "tests/tools/review_evidence_check.py"
     spec = importlib.util.spec_from_file_location("tc_review_evidence_check", validator_path)
@@ -1707,9 +1712,8 @@ def validate_evidence(payload: dict, phase: dict, expected_tests: set[str] | Non
             observational["report_kind"] = "deterministic_core"
             require(observational == core,
                     f"observational report deterministic fields differ: {fixture_id}/{kind}")
-        if gate == "G16a":
-            supplemental_result = validate_supplemental(
-                payload, phase, manifest, evidence_root, measurement_reports, manifest_path)
+        supplemental_result = validate_supplemental(
+            payload, phase, manifest, evidence_root, measurement_reports, manifest_path)
 
     tests = payload["tests"]
     require(isinstance(tests, list) and tests, "evidence tests are required")

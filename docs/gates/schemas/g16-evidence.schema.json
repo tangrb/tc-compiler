@@ -239,6 +239,7 @@
     {
       "if": { "properties": { "gate": { "const": "G16b" } } },
       "then": {
+        "required": ["supplemental"],
         "properties": {
           "fixtures": {
             "allOf": [

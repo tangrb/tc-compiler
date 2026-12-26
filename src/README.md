@@ -182,7 +182,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 - The 0.0.53/G16c design, development/test plan, PhaseSpec, acceptance plan and schemas are drafts.
   No G16c product capability or CTest entry is implemented yet, and G17 remains blocked until G16c passes.
 - Local verification on the current branch passes: 175/175 CTests, 51/51 closeout checks,
-  79/79 critical source/evidence mutants, 76 frontend-memory fail-closed checks, 8/8 focused
+  79/79 critical source/evidence mutants, 79 frontend-memory fail-closed checks, 8/8 focused
   ASan/UBSan checks (plus one fixture setup) and 417 release-workflow adversarial checks.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and

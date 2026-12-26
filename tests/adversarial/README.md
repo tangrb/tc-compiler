@@ -91,7 +91,7 @@ The current suite covers:
 - 118 link-layout/module/runtime-buffer/final-size fail-closed checks;
 - 21 harness deadline/cleanup/process-identity/libproc fail-closed checks;
 - 22 acceptance state/evidence, bundle and impact-analysis fail-closed checks;
-- 76 frontend-memory contract/evidence fail-closed checks, including G16b Bfb reports, M4 not-applicable decisions, exact rollback-tag binding, isolated macOS time-test acceptance identity, typed stress/reproducible/ASan/long-branch evidence, time sampling and closeout log/JUnit validation;
+- 79 frontend-memory contract/evidence fail-closed checks, including G16b Bfb reports, M4 not-applicable decisions, exact rollback-tag binding, isolated macOS time-test acceptance identity, typed stress/reproducible/ASan/long-branch evidence, G16b supplemental semantic validation, time sampling and closeout log/JUnit validation;
 - 79 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
 - 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
 
