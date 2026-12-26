@@ -107,7 +107,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Download Linux ASan build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-asan
           path: .tmp/build-artifact
@@ -178,7 +178,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Download Linux ASan build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-asan
           path: .tmp/build-artifact
@@ -227,7 +227,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download Linux ASan build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-asan
           path: .tmp/build-artifact
@@ -240,7 +240,7 @@ jobs:
             --destination "$GITHUB_WORKSPACE"
 
       - name: Download core ASan acceptance shards
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: acceptance-reports-asan-core-*
           path: .tmp/acceptance/asan-core
@@ -306,7 +306,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Download Linux ASan build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-asan
           path: .tmp/build-artifact
@@ -351,7 +351,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download Linux ASan build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-asan
           path: .tmp/build-artifact
@@ -364,7 +364,7 @@ jobs:
             --destination "$GITHUB_WORKSPACE"
 
       - name: Download gate ASan acceptance shards
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: acceptance-reports-asan-gates-*
           path: .tmp/acceptance/asan-gates
@@ -407,13 +407,13 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Download core ASan acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-asan-core
           path: .tmp/acceptance/asan-core
 
       - name: Download gate ASan acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-asan-gates
           path: .tmp/acceptance/asan-gates
