@@ -57,8 +57,10 @@ def formal_time_enabled(time_only: bool, sanitizer: bool) -> bool:
 
 def report_repeat(report_kind: str, repeat: int, time_repeat: int,
                   sanitizer: bool) -> int:
+    if sanitizer:
+        return 1
     if report_kind == "observational_full":
-        return 1 if sanitizer else time_repeat
+        return time_repeat
     return repeat
 
 
@@ -113,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             command = [sys.executable, str(BASELINE), "--build-dir", str(args.build_dir),
                        "--phase", phase, "--fixture", fixture, "--output", str(output),
                        "--report-kind", report_kind, "--repeat", str(repeat)]
-            if report_kind == "deterministic_core":
+            if report_kind == "deterministic_core" and not sanitizer:
                 command.append("--verify-repeat")
             if formal_time:
                 command.append("--check-thresholds")

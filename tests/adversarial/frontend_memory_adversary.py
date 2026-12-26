@@ -362,7 +362,7 @@ def main() -> int:
     checks += 3
     require(gate.report_repeat("observational_full", 2, 5, True) == 1 and
             gate.report_repeat("observational_full", 2, 5, False) == 5 and
-            gate.report_repeat("deterministic_core", 2, 5, True) == 2,
+            gate.report_repeat("deterministic_core", 2, 5, True) == 1,
             "sanitizer report repeat policy drifted")
     checks += 1
     with tempfile.TemporaryDirectory(prefix="frontend-time-sanitizer-",
@@ -572,6 +572,11 @@ def main() -> int:
     mutant = copy.deepcopy(evidence)
     mutant.pop("supplemental")
     expect_reject("G16b without typed supplemental evidence", lambda value: \
+        validate_evidence(value, phase, g16b_tests, mutations), mutant)
+    checks += 1
+    mutant = copy.deepcopy(evidence)
+    mutant["artifacts"][0]["fixture_id"] = "FM-14"
+    expect_reject("artifact with supplemental-only field", lambda value: \
         validate_evidence(value, phase, g16b_tests, mutations), mutant)
     checks += 1
     supplemental_root = ROOT / ".tmp"

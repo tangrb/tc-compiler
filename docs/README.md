@@ -131,7 +131,7 @@ English: [README.en.md](README.en.md)。
 
 - 当前工具链版本为 0.0.52，语言版本为 0.0.50，契约版本为 2；G0–G15 全部通过，G16a 候选验收中，v0.0.50 与 v0.0.51 均已正式发布。
 - 0.0.53/G16c 的设计、开发测试计划、PhaseSpec、验收方案与 schema 已补齐但仍为草案；尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
-- 0.0.52 G16a active tag 为 `gate-v0.0.52-g16a-corrective-5`，等待 CI 依赖安装加固后的最终 ASan；G16b 本地收尾完成：Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；正式 gate tag 待干净候选提交、签名 evidence 与 CI/ASan 验收。
+- 0.0.52 G16a active tag 为 `gate-v0.0.52-g16a-corrective-6`，等待 CI 依赖安装加固后的最终 ASan；G16b 本地收尾完成：Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；正式 gate tag 待干净候选提交、签名 evidence 与 CI/ASan 验收。
 - 当前契约、测试与发布流程要求：rollback tag 精确绑定、长分支签名证据、CI 默认只读权限和 AOT 工作区目录身份清理。
 - 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。
 - 实现安全边界与资源预算见 [`src/CONTRACTS.md`](../src/CONTRACTS.md)，回归入口为 `adversarial.security_hardening`。

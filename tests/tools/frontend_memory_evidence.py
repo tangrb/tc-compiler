@@ -323,20 +323,6 @@ def copy_m4_decision(source: Path, output_dir: Path,
     }]
 
 
-def supplemental_artifact_refs(supplemental: dict) -> list[dict]:
-    refs = []
-    stress = supplemental["stress"]
-    refs.append({"path": stress["path"], "sha256": stress["sha256"]})
-    refs.extend(stress["measurements"])
-    reproducible = supplemental["reproducible"]
-    refs.append({"path": reproducible["path"], "sha256": reproducible["sha256"]})
-    refs.extend(reproducible["reports"])
-    asan = supplemental["asan"]
-    refs.append({"path": asan["log"], "sha256": asan["log_sha256"]})
-    refs.append({"path": asan["junit"], "sha256": asan["junit_sha256"]})
-    return refs
-
-
 def copy_long_branch_evidence(log: Path, junit: Path, output_dir: Path) -> list[dict]:
     target_dir = output_dir / "evidence/tests/long-branch"
     log_target = target_dir / "ctest.log"
@@ -795,8 +781,6 @@ def generate(args: argparse.Namespace) -> dict:
     artifact_sources = [source for source in artifact_sources if source is not None]
     artifact_sources.extend(args.artifact)
     artifacts = list(host_artifacts) + long_branch_artifacts
-    if args.gate == "G16b":
-        artifacts.extend(supplemental_artifact_refs(supplemental))
     seen = set()
     for index, source in enumerate(artifact_sources):
         require(source.is_file() and not source.is_symlink(), f"invalid artifact: {source}")
