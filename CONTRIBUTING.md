@@ -8,7 +8,7 @@
 [TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-当前发布分支为 **`tc-0.0.51`**，v0.0.51 已正式发布；当前开发分支为 **`tc-0.0.52`**，G16a 候选验收中，active tag 为 `gate-v0.0.52-g16a-corrective-3`，等待最终 ASan；G16b 本地收尾完成：Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；正式 gate tag 待干净候选提交、签名 evidence 与 CI/ASan 验收。
+当前发布分支为 **`tc-0.0.51`**，v0.0.51 已正式发布；当前开发分支为 **`tc-0.0.52`**，G16a 候选验收中，active tag 为 `gate-v0.0.52-g16a-corrective-4`，等待最终 ASan；G16b 本地收尾完成：Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；正式 gate tag 待干净候选提交、签名 evidence 与 CI/ASan 验收。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -111,7 +111,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 166 项（fast 86），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G15 全部通过，G16a 候选验收中；0.0.50 与 0.0.51 均已正式发布。active tag `gate-v0.0.52-g16a-corrective-3` 用于最终 CI/ASan 验证。
+默认构建注册 166 项（fast 86），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G15 全部通过，G16a 候选验收中；0.0.50 与 0.0.51 均已正式发布。active tag `gate-v0.0.52-g16a-corrective-4` 用于最终 CI/ASan 验证。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics
 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的

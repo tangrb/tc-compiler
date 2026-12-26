@@ -9,7 +9,7 @@ M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命
 - 当前候选包含 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的
   可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化。
 - 既有 `gate-v0.0.52-g16a` 指向 `f3dcee3`，保持不可变；active annotated tag
-  `gate-v0.0.52-g16a-corrective-3` 用于最终候选验证。
+  `gate-v0.0.52-g16a-corrective-4` 用于最终候选验证。
 
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；
   builder copied bytes 16,239,167 B，相对 B0 下降 64.46%；前端分配 87 次，驱动预检 14,981 次。
@@ -96,4 +96,4 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
   最终候选的签名 bundle 与 GitHub attestation 需在 CI/ASan 成功后确认。
 - 核心阈值 CTest 可跨工具链比较冻结数值门槛；正式 G16 证据仍要求 B0 工具链身份与时间带。
 - 既有 `gate-v0.0.52-g16a` 指向旧提交 `f3dcee3`，不可移动或重写。active annotated corrective
-  gate tag `gate-v0.0.52-g16a-corrective-3` 必须满足 `tagged_commit == evidence["commit"]`；仅祖先关系不足。
+  gate tag `gate-v0.0.52-g16a-corrective-4` 必须满足 `tagged_commit == evidence["commit"]`；仅祖先关系不足。

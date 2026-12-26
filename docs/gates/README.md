@@ -28,7 +28,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 ## 当前结论
 
 - G0–G15 全部通过，G16a 候选验收中。0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
-- G16a active annotated tag 为 `gate-v0.0.52-g16a-corrective-3`，等待 CI 依赖安装加固后的最终 ASan。既有 `gate-v0.0.52-g16a` 仍指向 `f3dcee3`，不可移动或重写。
+- G16a active annotated tag 为 `gate-v0.0.52-g16a-corrective-4`，等待 CI 依赖安装加固后的最终 ASan。既有 `gate-v0.0.52-g16a` 仍指向 `f3dcee3`，不可移动或重写。
 - G16a 覆盖 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。
 - G16b 本地 Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；正式 gate tag 仍待干净候选提交、签名 evidence 与 CI/ASan 验收。
 - G16c 已纳入路线图，是 G17 标准库实现的强制前置；R1/`v0.0.52` 范围不变，G16c 纳入 R2。

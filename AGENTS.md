@@ -27,7 +27,7 @@ raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符�
 0.0.51 已交付发布编排与发布安全加固：Release gate 校验 annotated gate tag、直接查询 Release、
 仅允许手动恢复 draft、有界等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布；
 G15 PASS，v0.0.51 已正式发布。
-0.0.52 G16a 候选验收中：active annotated tag 为 `gate-v0.0.52-g16a-corrective-3`，用于 CI
+0.0.52 G16a 候选验收中：active annotated tag 为 `gate-v0.0.52-g16a-corrective-4`，用于 CI
 依赖安装加固后的最终 ASan 验证。既有 `gate-v0.0.52-g16a` 仍指向祖先 `f3dcee3`，不可移动或重写。
 0.0.52 G16b 本地收尾完成：Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；
 正式 gate tag 待干净候选提交、签名 evidence 与 CI/ASan 验收。0.0.53/G16c 的设计、开发测试计划、
@@ -134,7 +134,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   遥测修正、W32 DI 自动化与证据 bundle v2；本地 Homebrew Clang 统计构建 CTest 175/175、
    closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 79 项、ASan/UBSan 聚焦 8/8
    （另 1 项 fixture setup）、发布工作流对抗 417 项通过。active tag
-  `gate-v0.0.52-g16a-corrective-3` 等待最终 ASan 验证。
+  `gate-v0.0.52-g16a-corrective-4` 等待最终 ASan 验证。
 - 当前门禁契约：G16 passing evidence 要求 annotated rollback tag 精确指向 evidence commit；
   长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 顶层默认 `contents: read`；AOT 工作区清理记录父目录
   fd、叶子名和目录身份，替换时返回 70 并保留替换项。
@@ -159,7 +159,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
-- 0.0.52 G16a 候选验收中：M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足；FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。交付包含 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化。active tag `gate-v0.0.52-g16a-corrective-3` 等待 CI 依赖安装加固后的最终 ASan。统计构建注册 175 项；G16b 本地收尾完成：Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；正式 gate tag 待干净候选提交、签名 evidence 与 CI/ASan 验收。
+- 0.0.52 G16a 候选验收中：M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足；FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。交付包含 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化。active tag `gate-v0.0.52-g16a-corrective-4` 等待 CI 依赖安装加固后的最终 ASan。统计构建注册 175 项；G16b 本地收尾完成：Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；正式 gate tag 待干净候选提交、签名 evidence 与 CI/ASan 验收。
 
 ### 实现边界与门禁
 

@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.52` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a 证据/安全加固 |
 | 门禁 | G0–G15 PASS；G16a 候选验收中；G16b 本地收尾完成 |
-| 当前阶段 | v0.0.51 已正式发布；0.0.52 G16a active tag 为 `gate-v0.0.52-g16a-corrective-3`，等待 CI 依赖安装加固后的最终 ASan；G16b 本地 Bfb、CTest 175/175 与 closeout 51/51 已通过，正式 tag 待干净候选提交与签名 CI/ASan 证据 |
+| 当前阶段 | v0.0.51 已正式发布；0.0.52 G16a active tag 为 `gate-v0.0.52-g16a-corrective-4`，等待 CI 依赖安装加固后的最终 ASan；G16b 本地 Bfb、CTest 175/175 与 closeout 51/51 已通过，正式 tag 待干净候选提交与签名 CI/ASan 证据 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -256,7 +256,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G15 PASS；G16a 候选验收中**。0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
 - 0.0.53/G16c 的设计、开发测试计划、PhaseSpec、验收方案与 schema 已补齐但仍为草案；尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
-- 0.0.52 G16a 已交付 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。active corrective tag `gate-v0.0.52-g16a-corrective-3` 用于 CI 依赖安装加固后的最终验证；G16b 本地 Bfb 预算、M4 N/A 与证据工具链已通过，正式 tag 待干净候选提交与签名 CI/ASan 证据。
+- 0.0.52 G16a 已交付 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B，512 KiB/1 MiB/4 MiB 压力 fixture 通过。active corrective tag `gate-v0.0.52-g16a-corrective-4` 用于 CI 依赖安装加固后的最终验证；G16b 本地 Bfb 预算、M4 N/A 与证据工具链已通过，正式 tag 待干净候选提交与签名 CI/ASan 证据。
 - 当前分支的本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **79 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **417 项**通过。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。

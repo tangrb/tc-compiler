@@ -133,7 +133,7 @@ capability lists or test counts.
 
 - Current toolchain version is 0.0.52, language version is 0.0.50 and contract version is 2. G0–G15 PASS, G16a candidate verification is in progress, and both v0.0.50 and v0.0.51 are released.
 - The 0.0.53/G16c design, development/test plan, PhaseSpec, acceptance plan and schemas are drafts. No product capability or CTest entry is implemented yet, and G17 must wait for G16c to pass.
-- 0.0.52 G16a active tag is `gate-v0.0.52-g16a-corrective-3`, awaiting final ASan after CI dependency-install hardening; G16b local closeout is complete: Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; the formal gate tag still requires a clean candidate commit, signed evidence and CI/ASan acceptance.
+- 0.0.52 G16a active tag is `gate-v0.0.52-g16a-corrective-4`, awaiting final ASan after CI dependency-install hardening; G16b local closeout is complete: Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; the formal gate tag still requires a clean candidate commit, signed evidence and CI/ASan acceptance.
 - Current contracts, tests and release process require exact rollback-tag binding, signed long-branch evidence, read-only default CI permissions and identity-checked AOT workspace cleanup.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),
   [inline assembly/runtime intrinsics design](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)

@@ -573,7 +573,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 ## 当前验证状态
 
 - 默认构建注册 166 项 CTest（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项。
-- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过，G16a 候选验收中，active corrective tag 为 `gate-v0.0.52-g16a-corrective-3`；G16b 本地收尾完成。
+- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G15 全部通过，G16a 候选验收中，active corrective tag 为 `gate-v0.0.52-g16a-corrective-4`；G16b 本地收尾完成。
 - 0.0.53/G16c 设计、开发测试计划、PhaseSpec、验收方案与 schema 已补齐但仍为草案；尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
 - 当前统计构建注册 175 项；G16a/G16b 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支补充证据、`time_sampling`、PhaseSpec active rollback tag 精确提交绑定与独立通过决策。
