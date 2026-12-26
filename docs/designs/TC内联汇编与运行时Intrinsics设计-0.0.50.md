@@ -12,7 +12,7 @@
 - 语言语义的权威来源为 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md)；
   本文与标准同步修订，FD 与 M0a 核对标准与本文一致性。
 - 本文规定内联汇编的源码语法、前端检查、IR、后端发射、行表/DWARF、私有 intrinsics 与
-  失败关闭契约；不规定 0.0.53 的宿主对象与标准库运行时 API。
+  失败关闭契约；不规定 0.0.54 的宿主对象与标准库运行时 API。
 - 内联汇编适用于 `aarch64-linux-user`、`aarch64-baremetal`、`arm32-baremetal` 与
   `riscv32-baremetal` 四个 AOT profile。W32/W64 VM 保留既有静态与运行时回归，但明确拒绝
   内联汇编。
@@ -91,7 +91,7 @@ raw body 禁止 directive、数据定义、点号符号候选定义与引用、�
 
 - 不引入 SSA、regalloc、内联、指令调度、向量化或完整优化器。
 - 不实现公开 `extern "C"`、FFI、C 宿主库、嵌入 API 或公共 runtime 符号。
-- 不实现 0.0.53 的 typed `alloc/free`、GC、引用计数、finalizer 或自动回收；堆 intrinsics
+- 不实现 0.0.54 的 typed `alloc/free`、GC、引用计数、finalizer 或自动回收；堆 intrinsics
   只冻结私有 ID 与 IR 签名，不在 0.0.50 执行。
 - 不支持浮点、向量、结构体、内存约束 `m`、early-clobber、通用约束表达式或目标相关的
   复杂约束修饰符；需要时由 unsafe 代码显式拆分或使用寄存器传送。
@@ -101,7 +101,7 @@ raw body 禁止 directive、数据定义、点号符号候选定义与引用、�
 - 不支持 asm 改变 TC 控制流、跨 asm 块跳转、读取编译器保留寄存器、修改浮点控制/状态寄存器
   或破坏栈对齐后继续执行。
 - 不支持 VM 内联汇编，也不为 VM 提供 asm 解释器。
-- 不删除或弃用既有 `read`/`write`/`writeln` opcode；I/O 标准库与核心共存仍属于 0.0.55。
+- 不删除或弃用既有 `read`/`write`/`writeln` opcode；I/O 标准库与核心共存仍属于 0.0.56。
 - 不改变平台内存映射、区基址、设备策略、复位入口、BSS 清零顺序或固定锚点。
 
 ## 3. 版本与兼容性模型
@@ -823,8 +823,8 @@ I/O 和平台出口迁移到该接口；源语言仍保留 `read`/`write`/`write
 | 5 | `TC_INTR_RT_IO_WRITE_F64` | `(tag: uint32, newline: uint32, bits: uint64) -> void` | 否 | 输出；all-or-nothing；失败 trap `TC_RE_IO` | 活跃 |
 | 6 | `TC_INTR_RT_PLATFORM_EXIT` | `(code: uint32) -> void` | 是 | 平台正常出口 | 活跃 |
 | 7 | `TC_INTR_RT_PLATFORM_TRAP` | `(code: uint32, line: uint32, column: uint32, file: ptr<uint8>) -> void` | 是 | 平台 trap | 活跃 |
-| 8 | `TC_INTR_RT_HEAP_ALLOC` | `(size: usize, align: usize) -> usize` | 否 | 堆分配；失败语义由 0.0.53 冻结 | 保留；0.0.50 禁止发射 |
-| 9 | `TC_INTR_RT_HEAP_FREE` | `(address: usize) -> void` | 否 | 堆释放；失败语义由 0.0.53 冻结 | 保留；0.0.50 禁止发射 |
+| 8 | `TC_INTR_RT_HEAP_ALLOC` | `(size: usize, align: usize) -> usize` | 否 | 堆分配；失败语义由 0.0.54 冻结 | 保留；0.0.50 禁止发射 |
+| 9 | `TC_INTR_RT_HEAP_FREE` | `(address: usize) -> void` | 否 | 堆释放；失败语义由 0.0.54 冻结 | 保留；0.0.50 禁止发射 |
 
 registry 字段包括 ID、稳定名称、结果/参数类型描述符、效果摘要、trap 集合、`noreturn`、VM
 handler、AOT lowering 与可用版本。类型描述符只引用 TC 核心类型；`ptr<uint8>` 由
@@ -868,9 +868,9 @@ all-or-nothing，platform trap/exit 不返回。0.0.50 仍是零 pass，但效�
 
 `TC_INTR_RT_HEAP_ALLOC`/`TC_INTR_RT_HEAP_FREE` 只冻结私有 ID、IR 签名与保留边界，不定义
 typed 对象、生命期、OOM、double-free、悬垂指针、标准库 API 或 helper ABI。IR 签名使用
-`usize` 表达大小、对齐和原始地址，alloc 为单结果，free 为 `void`。0.0.53 必须把实现层
+`usize` 表达大小、对齐和原始地址，alloc 为单结果，free 为 `void`。0.0.54 必须把实现层
 status 映射为明确 trap 或单结果，不得引入多结果 IR。0.0.50 内部若发射这两个 ID，必须内部
-错误 71；不得链接占位实现或暴露给源码。0.0.53 在动态内存语义冻结后绑定 registry。
+错误 71；不得链接占位实现或暴露给源码。0.0.54 在动态内存语义冻结后绑定 registry。
 
 ## 10. 构建、section、链接与 BSS
 
@@ -946,13 +946,13 @@ fixture 目录与 case id 由 [TC 开发计划 0.0.50](../plans/TC开发计划-0
 - 堆 intrinsic 保留 ID 不得被误当成 0.0.50 已实现能力；任何内部发射都失败关闭。
 - 汇编器错误、外部符号缺失、寄存器容量不足或目标不支持必须早失败，不得发布错误产物。
 
-## 13. 0.0.53 及后续移交
+## 13. 0.0.54 及后续移交
 
-- 0.0.53 在 typed 堆语义冻结后绑定 `TC_INTR_RT_HEAP_ALLOC`/`TC_INTR_RT_HEAP_FREE`，继续
+- 0.0.54 在 typed 堆语义冻结后绑定 `TC_INTR_RT_HEAP_ALLOC`/`TC_INTR_RT_HEAP_FREE`，继续
   使用私有 IR registry，不公开 C ABI。
-- 0.0.55 I/O 标准库通过 intrinsics 访问格式化、输入和平台能力；核心 I/O opcode 继续共存，
+- 0.0.56 I/O 标准库通过 intrinsics 访问格式化、输入和平台能力；核心 I/O opcode 继续共存，
   不增加 deprecated、legacy 模式或删除策略。
-- 0.0.56 中断与平台能力可新增私有 platform intrinsics，但必须保持 registry 版本化、VM/AOT
+- 0.0.57 中断与平台能力可新增私有 platform intrinsics，但必须保持 registry 版本化、VM/AOT
   能力矩阵和失败关闭，不得借 intrinsics 公开宿主符号。
-- 0.0.58 只冻结私有目标边界与链接契约；源码级 C FFI 和公共 C ABI 不在主线，0.0.50 的 raw asm
+- 0.0.59 只冻结私有目标边界与链接契约；源码级 C FFI 和公共 C ABI 不在主线，0.0.50 的 raw asm
   不构成公开 FFI 或 C ABI 承诺。

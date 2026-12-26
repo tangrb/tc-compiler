@@ -166,8 +166,10 @@ def ci_structure_failures(text: str) -> list[str]:
              "g16-long-branch",
              "--long-branch-log .tmp/g16-long-branch/g16-long-branch.log",
              "--long-branch-junit .tmp/g16-long-branch/g16-long-branch.xml",
-            "name: g16-evidence-bundle",
-            "subject-path: .tmp/g16-evidence/g16-evidence.json",
+            "name: g16a-evidence-bundle",
+            "subject-path: .tmp/g16a-evidence/g16-evidence.json",
+            "name: g16b-evidence-bundle",
+            "subject-path: .tmp/g16b-evidence/g16-evidence.json",
             "test-gdb-peer:\n    if: github.event_name == 'push'",
             "candidate-bundle:\n    if: github.event_name == 'push'"):
         if needle not in text:
@@ -175,6 +177,11 @@ def ci_structure_failures(text: str) -> list[str]:
     for job in ("candidate-bundle", "test-gdb-peer"):
         if "if: github.event_name == 'push'" not in job_section(text, job):
             failures.append(f"CI {job} is not push-only")
+    if len(re.findall(r"(?m)^\s*--long-branch-log\s", text)) != 2 or \
+            len(re.findall(r"(?m)^\s*--long-branch-junit\s", text)) != 2:
+        failures.append("CI must bind long-branch evidence in both G16a and G16b bundles")
+    if text.count("--host-ctest-report-dir") != 2:
+        failures.append("CI must bind host time evidence in both G16a and G16b bundles")
     for job in ("test-core-shards", "test-evidence-shards", "test-core",
                 "test-gates-shards", "test-gates", "test-closeout", "g16-evidence"):
         if "github.event_name == 'workflow_dispatch'" not in job_section(text, job):
@@ -739,7 +746,9 @@ def main() -> int:
         ("bundle-artifact", release.replace(
             "candidate-acceptance-bundle", "forged-candidate-bundle", 1)),
         ("g16-bundle-artifact", release.replace(
-            "g16-evidence-bundle", "forged-g16-evidence-bundle", 1)),
+            "g16a-evidence-bundle", "forged-g16a-evidence-bundle", 1)),
+        ("g16b-bundle-artifact", release.replace(
+            "g16b-evidence-bundle", "forged-g16b-evidence-bundle", 1)),
         ("g16-attestation-bypass", release.replace(
             "tests/tools/frontend_memory_attestation.py", "true", 1)),
         ("g16-attestation-commit", release.replace(
@@ -924,18 +933,19 @@ def main() -> int:
              ("g16-job-missing", ci.replace("g16-evidence:", "g16-evidence-disabled:", 1)),
              ("workflow-dispatch-missing", ci.replace("  workflow_dispatch:\n", "", 1)),
              ("g16-finalizer-heavy-work", ci.replace(
-                 "      - name: Create G16 evidence bundle\n",
+                  "      - name: Create G16a evidence bundle\n",
                  "      - name: Rebuild stage reports and binaries\n"
                  "        run: python3 tests/tools/frontend_memory_stage_reports.py "
                  "--output-dir .tmp/g16-stages --jobs 4 --repeat 2\n\n"
-                 "      - name: Create G16 evidence bundle\n", 1)),
+                  "      - name: Create G16a evidence bundle\n", 1)),
              ("pr-full-fallback-itemized", ci.replace(
                  "--shard-count 4 --all-shards --mode single",
                  "--shard-count 4 --all-shards", 1)),
              ("core-budget-missing", ci.replace("--max-seconds 1500", "", 1)),
               ("g16-fixtures-missing", ci.replace(
                    "tests/tools/frontend_memory_fixtures.py", "")),
-             ("g16-artifact-missing", ci.replace("name: g16-evidence-bundle", "name: forged-g16-bundle", 1)),
+              ("g16-artifact-missing", ci.replace("name: g16a-evidence-bundle", "name: forged-g16a-bundle", 1)),
+              ("g16b-artifact-missing", ci.replace("name: g16b-evidence-bundle", "name: forged-g16b-bundle", 1)),
                ("g16-mutation-upload-path", ci.replace(
                    "path: .tmp/frontend-memory-mutations.jsonl",
                    "path: build/frontend-memory-mutations.jsonl", 1)),
@@ -943,7 +953,9 @@ def main() -> int:
                   "path: .tmp/frontend-memory-mutations",
                   "path: .tmp/frontend-memory-mutations.jsonl", 1)),
              ("g16-attestation-missing", ci.replace(
-                  "subject-path: .tmp/g16-evidence/g16-evidence.json", "", 1)),
+                   "subject-path: .tmp/g16a-evidence/g16-evidence.json", "", 1)),
+              ("g16b-attestation-missing", ci.replace(
+                   "subject-path: .tmp/g16b-evidence/g16-evidence.json", "", 1)),
              ("host-not-candidate-dependency", ci.replace(
                   "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
                   "needs: [test-core, test-gates, test-gdb-peer, test-closeout, g16-evidence]", 1)),

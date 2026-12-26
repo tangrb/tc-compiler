@@ -20,8 +20,8 @@ M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命
   所有权、OOM、hash 碰撞、悬垂与文件身份对抗通过。
 - 统计构建注册 175 项，关键源码/证据变异 79 个。
 - 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、
-  前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 411 项通过。
-- 当前契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16 bundle；CI 默认
+  前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 417 项通过。
+- 当前契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认
   token 权限为只读；AOT 工作区清理记录父目录 fd、叶子名和目录身份，替换时失败关闭。
 
 ## 证据入口
@@ -39,14 +39,14 @@ M1–M3 的前端内存、复制字节、分配次数、结构体尺寸与生命
 | `adversarial.frontend_memory` | PhaseSpec、报告、schema、证据根、阈值、类型化补充证据、closeout 与回滚 tag 精确绑定失败关闭 |
 | `adversarial.frontend_memory_lifecycle` | 50 轮独立生命周期与四 profile 确定性对抗 |
 | `adversarial.filesystem` | 输出身份、发布原子性与 AOT 工作区替换失败关闭 |
-| `conformance.s10_long_branch` | 30000 指令 far-branch 隔离日志/JUnit，纳入签名 G16 bundle |
+| `conformance.s10_long_branch` | 30000 指令 far-branch 隔离日志/JUnit，纳入签名 G16a/G16b bundle |
 | `adversarial.mutation` | 79 个关键源码/证据变异必须全部杀死 |
-| `toolchain.frontend_memory_evidence` | G16 bundle v2 生成器自测与身份/JUnit/结构化变异/类型化补充证据/`time_sampling`/长分支证据证明失败关闭 |
-| `toolchain.frontend_memory_attestation` | G16 bundle 与 CI attestation 绑定、失败关闭 |
+| `toolchain.frontend_memory_evidence` | G16a/G16b bundle v2 生成器自测与身份/JUnit/结构化变异/类型化补充证据/`time_sampling`/长分支证据证明失败关闭 |
+| `toolchain.frontend_memory_attestation` | G16a/G16b bundle 与 CI attestation 绑定、失败关闭 |
 | 完整 CTest / closeout / ASan | 全 profile 回归、51 项收尾与宿主消毒器证据 |
 
-CI 的 `g16-evidence` job 生成并签名 `g16-evidence-bundle` artifact，其 subject 为
-`g16-evidence.json`；bundle 内 stress、两次可复现构建报告、ASan/UBSan 日志/JUnit 与长分支日志/JUnit
+CI 的 `g16-evidence` job 生成并签名 `g16a-evidence-bundle` 与 `g16b-evidence-bundle` artifact，其 subject 均为
+各自 bundle 内的 `g16-evidence.json`；bundle 内 stress、两次可复现构建报告、ASan/UBSan 日志/JUnit 与长分支日志/JUnit
 均为类型化证据。macOS `test-host` 先以隔离 acceptance 运行 `frontend.memory_time` 和
 `conformance.s10_long_branch`。Linux 对时间测试按同一提交的 worktree、toolchain、CMake cache 与
 build-artifact fingerprint 校验 acceptance 身份，仅合并通过的 JUnit testcase，并保留 host acceptance
@@ -83,7 +83,7 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
 
 ## 当前限制
 
-- G16b 尚未验收；M4 流式 Lexer 未启动，不计入交付能力。
+- G16b 本地收尾完成；Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过，正式 gate tag 待干净候选提交与签名 CI/ASan 证据。
 - 32 位宿主未验证；W32 由 target profile 静态/运行时回归覆盖。
 - 当前 macOS ASan 不支持 `detect_leaks`；宿主消毒器证据使用 ASan/UBSan，系统 `leaks --atExit`
   对内存单元、生命周期单元与直接 API 探针均报告 0 leaks。Linux CI 的 LSan 仍由 ASan 工作流执行。

@@ -4,11 +4,14 @@
 
 ### Delivery
 
+- Added 0.0.53/G16c for compile-performance architecture and algorithmic complexity, shifted the former 0.0.53–0.0.60 roadmap to 0.0.54–0.0.61, and made G16c a mandatory prerequisite for G17 standard-library implementation. R1/`v0.0.52` remains unchanged.
+- Completed the 0.0.53/G16c detailed design, development/test plan, acceptance plan, PhaseSpec and performance report/fixture/evidence schemas. They remain drafts; formal thresholds and fixture hashes are frozen in M0.
+- G16b closeout tooling: `frontend.memory_baseline` now emits FM-14/FM-15 Bfa/Bfb reports, with M4 N/A decision validation, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle CI/Release verification. The formal gate tag still requires a clean candidate commit and signed CI/ASan evidence.
 - Acceptance now defaults to itemized CTest execution with per-item checkpoints, a soft time budget and identity-bound resume, preventing external timeouts from discarding batch progress.
-- CI experiment: reuse Linux/macOS/ASan builds through SHA-256-verified archives that preserve executable modes, run core/gates as matrix shards with same-identity aggregation, and reuse core evidence across the closeout job; signed candidate/ASan/G16 bundles and Release gates remain unchanged.
+- CI experiment: reuse Linux/macOS/ASan builds through SHA-256-verified archives that preserve executable modes, run core/gates as matrix shards with same-identity aggregation, and reuse core evidence across the closeout job; signed candidate/ASan/G16a/G16b bundles and Release gates remain unchanged.
 - Core runtime optimization: split core into four correctness and four evidence shards, parallelize `backend.perf` by profile, frontend stress by fixture and preflight by stdio case while preserving report order.
-- CI wall-clock budget: pin heavy evidence lanes, run PR full fallback as one CTest batch, separate the macOS build from host smoke, overlap G16 reports/stress/reproducible/ASan preparation, and keep the final G16 job to signed bundling; core/evidence/gates now have soft budgets and timing reports, with full test verification available through `workflow_dispatch`.
-- CI evidence boundaries: Linux statistics builds are Release; Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`, while macOS produces isolated acceptance evidence that Linux validates against the macOS build artifact before merging it into the G16 bundle. ASan core excludes `frontend.memory_reproducible`, which requires a non-sanitizer Release candidate. Formal time and reproducible evidence remain covered by macOS G16 preparation and non-sanitizer local builds.
+- CI wall-clock budget: pin heavy evidence lanes, run PR full fallback as one CTest batch, combine the macOS build, host smoke, long-branch evidence and G16 preparation in one job, overlap G16 reports/stress/reproducible/ASan preparation, and keep the final G16 job to signed bundling; core/evidence/gates now have soft budgets and timing reports, with full test verification available through `workflow_dispatch`.
+- CI evidence boundaries: Linux statistics builds are Release; Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`, while macOS produces isolated acceptance evidence that Linux validates against the macOS build artifact before merging it into the G16a/G16b bundles. ASan core excludes `frontend.memory_reproducible`, which requires a non-sanitizer Release candidate. Formal time and reproducible evidence remain covered by macOS G16 preparation and non-sanitizer local builds.
 - macOS CI capacity: build, host and G16 preparation now share one macOS job to avoid repeated GitHub hosted macOS arm64 runner acquisition; the final bundle is assembled, attested and uploaded on Linux while overlapping the Linux matrix.
 - macOS local verification: add `macos-dev`/`macos-dev-full` presets and `tests/run.py --parallel`, defaulting fast runs to at most four CTest jobs and full runs to two because additional QEMU concurrency contends for resources; CI macOS host smoke now uses parallel CTest as well.
 - Delivered 0.0.52 frontend-memory optimization: a private statistics build, deterministic fixtures/PhaseSpec/schemas, parse hot-spot reduction and SEM DI sparsification, without changing the default product CLI, language semantics, frozen IR or target runtime.
@@ -17,7 +20,7 @@
 - Current 0.0.52 G16a candidate: arena release preserves older blocks, the time gate runs strictly only in non-sanitizer `--time-only` mode with frozen five-iteration sampling, reproducible builds bind the actual CMake compiler and candidate probe, `parse_other`/IR copied-byte telemetry is corrected, and W32 DI is automated.
 - Fixed duplicate diagnostic virtual sequence numbers across functions with a private structured ordering key while preserving the frozen `TcDiagnostic` layout.
 - Upgraded G16 evidence to v2 with fail-closed stage tag/commit, source/binary/actual-compiler/toolchain identity, threshold recomputation, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision; added strict time-threshold, candidate-bound reproducible-build and W32 DI CTests.
-- G16a evidence and security-workflow hardening: require exact rollback-tag/evidence-commit binding, include isolated long-branch log/JUnit evidence in the signed G16 bundle, default CI token permissions to read-only, record AOT workspace parent-fd/leaf/directory identity with fail-closed replacement handling, and cover symlinked-TMPDIR path redaction in `release.layout`.
+- G16a evidence and security-workflow hardening: require exact rollback-tag/evidence-commit binding, include isolated long-branch log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, record AOT workspace parent-fd/leaf/directory identity with fail-closed replacement handling, and cover symlinked-TMPDIR path redaction in `release.layout`.
 - G16a corrective gate tag: when an immutable tag points at an older candidate, the PhaseSpec, evidence schema, generator, validator and release audit consistently use the active corrective tag without moving or rewriting the old tag.
 - ASan CI dependency installation now has a 15-minute step timeout, bounded apt network timeouts and retries; the gates shard job timeout is 30 minutes to avoid hosted-runner network stalls cancelling the gate.
 
@@ -25,7 +28,8 @@
 
 - FM-00 Bfa: parse peak 23,263,216 B, SEM peak 4,512,992 B and CLI peak 49,412,080 B; copied bytes are down 64.46% from B0 and FM-SMALL remains 196,608 B.
 - The statistics build registers 175 CTests, 79 critical source/evidence mutants and 76 frontend-memory fail-closed checks; G16a evidence bundle v2 validates schema, stage identity, typed supplemental evidence and per-file hashes.
-- Local Homebrew Clang statistics-build verification on the current branch passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 76 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 411 release-workflow adversarial checks.
+- Local Homebrew Clang statistics-build verification on the current branch passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 76 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 417 release-workflow adversarial checks.
+- G16b local closeout passes FM-14/FM-15 Bfa/Bfb thresholds, M4 N/A, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle Release verification; the formal gate tag awaits a clean candidate commit and signed CI/ASan evidence.
 
 ## [0.0.51]
 
@@ -35,8 +39,8 @@
 - The Release gate validates annotated gate tags, requires the gate commit to equal and be an ancestor of the final candidate, queries Releases directly by tag, and permits draft recovery only through manual dispatch.
 - Bumped the toolchain version to 0.0.51, pointed SIGNER_REF at `tc-0.0.51`, and updated the release audit to validate the current version, G15 record and frozen status.
 - ASan options now come from a shared platform-aware script: Linux enables leak detection, macOS disables it automatically, and unsupported platforms fail closed.
-- Rebuilt the 0.0.51–0.0.60 roadmap and stage documents with G16a/G16b, G19a/G19b and G23a/G23b subphases, gate tags and the R0–R4 release trains. Version 0.0.53 establishes SLI, private type descriptors, a metadata region, generational objects and a typed allocator; 0.0.56 uses an ISR event queue with safe-point dispatch; 0.0.57 adds TaskDesc/schedule table/RAM manifest; 0.0.59 separates execution facts from VM run-state work.
-- Added detailed designs, development test plans and acceptance criteria for 0.0.51–0.0.60. Fixed-buffer and string standard libraries, core arrays, core strings/literals, source-level C FFI, general concurrency and SSA/regalloc/inlining stay outside the mainline.
+- Established the versioned roadmap and stage-document structure with G16a/G16b, G19a/G19b and G23a/G23b subphases, gate tags and the R0–R4 release trains. The current roadmap extends to 0.0.61; see Unreleased and the development goal plan for the current version mapping.
+- Added detailed designs, development test plans and acceptance criteria for each stage. Fixed-buffer and string standard libraries, core arrays, core strings/literals, source-level C FFI, general concurrency and SSA/regalloc/inlining stay outside the mainline.
 
 ### Verification
 

@@ -2,116 +2,135 @@
 
 ## 0. 文档定位
 
-- 文档状态：重建版草案；G24 M0 冻结 PhaseSpec、能力矩阵、pass schema、验收命令和回滚点后进入实现。
-- 交付基线：0.0.59 工具链，语言/契约为 0.0.50/2，G0–G23a 已通过；G23b 可为通过或不适用，但不阻塞本版。
+- 文档状态：重建版草案；G23a/G23b M0 分别冻结 PhaseSpec、能力矩阵、元数据 schema、验收命令和回滚点后进入实现。
+- 交付基线：0.0.59 工具链，语言/契约为 0.0.50/2，G0–G22 已通过。
 - 工具链版本目标：`0.0.60`；语言版本保持 `0.0.50`；契约版本保持 `2`。
-- 验收门禁：G24；发布列车：R4。
-- 详细设计以 [TC TAC 优化器详细设计 0.0.60](../designs/TC-TAC优化器详细设计-0.0.60.md) 为准。
-- 共同契约以 [TC 阶段共同契约 0.0.51–0.0.60](../designs/TC阶段共同契约-0.0.51-0.0.60.md) 为准。
+- 验收门禁：G23a（执行事实层）、G23b（VM 运行态）；发布列车：R4。
+- 详细设计以 [TC 执行事实层详细设计 0.0.60](../designs/TC执行事实层详细设计-0.0.60.md) 为准。
+- 共同契约以 [TC 阶段共同契约 0.0.51–0.0.61](../designs/TC阶段共同契约-0.0.51-0.0.61.md) 为准。
 - 本文不改变语言标准、诊断集合、核心 opcode 或公共 ABI。
 
 ## 1. 范围与产品结果
 
-### 1.1 范围
+### 1.1 G23a 范围
 
-- O0/O2 pass 管线骨架、确定性顺序和逐 pass 回滚开关。
-- 精确常量合并、整数 add-zero、标量 copy 传播、无 trap/无效果指令消除。
-- 分析事实保留/产生/失效、源观察映射和最终 prepare 顺序。
-- O0/O2 差分、独立语义 Oracle、负向变异和性能计数。
+- `TcPreparedCore`/`TcPreparedTarget`、稳定 ID、目标无关分析事实和缓存身份。
+- 复用 G17 类型描述符 side table 和 G22 目标 manifest。
+- V0/A0 workload、setup/run/reset 成本分离和元数据预算。
+- AOT 目标专属事实缓存，不强制消费 VM 紧凑执行表示。
 
-### 1.2 产品结果
+### 1.2 G23b 范围
 
-O2 获得首批确定性、可逐项关闭的 TAC 优化，且不改变静态接受集和可观察行为；优化器只消费 G23a 有效事实，不依赖 G23b VM 池化。
+- `TcVmPreparedProgram` 与 `TcVmRunState` 分离。
+- `D+1` 帧描述符、frame mem/temps/regs 惰性池、call args 和 memmove scratch 池。
+- 静态对象、帧内对象和全局帧地址索引。
+- 单主执行循环、观测/调试/trap 慢路径外联。
 
-### 1.3 非目标
+### 1.3 产品结果
 
-- 不引入 SSA、regalloc、内联、控制流特化或 `@fast` 承诺消费。
-- 不改变 CFG 可达性、DI、调用顺序、I/O 提交或浮点异常顺序。
-- 不删除 raw asm、volatile、调用或可能 trap 的操作。
-- 不把时间/RSS 作为确定性字段或唯一性能证据。
+G23a 让 VM/AOT 和优化器共享稳定执行事实；G23b 在证明收益后消除 VM 逐调用临时分配并降低查找成本。G23b 失败不阻塞 G24。
+
+### 1.4 非目标
+
+- 不引入 JIT、SSA、regalloc、内联或控制流特化。
+- 不改变语言语义、trap 顺序、stats/trace/GDB、reset 或目标产物格式。
+- 不强制 AOT 消费 VM 紧凑执行表示。
+- 不在收益未证明时产品化 G23b。
 
 ## 2. 能力矩阵
 
 | 能力 | VM W32 | VM W64 | 四 AOT profile | 说明 |
 | --- | --- | --- | --- | --- |
-| O0 零 pass | 必选 | 必选 | 必选 | 保持基线 |
-| O2 pass 骨架 | 必选 | 必选 | 必选 | G24 |
-| 常量合并 | 必选 | 必选 | 必选 | 精确、无 trap |
-| add-zero | 必选 | 必选 | 必选 | 仅整数 |
-| copy propagation | 必选 | 必选 | 必选 | 仅标量 |
-| 无效果消除 | 必选 | 必选 | 必选 | 严格证明 |
-| SSA/regalloc/inline | 不支持 | 不支持 | 不支持 | 非目标 |
-| G23b 依赖 | 无 | 无 | 无 | 不阻塞 G24 |
+| PreparedCore/Target | 必选 | 必选 | 必选 | G23a |
+| 稳定 ID/schema | 必选 | 必选 | 必选 | G23a |
+| AOT 事实缓存 | 不适用 | 不适用 | 必选 | G23a |
+| VM RunState 分离 | 必选 | 必选 | 不适用 | G23b |
+| VM 帧/scratch 池 | 必选 | 必选 | 不适用 | G23b |
+| 对象/帧索引 | 必选 | 必选 | 不适用 | G23b |
+| G23b 产品化 | 条件项 | 条件项 | 不适用 | 原型证明收益后进入 |
 
 ## 3. 里程碑
 
-### M0：pass 与观察契约冻结
+### M0：V0/A0 与 schema 冻结
 
-- 冻结 PhaseSpec、pass schema、顺序、回滚开关、源观察映射和回滚 tag。
-- 冻结被消除指令的 GDB 步进语义和 O0/O2 trace/stats 报告规则。
-- 冻结性能计数和独立 Oracle。
+- 冻结 workload、输出 Oracle、热路径计数、元数据预算和回滚 tag。
+- 冻结稳定 ID、PreparedCore/Target、缓存身份和失效 schema。
+- 冻结 G23a/G23b 独立 go/no-go 条件。
 
-### M1：pass 框架
+### M1：G23a 事实层
 
-- 实现 required/produced/invalidated analyses、确定性 worklist 和缓存身份。
-- 实现 O0/O2 管线、逐 pass 关闭和最终 prepare 顺序。
+- 实现稳定 unit/type/field/call/object/instr/debug ID。
+- 实现目标无关事实和目标专属事实。
+- 实现缓存身份、默认全失效和防御性检查。
 
-### M2：首批 pass
+### M2：G23a 验证
 
-- 实现精确常量合并、整数 add-zero、标量 copy 传播和无 trap/无效果消除。
-- 实现源 ID、linemap 和 trace/stats 观察映射。
+- 完成 schema、查找对拍、四 profile、ABI fuzz、确定性和零回归。
+- 生成 G23a gate 证据；G24 可据此启动。
 
-### M3：验证与对抗
+### M3：G23b 原型与产品化
 
-- 完成每 pass 正确性说明、正负向 fixture、回滚开关和至少一个负向变异。
-- 完成四 profile、W32/W64、checked、ABI、差分、调试和确定性对拍。
+- 实现 VM RunState、帧/scratch 池和对象/帧索引原型。
+- 对拍现有 VM Oracle、tie-break、trace/stats/GDB/reset。
+- 原型未证明收益时记录不适用，不进入产品路径。
 
-### M4：gate 与 R4 发布
+### M4：G23b 验证与 gate
 
-- 完成性能计数、全套对抗、closeout 和发布审计。
-- 生成 `gate-v0.0.60`，关闭 G24，执行 R4 正式 Release。
+- 完成深递归、大对象、OOM、ASan/LSan、性能和确定性对抗。
+- 生成 `gate-v0.0.60-g23a`；G23b 产品化时生成 `gate-v0.0.60-g23b`，未证明收益时生成显式 N/A 决策记录。
 
 ## 4. 测试体系
 
 | 层级 | 覆盖 |
 | --- | --- |
-| Pass 框架 | 顺序、worklist、保留/失效、缓存身份、逐 pass 关闭 |
-| 常量合并 | 整数、浮点、signed zero、NaN、Inf、异常优先级、profile |
-| add-zero | 两个操作数位置、strict/wrap、W32/W64、负向浮点/ptradd |
-| copy 传播 | 标量、trap 顺序、volatile/asm/I/O 边界、源映射 |
-| 无效果消除 | trap、内存/设备/I/O/平台效果、终止、CFG/DI |
-| 观察 | trace/stats 源 IR 语义、linemap、GDB 断点/单步、reset |
-| 产物 | O0/O2 分别确定、asm/obj/elf/flat、DWARF |
-| 对抗 | 每 pass 至少一个负向变异、地址相关结果、指针身份、raw asm |
+| Schema/ID | 稳定顺序、模块/源/IR 顺序、版本、缓存身份 |
+| 事实层 | 类型、字段、调用、对象、帧、Region、效果摘要 |
+| AOT | ABI/frame/slot/saved mask/FP、符号/section/label、manifest 一致 |
+| 失效 | IR 变换、默认全失效、过期缓存拒绝 |
+| VM 池 | `D+1`、size-class、惰性分配、call args/memmove scratch |
+| 索引 | containment、one-past、type match、start 最大、size 最小 |
+| 观测 | 单主循环、慢路径、linemap、trace/stats/GDB/restart/reset |
+| 对抗 | OOM、ASan/LSan、深递归、大对象、tie-break、缓存错配 |
 
 ## 5. 独立 Oracle 与对抗
 
-- 语义期望来自标准、独立解释器和明确真值表，不由优化后 VM 输出回填。
-- O0/O2 对拍覆盖 stdout、首 trap、trap 顺序、终止、提交和已定义值。
-- 浮点常量期望由共享语义核独立探针产生，禁止宿主 `fenv`、扩展精度、FMA、FTZ/DAZ。
-- 负向变异必须覆盖 add-zero 错误扩展到浮点、copy 传播跨越 trap、死代码消除删除 volatile/asm、分析失效遗漏和源映射丢失。
+- V0/A0 输出期望来自现有 VM Oracle 和标准，不来自新事实层自身。
+- 查找 Oracle 独立实现现有线性查找和 tie-break，与索引结果对拍。
+- 缓存身份 Oracle 独立验证 IR、profile、checked、工具链、registry 和 manifest 哈希。
+- 负向变异必须覆盖稳定 ID 顺序、失效遗漏、tie-break 改变、帧池地址越界和观测状态保存恢复遗漏。
 
 ## 6. 验收标准
 
-G24 通过必须同时满足：
+G23a 通过必须同时满足：
 
-1. pass schema、固定顺序、回滚开关、源观察映射和 GDB 步进语义已冻结。
-2. O0 保持零 pass；O2 仅启用首批四个 pass。
-3. 每个 pass 有独立正确性说明、正负向 fixture 和至少一个负向变异。
-4. 优化不改变静态接受集、首诊、trap 存在性/顺序、stdout、提交、终止和安全代码 UB 性质。
-5. 常量合并保持 profile 精度、signed zero、NaN 位模式和浮点异常顺序。
-6. add-zero 仅处理整数；copy 传播仅处理标量；无效果消除严格排除 raw asm、volatile、调用和可能 trap 操作。
-7. 优化器只消费冻结 IR 和 G23a 有效事实；最终 prepare 在全部 pass 之后。
-8. O0/O2 trace/stats 默认报告源 IR 语义；linemap、GDB 和产物确定性通过。
-9. 四 profile、W32/W64、checked、ABI、差分、独立语义 Oracle 和对抗通过。
-10. 性能使用指令数、产物尺寸和分配次数证明；时间/RSS 只作观测。
-11. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
-12. 无 SKIP；`gate-v0.0.60`、证据和回滚说明完整；R4 正式 Release 一致。
+1. PreparedCore/Target、稳定 ID、缓存身份和失效 schema 已冻结。
+2. 类型事实复用 G17 side table，目标事实与 G22 manifest 一致。
+3. AOT 只共享目标无关事实，不强制消费 VM 执行表示。
+4. 元数据额外内存、setup 分配和查找操作数达到 M0 门槛。
+5. 四 profile、checked、W32/W64、ABI fuzz、确定性和零回归通过。
+6. 独立 schema、查找和缓存身份 Oracle 及负向变异通过。
+7. `gate-v0.0.60-g23a`、证据和回滚说明完整。
+
+G23b 通过必须同时满足：
+
+1. VM PreparedProgram 与 RunState 分离，reset/restart 语义保持一致。
+2. 正常执行路径消除每次调用的帧内存和 args 临时分配。
+3. 索引复现 containment、one-past、type match、start 最大和 size 最小 tie-break。
+4. 单主执行循环和慢路径外联不改变 trap、stats、trace、GDB 和 reset。
+5. 深递归、大对象、OOM、ASan/LSan、性能和确定性对抗通过。
+6. 原型未证明收益时明确不适用，不计入交付。
+7. 产品化时 `gate-v0.0.60-g23b`、证据和回滚说明完整；未产品化时 N/A 决策记录完整且不计入交付能力。
+
+共同出口：
+
+1. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
+2. 无 SKIP；`gate-v0.0.60-g23a`、证据和回滚说明完整；G23b 具有 gate tag 或显式 N/A 决策记录。
+3. G23b 失败不阻塞 G24。
 
 ## 7. 复现入口
 
 ```sh
-ctest --test-dir .tmp/build --output-on-failure -R '^(contract\.|ir\.|vm\.|backend\.|conformance\.|determinism\.|adversarial\.)'
+ctest --test-dir .tmp/build --output-on-failure -R '^(vm\.|backend\.|conformance\.|determinism\.|adversarial\.)'
 python3 tests/closeout.py --build-dir .tmp/build
 ```
 
@@ -119,7 +138,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 
 ## 8. 交付
 
-- 0.0.60 工具链版本、pass schema 和 G24 记录。
-- `gate-v0.0.60` 与 R4 正式 Release。
-- O0/O2 pass 管线、首批四个 pass、分析失效和源观察映射。
+- 0.0.60 工具链版本、执行事实 schema 和 G23a/G23b 记录。
+- `gate-v0.0.60-g23a` 与 R4 证据；G23b 附 gate tag 或显式 N/A 决策记录。
+- PreparedCore/Target、稳定 ID、缓存身份、VM RunState、池和索引。
 - README、AGENTS、CHANGELOG、文档地图和测试 README 同步。

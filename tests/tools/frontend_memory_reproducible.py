@@ -112,6 +112,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--build-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--phase", choices=("Bfa", "Bfb"), default="Bfa")
+    parser.add_argument("--fixture", choices=("FM-00", "FM-14", "FM-15"), default="FM-00")
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -131,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
             work = Path(temporary)
             candidate_report_path = work / "candidate-core.json"
             run([sys.executable, str(BASELINE), "--build-dir", str(build_dir),
-                 "--phase", "Bfa", "--fixture", "FM-00", "--output",
+                 "--phase", args.phase, "--fixture", args.fixture, "--output",
                  str(candidate_report_path), "--report-kind", "deterministic_core",
                  "--repeat", "1", "--verify-repeat"], ROOT, 600)
             candidate_report = json.loads(candidate_report_path.read_text(encoding="utf-8"))
@@ -149,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
                 binaries.append(digest(binary))
                 report = work / f"core-{name}.json"
                 run([sys.executable, str(BASELINE), "--build-dir", str(build),
-                     "--phase", "Bfa", "--fixture", "FM-00", "--output", str(report),
+                     "--phase", args.phase, "--fixture", args.fixture, "--output", str(report),
                      "--report-kind", "deterministic_core", "--repeat", "1",
                      "--verify-repeat"], ROOT, 600)
                 reports.append(json.loads(report.read_text(encoding="utf-8")))

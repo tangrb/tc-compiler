@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:frontend-performance-fixture-manifest:1",
+  "title": "TC frontend performance fixture manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "generator", "fixtures"],
+  "properties": {
+    "schema": { "const": "tc-frontend-performance-fixtures-v1" },
+    "generator": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "const": "tests/tools/frontend_performance_fixtures.py" },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "fixtures": {
+      "type": "array", "minItems": 1,
+      "items": { "$ref": "#/$defs/fixture" }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "bytes": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+    "fixture": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "path", "source_bytes", "sha256", "topology", "materialized"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^FP-[A-Z0-9-]+$" },
+        "path": { "type": "string", "minLength": 1 },
+        "source_bytes": { "$ref": "#/$defs/bytes" },
+        "sha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
+        "topology": { "type": "object", "additionalProperties": true },
+        "materialized": { "type": "boolean" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "materialized": { "const": true } } },
+          "then": { "properties": { "sha256": { "$ref": "#/$defs/sha256" } } }
+        }
+      ]
+    }
+  }
+}

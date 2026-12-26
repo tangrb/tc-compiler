@@ -12,8 +12,8 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Contract version | `2` |
 | Toolchain version | `0.0.52` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, and 0.0.52 core frontend-memory optimization with G16a evidence/security hardening |
-| Gates | G0–G15 PASS; G16a candidate verification in progress; G16b pending |
-| Current stage | v0.0.51 is released; 0.0.52 G16a active tag is `gate-v0.0.52-g16a-corrective-3`, awaiting final ASan after CI dependency-install hardening; G16b is not yet accepted |
+| Gates | G0–G15 PASS; G16a candidate verification in progress; G16b local closeout complete |
+| Current stage | v0.0.51 is released; 0.0.52 G16a active tag is `gate-v0.0.52-g16a-corrective-3`, awaiting final ASan after CI dependency-install hardening; G16b local Bfb, CTest 175/175 and closeout 51/51 pass, while the formal tag awaits a clean candidate commit and signed CI/ASan evidence |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -21,7 +21,7 @@ four-profile 4 KiB alignment, runtime modularization, section GC, `D+1` frames, 
 artifact/determinism gates. Version 0.0.49 delivers field/small-struct copy, frame/call and floating-point
 fast paths, with ARM32 F64 remaining software-implemented. Both releases closed G12 and G13 respectively.
 Later version order is defined in the
-[TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md).
+[TC Development Goal Plan 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md).
 
 The 0.0.50 [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
 [inline assembly/runtime intrinsics design](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
@@ -280,21 +280,23 @@ publication.
 ### Verification status
 
 - The default build registers 166 CTests, including 86 fast tests; `TC_FRONTEND_MEMORY_STATS=ON` adds 9 entries for 175 total. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
-- PRs run fast and impacted tests, with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated `conformance.s10_long_branch` evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`; macOS records it as isolated acceptance evidence, and Linux validates that report against the macOS build artifact before merging it into the G16 bundle. ASan core excludes `frontend.memory_reproducible`, which requires a non-sanitizer Release candidate. Long-branch log/JUnit evidence is included in the signed G16 bundle and rerun independently by Release.
+- PRs run fast and impacted tests, with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated `conformance.s10_long_branch` evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`; macOS records it as isolated acceptance evidence, and Linux validates that report against the macOS build artifact before merging it into the G16a/G16b bundles. ASan core excludes `frontend.memory_reproducible`, which requires a non-sanitizer Release candidate. Long-branch log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G15 PASS; G16a candidate verification is in progress.** Versions 0.0.48–0.0.51 are released; the current language/contract versions are 0.0.50/2.
-- 0.0.52 G16a delivers older-block-preserving arena release, strict time gates with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, corrected `parse_other`/IR copied-byte telemetry and automated W32 DI. All M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass. FM-00 Bfa CLI peak is 49,412,080 B, FM-SMALL remains 196,608 B, and the 512 KiB/1 MiB/4 MiB stress fixtures pass. Active corrective tag `gate-v0.0.52-g16a-corrective-3` is used for final verification after CI dependency-install hardening. G16b remains pending.
-- Local Homebrew Clang statistics-build verification on the current branch passes: **175/175** CTests, **51/51** closeout checks, **79/79** critical source/evidence mutants, **76** frontend-memory fail-closed checks, **8/8** focused ASan/UBSan checks (plus one fixture setup) and **411** release-workflow adversarial checks.
-- Current gate contracts require rollback tags to point exactly at the evidence commit, include long-branch log/JUnit evidence in the signed G16 bundle, default CI token permissions to read-only, and record AOT workspace parent-fd/leaf/directory identity with fail-closed replacement handling. `release.layout` covers symlinked-TMPDIR path redaction.
+- The 0.0.53/G16c design, development/test plan, PhaseSpec, acceptance plan and schemas are drafts. No product capability or CTest entry is implemented yet, and G17 must wait for G16c to pass.
+- 0.0.52 G16a delivers older-block-preserving arena release, strict time gates with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, corrected `parse_other`/IR copied-byte telemetry and automated W32 DI. All M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass. FM-00 Bfa CLI peak is 49,412,080 B, FM-SMALL remains 196,608 B, and the 512 KiB/1 MiB/4 MiB stress fixtures pass. Active corrective tag `gate-v0.0.52-g16a-corrective-3` is used for final verification after CI dependency-install hardening. G16b local Bfb budgets, M4 N/A and evidence tooling pass, while the formal tag awaits a clean candidate commit and signed CI/ASan evidence.
+- Local Homebrew Clang statistics-build verification on the current branch passes: **175/175** CTests, **51/51** closeout checks, **79/79** critical source/evidence mutants, **76** frontend-memory fail-closed checks, **8/8** focused ASan/UBSan checks (plus one fixture setup) and **417** release-workflow adversarial checks.
+- Current gate contracts require rollback tags to point exactly at the evidence commit, include long-branch log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and record AOT workspace parent-fd/leaf/directory identity with fail-closed replacement handling. `release.layout` covers symlinked-TMPDIR path redaction.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
-- CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. The macOS `test-host` job builds, runs host smoke, records isolated `frontend.memory_time` acceptance and long-branch evidence, and prepares G16 reports, stress/reproducible and ASan evidence on one runner, avoiding repeated hosted macOS arm64 runner acquisition. The Linux `g16-evidence` job validates the macOS acceptance commit/worktree/toolchain/cache/build-artifact identity before bundling, attesting and uploading. Typed stress, reproducible-build and ASan/UBSan evidence is included, and `time_sampling` binds the frozen iteration count, warmup count and candidate/baseline observational report hashes. Release verifies all three same-commit bundles and their semantics, then reruns long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
+- CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. The macOS `test-host` job builds, runs host smoke, records isolated `frontend.memory_time` acceptance and long-branch evidence, and prepares G16 reports, stress/reproducible and ASan evidence on one runner, avoiding repeated hosted macOS arm64 runner acquisition. The Linux `g16-evidence` job validates the macOS acceptance commit/worktree/toolchain/cache/build-artifact identity before bundling, attesting and uploading. Typed stress, reproducible-build and ASan/UBSan evidence is included, and `time_sampling` binds the frozen iteration count, warmup count and candidate/baseline observational report hashes. Release verifies all four same-commit bundles and their semantics, then reruns long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
   the [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md) and
   [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md),
   the [0.0.52 M2 record](docs/gates/TC-M2记录-0.0.52.md),
    the [0.0.52 M3 record](docs/gates/TC-M3记录-0.0.52.md),
    the [0.0.52 G16a record](docs/gates/TC-G16a门禁报告-0.0.52.md),
+   the [0.0.52 G16b record](docs/gates/TC-G16b门禁报告-0.0.52.md),
   the [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md),
   the [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md),
   the [G14 record](docs/gates/TC-G14门禁报告-0.0.50.md),
@@ -309,19 +311,20 @@ publication.
 | 0.0.50 | Inline assembly and hidden runtime intrinsics | G14 |
 | 0.0.51 | Release orchestration, gate tags and release-safety hardening | G15 |
 | 0.0.52 | Compiler front-end memory and compile-time performance | G16a/G16b |
-| 0.0.53 | SLI, type descriptors, metadata region, generational objects and typed allocator | G17 |
-| 0.0.54 | Frame-local scratch and fixed-depth Region Allocator | G18 |
-| 0.0.55 | G19a caller-buffer I/O and G19b Region formatting | G19a/G19b |
-| 0.0.56 | ISR event queue, safe-point dispatch and deterministic interrupts | G20 |
-| 0.0.57 | TaskDesc, schedule table, RAM manifest and static tasks | G21 |
-| 0.0.58 | Continuous target manifest and private link-boundary freeze | G22 |
-| 0.0.59 | G23a execution facts and G23b VM run-state pooling | G23a/G23b |
-| 0.0.60 | Deterministic TAC optimizer | G24 |
+| 0.0.53 | Front-end algorithmic complexity, compile-performance architecture and AOT source-file locations | G16c |
+| 0.0.54 | SLI, type descriptors, metadata region, generational objects and typed allocator | G17 |
+| 0.0.55 | Frame-local scratch and fixed-depth Region Allocator | G18 |
+| 0.0.56 | G19a caller-buffer I/O and G19b Region formatting | G19a/G19b |
+| 0.0.57 | ISR event queue, safe-point dispatch and deterministic interrupts | G20 |
+| 0.0.58 | TaskDesc, schedule table, RAM manifest and static tasks | G21 |
+| 0.0.59 | Continuous target manifest and private link-boundary freeze | G22 |
+| 0.0.60 | G23a execution facts and G23b VM run-state pooling | G23a/G23b |
+| 0.0.61 | Deterministic TAC optimizer | G24 |
 
-Each required gate produces an immutable rollback tag: single gates use `gate-vX.Y.Z`, and subgates use `gate-vX.Y.Z-g<gate>`. A conditional subgate that is not started records an explicit N/A decision. Formal Releases are batched into the R0–R4 release trains and verify that every required gate tag is an ancestor of the final candidate commit. G19a does not depend on G18, G24 depends only on G23a, and G23b does not enter the product path unless its prototype proves a benefit. Later designs must satisfy the A1–A10 admission constraints. Fixed-buffer and string standard libraries, core arrays, core strings/literals, source-level C FFI, general concurrency and SSA/regalloc/inlining stay outside the mainline.
+Each required gate produces an immutable rollback tag: single gates use `gate-vX.Y.Z`, and subgates use `gate-vX.Y.Z-g<gate>`. A conditional subgate that is not started records an explicit N/A decision. Formal Releases are batched into the R0–R4 release trains and verify that every required gate tag is an ancestor of the final candidate commit. G16c is a mandatory prerequisite for G17 standard-library implementation; R1/`v0.0.52` is unchanged and G16c belongs to R2. G19a does not depend on G18, G24 depends only on G23a, and G23b does not enter the product path unless its prototype proves a benefit. Later designs must satisfy the A1–A10 admission constraints. Fixed-buffer and string standard libraries, core arrays, core strings/literals, source-level C FFI, general concurrency and SSA/regalloc/inlining stay outside the mainline.
 
 Dependencies, milestones, risks and exit conditions are defined in the
-[TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md).
+[TC Development Goal Plan 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md).
 
 ## Contracts and limits
 
@@ -358,7 +361,7 @@ from `PATH`.
 | [TC Development Test Plan 0.0.46](docs/plans/TC开发测试计划-0.0.46.md) | Stages, gates, coverage and traceability |
 | [TC Development and Debugging Toolchain 0.0.47](docs/designs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
 | [TC Project Model 0.0.47](docs/designs/TC工程模型-0.0.47.md) | Project layout, `tc.project`, init/test, root anchor and path rules |
-| [TC Development Goal Plan 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md) | Version goals, milestones, dependencies, risks and acceptance gates |
+| [TC Development Goal Plan 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md) | Version goals, milestones, dependencies, risks and acceptance gates |
 | [TC Development Test Plan 0.0.48](docs/plans/TC开发计划-0.0.48.md) | 0.0.48 development/test plan and G12 gate |
 | [TC Runtime Modularization Design 0.0.48](docs/designs/TC运行时模块化设计-0.0.48.md) | 0.0.48 modules, private APIs, build/link and arena design |
 | [TC Backend Efficiency Design 0.0.49](docs/designs/TC后端执行效率设计-0.0.49.md) | Field/copy, frame/call, floating-point, report and backend-capability contracts |
@@ -367,16 +370,21 @@ from `PATH`.
 | [TC Development Test Plan 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
 | [TC Front-end Memory Optimization Design 0.0.52](docs/designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
 | [TC Development Test Plan 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5, memory baselines, focused tests, adversarial coverage and G16a/G16b gates |
+| [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | Front-end hot paths, deterministic indexes, operation counts, scale fixtures and AOT source-file locations |
+| [TC Development Test Plan 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c performance architecture, operation counts, semantic-dense scale, AOT source-file boundaries and rollback |
+| [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, acceptance, conditional items and rollback contract |
+| [TC G16c Acceptance Plan 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, oracles, hard gates, adversarial mutations, N/A rules and sign-off checklist |
 | [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md) | Frontend-memory baseline, frozen thresholds and reproduction commands |
 | [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, B1 results, evidence entry points and current limits |
 | [0.0.52 M2 record](docs/gates/TC-M2记录-0.0.52.md) | SEM DI sparsification, B2 results, evidence entry points and current limits |
 | [0.0.52 M3 record](docs/gates/TC-M3记录-0.0.52.md) | Lifecycle and retained index, B3 results, evidence entry points and current limits |
 | [0.0.52 G16a record](docs/gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and current-candidate formal-freeze status |
+| [0.0.52 G16b record](docs/gates/TC-G16b门禁报告-0.0.52.md) | Scale-expansion gate, Bfa/Bfb, M4 N/A, reproducible builds and dual-bundle evidence chain |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
 | [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |
 | [G15 gate record](docs/gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration and local gate conclusion |
-| [Gate status](docs/gates/README.en.md) | G0–G16a conclusions and evidence entry points |
+| [Gate status](docs/gates/README.en.md) | G0–G16c conclusions and evidence entry points |
 | [Adversarial testing and review plan](docs/process/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

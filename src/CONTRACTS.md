@@ -1119,10 +1119,10 @@ implementation error; allocation failure follows the common OOM path.
   `TC_CE_LITERAL_TYPE`; see the language standard §2.4.
 - Heap objects created by the runtime library are not exposed to core programs;
   heap-region addresses that are not language objects report
-  `TC_RE_ADDR_UNAVAILABLE`.  The allocator seam stays private.  The 0.0.53 plan is
+  `TC_RE_ADDR_UNAVAILABLE`.  The allocator seam stays private.  The 0.0.54 plan is
   manual typed `alloc`/`free`; it does not introduce GC, reference counting,
   finalizers or automatic reclamation.  See the
-   [0.0.51–0.0.60 development goal plan](../docs/plans/TC开发目标规划-0.0.51-0.0.60.md).
+   [0.0.51–0.0.61 development goal plan](../docs/plans/TC开发目标规划-0.0.51-0.0.61.md).
 - Strict `and`/`or` evaluation is auditable only through emitted assembly: the
   VM evaluates both operand loads unconditionally, and TC operands are pure
   (§1 forbids nested expressions), so differential execution cannot observe a
@@ -1142,7 +1142,7 @@ Current implementation status:
 | CFG/DI fixed-point and return reachability | implemented (internal per unit) |
 | CT allowlist/evaluation/caching | implemented |
 | final `TcInstr`/`TcIR`/`TcUnit` materialization and printing | implemented |
-| heap/runtime-library objects | not implemented; planned for 0.0.53 as manual `alloc`/`free` |
+| heap/runtime-library objects | not implemented; planned for 0.0.54 as manual `alloc`/`free` |
 | AArch64/ARM32/RISC-V lowering, ABI and frame layout | implemented (W=64 and W=32) |
 | checked build (VM, AArch64, ARM32 and RISC-V) | implemented |
 | freestanding/bare-metal platform instances, 32-bit backends | implemented |
@@ -1165,7 +1165,9 @@ Current implementation status:
 | 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds |
 | 0.0.52 M2 SEM DI sparsification | reachable candidate filtering, parameter-free DI bits, linear CFG fast path, 256-candidate chunk pools, virtual diagnostic sequence/ordered insertion, 4096/OOM priority and DI telemetry implemented; FM-00 B2 meets frozen M2 thresholds |
 | 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds |
-| 0.0.52 G16a core frontend memory | compact analysis arenas, older-block-preserving host arena release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, strict non-sanitizer time checks with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, W32/W64 DI automation, complete `parse_other`/IR copied-byte telemetry, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 with `time_sampling` implemented; typed stress/reproducible/ASan/long-branch evidence, exact rollback-tag commit binding, strict closeout logs/JUnit and actual-compiler identity are validated; CI defaults to read-only token permissions and AOT workspace cleanup records parent-fd/leaf/directory identity; sanitizer builds skip only Release wall-time bands; current worktree candidate passes local G16a verification, while its CI/ASan, signed bundle and corrective gate tag remain pending; the existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`; G16b pending |
+| 0.0.52 G16a core frontend memory | compact analysis arenas, older-block-preserving host arena release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, strict non-sanitizer time checks with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, W32/W64 DI automation, complete `parse_other`/IR copied-byte telemetry, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 with `time_sampling` implemented; typed stress/reproducible/ASan/long-branch evidence, exact rollback-tag commit binding, strict closeout logs/JUnit and actual-compiler identity are validated; CI defaults to read-only token permissions and AOT workspace cleanup records parent-fd/leaf/directory identity; sanitizer builds skip only Release wall-time bands; current worktree candidate passes local G16a verification, while its CI/ASan, signed bundle and corrective gate tag remain pending; the existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`; G16b local closeout is complete |
+| 0.0.52 G16b scale evidence | FM-14/FM-15 Bfa/Bfb deterministic and observational reports, M4 not-applicable decision validation, Bfb/FM-14 reproducible builds, dual G16a/G16b evidence generation and attestation, and Release workflow enforcement implemented; local Bfb budgets, full CTest 175/175 and closeout 51/51 pass, while the formal gate tag remains pending a clean candidate commit and signed CI/ASan evidence |
+| 0.0.53 G16c compile-performance architecture | detailed design, development/test plan, draft PhaseSpec, acceptance plan and performance/evidence schemas exist; no product index, operation-count probe, dynamic AOT source-file table or G16c CTest is implemented; G17 implementation remains blocked until G16c passes |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

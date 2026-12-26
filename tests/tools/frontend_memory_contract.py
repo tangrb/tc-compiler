@@ -1305,7 +1305,9 @@ def validate_stress_report(path: Path, evidence: dict | None = None,
 
 def validate_reproducible_report(path: Path, candidate_hash: str,
                                  candidate_report: dict | None = None,
-                                 descriptor: dict | None = None) -> dict:
+                                  descriptor: dict | None = None,
+                                  expected_phase: str = "Bfa",
+                                  expected_fixture: str = "FM-00") -> dict:
     require(path.is_file() and not path.is_symlink(), f"invalid reproducible report: {path}")
     report = load_json(path)
     exact_fields(report, {
@@ -1342,7 +1344,8 @@ def validate_reproducible_report(path: Path, candidate_hash: str,
                 f"reproducible measurement hash drifted: {measured}")
         retained = load_json(measured)
         validate_report(retained)
-        require(retained["phase"] == "Bfa" and retained["fixture_id"] == "FM-00" and
+        require(retained["phase"] == expected_phase and
+                retained["fixture_id"] == expected_fixture and
                 retained["report_kind"] == "deterministic_core",
                 "reproducible measurement identity drifted")
         canonical = hashlib.sha256(

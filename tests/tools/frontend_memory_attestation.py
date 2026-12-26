@@ -22,23 +22,28 @@ def require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def expected_tests(phase: dict) -> set[str]:
+def expected_tests(phase: dict, gate: str) -> set[str]:
     tests = {"ctest.full_regression", "ctest.adversarial", "closeout",
              "release.s10_audit", "docs.cleanup"}
     for criterion in phase["acceptance_criteria"]:
-        if criterion["gate"] == "G16a":
+        if criterion["gate"] == gate:
             tests.update(criterion["tests"])
     return tests
 
 
 def verify(bundle: Path, repo: str, workflow: str, ref: str, commit: str, *,
-           no_attestation: bool = False, build_dir: Path | None = None) -> dict:
+           no_attestation: bool = False, build_dir: Path | None = None,
+           expected_gate: str | None = None) -> dict:
     bundle = bundle.resolve()
     evidence_path = bundle / "g16-evidence.json"
     require(evidence_path.is_file() and not evidence_path.is_symlink(),
             f"missing G16 evidence bundle: {evidence_path}")
     evidence = contract.load_json(evidence_path)
     phase = contract.load_json(contract.PHASE_SPEC)
+    gate = evidence.get("gate")
+    require(gate in contract.GATES, "invalid G16 evidence gate")
+    if expected_gate is not None:
+        require(gate == expected_gate, "G16 evidence gate does not match the requested gate")
     require(evidence.get("commit") == commit,
             "G16 evidence commit does not match the audited commit")
     expected_full = expected_adversarial = None
@@ -49,7 +54,7 @@ def verify(bundle: Path, repo: str, workflow: str, ref: str, commit: str, *,
         expected_adversarial = {name for name in registered
                                 if name.startswith("adversarial.")}
     result = contract.validate_evidence(
-        evidence, phase, expected_tests(phase), set(phase["adversarial_mutations"]),
+        evidence, phase, expected_tests(phase, gate), set(phase["adversarial_mutations"]),
         evidence_root=bundle, require_gate_tag=True,
         expected_full_tests=expected_full,
         expected_adversarial_tests=expected_adversarial)
@@ -60,7 +65,7 @@ def verify(bundle: Path, repo: str, workflow: str, ref: str, commit: str, *,
 
 
 def selftest() -> int:
-    evidence = {"commit": "a" * 40}
+    evidence = {"commit": "a" * 40, "gate": "G16a"}
     phase = {"acceptance_criteria": [], "adversarial_mutations": []}
     with tempfile.TemporaryDirectory(prefix="g16-attestation-", dir=ROOT / ".tmp") as tmp:
         root = Path(tmp)
@@ -75,6 +80,16 @@ def selftest() -> int:
                     "gate-tag validation was disabled")
             require(attest.call_args.kwargs["commit"] == "a" * 40,
                     "attestation was not bound to the audited commit")
+        evidence["gate"] = "G16b"
+        (root / "g16-evidence.json").write_text(json.dumps(evidence), encoding="utf-8")
+        with mock.patch.object(contract, "load_json", side_effect=[evidence, phase]), \
+                mock.patch.object(contract, "validate_evidence", return_value={"gate": "G16b"}) as validate, \
+                mock.patch.object(acceptance_bundle, "verify_attestation"):
+            result = verify(root, "owner/repo", ".github/workflows/ci.yml",
+                            "refs/tags/v0.0.52", "a" * 40, expected_gate="G16b")
+            require(result["gate"] == "G16b", "G16b gate was not reported")
+            require(validate.call_args.args[2] == expected_tests(phase, "G16b"),
+                    "G16b attestation used the wrong test set")
         with mock.patch.object(contract, "load_json", side_effect=[evidence, phase]), \
                 mock.patch.object(contract, "validate_evidence", return_value={"gate": "G16a"}), \
                 mock.patch.object(acceptance_bundle, "verify_attestation",
@@ -106,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ref", required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--build-dir", type=Path)
+    parser.add_argument("--gate", choices=("G16a", "G16b"))
     parser.add_argument("--no-attestation", action="store_true")
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args(argv)
@@ -118,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--build-dir is required with --check")
         result = verify(args.check, args.repo, args.workflow, args.ref,
                         args.commit, no_attestation=args.no_attestation,
-                        build_dir=args.build_dir)
+                        build_dir=args.build_dir, expected_gate=args.gate)
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"frontend-memory attestation: {exc}", file=sys.stderr)
         return 1

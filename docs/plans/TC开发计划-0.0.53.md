@@ -2,125 +2,360 @@
 
 ## 0. 文档定位
 
-- 文档状态：重建版草案；G17 M0 冻结 PhaseSpec、能力矩阵、schema、验收命令和回滚点后进入实现。
-- 交付基线：0.0.52 工具链，语言/契约为 0.0.50/2，G0–G16b 已通过。
+- 文档状态：重建版草案；G16c M0 冻结 PhaseSpec、能力矩阵、度量 schema、验收命令和回滚点后进入实现。
+- 交付基线：0.0.52 工具链，语言/契约为 0.0.50/2；进入实现前 G16a/G16b 必须已通过。
 - 工具链版本目标：`0.0.53`；语言版本保持 `0.0.50`；契约版本保持 `2`。
-- 验收门禁：G17；发布列车：R2。
-- 详细设计以 [TC 动态内存与宿主对象详细设计 0.0.53](../designs/TC动态内存与宿主对象详细设计-0.0.53.md) 为准。
-- 共同契约以 [TC 阶段共同契约 0.0.51–0.0.60](../designs/TC阶段共同契约-0.0.51-0.0.60.md) 为准。
-- 本文不改变语言标准、诊断集合、核心 opcode 或公共 ABI。
+- 验收门禁：G16c；发布列车：R2。
+- 详细设计以 [TC 编译性能架构与算法复杂度设计 0.0.53](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md) 为准。
+- 机器可读范围见 [TC PhaseSpec 0.0.53](TC-PhaseSpec-0.0.53.json)。
+- 验收流程见 [G16c 验收方案 0.0.53](TC-G16c验收方案-0.0.53.md)。
+- 共同契约以 [TC 阶段共同契约 0.0.51–0.0.61](../designs/TC阶段共同契约-0.0.51-0.0.61.md) 为准。
+- 本文不改变语言标准、诊断集合、核心 opcode、冻结 IR 或公共 ABI。
+
+### 0.1 规范分层
+
+- 出口准则、G16c、语义/IR/诊断/退出码和失败关闭是 `CONTRACT`。
+- 测试入口、workload、fixture、原始计数日志和报告是 `EVIDENCE`。
+- 模块名、容器布局、分析算法和工具方案是 `GUIDANCE`。
+- 文档、生成器和门禁不得形成闭环自证；产品行为必须由独立探针、Oracle 或对拍锚定。
+
+### 0.2 证据等级
+
+| 等级 | 本版用途 |
+| --- | --- |
+| E0 | 设计、计划、PhaseSpec 和 schema 只证明义务与形状 |
+| E1 | 真实源码、fixture、manifest 和 loader 证明文件存在与可解析 |
+| E2 | 可执行 harness 与负向变异证明失败关闭 |
+| E3 | 独立操作计数探针、产品测试和 profile 探针证明特定行为 |
+| E4 | 跨 profile、确定性、对抗和发布证据证明系统级回归 |
+
+本文件当前不包含 E3/E4 实现证据，也不声明 G16c PASS。
 
 ## 1. 范围与产品结果
 
 ### 1.1 范围
 
-- SLI manifest、标准库保留身份和私有 include root。
-- 版本化私有类型描述符 side table。
-- 保留 runtime metadata 区及统一资源账单。
-- 代际对象句柄、堆对象描述符、checked shadow 和地址有序 free-list allocator。
-- typed allocation/free intrinsic 与具体 API 生成器。
-- `std.mem` 标量和标准库结构体具体 API。
+- SEM 成员与局部变量索引。
+- 声明语句到局部槽位的直接映射。
+- CT/IR 函数成员、函数 ID 和静态对象映射。
+- AArch64/ARM32/RISC-V32 源文件定位表动态化。
+- 编译性能操作计数、分配计数、内存和时间证据。
+- 语义密集型规模 fixture 与防退化对抗。
 
 ### 1.2 产品结果
 
-TC 程序可以显式分配、释放具体类型堆对象，并获得确定的对象身份、边界、生命期和 checked 行为；标准库获得后续 Region 和 I/O 可复用的 SLI、类型描述符和 metadata 基础。
+TC 前端在标准库大规模扩展前完成算法复杂度硬化：已知热路径不再依赖无界线性扫描，规模扩展可独立度量，AOT 源文件定位不再隐藏固定 256 限制，且语义、诊断、IR、产物、调试和确定性零回归。
 
 ### 1.3 非目标
 
-- 不引入 GC、引用计数、finalizer、自动回收或 `realloc`。
-- 不引入源码泛型、`void*`、`ptr<void>`、方法或运算符重载。
-- 不引入公共 C ABI、公共运行时符号或源码级 C FFI。
-- 不在首版开放任意用户结构体分配；具体包装生成器为后续独立门禁预留。
+- SSA、regalloc、内联、JIT、前端并行和优化器 pass。
+- 公共性能 CLI、源码性能注解或公共 C ABI。
+- 跨宿主墙钟排名和广义生产就绪度结论。
+- 默认流式 Lexer；仅作为 M0 条件项。
+- 修改 4 MiB 源码、8192 模块、4096 诊断等既有上限。
 
 ## 2. 能力矩阵
 
-| 能力 | VM W32 | VM W64 | 四 AOT profile | 说明 |
-| --- | --- | --- | --- | --- |
-| typed alloc/free | 必选 | 必选 | 必选 | 标量和标准库结构体 |
-| 代际对象句柄 | 必选 | 必选 | 必选 | 不静默回绕 |
-| metadata 区 | 必选 | 必选 | 必选 | 独立于语言堆 |
-| checked shadow | 必选 | 必选 | 必选 | checked 只增加 UB 检测 |
-| 用户结构体生成 | 不支持 | 不支持 | 不支持 | 后续独立冻结 |
-| `realloc` | 不支持 | 不支持 | 不支持 | 首版非目标 |
+| 能力 | VM W32 | VM W64 | AArch64 user | AArch64 bare-metal | ARM32 bare-metal | RISC-V32 bare-metal |
+| --- | --- | --- | --- | --- | --- | --- |
+| 前端语义与诊断 | 必选回归 | 必选回归 | 必选回归 | 必选回归 | 必选回归 | 必选回归 |
+| 编译期索引 | 宿主能力 | 宿主能力 | 宿主能力 | 宿主能力 | 宿主能力 | 宿主能力 |
+| AOT source-file 表 | 不适用 | 不适用 | 必选 | 必选 | 必选 | 必选 |
+| 操作计数遥测 | 私有统计构建 | 私有统计构建 | 私有统计构建 | 私有统计构建 | 私有统计构建 | 私有统计构建 |
+| 规模 fixture | 静态检查 | 静态检查 | asm/elf 冒烟 | asm/elf 冒烟 | asm/elf 冒烟 | asm/elf 冒烟 |
+| 确定性 | 必选 | 必选 | 必选 | 必选 | 必选 | 必选 |
 
-## 3. 里程碑
+## 3. 质量目标
 
-### M0：契约与 schema 冻结
+### 3.1 正确性
 
-- 冻结 SLI、类型描述符 side table、metadata manifest、对象句柄和 allocator schema。
-- 冻结具体 API 列表、生成器输入输出、profile 能力和回滚 tag。
-- 冻结 OOM、n=0、溢出、double-free、悬垂和 ID 耗尽行为。
+| 编号 | 目标 | 验收方式 |
+| --- | --- | --- |
+| C1 | 语法、类型、const_expr、诊断码和诊断顺序不变 | 全量 static/runtime conformance、diagnostics golden/JSON |
+| C2 | 首声明、可见性、public/private 和 import 解析不变 | 独立语义对拍、重复名称 fixture |
+| C3 | 冻结 IR、类型身份、对象布局和 source span 不变 | IR dump、结构体尺寸、跨阶段身份测试 |
+| C4 | VM/AOT stdout、trap、提交、调试和产物不变 | 差分、平台、linemap/GDB 和确定性套件 |
+| C5 | OOM、非法 ID、索引损坏和部分构建失败关闭 | fault injection、负向变异、产物不存在断言 |
 
-### M1：标准库基础与类型描述符
+### 3.2 确定性
 
-- 实现保留 `std` 身份、私有 include root 和 SLI manifest 校验。
-- 实现由冻结 `TcType`/`TcStructDef` 生成 side table。
-- 实现具体 API 生成器和身份/签名负向测试。
+| 编号 | 目标 | 验收方式 |
+| --- | --- | --- |
+| D1 | hash 探测和扩容不改变诊断、IR 或产物顺序 | 重复构建逐字节比较 |
+| D2 | source-file 下标由首次观察顺序决定 | 跨根/重复发射比较 |
+| D3 | 索引不引入地址、随机数或墙钟 | 确定性报告字段审计 |
+| D4 | 相同输入在不同工作树路径下保持显示路径规则 | 既有跨根确定性套件 |
 
-### M2：metadata 区与对象模型
+### 3.3 性能与资源
 
-- 实现 metadata 区初始化、预算、耗尽和重置。
-- 实现对象描述符、代际句柄、稳定哈希查找和 checked shadow。
-- 实现对象表与字段子对象派生。
+| 编号 | 目标 | 验收方式 |
+| --- | --- | --- |
+| P1 | 热路径查询为期望 O(1)，构建为 O(n) | 操作计数模型、源码审计、负向变异 |
+| P2 | 索引常驻内存不抵消 G16a 收益 | arena peak、分配和复制预算 |
+| P3 | 普通小程序不回退 | 冻结审查带/失败带 |
+| P4 | 墙钟只作观测或冻结双阈值输入 | Stats OFF 配对 B0/Bf |
+| P5 | AOT source-file 无隐藏固定 256 限制 | 255/256/257 产品测试 |
 
-### M3：分配器与 intrinsics
+正式数值、fixture 和统计口径由 M0 冻结；当前草案不得直接用于 PASS/FAIL 判定。
 
-- 实现地址有序边界标签 free-list、对齐、拆分、合并和确定性 OOM。
-- 追加 typed alloc intrinsic，保留 raw heap ID 为 reserved。
-- VM/AOT 接入堆区对象查询，移除“堆区一律拒绝”旧路径。
+## 4. Fixture 与度量
 
-### M4：标准库与验证
+### 4.1 Fixture ID
 
-- 发布 `std.mem` 具体 API 和独立 stdlib 版本。
-- 完成分配器 Oracle、指针模型、四 profile、差分、确定性和对抗。
-- 生成 `gate-v0.0.53`，关闭 G17。
+| ID 前缀 | 类别 | 规模 | 目的 |
+| --- | --- | --- | --- |
+| `FP-SMALL` | 普通小程序 | 38 B | 小程序回退基线 |
+| `FP-TOP-*` | 顶层变量 | 0.5/1/2/4 MiB | 局部槽位与静态对象映射 |
+| `FP-FUN-*` | 函数 | 0.5/1/2/4 MiB | 成员查找、CT/IR 函数映射 |
+| `FP-STRUCT-*` | 结构体 | 0.5/1/2/4 MiB | 类型成员与局部查找 |
+| `FP-CALL-*` | 多参数调用 | 0.5/1/2/4 MiB | 函数 ID 与调用解析 |
+| `FP-SWITCH-*` | switch/标签 | 0.5/1/2/4 MiB | 标签、局部查找与控制流 |
+| `FP-LONGID-*` | 长标识符 | 0.5/1/2/4 MiB | hash 与字符串比较成本 |
+| `FP-COMMENT-*` | 注释 | 0.5/1/2/4 MiB | Lex/Parse 对照 |
+| `FP-IMPORT-*` | 多模块 | 1/4/16/32/64/128/256 | 模块与 AOT source-file 边界 |
 
-## 4. 测试体系
+函数和调用 fixture 绑定根模块与库模块总字节数；每个规模点唯一，不得重复计入拟合。
 
-| 层级 | 覆盖 |
-| --- | --- |
-| Schema/身份 | SLI、side table、metadata manifest、生成器伪造、版本不匹配 |
-| Allocator 单元 | 对齐、拆分、合并、first-fit、OOM、double-free、耗尽 |
-| 对象模型 | 边界、字段子对象、one-past、悬垂、类型不匹配、代际句柄 |
-| Checked | defined shadow、freed/undefined、checked/release 差异 |
-| VM/AOT | 四 profile、W32/W64、分配序列、trap 和确定性 |
-| 前端集成 | 标准库模块增长、G16 预算回归、模块身份和 include root |
-| 对抗 | 元数据破坏、伪对象、hash 碰撞、ID 回绕、生成器伪造、预算耗尽 |
+### 4.2 指标
 
-## 5. 独立 Oracle 与对抗
+- `frontend.member_lookup_operations`
+- `frontend.local_lookup_operations`
+- `frontend.function_lookup_operations`
+- `frontend.static_lookup_operations`
+- `frontend.source_file_lookup_operations`
+- `frontend.index_allocations`
+- `frontend.index_copied_bytes`
+- `frontend.index_peak_bytes`
+- `cli.arena_peak_bytes`
+- `process.maxrss_bytes`（仅观测）
+- `compile.wall_ns`（仅观测或冻结双阈值输入）
 
-- 分配器状态机 Oracle 独立推导块拆分、合并、分配地址顺序和 OOM。
-- 指针模型 Oracle 独立推导 live/one-past/dangling、字段边界和类型匹配。
-- schema 解码器独立验证 side table 和 metadata manifest，不使用被测生成器作为唯一 oracle。
-- 负向变异必须覆盖 ID/generation 回绕、metadata 区借用语言堆、SLI 身份伪造和 checked shadow 遗漏。
+### 4.3 采样候选规则
 
-## 6. 验收标准
+M0 必须冻结或替换以下候选值：
 
-G17 通过必须同时满足：
+- 1 次 warmup；
+- 默认 5 次重复；
+- ≥2 MiB 慢用例 3 次；
+- 报告中位数、CV 和原始样本；
+- Stats OFF 测时间，Stats ON 测操作计数、内存和复制；
+- B0/Bf 同宿主、同工具链、同 profile、同 fixture 身份；
+- 跳过显式记录且不计为通过。
 
-1. SLI、side table、metadata manifest、对象句柄和 allocator schema 已冻结并版本化。
-2. 公共 API 仅为具体函数；无源码泛型、`void*`、公共 C ABI 或公共运行时符号。
-3. 分配结果零初始化；n=0、大小溢出、OOM、double-free 和 ID 耗尽行为确定。
-4. VM/AOT 在四 profile、W32/W64 上行为一致；地址相关结果按环境定义处理。
-5. checked 覆盖悬垂、越界、one-past、类型不匹配和未初始化/已释放 shadow。
-6. metadata 区独立记账，不隐式借用语言堆、普通帧或设备区。
-7. 独立分配器 Oracle、指针 Oracle、schema 解码和负向变异通过。
-8. 0.0.52 前端内存预算能够吸收标准库模块增长。
-9. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
-10. 无 SKIP；`gate-v0.0.53`、证据和回滚说明完整。
+## 5. 测试体系
 
-## 7. 复现入口
+### 5.1 CTest 入口
+
+M0 冻结后至少注册：
+
+| 入口 | 覆盖 | 建议标签 |
+| --- | --- | --- |
+| `toolchain.frontend_performance_contract` | PhaseSpec、schema、fixture 哈希、条件项和 gate tag | `toolchain`, `fast` |
+| `frontend.performance_unit` | 索引语义、可见性、顺序、生命周期和直接映射 | `unit`, `fast` |
+| `frontend.performance_scale` | 唯一规模点、操作计数、分配和内存 | `toolchain`, `slow` |
+| `frontend.performance_time` | Stats OFF 配对 B0/Bf、冻结采样 | `toolchain`, `slow` |
+| `frontend.performance_reproducible` | 候选编译器/参数绑定和报告一致性 | `toolchain`, `slow` |
+| `adversarial.frontend_performance` | 索引与 source-file 负向变异 | `adversarial`, `slow` |
+
+硬门槛进入 slow/gate 套件，不进入 PR fast 套件。既有 `frontend.unit`、`sem.unit`、`ct.unit`、`ir.unit`、`oom.unit`、AOT、平台、调试和确定性套件继续必选。
+
+### 5.2 单元与语义对拍
+
+- 成员索引：首成员、重复成员、import、Self、public/private。
+- 局部索引：参数、变量、常量、当前声明、重复名称、可见性边界。
+- 直接映射：statement/parse/decl 边界、`SIZE_MAX`、稀疏键回退。
+- CT/IR：函数 ID 顺序、静态对象身份、跨模块引用。
+- source-file：首次观察顺序、重复文件、不同显示路径、255/256/257。
+- OOM：每个索引分配点和扩容点。
+
+### 5.3 负向变异
+
+至少覆盖：
+
+1. 删除成员索引插入。
+2. 同名成员覆盖首索引。
+3. 局部索引忽略 `visible_from`。
+4. `stmt_to_local` 偏移一位。
+5. IRGen 局部索引暴露当前声明。
+6. CT parse→retained 映射错位。
+7. IR function ID 映射使用错误模块。
+8. static object 映射返回相邻对象。
+9. source-file hash 返回错误有序下标。
+10. source-file 动态表恢复固定 256 上限。
+11. hash 扩容依赖遍历顺序。
+12. 索引 OOM 后继续发布部分 IR/产物。
+
+每个变异必须由聚焦测试杀死，并记录证据哈希。
+
+## 6. 阶段计划
+
+### M0：冻结性能架构
+
+交付：
+
+- 冻结热路径、复杂度预算、fixture、指标 schema 和验收命令。
+- 建立 B0 操作计数、分配、内存和时间基线。
+- 冻结负向变异和条件项规则。
+- PhaseSpec `status=frozen` 并绑定 commit。
+
+出口：
+
+- fixture manifest 由真实文件生成并校验。
+- 每个正式门槛绑定 metric ID、fixture ID、profile、构建身份和判定方向。
+- B0 报告可重复生成。
+- 不修改产品行为。
+
+### M1：局部查找与槽位映射
+
+交付：
+
+- `SemLocalIndex`。
+- `stmt_to_local` 直接映射。
+- `UnitBuild` 局部索引。
+- 可见性、首声明和重复名称对拍。
+
+出口：
+
+- `local_slot`/`lookup_local`/`find_local` 热路径不再无界线性扫描。
+- 操作计数符合 M0 模型。
+- 聚焦单元、语义对拍和小程序回退通过。
+
+### M2：成员与函数映射
+
+交付：
+
+- SEM 临时成员索引。
+- retained member hash 复用。
+- CT parse→retained 直接映射。
+- IR function ID 与 static object 映射。
+
+出口：
+
+- `find_member`、`func_member_index`、`func_id_for`、`static_object_for` 热路径不再无界线性扫描。
+- 多模块、同名和失败路径测试通过。
+- 内存与复制预算不超 M0 门槛。
+
+### M3：AOT 源文件表
+
+交付：
+
+- 三后端动态有序 `source_files`。
+- 确定性 `source_file_hash`。
+- 255/256/257 边界测试。
+- trap/location 元数据确定性。
+
+出口：
+
+- 移除固定 `TC_*_MAX_SOURCE_FILES=256` 能力上限。
+- 容量耗尽按 OOM/70 处理。
+- 无部分产物发布。
+- 四 profile 产物确定性零回归。
+
+### M4：规模、对抗与门禁
+
+交付：
+
+- 完整规模矩阵和操作计数拟合。
+- 全套负向变异。
+- 完整 CTest、全套对抗、确定性和 closeout。
+- G16c 证据 bundle 与 `gate-v0.0.53-g16c`。
+
+出口：
+
+- 满足 [G16c 验收方案](TC-G16c验收方案-0.0.53.md) 全部条件。
+- 无 SKIP，无未实现项冒充完成。
+- 发布审计和 `docs.cleanup` 通过。
+
+## 7. 性能测量
+
+### 7.1 测量方法
+
+- 直接 API 与 CLI 分开。
+- stdin/stdout/stderr、输出路径、profile、构建模式和工具链显式记录。
+- 操作计数、分配、arena peak、RSS 和墙钟分层报告。
+- B0/Bf 使用相同冻结算术、脚本和 fixture manifest。
+- 时间取中位数和冻结尾统计量，不进入确定性字段。
+- 规模拟合每个 `(kind, fixture_id)` 唯一，重复测量只保留一个有效点。
+
+### 7.2 复杂度判定
+
+正式门槛由 M0 冻结。判定必须同时考虑：
+
+- 热路径源码审计：不存在无界线性扫描；
+- 操作计数：总比较/探测次数符合冻结模型；
+- 内存与分配：索引成本符合冻结预算；
+- 语义与确定性：零回归。
+
+log-log 斜率只作诊断/观测，不得在未冻结时单独作为硬门禁。
+
+### 7.3 候选验收命令
 
 ```sh
-ctest --test-dir .tmp/build --output-on-failure -R '^(runtime\.|vm\.|conformance\.s11_|determinism\.s11|adversarial\.)'
-python3 tests/closeout.py --build-dir .tmp/build
+cmake -S . -B .tmp/build-0.0.53 -DCMAKE_C_COMPILER=clang
+cmake --build .tmp/build-0.0.53
+ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
+  -R '^(toolchain\.frontend_performance_contract|frontend\.performance_.*|adversarial\.frontend_performance)$'
+ctest --test-dir .tmp/build-0.0.53 --output-on-failure
+ctest --test-dir .tmp/build-0.0.53 --output-on-failure -R '^adversarial\.'
+python3 tests/closeout.py --build-dir .tmp/build-0.0.53
+python3 tests/tools/docs_cleanup_check.py
 ```
 
-新增套件在 M0b 注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
+上述入口在 M0 注册前仅为计划，不得表述为当前可执行能力。
 
-## 8. 交付
+## 8. 验收条件
 
-- 0.0.53 工具链版本、SLI/stdlib API 版本和 G17 记录。
-- `gate-v0.0.53` 与 R2 证据。
-- `std.mem`、类型描述符 side table、metadata manifest 和具体 API 生成器。
+G16c-AC01–G16c-AC12 的完整契约、Oracle 和证据要求见 [G16c 验收方案](TC-G16c验收方案-0.0.53.md)。摘要：
+
+1. PhaseSpec、fixture、指标和正式门槛冻结。
+2. 热路径无界线性扫描已消除或约束。
+3. 操作计数符合冻结复杂度预算。
+4. 内存、分配和复制预算满足。
+5. 普通小程序不回退。
+6. AOT 255/256/257 行为正确。
+7. 语义、诊断、IR、产物、调试和确定性零回归。
+8. 负向变异全部杀死。
+9. 完整 CTest、对抗、发布审计和 closeout 通过。
+10. 条件项有明确 completed/N/A 记录。
+11. 证据 bundle schema 和逐文件哈希通过。
+12. `gate-v0.0.53-g16c` 为 annotated tag 且精确指向 evidence commit。
+
+## 9. 证据 bundle
+
+至少包含：
+
+- PhaseSpec、schema、fixture manifest 和脚本 SHA-256；
+- commit、source tree、候选二进制和工具链身份；
+- B0/B1/B2/B3/Bfc 操作计数、分配、内存和观测报告；
+- 每个规模点的原始样本和去重拟合数据；
+- CTest/JUnit、对抗变异、确定性、调试和 ASan/UBSan 证据；
+- 条件项决策；
+- closeout 记录；
+- 回滚 tag 和独立通过决策。
+
+measurement 以 `(kind, fixture_id)` 为唯一键；跳过不得计为通过；时间戳必须为合法 RFC3339。
+
+## 10. 条件项
+
+- 流式 Lexer 默认 `not_applicable`。
+- 仅当 M0 证据证明 Lex/Parse 为 G16c 主要瓶颈时，另行冻结范围、阈值和回滚点。
+- 条件项不计入已交付能力。
+- 32 位宿主未验证时记录 `not_verified`，不以 W32 target 回归替代。
+
+## 11. 回滚与发布
+
+- G16c 失败只回滚本版索引、度量与 AOT source-file 改动，不撤销 G16a/G16b。
+- G16c 通过后生成 `gate-v0.0.53-g16c`。
+- R1/`v0.0.52` 范围不变；G16c 纳入 R2，R2 终点为 `v0.0.56`。
+- G17 只有在 G16c 通过后才能进入 M0 冻结和实现。
+- 已发布 tag 不可移动；修复使用新的 corrective tag。
+
+## 12. 交付物
+
+- 0.0.53 工具链版本。
+- 编译性能架构详细设计和本开发测试计划。
+- G16c PhaseSpec、验收方案和 schema。
+- 新增 CTest、fixture 生成器、manifest、traceability 和性能工具。
+- G16c 证据 bundle、门禁记录和 gate tag。
 - README、AGENTS、CHANGELOG、文档地图和测试 README 同步。
+- R2 列车终点候选提交。

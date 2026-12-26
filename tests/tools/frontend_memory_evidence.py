@@ -225,6 +225,118 @@ def copy_asan_evidence(log: Path, junit: Path, output_dir: Path) -> dict:
     }
 
 
+def validate_m4_decision(path: Path) -> dict:
+    report = load_json(path)
+    require(isinstance(report, dict), "M4 decision must be an object")
+    require(set(report) == {
+        "schema", "id", "status", "reason", "thresholds", "measurements",
+        "counts_as_delivered_capability",
+    }, "M4 decision fields drifted")
+    require(report["schema"] == "tc-g16b-m4-decision-v1", "invalid M4 decision schema")
+    require(report["id"] == "M4", "invalid M4 decision id")
+    require(report["status"] in {"completed", "not_applicable"},
+            "invalid M4 decision status")
+    require(isinstance(report["reason"], str) and report["reason"],
+            "M4 decision reason is required")
+    require(report["counts_as_delivered_capability"] is False,
+            "M4 decision cannot count as delivered capability")
+    thresholds = report["thresholds"]
+    require(isinstance(thresholds, dict) and thresholds, "M4 thresholds are required")
+    require(set(thresholds) == {
+        "one_mib_cli_arena_peak_bytes_final", "four_mib_budget_bytes",
+        "one_mib_frontend_nallocations_max", "four_mib_frontend_nallocations_max",
+        "one_mib_driver_preflight_nallocations_max",
+        "four_mib_driver_preflight_nallocations_max",
+    }, "M4 threshold fields drifted")
+    require(all(type(value) is int and value >= 0 for value in thresholds.values()),
+            "M4 thresholds must be nonnegative integers")
+    measurements = report["measurements"]
+    require(isinstance(measurements, list) and len(measurements) == 2,
+            "M4 decision needs FM-14 and FM-15 measurements")
+    by_fixture = {}
+    for item in measurements:
+        require(isinstance(item, dict), "M4 measurement must be an object")
+        fixture = item.get("fixture_id")
+        require(fixture in {"FM-14", "FM-15"} and fixture not in by_fixture,
+                "invalid or duplicate M4 measurement fixture")
+        for key in ("cli_arena_peak_bytes", "frontend_nallocations",
+                    "driver_preflight_nallocations"):
+            require(type(item.get(key)) is int and item[key] >= 0,
+                    f"invalid M4 measurement {key}")
+        for key in ("deterministic_sha256", "observational_sha256"):
+            require(isinstance(item.get(key), str) and
+                    re.fullmatch(r"[0-9a-f]{64}", item[key]) is not None,
+                    f"invalid M4 measurement {key}")
+        by_fixture[fixture] = item
+    require(set(by_fixture) == {"FM-14", "FM-15"}, "M4 measurement set is incomplete")
+    require(by_fixture["FM-14"]["cli_arena_peak_bytes"] <=
+            thresholds["one_mib_cli_arena_peak_bytes_final"],
+            "M4 FM-14 arena threshold exceeded")
+    require(by_fixture["FM-15"]["cli_arena_peak_bytes"] <=
+            thresholds["four_mib_budget_bytes"], "M4 FM-15 arena threshold exceeded")
+    require(by_fixture["FM-14"]["frontend_nallocations"] <=
+            thresholds["one_mib_frontend_nallocations_max"],
+            "M4 FM-14 frontend allocation threshold exceeded")
+    require(by_fixture["FM-15"]["frontend_nallocations"] <=
+            thresholds["four_mib_frontend_nallocations_max"],
+            "M4 FM-15 frontend allocation threshold exceeded")
+    require(by_fixture["FM-14"]["driver_preflight_nallocations"] <=
+            thresholds["one_mib_driver_preflight_nallocations_max"],
+            "M4 FM-14 preflight allocation threshold exceeded")
+    require(by_fixture["FM-15"]["driver_preflight_nallocations"] <=
+            thresholds["four_mib_driver_preflight_nallocations_max"],
+            "M4 FM-15 preflight allocation threshold exceeded")
+    return report
+
+
+def validate_m4_decision_measurements(report: dict, measurements: list[dict],
+                                      output_dir: Path) -> None:
+    by_key = {(item["fixture_id"], item["kind"], item["report_kind"]): item
+              for item in measurements}
+    for item in report["measurements"]:
+        fixture = item["fixture_id"]
+        core = by_key[(fixture, "Bfb", "deterministic_core")]
+        observational = by_key[(fixture, "Bfb", "observational_full")]
+        require(item["deterministic_sha256"] == core["sha256"] and
+                item["observational_sha256"] == observational["sha256"],
+                f"M4 decision report hash drifted: {fixture}")
+        core_report = load_json(evidence_file(output_dir, core["path"],
+                                              "M4 deterministic measurement"))
+        require(item["cli_arena_peak_bytes"] == core_report["cli_arena_peak_bytes"] and
+                item["frontend_nallocations"] == sum(
+                    stage["nallocations"]
+                    for stage in core_report["stages"].values()) and
+                item["driver_preflight_nallocations"] ==
+                core_report["driver_preflight"]["nallocations"],
+                f"M4 decision measurement drifted: {fixture}")
+
+
+def copy_m4_decision(source: Path, output_dir: Path,
+                     measurements: list[dict]) -> list[dict]:
+    report = validate_m4_decision(source)
+    validate_m4_decision_measurements(report, measurements, output_dir)
+    target = output_dir / "evidence/conditional/M4.json"
+    digest = copy_artifact(source, target)
+    return [{
+        "id": "M4", "status": report["status"],
+        "evidence": target.relative_to(output_dir).as_posix(), "sha256": digest,
+    }]
+
+
+def supplemental_artifact_refs(supplemental: dict) -> list[dict]:
+    refs = []
+    stress = supplemental["stress"]
+    refs.append({"path": stress["path"], "sha256": stress["sha256"]})
+    refs.extend(stress["measurements"])
+    reproducible = supplemental["reproducible"]
+    refs.append({"path": reproducible["path"], "sha256": reproducible["sha256"]})
+    refs.extend(reproducible["reports"])
+    asan = supplemental["asan"]
+    refs.append({"path": asan["log"], "sha256": asan["log_sha256"]})
+    refs.append({"path": asan["junit"], "sha256": asan["junit_sha256"]})
+    return refs
+
+
 def copy_long_branch_evidence(log: Path, junit: Path, output_dir: Path) -> list[dict]:
     target_dir = output_dir / "evidence/tests/long-branch"
     log_target = target_dir / "ctest.log"
@@ -658,11 +770,15 @@ def generate(args: argparse.Namespace) -> dict:
                           "evidence": target.relative_to(output_dir).as_posix(),
                           "sha256": file_sha256(target)})
 
-    candidate_report = load_json(supplied[("FM-00", "Bfa", "deterministic_core")]) \
-        if args.gate == "G16a" else None
+    candidate_report_key = (("FM-00", "Bfa", "deterministic_core")
+                            if args.gate == "G16a"
+                            else ("FM-14", "Bfb", "deterministic_core"))
+    candidate_report = load_json(supplied[candidate_report_key])
     require(args.asan_junit is not None, "ASan JUnit evidence is required")
     validate_reproducible_report(args.reproducible_report, candidate_hash,
-                                 candidate_report)
+                                 candidate_report,
+                                 expected_phase=candidate_report["phase"],
+                                 expected_fixture=candidate_report["fixture_id"])
     validate_asan_log(args.asan_log)
     validate_asan_junit(args.asan_junit)
     stress = validate_stress_report(
@@ -679,6 +795,8 @@ def generate(args: argparse.Namespace) -> dict:
     artifact_sources = [source for source in artifact_sources if source is not None]
     artifact_sources.extend(args.artifact)
     artifacts = list(host_artifacts) + long_branch_artifacts
+    if args.gate == "G16b":
+        artifacts.extend(supplemental_artifact_refs(supplemental))
     seen = set()
     for index, source in enumerate(artifact_sources):
         require(source.is_file() and not source.is_symlink(), f"invalid artifact: {source}")
@@ -689,11 +807,13 @@ def generate(args: argparse.Namespace) -> dict:
         digest = copy_artifact(source, target)
         artifacts.append({"path": target.relative_to(output_dir).as_posix(), "sha256": digest})
 
-    fixture_ids = {"FM-00", "FM-SMALL"}
+    fixture_ids = {"FM-00", "FM-SMALL"} if args.gate == "G16a" else {"FM-14", "FM-15"}
     fixtures = [{"id": item["id"], "source_bytes": item["source_bytes"],
                  "sha256": item["sha256"]} for item in manifest["fixtures"]
                 if item["id"] in fixture_ids]
     generated_at = args.generated_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    conditional_items = copy_m4_decision(args.m4_decision, output_dir, measurements) \
+        if args.gate == "G16b" else []
     bundle = {
         "schema": "tc-g16-evidence-v2", "gate": args.gate,
         "generated_at": generated_at, "commit": commit,
@@ -701,11 +821,12 @@ def generate(args: argparse.Namespace) -> dict:
         "provenance": provenance,
         "fixtures": fixtures, "measurements": measurements, "tests": tests,
         "adversarial_mutations": mutations, "closeout": closeout,
-        "supplemental": supplemental,
-        "conditional_items": [],
+        "conditional_items": conditional_items,
         "artifacts": artifacts, "rollback_tag": gate_tag(phase, args.gate),
         "decision": {"result": "pass", "reason": "all frozen G16 artifacts validated"},
     }
+    if args.gate == "G16a":
+        bundle["supplemental"] = supplemental
     artifacts.append({"path": closeout_path.relative_to(output_dir).as_posix(),
                       "sha256": file_sha256(closeout_path)})
     result = validate_evidence(bundle, phase, expected_tests(phase, args.gate),
@@ -753,6 +874,8 @@ def selftest() -> dict:
     require(not mutation_kill("di-candidate-omission: SURVIVED"), "kill parser accepted survival")
     require("frontend.memory_stress" in expected_tests(phase, "G16a"),
             "G16a test set is missing the stress entry")
+    require("frontend.memory_stress" in expected_tests(phase, "G16b"),
+            "G16b test set is missing the stress entry")
     with tempfile.TemporaryDirectory(prefix="frontend-evidence-selftest-", dir=ROOT / ".tmp") as tmp:
         root = Path(tmp)
         binary = root / "candidate.bin"
@@ -956,6 +1079,67 @@ def selftest() -> dict:
             '<testsuite tests="1" failures="0" errors="0" skipped="0" disabled="0">'
             f'<testcase name="{LONG_BRANCH_TEST}"/></testsuite>', encoding="utf-8")
         validate_long_branch_junit(long_branch_junit)
+        m4_decision = root / "M4.json"
+        m4_decision.write_text(json.dumps({
+            "schema": "tc-g16b-m4-decision-v1",
+            "id": "M4",
+            "status": "not_applicable",
+            "reason": "selftest",
+            "thresholds": phase["metrics"]["frozen_thresholds"]["G16b"],
+            "measurements": [{
+                "fixture_id": fixture,
+                "cli_arena_peak_bytes": 0,
+                "frontend_nallocations": 0,
+                "driver_preflight_nallocations": 0,
+                "deterministic_sha256": "0" * 64,
+                "observational_sha256": "0" * 64,
+            } for fixture in ("FM-14", "FM-15")],
+            "counts_as_delivered_capability": False,
+        }), encoding="utf-8")
+        validate_m4_decision(m4_decision)
+        m4_valid = json.loads(m4_decision.read_text(encoding="utf-8"))
+        forged = json.loads(m4_decision.read_text(encoding="utf-8"))
+        forged["measurements"][0]["cli_arena_peak_bytes"] = \
+            forged["thresholds"]["one_mib_cli_arena_peak_bytes_final"] + 1
+        m4_decision.write_text(json.dumps(forged), encoding="utf-8")
+        try:
+            validate_m4_decision(m4_decision)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("M4 decision validator accepted an over-threshold measurement")
+        m4_root = root / "m4-evidence"
+        m4_root.mkdir()
+        m4_measurements = []
+        for item in m4_valid["measurements"]:
+            fixture = item["fixture_id"]
+            core_path = m4_root / f"{fixture}-core.json"
+            observational_path = m4_root / f"{fixture}-observational.json"
+            core_payload = {
+                "cli_arena_peak_bytes": 0,
+                "stages": {"lex": {"nallocations": 0}},
+                "driver_preflight": {"nallocations": 0},
+            }
+            core_path.write_text(json.dumps(core_payload), encoding="utf-8")
+            observational_path.write_text(json.dumps(core_payload), encoding="utf-8")
+            item["deterministic_sha256"] = file_sha256(core_path)
+            item["observational_sha256"] = file_sha256(observational_path)
+            m4_measurements.extend([
+                {"fixture_id": fixture, "kind": "Bfb",
+                 "report_kind": "deterministic_core", "path": core_path.name,
+                 "sha256": item["deterministic_sha256"]},
+                {"fixture_id": fixture, "kind": "Bfb",
+                 "report_kind": "observational_full", "path": observational_path.name,
+                 "sha256": item["observational_sha256"]},
+            ])
+        validate_m4_decision_measurements(m4_valid, m4_measurements, m4_root)
+        m4_valid["measurements"][0]["deterministic_sha256"] = "0" * 64
+        try:
+            validate_m4_decision_measurements(m4_valid, m4_measurements, m4_root)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("M4 decision validator accepted a drifted report hash")
         long_branch_log.write_text("1/1 tests passed\n", encoding="utf-8")
         try:
             validate_long_branch_log(long_branch_log)
@@ -1069,7 +1253,7 @@ def selftest() -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--gate", choices=("G16a",), default="G16a")
+    parser.add_argument("--gate", choices=("G16a", "G16b"), default="G16a")
     parser.add_argument("--build-dir", type=Path, default=ROOT / ".tmp/build-0.0.52")
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--commit", default="")
@@ -1091,6 +1275,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--asan-junit", type=Path)
     parser.add_argument("--long-branch-log", type=Path)
     parser.add_argument("--long-branch-junit", type=Path)
+    parser.add_argument("--m4-decision", type=Path)
     parser.add_argument("--artifact", action="append", type=Path, default=[])
     parser.add_argument("--generated-at")
     parser.add_argument("--time-iterations", type=int)
@@ -1112,6 +1297,10 @@ def main(argv: list[str] | None = None) -> int:
             if not args.commit:
                 args.commit = subprocess.check_output(
                     ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            if args.gate == "G16b" and args.m4_decision is None:
+                parser.error("--m4-decision is required for G16b")
+            if args.gate == "G16a" and args.m4_decision is not None:
+                parser.error("--m4-decision is only valid for G16b")
             if args.time_iterations is None:
                 parser.error("--time-iterations is required")
             result = generate(args)

@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:g16c-evidence:1",
+  "title": "TC G16c gate evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "gate", "generated_at", "commit", "phase_spec_sha256",
+    "provenance", "fixtures", "measurements", "tests", "adversarial_mutations",
+    "closeout", "conditional_items", "artifacts", "rollback_tag", "decision"
+  ],
+  "properties": {
+    "schema": { "const": "tc-g16c-evidence-v1" },
+    "gate": { "const": "G16c" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "commit": { "$ref": "#/$defs/commit" },
+    "phase_spec_sha256": { "$ref": "#/$defs/sha256" },
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["phase_spec_schema_sha256", "performance_report_schema_sha256", "fixture_manifest_sha256", "fixture_manifest_schema_sha256", "gate_evidence_schema_sha256", "toolchain_manifest_sha256", "measurement_script_sha256", "baseline_binary_sha256", "candidate_binary_sha256", "source_tree_sha256", "validator_sha256", "toolchain_manifest_path", "candidate_binary_path", "worktree_dirty"],
+      "properties": {
+        "phase_spec_schema_sha256": { "$ref": "#/$defs/sha256" },
+        "performance_report_schema_sha256": { "$ref": "#/$defs/sha256" },
+        "fixture_manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "fixture_manifest_schema_sha256": { "$ref": "#/$defs/sha256" },
+        "gate_evidence_schema_sha256": { "$ref": "#/$defs/sha256" },
+        "toolchain_manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "measurement_script_sha256": { "$ref": "#/$defs/sha256" },
+        "baseline_binary_sha256": { "$ref": "#/$defs/sha256" },
+        "candidate_binary_sha256": { "$ref": "#/$defs/sha256" },
+        "source_tree_sha256": { "$ref": "#/$defs/sha256" },
+        "validator_sha256": { "$ref": "#/$defs/sha256" },
+        "toolchain_manifest_path": { "type": "string", "minLength": 1 },
+        "candidate_binary_path": { "type": "string", "minLength": 1 },
+        "worktree_dirty": { "type": "boolean" }
+      }
+    },
+    "fixtures": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "source_bytes", "sha256"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^FP-[A-Z0-9-]+$" },
+          "source_bytes": { "$ref": "#/$defs/bytes" },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "measurements": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["kind", "fixture_id", "report_kind", "path", "sha256", "report_schema", "commit", "source_tree_sha256", "binary_path", "binary_sha256"],
+        "properties": {
+          "kind": { "enum": ["B0", "B1", "B2", "B3", "Bfc"] },
+          "fixture_id": { "type": "string", "pattern": "^FP-[A-Z0-9-]+$" },
+          "report_kind": { "enum": ["deterministic_core", "observational_full"] },
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "report_schema": { "const": "tc-frontend-performance-v1" },
+          "commit": { "$ref": "#/$defs/commit" },
+          "source_tree_sha256": { "$ref": "#/$defs/sha256" },
+          "binary_path": { "type": ["string", "null"] },
+          "binary_sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "tests": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "result", "evidence", "sha256"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "result": { "enum": ["pass", "fail"] },
+          "evidence": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "adversarial_mutations": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "killed", "evidence", "sha256"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "killed": { "type": "boolean" },
+          "evidence": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "closeout": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "commit", "records"],
+      "properties": {
+        "schema": { "const": "tc-g16c-closeout-v1" },
+        "commit": { "$ref": "#/$defs/commit" },
+        "records": {
+          "type": "array", "minItems": 51,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "status", "evidence"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "status": { "const": "passed" },
+              "evidence": {
+                "type": "object", "additionalProperties": false,
+                "required": ["log", "log_sha256"],
+                "properties": {
+                  "log": { "type": "string", "minLength": 1 },
+                  "log_sha256": { "$ref": "#/$defs/sha256" },
+                  "junit": { "type": "string", "minLength": 1 },
+                  "junit_sha256": { "$ref": "#/$defs/sha256" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "conditional_items": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "status", "evidence", "sha256"],
+        "properties": {
+          "id": { "const": "streaming_lexer" },
+          "status": { "enum": ["completed", "not_applicable"] },
+          "evidence": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array", "minItems": 1,
+      "items": { "$ref": "#/$defs/artifactRef" }
+    },
+    "rollback_tag": {
+      "anyOf": [
+        { "type": "string", "pattern": "^gate-v0\\.0\\.53-g16c(?:-corrective-[1-9][0-9]*)?$" },
+        { "type": "null" }
+      ]
+    },
+    "decision": {
+      "type": "object", "additionalProperties": false,
+      "required": ["result", "reason"],
+      "properties": {
+        "result": { "enum": ["pass", "fail"] },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "decision": { "properties": { "result": { "const": "pass" } } } } },
+      "then": {
+        "properties": {
+          "rollback_tag": { "type": "string", "pattern": "^gate-v0\\.0\\.53-g16c(?:-corrective-[1-9][0-9]*)?$" },
+          "tests": { "items": { "properties": { "result": { "const": "pass" } } } },
+          "adversarial_mutations": { "items": { "properties": { "killed": { "const": true } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "decision": { "properties": { "result": { "const": "fail" } } } } },
+      "then": { "properties": { "rollback_tag": { "type": "null" } } }
+    }
+  ],
+  "$defs": {
+    "bytes": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "artifactRef": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@
 
 M3 实现前端生命周期分层与 retained index：compilation、SEM scratch、function scratch、CT、IR builder 与冻结 IR arena 分离；SEM 发布稳定 member 索引后释放 scratch；CT 结果在 IR 冻结后复制到 compilation arena；IR 全部数组、字符串、operand field path、raw asm aux 与 init image 深度冻结后释放 builder/CT；ParseArena 在最后消费者完成后释放。语言语义、诊断集合、冻结 IR 和目标运行时不变。
 
-证据等级：E4（生命周期单测、直接 API、B3 探针、完整回归、50 轮对抗与 closeout）。回滚点为 `m3-v0.0.52`。G16a 候选验收中，见 [G16a 记录](TC-G16a门禁报告-0.0.52.md)；G16b 尚未验收，M4–M5 未完成。
+证据等级：E4（生命周期单测、直接 API、B3 探针、完整回归、50 轮对抗与 closeout）。回滚点为 `m3-v0.0.52`。G16a 候选验收中，见 [G16a 记录](TC-G16a门禁报告-0.0.52.md)；G16b 本地收尾完成，Bfb 预算与 M4 N/A 已通过。
 
 ## 证据入口
 
@@ -45,4 +45,4 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure -R '^adversarial\.mutatio
 - 32 位宿主未验证；W32 为 target profile 回归。
 - retained index 为每模块确定性开放寻址表，不参与输出顺序。
 - CT 稳定结果随 compilation 保留；求值 arena 在 IR 冻结后释放。
-- 既有 `gate-v0.0.52-g16a` 指向 `f3dcee3`，是当前候选祖先；当前候选的正式冻结 tag 与签名证据尚未生成。G16b 尚未验收。
+- 既有 `gate-v0.0.52-g16a` 指向 `f3dcee3`，是当前候选祖先；当前候选的正式冻结 tag 与签名证据尚未生成。G16b 本地收尾完成，Bfb 预算与 M4 N/A 已通过。

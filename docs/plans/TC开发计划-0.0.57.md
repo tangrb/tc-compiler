@@ -2,107 +2,109 @@
 
 ## 0. 文档定位
 
-- 文档状态：重建版草案；G21 M0 冻结 PhaseSpec、能力矩阵、TaskDesc/schedule schema、验收命令和回滚点后进入实现。
-- 交付基线：0.0.56 工具链，语言/契约为 0.0.50/2，G0–G20 已通过。
+- 文档状态：重建版草案；G20 M0 冻结 PhaseSpec、能力矩阵、事件/handler schema、验收命令和回滚点后进入实现。
+- 交付基线：0.0.56 工具链，语言/契约为 0.0.50/2，G0–G19b 已通过。
 - 工具链版本目标：`0.0.57`；语言版本保持 `0.0.50`；契约版本保持 `2`。
-- 验收门禁：G21；发布列车：R3。
-- 详细设计以 [TC 静态任务与调度详细设计 0.0.57](../designs/TC静态任务与调度详细设计-0.0.57.md) 为准。
-- 共同契约以 [TC 阶段共同契约 0.0.51–0.0.60](../designs/TC阶段共同契约-0.0.51-0.0.60.md) 为准。
+- 验收门禁：G20；发布列车：R3。
+- 详细设计以 [TC 确定性中断运行时详细设计 0.0.57](../designs/TC确定性中断运行时详细设计-0.0.57.md) 为准。
+- 共同契约以 [TC 阶段共同契约 0.0.51–0.0.61](../designs/TC阶段共同契约-0.0.51-0.0.61.md) 为准。
 - 本文不改变语言标准、诊断集合、核心 opcode 或公共 ABI。
 
 ## 1. 范围与产品结果
 
 ### 1.1 范围
 
-- 首批仅 `arm32-baremetal`。
-- 机器可读 TaskDesc、静态任务表、离线 schedule table 和确定性调度。
-- 独立任务栈/Region、上下文切换 ABI、FP 状态和 checked shadow 切换。
-- 静态有界 SPSC 通道、显式等待和确定性唤醒。
-- 统一 RAM manifest 与 linker section 断言。
+- 首批仅 `arm32-baremetal` 与 QEMU 确定性事件注入。
+- 硬件 ISR 最小上下文保存、pending 置位和事件入队。
+- TC handler 安全点确定性分发、优先级、屏蔽和嵌套。
+- 每优先级独立静态中断栈和统一 RAM manifest。
+- 事件录制/回放 schema、`irq` trace 和 GDB 私有符号命令包。
 
 ### 1.2 产品结果
 
-在 ARM32 裸机上运行构建期确定的静态任务、调度表和有界通道；任务资源在编译期可证明，调度和输出顺序确定。
+在首个裸机目标上运行确定性中断事件流，并建立可扩展到真实硬件的录制/回放架构；VM 不模拟硬件中断。
 
 ### 1.3 非目标
 
-- 不引入动态任务、通用共享内存、异步/协程、阻塞 I/O 或动态锁。
-- 不引入优先级继承、运行时限迁移或动态调度策略。
-- 不引入公共 C ABI 或源码级并发语法。
-- 不允许任务调用堆 allocator。
+- 不引入任务调度、动态中断注册、动态优先级或运行时向量表修改。
+- 不引入核心 opcode、源码语法或公共 C ABI。
+- 不保证真实硬件实时时间线；首版确定性验证限定 QEMU 事件注入。
+- 不允许 handler 堆分配、阻塞 I/O 或隐式共享任务可变状态。
 
 ## 2. 能力矩阵
 
-| 能力 | VM | ARM32 bare-metal | 其它 AOT profile |
-| --- | --- | --- | --- |
-| 静态任务状态机 | 支持 | 支持 | 不支持 |
-| 逻辑 tick 调度 | 支持 | 支持 | 不支持 |
-| 通道与唤醒 | 支持 | 支持 | 不支持 |
-| 物理上下文切换 | 不适用 | 支持 | 不支持 |
-| NVIC/SysTick | 不模拟 | 支持 | 不支持 |
-| 总 RAM manifest | 逻辑模型 | 必选 | 不适用 |
+| 能力 | VM | AArch64 | ARM32 bare-metal | RISC-V32 bare-metal |
+| --- | --- | --- | --- | --- |
+| 普通无中断语义 | 必选 | 必选 | 必选 | 必选 |
+| NVIC/SysTick | 不支持 | 不支持 | 首版支持 | 不支持 |
+| 确定性 handler | 不支持 | 不支持 | 首版支持 | 不支持 |
+| 每优先级中断栈 | 不适用 | 不适用 | 必选 | 不适用 |
+| 事件录制/回放 | 不适用 | 不适用 | 必选 | 不适用 |
+| `irq` trace/GDB | 不适用 | 不适用 | 必选 | 不适用 |
 
 ## 3. 里程碑
 
-### M0：TaskDesc 与调度契约冻结
+### M0：范围与事件模型冻结
 
-- 冻结 TaskDesc/schedule schema、源身份、函数签名、WCET 和回滚 tag。
-- 冻结 hyperperiod、offset、同 tick 顺序、round-robin 和可调度性判据。
-- 冻结统一 RAM manifest、通道语义和 trap/I/O 规则。
+- 冻结安全点集合、屏蔽/临界区、事件 schema、handler ABI 和回滚 tag。
+- 冻结每优先级栈、最大嵌套、RAM manifest 和 QEMU/真实硬件边界。
+- 冻结录制/回放和 GDB 观测契约。
 
-### M1：调度表与逻辑运行时
+### M1：平台与 ISR 队列
 
-- 实现确定性 schedule table 生成和静态接受/拒绝检查。
-- 实现 VM 任务状态机、逻辑 tick、通道和唤醒。
-- 实现独立调度穷举 Oracle。
+- 实现固定向量表、NVIC/SysTick 平台缝、复位和启动。
+- 实现硬件 ISR 最小上下文保存、pending 置位和事件入队。
+- 实现安全点之外禁止 handler 抢占的屏蔽机制。
 
-### M2：AOT 上下文切换
+### M2：handler 语义
 
-- 实现 TCB、独立栈/Region、core/FP/SP/shadow 保存恢复。
-- 实现任务边界、抽象调用深度和栈溢出失败关闭。
-- 实现 linker section 和 RAM manifest 断言。
+- 实现优先级、屏蔽、嵌套、pending 排序和上下文恢复。
+- 实现每优先级静态中断栈和栈溢出失败关闭。
+- 实现 handler trap、I/O 提交和 reset 语义。
 
-### M3：工具与验证
+### M3：工具链与录制/回放
 
-- 实现 task-aware trace/GDB、通道 Oracle 和竞态对抗。
-- 完成 VM/AOT 时间线对拍、QEMU 和全量回归。
-- 生成 `gate-v0.0.57`，关闭 G21。
+- 实现 `irq` trace、linemap/DWARF 和 GDB 私有符号命令包。
+- 实现事件录制/回放 schema 和逐事件对拍。
+
+### M4：验证与 gate
+
+- 完成平台 Oracle、QEMU 端到端、确定性、对抗和全量回归。
+- 生成 `gate-v0.0.57`，关闭 G20。
 
 ## 4. 测试体系
 
 | 层级 | 覆盖 |
 | --- | --- |
-| Descriptor | schema、身份、签名、重复 ID、优先级、栈、Region、WCET |
-| 可调度性 | hyperperiod、offset、同 tick 冲突、WCET 超预算、死锁候选 |
-| 调度 | 固定优先级、round-robin、周期激活、yield、阻塞/唤醒 |
-| 通道 | SPSC、容量、溢出、非阻塞结果、显式等待、确定性顺序 |
-| 上下文 | core/FP/SP/Region/task ID/shadow、独立栈、调用深度 |
-| 资源 | 普通栈、中断栈、任务栈、Region、通道、metadata、堆总 RAM |
-| 观测 | task-aware trace/GDB、trap、I/O 提交、reset |
-| 对抗 | 周期公因数、通道越界、栈溢出、RAM 超限、竞态构造 |
+| Descriptor | schema、身份、签名、重复 IRQ、优先级、栈和 profile |
+| 事件模型 | tick、pending、排序、安全点、屏蔽、嵌套、reset |
+| 上下文 | core/FP/状态保存恢复、栈切换、返回地址 |
+| 栈资源 | 每优先级栈、最大嵌套、溢出前失败、总 RAM |
+| 录制/回放 | 逐事件一致、descriptor 哈希、I/O 提交、trap |
+| 观测 | `irq` trace、GDB 查询、linemap/DWARF、私有符号 |
+| 对抗 | 非法 descriptor、向量损坏、嵌套/栈溢出、trace 丢失、异步越界分发 |
 
 ## 5. 独立 Oracle 与对抗
 
-- 调度 Oracle 对小任务集合穷举所有合法调度序列，验证确定性和优先级规则。
-- 通道 Oracle 独立推导发送、接收、阻塞、唤醒和溢出。
-- RAM manifest 独立汇总各资源，linker 解码器验证最终 section 不超过预算。
-- 负向变异必须覆盖 schedule table 排序、offset 冲突漏检、WCET 漏检、通道唤醒顺序和上下文 saved mask 遗漏。
+- 平台事件 Oracle 独立推导 tick、pending、优先级和 handler 顺序。
+- QEMU 运行记录与回放逐事件对拍，不只比较最终 stdout。
+- 上下文 Oracle 验证 core/FP/状态和栈恢复。
+- 负向变异必须覆盖安全点屏蔽遗漏、pending 排序错误、嵌套栈漏计和录制/回放身份错配。
 
 ## 6. 验收标准
 
-G21 通过必须同时满足：
+G20 通过必须同时满足：
 
-1. TaskDesc/schedule schema、可调度性判据、RAM manifest 和回滚 tag 已冻结。
-2. 首批仅 `arm32-baremetal`；VM 支持逻辑模型，其它 profile 显式拒绝。
-3. 任务数量、栈、Region、周期、offset、WCET 和通道均构建期确定。
-4. schedule table 接受/拒绝客观可复现；同 tick 按 task_id， 同优先级按冻结 round-robin 规则。
-5. 上下文切换正确保存恢复 core、FP、SP、Region、task ID、调用深度和 checked shadow。
-6. 通道有界、SPSC、确定性；溢出、非法绑定和死锁候选失败关闭。
-7. 统一 RAM manifest 与 linker section 断言覆盖全部资源，无隐式借用。
-8. 任务内 trap 终止整个程序；输出顺序由调度时间线确定。
-9. 独立调度/通道/RAM Oracle、QEMU、对抗和全量回归通过。
-10. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
-11. 无 SKIP；`gate-v0.0.57`、证据和回滚说明完整。
+1. 事件/handler schema、安全点、屏蔽、嵌套、栈和 RAM manifest 已冻结。
+2. 首批仅 `arm32-baremetal`；其它 profile 显式拒绝。
+3. 硬件 ISR 只入队，TC handler 只在安全点分发；安全点之外不得抢占。
+4. 同 tick pending 按优先级和 IRQ 确定性排序；上下文和 FP 状态正确恢复。
+5. 每优先级独立静态栈，最大嵌套和总 RAM 静态可算，溢出在写入前失败关闭。
+6. 事件录制/回放逐事件一致，reset 恢复全部运行时状态。
+7. `irq` trace、GDB 私有符号查询、linemap/DWARF 不破坏既有输出契约。
+8. 独立平台 Oracle、QEMU 端到端、对抗和四 profile 显式拒绝测试通过。
+9. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
+10. 无 SKIP；`gate-v0.0.57`、证据和回滚说明完整。
 
 ## 7. 复现入口
 
@@ -115,7 +117,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 
 ## 8. 交付
 
-- 0.0.57 工具链版本、TaskDesc/schedule schema 和 G21 记录。
+- 0.0.57 工具链版本、事件/handler schema 和 G20 记录。
 - `gate-v0.0.57` 与 R3 证据。
-- 静态调度器、上下文切换、通道、RAM manifest 和 linker 断言。
+- 确定性 ISR 队列、安全点分发、每优先级栈、录制/回放和 GDB 命令包。
 - README、AGENTS、CHANGELOG、文档地图和测试 README 同步。

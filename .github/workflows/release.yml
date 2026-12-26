@@ -212,8 +212,10 @@ jobs:
             --dir .tmp/candidate-bundle
           gh run download "$asan_run_id" --name asan-acceptance-bundle \
             --dir .tmp/asan-bundle
-          gh run download "$ci_run_id" --name g16-evidence-bundle \
-            --dir .tmp/g16-evidence
+          gh run download "$ci_run_id" --name g16a-evidence-bundle \
+            --dir .tmp/g16a-evidence
+          gh run download "$ci_run_id" --name g16b-evidence-bundle \
+            --dir .tmp/g16b-evidence
           python3 tests/tools/acceptance_bundle.py verify \
             --bundle .tmp/candidate-bundle \
             --build-dir build \
@@ -230,7 +232,14 @@ jobs:
             --workflow .github/workflows/asan.yml \
             --event push --ref "refs/tags/$RELEASE_TAG"
           python3 tests/tools/frontend_memory_attestation.py \
-            --check .tmp/g16-evidence \
+            --gate G16a --check .tmp/g16a-evidence \
+            --build-dir build \
+            --repo "$GITHUB_REPOSITORY" \
+            --workflow .github/workflows/ci.yml \
+            --ref "refs/tags/$RELEASE_TAG" \
+            --commit "$RELEASE_COMMIT"
+          python3 tests/tools/frontend_memory_attestation.py \
+            --gate G16b --check .tmp/g16b-evidence \
             --build-dir build \
             --repo "$GITHUB_REPOSITORY" \
             --workflow .github/workflows/ci.yml \

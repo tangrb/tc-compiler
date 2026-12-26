@@ -1,0 +1,825 @@
+{
+  "schema": "tc-frontend-performance-phase-spec-v1",
+  "version": "0.0.53",
+  "status": "draft",
+  "freeze": {
+    "frozen": false,
+    "required_before_implementation": true,
+    "commit": null,
+    "note": "M0 must freeze the fixture manifest, toolchain identity, operation-count model, formal thresholds and acceptance commands before product implementation."
+  },
+  "gates": [
+    {
+      "id": "G16c",
+      "tag": "gate-v0.0.53-g16c",
+      "title": "编译性能架构与算法复杂度",
+      "depends_on": [
+        "G16b"
+      ],
+      "product_outcome": "在语义密集型负载下消除已知无界线性热路径，建立可度量的编译性能架构，并解除 AOT 隐藏源文件容量限制。"
+    }
+  ],
+  "product_outcome": "TC 前端在标准库大规模扩展前完成算法复杂度硬化，且语义、诊断、IR、产物、调试和确定性零回归。",
+  "minimal_vertical_slice": "一个函数/结构体密集型 fixture 从 B0 操作计数、索引实现、IR 冻结到 AOT 产物与确定性回归的端到端闭环。",
+  "scope": [
+    "SEM transient and retained member indexes",
+    "SEM local index and statement-to-local direct mapping",
+    "IRGen local index",
+    "CT parse-index to retained-function mapping",
+    "IR function-ID and static-object mappings",
+    "AArch64/ARM32/RISC-V32 dynamic source-file table and hash index",
+    "private operation-count, allocation, copied-byte and memory telemetry",
+    "semantic-dense scale fixtures and adversarial mutations"
+  ],
+  "non_goals": [
+    "SSA, regalloc, inlining, JIT, frontend parallelism or optimizer passes",
+    "public performance CLI, source annotations or public C ABI",
+    "cross-host wall-clock ranking or broad production-readiness claims",
+    "default streaming lexer; conditional only after M0 evidence",
+    "changes to 4 MiB source, 8192 modules, 4096 diagnostics or frozen IR shapes"
+  ],
+  "capability_matrix": {
+    "VM W32": "regression_required",
+    "VM W64": "regression_required",
+    "aarch64-linux-user": "regression_required",
+    "aarch64-baremetal": "regression_required",
+    "arm32-baremetal": "regression_required",
+    "riscv32-baremetal": "regression_required",
+    "host_performance_stats": "private_probe_only",
+    "streaming_lexer": "conditional"
+  },
+  "inputs": [
+    "real source hotspot inventory and executable profiles",
+    "fixed semantic-dense fixtures and SHA-256 identities",
+    "independent scope/member resolution model",
+    "independent operation-count model",
+    "existing conformance, differential, determinism and debug suites"
+  ],
+  "outputs": [
+    "frontend performance indexes and direct mappings",
+    "dynamic AOT source-file tables",
+    "frontend.performance_* CTest suites",
+    "tc-frontend-performance-v1 reports",
+    "G16c evidence bundle and rollback tag"
+  ],
+  "evidence_schemas": {
+    "phase_spec": "docs/gates/schemas/frontend-performance-phase-spec.schema.json",
+    "performance_report": "docs/gates/schemas/frontend-performance-report.schema.json",
+    "fixture_manifest": "docs/gates/schemas/frontend-performance-fixture-manifest.schema.json",
+    "gate_evidence": "docs/gates/schemas/g16c-evidence.schema.json"
+  },
+  "acceptance_commands": {
+    "contract": "ctest --test-dir .tmp/build-0.0.53 --output-on-failure -R '^(toolchain\\.frontend_performance_contract|frontend\\.performance_.*|adversarial\\.frontend_performance)$'",
+    "full_regression": "ctest --test-dir .tmp/build-0.0.53 --output-on-failure",
+    "adversarial": "ctest --test-dir .tmp/build-0.0.53 --output-on-failure -R '^adversarial\\.'",
+    "closeout": "python3 tests/closeout.py --build-dir .tmp/build-0.0.53",
+    "docs_cleanup": "python3 tests/tools/docs_cleanup_check.py"
+  },
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "冻结性能架构与 B0 基线",
+      "product_behavior_change": false,
+      "outputs": [
+        "frozen PhaseSpec",
+        "fixture manifest",
+        "B0 operation counts",
+        "formal thresholds"
+      ]
+    },
+    {
+      "id": "M1",
+      "title": "局部查找与槽位映射",
+      "depends_on": [
+        "M0"
+      ],
+      "outputs": [
+        "SemLocalIndex",
+        "stmt_to_local",
+        "IRGen local index",
+        "B1"
+      ]
+    },
+    {
+      "id": "M2",
+      "title": "成员与函数映射",
+      "depends_on": [
+        "M1"
+      ],
+      "outputs": [
+        "SEM member index",
+        "CT function map",
+        "IR function/static maps",
+        "B2"
+      ]
+    },
+    {
+      "id": "M3",
+      "title": "AOT 源文件表",
+      "depends_on": [
+        "M2"
+      ],
+      "outputs": [
+        "dynamic source-file tables",
+        "255/256/257 tests",
+        "B3"
+      ]
+    },
+    {
+      "id": "M4",
+      "title": "规模、对抗与门禁",
+      "depends_on": [
+        "M3"
+      ],
+      "outputs": [
+        "Bfc",
+        "G16c evidence",
+        "gate-v0.0.53-g16c"
+      ]
+    }
+  ],
+  "metrics": {
+    "definitions": {
+      "lookup_operations": "hash probes, string comparisons and direct-map boundary checks for member, local, function, static and source-file lookups",
+      "index_allocations": "allocator block requests caused by index creation, growth and rehash",
+      "index_copied_bytes": "bytes copied by index growth, rehash and finalization",
+      "index_peak_bytes": "maximum live index payload observed after allocation or release",
+      "cli_arena_peak_bytes": "synchronous peak of all host arena block payload in the statistics build",
+      "process_peak_rss_bytes": "observational process peak RSS; excluded from deterministic comparison",
+      "compile_wall_ns": "Stats OFF wall time; observational unless M0 freezes a dual threshold"
+    },
+    "time_policy": {
+      "mode": "observational",
+      "review_band": "record and review; does not block unless M0 freezes a dual threshold",
+      "failure_band": "blocks only when explicitly frozen by M0",
+      "sampling": "M0 freezes warmup, repeats and tail statistic; candidate is one warmup, five repeats and three repeats for >=2 MiB",
+      "deterministic_field": false,
+      "parameters": {
+        "review_pct": 10,
+        "fail_pct": 25,
+        "absolute_floor_ns": 50000000,
+        "iterations": 5,
+        "tail_statistic": "median"
+      }
+    },
+    "candidate_thresholds": {
+      "G16c": {
+        "member_lookup_operations_max": null,
+        "local_lookup_operations_max": null,
+        "function_lookup_operations_max": null,
+        "static_lookup_operations_max": null,
+        "source_file_lookup_operations_max": null,
+        "index_nallocations_max": null,
+        "index_copied_bytes_max": null,
+        "index_peak_bytes_max": null,
+        "small_program_memory_regression_allowed": null
+      }
+    },
+    "threshold_metrics": {},
+    "frozen_thresholds": {
+      "G16c": null
+    }
+  },
+  "fixtures": [
+    {
+      "id": "FP-SMALL",
+      "role": "ordinary small-program regression baseline",
+      "source_bytes": 38,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "small"
+      }
+    },
+    {
+      "id": "FP-TOP-05",
+      "role": "top-level variables and static-object mapping",
+      "source_bytes": 524288,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "topvar",
+        "target_mib": 0.5
+      }
+    },
+    {
+      "id": "FP-TOP-10",
+      "role": "top-level variables and static-object mapping",
+      "source_bytes": 1048576,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "topvar",
+        "target_mib": 1
+      }
+    },
+    {
+      "id": "FP-TOP-20",
+      "role": "top-level variables and static-object mapping",
+      "source_bytes": 2097152,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "topvar",
+        "target_mib": 2
+      }
+    },
+    {
+      "id": "FP-TOP-40",
+      "role": "top-level variables and static-object mapping",
+      "source_bytes": 4194304,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "topvar",
+        "target_mib": 4
+      }
+    },
+    {
+      "id": "FP-FUN-05",
+      "role": "member lookup and CT/IR function mapping",
+      "source_bytes": 524288,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "functions",
+        "target_mib": 0.5
+      }
+    },
+    {
+      "id": "FP-FUN-10",
+      "role": "member lookup and CT/IR function mapping",
+      "source_bytes": 1048576,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "functions",
+        "target_mib": 1
+      }
+    },
+    {
+      "id": "FP-FUN-20",
+      "role": "member lookup and CT/IR function mapping",
+      "source_bytes": 2097152,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "functions",
+        "target_mib": 2
+      }
+    },
+    {
+      "id": "FP-FUN-40",
+      "role": "member lookup and CT/IR function mapping",
+      "source_bytes": 4194304,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "functions",
+        "target_mib": 4
+      }
+    },
+    {
+      "id": "FP-STRUCT-05",
+      "role": "type-member and local lookup",
+      "source_bytes": 524288,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "structs",
+        "target_mib": 0.5
+      }
+    },
+    {
+      "id": "FP-STRUCT-10",
+      "role": "type-member and local lookup",
+      "source_bytes": 1048576,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "structs",
+        "target_mib": 1
+      }
+    },
+    {
+      "id": "FP-STRUCT-20",
+      "role": "type-member and local lookup",
+      "source_bytes": 2097152,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "structs",
+        "target_mib": 2
+      }
+    },
+    {
+      "id": "FP-STRUCT-40",
+      "role": "type-member and local lookup",
+      "source_bytes": 4194304,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "structs",
+        "target_mib": 4
+      }
+    },
+    {
+      "id": "FP-CALL-05",
+      "role": "function ID and call resolution",
+      "source_bytes": 524288,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "calls",
+        "target_mib": 0.5
+      }
+    },
+    {
+      "id": "FP-CALL-10",
+      "role": "function ID and call resolution",
+      "source_bytes": 1048576,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "calls",
+        "target_mib": 1
+      }
+    },
+    {
+      "id": "FP-CALL-20",
+      "role": "function ID and call resolution",
+      "source_bytes": 2097152,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "calls",
+        "target_mib": 2
+      }
+    },
+    {
+      "id": "FP-CALL-40",
+      "role": "function ID and call resolution",
+      "source_bytes": 4194304,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "calls",
+        "target_mib": 4
+      }
+    },
+    {
+      "id": "FP-SWITCH-05",
+      "role": "labels, local lookup and control flow",
+      "source_bytes": 524288,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "switches",
+        "target_mib": 0.5
+      }
+    },
+    {
+      "id": "FP-SWITCH-10",
+      "role": "labels, local lookup and control flow",
+      "source_bytes": 1048576,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "switches",
+        "target_mib": 1
+      }
+    },
+    {
+      "id": "FP-SWITCH-20",
+      "role": "labels, local lookup and control flow",
+      "source_bytes": 2097152,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "switches",
+        "target_mib": 2
+      }
+    },
+    {
+      "id": "FP-SWITCH-40",
+      "role": "labels, local lookup and control flow",
+      "source_bytes": 4194304,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "switches",
+        "target_mib": 4
+      }
+    },
+    {
+      "id": "FP-LONGID-05",
+      "role": "hash and string comparison cost",
+      "source_bytes": 524288,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "longidents",
+        "target_mib": 0.5
+      }
+    },
+    {
+      "id": "FP-LONGID-10",
+      "role": "hash and string comparison cost",
+      "source_bytes": 1048576,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "longidents",
+        "target_mib": 1
+      }
+    },
+    {
+      "id": "FP-LONGID-20",
+      "role": "hash and string comparison cost",
+      "source_bytes": 2097152,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "longidents",
+        "target_mib": 2
+      }
+    },
+    {
+      "id": "FP-LONGID-40",
+      "role": "hash and string comparison cost",
+      "source_bytes": 4194304,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "longidents",
+        "target_mib": 4
+      }
+    },
+    {
+      "id": "FP-COMMENT-05",
+      "role": "Lex/Parse control workload",
+      "source_bytes": 524288,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "comments",
+        "target_mib": 0.5
+      }
+    },
+    {
+      "id": "FP-COMMENT-10",
+      "role": "Lex/Parse control workload",
+      "source_bytes": 1048576,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "comments",
+        "target_mib": 1
+      }
+    },
+    {
+      "id": "FP-COMMENT-20",
+      "role": "Lex/Parse control workload",
+      "source_bytes": 2097152,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "comments",
+        "target_mib": 2
+      }
+    },
+    {
+      "id": "FP-COMMENT-40",
+      "role": "Lex/Parse control workload",
+      "source_bytes": 4194304,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "comments",
+        "target_mib": 4
+      }
+    },
+    {
+      "id": "FP-IMPORT-001",
+      "role": "module graph and AOT source-file boundary",
+      "source_bytes": null,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "imports",
+        "modules": 1
+      }
+    },
+    {
+      "id": "FP-IMPORT-004",
+      "role": "module graph and AOT source-file boundary",
+      "source_bytes": null,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "imports",
+        "modules": 4
+      }
+    },
+    {
+      "id": "FP-IMPORT-016",
+      "role": "module graph and AOT source-file boundary",
+      "source_bytes": null,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "imports",
+        "modules": 16
+      }
+    },
+    {
+      "id": "FP-IMPORT-032",
+      "role": "module graph and AOT source-file boundary",
+      "source_bytes": null,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "imports",
+        "modules": 32
+      }
+    },
+    {
+      "id": "FP-IMPORT-064",
+      "role": "module graph and AOT source-file boundary",
+      "source_bytes": null,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "imports",
+        "modules": 64
+      }
+    },
+    {
+      "id": "FP-IMPORT-128",
+      "role": "module graph and AOT source-file boundary",
+      "source_bytes": null,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "imports",
+        "modules": 128
+      }
+    },
+    {
+      "id": "FP-IMPORT-256",
+      "role": "module graph and AOT source-file boundary",
+      "source_bytes": null,
+      "sha256": null,
+      "materialized": false,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "topology": {
+        "kind": "imports",
+        "modules": 256
+      }
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "G16c-AC01",
+      "gate": "G16c",
+      "contract": "PhaseSpec, fixtures, metrics and formal thresholds are frozen",
+      "tests": [
+        "toolchain.frontend_performance_contract"
+      ]
+    },
+    {
+      "id": "G16c-AC02",
+      "gate": "G16c",
+      "contract": "SEM member index preserves first-member, source-order and diagnostic behavior",
+      "tests": [
+        "frontend.performance_unit",
+        "sem.unit"
+      ]
+    },
+    {
+      "id": "G16c-AC03",
+      "gate": "G16c",
+      "contract": "local index and statement-to-local mapping preserve visibility and first declaration",
+      "tests": [
+        "frontend.performance_unit",
+        "sem.unit",
+        "ir.unit"
+      ]
+    },
+    {
+      "id": "G16c-AC04",
+      "gate": "G16c",
+      "contract": "CT/IR function and static-object mappings preserve identity",
+      "tests": [
+        "frontend.performance_unit",
+        "ct.unit",
+        "ir.unit"
+      ]
+    },
+    {
+      "id": "G16c-AC05",
+      "gate": "G16c",
+      "contract": "AOT source-file table handles 255/256/257 files deterministically",
+      "tests": [
+        "frontend.performance_unit",
+        "conformance.s8_artifact_cases",
+        "determinism.s8_determinism"
+      ]
+    },
+    {
+      "id": "G16c-AC06",
+      "gate": "G16c",
+      "contract": "lookup operation counts meet the frozen complexity budget",
+      "tests": [
+        "frontend.performance_scale"
+      ]
+    },
+    {
+      "id": "G16c-AC07",
+      "gate": "G16c",
+      "contract": "index memory, allocations and copied bytes meet frozen budgets",
+      "tests": [
+        "frontend.performance_scale"
+      ]
+    },
+    {
+      "id": "G16c-AC08",
+      "gate": "G16c",
+      "contract": "ordinary small programs do not regress",
+      "tests": [
+        "frontend.performance_time",
+        "frontend.performance_scale"
+      ]
+    },
+    {
+      "id": "G16c-AC09",
+      "gate": "G16c",
+      "contract": "semantics, diagnostics, IR, artifacts, debugging and determinism have zero regression",
+      "tests": [
+        "frontend.unit",
+        "sem.unit",
+        "ct.unit",
+        "ir.unit",
+        "determinism.s1",
+        "t2.debug",
+        "vm.gdb.semantics"
+      ]
+    },
+    {
+      "id": "G16c-AC10",
+      "gate": "G16c",
+      "contract": "all adversarial index and source-file mutations are killed",
+      "tests": [
+        "adversarial.frontend_performance"
+      ]
+    },
+    {
+      "id": "G16c-AC11",
+      "gate": "G16c",
+      "contract": "full CTest, adversarial suite, release audit and closeout pass",
+      "tests": [
+        "adversarial.*",
+        "release.s10_audit",
+        "docs.cleanup"
+      ]
+    },
+    {
+      "id": "G16c-AC12",
+      "gate": "G16c",
+      "contract": "evidence bundle validates and the annotated gate tag points exactly at the evidence commit",
+      "tests": [
+        "toolchain.frontend_performance_contract"
+      ]
+    }
+  ],
+  "oracles": [
+    {
+      "id": "OR-SCOPE-01",
+      "kind": "independent scope and member resolution model",
+      "proves": "first declaration, visibility, member order and diagnostics"
+    },
+    {
+      "id": "OR-OPS-01",
+      "kind": "independent operation-count model",
+      "proves": "hash probes, direct-map checks, growth and rehash counts"
+    },
+    {
+      "id": "OR-ART-01",
+      "kind": "independent asm/ELF decoder",
+      "proves": "source-file labels, trap/location metadata and artifact determinism"
+    },
+    {
+      "id": "OR-FAIL-01",
+      "kind": "allocator fault injection and corruption adversary",
+      "proves": "failure atomicity and exit mapping"
+    },
+    {
+      "id": "OR-DET-01",
+      "kind": "repeat and cross-root comparison",
+      "proves": "diagnostic, IR and artifact determinism"
+    }
+  ],
+  "adversarial_mutations": [
+    "missing SEM member index insertion",
+    "duplicate member overwrites first index",
+    "local index ignores visibility",
+    "statement-to-local off-by-one",
+    "IRGen local index exposes current declaration",
+    "CT parse-to-retained mapping shifted",
+    "IR function ID uses wrong module",
+    "static object mapping returns adjacent object",
+    "source-file hash returns wrong ordered index",
+    "source-file table restores fixed 256 limit",
+    "hash rehash depends on traversal order",
+    "index OOM continues to partial artifact publication"
+  ],
+  "compatibility": {
+    "language_version": "0.0.50",
+    "contract_version": "2",
+    "public_abi_changed": false,
+    "frozen_ir_shape_changed": false,
+    "diagnostic_set_changed": false,
+    "observable_regression_allowed": false
+  },
+  "rollback": {
+    "unit": "independent M0-M4 commits and immutable gate tags",
+    "g16c": "on failure revert 0.0.53 indexes, telemetry and AOT source-file changes while preserving G16a/G16b; on success gate-v0.0.53-g16c is the rollback point",
+    "release_train": "R2",
+    "release_tag": "v0.0.56"
+  },
+  "conditional_items": [
+    {
+      "id": "streaming_lexer",
+      "trigger": "M0 evidence proves Lex/Parse is the dominant G16c bottleneck",
+      "not_started_record": "explicit not_applicable decision with B0 operation counts and stage breakdown",
+      "counts_as_delivered_capability": false
+    }
+  ],
+  "measurement": {
+    "stats_build": {
+      "define": "TC_FRONTEND_MEMORY_STATS=1",
+      "default_product": false
+    },
+    "report_kinds": [
+      "deterministic_core",
+      "observational_full"
+    ],
+    "rss_policy": "observational_only",
+    "b0_identity": [
+      "commit",
+      "toolchain_manifest_sha256",
+      "measurement_script_sha256",
+      "fixture_manifest_sha256",
+      "binary_sha256",
+      "source_tree_sha256",
+      "worktree_dirty"
+    ],
+    "host_matrix": {
+      "host_arch": "x86_64 or aarch64",
+      "os": "Linux or macOS",
+      "bitness": 64,
+      "host_32_status": "not_verified"
+    },
+    "fixture_manifest": {
+      "path": "tests/fixtures/frontend_performance/manifest.json",
+      "sha256": null
+    },
+    "baseline_reports": {},
+    "ci_memory_limit_bytes": 6442450944
+  }
+}

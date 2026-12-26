@@ -155,6 +155,7 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.52 M2 | Reachable DI candidate filtering, linear CFG, 256-candidate chunk pools, virtual diagnostic ordering, 4096/OOM priority and W64/W32 DI telemetry | `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_baseline`, `oom.unit`, `contract.unit` |
 | 0.0.52 M3 | Lifecycle arena partitions, retained member index, per-function scratch release, stable CT results, deep IR freeze and ParseArena release | `frontend.memory_lifecycle`, `frontend.memory_baseline`, `oom.unit`, `ct.unit`, `ir.unit`, `adversarial.frontend_memory_lifecycle` |
 | 0.0.52 G16a | Frozen core frontend-memory thresholds, compact analysis arenas, older-block-preserving arena release, stage-tag-bound B1/B2/B3 reports, deterministic/observational Bfa reports, strict five-iteration time checks, candidate-compiler-bound reproducible builds, W64/W32 DI, complete copy/vector telemetry, three-scale stress probes and fail-closed evidence bundle v2 with typed supplemental evidence, `time_sampling` and actual-compiler identity | `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation` |
+| 0.0.52 G16b | FM-14/FM-15 Bfa/Bfb scale reports, M4 not-applicable decision validation, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle Release verification | `frontend.memory_baseline`, `frontend.memory_reproducible`, `frontend.memory_stress`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `adversarial.release_workflow` |
 
 The 0.0.52 M1, M2 and M3 records are in
 [TC-M1记录-0.0.52.md](../docs/gates/TC-M1记录-0.0.52.md),
@@ -163,7 +164,7 @@ The 0.0.52 M1, M2 and M3 records are in
 [TC-G16a门禁报告-0.0.52.md](../docs/gates/TC-G16a门禁报告-0.0.52.md). G16a candidate verification
 is in progress with active tag `gate-v0.0.52-g16a-corrective-3`, awaiting final ASan after CI
 dependency-install hardening. The existing `gate-v0.0.52-g16a` remains immutable at ancestor
-`f3dcee3`. G16b remains pending.
+`f3dcee3`. G16b local closeout is complete: Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; the formal gate tag still requires a clean candidate commit, signed evidence and CI/ASan acceptance.
 
 The 0.0.50 intrinsics registry uses only TC core types; helper calling conventions are implementation
 details, not ABI contracts. Raw-asm directive boundaries cover labels, statement separators and block
@@ -178,11 +179,13 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G15 are PASS; G16a candidate verification is in progress. Versions 0.0.48, 0.0.49, 0.0.50 and 0.0.51 are released.
+- The 0.0.53/G16c design, development/test plan, PhaseSpec, acceptance plan and schemas are drafts.
+  No G16c product capability or CTest entry is implemented yet, and G17 remains blocked until G16c passes.
 - Local verification on the current branch passes: 175/175 CTests, 51/51 closeout checks,
   79/79 critical source/evidence mutants, 76 frontend-memory fail-closed checks, 8/8 focused
-  ASan/UBSan checks (plus one fixture setup) and 411 release-workflow adversarial checks.
+  ASan/UBSan checks (plus one fixture setup) and 417 release-workflow adversarial checks.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
-  log/JUnit evidence in the signed G16 bundle, default CI token permissions to read-only, and
+  log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and
   fail closed when an AOT workspace directory is replaced. `release.layout` covers symlinked-TMPDIR
   path redaction.
 - `vm.gdb.protocol` currently runs 452 checks.

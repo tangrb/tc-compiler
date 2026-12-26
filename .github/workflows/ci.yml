@@ -743,6 +743,9 @@ jobs:
         run: |
           python3 tests/tools/frontend_memory_reproducible.py \
             --build-dir build --output-dir .tmp/g16-repro --jobs 4
+          python3 tests/tools/frontend_memory_reproducible.py \
+            --build-dir build --output-dir .tmp/g16b-repro --jobs 4 \
+            --phase Bfb --fixture FM-14
 
       - name: Run focused ASan and UBSan checks
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -783,6 +786,7 @@ jobs:
           path: |
             .tmp/g16-stress/
             .tmp/g16-repro/
+            .tmp/g16b-repro/
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: error
@@ -887,10 +891,10 @@ jobs:
           python3 tests/tools/frontend_memory_fixtures.py \
             --check --output-dir .tmp/frontend_memory
 
-      - name: Create G16 evidence bundle
+      - name: Create G16a evidence bundle
         run: |
           python3 tests/tools/frontend_memory_evidence.py \
-            --build-dir build --output-dir .tmp/g16-evidence \
+            --gate G16a --build-dir build --output-dir .tmp/g16a-evidence \
             --ctest-report-dir .tmp/acceptance/ci-core \
             --gates-report-dir .tmp/acceptance/ci-gates \
             --closeout-report-dir .tmp/acceptance/ci-closeout \
@@ -914,16 +918,92 @@ jobs:
             --long-branch-junit .tmp/g16-long-branch/g16-long-branch.xml \
             --time-iterations 5 --time-warmup-runs 0
 
-      - name: Attest G16 evidence bundle
+      - name: Attest G16a evidence bundle
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: .tmp/g16-evidence/g16-evidence.json
+          subject-path: .tmp/g16a-evidence/g16-evidence.json
 
-      - name: Upload G16 evidence bundle
+      - name: Upload G16a evidence bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: g16-evidence-bundle
-          path: .tmp/g16-evidence/
+          name: g16a-evidence-bundle
+          path: .tmp/g16a-evidence/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Create G16b M4 decision and evidence bundle
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path.cwd()
+          phase = json.loads((root / "docs/plans/TC-PhaseSpec-0.0.52.json").read_text())
+          thresholds = phase["metrics"]["frozen_thresholds"]["G16b"]
+          measurements = []
+          for fixture in ("FM-14", "FM-15"):
+              core = root / ".tmp/g16-final" / f"Bfb-{fixture}.json"
+              observational = root / ".tmp/g16-final" / f"Bfb-{fixture}-observational.json"
+              report = json.loads(core.read_text())
+              measurements.append({
+                  "fixture_id": fixture,
+                  "phase": "Bfb",
+                  "cli_arena_peak_bytes": report["cli_arena_peak_bytes"],
+                  "frontend_nallocations": sum(
+                      item["nallocations"] for item in report["stages"].values()),
+                  "driver_preflight_nallocations": report["driver_preflight"]["nallocations"],
+                  "deterministic_report": str(core.relative_to(root)),
+                  "deterministic_sha256": hashlib.sha256(core.read_bytes()).hexdigest(),
+                  "observational_report": str(observational.relative_to(root)),
+                  "observational_sha256": hashlib.sha256(observational.read_bytes()).hexdigest(),
+              })
+          decision = {
+              "schema": "tc-g16b-m4-decision-v1",
+              "id": "M4",
+              "status": "not_applicable",
+              "reason": "G16b frozen FM-14/FM-15 budgets are met after M1-M3; streaming lexer is not required.",
+              "thresholds": thresholds,
+              "measurements": measurements,
+              "counts_as_delivered_capability": False,
+          }
+          output = root / ".tmp/g16b-M4.json"
+          output.write_text(json.dumps(decision, indent=2) + "\n")
+          PY
+          python3 tests/tools/frontend_memory_evidence.py \
+            --gate G16b --build-dir build --output-dir .tmp/g16b-evidence \
+            --ctest-report-dir .tmp/acceptance/ci-core \
+            --gates-report-dir .tmp/acceptance/ci-gates \
+            --closeout-report-dir .tmp/acceptance/ci-closeout \
+            --host-ctest-report-dir .tmp/acceptance/ci-host \
+            --mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl \
+            --measurement Bfa:FM-14=.tmp/g16-final/Bfa-FM-14.json \
+            --measurement Bfa:FM-14:observational_full=.tmp/g16-final/Bfa-FM-14-observational.json \
+            --measurement Bfa:FM-15=.tmp/g16-final/Bfa-FM-15.json \
+            --measurement Bfa:FM-15:observational_full=.tmp/g16-final/Bfa-FM-15-observational.json \
+            --measurement Bfb:FM-14=.tmp/g16-final/Bfb-FM-14.json \
+            --measurement Bfb:FM-14:observational_full=.tmp/g16-final/Bfb-FM-14-observational.json \
+            --measurement Bfb:FM-15=.tmp/g16-final/Bfb-FM-15.json \
+            --measurement Bfb:FM-15:observational_full=.tmp/g16-final/Bfb-FM-15-observational.json \
+            --stress-report .tmp/g16-stress/frontend-memory-stress.json \
+            --reproducible-report .tmp/g16b-repro/reproducible.json \
+            --asan-log .tmp/g16-asan.log \
+            --asan-junit .tmp/g16-asan.xml \
+            --long-branch-log .tmp/g16-long-branch/g16-long-branch.log \
+            --long-branch-junit .tmp/g16-long-branch/g16-long-branch.xml \
+            --m4-decision .tmp/g16b-M4.json \
+            --time-iterations 5 --time-warmup-runs 0
+
+      - name: Attest G16b evidence bundle
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: .tmp/g16b-evidence/g16-evidence.json
+
+      - name: Upload G16b evidence bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16b-evidence-bundle
+          path: .tmp/g16b-evidence/
           retention-days: 30
           if-no-files-found: error
 

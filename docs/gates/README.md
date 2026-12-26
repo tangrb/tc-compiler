@@ -1,4 +1,4 @@
-# 门禁状态（0.0.46–0.0.52）
+# 门禁状态（0.0.46–0.0.53）
 
 本目录只保留当前门禁结论与可复现证据入口。逐轮审计、修复过程、历史 commit 与环境快照保留在
 git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源，不作为门禁或语义权威。
@@ -22,19 +22,21 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | G14 | 0.0.50 内联汇编与私有 intrinsics | **PASS** | [门禁报告](TC-G14门禁报告-0.0.50.md)、[开发测试计划](../plans/TC开发计划-0.0.50.md)、[详细设计](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 | G15 | 0.0.51 发布编排与发布安全 | **PASS** | [门禁报告](TC-G15门禁报告-0.0.51.md)、[开发测试计划](../plans/TC开发计划-0.0.51.md)、[详细设计](../designs/TC发布编排详细设计-0.0.51.md) |
 | G16a | 0.0.52 核心前端内存 | **候选验收中** | [门禁报告](TC-G16a门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md)、[详细设计](../designs/TC前端内存优化设计-0.0.52.md) |
-| G16b | 0.0.52 规模扩展 | 待验收 | [开发测试计划](../plans/TC开发计划-0.0.52.md) |
+| G16b | 0.0.52 规模扩展 | 本地收尾完成 | [门禁报告](TC-G16b门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md) |
+| G16c | 0.0.53 编译性能架构与算法复杂度 | 规划中 | [开发测试计划](../plans/TC开发计划-0.0.53.md)、[详细设计](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json)、[验收方案](../plans/TC-G16c验收方案-0.0.53.md) |
 
 ## 当前结论
 
 - G0–G15 全部通过，G16a 候选验收中。0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
 - G16a active annotated tag 为 `gate-v0.0.52-g16a-corrective-3`，等待 CI 依赖安装加固后的最终 ASan。既有 `gate-v0.0.52-g16a` 仍指向 `f3dcee3`，不可移动或重写。
 - G16a 覆盖 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。
-- G16b 尚未验收；M4–M5 未实现，不计入交付能力。
+- G16b 本地 Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；正式 gate tag 仍待干净候选提交、签名 evidence 与 CI/ASan 验收。
+- G16c 已纳入路线图，是 G17 标准库实现的强制前置；R1/`v0.0.52` 范围不变，G16c 纳入 R2。
 - 默认构建注册 166 项 CTest（fast 86）；统计构建额外注册 9 项，共 175 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
 - G16a 统计构建注册 175 项；证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策。
-- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 411 项通过。
-- 当前门禁契约：rollback tag 必须精确指向 evidence commit；长分支日志/JUnit 纳入签名 G16 bundle；CI 默认 token 权限为只读；AOT 工作区替换失败关闭，symlinked TMPDIR 路径脱敏由 `release.layout` 覆盖。
-- PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后合入 G16 bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible`；core 使用 4 个 correctness 与 4 个固定 evidence 分片，macOS build、host、长分支证据与 G16 准备合并为单个 job，最终 bundle 在 Linux 组装、签名和上传，避免多次获取 hosted runner；长分支日志/JUnit 纳入签名 G16 bundle，Release 仍独立复跑。
+- 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 76 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 417 项通过。
+- 当前门禁契约：rollback tag 必须精确指向 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认 token 权限为只读；AOT 工作区替换失败关闭，symlinked TMPDIR 路径脱敏由 `release.layout` 覆盖。
+- PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible`；core 使用 4 个 correctness 与 4 个固定 evidence 分片，macOS build、host、长分支证据与 G16 准备合并为单个 job，最终 bundle 在 Linux 组装、签名和上传，避免多次获取 hosted runner；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。
 - 测试基建支持有界并行、身份绑定续跑、证据复用、候选 bundle、影响分析、进程树快照与定向增量 mutation；性能报告只使用冻结 calibration 和当前工具链身份。
 - 当前能力、实现边界与完整复现命令见 [README](../../README.md)、[AGENTS](../../AGENTS.md) 与
   [tests/README](../../tests/README.md)。
@@ -57,6 +59,8 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | 0.0.52 M2 | [M2 记录](TC-M2记录-0.0.52.md)、`frontend.memory_di`、`frontend.memory_di_w32`、`frontend.memory_baseline`、`oom.unit`、`contract.unit`、`adversarial.frontend_memory`、`adversarial.mutation` |
 | 0.0.52 M3 | [M3 记录](TC-M3记录-0.0.52.md)、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`oom.unit`、`ct.unit`、`ir.unit`、`adversarial.frontend_memory_lifecycle`、`adversarial.mutation` |
 | 0.0.52 G16a | [G16a 记录](TC-G16a门禁报告-0.0.52.md)、`frontend.memory_baseline`、`frontend.memory_time`、`frontend.memory_reproducible`、`frontend.memory_stress`、`frontend.memory_di`、`frontend.memory_di_w32`、`frontend.memory_lifecycle`、`conformance.s10_long_branch`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_attestation`、完整 CTest、closeout、ASan/UBSan 与 G16 证据 bundle |
+| 0.0.52 G16b | [G16b 记录](TC-G16b门禁报告-0.0.52.md)、FM-14/FM-15 Bfa/Bfb、M4 N/A、Bfb/FM-14 可复现构建、`frontend.memory_stress`、G16b evidence/attestation 与双 bundle Release 验证 |
+| 0.0.53 G16c | [开发测试计划](../plans/TC开发计划-0.0.53.md)、[详细设计](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json)、[验收方案](../plans/TC-G16c验收方案-0.0.53.md)、[PhaseSpec schema](schemas/frontend-performance-phase-spec.schema.json)、[性能报告 schema](schemas/frontend-performance-report.schema.json)、[fixture manifest schema](schemas/frontend-performance-fixture-manifest.schema.json)、[G16c evidence schema](schemas/g16c-evidence.schema.json) |
 
 0.0.50 产品入口均已实现为真实套件，G14 PASS，v0.0.50 已正式发布。各阶段结论、复现命令与当前限制见
 [0.0.48 记录](TC-G12门禁报告-0.0.48.md)、[0.0.49 记录](TC-G13门禁报告-0.0.49.md)与

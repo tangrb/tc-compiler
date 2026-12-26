@@ -71,7 +71,7 @@
 
 | 依据 | 用途 |
 | --- | --- |
-| [TC 开发目标规划 0.0.51–0.0.60](TC开发目标规划-0.0.51-0.0.60.md) | 版本顺序、0.0.52 范围、G16a/G16b 和 R1 发布列车 |
+| [TC 开发目标规划 0.0.51–0.0.61](TC开发目标规划-0.0.51-0.0.61.md) | 版本顺序、0.0.52 范围、G16a/G16b 和 R1 发布列车 |
 | [TC 前端内存优化设计 0.0.52](../designs/TC前端内存优化设计-0.0.52.md) | 所有权、容器、DI、生命周期、遥测和错误模型 |
 | [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) | 语义、诊断、IR、trap、ABI 与平台要求 |
 | [TC 原生编译器设计说明书 0.0.46](../designs/TC原生编译器设计说明书-0.0.46.md) | IR、运行时、后端与验证架构 |
@@ -623,7 +623,7 @@ G16a 通过必须同时满足：
 4. DI 独立参考模型、候选、线性、分块和 4096 上限对拍通过；
 5. retained index、早期释放、token/source/CT/IR 所有权对抗通过；
 6. OOM、ASan/LSan、hash 碰撞、悬垂指针和文件身份对抗通过；
-7. 全量 CTest、全套对抗、closeout、release audit 和 `docs.cleanup` 通过；`conformance.s10_long_branch` 的隔离日志/JUnit 纳入签名 G16 bundle；
+7. 全量 CTest、全套对抗、closeout、release audit 和 `docs.cleanup` 通过；`conformance.s10_long_branch` 的隔离日志/JUnit 纳入签名 G16a/G16b bundle；
 8. 无 SKIP，无未实现项冒充完成；
 9. 文档、CHANGELOG、测试计数和当前限制同步。
 10. `gate-v0.0.52-g16a` 为 annotated tag 且精确指向 evidence commit；符合 schema 的证据 bundle 和回滚说明完整。

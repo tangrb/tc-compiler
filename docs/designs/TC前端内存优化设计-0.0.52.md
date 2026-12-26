@@ -10,7 +10,7 @@
 - 交付基线：0.0.51 工具链，语言/契约为 0.0.50/2，G0–G15 已通过，v0.0.51 已发布。
 - 工具链版本目标：`0.0.52`；语言版本保持 `0.0.50`；契约版本保持 `2`。
 - 验收门禁：G16a（核心前端内存）、G16b（规模扩展）。
-- 跨阶段共同契约以 [TC 0.0.51–0.0.60 阶段共同契约](TC阶段共同契约-0.0.51-0.0.60.md) 为准。
+- 跨阶段共同契约以 [TC 0.0.51–0.0.61 阶段共同契约](TC阶段共同契约-0.0.51-0.0.61.md) 为准。
 - 内存报告与 gate 证据分别遵循 [前端内存报告 schema](../gates/schemas/frontend-memory-report.schema.json) 与 [G16 证据 schema](../gates/schemas/g16-evidence.schema.json)。
 - PhaseSpec 与 fixture manifest 分别遵循 [PhaseSpec schema](../gates/schemas/frontend-memory-phase-spec.schema.json) 与 [fixture manifest schema](../gates/schemas/frontend-memory-fixture-manifest.schema.json)。
 - 语言语义以 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) 为唯一权威；

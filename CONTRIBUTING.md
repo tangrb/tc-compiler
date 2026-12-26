@@ -5,10 +5,10 @@
 0.0.50 内联汇编与私有 intrinsics、0.0.51 发布编排与发布安全加固均已交付。其[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
 [开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。后续版本顺序见
-[TC 开发目标规划 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md)，已交付范围与契约见
+[TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-当前发布分支为 **`tc-0.0.51`**，v0.0.51 已正式发布；当前开发分支为 **`tc-0.0.52`**，G16a 候选验收中，active tag 为 `gate-v0.0.52-g16a-corrective-3`，等待最终 ASan；G16b 尚未验收。
+当前发布分支为 **`tc-0.0.51`**，v0.0.51 已正式发布；当前开发分支为 **`tc-0.0.52`**，G16a 候选验收中，active tag 为 `gate-v0.0.52-g16a-corrective-3`，等待最终 ASan；G16b 本地收尾完成：Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；正式 gate tag 待干净候选提交、签名 evidence 与 CI/ASan 验收。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -35,7 +35,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 语言/语义/诊断变更必须先更新对应版本的标准；0.0.50 工作以 [TC 语言及编译器标准 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) 为唯一规范权威，已交付基线见 [0.0.46 标准](docs/standards/TC语言及编译器标准-0.0.46.md)。设计文档、`src/CONTRACTS.md` 与测试计划不得增加、放宽或替代标准。intrinsics registry 只使用 TC 核心类型；私有 helper 签名与调用约定属于实现细节，不是 ABI 契约。架构变更同步对应设计文档。
 0.0.47 已交付范围以两份 0.0.47 设计为准；0.0.48 的
 [开发测试计划](docs/plans/TC开发计划-0.0.48.md)与[运行时模块化设计](docs/designs/TC运行时模块化设计-0.0.48.md)
-已冻结，后续版本按 [TC 开发目标规划 0.0.51–0.0.60](docs/plans/TC开发目标规划-0.0.51-0.0.60.md)
+已冻结，后续版本按 [TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)
 的顺序推进。设计验收条款不是当前实现证据。
 
 ## 分支与提交
@@ -117,7 +117,7 @@ PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`work
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的
 `frontend.memory_reproducible`；
 macOS build、host 与 G16 准备合并为单个 job，避免多次获取 hosted runner；`frontend.memory_time` 在 macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后组装、签名和上传最终 bundle；
-`conformance.s10_long_branch` 日志/JUnit 纳入签名 G16 bundle，Release 仍独立复跑。发布工作流变更必须保持自动/手动 tag 的
+`conformance.s10_long_branch` 日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。发布工作流变更必须保持自动/手动 tag 的
 commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止
 `pull_request_target` 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要

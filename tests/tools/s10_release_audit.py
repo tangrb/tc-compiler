@@ -183,9 +183,11 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "--build-dir build",
             "candidate-acceptance-bundle",
             "asan-acceptance-bundle",
-            "g16-evidence-bundle",
+            "g16a-evidence-bundle",
+            "g16b-evidence-bundle",
             "tests/tools/frontend_memory_attestation.py",
-            "--check .tmp/g16-evidence",
+            "--gate G16a --check .tmp/g16a-evidence",
+            "--gate G16b --check .tmp/g16b-evidence",
             "--workflow .github/workflows/ci.yml",
             '--ref "refs/tags/$RELEASE_TAG"',
             '--commit "$RELEASE_COMMIT"',
@@ -226,22 +228,35 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
         failures.append(f"{CASE_ID}: release must reuse candidate bundles, not rerun full phases")
     if workflow.count("tests/tools/acceptance_bundle.py verify") != 2:
         failures.append(f"{CASE_ID}: release must verify both candidate and ASan bundles")
-    if workflow.count("tests/tools/frontend_memory_attestation.py") != 1:
-        failures.append(f"{CASE_ID}: release must verify the G16 evidence bundle exactly once")
+    if workflow.count("tests/tools/frontend_memory_attestation.py") != 2:
+        failures.append(f"{CASE_ID}: release must verify both G16a and G16b evidence bundles")
     require(
         "python3 tests/tools/frontend_memory_attestation.py \\\n"
-        "            --check .tmp/g16-evidence \\\n"
+        "            --gate G16a --check .tmp/g16a-evidence \\\n"
         "            --build-dir build \\\n"
         "            --repo \"$GITHUB_REPOSITORY\" \\\n"
         "            --workflow .github/workflows/ci.yml \\\n"
         "            --ref \"refs/tags/$RELEASE_TAG\" \\\n"
         "            --commit \"$RELEASE_COMMIT\"",
-        "G16 attestation is not bound to the audited repository, workflow, tag and commit")
-    g16_download = workflow.find('gh run download "$ci_run_id" --name g16-evidence-bundle')
-    g16_verify = workflow.find("tests/tools/frontend_memory_attestation.py")
-    if not 0 <= g16_download < g16_verify:
-        failures.append(f"{CASE_ID}: G16 evidence is verified before its signed artifact is downloaded")
-    if workflow.count("--build-dir build") != 3:
+        "G16a attestation is not bound to the audited repository, workflow, tag and commit")
+    require(
+        "python3 tests/tools/frontend_memory_attestation.py \\\n"
+        "            --gate G16b --check .tmp/g16b-evidence \\\n"
+        "            --build-dir build \\\n"
+        "            --repo \"$GITHUB_REPOSITORY\" \\\n"
+        "            --workflow .github/workflows/ci.yml \\\n"
+        "            --ref \"refs/tags/$RELEASE_TAG\" \\\n"
+        "            --commit \"$RELEASE_COMMIT\"",
+        "G16b attestation is not bound to the audited repository, workflow, tag and commit")
+    g16a_download = workflow.find('gh run download "$ci_run_id" --name g16a-evidence-bundle')
+    g16b_download = workflow.find('gh run download "$ci_run_id" --name g16b-evidence-bundle')
+    g16a_verify = workflow.find("--gate G16a --check .tmp/g16a-evidence")
+    g16b_verify = workflow.find("--gate G16b --check .tmp/g16b-evidence")
+    if not 0 <= g16a_download < g16a_verify:
+        failures.append(f"{CASE_ID}: G16a evidence is verified before its signed artifact is downloaded")
+    if not 0 <= g16b_download < g16b_verify:
+        failures.append(f"{CASE_ID}: G16b evidence is verified before its signed artifact is downloaded")
+    if workflow.count("--build-dir build") != 4:
         failures.append(f"{CASE_ID}: bundle verification must bind the audited build")
     require_pattern(
         r"gh run list --workflow gdb-evidence\.yml\s+\\\s*"
@@ -523,8 +538,10 @@ def check_release_surface(failures: list[str]) -> None:
              "path: .tmp/frontend-memory-mutations.jsonl\n",
              "path: .tmp/frontend-memory-mutations\n",
              "--mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl",
-            "name: g16-evidence-bundle",
-            "subject-path: .tmp/g16-evidence/g16-evidence.json"):
+            "name: g16a-evidence-bundle",
+            "subject-path: .tmp/g16a-evidence/g16-evidence.json",
+            "name: g16b-evidence-bundle",
+            "subject-path: .tmp/g16b-evidence/g16-evidence.json"):
         if needle not in ci_workflow:
             failures.append(f"{CASE_ID}: CI workflow lacks G16 evidence gate {needle!r}")
     for name in ("tc", "tc-vm", "tc-aot"):
@@ -732,7 +749,7 @@ def check_docs(failures: list[str]) -> None:
     workflow_checks = re.search(
         r"(\d+) release-workflow structure/mutation/shell",
         read("tests/adversarial/README.md"))
-    if workflow_checks is None or workflow_checks.group(1) != "411":
+    if workflow_checks is None or workflow_checks.group(1) != "417":
         failures.append(
             f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
     gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
@@ -744,6 +761,9 @@ def check_docs(failures: list[str]) -> None:
     g16a = ROOT / "docs/gates/TC-G16a门禁报告-0.0.52.md"
     if not g16a.is_file():
         failures.append(f"{CASE_ID}: missing G16a gate record")
+    g16b = ROOT / "docs/gates/TC-G16b门禁报告-0.0.52.md"
+    if not g16b.is_file():
+        failures.append(f"{CASE_ID}: missing G16b gate record")
     for relative in ("docs/plans/TC开发计划-0.0.51.md",
                      "docs/designs/TC发布编排详细设计-0.0.51.md"):
         if "重建版草案" in read(relative):
@@ -1005,7 +1025,10 @@ def selftest() -> int:
                                    "true", 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace("g16-evidence-bundle", "forged-g16-bundle", 1),
+         lambda text: text.replace("g16a-evidence-bundle", "forged-g16a-bundle", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("g16b-evidence-bundle", "forged-g16b-bundle", 1),
          check_release_surface),
         (".github/workflows/ci.yml",
          lambda text: text.replace("g16-evidence:", "g16-evidence-disabled:", 1),
@@ -1138,8 +1161,8 @@ def selftest() -> int:
          lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
          check_docs),
         ("tests/adversarial/README.md",
-            lambda text: text.replace("411 release-workflow structure/mutation/shell",
-                                      "401 release-workflow structure/mutation/shell", 1),
+            lambda text: text.replace("417 release-workflow structure/mutation/shell",
+                                      "407 release-workflow structure/mutation/shell", 1),
          check_docs),
     )
     for target, replacement, checker in mutations:
