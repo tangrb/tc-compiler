@@ -54,7 +54,7 @@ jobs:
             --checksum .tmp/build-linux-stats.tar.gz.sha256
 
       - name: Upload Linux statistics build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-linux-stats
           path: |
@@ -121,7 +121,7 @@ jobs:
 
       - name: Upload inline asm M0a evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: inline-asm-m0a-Linux-${{ matrix.shard_index }}
           path: build/inline-asm-m0a.json
@@ -130,7 +130,7 @@ jobs:
 
       - name: Upload core acceptance shard
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-core-Linux-${{ matrix.shard_index }}
           path: .tmp/acceptance/ci-core/
@@ -192,7 +192,7 @@ jobs:
 
       - name: Upload evidence acceptance shard
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-core-Linux-${{ matrix.shard_index }}
           path: .tmp/acceptance/ci-core/
@@ -252,7 +252,7 @@ jobs:
             --check > /dev/null
 
       - name: Upload core acceptance reports
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-core-Linux
           path: .tmp/acceptance/ci-core/
@@ -311,7 +311,7 @@ jobs:
 
       - name: Upload gate acceptance shard
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-gates-Linux-${{ matrix.shard_index }}
           path: .tmp/acceptance/ci-gates/
@@ -321,7 +321,7 @@ jobs:
 
       - name: Upload frontend memory mutation shard
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-memory-mutations-${{ matrix.shard_index }}
           path: .tmp/frontend-memory-mutations.jsonl
@@ -381,7 +381,7 @@ jobs:
           test -s .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl
 
       - name: Upload frontend memory mutation records
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-memory-mutations
           path: .tmp/frontend-memory-mutations/
@@ -402,7 +402,7 @@ jobs:
             --check > /dev/null
 
       - name: Upload gate acceptance reports
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-gates-Linux
           path: .tmp/acceptance/ci-gates/
@@ -459,7 +459,7 @@ jobs:
 
       - name: Upload GDB peer evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gdb-peer-evidence
           path: .tmp/gdb-peer.log
@@ -516,7 +516,7 @@ jobs:
             --report-dir .tmp/acceptance/ci-closeout
 
       - name: Upload closeout acceptance reports
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-closeout-Linux
           path: .tmp/acceptance/ci-closeout/
@@ -604,7 +604,7 @@ jobs:
 
       - name: Upload PR impact and acceptance reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-pr
           path: |
@@ -659,7 +659,7 @@ jobs:
 
       - name: Upload macOS host reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-reports-host-macOS
           path: .tmp/host-*.log
@@ -668,7 +668,7 @@ jobs:
 
       - name: Upload G16 long-branch evidence
         if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: g16-long-branch
           path: |
@@ -688,7 +688,7 @@ jobs:
 
       - name: Upload macOS frontend memory time evidence
         if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: g16-host-ctest
           path: .tmp/acceptance/ci-host/
@@ -703,7 +703,7 @@ jobs:
             --checksum .tmp/build-macos-stats.tar.gz.sha256
 
       - name: Upload macOS statistics build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-macos-stats
           path: |
@@ -768,7 +768,7 @@ jobs:
 
       - name: Upload prepared G16 reports
         if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: g16-prepared-reports
           path: |
@@ -780,7 +780,7 @@ jobs:
 
       - name: Upload prepared G16 stress evidence
         if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: g16-prepared-stress
           path: |
@@ -793,7 +793,7 @@ jobs:
 
       - name: Upload prepared G16 ASan evidence
         if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: g16-prepared-asan
           path: |
@@ -924,7 +924,7 @@ jobs:
           subject-path: .tmp/g16a-evidence/g16-evidence.json
 
       - name: Upload G16a evidence bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: g16a-evidence-bundle
           path: .tmp/g16a-evidence/
@@ -1000,7 +1000,7 @@ jobs:
           subject-path: .tmp/g16b-evidence/g16-evidence.json
 
       - name: Upload G16b evidence bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: g16b-evidence-bundle
           path: .tmp/g16b-evidence/
@@ -1065,7 +1065,7 @@ jobs:
           subject-path: .tmp/candidate-bundle/provenance.json
 
       - name: Upload candidate acceptance bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-acceptance-bundle
           path: .tmp/candidate-bundle/
