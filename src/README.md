@@ -162,7 +162,7 @@ The 0.0.52 M1, M2 and M3 records are in
 [TC-M2记录-0.0.52.md](../docs/gates/TC-M2记录-0.0.52.md) and
 [TC-M3记录-0.0.52.md](../docs/gates/TC-M3记录-0.0.52.md) and
 [TC-G16a门禁报告-0.0.52.md](../docs/gates/TC-G16a门禁报告-0.0.52.md). G16a candidate verification
-is in progress with active tag `gate-v0.0.52-g16a-corrective-4`, awaiting final ASan after CI
+is in progress with active tag `gate-v0.0.52-g16a-corrective-5`, awaiting final ASan after CI
 dependency-install hardening. The existing `gate-v0.0.52-g16a` remains immutable at ancestor
 `f3dcee3`. G16b local closeout is complete: Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; the formal gate tag still requires a clean candidate commit, signed evidence and CI/ASan acceptance.
 
@@ -182,7 +182,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 - The 0.0.53/G16c design, development/test plan, PhaseSpec, acceptance plan and schemas are drafts.
   No G16c product capability or CTest entry is implemented yet, and G17 remains blocked until G16c passes.
 - Local verification on the current branch passes: 175/175 CTests, 51/51 closeout checks,
-  79/79 critical source/evidence mutants, 79 frontend-memory fail-closed checks, 8/8 focused
+  79/79 critical source/evidence mutants, 81 frontend-memory fail-closed checks, 8/8 focused
   ASan/UBSan checks (plus one fixture setup) and 417 release-workflow adversarial checks.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and

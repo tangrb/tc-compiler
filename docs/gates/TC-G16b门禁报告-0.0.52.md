@@ -52,7 +52,7 @@ python3 tests/tools/s10_release_audit.py --check
 ## 当前限制
 
 - 正式 evidence 生成与 gate tag 绑定要求干净候选提交；当前本地收尾结果不替代 CI 签名证据。
-- 尚未创建 `gate-v0.0.52-g16b`，不得表述为 G16b PASS。
+- active annotated tag 为 `gate-v0.0.52-g16b-corrective-1`；既有 `gate-v0.0.52-g16b` 保持不可变，不得表述为 G16b PASS。
 - 正式 Release 还需要 CI 生成并签名 G16a/G16b bundle、tag CI/ASan 成功和 Release attestation。
 - 32 位宿主未验证；W32 由 target profile 回归覆盖。
 - 性能报告只覆盖冻结 fixture，不构成任意规模源码或广义生产就绪度保证。

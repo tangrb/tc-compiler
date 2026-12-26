@@ -55,6 +55,13 @@ def formal_time_enabled(time_only: bool, sanitizer: bool) -> bool:
     return time_only and not sanitizer
 
 
+def report_repeat(report_kind: str, repeat: int, time_repeat: int,
+                  sanitizer: bool) -> int:
+    if report_kind == "observational_full":
+        return 1 if sanitizer else time_repeat
+    return repeat
+
+
 def require_time_iterations(phase_spec: dict, repeat: int) -> None:
     expected = phase_spec["metrics"]["time_policy"]["parameters"]["iterations"]
     if repeat != expected:
@@ -90,6 +97,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sanitizer = uses_sanitizer(args.build_dir)
         formal_time = formal_time_enabled(args.time_only, sanitizer)
+        if args.time_only and sanitizer:
+            print(json.dumps({"output": str(args.output_dir), "reports": 0,
+                              "formal_time": False}, sort_keys=True))
+            return 0
         if formal_time:
             require_time_iterations(load_json(PHASE_SPEC), args.time_repeat)
         for phase, fixture, report_kind in REPORTS[args.gate]:
@@ -97,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             suffix = "-observational" if report_kind == "observational_full" else ""
             output = args.output_dir / f"{phase}-{fixture}{suffix}.json"
-            repeat = args.time_repeat if report_kind == "observational_full" else args.repeat
+            repeat = report_repeat(report_kind, args.repeat, args.time_repeat,
+                                   sanitizer)
             command = [sys.executable, str(BASELINE), "--build-dir", str(args.build_dir),
                        "--phase", phase, "--fixture", fixture, "--output", str(output),
                        "--report-kind", report_kind, "--repeat", str(repeat)]

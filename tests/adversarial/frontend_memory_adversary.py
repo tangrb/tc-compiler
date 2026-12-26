@@ -360,6 +360,20 @@ def main() -> int:
     require(not gate.formal_time_enabled(False, False),
             "baseline mode enabled formal wall-clock time mode")
     checks += 3
+    require(gate.report_repeat("observational_full", 2, 5, True) == 1 and
+            gate.report_repeat("observational_full", 2, 5, False) == 5 and
+            gate.report_repeat("deterministic_core", 2, 5, True) == 2,
+            "sanitizer report repeat policy drifted")
+    checks += 1
+    with tempfile.TemporaryDirectory(prefix="frontend-time-sanitizer-",
+                                     dir=ROOT / ".tmp") as tmp:
+        with mock.patch.object(gate, "uses_sanitizer", return_value=True), \
+             mock.patch.object(gate.subprocess, "run") as run:
+            require(gate.main(["--build-dir", tmp, "--output-dir",
+                               str(Path(tmp) / "out"), "--time-only"]) == 0 and
+                    not run.called,
+                    "sanitizer time-only mode executed wall-clock reports")
+        checks += 1
     gate.require_time_iterations(phase, phase["metrics"]["time_policy"]["parameters"]["iterations"])
     try:
         gate.require_time_iterations(phase, 4)

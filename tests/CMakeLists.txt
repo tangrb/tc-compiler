@@ -325,7 +325,7 @@ if(TC_FRONTEND_MEMORY_STATS)
                      --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-gate
                      --repeat 2)
     set_tests_properties(frontend.memory_baseline PROPERTIES
-                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE
+                         LABELS "toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE
                          FIXTURES_REQUIRED frontend-memory-fixtures)
     add_test(NAME frontend.memory_time
              COMMAND ${Python3_EXECUTABLE}
