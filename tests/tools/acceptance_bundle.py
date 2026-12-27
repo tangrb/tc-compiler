@@ -28,12 +28,18 @@ PHASES = ("ctest", "gates", "closeout")
 CONTENT_FIELDS = ("head", "worktree", "toolchain_sha256",
                   "cmake_cache_sha256", "build_artifacts_sha256")
 CTEST_EXCLUDES = (r"^adversarial\.", r"^conformance\.s10_long_branch$")
+HOST_CTEST_ID = "frontend.memory_time"
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 REPOSITORY_RE = re.compile(r"[^/\s]+/[^/\s]+\Z")
 
 
 class BundleError(RuntimeError):
     pass
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise BundleError(message)
 
 
 def sha256_file(path: Path) -> str:
@@ -82,7 +88,7 @@ def resolve_inside(root: Path, relative: str) -> Path:
 
 
 def copy_evidence(records: list[dict], source_root: Path,
-                  output_root: Path, phase: str) -> list[dict]:
+                  output_root: Path, phase: str, namespace: str = "") -> list[dict]:
     copied = []
     copied_files: dict[Path, tuple[str, str, int]] = {}
     for original in records:
@@ -98,7 +104,10 @@ def copy_evidence(records: list[dict], source_root: Path,
             source = resolve_inside(source_root, relative)
             cached = copied_files.get(source)
             if cached is None:
-                target_relative = Path("evidence") / phase / relative
+                target_relative = Path("evidence") / phase
+                if namespace:
+                    target_relative /= namespace
+                target_relative /= relative
                 target = output_root / target_relative
                 try:
                     digest, size = acceptance.copy_evidence_file(
@@ -184,6 +193,26 @@ def content_identity(identity: dict) -> dict:
     return result
 
 
+def merge_host_ctest(core: dict, host: dict) -> dict:
+    core_identity = core["identity"]
+    host_identity = host["identity"]
+    require(host_identity.get("head") == core_identity.get("head"),
+            "host ctest: commit identity does not match core ctest")
+    require(host_identity.get("worktree") == core_identity.get("worktree"),
+            "host ctest: worktree identity does not match core ctest")
+    host_records = host["records"]
+    require({record["id"] for record in host_records} == {HOST_CTEST_ID},
+            "host ctest: expected only frontend.memory_time evidence")
+    require(all(record["status"] == acceptance.PASSED for record in host_records),
+            "host ctest: evidence is not fully passing")
+    core_ids = {record["id"] for record in core["records"]}
+    require(HOST_CTEST_ID not in core_ids,
+            "host ctest: frontend.memory_time duplicates core ctest evidence")
+    records = list(core["records"]) + list(host_records)
+    return {**core, "records": records,
+            "summary": acceptance.state_summary(records)}
+
+
 def create_bundle(args: argparse.Namespace) -> dict:
     require_repository(args.repository)
     if args.event not in ("push", "workflow_dispatch"):
@@ -199,6 +228,12 @@ def create_bundle(args: argparse.Namespace) -> dict:
     selected = tuple(reports)
     discovered = {phase: discover_phase(reports[phase], phase)
                   for phase in selected}
+    host_ctest = None
+    host_report_dir = None
+    if args.host_ctest_report_dir is not None:
+        host_report_dir = args.host_ctest_report_dir.resolve()
+        host_ctest = discover_phase(host_report_dir, "ctest")
+        discovered["ctest"] = merge_host_ctest(discovered["ctest"], host_ctest)
     identity = content_identity(discovered["ctest"]["identity"])
     for phase in selected[1:]:
         if content_identity(discovered[phase]["identity"]) != identity:
@@ -219,8 +254,17 @@ def create_bundle(args: argparse.Namespace) -> dict:
     write_json(output / "provenance.json", provenance)
     phases = {}
     for phase in selected:
-        records = copy_evidence(discovered[phase]["records"], reports[phase],
-                                output, phase)
+        if phase == "ctest" and host_ctest is not None:
+            core_records = copy_evidence(
+                [record for record in discovered["ctest"]["records"]
+                 if record["id"] != HOST_CTEST_ID],
+                reports[phase], output, phase)
+            host_records = copy_evidence(host_ctest["records"], host_report_dir,
+                                         output, phase, namespace="host")
+            records = core_records + host_records
+        else:
+            records = copy_evidence(discovered[phase]["records"], reports[phase],
+                                    output, phase)
         phases[phase] = {
             "shard_count": discovered[phase]["shard_count"],
             "identity_sha256": discovered[phase]["identity_sha256"],
@@ -430,10 +474,13 @@ def selftest() -> int:
                    "adversarial.fake", "ctest")
         fake_phase(reports["closeout"], "closeout", identity,
                    "closeout:fake", "command")
+        host_report = root / "host-ctest"
+        fake_phase(host_report, "ctest", identity, HOST_CTEST_ID, "ctest")
         output = root / "bundle"
         create_args = argparse.Namespace(
             ctest_report_dir=reports["ctest"], gates_report_dir=reports["gates"],
             closeout_report_dir=reports["closeout"], output=output,
+            host_ctest_report_dir=host_report,
             repository="owner/repo", workflow=".github/workflows/ci.yml",
             run_id=1, event="push", ref="refs/tags/v0.0.50",
             created_at="2026-12-15T00:00:00Z", runner_os="Linux",
@@ -444,7 +491,7 @@ def selftest() -> int:
             workflow=".github/workflows/ci.yml", event="push",
             ref="refs/tags/v0.0.50", no_attestation=True,
             expected_ids={
-                "ctest": ["conformance.fake", "conformance.fake2"],
+                "ctest": ["conformance.fake", "conformance.fake2", HOST_CTEST_ID],
                 "gates": ["adversarial.fake"],
                 "closeout": ["closeout:fake"],
             })
@@ -456,6 +503,13 @@ def selftest() -> int:
             except BundleError:
                 return
             raise AssertionError(message)
+
+        core_state = discover_phase(reports["ctest"], "ctest")
+        host_state = discover_phase(host_report, "ctest")
+        bad_host = {**host_state,
+                    "identity": {**host_state["identity"], "head": "0" * 40}}
+        expect_failure(lambda: merge_host_ctest(core_state, bad_host),
+                       "host ctest with mismatched commit was accepted")
 
         expect_failure(lambda: verify_bundle(argparse.Namespace(
             **{**vars(verify_args), "commit": "0" * 40})),
@@ -576,6 +630,7 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--ctest-report-dir", type=Path, required=True)
     create.add_argument("--gates-report-dir", type=Path, required=True)
     create.add_argument("--closeout-report-dir", type=Path)
+    create.add_argument("--host-ctest-report-dir", type=Path)
     create.add_argument("--output", type=Path, required=True)
     create.add_argument("--repository", required=True)
     create.add_argument("--workflow", required=True)

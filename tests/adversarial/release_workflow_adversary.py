@@ -180,8 +180,8 @@ def ci_structure_failures(text: str) -> list[str]:
     if len(re.findall(r"(?m)^\s*--long-branch-log\s", text)) != 2 or \
             len(re.findall(r"(?m)^\s*--long-branch-junit\s", text)) != 2:
         failures.append("CI must bind long-branch evidence in both G16a and G16b bundles")
-    if text.count("--host-ctest-report-dir") != 2:
-        failures.append("CI must bind host time evidence in both G16a and G16b bundles")
+    if text.count("--host-ctest-report-dir") != 3:
+        failures.append("CI must bind host time evidence in G16a, G16b and candidate bundles")
     for job in ("test-core-shards", "test-evidence-shards", "test-core",
                 "test-gates-shards", "test-gates", "test-closeout", "g16-evidence"):
         if "github.event_name == 'workflow_dispatch'" not in job_section(text, job):
@@ -264,6 +264,11 @@ def ci_matrix_failures(text: str) -> list[str]:
             "--host-ctest-report-dir .tmp/acceptance/ci-host",
             "name: g16-prepared-reports", "name: g16-prepared-stress",
             "name: g16-prepared-asan", "tests/tools/frontend_memory_evidence.py"),
+        "candidate-bundle": (
+            "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
+            "name: g16-host-ctest", "path: .tmp/acceptance/ci-host",
+            "--host-ctest-report-dir .tmp/acceptance/ci-host",
+            "tests/tools/acceptance_bundle.py create"),
     }
     sections = {}
     for job, needles in required.items():

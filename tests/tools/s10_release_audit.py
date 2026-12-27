@@ -541,9 +541,14 @@ def check_release_surface(failures: list[str]) -> None:
             "name: g16a-evidence-bundle",
             "subject-path: .tmp/g16a-evidence/g16-evidence.json",
             "name: g16b-evidence-bundle",
-            "subject-path: .tmp/g16b-evidence/g16-evidence.json"):
+             "subject-path: .tmp/g16b-evidence/g16-evidence.json",
+             "name: g16-host-ctest",
+             "--host-ctest-report-dir .tmp/acceptance/ci-host"):
         if needle not in ci_workflow:
             failures.append(f"{CASE_ID}: CI workflow lacks G16 evidence gate {needle!r}")
+    if ci_workflow.count("--host-ctest-report-dir .tmp/acceptance/ci-host") != 3:
+        failures.append(
+            f"{CASE_ID}: CI must bind host time evidence in G16a, G16b and candidate bundles")
     for name in ("tc", "tc-vm", "tc-aot"):
         if f"add_executable({name} " not in driver:
             failures.append(f"{CASE_ID}: missing CLI entry point {name}")
@@ -749,7 +754,7 @@ def check_docs(failures: list[str]) -> None:
     workflow_checks = re.search(
         r"(\d+) release-workflow structure/mutation/shell",
         read("tests/adversarial/README.md"))
-    if workflow_checks is None or workflow_checks.group(1) != "417":
+    if workflow_checks is None or workflow_checks.group(1) != "418":
         failures.append(
             f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
     gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
@@ -1143,6 +1148,11 @@ def selftest() -> int:
              "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
              "needs: [test-core, test-gates, test-gdb-peer, test-closeout, g16-evidence]", 1),
          check_release_surface),
+        (".github/workflows/ci.yml",
+         lambda text: text.replace(
+             "--host-ctest-report-dir .tmp/acceptance/ci-host",
+             "--host-ctest-report-dir .tmp/missing-host", 1),
+         check_release_surface),
         ("docs/process/TC发布流程.md",
          lambda text: text.replace("TC语言及编译器标准-0.0.50.md",
                                    "TC语言及编译器标准-0.0.46.md"),
@@ -1161,8 +1171,8 @@ def selftest() -> int:
          lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
          check_docs),
         ("tests/adversarial/README.md",
-            lambda text: text.replace("417 release-workflow structure/mutation/shell",
-                                      "407 release-workflow structure/mutation/shell", 1),
+            lambda text: text.replace("418 release-workflow structure/mutation/shell",
+                                      "408 release-workflow structure/mutation/shell", 1),
          check_docs),
     )
     for target, replacement, checker in mutations:

@@ -1039,12 +1039,19 @@ jobs:
           name: acceptance-reports-closeout-Linux
           path: .tmp/acceptance/ci-closeout
 
+      - name: Download macOS frontend memory time evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: g16-host-ctest
+          path: .tmp/acceptance/ci-host
+
       - name: Create candidate acceptance bundle
         run: |
           python3 tests/tools/acceptance_bundle.py create \
             --ctest-report-dir .tmp/acceptance/ci-core \
             --gates-report-dir .tmp/acceptance/ci-gates \
             --closeout-report-dir .tmp/acceptance/ci-closeout \
+            --host-ctest-report-dir .tmp/acceptance/ci-host \
             --output .tmp/candidate-bundle \
             --repository "$GITHUB_REPOSITORY" \
             --workflow .github/workflows/ci.yml \
