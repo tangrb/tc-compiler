@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.52` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, and 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening |
 | Gates | G0–G15 PASS; G16a/G16b PASS |
-| Current stage | v0.0.52 is released with G16a/G16b PASS; active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; 0.0.53/G16c remains a draft |
+| Current stage | v0.0.52 is released with G16a/G16b PASS; active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; the current `tc-0.0.53` branch is at the G16c pre-M0 detailed-design draft and has not entered product implementation |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -284,7 +284,7 @@ publication.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G16b PASS; v0.0.52 is released.** The current language/contract versions are 0.0.50/2.
-- The 0.0.53/G16c design, development/test plan, PhaseSpec, acceptance plan and schemas are drafts. No product capability or CTest entry is implemented yet, and G17 must wait for G16c to pass.
+- The 0.0.53/G16c pre-M0 design, test and acceptance system now covers member/field/local/CT/IR/label indexes, multi-file fixtures, raw samples, 16 adversarial mutations and AC01–AC12 evidence mapping. The PhaseSpec remains a draft; implementation must wait for B0, fixture hashes, formal thresholds and commit binding, and G17 must wait for G16c to pass.
 - 0.0.52 G16a/G16b pass and are included in the v0.0.52 release. FM-00 Bfa CLI peak is 49,412,080 B, FM-SMALL remains 196,608 B, and the FM-14/FM-15 Bfb budgets and M4 N/A decision pass. Active gate tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`.
 - Local Homebrew Clang statistics-build verification on the current branch passes: **175/175** CTests, **51/51** closeout checks, **79/79** critical source/evidence mutants, **82** frontend-memory fail-closed checks, **8/8** focused ASan/UBSan checks (plus one fixture setup) and **419** release-workflow adversarial checks.
 - Current gate contracts require rollback tags to point exactly at the evidence commit, include long-branch log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and record AOT workspace parent-fd/leaf/directory identity with fail-closed replacement handling. `release.layout` covers symlinked-TMPDIR path redaction.
@@ -370,10 +370,10 @@ from `PATH`.
 | [TC Development Test Plan 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4, four-profile capability matrix, test system and G14 gate |
 | [TC Front-end Memory Optimization Design 0.0.52](docs/designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
 | [TC Development Test Plan 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5, memory baselines, focused tests, adversarial coverage and G16a/G16b gates |
-| [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | Front-end hot paths, deterministic indexes, operation counts, scale fixtures and AOT source-file locations |
-| [TC Development Test Plan 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c performance architecture, operation counts, semantic-dense scale, AOT source-file boundaries and rollback |
-| [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, acceptance, conditional items and rollback contract |
-| [TC G16c Acceptance Plan 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, oracles, hard gates, adversarial mutations, N/A rules and sign-off checklist |
+| [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | Front-end hot paths, field/CT/label indexes, deterministic direct mappings, telemetry and AOT source-file locations |
+| [TC Development Test Plan 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixtures, metrics, sampling, CTests, 16 mutations, stage exits and rollback |
+| [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
+| [TC G16c Acceptance Plan 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
 | [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md) | Frontend-memory baseline, frozen thresholds and reproduction commands |
 | [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, B1 results, evidence entry points and current limits |
 | [0.0.52 M2 record](docs/gates/TC-M2记录-0.0.52.md) | SEM DI sparsification, B2 results, evidence entry points and current limits |

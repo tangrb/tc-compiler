@@ -29,8 +29,10 @@ raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符�
 G15 PASS，v0.0.51 已正式发布。
 0.0.52 G16a/G16b PASS，v0.0.52 已正式发布；active annotated tag 分别为
 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。既有
-`gate-v0.0.52-g16a` 仍指向祖先 `f3dcee3`，不可移动或重写。0.0.53/G16c 的设计、开发测试计划、
-PhaseSpec、验收方案与 schema 已补齐但仍为草案；尚未实现 G16c 产品能力或注册对应 CTest。
+`gate-v0.0.52-g16a` 仍指向祖先 `f3dcee3`，不可移动或重写。当前开发分支为 `tc-0.0.53`；
+G16c 已形成 M0 前详细设计、测试与验收体系，覆盖成员/字段/局部/CT/IR/标签索引、多文件 fixture、
+原始样本、16 项负向变异与 AC01–AC12 证据映射。PhaseSpec 仍为草案，B0、fixture 哈希、正式阈值和
+commit 绑定完成前不得进入产品实现；尚未实现 G16c 产品能力或注册对应 CTest。
 
 ## StepCode 项目资源
 
@@ -221,7 +223,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    候选与分支收尾运行 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`，并按
    `/skill:review-tc-code` 审查本次 diff。候选/收尾自动执行全套对抗、自审与
    `tests/closeout.py` 的 `git diff --check`，无需用户再次输入 `/closeout` 或其它提醒。
-8. **提交信息**：`docs(0.0.52): ...` 或 `chore(0.0.52): ...`。
+8. **提交信息**：`docs(0.0.53): ...` 或 `chore(0.0.53): ...`。
 9. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
 10. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
@@ -294,7 +296,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `tests/golden/validate.py`、
    `tests/golden/run.py .tmp/build/src/driver/tc-vm`、`tests/traceability/coverage.py --check`
    与 `tests/tools/docs_cleanup_check.py` 均通过。
-7. **提交与洁净**：以 `docs(0.0.52): ...` 提交清理结果；确认 `git status` 干净，
+7. **提交与洁净**：以 `docs(0.0.53): ...` 提交清理结果；确认 `git status` 干净，
    `build/`、`.tmp/` 与生成物未入库。
 
 `docs.cleanup`（`tests/tools/docs_cleanup_check.py`）是上述清理的固定门禁：
@@ -320,7 +322,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.50 开发测试计划 / G14 门禁 | `docs/plans/TC开发计划-0.0.50.md` |
 | 0.0.52 前端内存优化详细设计 | `docs/designs/TC前端内存优化设计-0.0.52.md` |
 | 0.0.52 开发测试计划 / G16a/G16b 门禁 | `docs/plans/TC开发计划-0.0.52.md` |
-| 0.0.53 编译性能架构 / G16c 门禁 | `docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md`、`docs/plans/TC开发计划-0.0.53.md`、`docs/plans/TC-PhaseSpec-0.0.53.json`、`docs/plans/TC-G16c验收方案-0.0.53.md` |
+| 0.0.53 编译性能架构 / G16c 门禁 | `docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md`、`docs/plans/TC开发计划-0.0.53.md`、`docs/plans/TC-PhaseSpec-0.0.53.json`、`docs/plans/TC-G16c验收方案-0.0.53.md`、`docs/gates/schemas/frontend-performance-*.schema.json`、`docs/gates/schemas/g16c-evidence.schema.json` |
 | 0.0.52 M0 当前记录 | `docs/gates/TC-M0基线记录-0.0.52.md` |
 | 0.0.52 M1 当前记录 | `docs/gates/TC-M1记录-0.0.52.md` |
 | 0.0.52 M2 当前记录 | `docs/gates/TC-M2记录-0.0.52.md` |

@@ -43,7 +43,7 @@ Chinese: [README.md](README.md)。
 | [TC Backend Efficiency Design 0.0.49](designs/TC后端执行效率设计-0.0.49.md) | Access facts, frames/calls, floating point, reports and backend capabilities |
 | [TC Inline Assembly and Runtime Intrinsics Design 0.0.50](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | Raw asm, diagnostics, IR, backends, line maps and private intrinsics |
 | [TC Front-end Memory Optimization Design 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
-| [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | Front-end hot paths, deterministic indexes, operation counts, scale fixtures and AOT source-file locations |
+| [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | Front-end hot paths, field/CT/label indexes, deterministic direct mappings, telemetry and AOT source-file locations |
 | [TC Shared Stage Contracts 0.0.51–0.0.61](designs/TC阶段共同契约-0.0.51-0.0.61.md) | Cross-stage invariants, SLI, capability matrices, deterministic events, resource accounting, acceptance matrix and M0 freeze checklist |
 
 #### Detailed designs for 0.0.51–0.0.61
@@ -74,9 +74,9 @@ Chinese: [README.md](README.md)。
 | [TC Development Test Plan 0.0.51](plans/TC开发计划-0.0.51.md) | Release identity, gate tags, R0 train and G15 acceptance |
 | [TC Development Test Plan 0.0.52](plans/TC开发计划-0.0.52.md) | M0–M5, memory baselines, dual-threshold performance and G16a/G16b acceptance |
 | [TC PhaseSpec 0.0.52](plans/TC-PhaseSpec-0.0.52.json) | Machine-readable G16a/G16b scope, metrics, fixtures, acceptance, conditional items and rollback contract |
-| [TC Development Test Plan 0.0.53](plans/TC开发计划-0.0.53.md) | G16c performance architecture, operation counts, semantic-dense scale, AOT source-file boundaries and rollback |
-| [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, acceptance, conditional items and rollback contract |
-| [TC G16c Acceptance Plan 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, oracles, hard gates, adversarial mutations, N/A rules and sign-off checklist |
+| [TC Development Test Plan 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixtures, metrics, sampling, CTests, 16 mutations, stage exits and rollback |
+| [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
+| [TC G16c Acceptance Plan 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
 | [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | SLI, type descriptors, metadata region, generational objects, typed allocator and G17 |
 | [TC Development Test Plan 0.0.55](plans/TC开发计划-0.0.55.md) | Region, fixed mark depth, SLI escape checks, budgets and G18 |
 | [TC Development Test Plan 0.0.56](plans/TC开发计划-0.0.56.md) | G19a caller-buffer I/O, G19b Region formatting and compatibility |
@@ -115,10 +115,10 @@ Chinese: [README.md](README.md)。
 | [G16 evidence schema](gates/schemas/g16-evidence.schema.json) | PhaseSpec, fixture, measurement, test, mutation, conditional-item and rollback identity for G16a/G16b |
 | [Frontend memory PhaseSpec schema](gates/schemas/frontend-memory-phase-spec.schema.json) | Machine-readable shape for 0.0.52 scope, metrics, fixtures, acceptance, conditional items and rollback |
 | [Frontend memory fixture manifest schema](gates/schemas/frontend-memory-fixture-manifest.schema.json) | Generator, real fixture hashes, byte counts and topology contract |
-| [Frontend performance PhaseSpec schema](gates/schemas/frontend-performance-phase-spec.schema.json) | Machine-readable G16c scope, metrics, fixtures, acceptance, conditional items and rollback shape |
-| [Frontend performance report schema](gates/schemas/frontend-performance-report.schema.json) | G16c operation counts, allocations, copied bytes, memory and timing observations |
-| [Frontend performance fixture manifest schema](gates/schemas/frontend-performance-fixture-manifest.schema.json) | G16c fixture generator, real-file hashes, byte counts and topology contract |
-| [G16c evidence schema](gates/schemas/g16c-evidence.schema.json) | G16c PhaseSpec, fixture, measurement, test, mutation, conditional-item and rollback identity |
+| [Frontend performance PhaseSpec schema](gates/schemas/frontend-performance-phase-spec.schema.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, freeze conditions and rollback |
+| [Frontend performance report schema](gates/schemas/frontend-performance-report.schema.json) | G16c multi-file sources, per-index statistics, raw samples, aggregates and layered time/memory reports |
+| [Frontend performance fixture manifest schema](gates/schemas/frontend-performance-fixture-manifest.schema.json) | G16c complete fixture file sets, per-file hashes, total bytes and topology |
+| [G16c evidence schema](gates/schemas/g16c-evidence.schema.json) | G16c PhaseSpec, fixture, measurement, threshold, test, AC, mutation, conditional-item and rollback identity |
 
 Milestone records for 0.0.48 and 0.0.49 remain under [`gates/`](gates/README.en.md), grouped by
 version and stage.
@@ -132,7 +132,7 @@ Current capabilities, verification scope and limits are maintained in
 capability lists or test counts.
 
 - Current toolchain version is 0.0.52, language version is 0.0.50 and contract version is 2. G0–G16b PASS and v0.0.52 is released.
-- The 0.0.53/G16c design, development/test plan, PhaseSpec, acceptance plan and schemas are drafts. No product capability or CTest entry is implemented yet, and G17 must wait for G16c to pass.
+- The 0.0.53/G16c pre-M0 design, test and acceptance system is in place. The PhaseSpec remains a draft; implementation must wait for B0, fixture hashes, formal thresholds and commit binding. No product capability or CTest entry is implemented yet, and G17 must wait for G16c to pass.
 - 0.0.52 G16a/G16b PASS with active tags `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; signed evidence, CI/ASan and Release acceptance are complete.
 - Current contracts, tests and release process require exact rollback-tag binding, signed long-branch evidence, read-only default CI permissions and identity-checked AOT workspace cleanup.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),

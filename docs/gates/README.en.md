@@ -25,7 +25,7 @@ semantic authorities.
 | G15 | 0.0.51 release orchestration and safety | **PASS** | [Gate report](TC-G15门禁报告-0.0.51.md), [Development test plan](../plans/TC开发计划-0.0.51.md), [Detailed design](../designs/TC发布编排详细设计-0.0.51.md) |
 | G16a | 0.0.52 core frontend memory | **PASS** | [Gate report](TC-G16a门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md), [Detailed design](../designs/TC前端内存优化设计-0.0.52.md) |
 | G16b | 0.0.52 scale expansion | **PASS** | [Gate report](TC-G16b门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md) |
-| G16c | 0.0.53 compile-performance architecture and algorithmic complexity | Planned | [Development test plan](../plans/TC开发计划-0.0.53.md), [Detailed design](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json), [Acceptance plan](../plans/TC-G16c验收方案-0.0.53.md) |
+| G16c | 0.0.53 compile-performance architecture and algorithmic complexity | Pre-M0 design draft | [Development test plan](../plans/TC开发计划-0.0.53.md), [Detailed design](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json), [Acceptance plan](../plans/TC-G16c验收方案-0.0.53.md) |
 
 ## Current conclusion
 
@@ -33,7 +33,7 @@ semantic authorities.
 - G16a/G16b active annotated tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`. The existing `gate-v0.0.52-g16a` still points to `f3dcee3` and remains immutable.
 - G16a preserves older arena blocks on release, enforces the time gate with frozen five-iteration sampling, binds reproducible builds to the candidate compiler, corrects `parse_other`/IR copied-byte telemetry and automates W32 DI. All M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass.
 - G16b Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; signed evidence, CI/ASan and Release acceptance are complete.
-- G16c is on the roadmap as a mandatory prerequisite for G17 standard-library implementation; R1/`v0.0.52` is unchanged and G16c belongs to R2.
+- G16c has a pre-M0 design, test and acceptance system covering member/field/local/CT/IR/label indexes, multi-file fixtures, raw samples, 16 adversarial mutations and AC01–AC12 evidence mapping. Implementation must wait for B0, fixture hashes, formal thresholds and commit binding. G16c remains a mandatory prerequisite for G17; R1/`v0.0.52` is unchanged and G16c belongs to R2.
 - The default suite registers 166 CTests (86 fast); statistics builds add 9 entries for 175 total. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
 - The G16a statistics build registers 175 CTests; evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan/long-branch evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision.
 - Local Homebrew Clang statistics-build verification on the current branch passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 82 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 419 release-workflow adversarial checks.

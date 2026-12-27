@@ -6,7 +6,7 @@
     "frozen": false,
     "required_before_implementation": true,
     "commit": null,
-    "note": "M0 must freeze the fixture manifest, toolchain identity, operation-count model, formal thresholds and acceptance commands before product implementation."
+    "note": "M0 must freeze the source hotspot inventory, materialized fixture file sets, toolchain identity, operation-count model, formal thresholds, Oracle/mutation mappings and acceptance commands before product implementation."
   },
   "gates": [
     {
@@ -23,10 +23,14 @@
   "minimal_vertical_slice": "一个函数/结构体密集型 fixture 从 B0 操作计数、索引实现、IR 冻结到 AOT 产物与确定性回归的端到端闭环。",
   "scope": [
     "SEM transient and retained member indexes",
+    "SEM struct-field indexes",
     "SEM local index and statement-to-local direct mapping",
     "IRGen local index",
+    "SEM/retained const-static declaration-to-member direct mappings",
     "CT parse-index to retained-function mapping",
+    "CT module-declaration and local-const result-access mappings",
     "IR function-ID and static-object mappings",
+    "IRGen label-name to source-order label-index mapping",
     "AArch64/ARM32/RISC-V32 dynamic source-file table and hash index",
     "private operation-count, allocation, copied-byte and memory telemetry",
     "semantic-dense scale fixtures and adversarial mutations"
@@ -52,11 +56,12 @@
     "real source hotspot inventory and executable profiles",
     "fixed semantic-dense fixtures and SHA-256 identities",
     "independent scope/member resolution model",
+    "independent field, CT cache and stable-ID models",
     "independent operation-count model",
     "existing conformance, differential, determinism and debug suites"
   ],
   "outputs": [
-    "frontend performance indexes and direct mappings",
+    "frontend member, field, local, CT, IR and label indexes/direct mappings",
     "dynamic AOT source-file tables",
     "frontend.performance_* CTest suites",
     "tc-frontend-performance-v1 reports",
@@ -97,6 +102,7 @@
         "SemLocalIndex",
         "stmt_to_local",
         "IRGen local index",
+        "SEM/IRGen visibility and first-declaration fixtures",
         "B1"
       ]
     },
@@ -108,8 +114,12 @@
       ],
       "outputs": [
         "SEM member index",
+        "SEM field index",
+        "SEM/retained declaration-to-member maps",
         "CT function map",
+        "CT declaration/local result-access maps",
         "IR function/static maps",
+        "IRGen label index",
         "B2"
       ]
     },
@@ -141,12 +151,36 @@
   "metrics": {
     "definitions": {
       "lookup_operations": "hash probes, string comparisons and direct-map boundary checks for member, local, function, static and source-file lookups",
+      "field_lookup_operations": "hash probes and string comparisons for struct-field lookups",
+      "ct_local_lookup_operations": "hash probes, string comparisons and direct-map checks for CT local-const lookups",
+      "ct_value_lookup_operations": "direct-map checks for CT module-declaration and retained-member lookups",
+      "label_lookup_operations": "hash probes and string comparisons for IRGen label lookups",
+      "index_build_operations": "insert, grow, rehash and zero-slot operations performed while building indexes",
       "index_allocations": "allocator block requests caused by index creation, growth and rehash",
       "index_copied_bytes": "bytes copied by index growth, rehash and finalization",
       "index_peak_bytes": "maximum live index payload observed after allocation or release",
       "cli_arena_peak_bytes": "synchronous peak of all host arena block payload in the statistics build",
       "process_peak_rss_bytes": "observational process peak RSS; excluded from deterministic comparison",
       "compile_wall_ns": "Stats OFF wall time; observational unless M0 freezes a dual threshold"
+    },
+    "sampling": {
+      "warmup_candidate": 1,
+      "default_repeats_candidate": 5,
+      "large_fixture_repeats_candidate": 3,
+      "large_fixture_bytes_threshold": 2097152,
+      "aggregates": [
+        "median",
+        "cv"
+      ],
+      "raw_samples_required": true,
+      "stats_off_for_time": true,
+      "stats_on_for_operations_and_memory": true,
+      "measurement_key": [
+        "phase",
+        "fixture_id",
+        "profile",
+        "report_kind"
+      ]
     },
     "time_policy": {
       "mode": "observational",
@@ -165,10 +199,15 @@
     "candidate_thresholds": {
       "G16c": {
         "member_lookup_operations_max": null,
+        "field_lookup_operations_max": null,
         "local_lookup_operations_max": null,
+        "ct_local_lookup_operations_max": null,
         "function_lookup_operations_max": null,
+        "ct_value_lookup_operations_max": null,
         "static_lookup_operations_max": null,
+        "label_lookup_operations_max": null,
         "source_file_lookup_operations_max": null,
+        "index_build_operations_max": null,
         "index_nallocations_max": null,
         "index_copied_bytes_max": null,
         "index_peak_bytes_max": null,
@@ -188,6 +227,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "small"
       }
@@ -199,6 +239,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "topvar",
         "target_mib": 0.5
@@ -211,6 +252,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "topvar",
         "target_mib": 1
@@ -223,6 +265,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "topvar",
         "target_mib": 2
@@ -235,6 +278,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "topvar",
         "target_mib": 4
@@ -247,6 +291,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "functions",
         "target_mib": 0.5
@@ -259,6 +304,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "functions",
         "target_mib": 1
@@ -271,6 +317,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "functions",
         "target_mib": 2
@@ -283,6 +330,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "functions",
         "target_mib": 4
@@ -295,6 +343,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "structs",
         "target_mib": 0.5
@@ -307,6 +356,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "structs",
         "target_mib": 1
@@ -319,6 +369,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "structs",
         "target_mib": 2
@@ -331,6 +382,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "structs",
         "target_mib": 4
@@ -343,6 +395,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "calls",
         "target_mib": 0.5
@@ -355,6 +408,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "calls",
         "target_mib": 1
@@ -367,6 +421,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "calls",
         "target_mib": 2
@@ -379,6 +434,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "calls",
         "target_mib": 4
@@ -391,6 +447,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "switches",
         "target_mib": 0.5
@@ -403,6 +460,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "switches",
         "target_mib": 1
@@ -415,6 +473,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "switches",
         "target_mib": 2
@@ -427,6 +486,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "switches",
         "target_mib": 4
@@ -439,6 +499,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "longidents",
         "target_mib": 0.5
@@ -451,6 +512,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "longidents",
         "target_mib": 1
@@ -463,6 +525,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "longidents",
         "target_mib": 2
@@ -475,6 +538,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "longidents",
         "target_mib": 4
@@ -487,6 +551,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "comments",
         "target_mib": 0.5
@@ -499,6 +564,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "comments",
         "target_mib": 1
@@ -511,6 +577,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "comments",
         "target_mib": 2
@@ -523,6 +590,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "comments",
         "target_mib": 4
@@ -535,6 +603,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "imports",
         "modules": 1
@@ -547,6 +616,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "imports",
         "modules": 4
@@ -559,6 +629,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "imports",
         "modules": 16
@@ -571,6 +642,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "imports",
         "modules": 32
@@ -583,6 +655,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "imports",
         "modules": 64
@@ -595,6 +668,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "imports",
         "modules": 128
@@ -607,6 +681,7 @@
       "sha256": null,
       "materialized": false,
       "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [],
       "topology": {
         "kind": "imports",
         "modules": 256
@@ -618,78 +693,166 @@
       "id": "G16c-AC01",
       "gate": "G16c",
       "contract": "PhaseSpec, fixtures, metrics and formal thresholds are frozen",
+      "design_clauses": [
+        "design §16",
+        "plan §6 M0"
+      ],
+      "oracles": [
+        "OR-META-01"
+      ],
+      "min_evidence": "E2",
       "tests": [
         "toolchain.frontend_performance_contract"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC02",
       "gate": "G16c",
-      "contract": "SEM member index preserves first-member, source-order and diagnostic behavior",
+      "contract": "SEM member and field indexes preserve first-item, order, layout and diagnostic behavior",
+      "design_clauses": [
+        "design §4",
+        "design §6"
+      ],
+      "oracles": [
+        "OR-SCOPE-01"
+      ],
+      "min_evidence": "E3",
       "tests": [
         "frontend.performance_unit",
         "sem.unit"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC03",
       "gate": "G16c",
       "contract": "local index and statement-to-local mapping preserve visibility and first declaration",
+      "design_clauses": [
+        "design §7.1",
+        "design §7.2"
+      ],
+      "oracles": [
+        "OR-SCOPE-01",
+        "OR-IR-01"
+      ],
+      "min_evidence": "E3",
       "tests": [
         "frontend.performance_unit",
         "sem.unit",
         "ir.unit"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC04",
       "gate": "G16c",
-      "contract": "CT/IR function and static-object mappings preserve identity",
+      "contract": "CT/IR function, declaration, local, label and static-object mappings preserve identity",
+      "design_clauses": [
+        "design §7.3",
+        "design §8"
+      ],
+      "oracles": [
+        "OR-CT-01",
+        "OR-IR-01"
+      ],
+      "min_evidence": "E3",
       "tests": [
         "frontend.performance_unit",
         "ct.unit",
         "ir.unit"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC05",
       "gate": "G16c",
       "contract": "AOT source-file table handles 255/256/257 files deterministically",
+      "design_clauses": [
+        "design §9",
+        "design §13"
+      ],
+      "oracles": [
+        "OR-ART-01",
+        "OR-DET-01"
+      ],
+      "min_evidence": "E3",
       "tests": [
         "frontend.performance_unit",
         "conformance.s8_artifact_cases",
         "determinism.s8_determinism"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC06",
       "gate": "G16c",
       "contract": "lookup operation counts meet the frozen complexity budget",
+      "design_clauses": [
+        "design §4",
+        "design §11"
+      ],
+      "oracles": [
+        "OR-OPS-01"
+      ],
+      "min_evidence": "E3",
       "tests": [
         "frontend.performance_scale"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC07",
       "gate": "G16c",
       "contract": "index memory, allocations and copied bytes meet frozen budgets",
+      "design_clauses": [
+        "design §4.4",
+        "design §10",
+        "design §12"
+      ],
+      "oracles": [
+        "OR-OPS-01",
+        "OR-FAIL-01"
+      ],
+      "min_evidence": "E3",
       "tests": [
         "frontend.performance_scale"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC08",
       "gate": "G16c",
       "contract": "ordinary small programs do not regress",
+      "design_clauses": [
+        "design §11",
+        "design §12"
+      ],
+      "oracles": [
+        "OR-OPS-01",
+        "OR-DET-01"
+      ],
+      "min_evidence": "E3",
       "tests": [
         "frontend.performance_time",
         "frontend.performance_scale"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC09",
       "gate": "G16c",
       "contract": "semantics, diagnostics, IR, artifacts, debugging and determinism have zero regression",
+      "design_clauses": [
+        "design §13",
+        "design §14"
+      ],
+      "oracles": [
+        "OR-IR-01",
+        "OR-ART-01",
+        "OR-DET-01"
+      ],
+      "min_evidence": "E4",
       "tests": [
         "frontend.unit",
         "sem.unit",
@@ -698,75 +861,232 @@
         "determinism.s1",
         "t2.debug",
         "vm.gdb.semantics"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC10",
       "gate": "G16c",
       "contract": "all adversarial index and source-file mutations are killed",
+      "design_clauses": [
+        "plan §5.3"
+      ],
+      "oracles": [
+        "OR-FAIL-01"
+      ],
+      "min_evidence": "E2",
       "tests": [
         "adversarial.frontend_performance"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC11",
       "gate": "G16c",
       "contract": "full CTest, adversarial suite, release audit and closeout pass",
+      "design_clauses": [
+        "plan §6 M4"
+      ],
+      "oracles": [
+        "OR-META-01",
+        "OR-DET-01"
+      ],
+      "min_evidence": "E4",
       "tests": [
         "adversarial.*",
         "release.s10_audit",
         "docs.cleanup"
-      ]
+      ],
+      "hard": true
     },
     {
       "id": "G16c-AC12",
       "gate": "G16c",
       "contract": "evidence bundle validates and the annotated gate tag points exactly at the evidence commit",
+      "design_clauses": [
+        "acceptance §8"
+      ],
+      "oracles": [
+        "OR-META-01"
+      ],
+      "min_evidence": "E4",
       "tests": [
         "toolchain.frontend_performance_contract"
-      ]
+      ],
+      "hard": true
     }
   ],
   "oracles": [
     {
+      "id": "OR-META-01",
+      "kind": "schema, manifest and evidence validator",
+      "proves": "shape, identity, completeness, threshold binding and tag/commit binding",
+      "independence": "does not treat document-generated metadata as product behavior evidence",
+      "min_evidence": "E2"
+    },
+    {
       "id": "OR-SCOPE-01",
       "kind": "independent scope and member resolution model",
-      "proves": "first declaration, visibility, member order and diagnostics"
+      "proves": "first declaration, visibility, member/field order and diagnostics",
+      "independence": "expectations are derived from source and explicit scope rules, not compiler lookup results",
+      "min_evidence": "E3"
     },
     {
       "id": "OR-OPS-01",
       "kind": "independent operation-count model",
-      "proves": "hash probes, direct-map checks, growth and rehash counts"
+      "proves": "hash probes, comparisons, direct-map checks, growth and rehash counts",
+      "independence": "uses the frozen hash and fixture topology, not the candidate's self-reported totals as its only oracle",
+      "min_evidence": "E3"
+    },
+    {
+      "id": "OR-CT-01",
+      "kind": "independent CT cache and identity model",
+      "proves": "evaluation order, cache identity, first error and declaration/local mapping",
+      "independence": "does not seed expectations from CT implementation output",
+      "min_evidence": "E3"
+    },
+    {
+      "id": "OR-IR-01",
+      "kind": "independent stable-ID and frozen-IR model",
+      "proves": "function, object, label and block identity and ordering",
+      "independence": "derives IDs from module/source order rules rather than current IR dump",
+      "min_evidence": "E3"
     },
     {
       "id": "OR-ART-01",
       "kind": "independent asm/ELF decoder",
-      "proves": "source-file labels, trap/location metadata and artifact determinism"
+      "proves": "source-file labels, trap/location metadata and artifact determinism",
+      "independence": "decodes emitted bytes without relying on emitter internal tables",
+      "min_evidence": "E3"
     },
     {
       "id": "OR-FAIL-01",
       "kind": "allocator fault injection and corruption adversary",
-      "proves": "failure atomicity and exit mapping"
+      "proves": "failure atomicity, corruption detection and exit mapping",
+      "independence": "observes process results and artifact existence rather than internal error flags alone",
+      "min_evidence": "E2"
     },
     {
       "id": "OR-DET-01",
       "kind": "repeat and cross-root comparison",
-      "proves": "diagnostic, IR and artifact determinism"
+      "proves": "diagnostic, IR and artifact determinism",
+      "independence": "compares raw outputs and only normalizes documented path/address presentation",
+      "min_evidence": "E4"
     }
   ],
   "adversarial_mutations": [
-    "missing SEM member index insertion",
-    "duplicate member overwrites first index",
-    "local index ignores visibility",
-    "statement-to-local off-by-one",
-    "IRGen local index exposes current declaration",
-    "CT parse-to-retained mapping shifted",
-    "IR function ID uses wrong module",
-    "static object mapping returns adjacent object",
-    "source-file hash returns wrong ordered index",
-    "source-file table restores fixed 256 limit",
-    "hash rehash depends on traversal order",
-    "index OOM continues to partial artifact publication"
+    {
+      "id": "G16c-MUT-01",
+      "target": "SEM member index",
+      "mutation": "missing member index insertion",
+      "test": "frontend.performance_unit",
+      "expected_failure": "lookup miss or operation-count regression"
+    },
+    {
+      "id": "G16c-MUT-02",
+      "target": "SEM/retained member index",
+      "mutation": "duplicate member overwrites first index",
+      "test": "frontend.performance_unit",
+      "expected_failure": "first-member or diagnostic-order mismatch"
+    },
+    {
+      "id": "G16c-MUT-03",
+      "target": "struct field index",
+      "mutation": "field index omitted or first field overwritten",
+      "test": "frontend.performance_unit",
+      "expected_failure": "field identity, order or diagnostic mismatch"
+    },
+    {
+      "id": "G16c-MUT-04",
+      "target": "SEM local index",
+      "mutation": "local index ignores visibility",
+      "test": "frontend.performance_unit",
+      "expected_failure": "scope or first-declaration mismatch"
+    },
+    {
+      "id": "G16c-MUT-05",
+      "target": "SEM statement map",
+      "mutation": "statement-to-local off-by-one",
+      "test": "frontend.performance_unit",
+      "expected_failure": "wrong local slot or internal error"
+    },
+    {
+      "id": "G16c-MUT-06",
+      "target": "IRGen local index",
+      "mutation": "current declaration becomes visible",
+      "test": "frontend.performance_unit",
+      "expected_failure": "IR identity or initialization mismatch"
+    },
+    {
+      "id": "G16c-MUT-07",
+      "target": "CT function map",
+      "mutation": "parse-to-retained mapping shifted",
+      "test": "frontend.performance_unit",
+      "expected_failure": "CT function identity mismatch"
+    },
+    {
+      "id": "G16c-MUT-08",
+      "target": "CT declaration map",
+      "mutation": "wrong module or adjacent declaration slot",
+      "test": "frontend.performance_unit",
+      "expected_failure": "CT value/static identity mismatch"
+    },
+    {
+      "id": "G16c-MUT-09",
+      "target": "CT local map",
+      "mutation": "wrong unit used for local const",
+      "test": "frontend.performance_unit",
+      "expected_failure": "CT local identity or visibility mismatch"
+    },
+    {
+      "id": "G16c-MUT-10",
+      "target": "IR function map",
+      "mutation": "function ID uses wrong module",
+      "test": "frontend.performance_unit",
+      "expected_failure": "function ID mismatch"
+    },
+    {
+      "id": "G16c-MUT-11",
+      "target": "IR static map",
+      "mutation": "static object returns adjacent object",
+      "test": "frontend.performance_unit",
+      "expected_failure": "object ID or initializer mismatch"
+    },
+    {
+      "id": "G16c-MUT-12",
+      "target": "IRGen label index",
+      "mutation": "label source order or block target changed",
+      "test": "frontend.performance_unit",
+      "expected_failure": "branch/switch IR mismatch"
+    },
+    {
+      "id": "G16c-MUT-13",
+      "target": "AOT source-file hash",
+      "mutation": "wrong ordered index returned",
+      "test": "frontend.performance_unit",
+      "expected_failure": "artifact source-file label mismatch"
+    },
+    {
+      "id": "G16c-MUT-14",
+      "target": "AOT source-file table",
+      "mutation": "fixed 256 limit restored",
+      "test": "frontend.performance_unit",
+      "expected_failure": "257-file product test fails"
+    },
+    {
+      "id": "G16c-MUT-15",
+      "target": "name index growth",
+      "mutation": "rehash depends on traversal order",
+      "test": "frontend.performance_unit",
+      "expected_failure": "determinism mismatch"
+    },
+    {
+      "id": "G16c-MUT-16",
+      "target": "index allocation/publication paths",
+      "mutation": "OOM continues to partial IR/artifact publication",
+      "test": "adversarial.frontend_performance",
+      "expected_failure": "wrong exit mapping or partial artifact exists"
+    }
   ],
   "compatibility": {
     "language_version": "0.0.50",
@@ -820,6 +1140,20 @@
       "sha256": null
     },
     "baseline_reports": {},
-    "ci_memory_limit_bytes": 6442450944
+    "ci_memory_limit_bytes": 6442450944,
+    "measurement_key": [
+      "phase",
+      "fixture_id",
+      "profile",
+      "report_kind"
+    ],
+    "raw_samples_required": true,
+    "required_phases": [
+      "B0",
+      "B1",
+      "B2",
+      "B3",
+      "Bfc"
+    ]
   }
 }

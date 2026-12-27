@@ -314,19 +314,21 @@ python3 tests/tools/s10_release_audit.py --check
 同时下载并验证 G16a/G16b 两个 bundle，任一缺失、身份漂移或签名失败均失败关闭。完整结论见
 [G16b 门禁报告](../docs/gates/TC-G16b门禁报告-0.0.52.md)。
 
-### 编译性能架构与算法复杂度（0.0.53/G16c，规划中）
+### 编译性能架构与算法复杂度（0.0.53/G16c，M0 前设计）
 
 G16c 的[详细设计](../docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、
 [开发测试计划](../docs/plans/TC开发计划-0.0.53.md)、
 [PhaseSpec](../docs/plans/TC-PhaseSpec-0.0.53.json)与
-[验收方案](../docs/plans/TC-G16c验收方案-0.0.53.md)已建立，但当前只有 E0 文档与 schema，
-没有产品实现、fixture 生成器、操作计数探针或 CTest 入口。G17 必须等待 G16c 通过。
+[验收方案](../docs/plans/TC-G16c验收方案-0.0.53.md)已形成 M0 前详细设计，覆盖成员/字段/局部/CT/IR/标签
+索引、多文件 fixture、原始样本、16 项负向变异和 AC01–AC12 证据映射。当前只有 E0 文档与 schema，
+没有 G16c 产品实现、fixture 生成器、操作计数探针或 CTest 入口；B0、fixture 哈希、正式阈值与 commit 绑定
+完成前不得进入实现，G17 必须等待 G16c 通过。
 
 M0 冻结后计划注册：
 
 - `toolchain.frontend_performance_contract`：PhaseSpec、fixture manifest、报告与证据 schema；
-- `frontend.performance_*`：局部/成员/函数/静态对象索引、操作计数、内存与规模回归；
-- `adversarial.frontend_performance`：索引身份、顺序、OOM、source-file 255/256/257 与部分产物失败关闭。
+- `frontend.performance_*`：成员/字段/局部/CT/IR/标签索引、操作计数、内存与规模回归；
+- `adversarial.frontend_performance`：16 项成员/字段/局部/CT/IR/标签变异，以及 source-file 255/256/257、hash 扩容和部分产物失败关闭。
 
 对应 schema 为
 [前端性能 PhaseSpec](../docs/gates/schemas/frontend-performance-phase-spec.schema.json)、
@@ -576,7 +578,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 - 默认构建注册 166 项 CTest（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16b 全部通过，v0.0.52 已正式发布；active corrective tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
-- 0.0.53/G16c 设计、开发测试计划、PhaseSpec、验收方案与 schema 已补齐但仍为草案；尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
+- 0.0.53/G16c 已形成 M0 前详细设计、测试与验收体系，覆盖成员/字段/局部/CT/IR/标签索引、多文件 fixture、原始样本、16 项负向变异和 AC01–AC12 证据映射；PhaseSpec 仍为草案，尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
 - 当前统计构建注册 175 项；G16a/G16b 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支补充证据、`time_sampling`、PhaseSpec active rollback tag 精确提交绑定与独立通过决策。
 - 当前分支的本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 82 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 419 项通过。v0.0.52 已正式发布，active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。

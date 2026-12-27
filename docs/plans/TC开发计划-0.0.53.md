@@ -2,7 +2,7 @@
 
 ## 0. 文档定位
 
-- 文档状态：重建版草案；G16c M0 冻结 PhaseSpec、能力矩阵、度量 schema、验收命令和回滚点后进入实现。
+- 文档状态：M0 前详细测试设计草案；本稿细化 fixture、Oracle、变异和证据要求，但 B0、正式阈值与 commit 绑定完成前仍不得进入实现。
 - 交付基线：0.0.52 工具链，语言/契约为 0.0.50/2；进入实现前 G16a/G16b 必须已通过。
 - 工具链版本目标：`0.0.53`；语言版本保持 `0.0.50`；契约版本保持 `2`。
 - 验收门禁：G16c；发布列车：R2。
@@ -31,13 +31,22 @@
 
 本文件当前不包含 E3/E4 实现证据，也不声明 G16c PASS。
 
+### 0.3 设计与测试追溯
+
+- 每条 `CONTRACT` 必须映射到设计条款、至少一个测试入口和一个独立 Oracle；
+- 每个正式阈值必须绑定 metric ID、fixture ID、profile、phase、构建身份和判定方向；
+- 每个负向变异必须绑定稳定 ID、目标源码、测试入口和预期失败；
+- 文档、PhaseSpec、manifest 和报告之间的字段对应是 `EVIDENCE` 契约，不构成产品行为证明。
+
 ## 1. 范围与产品结果
 
 ### 1.1 范围
 
-- SEM 成员与局部变量索引。
+- SEM 成员、结构体字段与局部变量索引。
 - 声明语句到局部槽位的直接映射。
-- CT/IR 函数成员、函数 ID 和静态对象映射。
+- SEM/CT const/static 声明到 member 的直接映射。
+- CT 函数成员、模块声明结果、局部 const 结果访问映射。
+- IRGen 局部、标签、函数 ID 和静态对象映射。
 - AArch64/ARM32/RISC-V32 源文件定位表动态化。
 - 编译性能操作计数、分配计数、内存和时间证据。
 - 语义密集型规模 fixture 与防退化对抗。
@@ -76,6 +85,9 @@ TC 前端在标准库大规模扩展前完成算法复杂度硬化：已知热�
 | C3 | 冻结 IR、类型身份、对象布局和 source span 不变 | IR dump、结构体尺寸、跨阶段身份测试 |
 | C4 | VM/AOT stdout、trap、提交、调试和产物不变 | 差分、平台、linemap/GDB 和确定性套件 |
 | C5 | OOM、非法 ID、索引损坏和部分构建失败关闭 | fault injection、负向变异、产物不存在断言 |
+| C6 | 字段首项、字段顺序、只读属性和布局不变 | 独立字段解析模型、重复/未知/只读字段 fixture |
+| C7 | CT 缓存身份、求值顺序、首错和静态属性不变 | CT 独立对拍、跨模块/跨函数引用 fixture |
+| C8 | label index 不改变 block ID、分支目标和 switch 顺序 | IR dump 对拍、标签/分支/switch fixture |
 
 ### 3.2 确定性
 
@@ -95,6 +107,7 @@ TC 前端在标准库大规模扩展前完成算法复杂度硬化：已知热�
 | P3 | 普通小程序不回退 | 冻结审查带/失败带 |
 | P4 | 墙钟只作观测或冻结双阈值输入 | Stats OFF 配对 B0/Bf |
 | P5 | AOT source-file 无隐藏固定 256 限制 | 255/256/257 产品测试 |
+| P6 | CT/IR 直接映射查询固定为一次边界检查和一次读取 | 操作计数探针、错位/越界变异 |
 
 正式数值、fixture 和统计口径由 M0 冻结；当前草案不得直接用于 PASS/FAIL 判定。
 
@@ -105,9 +118,9 @@ TC 前端在标准库大规模扩展前完成算法复杂度硬化：已知热�
 | ID 前缀 | 类别 | 规模 | 目的 |
 | --- | --- | --- | --- |
 | `FP-SMALL` | 普通小程序 | 38 B | 小程序回退基线 |
-| `FP-TOP-*` | 顶层变量 | 0.5/1/2/4 MiB | 局部槽位与静态对象映射 |
-| `FP-FUN-*` | 函数 | 0.5/1/2/4 MiB | 成员查找、CT/IR 函数映射 |
-| `FP-STRUCT-*` | 结构体 | 0.5/1/2/4 MiB | 类型成员与局部查找 |
+| `FP-TOP-*` | 顶层变量 | 0.5/1/2/4 MiB | const/static member、CT 声明与静态对象映射 |
+| `FP-FUN-*` | 函数 | 0.5/1/2/4 MiB | 成员查找、CT/IR 函数映射与局部查找 |
+| `FP-STRUCT-*` | 结构体 | 0.5/1/2/4 MiB | 字段索引、类型成员与局部查找 |
 | `FP-CALL-*` | 多参数调用 | 0.5/1/2/4 MiB | 函数 ID 与调用解析 |
 | `FP-SWITCH-*` | switch/标签 | 0.5/1/2/4 MiB | 标签、局部查找与控制流 |
 | `FP-LONGID-*` | 长标识符 | 0.5/1/2/4 MiB | hash 与字符串比较成本 |
@@ -116,19 +129,49 @@ TC 前端在标准库大规模扩展前完成算法复杂度硬化：已知热�
 
 函数和调用 fixture 绑定根模块与库模块总字节数；每个规模点唯一，不得重复计入拟合。
 
+fixture manifest 必须记录完整文件集，而不是只记录根模块：
+
+- 每个文件保存归一化相对路径、字节数和 SHA-256；
+- fixture 保存总字节数、模块数和拓扑计数；
+- 拓扑至少包含 members、fields、locals、ct_locals、functions、statics、labels、source_files；
+- 多模块 fixture 的根模块、import 闭包和每个文件的角色必须可唯一判定；
+- 生成器只在 `.tmp/` 物化大 fixture，manifest 从真实文件计算，不从 PhaseSpec 字段反推。
+- fixture 级 `sha256` 固定为按 `path` 排序后的 `[{path, role, bytes, sha256}]` 紧凑 JSON（UTF-8、无额外空白）的 SHA-256；逐文件哈希仍独立保存。
+
+必须另设小规模语义边界 fixture，覆盖：
+
+- 空表、单元素、重复成员/字段/局部/标签；
+- 参数、当前声明初始化器、声明点前后可见性；
+- 多模块同名成员和跨模块函数/静态引用；
+- 255/256/257 个不同 source-file 显示名及重复文件引用；
+- hash 碰撞、扩容、长标识符和 `SIZE_MAX`/`UINT32_MAX`  sentinel。
+
 ### 4.2 指标
 
 - `frontend.member_lookup_operations`
+- `frontend.field_lookup_operations`
 - `frontend.local_lookup_operations`
+- `frontend.ct_local_lookup_operations`
 - `frontend.function_lookup_operations`
+- `frontend.ct_value_lookup_operations`
 - `frontend.static_lookup_operations`
+- `frontend.label_lookup_operations`
 - `frontend.source_file_lookup_operations`
+- `frontend.index_build_operations`
 - `frontend.index_allocations`
 - `frontend.index_copied_bytes`
 - `frontend.index_peak_bytes`
 - `cli.arena_peak_bytes`
 - `process.maxrss_bytes`（仅观测）
 - `compile.wall_ns`（仅观测或冻结双阈值输入）
+
+指标口径：
+
+- 名称查询分别记录 probe 和 string comparison；直接映射记录边界检查和槽位读取；
+- 构建记录 insert、grow、rehash 和 zero-slot 次数；
+- `index_allocations`、`index_copied_bytes`、`index_peak_bytes` 按 member/field/local/CT/IR/label/source-file 分类报告；
+- `cli.arena_peak_bytes` 与 `process.maxrss_bytes` 分开，后者只进入观测报告；
+- 每个原始样本绑定 repeat index；同一正式 measurement 键聚合原始样本，不丢弃失败或跳过样本。
 
 ### 4.3 采样候选规则
 
@@ -141,6 +184,8 @@ M0 必须冻结或替换以下候选值：
 - Stats OFF 测时间，Stats ON 测操作计数、内存和复制；
 - B0/Bf 同宿主、同工具链、同 profile、同 fixture 身份；
 - 跳过显式记录且不计为通过。
+
+正式 measurement 唯一键为 `(phase, fixture_id, profile, report_kind)`。`deterministic_core` 的重复样本必须一致；`observational_full` 保存中位数、CV 和全部原始样本。时间与操作计数不得使用同一 Stats 构建身份。
 
 ## 5. 测试体系
 
@@ -161,31 +206,41 @@ M0 冻结后至少注册：
 
 ### 5.2 单元与语义对拍
 
-- 成员索引：首成员、重复成员、import、Self、public/private。
-- 局部索引：参数、变量、常量、当前声明、重复名称、可见性边界。
-- 直接映射：statement/parse/decl 边界、`SIZE_MAX`、稀疏键回退。
-- CT/IR：函数 ID 顺序、静态对象身份、跨模块引用。
-- source-file：首次观察顺序、重复文件、不同显示路径、255/256/257。
-- OOM：每个索引分配点和扩容点。
+| 领域 | 必需覆盖 | 主要入口/Oracle |
+| --- | --- | --- |
+| 成员索引 | 首成员、重复成员、import、Self、public/private、多模块同名 | `frontend.performance_unit`、`sem.unit`、独立名称解析模型 |
+| 字段索引 | 首字段、重复/未知/只读字段、字段顺序、布局、构造参数顺序 | `frontend.performance_unit`、`sem.unit`、独立字段模型 |
+| 局部索引 | 参数、变量、常量、当前声明、重复名称、声明点前后可见性 | `frontend.performance_unit`、`sem.unit`、`ir.unit`、独立作用域模型 |
+| CT 映射 | 函数 ID/retained index、模块声明槽位、局部 const 槽位、跨模块引用、缓存首错 | `frontend.performance_unit`、`ct.unit`、`ir.unit`、CT 对拍 |
+| IR 映射 | function ID、static object ID、label index/block ID、switch 目标顺序 | `frontend.performance_unit`、`ir.unit`、冻结 IR 对拍 |
+| source-file | 首次观察顺序、重复文件、不同显示路径、255/256/257、空 span | `frontend.performance_unit`、artifact/determinism、独立 asm/ELF 解码器 |
+| 直接映射 | statement/parse/decl/label 边界、`SIZE_MAX`/`UINT32_MAX`、越界、稀疏键选择 | `frontend.performance_unit`、操作计数探针 |
+| OOM/损坏 | 每个索引分配点和扩容点、半初始化表、悬垂键、部分发布 | `oom.unit`、`adversarial.frontend_performance` |
 
 ### 5.3 负向变异
 
-至少覆盖：
+每个变异使用稳定 ID，并绑定目标源码、聚焦测试和证据哈希：
 
-1. 删除成员索引插入。
-2. 同名成员覆盖首索引。
-3. 局部索引忽略 `visible_from`。
-4. `stmt_to_local` 偏移一位。
-5. IRGen 局部索引暴露当前声明。
-6. CT parse→retained 映射错位。
-7. IR function ID 映射使用错误模块。
-8. static object 映射返回相邻对象。
-9. source-file hash 返回错误有序下标。
-10. source-file 动态表恢复固定 256 上限。
-11. hash 扩容依赖遍历顺序。
-12. 索引 OOM 后继续发布部分 IR/产物。
+| ID | 变异 | 目标 | 预期杀死入口 |
+| --- | --- | --- | --- |
+| `G16c-MUT-01` | 删除成员索引插入 | SEM member index | `frontend.performance_unit` |
+| `G16c-MUT-02` | 同名成员覆盖首索引 | SEM/retained member index | `frontend.performance_unit`、`sem.unit` |
+| `G16c-MUT-03` | 字段索引遗漏或覆盖首字段 | struct field index | `frontend.performance_unit`、`sem.unit` |
+| `G16c-MUT-04` | 局部索引忽略 `visible_from` | SEM local index | `frontend.performance_unit`、`sem.unit` |
+| `G16c-MUT-05` | `stmt_to_local` 偏移一位 | SEM statement map | `frontend.performance_unit` |
+| `G16c-MUT-06` | IRGen 局部索引暴露当前声明 | IRGen local index | `frontend.performance_unit`、`ir.unit` |
+| `G16c-MUT-07` | CT parse→retained 映射错位 | CT function map | `frontend.performance_unit`、`ct.unit` |
+| `G16c-MUT-08` | CT 声明映射返回错误模块/相邻槽位 | CT decl map | `frontend.performance_unit`、`ct.unit` |
+| `G16c-MUT-09` | CT 局部映射使用错误 unit | CT local map | `frontend.performance_unit`、`ct.unit` |
+| `G16c-MUT-10` | IR function ID 映射使用错误模块 | IR function map | `frontend.performance_unit`、`ir.unit` |
+| `G16c-MUT-11` | static object 映射返回相邻对象 | IR static map | `frontend.performance_unit`、`ir.unit` |
+| `G16c-MUT-12` | label index 改变源序或 block 目标 | IRGen label index | `frontend.performance_unit`、`ir.unit` |
+| `G16c-MUT-13` | source-file hash 返回错误有序下标 | AOT source-file hash | `frontend.performance_unit`、artifact 解码 |
+| `G16c-MUT-14` | source-file 动态表恢复固定 256 上限 | 三后端 source-file 表 | 255/256/257 产品测试 |
+| `G16c-MUT-15` | hash 扩容依赖遍历顺序 | 名称索引扩容 | 确定性对拍 |
+| `G16c-MUT-16` | 索引 OOM 后继续发布部分 IR/产物 | 全部分配/发布路径 | `oom.unit`、产物不存在断言 |
 
-每个变异必须由聚焦测试杀死，并记录证据哈希。
+每个变异必须由聚焦测试杀死，并记录目标文件、测试入口、killed 结果和证据 SHA-256；未杀死即阻塞 G16c。
 
 ## 6. 阶段计划
 
@@ -203,6 +258,9 @@ M0 冻结后至少注册：
 - fixture manifest 由真实文件生成并校验。
 - 每个正式门槛绑定 metric ID、fixture ID、profile、构建身份和判定方向。
 - B0 报告可重复生成。
+- SEM/CT/IRGen 热路径清单逐项闭合，遗漏的 field/CT/label 扫描已有索引化决策或非热路径证据。
+- schema/契约检查器能拒绝缺失 fixture、哈希漂移、重复 measurement、空阈值、错误 profile 和弱证据。
+- 至少一个负向变异证明每个新增门禁失败关闭。
 - 不修改产品行为。
 
 ### M1：局部查找与槽位映射
@@ -225,13 +283,17 @@ M0 冻结后至少注册：
 交付：
 
 - SEM 临时成员索引。
+- 结构体字段索引。
 - retained member hash 复用。
+- SEM/retained const/static 声明直接映射。
 - CT parse→retained 直接映射。
+- CT 模块声明与局部 const 结果访问映射。
 - IR function ID 与 static object 映射。
+- IRGen label index。
 
 出口：
 
-- `find_member`、`func_member_index`、`func_id_for`、`static_object_for` 热路径不再无界线性扫描。
+- `find_member`、`find_struct_field`、`value_member_at`、`func_member_index`、`value_member`、CT 结果访问器、`find_local`、`label_index_of`、`func_id_for`、`static_object_for` 热路径不再无界线性扫描。
 - 多模块、同名和失败路径测试通过。
 - 内存与复制预算不超 M0 门槛。
 
@@ -275,7 +337,7 @@ M0 冻结后至少注册：
 - 操作计数、分配、arena peak、RSS 和墙钟分层报告。
 - B0/Bf 使用相同冻结算术、脚本和 fixture manifest。
 - 时间取中位数和冻结尾统计量，不进入确定性字段。
-- 规模拟合每个 `(kind, fixture_id)` 唯一，重复测量只保留一个有效点。
+- 规模拟合每个 `(phase, fixture_id, profile, report_kind)` 唯一；同一键的重复测量聚合为原始样本集合，不得删除失败或跳过样本。
 
 ### 7.2 复杂度判定
 
@@ -285,6 +347,12 @@ M0 冻结后至少注册：
 - 操作计数：总比较/探测次数符合冻结模型；
 - 内存与分配：索引成本符合冻结预算；
 - 语义与确定性：零回归。
+
+硬门槛与观测项分开：
+
+- 硬门槛：冻结的操作计数、分配、复制、峰值、普通小程序回退和 255/256/257 行为；
+- 观测项：RSS、wall/user/system time、log-log 斜率、gprof/perf/Callgrind 热点；
+- 未冻结的观测项不得单独决定 PASS/FAIL；时间只有被 M0 明确纳入双阈值时才阻塞。
 
 log-log 斜率只作诊断/观测，不得在未冻结时单独作为硬门禁。
 
@@ -333,7 +401,18 @@ G16c-AC01–G16c-AC12 的完整契约、Oracle 和证据要求见 [G16c 验收�
 - closeout 记录；
 - 回滚 tag 和独立通过决策。
 
-measurement 以 `(kind, fixture_id)` 为唯一键；跳过不得计为通过；时间戳必须为合法 RFC3339。
+measurement 以 `(phase, fixture_id, profile, report_kind)` 为唯一键；跳过不得计为通过；时间戳必须为合法 RFC3339。
+
+证据验证器除 JSON schema 外还必须检查：
+
+- fixture/measurement/test/mutation/AC 集合完整且无重复；
+- 每个报告引用真实文件并复核 SHA-256、profile、phase、build 和 source-tree 身份；
+- 原始样本数量、repeat index、中位数/CV 与冻结采样规则一致；
+- 每个硬门槛的结果与 PhaseSpec 冻结值逐项一致；
+- 每个变异的目标源码、测试入口和 killed 结果完整；
+- closeout 记录为 51 个唯一 ID，且日志/JUnit 非空、无 SKIP/disabled/隐藏失败；
+- 所有证据路径归一化且不逃逸 evidence root；
+- passing evidence 的 annotated rollback tag 精确指向 evidence commit。
 
 ## 10. 条件项
 

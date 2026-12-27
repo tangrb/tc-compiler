@@ -8,7 +8,7 @@
 [TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS；active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。下一版本 0.0.53/G16c 仍处草案，尚未启动实现。
+最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS；active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。当前开发分支为 **`tc-0.0.53`**，G16c 处于 M0 前详细设计草案，尚未启动产品实现。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -19,6 +19,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 - 已发布 0.0.50 内联汇编与隐藏 runtime intrinsics 的回归、证据与文档一致性维护。
 - 已发布 0.0.49 的回归、证据与文档一致性维护。
 - 发布流程与 Release 门禁维护。
+- 0.0.53/G16c M0 前设计评审、fixture/度量/证据契约完善；M0 冻结后再实现索引、探针与 CTest。
 - 0.0.50 标准、设计与测试计划的一致性维护，以及已交付 0.0.46 标准的勘误、歧义澄清、诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
 - `src/` 冻结契约、模块边界与前端接口。
@@ -40,7 +41,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；下一计划版本：0.0.53/G16c。
+- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；当前开发分支：`tc-0.0.53`，G16c 等待 M0 冻结。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 

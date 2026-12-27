@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.52` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a/G16b 证据/安全加固 |
 | 门禁 | G0–G15 PASS；G16a PASS；G16b PASS |
-| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；active tag 分别为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；下一版本 0.0.53/G16c 仍为草案 |
+| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；active tag 分别为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；当前开发分支 `tc-0.0.53` 处于 G16c M0 前详细设计草案，尚未进入产品实现 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -255,7 +255,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16b PASS；v0.0.52 已正式发布**。当前语言/契约为 0.0.50/2。
-- 0.0.53/G16c 的设计、开发测试计划、PhaseSpec、验收方案与 schema 已补齐但仍为草案；尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
+- 0.0.53/G16c 已形成 M0 前详细设计、测试与验收体系，覆盖成员/字段/局部/CT/IR/标签索引、多文件 fixture、原始样本、16 项负向变异和 AC01–AC12 证据映射；PhaseSpec 仍为草案，B0、fixture 哈希、正式阈值与 commit 绑定完成前不得进入实现，G17 须等待 G16c 通过。
 - 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B；FM-14/FM-15 Bfb 规模预算与 M4 N/A 均通过。active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 - 当前分支的本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **82 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **419 项**通过。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
@@ -338,10 +338,10 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC 开发计划 0.0.50](docs/plans/TC开发计划-0.0.50.md) | M0a–M4、四 profile 能力、测试体系与 G14 门禁 |
 | [TC 前端内存优化设计 0.0.52](docs/designs/TC前端内存优化设计-0.0.52.md) | 前端生命周期、容器、parse、DI、retained index、IR 所有权与遥测 |
 | [TC 开发计划 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、专项测试、对抗与 G16a/G16b 门禁 |
-| [TC 编译性能架构与算法复杂度设计 0.0.53](docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、确定性索引、操作计数、规模 fixture 与 AOT 源文件定位 |
-| [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c 性能架构、操作计数、语义密集型规模、AOT source-file 边界与回滚 |
-| [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、验收、条件项与回滚契约 |
-| [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、Oracle、硬门槛、负向变异、N/A 与签署清单 |
+| [TC 编译性能架构与算法复杂度设计 0.0.53](docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、字段/CT/标签索引、确定性直接映射、遥测与 AOT 源文件定位 |
+| [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
+| [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
+| [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
 | [0.0.52 M0 记录](docs/gates/TC-M0基线记录-0.0.52.md) | 前端内存基线、冻结门槛与复现命令 |
 | [0.0.52 M1 记录](docs/gates/TC-M1记录-0.0.52.md) | Parse 热点优化、B1 结果、证据入口与当前限制 |
 | [0.0.52 M2 记录](docs/gates/TC-M2记录-0.0.52.md) | SEM DI 稀疏化、B2 结果、证据入口与当前限制 |

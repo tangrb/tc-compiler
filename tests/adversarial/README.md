@@ -99,9 +99,10 @@ Counts are maintained in the individual scripts and summarized here only for
 navigation. The authoritative test index is [tests/README.md](../README.md).
 
 The 0.0.53/G16c adversarial entry `adversarial.frontend_performance` is planned but not
-registered. Its scope, required mutations and acceptance evidence are defined in the
-[G16c acceptance plan](../../docs/plans/TC-G16c验收方案-0.0.53.md); it must not be reported as
-current coverage before M0 freezes and the executable harness exists.
+registered. The acceptance design defines 16 mutations covering member/field/local/CT/IR/label
+identity, source-file ordering, hash growth and OOM publication, with multi-file fixtures and raw
+performance evidence. It must not be reported as current coverage before M0 freezes and the
+executable harness exists; see the [G16c acceptance plan](../../docs/plans/TC-G16c验收方案-0.0.53.md).
 
 ## Mutation build strategy
 

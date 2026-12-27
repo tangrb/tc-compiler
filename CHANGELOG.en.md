@@ -5,7 +5,7 @@
 ### Delivery
 
 - Added 0.0.53/G16c for compile-performance architecture and algorithmic complexity, shifted the former 0.0.53–0.0.60 roadmap to 0.0.54–0.0.61, and made G16c a mandatory prerequisite for G17 standard-library implementation. R1/`v0.0.52` remains unchanged.
-- Completed the 0.0.53/G16c detailed design, development/test plan, acceptance plan, PhaseSpec and performance report/fixture/evidence schemas. They remain drafts; formal thresholds and fixture hashes are frozen in M0.
+- Refined the 0.0.53/G16c pre-M0 design, test and acceptance system for member/field/local/CT/IR/label indexes, multi-file fixtures, raw samples, 16 adversarial mutations and AC01–AC12 evidence mapping. The PhaseSpec and performance report/fixture/evidence schemas are aligned; everything remains draft until M0 freezes B0, formal thresholds and fixture hashes.
 
 ## [0.0.52]
 

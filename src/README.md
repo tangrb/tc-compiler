@@ -178,8 +178,10 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16b are PASS; versions 0.0.48 through 0.0.52 are released.
-- The 0.0.53/G16c design, development/test plan, PhaseSpec, acceptance plan and schemas are drafts.
-  No G16c product capability or CTest entry is implemented yet, and G17 remains blocked until G16c passes.
+- The 0.0.53/G16c pre-M0 design, test and acceptance system covers member/field/local/CT/IR/label indexes,
+  multi-file fixtures, raw samples, 16 adversarial mutations and AC01–AC12 evidence mapping. The PhaseSpec
+  remains a draft; no G16c product capability or CTest entry is implemented yet, and G17 remains blocked
+  until M0 freezes and G16c passes.
 - Local verification on the current branch passes: 175/175 CTests, 51/51 closeout checks,
   79/79 critical source/evidence mutants, 82 frontend-memory fail-closed checks, 8/8 focused
   ASan/UBSan checks (plus one fixture setup) and 419 release-workflow adversarial checks.

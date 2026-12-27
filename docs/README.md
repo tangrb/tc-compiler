@@ -40,7 +40,7 @@ English: [README.en.md](README.en.md)。
 | [TC 后端执行效率设计 0.0.49](designs/TC后端执行效率设计-0.0.49.md) | 访问事实、帧/调用、浮点、报告与后端能力 |
 | [TC 内联汇编与运行时 Intrinsics 设计 0.0.50](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | raw asm、诊断、IR、后端、行表与私有 intrinsics |
 | [TC 前端内存优化设计 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | 前端生命周期、容器、parse、DI、retained index、IR 所有权与遥测 |
-| [TC 编译性能架构与算法复杂度设计 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、确定性索引、操作计数、规模 fixture 与 AOT 源文件定位 |
+| [TC 编译性能架构与算法复杂度设计 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、字段/CT/标签索引、确定性直接映射、遥测与 AOT 源文件定位 |
 | [TC 阶段共同契约 0.0.51–0.0.61](designs/TC阶段共同契约-0.0.51-0.0.61.md) | 跨阶段不变量、SLI、能力矩阵、确定性事件、资源记账、验收矩阵与 M0 冻结清单 |
 
 #### 0.0.51–0.0.61 阶段详细设计
@@ -71,9 +71,9 @@ English: [README.en.md](README.en.md)。
 | [TC 开发计划 0.0.51](plans/TC开发计划-0.0.51.md) | 发布身份、gate tag、R0 列车与 G15 验收 |
 | [TC 开发计划 0.0.52](plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、双阈值性能、G16a/G16b 验收 |
 | [TC PhaseSpec 0.0.52](plans/TC-PhaseSpec-0.0.52.json) | G16a/G16b 机器可读范围、指标、fixture、验收、条件项与回滚契约 |
-| [TC 开发计划 0.0.53](plans/TC开发计划-0.0.53.md) | G16c 性能架构、操作计数、语义密集型规模、AOT source-file 边界与回滚 |
-| [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、验收、条件项与回滚契约 |
-| [TC G16c 验收方案 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、Oracle、硬门槛、负向变异、N/A 与签署清单 |
+| [TC 开发计划 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
+| [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
+| [TC G16c 验收方案 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
 | [TC 开发计划 0.0.54](plans/TC开发计划-0.0.54.md) | SLI、类型描述符、metadata 区、代际对象、typed allocator 与 G17 验收 |
 | [TC 开发计划 0.0.55](plans/TC开发计划-0.0.55.md) | Region、固定 mark 深度、SLI 逃逸、预算与 G18 验收 |
 | [TC 开发计划 0.0.56](plans/TC开发计划-0.0.56.md) | G19a 调用方缓冲 I/O、G19b Region 格式化与兼容性验收 |
@@ -116,10 +116,10 @@ English: [README.en.md](README.en.md)。
 | [G16 证据 schema](gates/schemas/g16-evidence.schema.json) | G16a/G16b 的 PhaseSpec、fixture、测量、测试、变异、条件项与回滚身份 |
 | [前端内存 PhaseSpec schema](gates/schemas/frontend-memory-phase-spec.schema.json) | 0.0.52 范围、指标、fixture、验收、条件项与回滚的机器可读形状 |
 | [前端内存 fixture manifest schema](gates/schemas/frontend-memory-fixture-manifest.schema.json) | 生成器、真实 fixture 哈希、字节数与拓扑计数契约 |
-| [前端性能 PhaseSpec schema](gates/schemas/frontend-performance-phase-spec.schema.json) | G16c 范围、指标、fixture、验收、条件项与回滚的机器可读形状 |
-| [前端性能报告 schema](gates/schemas/frontend-performance-report.schema.json) | G16c 操作计数、分配、复制、内存与时间观测报告 |
-| [前端性能 fixture manifest schema](gates/schemas/frontend-performance-fixture-manifest.schema.json) | G16c fixture 生成器、真实文件哈希、字节数与拓扑契约 |
-| [G16c 证据 schema](gates/schemas/g16c-evidence.schema.json) | G16c PhaseSpec、fixture、测量、测试、变异、条件项与回滚身份 |
+| [前端性能 PhaseSpec schema](gates/schemas/frontend-performance-phase-spec.schema.json) | G16c 范围、指标、fixture、AC/Oracle/变异、冻结条件与回滚的机器可读形状 |
+| [前端性能报告 schema](gates/schemas/frontend-performance-report.schema.json) | G16c 多文件来源、分索引统计、原始样本、聚合与时间/内存分层报告 |
+| [前端性能 fixture manifest schema](gates/schemas/frontend-performance-fixture-manifest.schema.json) | G16c fixture 完整文件集、逐文件哈希、总字节数与拓扑契约 |
+| [G16c 证据 schema](gates/schemas/g16c-evidence.schema.json) | G16c PhaseSpec、fixture、测量、阈值、测试、AC、变异、条件项与回滚身份 |
 
 0.0.48 与 0.0.49 的阶段记录统一保留在 [`gates/`](gates/README.md)，按版本与阶段查阅。
 
@@ -130,7 +130,7 @@ English: [README.en.md](README.en.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
 - 当前工具链版本为 0.0.52，语言版本为 0.0.50，契约版本为 2；G0–G16b 全部通过，v0.0.52 已正式发布。
-- 0.0.53/G16c 的设计、开发测试计划、PhaseSpec、验收方案与 schema 已补齐但仍为草案；尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
+- 0.0.53/G16c 已形成 M0 前详细设计、测试与验收体系；PhaseSpec 仍为草案，B0、fixture 哈希、正式阈值与 commit 绑定完成前不得进入实现。尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
 - 0.0.52 G16a/G16b PASS，active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；签名 evidence、CI/ASan 与 Release 验收均已完成。
 - 当前契约、测试与发布流程要求：rollback tag 精确绑定、长分支签名证据、CI 默认只读权限和 AOT 工作区目录身份清理。
 - 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。
