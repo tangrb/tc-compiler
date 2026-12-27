@@ -161,10 +161,9 @@ The 0.0.52 M1, M2 and M3 records are in
 [TC-M1记录-0.0.52.md](../docs/gates/TC-M1记录-0.0.52.md),
 [TC-M2记录-0.0.52.md](../docs/gates/TC-M2记录-0.0.52.md) and
 [TC-M3记录-0.0.52.md](../docs/gates/TC-M3记录-0.0.52.md) and
-[TC-G16a门禁报告-0.0.52.md](../docs/gates/TC-G16a门禁报告-0.0.52.md). G16a candidate verification
-is in progress with active tag `gate-v0.0.52-g16a-corrective-9`, awaiting final ASan after CI
-dependency-install hardening. The existing `gate-v0.0.52-g16a` remains immutable at ancestor
-`f3dcee3`. G16b local closeout is complete: Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; the formal gate tag still requires a clean candidate commit, signed evidence and CI/ASan acceptance.
+[TC-G16a门禁报告-0.0.52.md](../docs/gates/TC-G16a门禁报告-0.0.52.md). G16a/G16b PASS and v0.0.52 is released.
+Active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; the existing
+`gate-v0.0.52-g16a` remains immutable at ancestor `f3dcee3`.
 
 The 0.0.50 intrinsics registry uses only TC core types; helper calling conventions are implementation
 details, not ABI contracts. Raw-asm directive boundaries cover labels, statement separators and block
@@ -178,7 +177,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   frontend-memory statistics build adds nine entries, for 175 total.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
-- G0–G15 are PASS; G16a candidate verification is in progress. Versions 0.0.48, 0.0.49, 0.0.50 and 0.0.51 are released.
+- G0–G16b are PASS; versions 0.0.48 through 0.0.52 are released.
 - The 0.0.53/G16c design, development/test plan, PhaseSpec, acceptance plan and schemas are drafts.
   No G16c product capability or CTest entry is implemented yet, and G17 remains blocked until G16c passes.
 - Local verification on the current branch passes: 175/175 CTests, 51/51 closeout checks,

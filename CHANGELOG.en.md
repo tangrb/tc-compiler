@@ -6,7 +6,12 @@
 
 - Added 0.0.53/G16c for compile-performance architecture and algorithmic complexity, shifted the former 0.0.53–0.0.60 roadmap to 0.0.54–0.0.61, and made G16c a mandatory prerequisite for G17 standard-library implementation. R1/`v0.0.52` remains unchanged.
 - Completed the 0.0.53/G16c detailed design, development/test plan, acceptance plan, PhaseSpec and performance report/fixture/evidence schemas. They remain drafts; formal thresholds and fixture hashes are frozen in M0.
-- G16b closeout tooling: `frontend.memory_baseline` now emits FM-14/FM-15 Bfa/Bfb reports, with M4 N/A decision validation, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle CI/Release verification. The formal gate tag still requires a clean candidate commit and signed CI/ASan evidence.
+
+## [0.0.52]
+
+### Delivery
+
+- G16b closeout tooling: `frontend.memory_baseline` now emits FM-14/FM-15 Bfa/Bfb reports, with M4 N/A decision validation, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle CI/Release verification. G16b PASS and v0.0.52 is released.
 - Added the `TC-0.0.52-M4-NA.json` conditional record required by the Release gate, bound to the G16b gate report and PhaseSpec.
 - Candidate acceptance bundles now merge isolated macOS `frontend.memory_time` host evidence so Release verification sees the complete ctest item set.
 - Release verification excludes sanitizer-unsupported `frontend.memory_reproducible` only for the ASan bundle; candidate bundles still require the complete item set.
@@ -19,8 +24,8 @@
 - macOS local verification: add `macos-dev`/`macos-dev-full` presets and `tests/run.py --parallel`, defaulting fast runs to at most four CTest jobs and full runs to two because additional QEMU concurrency contends for resources; CI macOS host smoke now uses parallel CTest as well.
 - Delivered 0.0.52 frontend-memory optimization: a private statistics build, deterministic fixtures/PhaseSpec/schemas, parse hot-spot reduction and SEM DI sparsification, without changing the default product CLI, language semantics, frozen IR or target runtime.
 - Delivered 0.0.52 M3 lifecycle work: separate compilation/SEM/function/CT/IR-builder/frozen-IR arenas, publish retained member indices, deep-freeze IR ownership and release scratch/ParseArenas after their last consumers.
-- Delivered 0.0.52 G16a: compact analysis arenas, 512 KiB/1 MiB/4 MiB stress tests and a fail-closed G16 evidence-bundle tool. The active annotated tag is `gate-v0.0.52-g16a-corrective-9`, awaiting final ASan after CI dependency-install hardening. The existing `gate-v0.0.52-g16a` still points to ancestor `f3dcee3`.
-- Current 0.0.52 G16a candidate: arena release preserves older blocks, the time gate runs strictly only in non-sanitizer `--time-only` mode with frozen five-iteration sampling, reproducible builds bind the actual CMake compiler and candidate probe, `parse_other`/IR copied-byte telemetry is corrected, and W32 DI is automated.
+- Delivered 0.0.52 G16a: compact analysis arenas, 512 KiB/1 MiB/4 MiB stress tests and a fail-closed G16 evidence-bundle tool. The active annotated tag is `gate-v0.0.52-g16a-corrective-9`; G16a PASS and v0.0.52 is released. The existing `gate-v0.0.52-g16a` still points to ancestor `f3dcee3`.
+- 0.0.52 G16a: arena release preserves older blocks, the time gate runs strictly only in non-sanitizer `--time-only` mode with frozen five-iteration sampling, reproducible builds bind the actual CMake compiler and candidate probe, `parse_other`/IR copied-byte telemetry is corrected, and W32 DI is automated.
 - Fixed duplicate diagnostic virtual sequence numbers across functions with a private structured ordering key while preserving the frozen `TcDiagnostic` layout.
 - Upgraded G16 evidence to v2 with fail-closed stage tag/commit, source/binary/actual-compiler/toolchain identity, threshold recomputation, strict JUnit, structured mutation records, typed stress/reproducible/ASan evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision; added strict time-threshold, candidate-bound reproducible-build and W32 DI CTests.
 - ASan/UBSan frontend-memory gates skip time-only wall-clock reports, sample baseline reports once and use a longer CTest timeout so sanitizer overhead cannot cause false timeouts.
@@ -33,7 +38,8 @@
 - FM-00 Bfa: parse peak 23,263,216 B, SEM peak 4,512,992 B and CLI peak 49,412,080 B; copied bytes are down 64.46% from B0 and FM-SMALL remains 196,608 B.
 - The statistics build registers 175 CTests, 79 critical source/evidence mutants and 82 frontend-memory fail-closed checks; G16a/G16b evidence bundle v2 validates schema, stage identity, typed supplemental evidence and per-file hashes.
 - Local Homebrew Clang statistics-build verification on the current branch passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 82 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 419 release-workflow adversarial checks.
-- G16b local closeout passes FM-14/FM-15 Bfa/Bfb thresholds, M4 N/A, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle Release verification; the formal gate tag awaits a clean candidate commit and signed CI/ASan evidence.
+- G16b PASS: FM-14/FM-15 Bfa/Bfb thresholds, M4 N/A, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle Release verification all pass.
+- G16a/G16b PASS; branch/tag CI/ASan, signed G11 evidence, the Release gate, both platform builds and Publish all succeeded. [v0.0.52](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.52) is released.
 
 ## [0.0.51]
 

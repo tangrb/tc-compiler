@@ -1,7 +1,7 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. The latest released branch is **`tc-0.0.51`**. G0–G15
-are PASS and the current repaired G16a candidate passes local verification: the 0.0.46 clean-sheet
+Thanks for your interest in TC-Compiler. The latest released branch is **`tc-0.0.52`**. G0–G16b
+are PASS: the 0.0.46 clean-sheet
 baseline, 0.0.47 toolchain/project model, 0.0.48 runtime modularization, 0.0.49 backend efficiency,
 0.0.50 inline assembly/private intrinsics and 0.0.51 release orchestration and safety hardening are delivered.
 Its [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
@@ -11,8 +11,8 @@ Later version order is defined in the
 [TC Development Goal Plan 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md). Delivered
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
-The current development branch is **`tc-0.0.52`**. G16a candidate verification is in progress with active tag
-`gate-v0.0.52-g16a-corrective-9`; G16b active tag is `gate-v0.0.52-g16b-corrective-5`, and local Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; formal PASS awaits signed evidence and CI/ASan acceptance.
+The latest released branch is **`tc-0.0.52`**, with G16a/G16b PASS and active tags
+`gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`. The next version, 0.0.53/G16c, remains a draft and implementation has not started.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -45,7 +45,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Latest released branch: `tc-0.0.51` with G15 complete; current development branch: `tc-0.0.52`.
+- Latest released branch: `tc-0.0.52` with G16a/G16b PASS; next planned version: 0.0.53/G16c.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
@@ -128,7 +128,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-The default build registers 166 tests (86 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 9 entries for 175 total. There are 2 automation gates and 51 closing checks. G0–G15 PASS and the G16a worktree candidate passes local verification; both 0.0.50 and 0.0.51 are released. The existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3`; the active corrective tag is `gate-v0.0.52-g16a-corrective-9`, while formal CI/signed evidence remains pending. G16b local closeout is complete: Bfb budgets, M4 N/A and evidence tooling pass, while the formal tag awaits a clean candidate commit and signed CI/ASan evidence. The 0.0.53/G16c design, plan, PhaseSpec, acceptance plan and schemas are drafts; no G16c product implementation or CTest entry is registered.
+The default build registers 166 tests (86 fast), and `TC_FRONTEND_MEMORY_STATS=ON` adds 9 entries for 175 total. There are 2 automation gates and 51 closing checks. G0–G16b PASS and v0.0.52 is released. The 0.0.53/G16c design, plan, PhaseSpec, acceptance plan and schemas are drafts; no G16c product implementation or CTest entry is registered.
 PRs run fast/impacted tests with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated long-branch evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`, and ASan core excludes `frontend.memory_reproducible`, which requires a non-sanitizer Release candidate. macOS build, host, long-branch evidence and G16 preparation share one job to avoid repeated hosted-runner acquisition; `frontend.memory_time` produces isolated acceptance evidence on macOS, and Linux validates it against the macOS build artifact before assembling, attesting and uploading the final bundle. `conformance.s10_long_branch` log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

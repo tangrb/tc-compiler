@@ -21,16 +21,16 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | G13 | 0.0.49 后端执行效率 | **PASS** | [G13](TC-G13门禁报告-0.0.49.md) |
 | G14 | 0.0.50 内联汇编与私有 intrinsics | **PASS** | [门禁报告](TC-G14门禁报告-0.0.50.md)、[开发测试计划](../plans/TC开发计划-0.0.50.md)、[详细设计](../designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) |
 | G15 | 0.0.51 发布编排与发布安全 | **PASS** | [门禁报告](TC-G15门禁报告-0.0.51.md)、[开发测试计划](../plans/TC开发计划-0.0.51.md)、[详细设计](../designs/TC发布编排详细设计-0.0.51.md) |
-| G16a | 0.0.52 核心前端内存 | **候选验收中** | [门禁报告](TC-G16a门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md)、[详细设计](../designs/TC前端内存优化设计-0.0.52.md) |
-| G16b | 0.0.52 规模扩展 | 本地收尾完成 | [门禁报告](TC-G16b门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md) |
+| G16a | 0.0.52 核心前端内存 | **PASS** | [门禁报告](TC-G16a门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md)、[详细设计](../designs/TC前端内存优化设计-0.0.52.md) |
+| G16b | 0.0.52 规模扩展 | **PASS** | [门禁报告](TC-G16b门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md) |
 | G16c | 0.0.53 编译性能架构与算法复杂度 | 规划中 | [开发测试计划](../plans/TC开发计划-0.0.53.md)、[详细设计](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json)、[验收方案](../plans/TC-G16c验收方案-0.0.53.md) |
 
 ## 当前结论
 
-- G0–G15 全部通过，G16a 候选验收中。0.0.48–0.0.51 已正式发布，当前语言/契约为 0.0.50/2。
-- G16a active annotated tag 为 `gate-v0.0.52-g16a-corrective-9`，等待 CI 依赖安装加固后的最终 ASan。既有 `gate-v0.0.52-g16a` 仍指向 `f3dcee3`，不可移动或重写。
+- G0–G16b 全部通过，v0.0.52 已正式发布，当前语言/契约为 0.0.50/2。
+- G16a/G16b active annotated tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。既有 `gate-v0.0.52-g16a` 仍指向 `f3dcee3`，不可移动或重写。
 - G16a 覆盖 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。
-- G16b 本地 Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；active annotated tag 为 `gate-v0.0.52-g16b-corrective-5`，正式 PASS 待签名 evidence 与 CI/ASan 验收。
+- G16b Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；签名 evidence、CI/ASan 与 Release 验收已完成。
 - G16c 已纳入路线图，是 G17 标准库实现的强制前置；R1/`v0.0.52` 范围不变，G16c 纳入 R2。
 - 默认构建注册 166 项 CTest（fast 86）；统计构建额外注册 9 项，共 175 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
 - G16a 统计构建注册 175 项；证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策。

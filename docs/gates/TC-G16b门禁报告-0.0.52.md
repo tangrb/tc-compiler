@@ -2,7 +2,7 @@
 
 ## 结论与范围
 
-**G16b 本地收尾完成：Bfb 规模预算、M4 N/A、完整 CTest 与 51 项 closeout 均通过；正式 gate tag 仍待干净候选提交、签名 evidence 与 CI/ASan 验收。**
+**G16b PASS，已随 v0.0.52 正式发布。**
 
 本版验证 FM-14/FM-15 的 Bfa/Bfb deterministic_core 与 observational_full 报告、冻结时间双阈值、可复现构建、压力探针和 M4 流式 Lexer 条件项。语言语义、诊断集合、冻结 IR、VM/AOT 产物、调试与确定性不变。
 
@@ -16,7 +16,7 @@
 - `frontend.memory_baseline` 现同时生成 G16a Bfa 与 G16b Bfa/Bfb 报告。
 - `frontend_memory_evidence.py --gate G16b`、M4 决策校验和 G16b attestation 已实现。
 - 最终全量 CTest **175/175 通过**；closeout **51/51 通过**，无失败、未完成、未运行或超时。
-- `adversarial.release_workflow` **417 项检查通过**；`release.s10_audit`、G16a/G16b evidence/attestation 与前端内存对抗均通过。
+- `adversarial.release_workflow` **419 项检查通过**；`release.s10_audit`、G16a/G16b evidence/attestation 与前端内存对抗均通过。
 - 直接发布审计命令 `TC_BUILD_DIR=.tmp/build-0.0.52 TC_TOOLCHAIN_JSON=.tmp/build-0.0.52/tc-toolchain.json python3 tests/tools/s10_release_audit.py --check` 通过。
 
 ## 证据入口
@@ -52,8 +52,8 @@ python3 tests/tools/s10_release_audit.py --check
 
 ## 当前限制
 
-- 正式 evidence 生成与 gate tag 绑定要求干净候选提交；当前本地收尾结果不替代 CI 签名证据。
-- active annotated tag 为 `gate-v0.0.52-g16b-corrective-5`；既有 `gate-v0.0.52-g16b` 保持不可变，不得表述为 G16b PASS。
-- 正式 Release 还需要 CI 生成并签名 G16a/G16b bundle、tag CI/ASan 成功和 Release attestation。
+- 正式 evidence 与 gate tag 已由 CI/Release 验证并精确绑定最终候选提交。
+- active annotated tag 为 `gate-v0.0.52-g16b-corrective-5`；既有 `gate-v0.0.52-g16b` 保持不可变。
+- v0.0.52 的 Release gate、双平台构建与 Publish 已成功。
 - 32 位宿主未验证；W32 由 target profile 回归覆盖。
 - 性能报告只覆盖冻结 fixture，不构成任意规模源码或广义生产就绪度保证。

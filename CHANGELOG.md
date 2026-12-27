@@ -6,7 +6,12 @@
 
 - 路线图新增 0.0.53/G16c 编译性能架构与算法复杂度门禁，原 0.0.53–0.0.60 后移至 0.0.54–0.0.61；G16c 成为 G17 标准库实现的强制前置，R1/`v0.0.52` 范围不变。
 - 补齐 0.0.53/G16c 详细设计、开发测试计划、验收方案、PhaseSpec 与性能报告/fixture/evidence schema；当前均为草案，正式阈值和 fixture 哈希待 M0 冻结。
-- G16b 收尾工具链：`frontend.memory_baseline` 生成 FM-14/FM-15 Bfa/Bfb，新增 M4 N/A 决策校验、Bfb/FM-14 可复现构建、G16b evidence/attestation 与 CI/Release 双 bundle 验证；正式 gate tag 仍待干净候选提交和签名 CI/ASan 证据。
+
+## [0.0.52]
+
+### 交付
+
+- G16b 收尾工具链：`frontend.memory_baseline` 生成 FM-14/FM-15 Bfa/Bfb，新增 M4 N/A 决策校验、Bfb/FM-14 可复现构建、G16b evidence/attestation 与 CI/Release 双 bundle 验证；G16b PASS 并随 v0.0.52 正式发布。
 - 补齐 Release gate 使用的 `TC-0.0.52-M4-NA.json` 显式条件项记录，并绑定 G16b 门禁报告与 PhaseSpec。
 - candidate acceptance bundle 合并 macOS 隔离的 `frontend.memory_time` 宿主证据，避免 Release 验证时 ctest item set 不完整。
 - Release 验证 ASan bundle 时显式排除 sanitizer 不支持的 `frontend.memory_reproducible`，候选 bundle 仍校验完整 item set。
@@ -19,8 +24,8 @@
 - macOS 本地验证：新增 `macos-dev`/`macos-dev-full` preset 与 `tests/run.py --parallel`，日常 fast 默认最多 4 路并行，完整套件因 QEMU 资源争用默认 2 路并行；CI macOS host 冒烟同步启用 CTest 并行。
 - 0.0.52 前端内存优化：私有统计构建、确定性 fixture/PhaseSpec/schema、Parse 热点瘦身与 SEM DI 稀疏化；默认产品 CLI、语言语义、冻结 IR 和目标运行时不变。
 - 0.0.52 M3 生命周期：分离 compilation/SEM/function/CT/IR builder/冻结 IR arena，发布 retained member 索引，深度冻结 IR 所有权，并在最后消费者后释放 scratch 与 ParseArena。
-- 0.0.52 G16a：补齐 compact 分析 arena、512 KiB/1 MiB/4 MiB 压力测试与失败关闭的 G16 证据 bundle 工具；active annotated tag 为 `gate-v0.0.52-g16a-corrective-9`，等待 CI 依赖安装加固后的最终 ASan。既有 `gate-v0.0.52-g16a` 仍指向祖先 `f3dcee3`。
-- 0.0.52 G16a 当前候选：arena release 保留旧 block 链，时间门禁仅在非 sanitizer `--time-only` 模式严格执行并绑定冻结 5 次采样，可复现构建绑定 CMake 实际编译器与候选探针，修正 `parse_other` 与 IR copied-byte 遥测，自动化 W32 DI。
+- 0.0.52 G16a：补齐 compact 分析 arena、512 KiB/1 MiB/4 MiB 压力测试与失败关闭的 G16 证据 bundle 工具；active annotated tag 为 `gate-v0.0.52-g16a-corrective-9`，G16a PASS 并随 v0.0.52 正式发布。既有 `gate-v0.0.52-g16a` 仍指向祖先 `f3dcee3`。
+- 0.0.52 G16a：arena release 保留旧 block 链，时间门禁仅在非 sanitizer `--time-only` 模式严格执行并绑定冻结 5 次采样，可复现构建绑定 CMake 实际编译器与候选探针，修正 `parse_other` 与 IR copied-byte 遥测，自动化 W32 DI。
 - 修复跨函数诊断虚拟序号重复，引入私有结构化诊断排序键并保持 `TcDiagnostic` 冻结布局不变。
 - G16 证据升级为 v2：阶段 tag/commit、源码/二进制/实际编译器/工具链身份、阈值重算、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan 证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策全部失败关闭；新增严格时间双阈值、候选绑定可复现构建与 W32 DI CTest。
 - ASan/UBSan 前端内存门禁跳过 time-only 墙钟报告，baseline 报告单次采样并提高 CTest 超时，避免 sanitizer 开销造成假超时。
@@ -33,7 +38,8 @@
 - FM-00 Bfa：parse peak 23,263,216 B、SEM peak 4,512,992 B、CLI peak 49,412,080 B；copied bytes 相对 B0 下降 64.46%，FM-SMALL CLI peak 保持 196,608 B。
 - 统计构建注册 175 项，关键源码/证据变异 79 个，前端内存失败关闭检查 82 项；G16a/G16b 证据 bundle v2 校验 schema、阶段身份、类型化补充证据与逐文件哈希。
 - 当前分支本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 82 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 419 项通过。
-- G16b 本地收尾：FM-14/FM-15 Bfa/Bfb 门槛、M4 N/A、Bfb/FM-14 可复现构建、G16b evidence/attestation 与双 bundle Release 验证均通过；正式 gate tag 待干净候选提交与签名 CI/ASan 证据。
+- G16b PASS：FM-14/FM-15 Bfa/Bfb 门槛、M4 N/A、Bfb/FM-14 可复现构建、G16b evidence/attestation 与双 bundle Release 验证均通过。
+- G16a/G16b PASS；分支/tag CI/ASan、签名 G11 evidence、Release gate、双平台构建与 Publish 全部成功，[v0.0.52](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.52) 已正式发布。
 
 ## [0.0.51]
 
