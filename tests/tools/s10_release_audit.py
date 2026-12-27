@@ -192,6 +192,7 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             '--ref "refs/tags/$RELEASE_TAG"',
             '--commit "$RELEASE_COMMIT"',
             "--require-closeout",
+             "--ctest-exclude '^frontend\\.memory_reproducible$'",
             "conformance\\.s10_long_branch",
             "git diff --check \"$RELEASE_BASE_COMMIT..HEAD\"",
              "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang",
@@ -754,7 +755,7 @@ def check_docs(failures: list[str]) -> None:
     workflow_checks = re.search(
         r"(\d+) release-workflow structure/mutation/shell",
         read("tests/adversarial/README.md"))
-    if workflow_checks is None or workflow_checks.group(1) != "418":
+    if workflow_checks is None or workflow_checks.group(1) != "419":
         failures.append(
             f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
     gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
@@ -1049,6 +1050,10 @@ def selftest() -> int:
          lambda text: text.replace("--require-closeout", "", 1),
          check_release_surface),
         (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "            --ctest-exclude '^frontend\\.memory_reproducible$' \\\n", "", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
          lambda text: text.replace("conformance\\.s10_long_branch",
                                    "conformance\\.s10_longterm", 1),
          check_release_surface),
@@ -1171,8 +1176,8 @@ def selftest() -> int:
          lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
          check_docs),
         ("tests/adversarial/README.md",
-            lambda text: text.replace("418 release-workflow structure/mutation/shell",
-                                      "408 release-workflow structure/mutation/shell", 1),
+            lambda text: text.replace("419 release-workflow structure/mutation/shell",
+                                      "409 release-workflow structure/mutation/shell", 1),
          check_docs),
     )
     for target, replacement, checker in mutations:

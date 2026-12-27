@@ -354,11 +354,13 @@ def verify_attestation(path: Path, *, repo: str, workflow: str, ref: str,
     raise BundleError(f"attestation subject digest mismatch for {path.name}")
 
 
-def expected_phase_ids(build_dir: Path, phase: str) -> list[str]:
+def expected_phase_ids(build_dir: Path, phase: str,
+                       extra_ctest_excludes: tuple[str, ...] = ()) -> list[str]:
     build_dir = Path(build_dir).resolve()
     if phase == "ctest":
+        excludes = tuple(CTEST_EXCLUDES) + tuple(extra_ctest_excludes)
         items = acceptance.select_ctest_items(
-            build_dir, [], list(CTEST_EXCLUDES), [])
+            build_dir, [], list(excludes), [])
     elif phase == "gates":
         items = acceptance.select_gate_items(build_dir, None)
     elif phase == "closeout":
@@ -391,8 +393,9 @@ def verify_bundle(args: argparse.Namespace) -> dict:
         build_dir = getattr(args, "build_dir", None)
         if build_dir is None:
             raise BundleError("a build directory is required to verify completeness")
+        extra_ctest_excludes = getattr(args, "ctest_excludes", None) or ()
         expected_ids = {
-            phase: expected_phase_ids(Path(build_dir), phase)
+            phase: expected_phase_ids(Path(build_dir), phase, extra_ctest_excludes)
             for phase in PHASES
         }
     for phase in PHASES:
@@ -579,6 +582,14 @@ def selftest() -> int:
                                return_value=[]) as selected:
             expected_phase_ids(Path("relative-build"), "closeout")
             selected.assert_called_once_with(Path("relative-build").resolve())
+        with mock.patch.object(acceptance, "select_ctest_items",
+                               return_value=[]) as selected:
+            expected_phase_ids(Path("relative-build"), "ctest",
+                               (r"^frontend\.memory_reproducible$",))
+            selected.assert_called_once_with(
+                Path("relative-build").resolve(), [],
+                [r"^adversarial\.", r"^conformance\.s10_long_branch$",
+                 r"^frontend\.memory_reproducible$"], [])
 
         original_which = shutil.which
 
@@ -650,6 +661,7 @@ def main(argv: list[str] | None = None) -> int:
     verify.add_argument("--ref", required=True)
     verify.add_argument("--no-attestation", action="store_true")
     verify.add_argument("--require-closeout", action="store_true")
+    verify.add_argument("--ctest-exclude", dest="ctest_excludes", action="append")
     commands.add_parser("selftest")
     args = parser.parse_args(argv)
     try:

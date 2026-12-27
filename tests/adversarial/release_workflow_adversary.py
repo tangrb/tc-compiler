@@ -750,6 +750,8 @@ def main() -> int:
             "            --build-dir build \\\n", "", 1)),
         ("bundle-artifact", release.replace(
             "candidate-acceptance-bundle", "forged-candidate-bundle", 1)),
+            ("asan-bundle-reproducible-included", release.replace(
+                "            --ctest-exclude '^frontend\\.memory_reproducible$' \\\n", "", 1)),
         ("g16-bundle-artifact", release.replace(
             "g16a-evidence-bundle", "forged-g16a-evidence-bundle", 1)),
         ("g16b-bundle-artifact", release.replace(
