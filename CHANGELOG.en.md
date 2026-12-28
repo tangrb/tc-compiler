@@ -5,7 +5,7 @@
 ### Delivery
 
 - Added 0.0.53/G16c for compile-performance architecture and algorithmic complexity, and made it a mandatory prerequisite for G17 standard-library implementation. R1/`v0.0.52` remains unchanged.
-- Completed G16c M0–M2: froze 40 scale fixtures, 17 semantic-boundary fixtures, B0 reports, 15 formal thresholds and the PhaseSpec; implemented SEM/IRGen local indexes, SEM member/field/declaration maps, CT function/declaration/local maps, IR function/static-object maps, label indexes and IMPORT conflict prechecks.
+- Completed G16c M0–M2: froze 40 scale fixtures, 17 semantic-boundary fixtures, B0 reports, 15 formal thresholds and the PhaseSpec; implemented SEM/IRGen local indexes, SEM member/field/declaration maps, CT function/declaration/local maps, IR function/static-object maps, label indexes and IMPORT conflict prechecks. M2 is frozen at `7323c28918dd224bea0194378eb72227a7bc4875`.
 - M2 passes 40 B2 deterministic_core reports and all 11 stage thresholds; 34 product adversaries, 14 M2 source mutants and all 96 registered source/evidence mutants pass.
 - Full CTest passes 184/184, the adversarial selection passes 26/26 (25 adversarial entries plus one fixture setup), focused ASan/UBSan passes 7/7 and closeout static checks pass 51/51.
 - The dynamic AOT source-file table remains M3 work; M4 completes paired performance validation, formal mutation evidence and the G16c gate.

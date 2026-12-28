@@ -8,7 +8,7 @@
 [TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS；active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。当前开发分支为 **`tc-0.0.53`**，G16c M1/M2 已实施，M3 待完成。
+最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS；active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。当前开发分支为 **`tc-0.0.53`**，G16c M2 已冻结于 `7323c28918dd224bea0194378eb72227a7bc4875`，M3 待完成。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -19,7 +19,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 - 已发布 0.0.50 内联汇编与隐藏 runtime intrinsics 的回归、证据与文档一致性维护。
 - 已发布 0.0.49 的回归、证据与文档一致性维护。
 - 发布流程与 Release 门禁维护。
-- 0.0.53/G16c M3–M4 实现；M0 冻结契约、B0 基线、M1 局部索引与 M2 成员/字段/CT/IR/标签映射已完成。
+- 0.0.53/G16c M3–M4 实现；M0 冻结契约、B0 基线、M1 局部索引与 M2 成员/字段/CT/IR/标签映射已完成，M2 冻结提交为 `7323c28918dd224bea0194378eb72227a7bc4875`。
 - 0.0.50 标准、设计与测试计划的一致性维护，以及已交付 0.0.46 标准的歧义澄清与诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
 - `src/` 冻结契约、模块边界与前端接口。
@@ -41,7 +41,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；当前开发分支：`tc-0.0.53`，G16c M0–M2 已完成，M3 是下一步。
+- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；当前开发分支：`tc-0.0.53`，G16c M2 已冻结，M3 是下一步。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -112,7 +112,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 170 项（fast 90），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 184 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16b 全部通过，v0.0.52 已正式发布；G16c M1/M2 已实施，M3 待完成。
+默认构建注册 170 项（fast 90），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 184 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16b 全部通过，v0.0.52 已正式发布；G16c M2 已冻结，M3 待完成。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics
 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的

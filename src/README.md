@@ -158,7 +158,7 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.52 G16a | Frozen core frontend-memory thresholds, compact analysis arenas, older-block-preserving arena release, stage-tag-bound B1/B2/B3 reports, deterministic/observational Bfa reports, strict five-iteration time checks, candidate-compiler-bound reproducible builds, W64/W32 DI, complete copy/vector telemetry, three-scale stress probes and fail-closed evidence bundle v2 with typed supplemental evidence, `time_sampling` and actual-compiler identity | `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation` |
 | 0.0.52 G16b | FM-14/FM-15 Bfa/Bfb scale reports, M4 not-applicable decision validation, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle Release verification | `frontend.memory_baseline`, `frontend.memory_reproducible`, `frontend.memory_stress`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `adversarial.release_workflow` |
 | 0.0.53 G16c M1 | SEM/IRGen deterministic local-name indexes, SEM statement-to-local direct mapping, visibility/first-declaration preservation, B1 reports, 11 fixed product adversaries and three source mutants | `frontend.performance_unit`, `sem.unit`, `ir.unit`, B1 `frontend.performance_*`, `adversarial.frontend_local_index`, `adversarial.mutation` |
-| 0.0.53 G16c M2 | SEM member/field indexes, SEM/retained declaration maps, CT function/declaration/local result maps, IR function/static-object maps, SEM/IRGen label indexes and filtered IMPORT conflict precheck indexes; 34 fixed product adversaries and fourteen source mutants | `frontend.performance_unit`, `sem.unit`, `ct.unit`, `ir.unit`, B2 `frontend.performance_*`, `adversarial.frontend_member_index`, `adversarial.mutation` |
+| 0.0.53 G16c M2 | SEM member/field indexes, SEM/retained declaration maps, CT function/declaration/local result maps, IR function/static-object maps, SEM/IRGen label indexes and filtered IMPORT conflict precheck indexes; 34 fixed product adversaries and fourteen source mutants; frozen at `7323c28918dd224bea0194378eb72227a7bc4875` | `frontend.performance_unit`, `sem.unit`, `ct.unit`, `ir.unit`, B2 `frontend.performance_*`, `adversarial.frontend_member_index`, `adversarial.mutation` |
 
 The 0.0.52 frontend-memory stages are consolidated in
 [TC-G16门禁报告-0.0.52.md](../docs/gates/TC-G16门禁报告-0.0.52.md). G16a/G16b PASS and v0.0.52 is released.
@@ -180,7 +180,8 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   and three independent audits run in parallel.
 - G0–G16b are PASS; versions 0.0.48 through 0.0.52 are released.
 - G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and
-  commit binding. M1 SEM/IRGen local indexes and M2 member/field/CT/IR/label maps are implemented;
+  commit binding. M1 SEM/IRGen local indexes are implemented and M2 member/field/CT/IR/label maps are frozen at
+  `7323c28918dd224bea0194378eb72227a7bc4875`;
   the dynamic AOT source-file table remains M3 work, and G17 remains blocked until G16c passes.
 - B2 wall-clock observations are mixed: lookup-dense large fixtures improve by 3.35–3.60x, while
   29 of 40 fixtures regress. Time remains observational and requires paired M4/Bfc validation.

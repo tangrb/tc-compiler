@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.52` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, and 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening |
 | Gates | G0–G15 PASS; G16a/G16b PASS |
-| Current stage | v0.0.52 is released with G16a/G16b PASS; active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; G16c M1/M2 are implemented on `tc-0.0.53`, and M3 remains |
+| Current stage | v0.0.52 is released with G16a/G16b PASS; active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; G16c M2 is frozen at `7323c28918dd224bea0194378eb72227a7bc4875` on `tc-0.0.53`, and M3 remains |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -288,7 +288,7 @@ publication.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G16b PASS; v0.0.52 is released.** The current language/contract versions are 0.0.50/2.
-- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and PhaseSpec commit binding. M1 local indexes and M2 member/field/CT/IR/label maps are implemented; the dynamic AOT source-file table remains M3 work, and G17 must wait for G16c to pass.
+- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and PhaseSpec commit binding. M1 local indexes are implemented and M2 member/field/CT/IR/label maps are frozen at `7323c28918dd224bea0194378eb72227a7bc4875`; the dynamic AOT source-file table remains M3 work, and G17 must wait for G16c to pass.
 - G16c M2 passes 40 B2 deterministic_core reports and all 11 stage thresholds. Thirty-four product adversaries and fourteen M2 source mutants pass; full CTest passes 184/184, the adversarial selection passes 26/26 (25 adversarial entries plus one fixture setup), the registered mutation suite passes 96/96, focused ASan/UBSan passes 7/7 and closeout static checks pass 51/51.
 - B2 wall-clock observations are mixed: `FP-CALL-40` and `FP-FUN-40` improve by 3.60x and 3.35x, while 29 of 40 fixtures regress. Time remains observational; paired timing and fixed-overhead optimization are required in M4/Bfc, so no universal compile-time speedup is claimed.
 - 0.0.52 G16a/G16b pass and are included in the v0.0.52 release. Active gate tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`.

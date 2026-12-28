@@ -33,8 +33,9 @@ G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B
 PhaseSpec commit 绑定已完成，并已注册 `toolchain.frontend_performance_*`、`frontend.performance_*`
 与 `adversarial.frontend_performance`、`adversarial.frontend_local_index`、
 `adversarial.frontend_member_index`。M1 已实现 SEM/IRGen 局部名称索引与 statement→local
-直接映射；M2 已实现 SEM 成员/字段索引、SEM/retained 声明映射、CT 函数/声明/局部结果映射、
-IR 函数/静态对象映射、SEM/IRGen 标签索引与 IMPORT 冲突预检索引。40 份 B2 deterministic_core
+直接映射；M2 已冻结于 `7323c28918dd224bea0194378eb72227a7bc4875`，覆盖 SEM 成员/字段索引、
+SEM/retained 声明映射、CT 函数/声明/局部结果映射、IR 函数/静态对象映射、SEM/IRGen 标签索引与
+IMPORT 冲突预检索引。40 份 B2 deterministic_core
 报告、11 项阶段阈值、34 个产品对抗、14 个 M2 源码变异、完整 CTest 184/184、注册源码/证据变异 96/96 与全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）通过；AOT 动态 source-file 表仍待 M3，
 G17 仍须等待 G16c 完整通过。
 B2 墙钟观测混合：查询密集大负载提升 3.35–3.60x，但 40 个 fixture 中 29 个回退；时间仍为

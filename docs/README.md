@@ -127,7 +127,7 @@ English: [README.en.md](README.en.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
 - 当前工具链版本为 0.0.52，语言版本为 0.0.50，契约版本为 2；G0–G16b 全部通过，v0.0.52 已正式发布。
-- 0.0.53/G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛、24 个热点接线检查与 PhaseSpec commit 绑定已完成；M1/M2 已实现局部、成员、字段、声明、CT、IR 与标签映射。AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
+- 0.0.53/G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛、24 个热点接线检查与 PhaseSpec commit 绑定已完成；M1 已实现局部索引，M2 已冻结于 `7323c28918dd224bea0194378eb72227a7bc4875`，覆盖成员、字段、声明、CT、IR 与标签映射。AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
 - 0.0.52 G16a/G16b PASS，active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；签名 evidence、CI/ASan 与 Release 验收均已完成。
 - 当前契约、测试与发布流程要求：rollback tag 精确绑定、长分支签名证据、CI 默认只读权限和 AOT 工作区目录身份清理。
 - 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。

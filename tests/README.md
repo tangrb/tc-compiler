@@ -606,7 +606,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 - 默认构建注册 170 项 CTest（fast 90）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 184 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16b 全部通过，v0.0.52 已正式发布；active corrective tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
-- 0.0.53/G16c M0 已冻结，M1/M2 已实现局部、成员、字段、声明、CT、IR 与标签映射；AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
+- 0.0.53/G16c M0 已冻结，M1 已实现局部索引，M2 已冻结于 `7323c28918dd224bea0194378eb72227a7bc4875`，覆盖成员、字段、声明、CT、IR 与标签映射；AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
 - 0.0.53/G16c M2：40 份 B2 deterministic_core 报告与 11 项阶段阈值通过；34 个成员/字段/CT/IR/标签产品对抗用例与 14 个 M2 源码变异通过。完整 CTest 184/184、全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）、注册源码/证据变异 96/96、ASan/UBSan 聚焦 7/7 与 closeout 静态检查 51/51 通过。
 - B2 墙钟观测混合：`FP-CALL-40`/`FP-FUN-40` 为 3.60x/3.35x，但 40 个 fixture 中 29 个回退；时间不作为 M2 硬门槛，M4/Bfc 须进一步配对验证和优化。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。

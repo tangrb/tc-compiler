@@ -29,7 +29,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | G15 | 0.0.51 发布编排与发布安全 | **PASS** | [门禁报告](TC-G15门禁报告-0.0.51.md)、[开发测试计划](../plans/TC开发计划-0.0.51.md)、[详细设计](../designs/TC发布编排详细设计-0.0.51.md) |
 | G16a | 0.0.52 核心前端内存 | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md)、[详细设计](../designs/TC前端内存优化设计-0.0.52.md) |
 | G16b | 0.0.52 规模扩展 | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md) |
-| G16c | 0.0.53 编译性能架构与算法复杂度 | M0 已冻结，M1/M2 已实施 | [G16c 记录](TC-G16c门禁报告-0.0.53.md)、[开发测试计划](../plans/TC开发计划-0.0.53.md)、[详细设计](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json)、[验收方案](../plans/TC-G16c验收方案-0.0.53.md) |
+| G16c | 0.0.53 编译性能架构与算法复杂度 | M0 已冻结，M1 已实施，M2 已冻结 | [G16c 记录](TC-G16c门禁报告-0.0.53.md)、[开发测试计划](../plans/TC开发计划-0.0.53.md)、[详细设计](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json)、[验收方案](../plans/TC-G16c验收方案-0.0.53.md) |
 
 ## 当前结论
 
@@ -37,9 +37,9 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - G16a/G16b active annotated tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 - G16a 覆盖 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。
 - G16b Bfb 预算与 M4 N/A 均通过；签名 evidence、CI/ASan 与 Release 验收已完成。
-- G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、24 个热点接线检查、15 个正式门槛与 PhaseSpec commit 绑定已完成；M1 局部索引与 M2 成员/字段/CT/IR/标签映射已实施，AOT 动态 source-file 表仍待 M3。G16c 是 G17 标准库实现的强制前置，R1/`v0.0.52` 范围不变，G16c 纳入 R2。
+- G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、24 个热点接线检查、15 个正式门槛与 PhaseSpec commit 绑定已完成；M1 局部索引已实施，M2 成员/字段/CT/IR/标签映射已冻结，AOT 动态 source-file 表仍待 M3。G16c 是 G17 标准库实现的强制前置，R1/`v0.0.52` 范围不变，G16c 纳入 R2。
 - G16c M1 已实现 SEM/IRGen 局部名称索引与 SEM statement→local 直接映射；B1 规模、重复确定性与观测报告通过。11 个固定局部索引对抗用例与 3 个源码变异均通过；M3 与 G16c 最终门禁仍未完成。
-- G16c M2 已实现 SEM 成员/字段索引、SEM/retained 声明映射、CT 函数/声明/局部结果映射、IR 函数/静态对象映射、SEM/IRGen 标签索引与 IMPORT 冲突预检索引；40 份 B2 deterministic_core 报告、11 项阶段阈值、完整 CTest 184/184、34 个产品对抗、14 个 M2 源码变异与全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）通过，注册源码/证据变异 96/96 杀死。墙钟观测混合，M4/Bfc 须进一步配对验证；M3 与 G16c 最终门禁仍未完成。
+- G16c M2 已冻结于提交 `7323c28918dd224bea0194378eb72227a7bc4875`：SEM 成员/字段索引、SEM/retained 声明映射、CT 函数/声明/局部结果映射、IR 函数/静态对象映射、SEM/IRGen 标签索引与 IMPORT 冲突预检索引均通过阶段验收；40 份 B2 deterministic_core 报告、11 项阶段阈值、完整 CTest 184/184、34 个产品对抗、14 个 M2 源码变异与全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）通过，注册源码/证据变异 96/96 杀死。墙钟观测混合，M4/Bfc 须进一步配对验证；M3 与 G16c 最终门禁仍未完成。
 - 默认构建注册 170 项 CTest（fast 90）；统计构建注册 184 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
 - 证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策。
 - 当前门禁契约：rollback tag 必须精确指向 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认 token 权限为只读；AOT 工作区替换失败关闭，symlinked TMPDIR 路径脱敏由 `release.layout` 覆盖。

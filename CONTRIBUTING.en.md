@@ -11,7 +11,7 @@ Later version order is defined in the
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
 The latest released branch is **`tc-0.0.52`**, with G16a/G16b PASS and active tags
-`gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`. The current development branch is **`tc-0.0.53`**; G16c M1/M2 are implemented, and M3 remains.
+`gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`. The current development branch is **`tc-0.0.53`**; G16c M2 is frozen at `7323c28918dd224bea0194378eb72227a7bc4875`, and M3 remains.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -22,7 +22,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 - Regression, evidence and documentation maintenance for the released 0.0.50 inline assembly and hidden runtime intrinsics.
 - Regression, evidence and documentation maintenance for the released 0.0.49.
 - Release-process and Release-gate maintenance.
-- M3–M4 implementation for 0.0.53/G16c; the M0 freeze, B0 baseline, M1 local indexes and M2 member/field/CT/IR/label maps are complete.
+- M3–M4 implementation for 0.0.53/G16c; the M0 freeze, B0 baseline, M1 local indexes and M2 member/field/CT/IR/label maps are complete, with M2 frozen at `7323c28918dd224bea0194378eb72227a7bc4875`.
 - Consistency maintenance for the 0.0.50 standard, design and test plan, plus ambiguity clarifications and diagnostic/platform-profile revisions for the delivered 0.0.46 standard.
 - Native compiler design: IR, ABI, profiles, roadmap.
 - `src/` frozen contracts, module boundaries and front-end interfaces.
@@ -45,7 +45,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Latest released branch: `tc-0.0.52` with G16a/G16b PASS; current development branch: `tc-0.0.53`, with G16c M0–M2 complete and M3 next.
+- Latest released branch: `tc-0.0.52` with G16a/G16b PASS; current development branch: `tc-0.0.53`, with G16c M2 frozen and M3 next.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
@@ -128,7 +128,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-The default build registers 170 tests (90 fast), and the statistics build registers 184 tests. There are 2 automation gates and 51 closing checks. G0–G16b PASS and v0.0.52 is released. G16c M1/M2 are implemented; the dynamic AOT source-file table remains M3 work.
+The default build registers 170 tests (90 fast), and the statistics build registers 184 tests. There are 2 automation gates and 51 closing checks. G0–G16b PASS and v0.0.52 is released. G16c M2 is frozen; the dynamic AOT source-file table remains M3 work.
 PRs run fast/impacted tests with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated long-branch evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`, and ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. macOS build, host, long-branch evidence and G16 preparation share one job to avoid repeated hosted-runner acquisition; `frontend.memory_time` produces isolated acceptance evidence on macOS, and Linux validates it against the macOS build artifact before assembling, attesting and uploading the final bundle. `conformance.s10_long_branch` log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,
