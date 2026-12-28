@@ -256,6 +256,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16b PASS；v0.0.52 已正式发布**。当前语言/契约为 0.0.50/2。
 - 0.0.53/G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛、24 个热点接线检查与 PhaseSpec commit 绑定已完成；成员/字段/局部/CT/IR/标签索引和 AOT 动态 source-file 表尚未实现，G17 须等待 G16c 通过。
+- 0.0.53/G16c M0 候选 `475944f4` 本地完整 CTest **182/182**、closeout **51/51** 通过。
 - 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B；FM-14/FM-15 Bfb 规模预算与 M4 N/A 均通过。active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 - 0.0.52 发布前本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **82 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **419 项**通过。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。

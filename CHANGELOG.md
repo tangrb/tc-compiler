@@ -6,6 +6,7 @@
 
 - 路线图新增 0.0.53/G16c 编译性能架构与算法复杂度门禁，原 0.0.53–0.0.60 后移至 0.0.54–0.0.61；G16c 成为 G17 标准库实现的强制前置，R1/`v0.0.52` 范围不变。
 - 完成 0.0.53/G16c M0 冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 deterministic/observational 报告、私有操作与索引资源计数、15 个正式门槛、24 个热点接线检查、PhaseSpec commit 绑定及契约/对抗 CTest；产品索引与 AOT 动态 source-file 表留待 M1–M3。
+- G16c M0 候选完整 CTest 182/182、closeout 51/51 通过。
 
 ## [0.0.52]
 

@@ -6,7 +6,7 @@ M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 det
 24 个热点接线检查、15 个正式门槛、PhaseSpec commit 绑定与失败关闭验证器均已落地。
 M0 不改变产品语义、诊断、冻结 IR、公共 ABI 或目标产物；G16c 尚未 PASS。
 
-- 证据等级：E1–E3；E4 跨 profile/确定性/发布证据由 M4/G16c 产生。
+- 证据等级：M0 本地证据为 E1–E4 回归覆盖；G16c 产品索引证据仍由 M1–M4 产生。
 - 冻结基线：`04ecda47c7a02a4c998d82b8459b2785df03da9b`；B0 报告从干净工作树生成，绑定源码、工具链、测量脚本与 fixture manifest 哈希。
 - 正式门槛：成员/字段/局部/CT 局部/函数/CT 值/静态/标签/source-file 查询、索引构建与资源、
   普通小程序内存不回退；时间仍为观测项。
@@ -64,6 +64,7 @@ ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
 - 40/40 fixture 由 `tc-vm --static-only` 接受；代表性格 fixture 由 `tc-aot --emit=asm` 接受。
 - 17/17 语义边界 case 通过真实编译器校验；255/256 source-file 接受，257 在 B0 命中固定容量限制。
 - deterministic_core 重复样本一致；observational_full 保存全部原始样本、中位数与 CV。
+- 最终候选 `475944f4` 完整 CTest **182/182** 通过，closeout **51/51** 通过。
 - 契约 selftest 拒绝 8 类缺失/漂移/重复/空阈值/弱证据/观测聚合漂移/热点断接线。
 - 对抗入口杀死 report-total、report-profile、saturated-counters、manifest-hash、missing-fixtures、
   empty-thresholds、scale-threshold、reproducible-baseline、time-aggregate、threshold-identity、

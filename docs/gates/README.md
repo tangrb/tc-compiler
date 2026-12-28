@@ -32,6 +32,7 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - G16a 覆盖 arena release 旧 block 链保留、严格时间门禁与冻结 5 次采样证明、候选编译器绑定的可复现构建、`parse_other`/IR copied-byte 遥测修正及 W32 DI 自动化；M1–M3 内存、复制字节、分配次数、结构体尺寸、DI 与生命周期目标全部满足。
 - G16b Bfb 预算、M4 N/A、完整 CTest 175/175 与 closeout 51/51 均通过；签名 evidence、CI/ASan 与 Release 验收已完成。
 - G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、24 个热点接线检查、15 个正式门槛与 PhaseSpec commit 绑定已完成；产品索引与 AOT 动态 source-file 表尚未实现。G16c 是 G17 标准库实现的强制前置，R1/`v0.0.52` 范围不变，G16c 纳入 R2。
+- G16c M0 候选 `475944f4` 完整 CTest 182/182、closeout 51/51 通过。
 - 默认构建注册 168 项 CTest（fast 88）；统计构建注册 182 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
 - G16a 统计构建注册 175 项；证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策。
 - 0.0.52 发布前本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 82 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 419 项通过。

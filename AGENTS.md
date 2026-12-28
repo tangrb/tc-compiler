@@ -34,6 +34,7 @@ G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B
 PhaseSpec commit 绑定已完成，并已注册 `toolchain.frontend_performance_*`、`frontend.performance_*`
 与 `adversarial.frontend_performance`。成员/字段/局部/CT/IR/标签索引及 AOT 动态 source-file 表
 尚未实现；M1 可开始，G17 仍须等待 G16c 完整通过。
+候选 `475944f4` 完整 CTest 182/182、closeout 51/51 通过。
 
 ## StepCode 项目资源
 
