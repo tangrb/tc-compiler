@@ -30,6 +30,11 @@ target_include_directories(tc_frontend_memory_unit PRIVATE ${PROJECT_SOURCE_DIR}
 target_compile_options(tc_frontend_memory_unit PRIVATE
                        -Wall -Wextra -Werror -Wpedantic -UNDEBUG)
 
+add_executable(tc_frontend_performance_policy_unit
+               unit/frontend_performance_policy_unit.c)
+target_compile_options(tc_frontend_performance_policy_unit PRIVATE
+                       -Wall -Wextra -Werror -Wpedantic)
+
 add_executable(tc_sem_test unit/sem_test.c)
 target_link_libraries(tc_sem_test PRIVATE tc_core)
 target_include_directories(tc_sem_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -123,6 +128,8 @@ target_include_directories(tc_oom_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_oom_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
 if(TC_FRONTEND_MEMORY_STATS)
+    set(TC_FRONTEND_PERFORMANCE_TIME_BUILD "${PROJECT_BINARY_DIR}-time"
+        CACHE PATH "Stats-OFF Release build used by frontend.performance_time")
     add_executable(tc_frontend_memory_probe unit/frontend_memory_probe.c)
     target_link_libraries(tc_frontend_memory_probe PRIVATE tc_core)
     target_include_directories(tc_frontend_memory_probe PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -134,6 +141,12 @@ if(TC_FRONTEND_MEMORY_STATS)
     target_compile_definitions(tc_frontend_memory_lifecycle PRIVATE TC_FRONTEND_MEMORY_STATS=1)
     target_compile_options(tc_frontend_memory_lifecycle PRIVATE
                            -Wall -Wextra -Werror -Wpedantic -UNDEBUG)
+    add_executable(tc_frontend_performance_unit unit/frontend_performance_unit.c)
+    target_link_libraries(tc_frontend_performance_unit PRIVATE tc_core)
+    target_include_directories(tc_frontend_performance_unit PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    target_compile_definitions(tc_frontend_performance_unit PRIVATE TC_FRONTEND_MEMORY_STATS=1)
+    target_compile_options(tc_frontend_performance_unit PRIVATE
+                           -Wall -Wextra -Werror -Wpedantic)
 endif()
 
 add_executable(tc_project_manifest_test unit/project_manifest_test.c)
@@ -286,6 +299,19 @@ add_test(NAME toolchain.frontend_memory_contract
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_contract.py
                  --selftest)
+add_test(NAME toolchain.frontend_performance_contract
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_performance_contract.py
+                 --selftest)
+add_test(NAME toolchain.frontend_performance_fixtures
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_performance_boundary_check.py
+                 --tc-vm $<TARGET_FILE:tc-vm>
+                 --tc-aot $<TARGET_FILE:tc-aot>
+                 --unit $<TARGET_FILE:tc_frontend_performance_policy_unit>
+                 --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend_performance_boundary)
+set_tests_properties(toolchain.frontend_performance_fixtures PROPERTIES
+                     FIXTURES_SETUP frontend-performance-fixtures)
 add_test(NAME toolchain.frontend_memory_evidence
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_evidence.py
@@ -318,6 +344,48 @@ add_test(NAME frontend.memory_preflight_fd
 set_tests_properties(frontend.memory_preflight_fd PROPERTIES
                      LABELS "toolchain;fast" TIMEOUT 180)
 if(TC_FRONTEND_MEMORY_STATS)
+    add_test(NAME frontend.performance_unit COMMAND tc_frontend_performance_unit)
+    set_tests_properties(frontend.performance_unit PROPERTIES
+                         LABELS "unit;toolchain;fast" TIMEOUT 120)
+    add_test(NAME frontend.performance_scale
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_performance_reports.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --phase B0 --report-kind deterministic_core
+                     --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-scale
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-scale-work)
+    set_tests_properties(frontend.performance_scale PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 1800 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-performance-fixtures)
+    add_test(NAME frontend.performance_time
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_performance_time.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --time-build-dir ${TC_FRONTEND_PERFORMANCE_TIME_BUILD}
+                     --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-time
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-time-work
+                     --jobs ${TC_TEST_JOBS})
+    set_tests_properties(frontend.performance_time PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 1800 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-performance-fixtures)
+    add_test(NAME frontend.performance_reproducible
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_performance_reports.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --phase B0 --report-kind deterministic_core
+                     --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-reproducible
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-reproducible-work
+                     --compare-baselines)
+    set_tests_properties(frontend.performance_reproducible PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 1800 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-performance-fixtures)
+    add_test(NAME adversarial.frontend_performance
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_performance_adversary.py
+                     --build-dir ${CMAKE_BINARY_DIR})
+    set_tests_properties(adversarial.frontend_performance PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 600 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-performance-fixtures)
     add_test(NAME frontend.memory_baseline
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_memory_gate_reports.py
@@ -402,6 +470,8 @@ set_tests_properties(toolchain.frontend_memory_contract
                      toolchain.frontend_memory_fixtures
                      toolchain.frontend_memory_attestation
                      adversarial.frontend_memory
+                     toolchain.frontend_performance_contract
+                     toolchain.frontend_performance_fixtures
                      PROPERTIES LABELS "toolchain;fast" TIMEOUT 180)
 add_test(NAME toolchain.runtime_size_fixtures
          COMMAND ${Python3_EXECUTABLE}
@@ -1292,6 +1362,10 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit toolchain)
     elseif(tc_test_name STREQUAL "frontend.memory_lifecycle")
         list(APPEND tc_labels unit toolchain)
+    elseif(tc_test_name STREQUAL "frontend.performance_unit")
+        list(APPEND tc_labels unit toolchain)
+    elseif(tc_test_name MATCHES "^frontend\\.performance_(scale|time|reproducible)$")
+        list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "frontend.memory_time" OR
            tc_test_name STREQUAL "frontend.memory_reproducible")
         list(APPEND tc_labels toolchain)
@@ -1303,7 +1377,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|security_hardening|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4|acceptance)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|security_hardening|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4|acceptance|frontend_performance)$")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^backend\\.(opt_facts|frame_analysis|report)$")
         list(APPEND tc_labels unit)
@@ -1355,6 +1429,8 @@ foreach(tc_test_name IN LISTS tc_test_names)
 
     set(tc_is_slow FALSE)
     if(tc_test_name STREQUAL "adversarial.mutation" OR
+       tc_test_name MATCHES "^frontend\\.performance_(scale|time|reproducible)$" OR
+       tc_test_name STREQUAL "adversarial.frontend_performance" OR
        tc_test_name STREQUAL "frontend.memory_baseline" OR
        tc_test_name STREQUAL "frontend.memory_time" OR
        tc_test_name STREQUAL "frontend.memory_reproducible" OR

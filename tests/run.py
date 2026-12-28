@@ -146,6 +146,17 @@ def main(argv: list[str]) -> int:
         status = run(["cmake", "--preset", preset])
         if status != 0:
             return status
+    performance_time_build = None
+    if preset == "macos-dev-full" and not args.no_build:
+        performance_time_build = str(Path(build_dir + "-time").resolve())
+        status = run([
+            "cmake", "-S", str(ROOT), "-B", performance_time_build,
+            "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_C_COMPILER=clang",
+            "-DTC_FRONTEND_MEMORY_STATS=OFF", "-DTC_ENABLE_AOT_TESTS=OFF",
+            "-DTC_TEST_JOBS=2",
+        ])
+        if status != 0:
+            return status
     if args.configure_only:
         return 0
     if not args.no_build:
@@ -156,6 +167,13 @@ def main(argv: list[str]) -> int:
         status = run(build_command)
         if status != 0:
             return status
+        if performance_time_build is not None:
+            time_build_command = ["cmake", "--build", performance_time_build]
+            if args.jobs is not None:
+                time_build_command.extend(["-j", str(args.jobs)])
+            status = run(time_build_command)
+            if status != 0:
+                return status
     test_command = (["ctest", "--test-dir", build_dir] if args.build_dir else
                     ["ctest", "--preset", preset])
     # A caller-supplied build directory has no implicit fast filter.  This is

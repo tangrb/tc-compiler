@@ -2,7 +2,7 @@
 
 ## 0. 文档定位
 
-- 文档状态：M0 前详细测试设计草案；本稿细化 fixture、Oracle、变异和证据要求，但 B0、正式阈值与 commit 绑定完成前仍不得进入实现。
+- 文档状态：M0 已冻结；fixture、B0、正式阈值与 commit 绑定已完成，M1–M4 按本稿执行。
 - 交付基线：0.0.52 工具链，语言/契约为 0.0.50/2；进入实现前 G16a/G16b 必须已通过。
 - 工具链版本目标：`0.0.53`；语言版本保持 `0.0.50`；契约版本保持 `2`。
 - 验收门禁：G16c；发布列车：R2。
@@ -122,6 +122,7 @@ TC 前端在标准库大规模扩展前完成算法复杂度硬化：已知热�
 | `FP-FUN-*` | 函数 | 0.5/1/2/4 MiB | 成员查找、CT/IR 函数映射与局部查找 |
 | `FP-STRUCT-*` | 结构体 | 0.5/1/2/4 MiB | 字段索引、类型成员与局部查找 |
 | `FP-CALL-*` | 多参数调用 | 0.5/1/2/4 MiB | 函数 ID 与调用解析 |
+| `FP-CTLOCAL-*` | CT 局部常量 | 0.5/1/2/4 MiB | CT 局部索引、可见性与结果访问映射 |
 | `FP-SWITCH-*` | switch/标签 | 0.5/1/2/4 MiB | 标签、局部查找与控制流 |
 | `FP-LONGID-*` | 长标识符 | 0.5/1/2/4 MiB | hash 与字符串比较成本 |
 | `FP-COMMENT-*` | 注释 | 0.5/1/2/4 MiB | Lex/Parse 对照 |
@@ -133,7 +134,7 @@ fixture manifest 必须记录完整文件集，而不是只记录根模块：
 
 - 每个文件保存归一化相对路径、字节数和 SHA-256；
 - fixture 保存总字节数、模块数和拓扑计数；
-- 拓扑至少包含 members、fields、locals、ct_locals、functions、statics、labels、source_files；
+- 拓扑至少包含 members、fields、locals、ct_locals、functions、statics、labels、source_files 与按文件顺序排列的 module_members；
 - 多模块 fixture 的根模块、import 闭包和每个文件的角色必须可唯一判定；
 - 生成器只在 `.tmp/` 物化大 fixture，manifest 从真实文件计算，不从 PhaseSpec 字段反推。
 - fixture 级 `sha256` 固定为按 `path` 排序后的 `[{path, role, bytes, sha256}]` 紧凑 JSON（UTF-8、无额外空白）的 SHA-256；逐文件哈希仍独立保存。

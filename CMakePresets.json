@@ -48,7 +48,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "TC_FRONTEND_MEMORY_STATS": "ON",
-        "TC_TEST_JOBS": "2"
+        "TC_TEST_JOBS": "2",
+        "TC_FRONTEND_PERFORMANCE_TIME_BUILD": "${sourceDir}/.tmp/build-macos-dev-full-time"
       }
     }
   ],

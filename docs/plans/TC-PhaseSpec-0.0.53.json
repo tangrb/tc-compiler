@@ -1,12 +1,12 @@
 {
   "schema": "tc-frontend-performance-phase-spec-v1",
   "version": "0.0.53",
-  "status": "draft",
+  "status": "frozen",
   "freeze": {
-    "frozen": false,
+    "frozen": true,
     "required_before_implementation": true,
-    "commit": null,
-    "note": "M0 must freeze the source hotspot inventory, materialized fixture file sets, toolchain identity, operation-count model, formal thresholds, Oracle/mutation mappings and acceptance commands before product implementation."
+    "commit": "cc49790e4a29173fc75423a8770582ffc939e5c9",
+    "note": "M0 baseline contract is bound to this commit; the commit containing this PhaseSpec records the completed freeze. B0 reports bind the working source tree, toolchain, measurement script and fixture manifest hashes."
   },
   "gates": [
     {
@@ -33,7 +33,8 @@
     "IRGen label-name to source-order label-index mapping",
     "AArch64/ARM32/RISC-V32 dynamic source-file table and hash index",
     "private operation-count, allocation, copied-byte and memory telemetry",
-    "semantic-dense scale fixtures and adversarial mutations"
+    "semantic-dense scale fixtures and adversarial mutations",
+    "IMPORT name-conflict precheck member/local indexes"
   ],
   "non_goals": [
     "SSA, regalloc, inlining, JIT, frontend parallelism or optimizer passes",
@@ -71,6 +72,7 @@
     "phase_spec": "docs/gates/schemas/frontend-performance-phase-spec.schema.json",
     "performance_report": "docs/gates/schemas/frontend-performance-report.schema.json",
     "fixture_manifest": "docs/gates/schemas/frontend-performance-fixture-manifest.schema.json",
+    "boundary_manifest": "docs/gates/schemas/frontend-performance-boundary-manifest.schema.json",
     "gate_evidence": "docs/gates/schemas/g16c-evidence.schema.json"
   },
   "acceptance_commands": {
@@ -87,8 +89,10 @@
       "product_behavior_change": false,
       "outputs": [
         "frozen PhaseSpec",
+        "source hotspot inventory",
         "fixture manifest",
         "B0 operation counts",
+        "B0 observational reports",
         "formal thresholds"
       ]
     },
@@ -120,7 +124,8 @@
         "CT declaration/local result-access maps",
         "IR function/static maps",
         "IRGen label index",
-        "B2"
+        "B2",
+        "IMPORT name-conflict member/local precheck indexes"
       ]
     },
     {
@@ -198,25 +203,508 @@
     },
     "candidate_thresholds": {
       "G16c": {
-        "member_lookup_operations_max": null,
-        "field_lookup_operations_max": null,
-        "local_lookup_operations_max": null,
-        "ct_local_lookup_operations_max": null,
-        "function_lookup_operations_max": null,
-        "ct_value_lookup_operations_max": null,
-        "static_lookup_operations_max": null,
-        "label_lookup_operations_max": null,
-        "source_file_lookup_operations_max": null,
-        "index_build_operations_max": null,
-        "index_nallocations_max": null,
-        "index_copied_bytes_max": null,
-        "index_peak_bytes_max": null,
-        "small_program_memory_regression_allowed": null
+        "member_lookup_operations_max": 1778992,
+        "field_lookup_operations_max": 26016,
+        "local_lookup_operations_max": 4842817,
+        "ct_local_lookup_operations_max": 4096,
+        "function_lookup_operations_max": 148248,
+        "ct_value_lookup_operations_max": 8728,
+        "static_lookup_operations_max": 994,
+        "label_lookup_operations_max": 2142176,
+        "source_file_lookup_operations_max": 2040,
+        "index_build_operations_max": 395376,
+        "index_nallocations_max": 24788,
+        "index_copied_bytes_max": 1585600,
+        "index_peak_bytes_max": 1597888,
+        "small_program_memory_regression_allowed": false,
+        "small_program_memory_peak_bytes_max": 196608
       }
     },
-    "threshold_metrics": {},
+    "threshold_metrics": {
+      "member_lookup_operations_max": {
+        "metric": "frontend.member_lookup_operations",
+        "fixture": "FP-CALL-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 1778992,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "field_lookup_operations_max": {
+        "metric": "frontend.field_lookup_operations",
+        "fixture": "FP-STRUCT-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 26016,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "local_lookup_operations_max": {
+        "metric": "frontend.local_lookup_operations",
+        "fixture": "FP-CALL-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B1",
+        "comparison": "<=",
+        "value": 4842817,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "ct_local_lookup_operations_max": {
+        "metric": "frontend.ct_local_lookup_operations",
+        "fixture": "FP-CTLOCAL-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 4096,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "function_lookup_operations_max": {
+        "metric": "frontend.function_lookup_operations",
+        "fixture": "FP-CALL-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 148248,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "ct_value_lookup_operations_max": {
+        "metric": "frontend.ct_value_lookup_operations",
+        "fixture": "FP-TOP-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 8728,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "static_lookup_operations_max": {
+        "metric": "frontend.static_lookup_operations",
+        "fixture": "FP-TOP-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 994,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "label_lookup_operations_max": {
+        "metric": "frontend.label_lookup_operations",
+        "fixture": "FP-SWITCH-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 2142176,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "source_file_lookup_operations_max": {
+        "metric": "frontend.source_file_lookup_operations",
+        "fixture": "FP-IMPORT-256",
+        "profile": "aarch64-linux-user",
+        "phase": "B3",
+        "comparison": "<=",
+        "value": 2040,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "index_build_operations_max": {
+        "metric": "frontend.index_build_operations",
+        "fixture": "FP-CALL-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 395376,
+        "unit": "operations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "index_nallocations_max": {
+        "metric": "frontend.index_allocations",
+        "fixture": "FP-CALL-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 24788,
+        "unit": "allocations",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "index_copied_bytes_max": {
+        "metric": "frontend.index_copied_bytes",
+        "fixture": "FP-CALL-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 1585600,
+        "unit": "bytes",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "index_peak_bytes_max": {
+        "metric": "frontend.index_peak_bytes",
+        "fixture": "FP-CALL-40",
+        "profile": "aarch64-linux-user",
+        "phase": "B2",
+        "comparison": "<=",
+        "value": 1597888,
+        "unit": "bytes",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "small_program_memory_regression_allowed": {
+        "metric": "small_program.memory_regression_allowed",
+        "fixture": "FP-SMALL",
+        "profile": "aarch64-linux-user",
+        "phase": "Bfc",
+        "comparison": "==",
+        "value": false,
+        "unit": "boolean",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      },
+      "small_program_memory_peak_bytes_max": {
+        "metric": "cli.arena_peak_bytes",
+        "fixture": "FP-SMALL",
+        "profile": "aarch64-linux-user",
+        "phase": "Bfc",
+        "comparison": "<=",
+        "value": 196608,
+        "unit": "bytes",
+        "build_identity": {
+          "build_type": "Release",
+          "stats_build": true,
+          "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+          "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+          "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+        }
+      }
+    },
     "frozen_thresholds": {
-      "G16c": null
+      "G16c": {
+        "member_lookup_operations_max": {
+          "metric": "frontend.member_lookup_operations",
+          "fixture": "FP-CALL-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 1778992,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "field_lookup_operations_max": {
+          "metric": "frontend.field_lookup_operations",
+          "fixture": "FP-STRUCT-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 26016,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "local_lookup_operations_max": {
+          "metric": "frontend.local_lookup_operations",
+          "fixture": "FP-CALL-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B1",
+          "comparison": "<=",
+          "value": 4842817,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "ct_local_lookup_operations_max": {
+          "metric": "frontend.ct_local_lookup_operations",
+          "fixture": "FP-CTLOCAL-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 4096,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "function_lookup_operations_max": {
+          "metric": "frontend.function_lookup_operations",
+          "fixture": "FP-CALL-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 148248,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "ct_value_lookup_operations_max": {
+          "metric": "frontend.ct_value_lookup_operations",
+          "fixture": "FP-TOP-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 8728,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "static_lookup_operations_max": {
+          "metric": "frontend.static_lookup_operations",
+          "fixture": "FP-TOP-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 994,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "label_lookup_operations_max": {
+          "metric": "frontend.label_lookup_operations",
+          "fixture": "FP-SWITCH-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 2142176,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "source_file_lookup_operations_max": {
+          "metric": "frontend.source_file_lookup_operations",
+          "fixture": "FP-IMPORT-256",
+          "profile": "aarch64-linux-user",
+          "phase": "B3",
+          "comparison": "<=",
+          "value": 2040,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "index_build_operations_max": {
+          "metric": "frontend.index_build_operations",
+          "fixture": "FP-CALL-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 395376,
+          "unit": "operations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "index_nallocations_max": {
+          "metric": "frontend.index_allocations",
+          "fixture": "FP-CALL-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 24788,
+          "unit": "allocations",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "index_copied_bytes_max": {
+          "metric": "frontend.index_copied_bytes",
+          "fixture": "FP-CALL-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 1585600,
+          "unit": "bytes",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "index_peak_bytes_max": {
+          "metric": "frontend.index_peak_bytes",
+          "fixture": "FP-CALL-40",
+          "profile": "aarch64-linux-user",
+          "phase": "B2",
+          "comparison": "<=",
+          "value": 1597888,
+          "unit": "bytes",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "small_program_memory_regression_allowed": {
+          "metric": "small_program.memory_regression_allowed",
+          "fixture": "FP-SMALL",
+          "profile": "aarch64-linux-user",
+          "phase": "Bfc",
+          "comparison": "==",
+          "value": false,
+          "unit": "boolean",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        },
+        "small_program_memory_peak_bytes_max": {
+          "metric": "cli.arena_peak_bytes",
+          "fixture": "FP-SMALL",
+          "profile": "aarch64-linux-user",
+          "phase": "Bfc",
+          "comparison": "<=",
+          "value": 196608,
+          "unit": "bytes",
+          "build_identity": {
+            "build_type": "Release",
+            "stats_build": true,
+            "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+            "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+            "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
+          }
+        }
+      }
     }
   },
   "fixtures": [
@@ -224,467 +712,2036 @@
       "id": "FP-SMALL",
       "role": "ordinary small-program regression baseline",
       "source_bytes": 38,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "07ddec51942d7fe17e6f521b697a65337e8f3581e594ac8db560234bce5d96cd",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-SMALL/root.tc"
+      ],
       "topology": {
-        "kind": "small"
+        "modules": 1,
+        "members": 0,
+        "fields": 0,
+        "locals": 1,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          0
+        ]
       }
     },
     {
       "id": "FP-TOP-05",
       "role": "top-level variables and static-object mapping",
       "source_bytes": 524288,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "c1c9bcf19d3b72cfe7c9dbe49909818c85fa39a810d9c9381c68131c600edae0",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-TOP-05/lib.tc",
+        "FP-TOP-05/root.tc"
+      ],
       "topology": {
-        "kind": "topvar",
-        "target_mib": 0.5
+        "modules": 2,
+        "members": 485,
+        "fields": 0,
+        "locals": 248,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 242,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          484,
+          1
+        ]
       }
     },
     {
       "id": "FP-TOP-10",
       "role": "top-level variables and static-object mapping",
       "source_bytes": 1048576,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "bd6b91c83e26d2cc05cc9218680f7768fd29eb00f2e494033af270636c6b67e3",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-TOP-10/lib.tc",
+        "FP-TOP-10/root.tc"
+      ],
       "topology": {
-        "kind": "topvar",
-        "target_mib": 1
+        "modules": 2,
+        "members": 969,
+        "fields": 0,
+        "locals": 497,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 484,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          968,
+          1
+        ]
       }
     },
     {
       "id": "FP-TOP-20",
       "role": "top-level variables and static-object mapping",
       "source_bytes": 2097152,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "df5bcea6b264bf28c56429b59a00f72466d60be8b5336bdf4205f5a5b4600f5d",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-TOP-20/lib.tc",
+        "FP-TOP-20/root.tc"
+      ],
       "topology": {
-        "kind": "topvar",
-        "target_mib": 2
+        "modules": 2,
+        "members": 1935,
+        "fields": 0,
+        "locals": 994,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 967,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          1934,
+          1
+        ]
       }
     },
     {
       "id": "FP-TOP-40",
       "role": "top-level variables and static-object mapping",
       "source_bytes": 4194304,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "c3f8c585c70beaa302e35dee59c002d7d0d593e41091b91ecbb6d310369429bb",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-TOP-40/lib.tc",
+        "FP-TOP-40/root.tc"
+      ],
       "topology": {
-        "kind": "topvar",
-        "target_mib": 4
+        "modules": 2,
+        "members": 3868,
+        "fields": 0,
+        "locals": 1988,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 1933,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          3867,
+          1
+        ]
       }
     },
     {
       "id": "FP-FUN-05",
       "role": "member lookup and CT/IR function mapping",
       "source_bytes": 524288,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "324a805a25a3993e295ddc3e8c6057ad7a05da8661133e6e2f5fd6ab873eb3fd",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-FUN-05/lib.tc",
+        "FP-FUN-05/root.tc"
+      ],
       "topology": {
-        "kind": "functions",
-        "target_mib": 0.5
+        "modules": 2,
+        "members": 749,
+        "fields": 0,
+        "locals": 1496,
+        "ct_locals": 0,
+        "functions": 748,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          748,
+          1
+        ]
       }
     },
     {
       "id": "FP-FUN-10",
       "role": "member lookup and CT/IR function mapping",
       "source_bytes": 1048576,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "fd1eadc4885df413bcdcf3f531110c2f45cfc83d0478323ed0bcc4d0ff4cc89a",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-FUN-10/lib.tc",
+        "FP-FUN-10/root.tc"
+      ],
       "topology": {
-        "kind": "functions",
-        "target_mib": 1
+        "modules": 2,
+        "members": 1498,
+        "fields": 0,
+        "locals": 2994,
+        "ct_locals": 0,
+        "functions": 1497,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          1497,
+          1
+        ]
       }
     },
     {
       "id": "FP-FUN-20",
       "role": "member lookup and CT/IR function mapping",
       "source_bytes": 2097152,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "f8b1d4dfdac450ea153d26941b015d5fcbdd884ce90a50efe51a0db1c0eaef52",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-FUN-20/lib.tc",
+        "FP-FUN-20/root.tc"
+      ],
       "topology": {
-        "kind": "functions",
-        "target_mib": 2
+        "modules": 2,
+        "members": 2996,
+        "fields": 0,
+        "locals": 5990,
+        "ct_locals": 0,
+        "functions": 2995,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          2995,
+          1
+        ]
       }
     },
     {
       "id": "FP-FUN-40",
       "role": "member lookup and CT/IR function mapping",
       "source_bytes": 4194304,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "f48176958c0a8e7cfcad6480d14345d6caaa8a66d3b14c32306973d8d4729df5",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-FUN-40/lib.tc",
+        "FP-FUN-40/root.tc"
+      ],
       "topology": {
-        "kind": "functions",
-        "target_mib": 4
+        "modules": 2,
+        "members": 5992,
+        "fields": 0,
+        "locals": 11982,
+        "ct_locals": 0,
+        "functions": 5991,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          5991,
+          1
+        ]
       }
     },
     {
       "id": "FP-STRUCT-05",
       "role": "type-member and local lookup",
       "source_bytes": 524288,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "c12ff50470337dadad5e957306c2cf9e886dac615a742c1384dcb67ad152bb43",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-STRUCT-05/root.tc"
+      ],
       "topology": {
-        "kind": "structs",
-        "target_mib": 0.5
+        "modules": 1,
+        "members": 101,
+        "fields": 3232,
+        "locals": 202,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          101
+        ]
       }
     },
     {
       "id": "FP-STRUCT-10",
       "role": "type-member and local lookup",
       "source_bytes": 1048576,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "c95a1632245152ecc7e58da2e88be5215b306c9c0013e1106ea2ce8071e7258c",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-STRUCT-10/root.tc"
+      ],
       "topology": {
-        "kind": "structs",
-        "target_mib": 1
+        "modules": 1,
+        "members": 203,
+        "fields": 6496,
+        "locals": 406,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          203
+        ]
       }
     },
     {
       "id": "FP-STRUCT-20",
       "role": "type-member and local lookup",
       "source_bytes": 2097152,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "2dfd387209a67fec1738c47dda4a96a8a47056a949a2d9d84e36010c42df104e",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-STRUCT-20/root.tc"
+      ],
       "topology": {
-        "kind": "structs",
-        "target_mib": 2
+        "modules": 1,
+        "members": 406,
+        "fields": 12992,
+        "locals": 812,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          406
+        ]
       }
     },
     {
       "id": "FP-STRUCT-40",
       "role": "type-member and local lookup",
       "source_bytes": 4194304,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "ce03e0e763d4a4772bfb6d6cbdf5b83a1a497701137ebb6f45da6a33c468c211",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-STRUCT-40/root.tc"
+      ],
       "topology": {
-        "kind": "structs",
-        "target_mib": 4
+        "modules": 1,
+        "members": 813,
+        "fields": 26016,
+        "locals": 1626,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          813
+        ]
       }
     },
     {
       "id": "FP-CALL-05",
       "role": "function ID and call resolution",
       "source_bytes": 524288,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "879b940d6a3e50bde072a76e9f2eeb3afdd3130ef368030c2a7732411a977b95",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-CALL-05/lib.tc",
+        "FP-CALL-05/root.tc"
+      ],
       "topology": {
-        "kind": "calls",
-        "target_mib": 0.5
+        "modules": 2,
+        "members": 773,
+        "fields": 0,
+        "locals": 1544,
+        "ct_locals": 0,
+        "functions": 772,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          772,
+          1
+        ]
       }
     },
     {
       "id": "FP-CALL-10",
       "role": "function ID and call resolution",
       "source_bytes": 1048576,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "fd405e2fcd4520c8866d113cbed30fec1f6e95c3c94b9bf3a5a5bd8ce629fd44",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-CALL-10/lib.tc",
+        "FP-CALL-10/root.tc"
+      ],
       "topology": {
-        "kind": "calls",
-        "target_mib": 1
+        "modules": 2,
+        "members": 1545,
+        "fields": 0,
+        "locals": 3088,
+        "ct_locals": 0,
+        "functions": 1544,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          1544,
+          1
+        ]
       }
     },
     {
       "id": "FP-CALL-20",
       "role": "function ID and call resolution",
       "source_bytes": 2097152,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "3ae63a567c8e3c302a4117c010372e6eb78fd369bce8cc9eead4a2ad2260d8e3",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-CALL-20/lib.tc",
+        "FP-CALL-20/root.tc"
+      ],
       "topology": {
-        "kind": "calls",
-        "target_mib": 2
+        "modules": 2,
+        "members": 3089,
+        "fields": 0,
+        "locals": 6176,
+        "ct_locals": 0,
+        "functions": 3088,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          3088,
+          1
+        ]
       }
     },
     {
       "id": "FP-CALL-40",
       "role": "function ID and call resolution",
       "source_bytes": 4194304,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "0abb97a66363bcb60c992767fa202e0460a7490fa5c418a711d4492efab6fde2",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-CALL-40/lib.tc",
+        "FP-CALL-40/root.tc"
+      ],
       "topology": {
-        "kind": "calls",
-        "target_mib": 4
+        "modules": 2,
+        "members": 6178,
+        "fields": 0,
+        "locals": 12354,
+        "ct_locals": 0,
+        "functions": 6177,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          6177,
+          1
+        ]
+      }
+    },
+    {
+      "id": "FP-CTLOCAL-05",
+      "role": "CT local-const lookup and result-access mapping",
+      "source_bytes": 524288,
+      "sha256": "dbf5edccf4b0562f49bf3c6dcd14521f50d647e376fad759fb5245e5d01da22a",
+      "materialized": true,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [
+        "FP-CTLOCAL-05/lib.tc",
+        "FP-CTLOCAL-05/root.tc"
+      ],
+      "topology": {
+        "modules": 2,
+        "members": 2,
+        "fields": 0,
+        "locals": 64,
+        "ct_locals": 64,
+        "functions": 1,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "FP-CTLOCAL-10",
+      "role": "CT local-const lookup and result-access mapping",
+      "source_bytes": 1048576,
+      "sha256": "c824a454813b76998b9cb5aea844d0ee9da3b3dde0ea6b02b667f6622e10342d",
+      "materialized": true,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [
+        "FP-CTLOCAL-10/lib.tc",
+        "FP-CTLOCAL-10/root.tc"
+      ],
+      "topology": {
+        "modules": 2,
+        "members": 2,
+        "fields": 0,
+        "locals": 128,
+        "ct_locals": 128,
+        "functions": 1,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "FP-CTLOCAL-20",
+      "role": "CT local-const lookup and result-access mapping",
+      "source_bytes": 2097152,
+      "sha256": "5b101d9729a3de424a40707beceedd5e97104f7807e7796e0909694face66f78",
+      "materialized": true,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [
+        "FP-CTLOCAL-20/lib.tc",
+        "FP-CTLOCAL-20/root.tc"
+      ],
+      "topology": {
+        "modules": 2,
+        "members": 2,
+        "fields": 0,
+        "locals": 256,
+        "ct_locals": 256,
+        "functions": 1,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "FP-CTLOCAL-40",
+      "role": "CT local-const lookup and result-access mapping",
+      "source_bytes": 4194304,
+      "sha256": "c3c1d759ddfb312086719311051f23c627190dae2a8a62776728d7513136e34e",
+      "materialized": true,
+      "generator": "tests/tools/frontend_performance_fixtures.py",
+      "files": [
+        "FP-CTLOCAL-40/lib.tc",
+        "FP-CTLOCAL-40/root.tc"
+      ],
+      "topology": {
+        "modules": 2,
+        "members": 2,
+        "fields": 0,
+        "locals": 512,
+        "ct_locals": 512,
+        "functions": 1,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          1,
+          1
+        ]
       }
     },
     {
       "id": "FP-SWITCH-05",
       "role": "labels, local lookup and control flow",
       "source_bytes": 524288,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "f3dd2762e43c5f4d2379e0b0e27639cbbe73838f5b97ddda84ae63c31394b010",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-SWITCH-05/lib.tc",
+        "FP-SWITCH-05/root.tc"
+      ],
       "topology": {
-        "kind": "switches",
-        "target_mib": 0.5
+        "modules": 2,
+        "members": 2,
+        "fields": 0,
+        "locals": 1,
+        "ct_locals": 0,
+        "functions": 1,
+        "statics": 0,
+        "labels": 64,
+        "source_files": 2,
+        "module_members": [
+          1,
+          1
+        ]
       }
     },
     {
       "id": "FP-SWITCH-10",
       "role": "labels, local lookup and control flow",
       "source_bytes": 1048576,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "fadb16bb7845ec66f5f18f40d55b49d2d26de417ae0dbaba8004518d7cd2a7bb",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-SWITCH-10/lib.tc",
+        "FP-SWITCH-10/root.tc"
+      ],
       "topology": {
-        "kind": "switches",
-        "target_mib": 1
+        "modules": 2,
+        "members": 2,
+        "fields": 0,
+        "locals": 1,
+        "ct_locals": 0,
+        "functions": 1,
+        "statics": 0,
+        "labels": 128,
+        "source_files": 2,
+        "module_members": [
+          1,
+          1
+        ]
       }
     },
     {
       "id": "FP-SWITCH-20",
       "role": "labels, local lookup and control flow",
       "source_bytes": 2097152,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "0ca00b0ad46e6defa1458d6a490da1d06d34139d24cf1c1c97158e9ea98319fc",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-SWITCH-20/lib.tc",
+        "FP-SWITCH-20/root.tc"
+      ],
       "topology": {
-        "kind": "switches",
-        "target_mib": 2
+        "modules": 2,
+        "members": 2,
+        "fields": 0,
+        "locals": 1,
+        "ct_locals": 0,
+        "functions": 1,
+        "statics": 0,
+        "labels": 256,
+        "source_files": 2,
+        "module_members": [
+          1,
+          1
+        ]
       }
     },
     {
       "id": "FP-SWITCH-40",
       "role": "labels, local lookup and control flow",
       "source_bytes": 4194304,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "63c79a0e5807ec589e9f0ae3d61d64c61caa6a91c96d42992a721e0b516f5d98",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-SWITCH-40/lib.tc",
+        "FP-SWITCH-40/root.tc"
+      ],
       "topology": {
-        "kind": "switches",
-        "target_mib": 4
+        "modules": 2,
+        "members": 2,
+        "fields": 0,
+        "locals": 1,
+        "ct_locals": 0,
+        "functions": 1,
+        "statics": 0,
+        "labels": 512,
+        "source_files": 2,
+        "module_members": [
+          1,
+          1
+        ]
       }
     },
     {
       "id": "FP-LONGID-05",
       "role": "hash and string comparison cost",
       "source_bytes": 524288,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "c1db08c52a6dc96bdd92f96b21aa80c81cd07a8e31cb68b6474fa1bb7d277722",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-LONGID-05/lib.tc",
+        "FP-LONGID-05/root.tc"
+      ],
       "topology": {
-        "kind": "longidents",
-        "target_mib": 0.5
+        "modules": 2,
+        "members": 63,
+        "fields": 0,
+        "locals": 124,
+        "ct_locals": 0,
+        "functions": 62,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          62,
+          1
+        ]
       }
     },
     {
       "id": "FP-LONGID-10",
       "role": "hash and string comparison cost",
       "source_bytes": 1048576,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "da8a3fddf3aea417565defa6820f5ba5b982f181ecfc974cf9fa87624554e92c",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-LONGID-10/lib.tc",
+        "FP-LONGID-10/root.tc"
+      ],
       "topology": {
-        "kind": "longidents",
-        "target_mib": 1
+        "modules": 2,
+        "members": 126,
+        "fields": 0,
+        "locals": 250,
+        "ct_locals": 0,
+        "functions": 125,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          125,
+          1
+        ]
       }
     },
     {
       "id": "FP-LONGID-20",
       "role": "hash and string comparison cost",
       "source_bytes": 2097152,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "a6aa5d4847bd34f6503b8d192821a2fa28a1ead236ba0382d23eaff834c179cb",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-LONGID-20/lib.tc",
+        "FP-LONGID-20/root.tc"
+      ],
       "topology": {
-        "kind": "longidents",
-        "target_mib": 2
+        "modules": 2,
+        "members": 251,
+        "fields": 0,
+        "locals": 500,
+        "ct_locals": 0,
+        "functions": 250,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          250,
+          1
+        ]
       }
     },
     {
       "id": "FP-LONGID-40",
       "role": "hash and string comparison cost",
       "source_bytes": 4194304,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "b7732ed3fc14a26f7616a6cd07e6bdc638e0872602cae93e9f1544dd2c3ccf95",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-LONGID-40/lib.tc",
+        "FP-LONGID-40/root.tc"
+      ],
       "topology": {
-        "kind": "longidents",
-        "target_mib": 4
+        "modules": 2,
+        "members": 501,
+        "fields": 0,
+        "locals": 1000,
+        "ct_locals": 0,
+        "functions": 500,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 2,
+        "module_members": [
+          500,
+          1
+        ]
       }
     },
     {
       "id": "FP-COMMENT-05",
       "role": "Lex/Parse control workload",
       "source_bytes": 524288,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "795f334c69a41f0da36da672e16bea7826a61192e295779881987edd04154eb8",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-COMMENT-05/root.tc"
+      ],
       "topology": {
-        "kind": "comments",
-        "target_mib": 0.5
+        "modules": 1,
+        "members": 0,
+        "fields": 0,
+        "locals": 0,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          0
+        ]
       }
     },
     {
       "id": "FP-COMMENT-10",
       "role": "Lex/Parse control workload",
       "source_bytes": 1048576,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "a5e23dcc305e7ed863baf75938761a8120657cbd26c1d46cc517168c846e68f5",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-COMMENT-10/root.tc"
+      ],
       "topology": {
-        "kind": "comments",
-        "target_mib": 1
+        "modules": 1,
+        "members": 0,
+        "fields": 0,
+        "locals": 0,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          0
+        ]
       }
     },
     {
       "id": "FP-COMMENT-20",
       "role": "Lex/Parse control workload",
       "source_bytes": 2097152,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "49311a7d01d4242a2a0879e00a4a374dd1e5a1c164b7889c315ab323f7b0f656",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-COMMENT-20/root.tc"
+      ],
       "topology": {
-        "kind": "comments",
-        "target_mib": 2
+        "modules": 1,
+        "members": 0,
+        "fields": 0,
+        "locals": 0,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          0
+        ]
       }
     },
     {
       "id": "FP-COMMENT-40",
       "role": "Lex/Parse control workload",
       "source_bytes": 4194304,
-      "sha256": null,
-      "materialized": false,
+      "sha256": "c34e6aa8d7c40029e42755272e86e8e024b9b1954ca1803e988a612aefc39e30",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-COMMENT-40/root.tc"
+      ],
       "topology": {
-        "kind": "comments",
-        "target_mib": 4
+        "modules": 1,
+        "members": 0,
+        "fields": 0,
+        "locals": 0,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          0
+        ]
       }
     },
     {
       "id": "FP-IMPORT-001",
       "role": "module graph and AOT source-file boundary",
-      "source_bytes": null,
-      "sha256": null,
-      "materialized": false,
+      "source_bytes": 9,
+      "sha256": "cef73443e58c2dd0b12532e454bc598d843effdd89ac465352863b6ba886198f",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-IMPORT-001/root.tc"
+      ],
       "topology": {
-        "kind": "imports",
-        "modules": 1
+        "modules": 1,
+        "members": 0,
+        "fields": 0,
+        "locals": 0,
+        "ct_locals": 0,
+        "functions": 0,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 1,
+        "module_members": [
+          0
+        ]
       }
     },
     {
       "id": "FP-IMPORT-004",
       "role": "module graph and AOT source-file boundary",
-      "source_bytes": null,
-      "sha256": null,
-      "materialized": false,
+      "source_bytes": 312,
+      "sha256": "1ce3b5ac39ae73669b849aec9a619568cd63072af78bbde985809ea3db649a77",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-IMPORT-004/lib000.tc",
+        "FP-IMPORT-004/lib001.tc",
+        "FP-IMPORT-004/lib002.tc",
+        "FP-IMPORT-004/root.tc"
+      ],
       "topology": {
-        "kind": "imports",
-        "modules": 4
+        "modules": 4,
+        "members": 6,
+        "fields": 0,
+        "locals": 3,
+        "ct_locals": 0,
+        "functions": 3,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 4,
+        "module_members": [
+          1,
+          1,
+          1,
+          3
+        ]
       }
     },
     {
       "id": "FP-IMPORT-016",
       "role": "module graph and AOT source-file boundary",
-      "source_bytes": null,
-      "sha256": null,
-      "materialized": false,
+      "source_bytes": 1529,
+      "sha256": "8fef9218810e42306584b38c8f2bedcdd64c9846a26d12c35b67b75e939c1605",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-IMPORT-016/lib000.tc",
+        "FP-IMPORT-016/lib001.tc",
+        "FP-IMPORT-016/lib002.tc",
+        "FP-IMPORT-016/lib003.tc",
+        "FP-IMPORT-016/lib004.tc",
+        "FP-IMPORT-016/lib005.tc",
+        "FP-IMPORT-016/lib006.tc",
+        "FP-IMPORT-016/lib007.tc",
+        "FP-IMPORT-016/lib008.tc",
+        "FP-IMPORT-016/lib009.tc",
+        "FP-IMPORT-016/lib010.tc",
+        "FP-IMPORT-016/lib011.tc",
+        "FP-IMPORT-016/lib012.tc",
+        "FP-IMPORT-016/lib013.tc",
+        "FP-IMPORT-016/lib014.tc",
+        "FP-IMPORT-016/root.tc"
+      ],
       "topology": {
-        "kind": "imports",
-        "modules": 16
+        "modules": 16,
+        "members": 30,
+        "fields": 0,
+        "locals": 15,
+        "ct_locals": 0,
+        "functions": 15,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 16,
+        "module_members": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          15
+        ]
       }
     },
     {
       "id": "FP-IMPORT-032",
       "role": "module graph and AOT source-file boundary",
-      "source_bytes": null,
-      "sha256": null,
-      "materialized": false,
+      "source_bytes": 3161,
+      "sha256": "965ae9cf81d3119453afd932655c33abfd80ca692b5f8806e44d2f42eb3d11a3",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-IMPORT-032/lib000.tc",
+        "FP-IMPORT-032/lib001.tc",
+        "FP-IMPORT-032/lib002.tc",
+        "FP-IMPORT-032/lib003.tc",
+        "FP-IMPORT-032/lib004.tc",
+        "FP-IMPORT-032/lib005.tc",
+        "FP-IMPORT-032/lib006.tc",
+        "FP-IMPORT-032/lib007.tc",
+        "FP-IMPORT-032/lib008.tc",
+        "FP-IMPORT-032/lib009.tc",
+        "FP-IMPORT-032/lib010.tc",
+        "FP-IMPORT-032/lib011.tc",
+        "FP-IMPORT-032/lib012.tc",
+        "FP-IMPORT-032/lib013.tc",
+        "FP-IMPORT-032/lib014.tc",
+        "FP-IMPORT-032/lib015.tc",
+        "FP-IMPORT-032/lib016.tc",
+        "FP-IMPORT-032/lib017.tc",
+        "FP-IMPORT-032/lib018.tc",
+        "FP-IMPORT-032/lib019.tc",
+        "FP-IMPORT-032/lib020.tc",
+        "FP-IMPORT-032/lib021.tc",
+        "FP-IMPORT-032/lib022.tc",
+        "FP-IMPORT-032/lib023.tc",
+        "FP-IMPORT-032/lib024.tc",
+        "FP-IMPORT-032/lib025.tc",
+        "FP-IMPORT-032/lib026.tc",
+        "FP-IMPORT-032/lib027.tc",
+        "FP-IMPORT-032/lib028.tc",
+        "FP-IMPORT-032/lib029.tc",
+        "FP-IMPORT-032/lib030.tc",
+        "FP-IMPORT-032/root.tc"
+      ],
       "topology": {
-        "kind": "imports",
-        "modules": 32
+        "modules": 32,
+        "members": 62,
+        "fields": 0,
+        "locals": 31,
+        "ct_locals": 0,
+        "functions": 31,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 32,
+        "module_members": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          31
+        ]
       }
     },
     {
       "id": "FP-IMPORT-064",
       "role": "module graph and AOT source-file boundary",
-      "source_bytes": null,
-      "sha256": null,
-      "materialized": false,
+      "source_bytes": 6425,
+      "sha256": "6f49770d883b15902ff43b325989cf198e78fc886e22108e466b95f1096417e6",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-IMPORT-064/lib000.tc",
+        "FP-IMPORT-064/lib001.tc",
+        "FP-IMPORT-064/lib002.tc",
+        "FP-IMPORT-064/lib003.tc",
+        "FP-IMPORT-064/lib004.tc",
+        "FP-IMPORT-064/lib005.tc",
+        "FP-IMPORT-064/lib006.tc",
+        "FP-IMPORT-064/lib007.tc",
+        "FP-IMPORT-064/lib008.tc",
+        "FP-IMPORT-064/lib009.tc",
+        "FP-IMPORT-064/lib010.tc",
+        "FP-IMPORT-064/lib011.tc",
+        "FP-IMPORT-064/lib012.tc",
+        "FP-IMPORT-064/lib013.tc",
+        "FP-IMPORT-064/lib014.tc",
+        "FP-IMPORT-064/lib015.tc",
+        "FP-IMPORT-064/lib016.tc",
+        "FP-IMPORT-064/lib017.tc",
+        "FP-IMPORT-064/lib018.tc",
+        "FP-IMPORT-064/lib019.tc",
+        "FP-IMPORT-064/lib020.tc",
+        "FP-IMPORT-064/lib021.tc",
+        "FP-IMPORT-064/lib022.tc",
+        "FP-IMPORT-064/lib023.tc",
+        "FP-IMPORT-064/lib024.tc",
+        "FP-IMPORT-064/lib025.tc",
+        "FP-IMPORT-064/lib026.tc",
+        "FP-IMPORT-064/lib027.tc",
+        "FP-IMPORT-064/lib028.tc",
+        "FP-IMPORT-064/lib029.tc",
+        "FP-IMPORT-064/lib030.tc",
+        "FP-IMPORT-064/lib031.tc",
+        "FP-IMPORT-064/lib032.tc",
+        "FP-IMPORT-064/lib033.tc",
+        "FP-IMPORT-064/lib034.tc",
+        "FP-IMPORT-064/lib035.tc",
+        "FP-IMPORT-064/lib036.tc",
+        "FP-IMPORT-064/lib037.tc",
+        "FP-IMPORT-064/lib038.tc",
+        "FP-IMPORT-064/lib039.tc",
+        "FP-IMPORT-064/lib040.tc",
+        "FP-IMPORT-064/lib041.tc",
+        "FP-IMPORT-064/lib042.tc",
+        "FP-IMPORT-064/lib043.tc",
+        "FP-IMPORT-064/lib044.tc",
+        "FP-IMPORT-064/lib045.tc",
+        "FP-IMPORT-064/lib046.tc",
+        "FP-IMPORT-064/lib047.tc",
+        "FP-IMPORT-064/lib048.tc",
+        "FP-IMPORT-064/lib049.tc",
+        "FP-IMPORT-064/lib050.tc",
+        "FP-IMPORT-064/lib051.tc",
+        "FP-IMPORT-064/lib052.tc",
+        "FP-IMPORT-064/lib053.tc",
+        "FP-IMPORT-064/lib054.tc",
+        "FP-IMPORT-064/lib055.tc",
+        "FP-IMPORT-064/lib056.tc",
+        "FP-IMPORT-064/lib057.tc",
+        "FP-IMPORT-064/lib058.tc",
+        "FP-IMPORT-064/lib059.tc",
+        "FP-IMPORT-064/lib060.tc",
+        "FP-IMPORT-064/lib061.tc",
+        "FP-IMPORT-064/lib062.tc",
+        "FP-IMPORT-064/root.tc"
+      ],
       "topology": {
-        "kind": "imports",
-        "modules": 64
+        "modules": 64,
+        "members": 126,
+        "fields": 0,
+        "locals": 63,
+        "ct_locals": 0,
+        "functions": 63,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 64,
+        "module_members": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          63
+        ]
       }
     },
     {
       "id": "FP-IMPORT-128",
       "role": "module graph and AOT source-file boundary",
-      "source_bytes": null,
-      "sha256": null,
-      "materialized": false,
+      "source_bytes": 12980,
+      "sha256": "6e6754fa93ed57a07a41c20d5d126477d8d9af208c34d90a8c6ca29d24a3785d",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-IMPORT-128/lib000.tc",
+        "FP-IMPORT-128/lib001.tc",
+        "FP-IMPORT-128/lib002.tc",
+        "FP-IMPORT-128/lib003.tc",
+        "FP-IMPORT-128/lib004.tc",
+        "FP-IMPORT-128/lib005.tc",
+        "FP-IMPORT-128/lib006.tc",
+        "FP-IMPORT-128/lib007.tc",
+        "FP-IMPORT-128/lib008.tc",
+        "FP-IMPORT-128/lib009.tc",
+        "FP-IMPORT-128/lib010.tc",
+        "FP-IMPORT-128/lib011.tc",
+        "FP-IMPORT-128/lib012.tc",
+        "FP-IMPORT-128/lib013.tc",
+        "FP-IMPORT-128/lib014.tc",
+        "FP-IMPORT-128/lib015.tc",
+        "FP-IMPORT-128/lib016.tc",
+        "FP-IMPORT-128/lib017.tc",
+        "FP-IMPORT-128/lib018.tc",
+        "FP-IMPORT-128/lib019.tc",
+        "FP-IMPORT-128/lib020.tc",
+        "FP-IMPORT-128/lib021.tc",
+        "FP-IMPORT-128/lib022.tc",
+        "FP-IMPORT-128/lib023.tc",
+        "FP-IMPORT-128/lib024.tc",
+        "FP-IMPORT-128/lib025.tc",
+        "FP-IMPORT-128/lib026.tc",
+        "FP-IMPORT-128/lib027.tc",
+        "FP-IMPORT-128/lib028.tc",
+        "FP-IMPORT-128/lib029.tc",
+        "FP-IMPORT-128/lib030.tc",
+        "FP-IMPORT-128/lib031.tc",
+        "FP-IMPORT-128/lib032.tc",
+        "FP-IMPORT-128/lib033.tc",
+        "FP-IMPORT-128/lib034.tc",
+        "FP-IMPORT-128/lib035.tc",
+        "FP-IMPORT-128/lib036.tc",
+        "FP-IMPORT-128/lib037.tc",
+        "FP-IMPORT-128/lib038.tc",
+        "FP-IMPORT-128/lib039.tc",
+        "FP-IMPORT-128/lib040.tc",
+        "FP-IMPORT-128/lib041.tc",
+        "FP-IMPORT-128/lib042.tc",
+        "FP-IMPORT-128/lib043.tc",
+        "FP-IMPORT-128/lib044.tc",
+        "FP-IMPORT-128/lib045.tc",
+        "FP-IMPORT-128/lib046.tc",
+        "FP-IMPORT-128/lib047.tc",
+        "FP-IMPORT-128/lib048.tc",
+        "FP-IMPORT-128/lib049.tc",
+        "FP-IMPORT-128/lib050.tc",
+        "FP-IMPORT-128/lib051.tc",
+        "FP-IMPORT-128/lib052.tc",
+        "FP-IMPORT-128/lib053.tc",
+        "FP-IMPORT-128/lib054.tc",
+        "FP-IMPORT-128/lib055.tc",
+        "FP-IMPORT-128/lib056.tc",
+        "FP-IMPORT-128/lib057.tc",
+        "FP-IMPORT-128/lib058.tc",
+        "FP-IMPORT-128/lib059.tc",
+        "FP-IMPORT-128/lib060.tc",
+        "FP-IMPORT-128/lib061.tc",
+        "FP-IMPORT-128/lib062.tc",
+        "FP-IMPORT-128/lib063.tc",
+        "FP-IMPORT-128/lib064.tc",
+        "FP-IMPORT-128/lib065.tc",
+        "FP-IMPORT-128/lib066.tc",
+        "FP-IMPORT-128/lib067.tc",
+        "FP-IMPORT-128/lib068.tc",
+        "FP-IMPORT-128/lib069.tc",
+        "FP-IMPORT-128/lib070.tc",
+        "FP-IMPORT-128/lib071.tc",
+        "FP-IMPORT-128/lib072.tc",
+        "FP-IMPORT-128/lib073.tc",
+        "FP-IMPORT-128/lib074.tc",
+        "FP-IMPORT-128/lib075.tc",
+        "FP-IMPORT-128/lib076.tc",
+        "FP-IMPORT-128/lib077.tc",
+        "FP-IMPORT-128/lib078.tc",
+        "FP-IMPORT-128/lib079.tc",
+        "FP-IMPORT-128/lib080.tc",
+        "FP-IMPORT-128/lib081.tc",
+        "FP-IMPORT-128/lib082.tc",
+        "FP-IMPORT-128/lib083.tc",
+        "FP-IMPORT-128/lib084.tc",
+        "FP-IMPORT-128/lib085.tc",
+        "FP-IMPORT-128/lib086.tc",
+        "FP-IMPORT-128/lib087.tc",
+        "FP-IMPORT-128/lib088.tc",
+        "FP-IMPORT-128/lib089.tc",
+        "FP-IMPORT-128/lib090.tc",
+        "FP-IMPORT-128/lib091.tc",
+        "FP-IMPORT-128/lib092.tc",
+        "FP-IMPORT-128/lib093.tc",
+        "FP-IMPORT-128/lib094.tc",
+        "FP-IMPORT-128/lib095.tc",
+        "FP-IMPORT-128/lib096.tc",
+        "FP-IMPORT-128/lib097.tc",
+        "FP-IMPORT-128/lib098.tc",
+        "FP-IMPORT-128/lib099.tc",
+        "FP-IMPORT-128/lib100.tc",
+        "FP-IMPORT-128/lib101.tc",
+        "FP-IMPORT-128/lib102.tc",
+        "FP-IMPORT-128/lib103.tc",
+        "FP-IMPORT-128/lib104.tc",
+        "FP-IMPORT-128/lib105.tc",
+        "FP-IMPORT-128/lib106.tc",
+        "FP-IMPORT-128/lib107.tc",
+        "FP-IMPORT-128/lib108.tc",
+        "FP-IMPORT-128/lib109.tc",
+        "FP-IMPORT-128/lib110.tc",
+        "FP-IMPORT-128/lib111.tc",
+        "FP-IMPORT-128/lib112.tc",
+        "FP-IMPORT-128/lib113.tc",
+        "FP-IMPORT-128/lib114.tc",
+        "FP-IMPORT-128/lib115.tc",
+        "FP-IMPORT-128/lib116.tc",
+        "FP-IMPORT-128/lib117.tc",
+        "FP-IMPORT-128/lib118.tc",
+        "FP-IMPORT-128/lib119.tc",
+        "FP-IMPORT-128/lib120.tc",
+        "FP-IMPORT-128/lib121.tc",
+        "FP-IMPORT-128/lib122.tc",
+        "FP-IMPORT-128/lib123.tc",
+        "FP-IMPORT-128/lib124.tc",
+        "FP-IMPORT-128/lib125.tc",
+        "FP-IMPORT-128/lib126.tc",
+        "FP-IMPORT-128/root.tc"
+      ],
       "topology": {
-        "kind": "imports",
-        "modules": 128
+        "modules": 128,
+        "members": 254,
+        "fields": 0,
+        "locals": 127,
+        "ct_locals": 0,
+        "functions": 127,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 128,
+        "module_members": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          127
+        ]
       }
     },
     {
       "id": "FP-IMPORT-256",
       "role": "module graph and AOT source-file boundary",
-      "source_bytes": null,
-      "sha256": null,
-      "materialized": false,
+      "source_bytes": 26164,
+      "sha256": "b8d96009a33a4aa137302b1913406da89cdb92bd6f41c0603fdfb918bbe71530",
+      "materialized": true,
       "generator": "tests/tools/frontend_performance_fixtures.py",
-      "files": [],
+      "files": [
+        "FP-IMPORT-256/lib000.tc",
+        "FP-IMPORT-256/lib001.tc",
+        "FP-IMPORT-256/lib002.tc",
+        "FP-IMPORT-256/lib003.tc",
+        "FP-IMPORT-256/lib004.tc",
+        "FP-IMPORT-256/lib005.tc",
+        "FP-IMPORT-256/lib006.tc",
+        "FP-IMPORT-256/lib007.tc",
+        "FP-IMPORT-256/lib008.tc",
+        "FP-IMPORT-256/lib009.tc",
+        "FP-IMPORT-256/lib010.tc",
+        "FP-IMPORT-256/lib011.tc",
+        "FP-IMPORT-256/lib012.tc",
+        "FP-IMPORT-256/lib013.tc",
+        "FP-IMPORT-256/lib014.tc",
+        "FP-IMPORT-256/lib015.tc",
+        "FP-IMPORT-256/lib016.tc",
+        "FP-IMPORT-256/lib017.tc",
+        "FP-IMPORT-256/lib018.tc",
+        "FP-IMPORT-256/lib019.tc",
+        "FP-IMPORT-256/lib020.tc",
+        "FP-IMPORT-256/lib021.tc",
+        "FP-IMPORT-256/lib022.tc",
+        "FP-IMPORT-256/lib023.tc",
+        "FP-IMPORT-256/lib024.tc",
+        "FP-IMPORT-256/lib025.tc",
+        "FP-IMPORT-256/lib026.tc",
+        "FP-IMPORT-256/lib027.tc",
+        "FP-IMPORT-256/lib028.tc",
+        "FP-IMPORT-256/lib029.tc",
+        "FP-IMPORT-256/lib030.tc",
+        "FP-IMPORT-256/lib031.tc",
+        "FP-IMPORT-256/lib032.tc",
+        "FP-IMPORT-256/lib033.tc",
+        "FP-IMPORT-256/lib034.tc",
+        "FP-IMPORT-256/lib035.tc",
+        "FP-IMPORT-256/lib036.tc",
+        "FP-IMPORT-256/lib037.tc",
+        "FP-IMPORT-256/lib038.tc",
+        "FP-IMPORT-256/lib039.tc",
+        "FP-IMPORT-256/lib040.tc",
+        "FP-IMPORT-256/lib041.tc",
+        "FP-IMPORT-256/lib042.tc",
+        "FP-IMPORT-256/lib043.tc",
+        "FP-IMPORT-256/lib044.tc",
+        "FP-IMPORT-256/lib045.tc",
+        "FP-IMPORT-256/lib046.tc",
+        "FP-IMPORT-256/lib047.tc",
+        "FP-IMPORT-256/lib048.tc",
+        "FP-IMPORT-256/lib049.tc",
+        "FP-IMPORT-256/lib050.tc",
+        "FP-IMPORT-256/lib051.tc",
+        "FP-IMPORT-256/lib052.tc",
+        "FP-IMPORT-256/lib053.tc",
+        "FP-IMPORT-256/lib054.tc",
+        "FP-IMPORT-256/lib055.tc",
+        "FP-IMPORT-256/lib056.tc",
+        "FP-IMPORT-256/lib057.tc",
+        "FP-IMPORT-256/lib058.tc",
+        "FP-IMPORT-256/lib059.tc",
+        "FP-IMPORT-256/lib060.tc",
+        "FP-IMPORT-256/lib061.tc",
+        "FP-IMPORT-256/lib062.tc",
+        "FP-IMPORT-256/lib063.tc",
+        "FP-IMPORT-256/lib064.tc",
+        "FP-IMPORT-256/lib065.tc",
+        "FP-IMPORT-256/lib066.tc",
+        "FP-IMPORT-256/lib067.tc",
+        "FP-IMPORT-256/lib068.tc",
+        "FP-IMPORT-256/lib069.tc",
+        "FP-IMPORT-256/lib070.tc",
+        "FP-IMPORT-256/lib071.tc",
+        "FP-IMPORT-256/lib072.tc",
+        "FP-IMPORT-256/lib073.tc",
+        "FP-IMPORT-256/lib074.tc",
+        "FP-IMPORT-256/lib075.tc",
+        "FP-IMPORT-256/lib076.tc",
+        "FP-IMPORT-256/lib077.tc",
+        "FP-IMPORT-256/lib078.tc",
+        "FP-IMPORT-256/lib079.tc",
+        "FP-IMPORT-256/lib080.tc",
+        "FP-IMPORT-256/lib081.tc",
+        "FP-IMPORT-256/lib082.tc",
+        "FP-IMPORT-256/lib083.tc",
+        "FP-IMPORT-256/lib084.tc",
+        "FP-IMPORT-256/lib085.tc",
+        "FP-IMPORT-256/lib086.tc",
+        "FP-IMPORT-256/lib087.tc",
+        "FP-IMPORT-256/lib088.tc",
+        "FP-IMPORT-256/lib089.tc",
+        "FP-IMPORT-256/lib090.tc",
+        "FP-IMPORT-256/lib091.tc",
+        "FP-IMPORT-256/lib092.tc",
+        "FP-IMPORT-256/lib093.tc",
+        "FP-IMPORT-256/lib094.tc",
+        "FP-IMPORT-256/lib095.tc",
+        "FP-IMPORT-256/lib096.tc",
+        "FP-IMPORT-256/lib097.tc",
+        "FP-IMPORT-256/lib098.tc",
+        "FP-IMPORT-256/lib099.tc",
+        "FP-IMPORT-256/lib100.tc",
+        "FP-IMPORT-256/lib101.tc",
+        "FP-IMPORT-256/lib102.tc",
+        "FP-IMPORT-256/lib103.tc",
+        "FP-IMPORT-256/lib104.tc",
+        "FP-IMPORT-256/lib105.tc",
+        "FP-IMPORT-256/lib106.tc",
+        "FP-IMPORT-256/lib107.tc",
+        "FP-IMPORT-256/lib108.tc",
+        "FP-IMPORT-256/lib109.tc",
+        "FP-IMPORT-256/lib110.tc",
+        "FP-IMPORT-256/lib111.tc",
+        "FP-IMPORT-256/lib112.tc",
+        "FP-IMPORT-256/lib113.tc",
+        "FP-IMPORT-256/lib114.tc",
+        "FP-IMPORT-256/lib115.tc",
+        "FP-IMPORT-256/lib116.tc",
+        "FP-IMPORT-256/lib117.tc",
+        "FP-IMPORT-256/lib118.tc",
+        "FP-IMPORT-256/lib119.tc",
+        "FP-IMPORT-256/lib120.tc",
+        "FP-IMPORT-256/lib121.tc",
+        "FP-IMPORT-256/lib122.tc",
+        "FP-IMPORT-256/lib123.tc",
+        "FP-IMPORT-256/lib124.tc",
+        "FP-IMPORT-256/lib125.tc",
+        "FP-IMPORT-256/lib126.tc",
+        "FP-IMPORT-256/lib127.tc",
+        "FP-IMPORT-256/lib128.tc",
+        "FP-IMPORT-256/lib129.tc",
+        "FP-IMPORT-256/lib130.tc",
+        "FP-IMPORT-256/lib131.tc",
+        "FP-IMPORT-256/lib132.tc",
+        "FP-IMPORT-256/lib133.tc",
+        "FP-IMPORT-256/lib134.tc",
+        "FP-IMPORT-256/lib135.tc",
+        "FP-IMPORT-256/lib136.tc",
+        "FP-IMPORT-256/lib137.tc",
+        "FP-IMPORT-256/lib138.tc",
+        "FP-IMPORT-256/lib139.tc",
+        "FP-IMPORT-256/lib140.tc",
+        "FP-IMPORT-256/lib141.tc",
+        "FP-IMPORT-256/lib142.tc",
+        "FP-IMPORT-256/lib143.tc",
+        "FP-IMPORT-256/lib144.tc",
+        "FP-IMPORT-256/lib145.tc",
+        "FP-IMPORT-256/lib146.tc",
+        "FP-IMPORT-256/lib147.tc",
+        "FP-IMPORT-256/lib148.tc",
+        "FP-IMPORT-256/lib149.tc",
+        "FP-IMPORT-256/lib150.tc",
+        "FP-IMPORT-256/lib151.tc",
+        "FP-IMPORT-256/lib152.tc",
+        "FP-IMPORT-256/lib153.tc",
+        "FP-IMPORT-256/lib154.tc",
+        "FP-IMPORT-256/lib155.tc",
+        "FP-IMPORT-256/lib156.tc",
+        "FP-IMPORT-256/lib157.tc",
+        "FP-IMPORT-256/lib158.tc",
+        "FP-IMPORT-256/lib159.tc",
+        "FP-IMPORT-256/lib160.tc",
+        "FP-IMPORT-256/lib161.tc",
+        "FP-IMPORT-256/lib162.tc",
+        "FP-IMPORT-256/lib163.tc",
+        "FP-IMPORT-256/lib164.tc",
+        "FP-IMPORT-256/lib165.tc",
+        "FP-IMPORT-256/lib166.tc",
+        "FP-IMPORT-256/lib167.tc",
+        "FP-IMPORT-256/lib168.tc",
+        "FP-IMPORT-256/lib169.tc",
+        "FP-IMPORT-256/lib170.tc",
+        "FP-IMPORT-256/lib171.tc",
+        "FP-IMPORT-256/lib172.tc",
+        "FP-IMPORT-256/lib173.tc",
+        "FP-IMPORT-256/lib174.tc",
+        "FP-IMPORT-256/lib175.tc",
+        "FP-IMPORT-256/lib176.tc",
+        "FP-IMPORT-256/lib177.tc",
+        "FP-IMPORT-256/lib178.tc",
+        "FP-IMPORT-256/lib179.tc",
+        "FP-IMPORT-256/lib180.tc",
+        "FP-IMPORT-256/lib181.tc",
+        "FP-IMPORT-256/lib182.tc",
+        "FP-IMPORT-256/lib183.tc",
+        "FP-IMPORT-256/lib184.tc",
+        "FP-IMPORT-256/lib185.tc",
+        "FP-IMPORT-256/lib186.tc",
+        "FP-IMPORT-256/lib187.tc",
+        "FP-IMPORT-256/lib188.tc",
+        "FP-IMPORT-256/lib189.tc",
+        "FP-IMPORT-256/lib190.tc",
+        "FP-IMPORT-256/lib191.tc",
+        "FP-IMPORT-256/lib192.tc",
+        "FP-IMPORT-256/lib193.tc",
+        "FP-IMPORT-256/lib194.tc",
+        "FP-IMPORT-256/lib195.tc",
+        "FP-IMPORT-256/lib196.tc",
+        "FP-IMPORT-256/lib197.tc",
+        "FP-IMPORT-256/lib198.tc",
+        "FP-IMPORT-256/lib199.tc",
+        "FP-IMPORT-256/lib200.tc",
+        "FP-IMPORT-256/lib201.tc",
+        "FP-IMPORT-256/lib202.tc",
+        "FP-IMPORT-256/lib203.tc",
+        "FP-IMPORT-256/lib204.tc",
+        "FP-IMPORT-256/lib205.tc",
+        "FP-IMPORT-256/lib206.tc",
+        "FP-IMPORT-256/lib207.tc",
+        "FP-IMPORT-256/lib208.tc",
+        "FP-IMPORT-256/lib209.tc",
+        "FP-IMPORT-256/lib210.tc",
+        "FP-IMPORT-256/lib211.tc",
+        "FP-IMPORT-256/lib212.tc",
+        "FP-IMPORT-256/lib213.tc",
+        "FP-IMPORT-256/lib214.tc",
+        "FP-IMPORT-256/lib215.tc",
+        "FP-IMPORT-256/lib216.tc",
+        "FP-IMPORT-256/lib217.tc",
+        "FP-IMPORT-256/lib218.tc",
+        "FP-IMPORT-256/lib219.tc",
+        "FP-IMPORT-256/lib220.tc",
+        "FP-IMPORT-256/lib221.tc",
+        "FP-IMPORT-256/lib222.tc",
+        "FP-IMPORT-256/lib223.tc",
+        "FP-IMPORT-256/lib224.tc",
+        "FP-IMPORT-256/lib225.tc",
+        "FP-IMPORT-256/lib226.tc",
+        "FP-IMPORT-256/lib227.tc",
+        "FP-IMPORT-256/lib228.tc",
+        "FP-IMPORT-256/lib229.tc",
+        "FP-IMPORT-256/lib230.tc",
+        "FP-IMPORT-256/lib231.tc",
+        "FP-IMPORT-256/lib232.tc",
+        "FP-IMPORT-256/lib233.tc",
+        "FP-IMPORT-256/lib234.tc",
+        "FP-IMPORT-256/lib235.tc",
+        "FP-IMPORT-256/lib236.tc",
+        "FP-IMPORT-256/lib237.tc",
+        "FP-IMPORT-256/lib238.tc",
+        "FP-IMPORT-256/lib239.tc",
+        "FP-IMPORT-256/lib240.tc",
+        "FP-IMPORT-256/lib241.tc",
+        "FP-IMPORT-256/lib242.tc",
+        "FP-IMPORT-256/lib243.tc",
+        "FP-IMPORT-256/lib244.tc",
+        "FP-IMPORT-256/lib245.tc",
+        "FP-IMPORT-256/lib246.tc",
+        "FP-IMPORT-256/lib247.tc",
+        "FP-IMPORT-256/lib248.tc",
+        "FP-IMPORT-256/lib249.tc",
+        "FP-IMPORT-256/lib250.tc",
+        "FP-IMPORT-256/lib251.tc",
+        "FP-IMPORT-256/lib252.tc",
+        "FP-IMPORT-256/lib253.tc",
+        "FP-IMPORT-256/lib254.tc",
+        "FP-IMPORT-256/root.tc"
+      ],
       "topology": {
-        "kind": "imports",
-        "modules": 256
+        "modules": 256,
+        "members": 510,
+        "fields": 0,
+        "locals": 255,
+        "ct_locals": 0,
+        "functions": 255,
+        "statics": 0,
+        "labels": 0,
+        "source_files": 256,
+        "module_members": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          255
+        ]
       }
     }
   ],
@@ -1106,7 +3163,7 @@
     {
       "id": "streaming_lexer",
       "trigger": "M0 evidence proves Lex/Parse is the dominant G16c bottleneck",
-      "not_started_record": "explicit not_applicable decision with B0 operation counts and stage breakdown",
+      "not_started_record": "not_applicable: B0 FP-COMMENT-* control fixtures and semantic-dense operation reports do not identify Lex/Parse as the dominant G16c bottleneck; no streaming-lexer scope or threshold is frozen.",
       "counts_as_delivered_capability": false
     }
   ],
@@ -1130,16 +3187,421 @@
       "worktree_dirty"
     ],
     "host_matrix": {
-      "host_arch": "x86_64 or aarch64",
-      "os": "Linux or macOS",
+      "host_arch": "arm64",
+      "os": "Darwin",
       "bitness": 64,
       "host_32_status": "not_verified"
     },
     "fixture_manifest": {
       "path": "tests/fixtures/frontend_performance/manifest.json",
-      "sha256": null
+      "sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57"
     },
-    "baseline_reports": {},
+    "boundary_fixture_manifest": {
+      "path": "tests/fixtures/frontend_performance/boundary/manifest.json",
+      "sha256": "0acab54f5c554b2b6bd1b550036e55c37396beb9706c21ac05ee18bee229e253"
+    },
+    "baseline_reports": {
+      "FP-SMALL": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SMALL.json",
+          "sha256": "c4149b766af852c3ac29f3bf9da453935cfe2db3bf990ade87b91ab50d61deb2"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SMALL-observational.json",
+          "sha256": "c55036f23fe0106ae603b3c1d715a421d043d632edf12091d46aa8f7282809d8"
+        }
+      },
+      "FP-TOP-05": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-TOP-05.json",
+          "sha256": "bd569e4966da7c7dde77516a24cdc9c726bc8ad19b9f91d469d0ed66e94871c0"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-TOP-05-observational.json",
+          "sha256": "e4850b05e6354c5a213731ee328b489a997d7187d3b0c438211eceae68b506df"
+        }
+      },
+      "FP-TOP-10": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-TOP-10.json",
+          "sha256": "1eede37fbedad9eece0f42a1ce943ad938d3e876ebe5075fb684236ff7da0425"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-TOP-10-observational.json",
+          "sha256": "ba5dd1c0ce8a4755f0d5221cd4bcf19bb41507254455a8d2b1a33e33eb169c8e"
+        }
+      },
+      "FP-TOP-20": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-TOP-20.json",
+          "sha256": "fa3607c383866f80e5b060ed27a42d938b53de5759df859c6668ca6004edd107"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-TOP-20-observational.json",
+          "sha256": "618310e90a0fde6709c5759d4dc079ad930f59a9655df792024f39259e6c7b84"
+        }
+      },
+      "FP-TOP-40": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-TOP-40.json",
+          "sha256": "a0c6e508d709c45455cc4c177b03eca3aa000999aec1e627e0df83abedb7d660"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-TOP-40-observational.json",
+          "sha256": "9213035c39b985523aeac20e83001d0bc97d3842dda66fb603f59e0c4a39b18b"
+        }
+      },
+      "FP-FUN-05": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-FUN-05.json",
+          "sha256": "dddd611835a327913fc2201752683c00c13e2e49740970ece5b174dff6492a26"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-FUN-05-observational.json",
+          "sha256": "78a09801332d30a11effeb228e72e05f2c9986f13725ecae678f8f751aa19e12"
+        }
+      },
+      "FP-FUN-10": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-FUN-10.json",
+          "sha256": "06f1e9cbf4c3874b3a5d5f90ead1aa209108796ca51be18e7a324e76c2bdc802"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-FUN-10-observational.json",
+          "sha256": "bdc4235393fcfaf6a08e31e4c56116734c39cbc121d70549de5aefea7e57cefa"
+        }
+      },
+      "FP-FUN-20": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-FUN-20.json",
+          "sha256": "ecf5e0a2ef189da88b9ff37eb7b24d24f229429e56d0760f2368e020df26e0de"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-FUN-20-observational.json",
+          "sha256": "4a938d077a849288f6f32410df5c204aedf67bce613560883d91c0209e8ee935"
+        }
+      },
+      "FP-FUN-40": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-FUN-40.json",
+          "sha256": "9b17b6a6b1c905ec17477f772270e7156af4eb82ec1d91600cec6706ef901a0f"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-FUN-40-observational.json",
+          "sha256": "89616de22a5f6761080cbfebffac2168ed425511b42f25ede969e0283ac75780"
+        }
+      },
+      "FP-STRUCT-05": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-05.json",
+          "sha256": "d96ed4fffadc50530bfe08f24b7234d8b3d329e33833befb1b195cd2d67c2a4c"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-05-observational.json",
+          "sha256": "092201f4cb58282b3f25bcfab479f95007263f0cdf96c5cfc38a9ab21b8fa11d"
+        }
+      },
+      "FP-STRUCT-10": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-10.json",
+          "sha256": "9e5cdb9af3c77cc1877c5083c70280d75f5b9a3bb456142b1f4b11b0d6f9d812"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-10-observational.json",
+          "sha256": "bc7cb07b0ef7045d0778613af38fda39f67cf37f3818a00301c6034e2e7ae06b"
+        }
+      },
+      "FP-STRUCT-20": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-20.json",
+          "sha256": "231be36c92da2a257475dc3f724cb02a0c9ab8879e8524fec7fc8d0162535c04"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-20-observational.json",
+          "sha256": "b14b53c4613ac71b135d5e4120d586fd2825f6dec7f1e0ea4423344905936a65"
+        }
+      },
+      "FP-STRUCT-40": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-40.json",
+          "sha256": "88ee4bdaf43c43a8d150f6235667edf7290c27de36beb71a40c9e3aeeca48fd6"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-40-observational.json",
+          "sha256": "2017fd32775b0e223e64e600f6392e1a2c10acde6a9fd543954d0c3e78e85cf1"
+        }
+      },
+      "FP-CALL-05": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CALL-05.json",
+          "sha256": "4bf0383012835fae82060974f476a26e5ef47093bd15952015f8f070fc0842f8"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CALL-05-observational.json",
+          "sha256": "9f833bc763c3ed9ecd4fe2cf9303717c7d32d9faca7e8fd1ab76fa096ec0b6c9"
+        }
+      },
+      "FP-CALL-10": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CALL-10.json",
+          "sha256": "7cb69e41a259368ab336874084a06684dfc5b047658cabd1513fc1d7393a08ff"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CALL-10-observational.json",
+          "sha256": "f3b0d195adfe9c0c31b5e46a22fa2d7405ba55874ac23bac6b346f3c5c53d541"
+        }
+      },
+      "FP-CALL-20": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CALL-20.json",
+          "sha256": "1c73d22f5a193d898381a746ec1cfd7aaf93d516596e3dd318fa3e0a1ce7c843"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CALL-20-observational.json",
+          "sha256": "63f8a699c2807134fa8a86c6dd2a77a911ae087239f2f48c394100c9f84fa55f"
+        }
+      },
+      "FP-CALL-40": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CALL-40.json",
+          "sha256": "00094e4d2a48fdf444a7b3e7c07901535c9aa1d7460c3e81713af945c1b45aeb"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CALL-40-observational.json",
+          "sha256": "edc700d038e83623336b50ed2735cd1bb70d5be686247455cfd3a06dc663a68a"
+        }
+      },
+      "FP-CTLOCAL-05": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-05.json",
+          "sha256": "1e7320dc761d3dd6d619783ff7762fd4b6ad5994fe67c3617907385e46c8fcd5"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-05-observational.json",
+          "sha256": "ede8991e1cd5e24c1740d9f4ec5710c6e5e699cc6a829b775c88f24b47c533fb"
+        }
+      },
+      "FP-CTLOCAL-10": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-10.json",
+          "sha256": "1b4ce30bf29084e688c00f035be737eb0159dfe3a400aafec60b1df3335b8f74"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-10-observational.json",
+          "sha256": "3fa1ed3fbb95d01753138d1973b875c22d9a156968b37d348f0e3f5b742d705a"
+        }
+      },
+      "FP-CTLOCAL-20": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-20.json",
+          "sha256": "81994ade6c75dffb749052289f7a133e6e27eed8173f0a943bf160f197e63405"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-20-observational.json",
+          "sha256": "2045b57eed8addbae12f4cba058ff87341944fd8ef6c3b05f24fb87f9b4c9f68"
+        }
+      },
+      "FP-CTLOCAL-40": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-40.json",
+          "sha256": "05386b4fcc70bd27365a711d65cebd326ae0feec479801be4b96ff3e60bbeeb6"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-40-observational.json",
+          "sha256": "2c3fab36879ea16c43f0d6325175ce20fbfe3449f0da687da0ca2c2117a199c4"
+        }
+      },
+      "FP-SWITCH-05": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-05.json",
+          "sha256": "ce632c6b675c864dd5ae9c84c94d8b5745e61f723093d17040ee2cd971d02a7b"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-05-observational.json",
+          "sha256": "7792345accc985af8966476e27d6a31ab272a6a8d6a1500341ddeceb6ca36f02"
+        }
+      },
+      "FP-SWITCH-10": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-10.json",
+          "sha256": "539d60a69200bb86e6fabf32bfa9eabc13cfb462b6f8baa8217204ef92bd14d7"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-10-observational.json",
+          "sha256": "10e8a3a2a00600ee5a379977b36f505826a1eb843bc232e8d996ee33fd7952e8"
+        }
+      },
+      "FP-SWITCH-20": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-20.json",
+          "sha256": "d07b3b496bcb7492feb212ab16815044b2f97529773916b0a36cb84a03d534c0"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-20-observational.json",
+          "sha256": "dbeb71ed2f82ff4f8b94c28283d3b061902877be387a1a3e81af9e395ea6f677"
+        }
+      },
+      "FP-SWITCH-40": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-40.json",
+          "sha256": "6e7f8f335b30e267de2d9b9e28b62c7c8ffbec02ec2a0bd0e4f1101c3423bbe1"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-40-observational.json",
+          "sha256": "2e4597f10a696cdb8f8999417d35eb525c6aecb6507b9989956faf535f72d73d"
+        }
+      },
+      "FP-LONGID-05": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-05.json",
+          "sha256": "4fe78999126cd2b018c21666859547afde1e60c9b3abd25bd3b19bad78707b1d"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-05-observational.json",
+          "sha256": "d0d04e04349a0accf4a04a7d96aeade44cbfe8d5b9fd72e13cdf9d98b0313e61"
+        }
+      },
+      "FP-LONGID-10": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-10.json",
+          "sha256": "ec209adabc9026a018d7e3700f63c050a0ec697a07bfb556aad7ccb74d52cd38"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-10-observational.json",
+          "sha256": "4d4b76f75569961c886e24f927589dc5d221851b2108d6909c7947d4f54b3eaa"
+        }
+      },
+      "FP-LONGID-20": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-20.json",
+          "sha256": "86f8132af7472cb95d699289af0427f905e724426fa36bc6e99581412a7df237"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-20-observational.json",
+          "sha256": "c73d765d47e3a1e42afa839460bdf2c80ad61141c9934b0197a63c621ddde3a1"
+        }
+      },
+      "FP-LONGID-40": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-40.json",
+          "sha256": "3d0237b050617fb1af10ace5797da1c7656fbc30b22772bea442a23701c3d362"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-40-observational.json",
+          "sha256": "fe7135905dd4dfb75be2a181889d00f2d35bb7189101c92953d04327afd0b988"
+        }
+      },
+      "FP-COMMENT-05": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-05.json",
+          "sha256": "0dc39f2b8684d2dae3927247815238430c6286a293043d2e11c3f9a4bf78c950"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-05-observational.json",
+          "sha256": "88bbe36aaa09a3e4be505e1542bf782b41bae4facc01f0594a42a8b0272481f5"
+        }
+      },
+      "FP-COMMENT-10": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-10.json",
+          "sha256": "b88c1b55acef58ae556b534855bf6fe54910f58a5e48e4ce3172bf62b72abcd8"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-10-observational.json",
+          "sha256": "945b4abfade1980823fde70d93e4aa115d0175f51874586d72b561613649ce7b"
+        }
+      },
+      "FP-COMMENT-20": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-20.json",
+          "sha256": "0267bae8c47fb76f40fc71861e77505d75dfb5f51f11ea61be3d8c6fdd6def88"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-20-observational.json",
+          "sha256": "726c3bd37df1cf490a4c0474e3f9a5ca16e9f7c9f7805496d0d7edbf5d30c311"
+        }
+      },
+      "FP-COMMENT-40": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-40.json",
+          "sha256": "7ff91b00a2ccc6376f003ceca7623b7ab0fa7f9c9cd94211120b0a71310c7e6b"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-40-observational.json",
+          "sha256": "9cfa008379cf5fd9fdbc59bc3975915dcfab2802aae38f26893be81074f7536b"
+        }
+      },
+      "FP-IMPORT-001": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-001.json",
+          "sha256": "0aad0cc3c5aaaf52509355a71721fc39fb13030269235528423fe10e0fb99f6b"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-001-observational.json",
+          "sha256": "1d6528460a99ddbb9dcafe1d014678b65a0b641f110b5142f34d9b189fef554b"
+        }
+      },
+      "FP-IMPORT-004": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-004.json",
+          "sha256": "39c95f7c176ac19c8cb58de51569d87dc5ffa827bd96e862a8fd3c911f05694e"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-004-observational.json",
+          "sha256": "ddf7daae79856b235a7252810dded9101a29c04bba325877c3060e0bb7e2c192"
+        }
+      },
+      "FP-IMPORT-016": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-016.json",
+          "sha256": "a59b4a8f38e2e78ebdd5c0742bf26b0c1042c429a707e970006f900b82dec87e"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-016-observational.json",
+          "sha256": "c08d6ebb371d69a4e1f411a21830c751111639c80fccbdfcf5b46dbd3d88461f"
+        }
+      },
+      "FP-IMPORT-032": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-032.json",
+          "sha256": "bd937d21065a9f0ef061613fa8cd0f3257d20159bf71065c9b7162ea28cc88e9"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-032-observational.json",
+          "sha256": "119539eeedd6642b41cb77b670d93d0f9b8a69e5ef3916c928281e2efefac3e5"
+        }
+      },
+      "FP-IMPORT-064": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-064.json",
+          "sha256": "b328ff901990b37c6659ac94ac184d3013c0115c86a6199386678c32c13a8c8b"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-064-observational.json",
+          "sha256": "d165279e3650bd1e50004c18c676d1f6b44d85861b78205140b84edcd5394f6d"
+        }
+      },
+      "FP-IMPORT-128": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-128.json",
+          "sha256": "d3b9bd4324052a20687d99833bf4369b278378c456c999f7783810008909b3ae"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-128-observational.json",
+          "sha256": "27cbbdb462109414d1bb9c64be10951a9ec0b9d520738211d3d01d0e4b96a402"
+        }
+      },
+      "FP-IMPORT-256": {
+        "deterministic": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-256.json",
+          "sha256": "0479a4e3ed03f77b23202847e55e09be1c546c71a18b0504def93cb87a0dfbfd"
+        },
+        "observational": {
+          "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-256-observational.json",
+          "sha256": "4fe54cb9ac896106227d1bf92591c935097dd961dddccb755cd4fe451da96833"
+        }
+      }
+    },
     "ci_memory_limit_bytes": 6442450944,
     "measurement_key": [
       "phase",

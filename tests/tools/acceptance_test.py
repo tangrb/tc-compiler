@@ -176,7 +176,7 @@ def main() -> int:
               for item in closeout_items) == 48,
           "closeout must map 48 duplicate checks to CTest evidence")
     gate_items = acceptance.select_gate_items(build_dir, None)
-    check(sum(item.kind == "ctest" for item in gate_items) == 22,
+    check(sum(item.kind == "ctest" for item in gate_items) == 23,
           "gates phase must contain all adversarial CTests")
     check(sum(item.kind == "command" for item in gate_items) == 1,
           "gates phase must contain the HEAD diff check")

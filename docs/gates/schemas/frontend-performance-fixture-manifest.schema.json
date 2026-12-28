@@ -54,7 +54,11 @@
         "functions": { "$ref": "#/$defs/bytes" },
         "statics": { "$ref": "#/$defs/bytes" },
         "labels": { "$ref": "#/$defs/bytes" },
-        "source_files": { "$ref": "#/$defs/bytes" }
+        "source_files": { "$ref": "#/$defs/bytes" },
+        "module_members": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/bytes" }
+        }
       }
     },
     "fixture": {

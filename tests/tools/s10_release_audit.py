@@ -193,6 +193,7 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             '--commit "$RELEASE_COMMIT"',
             "--require-closeout",
              "--ctest-exclude '^frontend\\.memory_reproducible$'",
+             "--ctest-exclude '^frontend\\.performance_time$'",
             "conformance\\.s10_long_branch",
             "git diff --check \"$RELEASE_BASE_COMMIT..HEAD\"",
              "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang",
@@ -1053,6 +1054,10 @@ def selftest() -> int:
          lambda text: text.replace(
              "            --ctest-exclude '^frontend\\.memory_reproducible$' \\\n", "", 1),
          check_release_surface),
+         (".github/workflows/release.yml",
+          lambda text: text.replace(
+              "            --ctest-exclude '^frontend\\.performance_time$' \\\n", "", 1),
+          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace("conformance\\.s10_long_branch",
                                    "conformance\\.s10_longterm", 1),

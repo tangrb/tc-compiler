@@ -48,6 +48,7 @@
     "fixture_manifest_sha256": { "$ref": "#/$defs/sha256" },
     "topology": { "$ref": "#/$defs/topology" },
     "sampling": { "$ref": "#/$defs/sampling" },
+    "lookup_calls": { "$ref": "#/$defs/lookupCalls" },
     "lookup_operations": { "$ref": "#/$defs/lookupOperations" },
     "index_allocations": { "$ref": "#/$defs/indexAllocations" },
     "index_copied_bytes": { "$ref": "#/$defs/indexBytes" },
@@ -72,8 +73,8 @@
           }
         },
         "required": [
-          "lookup_operations", "index_allocations", "index_copied_bytes",
-          "index_peak_bytes", "cli_arena_peak_bytes"
+          "lookup_calls", "lookup_operations", "index_allocations",
+          "index_copied_bytes", "index_peak_bytes", "cli_arena_peak_bytes"
         ],
         "not": {
           "anyOf": [
@@ -146,7 +147,11 @@
         "functions": { "$ref": "#/$defs/bytes" },
         "statics": { "$ref": "#/$defs/bytes" },
         "labels": { "$ref": "#/$defs/bytes" },
-        "source_files": { "$ref": "#/$defs/bytes" }
+        "source_files": { "$ref": "#/$defs/bytes" },
+        "module_members": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/bytes" }
+        }
       }
     },
     "sampling": {
@@ -193,11 +198,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "repeat_index", "lookup_operations", "index_allocations",
-        "index_copied_bytes", "index_peak_bytes", "cli_arena_peak_bytes"
+        "repeat_index", "lookup_calls", "lookup_operations",
+        "index_allocations", "index_copied_bytes", "index_peak_bytes",
+        "cli_arena_peak_bytes"
       ],
       "properties": {
         "repeat_index": { "type": "integer", "minimum": 0 },
+        "lookup_calls": { "$ref": "#/$defs/lookupCalls" },
         "lookup_operations": { "$ref": "#/$defs/lookupOperations" },
         "index_allocations": { "$ref": "#/$defs/indexAllocations" },
         "index_copied_bytes": { "$ref": "#/$defs/indexBytes" },
@@ -220,6 +227,25 @@
         "system_time_ns": { "$ref": "#/$defs/bytes" }
       }
     },
+    "lookupCalls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "member", "field", "local", "ct_local", "function", "ct_value",
+        "static", "label", "source_file"
+      ],
+      "properties": {
+        "member": { "$ref": "#/$defs/bytes" },
+        "field": { "$ref": "#/$defs/bytes" },
+        "local": { "$ref": "#/$defs/bytes" },
+        "ct_local": { "$ref": "#/$defs/bytes" },
+        "function": { "$ref": "#/$defs/bytes" },
+        "ct_value": { "$ref": "#/$defs/bytes" },
+        "static": { "$ref": "#/$defs/bytes" },
+        "label": { "$ref": "#/$defs/bytes" },
+        "source_file": { "$ref": "#/$defs/bytes" }
+      }
+    },
     "lookupOperations": {
       "type": "object",
       "additionalProperties": false,
@@ -227,27 +253,43 @@
         "member_probes", "member_comparisons", "field_probes",
         "field_comparisons", "local_probes", "local_comparisons",
         "ct_local_probes", "ct_local_comparisons", "function_direct_accesses",
-        "ct_value_direct_accesses", "static_direct_accesses", "label_probes",
+        "ct_value_direct_accesses", "static_direct_accesses", "function_probes",
+        "function_comparisons", "ct_value_probes", "ct_value_comparisons",
+        "static_probes", "static_comparisons", "label_probes",
         "label_comparisons", "source_file_probes", "source_file_comparisons",
         "index_inserts", "index_growths", "index_rehashes", "index_zero_slots",
-        "total"
+        "total", "member_direct_accesses", "field_direct_accesses",
+        "local_direct_accesses", "ct_local_direct_accesses",
+        "label_direct_accesses", "source_file_direct_accesses"
       ],
       "properties": {
         "member_probes": { "$ref": "#/$defs/bytes" },
         "member_comparisons": { "$ref": "#/$defs/bytes" },
+        "member_direct_accesses": { "$ref": "#/$defs/bytes" },
         "field_probes": { "$ref": "#/$defs/bytes" },
         "field_comparisons": { "$ref": "#/$defs/bytes" },
+        "field_direct_accesses": { "$ref": "#/$defs/bytes" },
         "local_probes": { "$ref": "#/$defs/bytes" },
         "local_comparisons": { "$ref": "#/$defs/bytes" },
+        "local_direct_accesses": { "$ref": "#/$defs/bytes" },
         "ct_local_probes": { "$ref": "#/$defs/bytes" },
         "ct_local_comparisons": { "$ref": "#/$defs/bytes" },
+        "ct_local_direct_accesses": { "$ref": "#/$defs/bytes" },
         "function_direct_accesses": { "$ref": "#/$defs/bytes" },
+        "function_probes": { "$ref": "#/$defs/bytes" },
+        "function_comparisons": { "$ref": "#/$defs/bytes" },
         "ct_value_direct_accesses": { "$ref": "#/$defs/bytes" },
+        "ct_value_probes": { "$ref": "#/$defs/bytes" },
+        "ct_value_comparisons": { "$ref": "#/$defs/bytes" },
         "static_direct_accesses": { "$ref": "#/$defs/bytes" },
+        "static_probes": { "$ref": "#/$defs/bytes" },
+        "static_comparisons": { "$ref": "#/$defs/bytes" },
         "label_probes": { "$ref": "#/$defs/bytes" },
         "label_comparisons": { "$ref": "#/$defs/bytes" },
+        "label_direct_accesses": { "$ref": "#/$defs/bytes" },
         "source_file_probes": { "$ref": "#/$defs/bytes" },
         "source_file_comparisons": { "$ref": "#/$defs/bytes" },
+        "source_file_direct_accesses": { "$ref": "#/$defs/bytes" },
         "index_inserts": { "$ref": "#/$defs/bytes" },
         "index_growths": { "$ref": "#/$defs/bytes" },
         "index_rehashes": { "$ref": "#/$defs/bytes" },

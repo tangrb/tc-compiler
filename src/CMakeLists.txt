@@ -19,6 +19,7 @@ add_library(tc_core STATIC
     frontend/string_pool.c
     frontend/parse.c
     frontend/mem_stats.c
+    frontend/perf_stats.c
     frontend/module.c
     frontend/sem.c
     frontend/ct.c

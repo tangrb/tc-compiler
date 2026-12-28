@@ -8,7 +8,7 @@
 [TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS；active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。当前开发分支为 **`tc-0.0.53`**，G16c 处于 M0 前详细设计草案，尚未启动产品实现。
+最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS；active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。当前开发分支为 **`tc-0.0.53`**，G16c M0 已冻结，尚未启动 M1 产品实现。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -19,7 +19,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 - 已发布 0.0.50 内联汇编与隐藏 runtime intrinsics 的回归、证据与文档一致性维护。
 - 已发布 0.0.49 的回归、证据与文档一致性维护。
 - 发布流程与 Release 门禁维护。
-- 0.0.53/G16c M0 前设计评审、fixture/度量/证据契约完善；M0 冻结后再实现索引、探针与 CTest。
+- 0.0.53/G16c M1–M4 索引、探针与 CTest 实现；M0 冻结契约与 B0 基线已建立。
 - 0.0.50 标准、设计与测试计划的一致性维护，以及已交付 0.0.46 标准的勘误、歧义澄清、诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
 - `src/` 冻结契约、模块边界与前端接口。
@@ -112,11 +112,11 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 166 项（fast 86），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16b 全部通过，v0.0.52 已正式发布。
+默认构建注册 168 项（fast 88），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 182 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16b 全部通过，v0.0.52 已正式发布；G16c M0 已冻结，产品实现尚未开始。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics
 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的
-`frontend.memory_reproducible`；
+`frontend.memory_reproducible` 与 `frontend.performance_time`；
 macOS build、host 与 G16 准备合并为单个 job，避免多次获取 hosted runner；`frontend.memory_time` 在 macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后组装、签名和上传最终 bundle；
 `conformance.s10_long_branch` 日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。发布工作流变更必须保持自动/手动 tag 的
 commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止

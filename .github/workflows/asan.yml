@@ -128,6 +128,7 @@ jobs:
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --exclude '^frontend\.memory_reproducible$' \
+            --exclude '^frontend\.performance_time$' \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -197,6 +198,7 @@ jobs:
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --exclude '^frontend\.memory_reproducible$' \
+            --exclude '^frontend\.performance_time$' \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -254,6 +256,7 @@ jobs:
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --exclude '^frontend\.memory_reproducible$' \
+            --exclude '^frontend\.performance_time$' \
             --report-dir .tmp/acceptance/asan-core
 
       - name: Record core ASan acceptance timing

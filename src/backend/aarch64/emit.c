@@ -24,6 +24,7 @@
 #include "backend/common/rt_abi.h"
 #include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
+#include "frontend/perf_stats.h"
 #include "ir/intrinsic.h"
 #include "runtime/trap.h"
 
@@ -408,11 +409,15 @@ void tc_a64_trap(TcA64Emitter *emitter, const TcSpan *span, TcErrorKind kind) {
                                                           : "<source>";
     size_t index = 0;
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_SOURCE_FILE);
     for (i = 0; i < emitter->source_file_count; i++) {
+        tc_perf_stats_probe(TC_PERF_SOURCE_FILE);
         if (strcmp(emitter->source_files[i], file) == 0) {
+            tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
             index = i;
             break;
         }
+        tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
     }
     if (i == emitter->source_file_count) {
         if (emitter->source_file_count >= TC_A64_MAX_SOURCE_FILES) {
@@ -442,11 +447,15 @@ void tc_a64_span_arguments(TcA64Emitter *emitter, const TcSpan *span,
                                                           : "<source>";
     size_t index = 0;
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_SOURCE_FILE);
     for (i = 0; i < emitter->source_file_count; i++) {
+        tc_perf_stats_probe(TC_PERF_SOURCE_FILE);
         if (strcmp(emitter->source_files[i], file) == 0) {
+            tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
             index = i;
             break;
         }
+        tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
     }
     if (i == emitter->source_file_count) {
         if (emitter->source_file_count >= TC_A64_MAX_SOURCE_FILES) {

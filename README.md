@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.52` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a/G16b 证据/安全加固 |
 | 门禁 | G0–G15 PASS；G16a PASS；G16b PASS |
-| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；active tag 分别为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；当前开发分支 `tc-0.0.53` 处于 G16c M0 前详细设计草案，尚未进入产品实现 |
+| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；active tag 分别为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；当前开发分支 `tc-0.0.53` 的 G16c M0 已冻结，尚未进入 M1 产品实现 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -250,14 +250,14 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- 默认构建注册 166 项 CTest，其中 fast 86；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
-- PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible`；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。
+- 默认构建注册 168 项 CTest，其中 fast 88；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 182 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 `frontend.performance_time`；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16b PASS；v0.0.52 已正式发布**。当前语言/契约为 0.0.50/2。
-- 0.0.53/G16c 已形成 M0 前详细设计、测试与验收体系，覆盖成员/字段/局部/CT/IR/标签索引、多文件 fixture、原始样本、16 项负向变异和 AC01–AC12 证据映射；PhaseSpec 仍为草案，B0、fixture 哈希、正式阈值与 commit 绑定完成前不得进入实现，G17 须等待 G16c 通过。
+- 0.0.53/G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛、24 个热点接线检查与 PhaseSpec commit 绑定已完成；成员/字段/局部/CT/IR/标签索引和 AOT 动态 source-file 表尚未实现，G17 须等待 G16c 通过。
 - 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B；FM-14/FM-15 Bfb 规模预算与 M4 N/A 均通过。active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
-- 当前分支的本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **82 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **419 项**通过。
+- 0.0.52 发布前本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **82 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **419 项**通过。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；CI 的 macOS `test-host` job 在同一 runner 上完成构建、host 冒烟、隔离的 `frontend.memory_time` acceptance、长分支证据与 G16 reports、stress/reproducible、ASan 准备，避免多次获取 hosted macOS arm64 runner；Linux `g16-evidence` job 校验 macOS acceptance 的 commit/worktree/toolchain/cache/build-artifact 身份后组 bundle、签名和上传。stress、可复现构建和 ASan/UBSan 为类型化补充证据，`time_sampling` 绑定冻结迭代数、warmup 数与候选/基线观测报告哈希。Release 验证同一提交的四类 bundle 及其语义后复跑长分支、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
@@ -342,6 +342,7 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
+| [0.0.53 M0 记录](docs/gates/TC-M0记录-0.0.53.md) | G16c 热点分类、B0 证据、冻结门槛与复现命令 |
 | [0.0.52 M0 记录](docs/gates/TC-M0基线记录-0.0.52.md) | 前端内存基线、冻结门槛与复现命令 |
 | [0.0.52 M1 记录](docs/gates/TC-M1记录-0.0.52.md) | Parse 热点优化、B1 结果、证据入口与当前限制 |
 | [0.0.52 M2 记录](docs/gates/TC-M2记录-0.0.52.md) | SEM DI 稀疏化、B2 结果、证据入口与当前限制 |

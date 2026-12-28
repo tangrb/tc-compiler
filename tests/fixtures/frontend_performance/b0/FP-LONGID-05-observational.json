@@ -1,0 +1,113 @@
+{
+  "schema": "tc-frontend-performance-v1",
+  "report_kind": "observational_full",
+  "phase": "B0",
+  "fixture_id": "FP-LONGID-05",
+  "sources": [
+    {
+      "display_path": "FP-LONGID-05/lib.tc",
+      "bytes": 268208,
+      "sha256": "ce3ebfa2dcc8920778f526dbdc9b21d18545aadc2a017422dca62f0b802d3080"
+    },
+    {
+      "display_path": "FP-LONGID-05/root.tc",
+      "bytes": 256080,
+      "sha256": "3e90786fde2ec53411c66a2d59977c41d0e2128e85813148d4fd7856f533c10b"
+    }
+  ],
+  "build": {
+    "commit": "cc49790e4a29173fc75423a8770582ffc939e5c9",
+    "build_type": "Release",
+    "clang_version": "Homebrew clang version 23.1.5",
+    "host_arch": "arm64",
+    "host_bitness": 64,
+    "os": "Darwin",
+    "profile": "aarch64-linux-user",
+    "checked": false,
+    "optimization_level": "O3",
+    "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+    "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+    "binary_sha256": "6f1df67f57a3f58f2d27e5618abb73b29bf7623469a2a5f33a41c82d978396d2",
+    "source_tree_sha256": "28539bb2132c76d8952894939905528bbe42d5c913751e07b272179197823fbb",
+    "worktree_dirty": true,
+    "stats_build": false
+  },
+  "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57",
+  "topology": {
+    "modules": 2,
+    "members": 63,
+    "fields": 0,
+    "locals": 124,
+    "ct_locals": 0,
+    "functions": 62,
+    "statics": 0,
+    "labels": 0,
+    "source_files": 2,
+    "module_members": [
+      62,
+      1
+    ]
+  },
+  "sampling": {
+    "warmup": 1,
+    "repeats": 5,
+    "samples": [
+      {
+        "repeat_index": 0,
+        "process_peak_rss_bytes": 4620288,
+        "wall_time_ns": 15976209,
+        "user_time_ns": 10249000,
+        "system_time_ns": 4180000
+      },
+      {
+        "repeat_index": 1,
+        "process_peak_rss_bytes": 4620288,
+        "wall_time_ns": 15296417,
+        "user_time_ns": 10100999,
+        "system_time_ns": 3747999
+      },
+      {
+        "repeat_index": 2,
+        "process_peak_rss_bytes": 4620288,
+        "wall_time_ns": 15344667,
+        "user_time_ns": 10225999,
+        "system_time_ns": 3842000
+      },
+      {
+        "repeat_index": 3,
+        "process_peak_rss_bytes": 4620288,
+        "wall_time_ns": 15559625,
+        "user_time_ns": 10200000,
+        "system_time_ns": 3865999
+      },
+      {
+        "repeat_index": 4,
+        "process_peak_rss_bytes": 4636672,
+        "wall_time_ns": 15426292,
+        "user_time_ns": 10180000,
+        "system_time_ns": 3847000
+      }
+    ],
+    "aggregate": {
+      "wall_time_ns": {
+        "median": 15426292,
+        "cv": 0.015761267764677286
+      },
+      "user_time_ns": {
+        "median": 10200000,
+        "cv": 0.004982318558552046
+      },
+      "system_time_ns": {
+        "median": 3847000,
+        "cv": 0.03785252691564061
+      },
+      "process_peak_rss_bytes": {
+        "max": 4636672
+      }
+    }
+  },
+  "process_peak_rss_bytes": 4636672,
+  "wall_time_ns": 15426292,
+  "user_time_ns": 10200000,
+  "system_time_ns": 3847000
+}

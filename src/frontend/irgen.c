@@ -17,6 +17,7 @@
 #include "base/checked.h"
 #include "frontend/ct.h"
 #include "frontend/mem_stats.h"
+#include "frontend/perf_stats.h"
 #include "ir/intrinsic.h"
 #include "runtime/trap.h"
 
@@ -160,11 +161,15 @@ static void add_static_object(IrBuild *b, uint32_t module, size_t decl_index,
 static uint32_t static_object_for(const IrBuild *b, uint32_t module,
                                   size_t decl_index) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_STATIC);
     for (i = 0; i < b->nstatics; i++) {
+        tc_perf_stats_probe(TC_PERF_STATIC);
         if (b->statics[i].module == module &&
             b->statics[i].decl_index == decl_index) {
+            tc_perf_stats_comparison(TC_PERF_STATIC);
             return b->statics[i].object;
         }
+        tc_perf_stats_comparison(TC_PERF_STATIC);
     }
     return UINT32_MAX;
 }
@@ -172,10 +177,14 @@ static uint32_t static_object_for(const IrBuild *b, uint32_t module,
 static uint32_t func_id_for(const IrBuild *b, uint32_t module,
                             const TcParseFunc *func) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_FUNCTION);
     for (i = 0; i < b->nfuncs; i++) {
+        tc_perf_stats_probe(TC_PERF_FUNCTION);
         if (b->funcs[i].module == module && b->funcs[i].func == func) {
+            tc_perf_stats_comparison(TC_PERF_FUNCTION);
             return b->funcs[i].id;
         }
+        tc_perf_stats_comparison(TC_PERF_FUNCTION);
     }
     return UINT32_MAX;
 }
@@ -783,11 +792,15 @@ static int lower_resolve_field_path(UnitBuild *u, const TcType *base,
 
 static IrLocal *find_local(UnitBuild *u, const char *name, size_t stmt_index) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_LOCAL);
     for (i = 0; i < u->nlocals; i++) {
         IrLocal *local = &u->locals[i];
+        tc_perf_stats_probe(TC_PERF_LOCAL);
         if (strcmp(local->name, name) != 0) {
+            tc_perf_stats_comparison(TC_PERF_LOCAL);
             continue;
         }
+        tc_perf_stats_comparison(TC_PERF_LOCAL);
         if (local->is_param || local->stmt_index < stmt_index) {
             return local;
         }
@@ -1162,10 +1175,14 @@ static int lower_target(UnitBuild *u, const TcParseInstr *instr,
 
 static int label_index_of(UnitBuild *u, const char *name) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_LABEL);
     for (i = 0; i < u->nlabels; i++) {
+        tc_perf_stats_probe(TC_PERF_LABEL);
         if (strcmp(u->labels[i], name) == 0) {
+            tc_perf_stats_comparison(TC_PERF_LABEL);
             return (int)i;
         }
+        tc_perf_stats_comparison(TC_PERF_LABEL);
     }
     return -1;
 }

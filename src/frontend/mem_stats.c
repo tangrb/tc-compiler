@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "frontend/mem_stats.h"
+#include "frontend/perf_stats.h"
 
 #ifdef TC_FRONTEND_MEMORY_STATS
 
@@ -29,6 +30,7 @@ static uint64_t add_saturating(uint64_t value, uint64_t amount) {
 
 void tc_mem_stats_reset(void) {
     size_t i;
+    tc_perf_stats_reset();
     for (i = 0; i < (size_t)TC_MEM_STAGE_COUNT; i++) {
         tc_mem_stats[i].requested = 0;
         tc_mem_stats[i].reserved = 0;
@@ -289,9 +291,12 @@ static void tc_mem_stats_flush(void) {
             vectors[TC_MEM_VECTOR_PARSE_ARGS].copied);
     fprintf(out, "\"sem_di\":{\"candidate_locals\":%" PRIu64
             ",\"blocks\":%" PRIu64 ",\"pool_bytes\":%" PRIu64
-            ",\"linear_fast_path\":%s},\"cli_arena_peak_bytes\":%" PRIu64 "}\n",
+            ",\"linear_fast_path\":%s},\"cli_arena_peak_bytes\":%" PRIu64
+            ",\"frontend_performance\":",
             di->candidate_locals, di->blocks, di->pool_bytes,
             di->linear_fast_path ? "true" : "false", tc_mem_global_peak());
+    tc_perf_stats_write_json(out);
+    fputs("}\n", out);
     failed = ferror(out) != 0;
     if (fclose(out) != 0) {
         failed = 1;

@@ -20,6 +20,15 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+STATS_ONLY_TESTS = {
+    "frontend.memory_baseline", "frontend.memory_preflight",
+    "frontend.memory_stats_isolation", "frontend.memory_di",
+    "frontend.memory_di_w32", "frontend.memory_lifecycle",
+    "frontend.memory_stress", "frontend.memory_time",
+    "frontend.memory_reproducible", "frontend.performance_unit",
+    "frontend.performance_scale", "frontend.performance_time",
+    "frontend.performance_reproducible", "adversarial.frontend_performance",
+}
 
 SCANNED = [
     "README.md",
@@ -83,7 +92,7 @@ EXTERNAL_EVIDENCE_PATTERNS = [
 
 MAX_GATE_LINES = 120
 CLOSING_CHECKS = 51
-FAST_CTESTS = 86
+FAST_CTESTS = 88
 
 
 def strip_cmake_comments(text: str) -> str:
@@ -124,15 +133,7 @@ def registered_ctest_count() -> int:
     names = re.findall(r"\badd_test\s*\(\s*NAME\s+([^\s)]+)", cmake)
     if not names or len(names) != len(set(names)):
         raise ValueError("CTest registration names are missing or duplicated")
-    return len(names) - int("frontend.memory_baseline" in names) - \
-           int("frontend.memory_preflight" in names) - \
-           int("frontend.memory_stats_isolation" in names) - \
-           int("frontend.memory_di" in names) - \
-           int("frontend.memory_di_w32" in names) - \
-           int("frontend.memory_lifecycle" in names) - \
-           int("frontend.memory_stress" in names) - \
-           int("frontend.memory_time" in names) - \
-           int("frontend.memory_reproducible" in names)
+    return len(names) - sum(name in names for name in STATS_ONLY_TESTS)
 
 
 def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
@@ -142,13 +143,7 @@ def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
     if result.returncode != 0:
         raise ValueError(result.stderr.decode("utf-8", "replace").strip())
     tests = json.loads(result.stdout.decode("utf-8")).get("tests", [])
-    tests = [test for test in tests if test.get("name") not in {
-        "frontend.memory_baseline", "frontend.memory_preflight",
-        "frontend.memory_stats_isolation", "frontend.memory_di",
-        "frontend.memory_di_w32",
-        "frontend.memory_lifecycle", "frontend.memory_stress",
-        "frontend.memory_time", "frontend.memory_reproducible",
-    }]
+    tests = [test for test in tests if test.get("name") not in STATS_ONLY_TESTS]
     fast = 0
     for test in tests:
         properties = {item["name"]: item["value"]

@@ -16,6 +16,7 @@ ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 python3 tests/run.py --preset macos-dev --parallel
 # macOS 完整验证；独立构建使用内部 2 并发，CTest 默认 2 路并行
 python3 tests/run.py --preset macos-dev-full --parallel
+# 该 preset 同时构建 <build-dir>-time（Stats OFF），供 frontend.performance_time 使用
 # 复用已有构建，只跑 fast
 python3 tests/run.py --build-dir .tmp/build-macos-ci --no-build --parallel -L '^fast$'
 
@@ -42,6 +43,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 | 0.0.49 后端效率 | `ctest -R '^(backend\.|toolchain\.backend_efficiency_)'` |
 | 0.0.50 inline asm/intrinsics | `ctest -R '^(frontend\.inline_asm|ir\.asm_intrinsics|backend\.(inline_asm_shape|asm_execution)|runtime\.intrinsics|conformance\.s12_inline_asm|determinism\.s12|adversarial\.inline_asm)$'` |
 | 0.0.52 前端内存 | `ctest -R '^(frontend\.memory_.*|toolchain\.frontend_memory_|adversarial\.frontend_memory)'` |
+| 0.0.53 G16c M0 | `ctest -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_performance)$'` |
 | S1 确定性分片反馈 | `python3 tests/determinism/s1_determinism.py ... --phase repeated --shard-index 0 --shard-count 8` |
 
 CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
@@ -59,7 +61,7 @@ CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
 | Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、并发压力与 adapter |
 | Traceability | `traceability/` | — | 87 码表、结构覆盖矩阵、生成器与 case id 交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导期望；`validate.py` 校验元数据/推导，`run.py` 执行 W32/W64 |
-| Fixtures | `fixtures/` | — | 0.0.48 运行时规模、0.0.49 后端效率、0.0.50 inline asm、0.0.52 前端内存固定语料 |
+| Fixtures | `fixtures/` | — | 0.0.48 运行时规模、0.0.49 后端效率、0.0.50 inline asm、0.0.52 前端内存、0.0.53 前端性能固定语料 |
 | Tools | `tools/` | L6 | CLI、观测、诊断、调试、发布审计、性能与规模工具 |
 | Determinism | `determinism/` | L7 | 重复执行、哈希种子/顺序扰动、跨根与 O0/O2 产物一致性 |
 | Adversarial | `adversarial/` | L0–L6 | 独立 Oracle、身份攻击、失败关闭、变异与发布门禁负向测试 |
@@ -221,15 +223,20 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 
 ### 对抗测试
 
-对抗套件共 22 个 CTest：17 个 fast；`adversarial.backend_efficiency_m2`、
+对抗套件共 23 个 CTest：17 个 fast；`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm` 与
-`adversarial.runtime_layout` 为 slow。
+`adversarial.runtime_layout`、`adversarial.frontend_performance` 为 slow。
 
 `adversarial.frontend_memory` 覆盖 PhaseSpec、fixture manifest、确定性报告与 G16 证据的缺失、
 重复、路径逃逸、弱证据集合、profile/冻结 commit 漂移、分配次数与结构体尺寸门槛失败、
 RSS 混入 core、类型化 stress/可复现/ASan/长分支证据漂移、closeout 空日志/无效 JUnit、
 回滚 tag 未精确绑定 evidence commit 和条件项缺失；对应正常路径由
 `toolchain.frontend_memory_contract` 与 `toolchain.frontend_memory_fixtures` 验证。
+
+`adversarial.frontend_performance` 覆盖 G16c 报告总数/profile、计数器饱和、fixture 哈希、缺失文件集、
+空冻结阈值、规模阈值超限、可复现基线漂移、时间聚合漂移、阈值身份漂移、边界 sentinel 与错误 fixture；
+正常路径由 `toolchain.frontend_performance_contract` 和
+`toolchain.frontend_performance_fixtures` 验证。
 
 ### 前端内存基线与 Parse 热点（0.0.52 M0/M1）
 
@@ -261,7 +268,7 @@ ASan/UBSan 构建跳过 time-only 墙钟报告，baseline 报告只采样一次�
 Release 构建生成。`frontend.memory_preflight` 在同一统计构建中运行 125 组 stdin/stdout/stderr 组合，
 覆盖普通文件、pipe、`/dev/null`、关闭和终端，并验证 `/dev/null` 同源别名仍按既有身份规则返回用法错误。
 candidate acceptance bundle 会合并 macOS 隔离的 `frontend.memory_time` 宿主证据，确保 Release 验证的 ctest item set 完整。
-ASan acceptance bundle 验证会排除 sanitizer 不支持的 `frontend.memory_reproducible`，候选 bundle 仍校验完整 item set。
+ASan acceptance bundle 验证会排除 sanitizer 不支持的 `frontend.memory_reproducible` 与 `frontend.performance_time`，候选 bundle 仍校验完整 item set。
 `frontend.memory_stats_isolation`
 验证预检后阶段恢复、空统计路径不写文件、启用后的快照形状、符号链接/输入别名拒绝，
 以及写入失败时保留旧快照并清理临时文件。
@@ -314,28 +321,47 @@ python3 tests/tools/s10_release_audit.py --check
 同时下载并验证 G16a/G16b 两个 bundle，任一缺失、身份漂移或签名失败均失败关闭。完整结论见
 [G16b 门禁报告](../docs/gates/TC-G16b门禁报告-0.0.52.md)。
 
-### 编译性能架构与算法复杂度（0.0.53/G16c，M0 前设计）
+### 编译性能架构与算法复杂度（0.0.53/G16c M0）
 
 G16c 的[详细设计](../docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、
 [开发测试计划](../docs/plans/TC开发计划-0.0.53.md)、
 [PhaseSpec](../docs/plans/TC-PhaseSpec-0.0.53.json)与
-[验收方案](../docs/plans/TC-G16c验收方案-0.0.53.md)已形成 M0 前详细设计，覆盖成员/字段/局部/CT/IR/标签
-索引、多文件 fixture、原始样本、16 项负向变异和 AC01–AC12 证据映射。当前只有 E0 文档与 schema，
-没有 G16c 产品实现、fixture 生成器、操作计数探针或 CTest 入口；B0、fixture 哈希、正式阈值与 commit 绑定
-完成前不得进入实现，G17 必须等待 G16c 通过。
+[验收方案](../docs/plans/TC-G16c验收方案-0.0.53.md)已冻结 M0：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、
+15 个正式门槛、24 个热点接线检查与 commit 绑定已完成。产品索引与 AOT 动态 source-file 表尚未实现，
+G17 必须等待 G16c 完整通过。
 
-M0 冻结后计划注册：
+```sh
+cmake -S . -B .tmp/build-0.0.53 -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON
+cmake -S . -B .tmp/build-0.0.53-time -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=OFF
+cmake --build .tmp/build-0.0.53
+cmake --build .tmp/build-0.0.53-time
+python3 tests/tools/frontend_performance_fixtures.py --check
+python3 tests/tools/frontend_performance_boundary_fixtures.py --check
+python3 tests/tools/frontend_performance_model.py --selftest
+python3 tests/tools/frontend_performance_contract.py --check
+ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
+  -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_performance)$'
+```
 
-- `toolchain.frontend_performance_contract`：PhaseSpec、fixture manifest、报告与证据 schema；
-- `frontend.performance_*`：成员/字段/局部/CT/IR/标签索引、操作计数、内存与规模回归；
-- `adversarial.frontend_performance`：16 项成员/字段/局部/CT/IR/标签变异，以及 source-file 255/256/257、hash 扩容和部分产物失败关闭。
+- `toolchain.frontend_performance_contract`：PhaseSpec、fixture manifest、B0 报告、独立 retained-index
+  模型与热点接线校验；selftest 覆盖 8 类失败关闭。
+- `toolchain.frontend_performance_fixtures`：40 个规模 fixture 与 17 个语义边界 fixture 的真实文件集、拓扑、SHA-256 与编译器行为校验。
+- `frontend.performance_unit`：私有计数器、饱和与重置。
+- `frontend.performance_scale`：40 个 deterministic_core 报告、重复一致性、操作/分配/复制/峰值。
+- `frontend.performance_time`：自动确保 `<build-dir>-time` Stats OFF Release 伴随构建，生成 observational_full 原始样本、中位数与 CV。
+- `frontend.performance_reproducible`：确定性指标、构建身份与版本化 B0 基线逐项比较。
+- B1/B2/B3/Bfc 报告通过 `frontend_performance_reports.py --phase <phase> --check-thresholds` 按 PhaseSpec 冻结门槛判定；M1 局部门槛使用独立 hash/直接映射模型。
+- `adversarial.frontend_performance`：报告总数/profile、fixture 哈希、缺失文件集与空冻结阈值。
 
 对应 schema 为
 [前端性能 PhaseSpec](../docs/gates/schemas/frontend-performance-phase-spec.schema.json)、
 [前端性能报告](../docs/gates/schemas/frontend-performance-report.schema.json)、
 [前端性能 fixture manifest](../docs/gates/schemas/frontend-performance-fixture-manifest.schema.json)
-与 [G16c evidence](../docs/gates/schemas/g16c-evidence.schema.json)。上述入口在 M0 注册前仅为计划，
-不得作为当前可执行能力或 PASS 证据。
+[前端性能语义边界 manifest](../docs/gates/schemas/frontend-performance-boundary-manifest.schema.json)
+与 [G16c evidence](../docs/gates/schemas/g16c-evidence.schema.json)。M0 结论与当前限制见
+[M0 记录](../docs/gates/TC-M0记录-0.0.53.md)。
 
 ## 运行与证据
 
@@ -554,7 +580,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
   Linux statistics 构建固定为 `Release`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，
   正式时间证据仍由 macOS G16 准备 job 生成，并以隔离 acceptance 记录 `frontend.memory_time`；
    Linux 按 macOS build artifact 的 toolchain/cache/二进制身份校验后合入 G16a/G16b bundle。ASan core 排除要求非 sanitizer Release 候选的
-  `frontend.memory_reproducible`，该检查继续在 Linux/macOS 非 sanitizer 构建中执行。
+   `frontend.memory_reproducible` 与 `frontend.performance_time`，这些检查继续在 Linux/macOS 非 sanitizer 构建中执行。
 - evidence lane 使用显式固定归属：`backend.perf`、`frontend.memory_stress`、`frontend.memory_preflight`
   各占一个分片，`toolchain.backend_efficiency_perf` 与其余慢速前端内存门禁共享第四个分片；
   `backend.perf` 按 profile 并行，`frontend.memory_stress` 按 fixture 并行，`frontend.memory_preflight`
@@ -576,12 +602,12 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 166 项 CTest（fast 86）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建额外注册 9 项，共 175 项。
+- 默认构建注册 168 项 CTest（fast 88）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 182 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16b 全部通过，v0.0.52 已正式发布；active corrective tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
-- 0.0.53/G16c 已形成 M0 前详细设计、测试与验收体系，覆盖成员/字段/局部/CT/IR/标签索引、多文件 fixture、原始样本、16 项负向变异和 AC01–AC12 证据映射；PhaseSpec 仍为草案，尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
+- 0.0.53/G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛与 PhaseSpec commit 绑定已完成，相关 CTest 已注册；产品索引与 AOT 动态 source-file 表尚未实现，G17 须等待 G16c 通过。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
-- 当前统计构建注册 175 项；G16a/G16b 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支补充证据、`time_sampling`、PhaseSpec active rollback tag 精确提交绑定与独立通过决策。
-- 当前分支的本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 82 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 419 项通过。v0.0.52 已正式发布，active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
+- 当前统计构建注册 182 项；G16a/G16b 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支补充证据、`time_sampling`、PhaseSpec active rollback tag 精确提交绑定与独立通过决策。
+- 0.0.52 发布前本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 82 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 419 项通过。v0.0.52 已正式发布，active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

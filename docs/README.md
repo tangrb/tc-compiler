@@ -119,6 +119,7 @@ English: [README.en.md](README.en.md)。
 | [前端性能 PhaseSpec schema](gates/schemas/frontend-performance-phase-spec.schema.json) | G16c 范围、指标、fixture、AC/Oracle/变异、冻结条件与回滚的机器可读形状 |
 | [前端性能报告 schema](gates/schemas/frontend-performance-report.schema.json) | G16c 多文件来源、分索引统计、原始样本、聚合与时间/内存分层报告 |
 | [前端性能 fixture manifest schema](gates/schemas/frontend-performance-fixture-manifest.schema.json) | G16c fixture 完整文件集、逐文件哈希、总字节数与拓扑契约 |
+| [前端性能语义边界 manifest schema](gates/schemas/frontend-performance-boundary-manifest.schema.json) | G16c 空/重复/可见性/多模块/source-file/hash/sentinel 边界契约 |
 | [G16c 证据 schema](gates/schemas/g16c-evidence.schema.json) | G16c PhaseSpec、fixture、测量、阈值、测试、AC、变异、条件项与回滚身份 |
 
 0.0.48 与 0.0.49 的阶段记录统一保留在 [`gates/`](gates/README.md)，按版本与阶段查阅。
@@ -130,7 +131,7 @@ English: [README.en.md](README.en.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
 - 当前工具链版本为 0.0.52，语言版本为 0.0.50，契约版本为 2；G0–G16b 全部通过，v0.0.52 已正式发布。
-- 0.0.53/G16c 已形成 M0 前详细设计、测试与验收体系；PhaseSpec 仍为草案，B0、fixture 哈希、正式阈值与 commit 绑定完成前不得进入实现。尚未实现产品能力或注册 CTest，G17 须等待 G16c 通过。
+- 0.0.53/G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛与 PhaseSpec commit 绑定已完成，相关 CTest 已注册；产品索引与 AOT 动态 source-file 表尚未实现，G17 须等待 G16c 通过。
 - 0.0.52 G16a/G16b PASS，active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；签名 evidence、CI/ASan 与 Release 验收均已完成。
 - 当前契约、测试与发布流程要求：rollback tag 精确绑定、长分支签名证据、CI 默认只读权限和 AOT 工作区目录身份清理。
 - 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。

@@ -228,6 +228,7 @@ jobs:
             --bundle .tmp/asan-bundle \
             --build-dir build \
             --ctest-exclude '^frontend\.memory_reproducible$' \
+            --ctest-exclude '^frontend\.performance_time$' \
             --repo "$GITHUB_REPOSITORY" \
             --commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/asan.yml \

@@ -22,6 +22,7 @@
 #include "backend/common/opt_facts.h"
 #include "backend/common/rt_frame_table.h"
 #include "diagnostic/diagnostic.h"
+#include "frontend/perf_stats.h"
 #include "ir/intrinsic.h"
 #include "runtime/trap.h"
 
@@ -533,10 +534,14 @@ void tc_riscv32_store_bits_native(TcRiscv32Emitter *emitter, unsigned base_reg,
 static size_t source_file_index(TcRiscv32Emitter *emitter, const char *file) {
     size_t index = 0;
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_SOURCE_FILE);
     for (i = 0; i < emitter->source_file_count; i++) {
+        tc_perf_stats_probe(TC_PERF_SOURCE_FILE);
         if (strcmp(emitter->source_files[i], file) == 0) {
+            tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
             return i;
         }
+        tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
     }
     if (emitter->source_file_count >= TC_RISCV32_MAX_SOURCE_FILES) {
         tc_riscv32_error(emitter,

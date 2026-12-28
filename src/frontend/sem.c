@@ -4,6 +4,7 @@
 #include "frontend/ct.h"
 #include "frontend/irgen.h"
 #include "frontend/mem_stats.h"
+#include "frontend/perf_stats.h"
 #include "ir/intrinsic.h"
 #include "runtime/semantics.h"
 
@@ -365,10 +366,14 @@ static const TcField *find_struct_field(const TcStructDef *def,
     if (def == NULL || name == NULL) {
         return NULL;
     }
+    tc_perf_stats_lookup_call(TC_PERF_FIELD);
     for (i = 0; i < def->nfields; i++) {
+        tc_perf_stats_probe(TC_PERF_FIELD);
         if (strcmp(def->fields[i].name, name) == 0) {
+            tc_perf_stats_comparison(TC_PERF_FIELD);
             return &def->fields[i];
         }
+        tc_perf_stats_comparison(TC_PERF_FIELD);
     }
     return NULL;
 }
@@ -440,10 +445,14 @@ static TcMember *find_member(TcModuleSem *module, const char *name) {
     if (module == NULL || name == NULL) {
         return NULL;
     }
+    tc_perf_stats_lookup_call(TC_PERF_MEMBER);
     for (i = 0; i < module->nmembers; i++) {
+        tc_perf_stats_probe(TC_PERF_MEMBER);
         if (strcmp(module->members[i].name, name) == 0) {
+            tc_perf_stats_comparison(TC_PERF_MEMBER);
             return &module->members[i];
         }
+        tc_perf_stats_comparison(TC_PERF_MEMBER);
     }
     return NULL;
 }
@@ -687,14 +696,24 @@ static void retained_index_grow(TcAnalysis *an, TcModuleSem *module) {
     size_t cap = module->name_cap == 0 ? 16u : module->name_cap * 2u;
     uint32_t *slots;
     size_t i;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    size_t occupied = 0;
+#endif
     if (cap < module->name_cap || cap > SIZE_MAX / sizeof(uint32_t)) {
         an->impl = TC_IMPL_INTERNAL;
         longjmp(an->env, 1);
     }
     slots = (uint32_t *)an_alloc(an, cap * sizeof(uint32_t));
+    tc_perf_stats_index_growth(TC_PERF_INDEX_SEM_MEMBER);
+    tc_perf_stats_index_zero_slots(TC_PERF_INDEX_SEM_MEMBER, cap);
+    tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_MEMBER,
+                              cap * sizeof(uint32_t));
     for (i = 0; i < module->name_cap; i++) {
         uint32_t value = module->name_slots[i];
         if (value != 0u) {
+#ifdef TC_FRONTEND_MEMORY_STATS
+            occupied++;
+#endif
             size_t slot = (size_t)(sem_name_hash(module->retained[value - 1u].name) &
                                    (cap - 1u));
             while (slots[slot] != 0u) {
@@ -703,6 +722,7 @@ static void retained_index_grow(TcAnalysis *an, TcModuleSem *module) {
             slots[slot] = value;
         }
     }
+    tc_perf_stats_index_rehash(TC_PERF_INDEX_SEM_MEMBER, occupied);
     module->name_slots = slots;
     module->name_cap = cap;
 }
@@ -714,6 +734,7 @@ static void retained_index_insert(TcAnalysis *an, TcModuleSem *module,
         an->impl = TC_IMPL_INTERNAL;
         longjmp(an->env, 1);
     }
+    tc_perf_stats_index_insert(TC_PERF_INDEX_SEM_MEMBER);
     if (module->name_cap == 0u ||
         module->nretained + 1u > module->name_cap - module->name_cap / 4u) {
         retained_index_grow(an, module);
@@ -797,12 +818,16 @@ static TcMemberRetained *find_retained_member(TcModuleSem *module,
     if (module == NULL || name == NULL || module->name_cap == 0u) {
         return NULL;
     }
+    tc_perf_stats_lookup_call(TC_PERF_MEMBER);
     slot = (size_t)(sem_name_hash(name) & (module->name_cap - 1u));
     while (module->name_slots[slot] != 0u) {
         TcMemberRetained *member = &module->retained[module->name_slots[slot] - 1u];
+        tc_perf_stats_probe(TC_PERF_MEMBER);
         if (strcmp(member->name, name) == 0) {
+            tc_perf_stats_comparison(TC_PERF_MEMBER);
             return member;
         }
+        tc_perf_stats_comparison(TC_PERF_MEMBER);
         slot = (slot + 1u) & (module->name_cap - 1u);
     }
     return NULL;
@@ -860,17 +885,21 @@ static void check_duplicate_members(TcAnalysis *an) {
 static int body_has_local_named(const TcParseStmt *body, size_t n,
                                 const char *name, TcSpan *out_span) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_LOCAL);
     for (i = 0; i < n; i++) {
+        tc_perf_stats_probe(TC_PERF_LOCAL);
         if (body[i].kind == TC_STMT_VAR || body[i].kind == TC_STMT_CONST) {
             const char *local = body[i].kind == TC_STMT_VAR
                                     ? tc_parse_stmt_var_const(&body[i])->name
                                     : tc_parse_stmt_cnst_const(&body[i])->name;
             if (strcmp(local, name) == 0) {
+                tc_perf_stats_comparison(TC_PERF_LOCAL);
                 *out_span = body[i].kind == TC_STMT_VAR
                                 ? tc_parse_stmt_var_const(&body[i])->name_span
                                 : tc_parse_stmt_cnst_const(&body[i])->name_span;
                 return 1;
             }
+            tc_perf_stats_comparison(TC_PERF_LOCAL);
         }
     }
     return 0;
@@ -879,11 +908,15 @@ static int body_has_local_named(const TcParseStmt *body, size_t n,
 static int func_has_name(const TcParseFunc *func, const char *name,
                          TcSpan *out_span) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_LOCAL);
     for (i = 0; i < func->nparams; i++) {
+        tc_perf_stats_probe(TC_PERF_LOCAL);
         if (strcmp(func->params[i].name, name) == 0) {
+            tc_perf_stats_comparison(TC_PERF_LOCAL);
             *out_span = func->params[i].name_span;
             return 1;
         }
+        tc_perf_stats_comparison(TC_PERF_LOCAL);
     }
     return body_has_local_named(func->body, func->nbody, name, out_span);
 }
@@ -901,8 +934,11 @@ static void check_import_name_conflicts(TcAnalysis *an) {
             TcSpan span = parse->imports[i].name_span;
             size_t j;
             int emitted = 0;
+            tc_perf_stats_lookup_call(TC_PERF_MEMBER);
             for (j = 0; j < i && !emitted; j++) {
+                tc_perf_stats_probe(TC_PERF_MEMBER);
                 if (strcmp(parse->imports[j].name, name) == 0) {
+                    tc_perf_stats_comparison(TC_PERF_MEMBER);
                     TcDiagnostic diag;
                     if (!tc_diag_make(&diag, TC_CE_IMPORT_NAME_CONFLICT,
                                       TC_STAGE_IMPORT, (uint32_t)mi, span.file,
@@ -917,13 +953,16 @@ static void check_import_name_conflicts(TcAnalysis *an) {
                     sem_push_import_diag(an, &diag);
                     emitted = 1;
                 }
+                tc_perf_stats_comparison(TC_PERF_MEMBER);
             }
             for (j = 0; j < module->nmembers && !emitted; j++) {
                 TcMember *m = &module->members[j];
                 if (m->kind == TC_MEM_IMPORT) {
                     continue;
                 }
+                tc_perf_stats_probe(TC_PERF_MEMBER);
                 if (strcmp(m->name, name) == 0) {
+                    tc_perf_stats_comparison(TC_PERF_MEMBER);
                     TcDiagnostic diag;
                     if (!tc_diag_make(&diag, TC_CE_IMPORT_NAME_CONFLICT,
                                       TC_STAGE_IMPORT, (uint32_t)mi, span.file,
@@ -938,6 +977,7 @@ static void check_import_name_conflicts(TcAnalysis *an) {
                     sem_push_import_diag(an, &diag);
                     emitted = 1;
                 }
+                tc_perf_stats_comparison(TC_PERF_MEMBER);
             }
             for (j = 0; j < parse->nfuncs && !emitted; j++) {
                 TcSpan local_span;
@@ -986,12 +1026,16 @@ static void check_import_name_conflicts(TcAnalysis *an) {
 
 static TcLocal *lookup_local(Sem *s, const char *name) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_LOCAL);
     for (i = 0; i < s->nlocals; i++) {
         TcLocal *local = &s->locals[i];
         int visible = local->visible_from < s->stmt_index;
+        tc_perf_stats_probe(TC_PERF_LOCAL);
         if (strcmp(local->name, name) == 0 && visible) {
+            tc_perf_stats_comparison(TC_PERF_LOCAL);
             return local;
         }
+        tc_perf_stats_comparison(TC_PERF_LOCAL);
     }
     return NULL;
 }
@@ -1375,11 +1419,15 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
         TcMember *value = find_member(s->module, type->base);
         size_t li;
         int is_label = 0;
+        tc_perf_stats_lookup_call(TC_PERF_LABEL);
         for (li = 0; li < s->nlabels; li++) {
+            tc_perf_stats_probe(TC_PERF_LABEL);
             if (strcmp(s->labels[li], type->base) == 0) {
+                tc_perf_stats_comparison(TC_PERF_LABEL);
                 is_label = 1;
                 break;
             }
+            tc_perf_stats_comparison(TC_PERF_LABEL);
         }
         if (local != NULL || is_label ||
             (value != NULL && value->kind != TC_MEM_STRUCT) ||
@@ -3056,10 +3104,14 @@ static int check_call_receiver(Sem *s, const TcType *ret, int has_target,
 
 static int find_label_index(const Sem *s, const char *name) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_LABEL);
     for (i = 0; i < s->nlabels; i++) {
+        tc_perf_stats_probe(TC_PERF_LABEL);
         if (strcmp(s->labels[i], name) == 0) {
+            tc_perf_stats_comparison(TC_PERF_LABEL);
             return (int)i;
         }
+        tc_perf_stats_comparison(TC_PERF_LABEL);
     }
     return -1;
 }
@@ -4742,10 +4794,16 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
 
 static TcLocal *local_slot(Sem *s, const char *name, int visible_from) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_LOCAL);
     for (i = 0; i < s->nlocals; i++) {
+        tc_perf_stats_probe(TC_PERF_LOCAL);
         if (s->locals[i].visible_from == visible_from &&
             strcmp(s->locals[i].name, name) == 0) {
+            tc_perf_stats_comparison(TC_PERF_LOCAL);
             return &s->locals[i];
+        }
+        if (s->locals[i].visible_from == visible_from) {
+            tc_perf_stats_comparison(TC_PERF_LOCAL);
         }
     }
     return NULL;
@@ -5621,12 +5679,16 @@ static void check_body(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
 
 static TcMember *value_member_at(TcModuleSem *module, size_t decl_index) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_MEMBER);
     for (i = 0; i < module->nmembers; i++) {
         TcMember *m = &module->members[i];
+        tc_perf_stats_probe(TC_PERF_MEMBER);
         if ((m->kind == TC_MEM_CONST || m->kind == TC_MEM_STATIC) &&
             m->decl_index == decl_index) {
+            tc_perf_stats_comparison(TC_PERF_MEMBER);
             return m;
         }
+        tc_perf_stats_comparison(TC_PERF_MEMBER);
     }
     return NULL;
 }
@@ -6212,6 +6274,7 @@ const TcFuncSig *tc_analysis_find_func(const TcAnalysis *analysis,
     if (analysis == NULL || func_name == NULL) {
         return NULL;
     }
+    tc_perf_stats_lookup_call(TC_PERF_FUNCTION);
     for (mi = 0; mi < analysis->nmodules; mi++) {
         TcModuleSem *module = &analysis->modules[mi];
         size_t i;
@@ -6221,9 +6284,12 @@ const TcFuncSig *tc_analysis_find_func(const TcAnalysis *analysis,
         }
         for (i = 0; i < module->nretained; i++) {
             TcMemberRetained *member = &module->retained[i];
-            if (member->kind == TC_MEM_FUNC &&
-                strcmp(member->name, func_name) == 0) {
-                return &member->sig;
+            tc_perf_stats_probe(TC_PERF_FUNCTION);
+            if (member->kind == TC_MEM_FUNC) {
+                tc_perf_stats_comparison(TC_PERF_FUNCTION);
+                if (strcmp(member->name, func_name) == 0) {
+                    return &member->sig;
+                }
             }
         }
     }

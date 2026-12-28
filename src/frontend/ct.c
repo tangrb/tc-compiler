@@ -16,6 +16,7 @@
  */
 #include "frontend/ct.h"
 #include "frontend/mem_stats.h"
+#include "frontend/perf_stats.h"
 
 #include "runtime/semantics.h"
 
@@ -462,18 +463,26 @@ static int ct_select_fields(CtScope *sc, const TcCtValue *base,
 /* Find the local const named `name` visible at the current statement. */
 static int ct_find_local_entry(CtScope *sc, const char *name) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_CT_LOCAL);
     for (i = 0; i < sc->nbody; i++) {
         const TcParseStmt *stmt = &sc->body[i];
         size_t j;
+        tc_perf_stats_probe(TC_PERF_CT_LOCAL);
         if (stmt->kind != TC_STMT_CONST ||
             strcmp(tc_parse_stmt_cnst_const(stmt)->name, name) != 0) {
+            if (stmt->kind == TC_STMT_CONST) {
+                tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
+            }
             continue;
         }
+        tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
         if (i >= sc->stmt_index) {
             return -1;
         }
         for (j = 0; j < sc->ct->nlocals; j++) {
             TcCtLocal *local = &sc->ct->locals[j];
+            tc_perf_stats_probe(TC_PERF_CT_LOCAL);
+            tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
             if (local->module == sc->module &&
                 local->func_member == sc->func_member &&
                 local->stmt_index == i) {
@@ -507,7 +516,10 @@ static int ct_eval_name(CtScope *sc, const TcParseValue *v,
                                        &module, &fields, &nfields)) {
             return ct_internal(sc);
         }
+        tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
         for (slot = 0; slot < sc->ct->ndecls; slot++) {
+            tc_perf_stats_probe(TC_PERF_CT_VALUE);
+            tc_perf_stats_comparison(TC_PERF_CT_VALUE);
             if (sc->ct->decls[slot].module == module &&
                 sc->ct->decls[slot].decl_index == member->decl_index) {
                 break;
@@ -952,6 +964,7 @@ static int ct_eval_decl_slot(CtScope *sc, size_t slot,
                              const TcCtValue **out) {
     TcCt *ct = sc->ct;
     TcCtDecl *decl = &ct->decls[slot];
+    tc_perf_stats_direct_access(TC_PERF_CT_VALUE);
     CtScope inner;
     const TcCtValue *value = NULL;
     if (decl->state == TC_CT_SUCCESS) {
@@ -1009,6 +1022,7 @@ static int ct_eval_local_slot(CtScope *sc, size_t slot,
                               const TcCtValue **out) {
     TcCt *ct = sc->ct;
     TcCtLocal *local = &ct->locals[slot];
+    tc_perf_stats_direct_access(TC_PERF_CT_LOCAL);
     CtScope inner;
     const TcCtValue *value = NULL;
     if (local->state == TC_CT_SUCCESS) {
@@ -1063,23 +1077,31 @@ static int ct_eval_local_slot(CtScope *sc, size_t slot,
 
 static TcMemberRetained *value_member(TcModuleSem *module, size_t decl_index) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
     for (i = 0; i < module->nretained; i++) {
         TcMemberRetained *member = &module->retained[i];
+        tc_perf_stats_probe(TC_PERF_CT_VALUE);
         if ((member->kind == TC_MEM_CONST || member->kind == TC_MEM_STATIC) &&
             member->decl_index == decl_index) {
+            tc_perf_stats_comparison(TC_PERF_CT_VALUE);
             return member;
         }
+        tc_perf_stats_comparison(TC_PERF_CT_VALUE);
     }
     return NULL;
 }
 
 static size_t func_member_index(TcModuleSem *module, const TcParseFunc *func) {
     size_t i;
+    tc_perf_stats_lookup_call(TC_PERF_FUNCTION);
     for (i = 0; i < module->nretained; i++) {
-        if (module->retained[i].kind == TC_MEM_FUNC &&
-            module->retained[i].parse_index ==
+        tc_perf_stats_probe(TC_PERF_FUNCTION);
+        if (module->retained[i].kind == TC_MEM_FUNC) {
+            tc_perf_stats_comparison(TC_PERF_FUNCTION);
+            if (module->retained[i].parse_index ==
                 (size_t)(func - module->info->parse->funcs)) {
-            return i;
+                return i;
+            }
         }
     }
     return SIZE_MAX;
@@ -1290,12 +1312,16 @@ const TcCtValue *tc_ct_module_value(const TcAnalysis *an, uint32_t module,
     if (ct == NULL) {
         return NULL;
     }
+    tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
     for (i = 0; i < ct->ndecls; i++) {
+        tc_perf_stats_probe(TC_PERF_CT_VALUE);
         if (ct->decls[i].module == module &&
             ct->decls[i].decl_index == decl_index) {
+            tc_perf_stats_comparison(TC_PERF_CT_VALUE);
             return ct->decls[i].state == TC_CT_SUCCESS ? ct->decls[i].value
                                                        : NULL;
         }
+        tc_perf_stats_comparison(TC_PERF_CT_VALUE);
     }
     return NULL;
 }
@@ -1316,14 +1342,18 @@ const TcCtValue *tc_ct_local_value(const TcAnalysis *an, uint32_t module,
     if (ct == NULL) {
         return NULL;
     }
+    tc_perf_stats_lookup_call(TC_PERF_CT_LOCAL);
     for (i = 0; i < ct->nlocals; i++) {
+        tc_perf_stats_probe(TC_PERF_CT_LOCAL);
         if (ct->locals[i].module == module &&
             ct->locals[i].func_member == func_member &&
             ct->locals[i].stmt_index == stmt_index) {
+            tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
             return ct->locals[i].state == TC_CT_SUCCESS
                        ? ct->locals[i].value
                        : NULL;
         }
+        tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
     }
     return NULL;
 }
@@ -1340,14 +1370,18 @@ int tc_ct_decl_is_static(const TcAnalysis *an, uint32_t module,
     if (ct == NULL) {
         return -1;
     }
+    tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
     for (i = 0; i < ct->ndecls; i++) {
+        tc_perf_stats_probe(TC_PERF_CT_VALUE);
         if (ct->decls[i].module == module &&
             ct->decls[i].decl_index == decl_index) {
+            tc_perf_stats_comparison(TC_PERF_CT_VALUE);
             return ct->decls[i].member != NULL &&
                            ct->decls[i].member->kind == TC_MEM_STATIC
                        ? 1
                        : 0;
         }
+        tc_perf_stats_comparison(TC_PERF_CT_VALUE);
     }
     return -1;
 }

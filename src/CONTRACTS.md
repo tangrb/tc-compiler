@@ -136,7 +136,11 @@ contract check.
   state the RSS unit/scope and must not be used as a language contract.
 - `TC_FRONTEND_MEMORY_STATS` is a default-off host-only statistics build. It records
   arena block payload/peak, copy, vector and DI counters for the private frontend-memory
-  probe and `TC_FRONTEND_MEMORY_STATS_OUT` exit snapshot. It adds no product CLI option,
+  probe and `TC_FRONTEND_MEMORY_STATS_OUT` exit snapshot. The same build records private
+  `frontend_performance` lookup calls, hash probes, string comparisons, direct-map accesses,
+  index insert/grow/rehash/zero-slot counts and per-index allocation/copy/peak counters for
+  SEM, CT, IRGen and the three AOT emitters. Counters saturate closed and the snapshot marks
+  saturation; formal fixtures must reject a saturated snapshot. It adds no product CLI option,
   no freestanding fields and no target-runtime dependency.
   The snapshot is written to a private same-directory temporary file and atomically
   renamed only after a complete write; source/import aliases are rejected before reading.
@@ -158,6 +162,14 @@ contract check.
   candidate and baseline observational reports.
   Allocation counts are arena block allocations from the underlying allocator; arena
   suballocations are reported separately.
+  The G16c B0 model reproduces retained-member index growth per module. The current growth
+  condition uses `module->nretained` (the final member count) rather than the number already
+  inserted, so early growth is deterministic but overallocates; M2 must audit and tighten it
+  without changing first-member order, duplicate diagnostics or retained lookup identity.
+  G16c observational RSS is the child-process high-water mark reported by `getrusage`; it is
+  repeatable only as an observation and never enters deterministic comparison or a hard threshold.
+  G16c observational reports require a separate default-off Release companion build; the time
+   CTest entry configures and builds `<build-dir>-time` with the candidate C compiler before sampling.
 - Hosted arena blocks grow from 64 KiB through 1 MiB as cumulative payload grows;
   ConstructScratchArena uses a compact 4 KiB geometric policy for small builders and grows to
   1 MiB for large builders. Analysis-owned compilation/SEM/function/CT/IR-builder/frozen-IR arenas
@@ -1167,7 +1179,7 @@ Current implementation status:
 | 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds |
 | 0.0.52 G16a core frontend memory | compact analysis arenas, older-block-preserving host arena release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, strict non-sanitizer time checks with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, W32/W64 DI automation, complete `parse_other`/IR copied-byte telemetry, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 with `time_sampling` implemented; typed stress/reproducible/ASan/long-branch evidence, exact rollback-tag commit binding, strict closeout logs/JUnit and actual-compiler identity are validated; G16a PASS and released in v0.0.52; the existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3` |
 | 0.0.52 G16b scale evidence | FM-14/FM-15 Bfa/Bfb deterministic and observational reports, M4 not-applicable decision validation, Bfb/FM-14 reproducible builds, dual G16a/G16b evidence generation and attestation, typed supplemental semantic validation, and Release workflow enforcement implemented; G16b PASS and released in v0.0.52 |
-| 0.0.53 G16c compile-performance architecture | pre-M0 detailed design, test plan, draft PhaseSpec, acceptance plan and performance/evidence schemas define member/field/local/CT/IR/label indexes, multi-file fixtures, raw samples, 16 mutations and AC01–AC12 evidence; no G16c product index/direct map, operation-count probe, dynamic AOT source-file table or G16c CTest is implemented; G17 implementation remains blocked until M0 freezes and G16c passes |
+| 0.0.53 G16c M0 compile-performance architecture | frozen PhaseSpec, 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, private operation/allocation/copy/peak counters, independent retained-index B0 and M1 local-index models, stage threshold evaluator, 15 formal thresholds, 24 hotspot wiring checks, contract/adversarial validators and G16c CTests implemented; product member/field/local/CT/IR/label indexes and dynamic AOT source-file tables remain M1–M3 work; G17 remains blocked until G16c passes |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

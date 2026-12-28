@@ -22,7 +22,7 @@ src/
   base/         assertions, version, canonical/display path context
   contract/     frozen-contract checks and zero-pass policy
   diagnostic/   closed 87-code set, generated table, first-diagnostic selection
-  frontend/     input arena num lex parse module sem ct irgen mem_stats vec string_pool
+  frontend/     input arena num lex parse module sem ct irgen mem_stats perf_stats vec string_pool
   ir/           type type_width instr operand block span region object address
                 structs pointer_state asm intrinsic print linemap
   runtime/      alloc io trap profile module_loader rt_config rt_memory rt_status wide
@@ -68,7 +68,8 @@ src/
   arguments. Instruction arrays use arena-backed geometric growth while preserving the frozen
   `TcBlock` layout; retained `TcInstr *` pointers are invalidated by growth.
 - `TC_FRONTEND_MEMORY_STATS` enables host-only frontend arena/copy/vector/DI counters and a private
-  probe snapshot. It is off by default and does not change the product CLI or freestanding runtime.
+  probe snapshot, plus G16c lookup/index operation and resource counters. It is off by default
+  and does not change the product CLI or freestanding runtime.
 - The 0.0.50 IR adds `TC_ASM` and private `TC_INTRINSIC`, typed auxiliary data, raw-line spans,
   managed labels, deterministic printing and source-mapped relocatable-object audit support.
   The private parser/IR interfaces are `TcParseAsm`, `TcInstrAux`, `TcAsmOperand` and `TcIntrinsicId`.
@@ -173,16 +174,15 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 166 CTests, including 86 fast tests. The optional
-  frontend-memory statistics build adds nine entries, for 175 total.
+- The default build registers 168 CTests, including 88 fast tests. The optional
+  frontend-memory statistics build registers 182 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16b are PASS; versions 0.0.48 through 0.0.52 are released.
-- The 0.0.53/G16c pre-M0 design, test and acceptance system covers member/field/local/CT/IR/label indexes,
-  multi-file fixtures, raw samples, 16 adversarial mutations and AC01–AC12 evidence mapping. The PhaseSpec
-  remains a draft; no G16c product capability or CTest entry is implemented yet, and G17 remains blocked
-  until M0 freezes and G16c passes.
-- Local verification on the current branch passes: 175/175 CTests, 51/51 closeout checks,
+- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and
+  commit binding. Product member/field/local/CT/IR/label indexes and the dynamic AOT source-file table
+  remain unimplemented, and G17 remains blocked until G16c passes.
+- Pre-release local verification for 0.0.52 passes: 175/175 CTests, 51/51 closeout checks,
   79/79 critical source/evidence mutants, 82 frontend-memory fail-closed checks, 8/8 focused
   ASan/UBSan checks (plus one fixture setup) and 419 release-workflow adversarial checks.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch

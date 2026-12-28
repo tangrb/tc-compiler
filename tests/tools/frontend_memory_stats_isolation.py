@@ -76,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     require(enabled_path.is_file(), "statistics snapshot was not written")
     snapshot = json.loads(enabled_path.read_text(encoding="utf-8"))
     require(set(snapshot) == {"stages", "driver_preflight", "vectors", "sem_di",
-                              "cli_arena_peak_bytes"}, "statistics snapshot fields differ")
+                              "cli_arena_peak_bytes", "frontend_performance"},
+            "statistics snapshot fields differ")
     require(snapshot["cli_arena_peak_bytes"] > 0, "statistics snapshot has zero arena peak")
     require(snapshot["stages"]["lex"]["peak"] > 0 and
             snapshot["stages"]["parse"]["peak"] > 0, "frontend stages were not recorded")

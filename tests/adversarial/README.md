@@ -18,7 +18,8 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 
 Seventeen entries are `fast`; `adversarial.backend_efficiency_m2`,
 `adversarial.backend_efficiency_m4`, `adversarial.mutation`,
-`adversarial.inline_asm` and `adversarial.runtime_layout` are `slow`. The mutation
+`adversarial.inline_asm`, `adversarial.runtime_layout` and
+`adversarial.frontend_performance` are `slow`. The mutation
 and layout entries build private repository copies under `.tmp/`.
 
 ## Mandatory development flow
@@ -68,6 +69,7 @@ review obligations at PR, candidate and release layers.
 | `adversarial.acceptance` | `acceptance_adversary.py` | Missing/duplicate shards, SKIP/disabled, identity mismatch, evidence tampering/path traversal and failed/incomplete resume rejection | `toolchain`, `fast` |
 | `adversarial.frontend_memory` | `frontend_memory_adversary.py` | PhaseSpec/fixture/report/evidence drift, evidence-root symlink escape, profile/freeze identity, allocation/struct-size thresholds, RSS separation, G16b Bfb reports, M4 not-applicable decisions, typed stress/reproducible/ASan/long-branch evidence, closeout log/JUnit, exact rollback-tag binding and conditional-item failure closure | `toolchain`, `fast` |
 | `adversarial.frontend_memory_lifecycle` | `frontend_memory_lifecycle_adversary.py` | 50 independent M3 rounds covering retained lookup, CT/IR ownership, raw-asm aux, field/switch graphs, diamond imports, scratch release, diagnostics and W32/W64/four-profile determinism | `toolchain`, `fast` |
+| `adversarial.frontend_performance` | `frontend_performance_adversary.py` | G16c report totals/profile, saturated counters, fixture hash drift, missing fixtures, empty/over-limit thresholds, reproducible baseline drift, observational aggregate drift, threshold identity drift, boundary sentinel drift and wrong fixture identity | `toolchain`, `slow` |
 | `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input, frame/call priority, three-backend FP-state save/restore, frontend scratch/vector/string contracts, cross-block DI order, statistics aliases/atomic publication, raw-asm preflight state, retained index, CT/IR ownership, scratch/ParseArena release, arena older-block preservation, strict time mode/iteration drift, candidate-bound reproducibility, copy/vector telemetry, evidence time sampling, report contracts and stage evidence | `toolchain`, `slow` |
 | `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 44 negative mutants | `toolchain`, `aot`, `slow` |
 

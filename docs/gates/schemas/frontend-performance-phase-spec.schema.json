@@ -60,11 +60,12 @@
     "evidence_schemas": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["phase_spec", "performance_report", "fixture_manifest", "gate_evidence"],
+      "required": ["phase_spec", "performance_report", "fixture_manifest", "boundary_manifest", "gate_evidence"],
       "properties": {
         "phase_spec": {"const": "docs/gates/schemas/frontend-performance-phase-spec.schema.json"},
         "performance_report": {"const": "docs/gates/schemas/frontend-performance-report.schema.json"},
         "fixture_manifest": {"const": "docs/gates/schemas/frontend-performance-fixture-manifest.schema.json"},
+        "boundary_manifest": {"const": "docs/gates/schemas/frontend-performance-boundary-manifest.schema.json"},
         "gate_evidence": {"const": "docs/gates/schemas/g16c-evidence.schema.json"}
       }
     },
@@ -220,6 +221,7 @@
                 "index_copied_bytes_max",
                 "index_peak_bytes_max",
                 "small_program_memory_regression_allowed",
+                "small_program_memory_peak_bytes_max",
                 "field_lookup_operations_max",
                 "ct_local_lookup_operations_max",
                 "ct_value_lookup_operations_max",
@@ -236,6 +238,7 @@
                 "index_copied_bytes_max": {"anyOf": [{"$ref": "#/$defs/bytes"}, {"type": "null"}]},
                 "index_peak_bytes_max": {"anyOf": [{"$ref": "#/$defs/bytes"}, {"type": "null"}]},
                 "small_program_memory_regression_allowed": {"type": ["boolean", "null"]},
+                "small_program_memory_peak_bytes_max": {"anyOf": [{"$ref": "#/$defs/bytes"}, {"type": "null"}]},
                 "field_lookup_operations_max": {"anyOf": [{"$ref": "#/$defs/bytes"}, {"type": "null"}]},
                 "ct_local_lookup_operations_max": {"anyOf": [{"$ref": "#/$defs/bytes"}, {"type": "null"}]},
                 "ct_value_lookup_operations_max": {"anyOf": [{"$ref": "#/$defs/bytes"}, {"type": "null"}]},
@@ -372,6 +375,7 @@
         "b0_identity",
         "host_matrix",
         "fixture_manifest",
+        "boundary_fixture_manifest",
         "baseline_reports",
         "ci_memory_limit_bytes",
         "measurement_key",
@@ -399,6 +403,12 @@
           "additionalProperties": false,
           "required": ["path", "sha256"],
           "properties": {"path": {"const": "tests/fixtures/frontend_performance/manifest.json"}, "sha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]}}
+        },
+        "boundary_fixture_manifest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {"path": {"const": "tests/fixtures/frontend_performance/boundary/manifest.json"}, "sha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]}}
         },
         "baseline_reports": {"type": "object"},
         "ci_memory_limit_bytes": {"$ref": "#/$defs/bytes"},

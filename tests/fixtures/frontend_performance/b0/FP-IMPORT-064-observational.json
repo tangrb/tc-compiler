@@ -1,0 +1,485 @@
+{
+  "schema": "tc-frontend-performance-v1",
+  "report_kind": "observational_full",
+  "phase": "B0",
+  "fixture_id": "FP-IMPORT-064",
+  "sources": [
+    {
+      "display_path": "FP-IMPORT-064/lib000.tc",
+      "bytes": 52,
+      "sha256": "79ecd8e18847a032692b43a786f841e5f3ef56380427cdf30e2e2e734a2a23a4"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib001.tc",
+      "bytes": 52,
+      "sha256": "221d09ed8264c9e924eec5484642f013a46518bcd4c945b33ac0bb055c2127ba"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib002.tc",
+      "bytes": 52,
+      "sha256": "f6940e9f490cf9ae0e8b251e171324b5d429128170f8ef8d700b51e6af9265a8"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib003.tc",
+      "bytes": 52,
+      "sha256": "bf6592539dda0e859b83980c1468e4479b5d9a8b02a9ac9988ff05e170b87f4b"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib004.tc",
+      "bytes": 52,
+      "sha256": "6e7901eddae2549513d3475151ed49c34275e90188a2b78fd8470495563a44f4"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib005.tc",
+      "bytes": 52,
+      "sha256": "80a4002255a94b4ca467dc91281ea1db67373dba114dc15b99cab2ee3ef42be7"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib006.tc",
+      "bytes": 52,
+      "sha256": "99d184a2578131e491cd94f4e4ed61dc9744bf7b9b57a09dcc980c8fa76ec628"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib007.tc",
+      "bytes": 52,
+      "sha256": "67eab1a13747bea692151e50ccbb871cf2604aac325931bf8e991b42dd986b85"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib008.tc",
+      "bytes": 52,
+      "sha256": "1f79c7da9fa60aa3d555d0ea0b098c73d2f6d98d53ad6cb4601a1b81772f3f68"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib009.tc",
+      "bytes": 52,
+      "sha256": "4712b76bc88996ce2ae5e4ee23d1bc106034ee7a4aa23e77db2f723b39e3756a"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib010.tc",
+      "bytes": 53,
+      "sha256": "6d8d08ad4c19919063684ab5bf1192c4702f4dd79e10abb9f715583aac48a8b9"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib011.tc",
+      "bytes": 53,
+      "sha256": "82b25e5b27a5a2aeddfd26decaf917237bf396823ab729fb89481a44a44679ec"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib012.tc",
+      "bytes": 53,
+      "sha256": "14fe39785c524bbe81f4818a21b322dc02163b1f286f6f4d98acfb5aa17d6794"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib013.tc",
+      "bytes": 53,
+      "sha256": "cc310c02309472dce3d12e9295d82642cf9e5d773f54d588a24a16d7c9fab5f8"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib014.tc",
+      "bytes": 53,
+      "sha256": "d57ef0219c23cabb6b20328a8f607de7d66c2da78d3600dde29220979d790a03"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib015.tc",
+      "bytes": 53,
+      "sha256": "da75727ec07fa50a10f6a08ee741df45b1790ea12067ed1d216763d42091845d"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib016.tc",
+      "bytes": 53,
+      "sha256": "32c9adaf2d74d35dffb2226126fcc80187bd04550177c6472826c54440005e11"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib017.tc",
+      "bytes": 53,
+      "sha256": "9730f817faeb93a88e27e4041d4f386df18634d8b5bfc7dd7f3b7ce2da3c724f"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib018.tc",
+      "bytes": 53,
+      "sha256": "3d41a56bedf7eaa16cc82b047e57372db82c1cc3d5fc24947e8e64674d68e6ae"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib019.tc",
+      "bytes": 53,
+      "sha256": "47e4b14db7b6afcb8943e096abf8f4442185e9d192c1def3be030c6c0ed0a2f5"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib020.tc",
+      "bytes": 53,
+      "sha256": "3e840d7770e33a150155f9f126e2e9cccdd896f5f4d094f839e1850632fb43c6"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib021.tc",
+      "bytes": 53,
+      "sha256": "e12fd48fbf201119dd8a4193570178642941f22ed7ba2aba650ad39b920670bb"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib022.tc",
+      "bytes": 53,
+      "sha256": "325d8b82151ba87a86049f2c8d11a2568b8e1aded04dc615821fee65ca5bdfb6"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib023.tc",
+      "bytes": 53,
+      "sha256": "e2a011fe591149dca7be4be37f44b53799b3786cd4cb5c50c51590c6badf0ad7"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib024.tc",
+      "bytes": 53,
+      "sha256": "69976c33d8081da7ca6ead0e2a11bb1298b27db413c87a3db1921ab3903c1f59"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib025.tc",
+      "bytes": 53,
+      "sha256": "d95a41c7710ccdc4a30955db9f2132dea89809c76130e94507afb5faad23dae2"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib026.tc",
+      "bytes": 53,
+      "sha256": "05d9906ed7d49f4a09666932cc5ed0d9827b946b30dd7e3ff1a1e7095373fd08"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib027.tc",
+      "bytes": 53,
+      "sha256": "f1fa065929d407320a3d934020f8cdb392edbf1013f509d623b3bb7a7759201a"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib028.tc",
+      "bytes": 53,
+      "sha256": "1d5110b0822a56b22607dc3b085850a8c36e67798899c60b87d5bf26eab496c0"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib029.tc",
+      "bytes": 53,
+      "sha256": "7ac557bc619eaf7964ab0645d06b30350aa9713e17bdac1d2bd3f2d5d497f79e"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib030.tc",
+      "bytes": 53,
+      "sha256": "c839dd469583b1d1f251e953b5b559e6a018b381a641095be8dffc6ebb1b7386"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib031.tc",
+      "bytes": 53,
+      "sha256": "e01088bac717d865f462bd250676a0a73d56bb9eebad57dc9456d3e232f0e05a"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib032.tc",
+      "bytes": 53,
+      "sha256": "6bee254f509179c073f3a3e3b49bddfcf7b570c825d88dd2a1b881a6c736d1d4"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib033.tc",
+      "bytes": 53,
+      "sha256": "345b59f8e1571ad886f2691f3f4bcc2dd46f00f336027175f85bfca88186c5e2"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib034.tc",
+      "bytes": 53,
+      "sha256": "c78654d6c6e1b1bc9a8f3fd6235deeb327cb6245064d24fe4673c8dfe5a34d23"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib035.tc",
+      "bytes": 53,
+      "sha256": "e1a11ec0058ef953d0faba58e8323f65a22efbe4ac3bbde446bd0ef2760788c3"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib036.tc",
+      "bytes": 53,
+      "sha256": "14a03d77b5477ab4b1475edf5e2f0debbfd9a663c5c20d524713e833668bc45c"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib037.tc",
+      "bytes": 53,
+      "sha256": "3394a095502cedec4dd341bf1ee487dca1bbedce369c8a54298601ff85bda219"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib038.tc",
+      "bytes": 53,
+      "sha256": "f76f7d380752b932e703c3b8d6753cd9e369bec33e5f153207a6934f968291b3"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib039.tc",
+      "bytes": 53,
+      "sha256": "7b2908ee2046ab52e5e91a606a6234001489f32de0845801d30558aae4260dca"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib040.tc",
+      "bytes": 53,
+      "sha256": "edee564bf48c37d76b99472069c8baa8f166be0bb4f5c1c6e64ec7eeb1b16151"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib041.tc",
+      "bytes": 53,
+      "sha256": "a14c9a7f8c788a68c39f20a2c3d2f8c25efc53bf6d327547be59356b7b43c933"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib042.tc",
+      "bytes": 53,
+      "sha256": "d6efddb8c048a6356ab57e52699a8a90f59fbf8b4211073378a26231963c0b51"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib043.tc",
+      "bytes": 53,
+      "sha256": "62a5e821d3cfb64fb7a7cccf33e3dd9cc54544831b52bf06da03965b9c496f3b"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib044.tc",
+      "bytes": 53,
+      "sha256": "c7552bdd0f04bb29b05b6f76c91e7e05fb0918766a9608b3c819d8f4a6f7565c"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib045.tc",
+      "bytes": 53,
+      "sha256": "b2d6483e31dbc5ecb703434c933c97c506254d649ce7ba3656a15a62e1a1d971"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib046.tc",
+      "bytes": 53,
+      "sha256": "4dfddb208d4b4c1ddc421745f0ca5f5bafb691a90e5560fd5e38626bda8598e9"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib047.tc",
+      "bytes": 53,
+      "sha256": "5fa81201dece8318cbed0186d70b32966b44915d5182bf5200e5c02612f72c80"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib048.tc",
+      "bytes": 53,
+      "sha256": "8be0edcd947724ec140cb18dbe76e9f3c3e47cff242d03c7912ebece541c1c91"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib049.tc",
+      "bytes": 53,
+      "sha256": "94f95a0fb903bc7640910ad97bb271d6e670d93420497b0df6541de2424958b5"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib050.tc",
+      "bytes": 53,
+      "sha256": "5d649239830384efac91decea9991c08f9c77d6227ccb8ce8160b78b2255ef10"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib051.tc",
+      "bytes": 53,
+      "sha256": "407ac67c1083b1cdb697b1269d71b1734ef9426cac025c337413b9215a0b754c"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib052.tc",
+      "bytes": 53,
+      "sha256": "ee6822126a50525fc0bb9a1191243e560ac8bc13294e98965f787dbb379e4dbd"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib053.tc",
+      "bytes": 53,
+      "sha256": "cf266cdf1241e6912a8a9f70e802f6870cfd9ee36802b47920e4b343b7ad56ca"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib054.tc",
+      "bytes": 53,
+      "sha256": "cee89b4fc53d4f50be69b8b54fb123cb7153675206372c6cd137fd0a977159fb"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib055.tc",
+      "bytes": 53,
+      "sha256": "6cbaf9f23f0e39553c3ee427ca6b7074eabaf69e03f402be9e38291dd45d1d1f"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib056.tc",
+      "bytes": 53,
+      "sha256": "e565edea3f62b1a724ad02efa7c46f8be6f17949055430c825a08daa4e62f615"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib057.tc",
+      "bytes": 53,
+      "sha256": "98380ed83ee5134c1d1bb8b1727c2a43c2c342779c1ec09dd32593c483223261"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib058.tc",
+      "bytes": 53,
+      "sha256": "c224da5e202d2adb201bca983c2c983e018f1a7036c23f0576997ac260753398"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib059.tc",
+      "bytes": 53,
+      "sha256": "623c643656227e86725fa38613a978206bf9892042f0fb404f233329ca62bb57"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib060.tc",
+      "bytes": 53,
+      "sha256": "ebdd95ba79366e786f3d20cace5d45ffacf6df2861a8f9ce11724b7eb871b4f9"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib061.tc",
+      "bytes": 53,
+      "sha256": "092720d943fc86980da52713f2b30d443d6a01f6a99c4a5740fa279b07da449e"
+    },
+    {
+      "display_path": "FP-IMPORT-064/lib062.tc",
+      "bytes": 53,
+      "sha256": "6e0fabee0fda831e33979fde985b7cbb775ca91d1cccaf0eb1e18280a135df45"
+    },
+    {
+      "display_path": "FP-IMPORT-064/root.tc",
+      "bytes": 3096,
+      "sha256": "756ce2eb68872fabbfb8b96eaa4124e44154f887dff8e6f08ff2cc13ba511d12"
+    }
+  ],
+  "build": {
+    "commit": "cc49790e4a29173fc75423a8770582ffc939e5c9",
+    "build_type": "Release",
+    "clang_version": "Homebrew clang version 23.1.5",
+    "host_arch": "arm64",
+    "host_bitness": 64,
+    "os": "Darwin",
+    "profile": "aarch64-linux-user",
+    "checked": false,
+    "optimization_level": "O3",
+    "toolchain_manifest_sha256": "dc0bd83ea5fc71ed4515a8ebeff5ae798ab64d7d96f9f5d464d1b55b0aeca77a",
+    "measurement_script_sha256": "a61e98b79468a66a15a2c85ab9bce928d34808d1114ecab02c36c99838241dc3",
+    "binary_sha256": "6f1df67f57a3f58f2d27e5618abb73b29bf7623469a2a5f33a41c82d978396d2",
+    "source_tree_sha256": "28539bb2132c76d8952894939905528bbe42d5c913751e07b272179197823fbb",
+    "worktree_dirty": true,
+    "stats_build": false
+  },
+  "fixture_manifest_sha256": "6c4cc5e2a40dc8a3e0b255551ffa21b4243fc79d2a210f93461f8783ee3b4f57",
+  "topology": {
+    "modules": 64,
+    "members": 126,
+    "fields": 0,
+    "locals": 63,
+    "ct_locals": 0,
+    "functions": 63,
+    "statics": 0,
+    "labels": 0,
+    "source_files": 64,
+    "module_members": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      63
+    ]
+  },
+  "sampling": {
+    "warmup": 1,
+    "repeats": 5,
+    "samples": [
+      {
+        "repeat_index": 0,
+        "process_peak_rss_bytes": 4227072,
+        "wall_time_ns": 52017292,
+        "user_time_ns": 5478000,
+        "system_time_ns": 44443999
+      },
+      {
+        "repeat_index": 1,
+        "process_peak_rss_bytes": 4308992,
+        "wall_time_ns": 69234000,
+        "user_time_ns": 5912999,
+        "system_time_ns": 51086000
+      },
+      {
+        "repeat_index": 2,
+        "process_peak_rss_bytes": 4308992,
+        "wall_time_ns": 51365250,
+        "user_time_ns": 5483000,
+        "system_time_ns": 44184000
+      },
+      {
+        "repeat_index": 3,
+        "process_peak_rss_bytes": 4308992,
+        "wall_time_ns": 51062625,
+        "user_time_ns": 5426000,
+        "system_time_ns": 43946999
+      },
+      {
+        "repeat_index": 4,
+        "process_peak_rss_bytes": 4308992,
+        "wall_time_ns": 51474417,
+        "user_time_ns": 5395000,
+        "system_time_ns": 44363000
+      }
+    ],
+    "aggregate": {
+      "wall_time_ns": {
+        "median": 51474417,
+        "cv": 0.12917044698609434
+      },
+      "user_time_ns": {
+        "median": 5478000,
+        "cv": 0.03427724644749286
+      },
+      "system_time_ns": {
+        "median": 44363000,
+        "cv": 0.060210945403870814
+      },
+      "process_peak_rss_bytes": {
+        "max": 4308992
+      }
+    }
+  },
+  "process_peak_rss_bytes": 4308992,
+  "wall_time_ns": 51474417,
+  "user_time_ns": 5478000,
+  "system_time_ns": 44363000
+}

@@ -132,7 +132,7 @@ Current capabilities, verification scope and limits are maintained in
 capability lists or test counts.
 
 - Current toolchain version is 0.0.52, language version is 0.0.50 and contract version is 2. G0–G16b PASS and v0.0.52 is released.
-- The 0.0.53/G16c pre-M0 design, test and acceptance system is in place. The PhaseSpec remains a draft; implementation must wait for B0, fixture hashes, formal thresholds and commit binding. No product capability or CTest entry is implemented yet, and G17 must wait for G16c to pass.
+- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds and PhaseSpec commit binding, and the related CTests are registered. Product indexes and the dynamic AOT source-file table remain unimplemented, and G17 must wait for G16c to pass.
 - 0.0.52 G16a/G16b PASS with active tags `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; signed evidence, CI/ASan and Release acceptance are complete.
 - Current contracts, tests and release process require exact rollback-tag binding, signed long-branch evidence, read-only default CI permissions and identity-checked AOT workspace cleanup.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),

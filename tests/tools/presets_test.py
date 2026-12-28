@@ -80,9 +80,16 @@ FIXED_LABELS = {
     "frontend.memory_reproducible": {"toolchain", "slow", "evidence", "evidence-lane-3"},
     "frontend.memory_preflight": {"unit", "slow", "evidence", "evidence-lane-2"},
     "adversarial.frontend_memory_lifecycle": {"toolchain", "fast"},
+    "toolchain.frontend_performance_contract": {"toolchain", "fast"},
+    "toolchain.frontend_performance_fixtures": {"toolchain", "fast"},
+    "frontend.performance_unit": {"unit", "toolchain", "fast"},
+    "frontend.performance_scale": {"toolchain", "slow"},
+    "frontend.performance_time": {"toolchain", "slow"},
+    "frontend.performance_reproducible": {"toolchain", "slow"},
+    "adversarial.frontend_performance": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 166
-FAST_CTESTS = 86
+TOTAL_CTESTS = 168
+FAST_CTESTS = 88
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "harness.selftest_stress",
@@ -151,6 +158,10 @@ def main() -> int:
         expected_jobs = 2 if name == "macos-dev-full" else 4
         check(test[name].get("execution", {}).get("jobs") == expected_jobs,
               f"{name} uses {expected_jobs} CTest jobs")
+        if name == "macos-dev-full":
+            check(variables.get("TC_FRONTEND_PERFORMANCE_TIME_BUILD") ==
+                  "${sourceDir}/.tmp/build-macos-dev-full-time",
+                  "macOS full preset binds the Stats-OFF companion build")
     check(test["macos-dev"].get("filter", {}).get("include", {}).get("label") == "^fast$",
           "macOS dev preset selects the fast label")
     check("filter" not in test["macos-dev-full"],
@@ -625,7 +636,7 @@ def main() -> int:
         stats_enabled = (cache_path.is_file() and
                          "TC_FRONTEND_MEMORY_STATS:BOOL=ON" in
                          cache_path.read_text(encoding="utf-8", errors="replace"))
-        expected_tests = TOTAL_CTESTS + (9 if stats_enabled else 0)
+        expected_tests = TOTAL_CTESTS + (14 if stats_enabled else 0)
         check(len(tests) == expected_tests,
               f"CTest registers {expected_tests} tests, got {len(tests)}")
     fast_count = 0
@@ -676,7 +687,7 @@ def main() -> int:
             fast_count += 1
             check("aot" not in labels, f"{name} fast does not require AOT tooling")
             check(not FAST_FORBIDDEN.search(name), f"{name} fast excludes slow/tooling cases")
-    expected_fast = FAST_CTESTS + (4 if stats_enabled else 0)
+    expected_fast = FAST_CTESTS + (5 if stats_enabled else 0)
     check(fast_count == expected_fast,
           f"fast label selects {expected_fast} tests, got {fast_count}")
     runner = subprocess.run(

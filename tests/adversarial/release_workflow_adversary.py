@@ -323,12 +323,14 @@ def asan_matrix_failures(text: str) -> list[str]:
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
             "--exclude '^frontend\\.memory_reproducible$'",
+            "--exclude '^frontend\\.performance_time$'",
             "name: build-linux-asan", "build-artifact.py unpack"),
         "asan-evidence-shards": (
             "needs: build-asan", "shard_index: [4, 5, 6, 7]",
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
             "--exclude '^frontend\\.memory_reproducible$'",
+            "--exclude '^frontend\\.performance_time$'",
             "name: build-linux-asan", "build-artifact.py unpack"),
         "asan-core": (
             "needs: [build-asan, asan-core-shards, asan-evidence-shards]",
@@ -336,6 +338,7 @@ def asan_matrix_failures(text: str) -> list[str]:
             "--phase aggregate", "--target-phase ctest",
             "--shard-count 8", "--evidence-shards 4",
             "--exclude '^frontend\\.memory_reproducible$'",
+            "--exclude '^frontend\\.performance_time$'",
             "name: acceptance-reports-asan-core", "build-artifact.py unpack"),
         "asan-gates-shards": (
             "needs: build-asan", "shard_index: [0, 1]",
@@ -752,6 +755,8 @@ def main() -> int:
             "candidate-acceptance-bundle", "forged-candidate-bundle", 1)),
             ("asan-bundle-reproducible-included", release.replace(
                 "            --ctest-exclude '^frontend\\.memory_reproducible$' \\\n", "", 1)),
+        ("asan-bundle-performance-time-included", release.replace(
+            "            --ctest-exclude '^frontend\\.performance_time$' \\\n", "", 1)),
         ("g16-bundle-artifact", release.replace(
             "g16a-evidence-bundle", "forged-g16a-evidence-bundle", 1)),
         ("g16b-bundle-artifact", release.replace(
@@ -1046,6 +1051,8 @@ def main() -> int:
                 "build-artifact.py unpack", "true", 1)),
             ("asan-reproducible-included", asan.replace(
                 "--exclude '^frontend\\.memory_reproducible$'", "", 1)),
+        ("asan-performance-time-included", asan.replace(
+            "--exclude '^frontend\\.performance_time$'", "", 1)),
             ("asan-core-matrix-missing", asan.replace(
                 "shard_index: [0, 1, 2, 3]", "shard_index: [0]", 1)),
             ("asan-evidence-lane-missing", asan.replace(
