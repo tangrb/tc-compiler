@@ -128,7 +128,7 @@ def parse_local_tables(files: dict[str, bytes]) -> list[list[str]]:
     for path in sorted(files):
         text = files[path].decode("utf-8")
         module_kind = None
-        block: str | None = None
+        blocks: list[str] = []
         current: list[str] | None = None
         for raw_line in text.splitlines():
             line = raw_line.strip()
@@ -137,8 +137,8 @@ def parse_local_tables(files: dict[str, bytes]) -> list[list[str]]:
                 if module_kind == "#program":
                     current = []
                 continue
-            if line.startswith("struct "):
-                block = "struct"
+            if line.startswith("struct ") or line.startswith("public struct "):
+                blocks.append("struct")
                 continue
             if line.startswith("func ") or line.startswith("public func "):
                 match = re.match(r"(?:public )?func\s+\S+\(([^)]*)\)", line)
@@ -148,18 +148,25 @@ def parse_local_tables(files: dict[str, bytes]) -> list[list[str]]:
                     name = _local_name(parameter.strip(), ("",))
                     if name:
                         current.append(name)
-                block = "func"
+                blocks.append("func")
                 continue
             if line == "end":
+                block = blocks.pop() if blocks else None
                 if block == "func":
                     require(current is not None, "function local table is missing")
                     tables.append(current)
                     current = None
-                block = None
                 continue
-            if block is not None:
-                if block == "func":
+            if line.startswith("unsafe") or line.startswith("asm "):
+                blocks.append("other")
+                continue
+            if blocks:
+                if "func" in blocks:
                     name = _local_name(line, ("var ", "const "))
+                    if name:
+                        current.append(name)
+                elif module_kind == "#program" and "struct" not in blocks:
+                    name = _local_name(line, ("var ",))
                     if name:
                         current.append(name)
                 continue
@@ -230,6 +237,14 @@ def selftest() -> dict:
     prediction = predict_local_operations(files, 1)
     require(prediction["tables"] and prediction["max_probe_chain"] >= 1,
             "local-table parser produced no model")
+    nested = {
+        "lib.tc": (b"#lib\npublic func f() void then\nunsafe then\n"
+                   b"var x: int32 = copy int32, 1\nend\n"
+                   b"var y: int32 = copy int32, 2\n_ = return\nend\n"),
+        "root.tc": b"#program\nimport lib\n",
+    }
+    require(parse_local_tables(nested) == [["x", "y"], []],
+            "nested block parsing corrupted the local table")
     return {"collision_chain": 12, "growth_capacity": grown.capacity,
             "call40_tables": len(prediction["tables"]),
             "call40_max_chain": prediction["max_probe_chain"]}
