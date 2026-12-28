@@ -123,6 +123,22 @@ def _local_name(line: str, keywords: tuple[str, ...]) -> str | None:
     return None
 
 
+def _function_params(line: str) -> str | None:
+    match = re.search(r"\bfunc\s+[A-Za-z_][A-Za-z0-9_]*\s*\(", line)
+    if match is None:
+        return None
+    start = match.end()
+    depth = 1
+    for index in range(start, len(line)):
+        if line[index] == "(":
+            depth += 1
+        elif line[index] == ")":
+            depth -= 1
+            if depth == 0:
+                return line[start:index]
+    raise ModelError("unterminated function parameter list")
+
+
 def parse_local_tables(files: dict[str, bytes]) -> list[list[str]]:
     tables: list[list[str]] = []
     for path in sorted(files):
@@ -140,12 +156,14 @@ def parse_local_tables(files: dict[str, bytes]) -> list[list[str]]:
             if line.startswith("struct ") or line.startswith("public struct "):
                 blocks.append("struct")
                 continue
-            if line.startswith("func ") or line.startswith("public func "):
-                match = re.match(r"(?:public )?func\s+\S+\(([^)]*)\)", line)
-                require(match is not None, f"cannot parse function signature in {path}")
+            parameters = _function_params(line)
+            if parameters is not None:
                 current = []
-                for parameter in match.group(1).split(","):
-                    name = _local_name(parameter.strip(), ("",))
+                for parameter in parameters.split(","):
+                    parameter_match = re.match(
+                        r"(?:@\S+\s+)*([A-Za-z_][A-Za-z0-9_]*)",
+                        parameter.strip())
+                    name = parameter_match.group(1) if parameter_match else None
                     if name:
                         current.append(name)
                 blocks.append("func")
@@ -238,12 +256,13 @@ def selftest() -> dict:
     require(prediction["tables"] and prediction["max_probe_chain"] >= 1,
             "local-table parser produced no model")
     nested = {
-        "lib.tc": (b"#lib\npublic func f() void then\nunsafe then\n"
+        "lib.tc": (b"#lib\npublic @safe func f(@align(1) p: int32) void then\n"
+                   b"unsafe then\n"
                    b"var x: int32 = copy int32, 1\nend\n"
                    b"var y: int32 = copy int32, 2\n_ = return\nend\n"),
         "root.tc": b"#program\nimport lib\n",
     }
-    require(parse_local_tables(nested) == [["x", "y"], []],
+    require(parse_local_tables(nested) == [["p", "x", "y"], []],
             "nested block parsing corrupted the local table")
     return {"collision_chain": 12, "growth_capacity": grown.capacity,
             "call40_tables": len(prediction["tables"]),
