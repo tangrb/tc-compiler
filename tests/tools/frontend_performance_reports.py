@@ -44,7 +44,7 @@ def metric_payload(report: dict) -> dict:
 
 
 def build_identity_payload(report: dict) -> dict:
-    keys = ("commit", "build_type", "host_arch", "host_bitness", "os", "profile",
+    keys = ("build_type", "host_arch", "host_bitness", "os", "profile",
             "checked", "optimization_level", "toolchain_manifest_sha256",
             "measurement_script_sha256", "binary_sha256", "source_tree_sha256",
             "worktree_dirty", "stats_build")
