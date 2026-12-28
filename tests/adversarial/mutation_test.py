@@ -1037,6 +1037,74 @@ MUTANTS = [
                  "--tc-vm", "{build}/src/driver/tc-vm",
                  "--work-dir", "{build}/mutation-g16c-m1-irgen-local-index-omission"],
     },
+    {
+        "name": "g16c-m2-sem-member-index-omission",
+        "file": "src/frontend/sem.c",
+        "old": "        for (i = 0; i < module->nmembers; i++) {\n"
+               "            sem_index_status(\n"
+               "                an, tc_name_index_insert(\n"
+               "                        &an->sem_scratch, TC_PERF_INDEX_SEM_MEMBER,\n"
+               "                        &module->member_index, sem_member_key, module,\n"
+               "                        module->nmembers, i));\n"
+               "        }",
+        "new": "        (void)i;",
+        "target": "tc-vm",
+        "test": [sys.executable,
+                 str(ROOT / "tests/adversarial/frontend_member_index_adversary.py"),
+                 "--tc-vm", "{build}/src/driver/tc-vm",
+                 "--work-dir", "{build}/mutation-g16c-m2-sem-member-index-omission"],
+    },
+    {
+        "name": "g16c-m2-sem-field-index-omission",
+        "file": "src/frontend/sem.c",
+        "old": "            sem_index_status(\n"
+               "                an, tc_name_index_insert(\n"
+               "                        &an->arena, TC_PERF_INDEX_SEM_FIELD,\n"
+               "                        &slot->field_index, sem_field_key, def,\n"
+               "                        structure->nfields, i));",
+        "new": "            (void)i;",
+        "target": "tc-vm",
+        "test": [sys.executable,
+                 str(ROOT / "tests/adversarial/frontend_member_index_adversary.py"),
+                 "--tc-vm", "{build}/src/driver/tc-vm",
+                 "--work-dir", "{build}/mutation-g16c-m2-sem-field-index-omission"],
+    },
+    {
+        "name": "g16c-m2-ct-decl-map-offset",
+        "file": "src/frontend/ct.c",
+        "old": "            map->decl_to_slot[i] = di;",
+        "new": "            map->decl_to_slot[i] = di + 1u;",
+        "target": "tc-vm",
+        "test": [sys.executable,
+                 str(ROOT / "tests/adversarial/frontend_member_index_adversary.py"),
+                 "--tc-vm", "{build}/src/driver/tc-vm",
+                 "--work-dir", "{build}/mutation-g16c-m2-ct-decl-map-offset"],
+    },
+    {
+        "name": "g16c-m2-irgen-function-map-omission",
+        "file": "src/frontend/irgen.c",
+        "old": "            b->func_ids[mi][i] = out->id;",
+        "new": "            b->func_ids[mi][i] = UINT32_MAX;",
+        "target": "tc-vm",
+        "test": [sys.executable,
+                 str(ROOT / "tests/adversarial/frontend_member_index_adversary.py"),
+                 "--tc-vm", "{build}/src/driver/tc-vm",
+                 "--work-dir", "{build}/mutation-g16c-m2-irgen-function-map-omission"],
+    },
+    {
+        "name": "g16c-m2-irgen-label-index-omission",
+        "file": "src/frontend/irgen.c",
+        "old": "        int status = tc_name_index_insert(\n"
+               "            &b->an->ir_builder, TC_PERF_INDEX_IR_LABEL, &u.label_index,\n"
+               "            ir_label_key, &u, u.nlabels, i);",
+        "new": "        int status = 1;\n"
+               "        (void)i;",
+        "target": "tc-vm",
+        "test": [sys.executable,
+                 str(ROOT / "tests/adversarial/frontend_member_index_adversary.py"),
+                 "--tc-vm", "{build}/src/driver/tc-vm",
+                 "--work-dir", "{build}/mutation-g16c-m2-irgen-label-index-omission"],
+    },
 ]
 
 

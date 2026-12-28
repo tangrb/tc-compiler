@@ -4,10 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#ifdef TC_FRONTEND_MEMORY_STATS
-
-#include <stdio.h>
-
 typedef enum {
     TC_PERF_MEMBER = 0,
     TC_PERF_FIELD,
@@ -34,6 +30,10 @@ typedef enum {
     TC_PERF_INDEX_AOT_SOURCE_FILE,
     TC_PERF_INDEX_COUNT
 } TcPerfIndexKind;
+
+#ifdef TC_FRONTEND_MEMORY_STATS
+
+#include <stdio.h>
 
 typedef struct {
     uint64_t lookup_calls[TC_PERF_LOOKUP_COUNT];

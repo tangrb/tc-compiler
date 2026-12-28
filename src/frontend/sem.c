@@ -30,11 +30,7 @@ typedef struct {
     int type_failed;
 } TcLocal;
 
-typedef struct {
-    uint32_t *slots; /* local index + 1; zero is empty */
-    size_t cap;
-    size_t count;
-} SemLocalIndex;
+typedef TcNameIndex SemLocalIndex;
 
 typedef struct {
     TcAnalysis *an;
@@ -58,6 +54,7 @@ typedef struct {
     const char **labels;
     TcSpan *label_spans;
     size_t nlabels;
+    TcNameIndex label_index;
     TcSpan mnemonic_span;
     int stmt_index;
     int module_const_init;
@@ -70,6 +67,55 @@ typedef struct {
     uint32_t diag_unit;
     TcArena *scratch;
 } Sem;
+
+static const char *sem_member_key(const void *context, size_t index) {
+    const TcModuleSem *module = (const TcModuleSem *)context;
+    return module->members[index].name;
+}
+
+static const char *sem_field_key(const void *context, size_t index) {
+    const TcStructDef *def = (const TcStructDef *)context;
+    return def->fields[index].name;
+}
+
+static const char *sem_label_key(const void *context, size_t index) {
+    const Sem *sem = (const Sem *)context;
+    return sem->labels[index];
+}
+
+static void sem_index_status(TcAnalysis *an, int status) {
+    if (status == 0) {
+        an->impl = TC_IMPL_OOM;
+        longjmp(an->env, 1);
+    }
+    if (status < 0) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+}
+
+static void sem_find_status(TcAnalysis *an, int status) {
+    if (status < 0) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+}
+
+static int find_label_index(const Sem *s, const char *name) {
+    size_t index = 0;
+    int found = tc_name_index_find_counted(
+        TC_PERF_LABEL, &s->label_index, sem_label_key, (void *)s, s->nlabels,
+        name, &index);
+    sem_find_status(s->an, found);
+    if (!found) {
+        return -1;
+    }
+    if (index > (size_t)INT_MAX) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+    return (int)index;
+}
 
 typedef struct {
     const TcType *type;
@@ -370,22 +416,24 @@ static TcStructSlot *struct_slot(TcAnalysis *an, uint32_t id) {
     return &an->structs[id];
 }
 
-static const TcField *find_struct_field(const TcStructDef *def,
+static const TcField *find_struct_field(TcAnalysis *an,
+                                        const TcStructDef *def,
                                         const char *name) {
-    size_t i;
+    size_t index = 0;
+    int found;
     if (def == NULL || name == NULL) {
         return NULL;
     }
-    tc_perf_stats_lookup_call(TC_PERF_FIELD);
-    for (i = 0; i < def->nfields; i++) {
-        tc_perf_stats_probe(TC_PERF_FIELD);
-        if (strcmp(def->fields[i].name, name) == 0) {
-            tc_perf_stats_comparison(TC_PERF_FIELD);
-            return &def->fields[i];
-        }
-        tc_perf_stats_comparison(TC_PERF_FIELD);
+    if (an == NULL || def->id >= an->nstructs ||
+        an->structs[def->id].def != def) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
     }
-    return NULL;
+    found = tc_name_index_find_counted(
+        TC_PERF_FIELD, &an->structs[def->id].field_index, sem_field_key, def,
+        def->nfields, name, &index);
+    sem_find_status(an, found);
+    return found ? &def->fields[index] : NULL;
 }
 
 /* Size of a value type in bytes; 0 with *ok = 0 for void/invalid. */
@@ -417,8 +465,9 @@ static uint64_t type_size(TcAnalysis *an, const TcType *t, int *ok) {
     return (uint64_t)bits / 8u;
 }
 
-const TcField *tc_sem_find_field(const TcStructDef *def, const char *name) {
-    return find_struct_field(def, name);
+const TcField *tc_sem_find_field(TcAnalysis *an, const TcStructDef *def,
+                                 const char *name) {
+    return find_struct_field(an, def, name);
 }
 
 unsigned tc_sem_type_bits(const TcAnalysis *an, const TcType *type) {
@@ -451,20 +500,19 @@ static int value_fits_unsigned(uint64_t magnitude, int negative, unsigned bits) 
 /* ------------------------------------------------------------------------- */
 
 static TcMember *find_member(TcModuleSem *module, const char *name) {
-    size_t i;
+    size_t index = 0;
+    int found;
     if (module == NULL || name == NULL) {
         return NULL;
     }
-    tc_perf_stats_lookup_call(TC_PERF_MEMBER);
-    for (i = 0; i < module->nmembers; i++) {
-        tc_perf_stats_probe(TC_PERF_MEMBER);
-        if (strcmp(module->members[i].name, name) == 0) {
-            tc_perf_stats_comparison(TC_PERF_MEMBER);
-            return &module->members[i];
-        }
-        tc_perf_stats_comparison(TC_PERF_MEMBER);
+    found = tc_name_index_find_counted(
+        TC_PERF_MEMBER, &module->member_index, sem_member_key, module,
+        module->nmembers, name, &index);
+    if (found < 0) {
+        module->analysis->impl = TC_IMPL_INTERNAL;
+        longjmp(module->analysis->env, 1);
     }
-    return NULL;
+    return found ? &module->members[index] : NULL;
 }
 
 static TcMember *find_member_in(TcAnalysis *an, uint32_t module,
@@ -710,26 +758,6 @@ static void sem_name_map_insert(TcAnalysis *an, SemNameMap *map,
     map->count++;
 }
 
-static void sem_name_map_insert_in(TcAnalysis *an, SemNameMap *map,
-                                   const char *name, size_t value,
-                                   TcArena *arena) {
-    size_t slot;
-    if (map->cap == 0u || map->count + 1u > map->cap - map->cap / 4u) {
-        sem_name_map_grow_in(an, map, arena);
-    }
-    slot = (size_t)(sem_name_hash(name) & (map->cap - 1u));
-    while (map->names[slot] != NULL) {
-        if (strcmp(map->names[slot], name) == 0) {
-            map->values[slot] = value;
-            return;
-        }
-        slot = (slot + 1u) & (map->cap - 1u);
-    }
-    map->names[slot] = name;
-    map->values[slot] = value;
-    map->count++;
-}
-
 static void build_members(TcAnalysis *an) {
     size_t mi;
     for (mi = 0; mi < an->nmodules; mi++) {
@@ -737,7 +765,22 @@ static void build_members(TcAnalysis *an) {
         TcParseModule *parse = module->info->parse;
         MemberVec vec;
         size_t i;
+        size_t map_bytes;
         memset(&vec, 0, sizeof(vec));
+        if (parse->nconsts > SIZE_MAX / sizeof(size_t)) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        map_bytes = (parse->nconsts == 0 ? 1u : parse->nconsts) *
+                    sizeof(size_t);
+        module->decl_to_member =
+            (size_t *)sem_alloc(an, map_bytes);
+        for (i = 0; i < parse->nconsts; i++) {
+            module->decl_to_member[i] = SIZE_MAX;
+        }
+        tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_MEMBER, map_bytes);
+        tc_perf_stats_index_zero_slots(TC_PERF_INDEX_SEM_MEMBER,
+                                       parse->nconsts);
         for (i = 0; i < parse->nimports; i++) {
             TcMember m;
             memset(&m, 0, sizeof(m));
@@ -789,6 +832,8 @@ static void build_members(TcAnalysis *an) {
             m.decl_index = i;
             m.parse_index = i;
             member_push(an, &vec, &m);
+            module->decl_to_member[i] = vec.count - 1u;
+            tc_perf_stats_index_insert(TC_PERF_INDEX_SEM_MEMBER);
         }
         for (i = 0; i < parse->nfuncs; i++) {
             TcMember m;
@@ -803,6 +848,19 @@ static void build_members(TcAnalysis *an) {
         }
         module->members = vec.members;
         module->nmembers = vec.count;
+        if (module->nmembers != 0u) {
+            sem_index_status(
+                an, tc_name_index_reserve(&an->sem_scratch,
+                                          TC_PERF_INDEX_SEM_MEMBER,
+                                          &module->member_index, module->nmembers));
+        }
+        for (i = 0; i < module->nmembers; i++) {
+            sem_index_status(
+                an, tc_name_index_insert(
+                        &an->sem_scratch, TC_PERF_INDEX_SEM_MEMBER,
+                        &module->member_index, sem_member_key, module,
+                        module->nmembers, i));
+        }
     }
 }
 
@@ -857,7 +915,7 @@ static void retained_index_insert(TcAnalysis *an, TcModuleSem *module,
     }
     tc_perf_stats_index_insert(TC_PERF_INDEX_SEM_MEMBER);
     if (module->name_cap == 0u ||
-        module->nretained + 1u > module->name_cap - module->name_cap / 4u) {
+        module->name_count + 1u > module->name_cap - module->name_cap / 4u) {
         retained_index_grow(an, module);
     }
     slot = (size_t)(sem_name_hash(module->retained[index].name) &
@@ -870,6 +928,7 @@ static void retained_index_insert(TcAnalysis *an, TcModuleSem *module,
         slot = (slot + 1u) & (module->name_cap - 1u);
     }
     module->name_slots[slot] = (uint32_t)(index + 1u);
+    module->name_count++;
 }
 
 int tc_sem_publish_retained(TcAnalysis *an) {
@@ -879,7 +938,14 @@ int tc_sem_publish_retained(TcAnalysis *an) {
     }
     for (mi = 0; mi < an->nmodules; mi++) {
         TcModuleSem *module = &an->modules[mi];
+        TcParseModule *parse = module->info->parse;
         size_t i;
+        size_t map_bytes;
+        if (parse->nconsts > SIZE_MAX / sizeof(size_t) ||
+            parse->nfuncs > SIZE_MAX / sizeof(uint32_t)) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
         if (module->nmembers > SIZE_MAX / sizeof(TcMemberRetained)) {
             an->impl = TC_IMPL_INTERNAL;
             longjmp(an->env, 1);
@@ -888,6 +954,44 @@ int tc_sem_publish_retained(TcAnalysis *an) {
             an, (module->nmembers == 0 ? 1u : module->nmembers) *
                     sizeof(TcMemberRetained));
         module->nretained = module->nmembers;
+        module->name_count = 0;
+        {
+            size_t unique_names = module->member_index.count;
+            size_t name_cap = tc_name_index_capacity_for(unique_names);
+            if (unique_names != 0u) {
+                if (name_cap == 0u || name_cap > SIZE_MAX / sizeof(uint32_t)) {
+                    an->impl = TC_IMPL_INTERNAL;
+                    longjmp(an->env, 1);
+                }
+                module->name_slots =
+                    (uint32_t *)an_alloc(an, name_cap * sizeof(uint32_t));
+                module->name_cap = name_cap;
+                tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_MEMBER,
+                                          name_cap * sizeof(uint32_t));
+                tc_perf_stats_index_zero_slots(TC_PERF_INDEX_SEM_MEMBER,
+                                               name_cap);
+            }
+        }
+        map_bytes = (parse->nconsts == 0 ? 1u : parse->nconsts) *
+                    sizeof(size_t);
+        module->retained_decl_to_member =
+            (size_t *)an_alloc(an, map_bytes);
+        for (i = 0; i < parse->nconsts; i++) {
+            module->retained_decl_to_member[i] = SIZE_MAX;
+        }
+        tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_MEMBER, map_bytes);
+        tc_perf_stats_index_zero_slots(TC_PERF_INDEX_SEM_MEMBER,
+                                       parse->nconsts);
+        map_bytes = (parse->nfuncs == 0 ? 1u : parse->nfuncs) *
+                    sizeof(uint32_t);
+        module->parse_to_retained_func =
+            (uint32_t *)an_alloc(an, map_bytes);
+        for (i = 0; i < parse->nfuncs; i++) {
+            module->parse_to_retained_func[i] = UINT32_MAX;
+        }
+        tc_perf_stats_index_alloc(TC_PERF_INDEX_CT_FUNCTION, map_bytes);
+        tc_perf_stats_index_zero_slots(TC_PERF_INDEX_CT_FUNCTION,
+                                       parse->nfuncs);
         for (i = 0; i < module->nmembers; i++) {
             const TcMember *src = &module->members[i];
             TcMemberRetained *dst = &module->retained[i];
@@ -907,10 +1011,25 @@ int tc_sem_publish_retained(TcAnalysis *an) {
             } else {
                 dst->result.value_type = src->result.value_type;
             }
+            if (src->kind == TC_MEM_CONST || src->kind == TC_MEM_STATIC) {
+                module->retained_decl_to_member[src->decl_index] = i;
+                tc_perf_stats_index_insert(TC_PERF_INDEX_SEM_MEMBER);
+            } else if (src->kind == TC_MEM_FUNC) {
+                if (i >= UINT32_MAX) {
+                    an->impl = TC_IMPL_INTERNAL;
+                    longjmp(an->env, 1);
+                }
+                module->parse_to_retained_func[src->parse_index] = (uint32_t)i;
+                tc_perf_stats_index_insert(TC_PERF_INDEX_CT_FUNCTION);
+            }
             retained_index_insert(an, module, i);
         }
         module->members = NULL;
         module->nmembers = 0;
+        module->member_index.slots = NULL;
+        module->member_index.cap = 0;
+        module->member_index.count = 0;
+        module->decl_to_member = NULL;
     }
     an->retained_published = 1;
     tc_sem_release_scratch(an);
@@ -933,25 +1052,93 @@ void tc_sem_release_scratch(TcAnalysis *an) {
     tc_arena_destroy(&an->sem_scratch);
 }
 
-static TcMemberRetained *find_retained_member(TcModuleSem *module,
-                                              const char *name) {
+static TcMemberRetained *find_retained_member_kind(TcModuleSem *module,
+                                                   const char *name,
+                                                   TcPerfLookupKind kind) {
     size_t slot;
+    (void)kind;
     if (module == NULL || name == NULL || module->name_cap == 0u) {
         return NULL;
     }
-    tc_perf_stats_lookup_call(TC_PERF_MEMBER);
+    tc_perf_stats_lookup_call(kind);
     slot = (size_t)(sem_name_hash(name) & (module->name_cap - 1u));
     while (module->name_slots[slot] != 0u) {
         TcMemberRetained *member = &module->retained[module->name_slots[slot] - 1u];
-        tc_perf_stats_probe(TC_PERF_MEMBER);
+        tc_perf_stats_probe(kind);
         if (strcmp(member->name, name) == 0) {
-            tc_perf_stats_comparison(TC_PERF_MEMBER);
+            tc_perf_stats_comparison(kind);
             return member;
         }
-        tc_perf_stats_comparison(TC_PERF_MEMBER);
+        tc_perf_stats_comparison(kind);
         slot = (slot + 1u) & (module->name_cap - 1u);
     }
     return NULL;
+}
+
+static TcMemberRetained *find_retained_member(TcModuleSem *module,
+                                              const char *name) {
+    return find_retained_member_kind(module, name, TC_PERF_MEMBER);
+}
+
+TcMemberRetained *tc_sem_retained_value_member(TcAnalysis *an,
+                                               uint32_t module_index,
+                                               size_t decl_index) {
+    TcModuleSem *module;
+    size_t index;
+    if (an == NULL) {
+        return NULL;
+    }
+    if (module_index >= an->nmodules) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    module = &an->modules[module_index];
+    if (decl_index >= module->info->parse->nconsts) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    index = module->retained_decl_to_member[decl_index];
+    if (index == SIZE_MAX) {
+        return NULL;
+    }
+    if (index >= module->nretained ||
+        (module->retained[index].kind != TC_MEM_CONST &&
+         module->retained[index].kind != TC_MEM_STATIC) ||
+        module->retained[index].decl_index != decl_index) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    return &module->retained[index];
+}
+
+TcMemberRetained *tc_sem_retained_func_member(TcAnalysis *an,
+                                             uint32_t module_index,
+                                             size_t parse_index) {
+    TcModuleSem *module;
+    size_t index;
+    if (an == NULL) {
+        return NULL;
+    }
+    if (module_index >= an->nmodules) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    module = &an->modules[module_index];
+    if (parse_index >= module->info->parse->nfuncs) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    index = module->parse_to_retained_func[parse_index];
+    if (index == UINT32_MAX) {
+        return NULL;
+    }
+    if (index >= module->nretained ||
+        module->retained[index].kind != TC_MEM_FUNC ||
+        module->retained[index].parse_index != parse_index) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    return &module->retained[index];
 }
 
 TcMemberRetained *tc_sem_find_retained_member(TcModuleSem *module,
@@ -1003,43 +1190,165 @@ static void check_duplicate_members(TcAnalysis *an) {
     }
 }
 
-static int body_has_local_named(const TcParseStmt *body, size_t n,
-                                const char *name, TcSpan *out_span) {
-    size_t i;
-    tc_perf_stats_lookup_call(TC_PERF_LOCAL);
-    for (i = 0; i < n; i++) {
-        tc_perf_stats_probe(TC_PERF_LOCAL);
-        if (body[i].kind == TC_STMT_VAR || body[i].kind == TC_STMT_CONST) {
-            const char *local = body[i].kind == TC_STMT_VAR
-                                    ? tc_parse_stmt_var_const(&body[i])->name
-                                    : tc_parse_stmt_cnst_const(&body[i])->name;
-            if (strcmp(local, name) == 0) {
-                tc_perf_stats_comparison(TC_PERF_LOCAL);
-                *out_span = body[i].kind == TC_STMT_VAR
-                                ? tc_parse_stmt_var_const(&body[i])->name_span
-                                : tc_parse_stmt_cnst_const(&body[i])->name_span;
-                return 1;
-            }
-            tc_perf_stats_comparison(TC_PERF_LOCAL);
-        }
-    }
-    return 0;
+typedef struct {
+    TcAnalysis *analysis;
+    TcNameIndex imports;
+    TcNameIndex locals;
+    const char **local_names;
+    TcSpan *local_spans;
+    size_t local_capacity;
+    size_t nlocals;
+} ImportConflictIndex;
+
+static const char *import_name_key(const void *context, size_t index) {
+    const TcParseModule *parse = (const TcParseModule *)context;
+    return parse->imports[index].name;
 }
 
-static int func_has_name(const TcParseFunc *func, const char *name,
-                         TcSpan *out_span) {
-    size_t i;
-    tc_perf_stats_lookup_call(TC_PERF_LOCAL);
-    for (i = 0; i < func->nparams; i++) {
-        tc_perf_stats_probe(TC_PERF_LOCAL);
-        if (strcmp(func->params[i].name, name) == 0) {
-            tc_perf_stats_comparison(TC_PERF_LOCAL);
-            *out_span = func->params[i].name_span;
-            return 1;
-        }
-        tc_perf_stats_comparison(TC_PERF_LOCAL);
+static const char *import_local_key(const void *context, size_t index) {
+    const ImportConflictIndex *indexes = (const ImportConflictIndex *)context;
+    return indexes->local_names[index];
+}
+
+static void import_index_add_local(TcAnalysis *an, ImportConflictIndex *indexes,
+                                   TcParseModule *parse, const char *name,
+                                   TcSpan span) {
+    size_t import_index = 0;
+    int imported = tc_name_index_find_raw(
+        &indexes->imports, import_name_key, parse, parse->nimports, name,
+        &import_index);
+    sem_find_status(an, imported);
+    if (!imported) {
+        return;
     }
-    return body_has_local_named(func->body, func->nbody, name, out_span);
+    {
+        size_t existing = 0;
+        int seen = tc_name_index_find_raw(
+            &indexes->locals, import_local_key, indexes, indexes->local_capacity,
+            name, &existing);
+        sem_find_status(an, seen);
+        if (seen) {
+            return;
+        }
+    }
+    if (indexes->nlocals >= indexes->local_capacity) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    indexes->local_names[indexes->nlocals] = name;
+    indexes->local_spans[indexes->nlocals] = span;
+    sem_index_status(
+        an, tc_name_index_insert(
+                &an->sem_scratch, TC_PERF_INDEX_SEM_LOCAL, &indexes->locals,
+                import_local_key, indexes, indexes->local_capacity,
+                indexes->nlocals));
+    indexes->nlocals++;
+}
+
+static void import_index_build(TcAnalysis *an, TcParseModule *parse,
+                               ImportConflictIndex *indexes) {
+    size_t capacity = parse->nbody;
+    size_t i;
+    size_t f;
+    memset(indexes, 0, sizeof(*indexes));
+    indexes->analysis = an;
+    for (f = 0; f < parse->nfuncs; f++) {
+        if (parse->funcs[f].nparams > SIZE_MAX - capacity ||
+            parse->funcs[f].nbody > SIZE_MAX - capacity -
+                                       parse->funcs[f].nparams) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        capacity += parse->funcs[f].nparams + parse->funcs[f].nbody;
+    }
+    sem_index_status(
+        an, tc_name_index_reserve(&an->sem_scratch,
+                                  TC_PERF_INDEX_SEM_MEMBER, &indexes->imports,
+                                  parse->nimports));
+    for (i = 0; i < parse->nimports; i++) {
+        sem_index_status(
+            an, tc_name_index_insert(
+                    &an->sem_scratch, TC_PERF_INDEX_SEM_MEMBER,
+                    &indexes->imports, import_name_key, parse, parse->nimports,
+                    i));
+    }
+    indexes->local_capacity = capacity < parse->nimports ? capacity
+                                                         : parse->nimports;
+    if (indexes->local_capacity != 0u) {
+        indexes->local_names = (const char **)sem_alloc(
+            an, indexes->local_capacity * sizeof(const char *));
+        indexes->local_spans = (TcSpan *)sem_alloc(
+            an, indexes->local_capacity * sizeof(TcSpan));
+        sem_index_status(
+            an, tc_name_index_reserve(&an->sem_scratch,
+                                      TC_PERF_INDEX_SEM_LOCAL, &indexes->locals,
+                                      indexes->local_capacity));
+    }
+    for (f = 0; f < parse->nfuncs; f++) {
+        const TcParseFunc *func = &parse->funcs[f];
+        for (i = 0; i < func->nparams; i++) {
+            import_index_add_local(an, indexes, parse, func->params[i].name,
+                                   func->params[i].name_span);
+        }
+        for (i = 0; i < func->nbody; i++) {
+            const TcParseStmt *stmt = &func->body[i];
+            if (stmt->kind == TC_STMT_VAR) {
+                import_index_add_local(
+                    an, indexes, parse, tc_parse_stmt_var_const(stmt)->name,
+                    tc_parse_stmt_var_const(stmt)->name_span);
+            } else if (stmt->kind == TC_STMT_CONST) {
+                import_index_add_local(
+                    an, indexes, parse, tc_parse_stmt_cnst_const(stmt)->name,
+                    tc_parse_stmt_cnst_const(stmt)->name_span);
+            }
+        }
+    }
+    for (i = 0; i < parse->nbody; i++) {
+        const TcParseStmt *stmt = &parse->body[i];
+        if (stmt->kind == TC_STMT_VAR) {
+            import_index_add_local(an, indexes, parse,
+                                   tc_parse_stmt_var_const(stmt)->name,
+                                   tc_parse_stmt_var_const(stmt)->name_span);
+        } else if (stmt->kind == TC_STMT_CONST) {
+            import_index_add_local(an, indexes, parse,
+                                   tc_parse_stmt_cnst_const(stmt)->name,
+                                   tc_parse_stmt_cnst_const(stmt)->name_span);
+        }
+    }
+}
+
+static int body_has_local_named(const ImportConflictIndex *indexes,
+                                const char *name, TcSpan *out_span) {
+    size_t index = 0;
+    int found = tc_name_index_find_counted(
+        TC_PERF_LOCAL, &indexes->locals, import_local_key, (void *)indexes,
+        indexes->local_capacity, name, &index);
+    sem_find_status(indexes->analysis, found);
+    if (!found) {
+        return 0;
+    }
+    *out_span = indexes->local_spans[index];
+    return 1;
+}
+
+static int func_has_name(const ImportConflictIndex *indexes, const char *name,
+                         TcSpan *out_span) {
+    return body_has_local_named(indexes, name, out_span);
+}
+
+static void emit_import_conflict(TcAnalysis *an, uint32_t module, TcSpan span,
+                                 TcSpan related) {
+    TcDiagnostic diag;
+    if (!tc_diag_make(&diag, TC_CE_IMPORT_NAME_CONFLICT, TC_STAGE_IMPORT,
+                      module, span.file, span.line, span.column)) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    diag.has_related = 1;
+    diag.related.file = related.file;
+    diag.related.line = related.line;
+    diag.related.column = related.column;
+    sem_push_import_diag(an, &diag);
 }
 
 /* IMPORT stage: an import name occupies the module namespace.  It must not
@@ -1049,92 +1358,36 @@ static void check_import_name_conflicts(TcAnalysis *an) {
     for (mi = 0; mi < an->nmodules; mi++) {
         TcModuleSem *module = &an->modules[mi];
         TcParseModule *parse = module->info->parse;
+        ImportConflictIndex indexes;
         size_t i;
+        if (parse->nimports == 0u) {
+            continue;
+        }
+        import_index_build(an, parse, &indexes);
         for (i = 0; i < parse->nimports; i++) {
             const char *name = parse->imports[i].name;
             TcSpan span = parse->imports[i].name_span;
-            size_t j;
-            int emitted = 0;
-            tc_perf_stats_lookup_call(TC_PERF_MEMBER);
-            for (j = 0; j < i && !emitted; j++) {
-                tc_perf_stats_probe(TC_PERF_MEMBER);
-                if (strcmp(parse->imports[j].name, name) == 0) {
-                    tc_perf_stats_comparison(TC_PERF_MEMBER);
-                    TcDiagnostic diag;
-                    if (!tc_diag_make(&diag, TC_CE_IMPORT_NAME_CONFLICT,
-                                      TC_STAGE_IMPORT, (uint32_t)mi, span.file,
-                                      span.line, span.column)) {
-                        an->impl = TC_IMPL_INTERNAL;
-                        longjmp(an->env, 1);
-                    }
-                    diag.has_related = 1;
-                    diag.related.file = parse->imports[j].name_span.file;
-                    diag.related.line = parse->imports[j].name_span.line;
-                    diag.related.column = parse->imports[j].name_span.column;
-                    sem_push_import_diag(an, &diag);
-                    emitted = 1;
-                }
-                tc_perf_stats_comparison(TC_PERF_MEMBER);
+            size_t prior = 0;
+            int found = tc_name_index_find_counted(
+                TC_PERF_MEMBER, &indexes.imports, import_name_key, parse,
+                parse->nimports, name, &prior);
+            sem_find_status(an, found);
+            if (found && prior < i) {
+                emit_import_conflict(an, (uint32_t)mi, span,
+                                     parse->imports[prior].name_span);
+                continue;
             }
-            for (j = 0; j < module->nmembers && !emitted; j++) {
-                TcMember *m = &module->members[j];
-                if (m->kind == TC_MEM_IMPORT) {
+            {
+                TcMember *member = find_member(module, name);
+                if (member != NULL && member->kind != TC_MEM_IMPORT) {
+                    emit_import_conflict(an, (uint32_t)mi, span, member->span);
                     continue;
-                }
-                tc_perf_stats_probe(TC_PERF_MEMBER);
-                if (strcmp(m->name, name) == 0) {
-                    tc_perf_stats_comparison(TC_PERF_MEMBER);
-                    TcDiagnostic diag;
-                    if (!tc_diag_make(&diag, TC_CE_IMPORT_NAME_CONFLICT,
-                                      TC_STAGE_IMPORT, (uint32_t)mi, span.file,
-                                      span.line, span.column)) {
-                        an->impl = TC_IMPL_INTERNAL;
-                        longjmp(an->env, 1);
-                    }
-                    diag.has_related = 1;
-                    diag.related.file = m->span.file;
-                    diag.related.line = m->span.line;
-                    diag.related.column = m->span.column;
-                    sem_push_import_diag(an, &diag);
-                    emitted = 1;
-                }
-                tc_perf_stats_comparison(TC_PERF_MEMBER);
-            }
-            for (j = 0; j < parse->nfuncs && !emitted; j++) {
-                TcSpan local_span;
-                if (func_has_name(&parse->funcs[j], name, &local_span)) {
-                    TcDiagnostic diag;
-                    if (!tc_diag_make(&diag, TC_CE_IMPORT_NAME_CONFLICT,
-                                      TC_STAGE_IMPORT, (uint32_t)mi, span.file,
-                                      span.line, span.column)) {
-                        an->impl = TC_IMPL_INTERNAL;
-                        longjmp(an->env, 1);
-                    }
-                    diag.has_related = 1;
-                    diag.related.file = local_span.file;
-                    diag.related.line = local_span.line;
-                    diag.related.column = local_span.column;
-                    sem_push_import_diag(an, &diag);
-                    emitted = 1;
                 }
             }
             {
                 TcSpan local_span;
-                if (!emitted &&
-                    body_has_local_named(parse->body, parse->nbody, name,
-                                         &local_span)) {
-                    TcDiagnostic diag;
-                    if (!tc_diag_make(&diag, TC_CE_IMPORT_NAME_CONFLICT,
-                                      TC_STAGE_IMPORT, (uint32_t)mi, span.file,
-                                      span.line, span.column)) {
-                        an->impl = TC_IMPL_INTERNAL;
-                        longjmp(an->env, 1);
-                    }
-                    diag.has_related = 1;
-                    diag.related.file = local_span.file;
-                    diag.related.line = local_span.line;
-                    diag.related.column = local_span.column;
-                    sem_push_import_diag(an, &diag);
+                if (func_has_name(&indexes, name, &local_span)) {
+                    emit_import_conflict(an, (uint32_t)mi, span, local_span);
                 }
             }
         }
@@ -1249,7 +1502,7 @@ static int resolve_fields(Sem *s, Ref *ref, const char **fields,
             ref->ok = 0;
             return 0;
         }
-        field = find_struct_field(slot->def, fields[i]);
+        field = find_struct_field(s->an, slot->def, fields[i]);
         if (field == NULL) {
             sem_diag_simple(s, TC_CE_UNKNOWN_FIELD, field_spans[i]);
             ref->ok = 0;
@@ -1265,7 +1518,8 @@ static int resolve_fields(Sem *s, Ref *ref, const char **fields,
         const TcType *path = ref->type;
         for (i = 0; i < nfields; i++) {
             TcStructSlot *slot = struct_slot(s->an, path->struct_.struct_id);
-            const TcField *field = find_struct_field(slot->def, fields[i]);
+            const TcField *field =
+                find_struct_field(s->an, slot->def, fields[i]);
             if (field->readonly) {
                 sem_diag_simple(s, TC_CE_IMMUTABLE_FIELD, field_spans[i]);
                 ref->ok = 0;
@@ -1538,18 +1792,7 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
          * unresolved bare name is UNDEFINED_NAME. */
         TcLocal *local = lookup_local(s, type->base);
         TcMember *value = find_member(s->module, type->base);
-        size_t li;
-        int is_label = 0;
-        tc_perf_stats_lookup_call(TC_PERF_LABEL);
-        for (li = 0; li < s->nlabels; li++) {
-            tc_perf_stats_probe(TC_PERF_LABEL);
-            if (strcmp(s->labels[li], type->base) == 0) {
-                tc_perf_stats_comparison(TC_PERF_LABEL);
-                is_label = 1;
-                break;
-            }
-            tc_perf_stats_comparison(TC_PERF_LABEL);
-        }
+        int is_label = find_label_index(s, type->base) >= 0;
         if (local != NULL || is_label ||
             (value != NULL && value->kind != TC_MEM_STRUCT) ||
             (import != NULL && import->kind == TC_MEM_IMPORT)) {
@@ -1799,6 +2042,12 @@ static void resolve_structs(TcAnalysis *an) {
                (structure->nfields == 0 ? 1u : structure->nfields) *
                    sizeof(TcField));
         def->nfields = structure->nfields;
+        if (structure->nfields != 0u) {
+            sem_index_status(
+                an, tc_name_index_reserve(
+                        &an->arena, TC_PERF_INDEX_SEM_FIELD,
+                        &slot->field_index, structure->nfields));
+        }
         if (structure->nfields == 0) {
             sem_diag_simple(&s, TC_CE_EMPTY_STRUCT, structure->name_span);
         }
@@ -1811,6 +2060,11 @@ static void resolve_structs(TcAnalysis *an) {
             int padding_ok;
             def->fields[i].name = an_strdup(an, field->name);
             def->fields[i].readonly = field->readonly;
+            sem_index_status(
+                an, tc_name_index_insert(
+                        &an->arena, TC_PERF_INDEX_SEM_FIELD,
+                        &slot->field_index, sem_field_key, def,
+                        structure->nfields, i));
             if (sem_name_map_find(&first_fields, field->name, &first_index)) {
                 sem_diag_related(&s, TC_CE_DUPLICATE_FIELD,
                                  field->name_span,
@@ -2885,7 +3139,7 @@ static const TcType *check_make(Sem *s, const TcParseInstr *instr) {
         }
         for (i = 1; i < instr->nargs; i++) {
             if (instr->args[i].name != NULL &&
-                find_struct_field(def, instr->args[i].name) == NULL) {
+                find_struct_field(s->an, def, instr->args[i].name) == NULL) {
                 sem_diag(s, TC_CE_UNKNOWN_FIELD, instr->args[i].span, NULL,
                          TC_DIAG_ORIGIN_CONSTRUCT, TC_DIAG_SITE_MAKE,
                          TC_DIAG_PHASE_ARGUMENTS, site_id);
@@ -2917,7 +3171,7 @@ static const TcType *check_make(Sem *s, const TcParseInstr *instr) {
             if (instr->args[i].name == NULL) {
                 continue;
             }
-            f = find_struct_field(def, instr->args[i].name);
+            f = find_struct_field(s->an, def, instr->args[i].name);
             for (fi = 0; fi < def->nfields; fi++) {
                 if (&def->fields[fi] == f) {
                     covered[fi] = 1;
@@ -2957,7 +3211,8 @@ static const TcType *check_make(Sem *s, const TcParseInstr *instr) {
             return NULL;
         }
         for (i = 1; i < instr->nargs; i++) {
-            const TcField *f = find_struct_field(def, instr->args[i].name);
+            const TcField *f =
+                find_struct_field(s->an, def, instr->args[i].name);
             if (f != &def->fields[i - 1u]) {
                 sem_diag(s, TC_CE_FIELD_ORDER, instr->args[i].span, NULL,
                          TC_DIAG_ORIGIN_CONSTRUCT, TC_DIAG_SITE_MAKE,
@@ -3221,20 +3476,6 @@ static int check_call_receiver(Sem *s, const TcType *ret, int has_target,
         return 0;
     }
     return 1;
-}
-
-static int find_label_index(const Sem *s, const char *name) {
-    size_t i;
-    tc_perf_stats_lookup_call(TC_PERF_LABEL);
-    for (i = 0; i < s->nlabels; i++) {
-        tc_perf_stats_probe(TC_PERF_LABEL);
-        if (strcmp(s->labels[i], name) == 0) {
-            tc_perf_stats_comparison(TC_PERF_LABEL);
-            return (int)i;
-        }
-        tc_perf_stats_comparison(TC_PERF_LABEL);
-    }
-    return -1;
 }
 
 static int check_label_arg(Sem *s, const TcParseArg *arg) {
@@ -4747,7 +4988,8 @@ static const TcType *const_form_value_type(Sem *s,
     type = local->type;
     for (i = 0; i < v->nfields; i++) {
         TcStructDef *def = struct_def_for_type(s->an, type);
-        const TcField *field = find_struct_field(def, v->fields[i]);
+        const TcField *field =
+            find_struct_field(s->an, def, v->fields[i]);
         if (field == NULL) {
             return NULL;
         }
@@ -4825,7 +5067,7 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     size_t nparams = func == NULL ? 0 : func->nparams;
     size_t cap;
     size_t nlabels = 0;
-    SemNameMap first_labels;
+    size_t expected_locals = nparams;
     if (nbody == SIZE_MAX || nparams > SIZE_MAX - nbody - 1u) {
         s->an->impl = TC_IMPL_INTERNAL;
         longjmp(s->an->env, 1);
@@ -4838,6 +5080,17 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     s->locals = (TcLocal *)function_alloc(s, cap * sizeof(TcLocal));
     s->nlocals = 0;
     memset(&s->local_index, 0, sizeof(s->local_index));
+    for (i = 0; i < nbody; i++) {
+        if (body[i].kind == TC_STMT_VAR || body[i].kind == TC_STMT_CONST) {
+            expected_locals++;
+        }
+    }
+    if (expected_locals != 0u) {
+        sem_index_status(
+            s->an, tc_name_index_reserve(s->scratch,
+                                         TC_PERF_INDEX_SEM_LOCAL,
+                                         &s->local_index, expected_locals));
+    }
     s->stmt_cap = nbody + 1u;
     if (s->stmt_cap > SIZE_MAX / sizeof(size_t)) {
         s->an->impl = TC_IMPL_INTERNAL;
@@ -4850,7 +5103,7 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     }
     tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_LOCAL,
                               s->stmt_cap * sizeof(size_t));
-    memset(&first_labels, 0, sizeof(first_labels));
+    memset(&s->label_index, 0, sizeof(s->label_index));
     for (i = 0; i < nbody; i++) {
         if (body[i].kind == TC_STMT_LABEL) {
             nlabels++;
@@ -4860,24 +5113,33 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
         s, (nlabels == 0 ? 1u : nlabels) * sizeof(const char *));
     s->label_spans = (TcSpan *)function_alloc(
         s, (nlabels == 0 ? 1u : nlabels) * sizeof(TcSpan));
+    if (nlabels != 0u) {
+        sem_index_status(
+            s->an, tc_name_index_reserve(s->scratch, TC_PERF_INDEX_IR_LABEL,
+                                         &s->label_index, nlabels));
+    }
     s->nlabels = 0;
     for (i = 0; i < nbody; i++) {
-        size_t first_index;
+        size_t first_index = 0;
+        int found;
         if (body[i].kind != TC_STMT_LABEL) {
             continue;
         }
-        if (sem_name_map_find(&first_labels, tc_parse_stmt_label_const(&body[i])->name,
-                              &first_index)) {
+        found = tc_name_index_find_raw(
+            &s->label_index, sem_label_key, s, nlabels,
+            tc_parse_stmt_label_const(&body[i])->name, &first_index);
+        sem_find_status(s->an, found);
+        if (found) {
             sem_diag_related(s, TC_CE_DUPLICATE_LABEL,
                              tc_parse_stmt_label_const(&body[i])->name_span,
                              s->label_spans[first_index]);
-        } else {
-            sem_name_map_insert_in(s->an, &first_labels,
-                                   tc_parse_stmt_label_const(&body[i])->name,
-                                   s->nlabels, s->scratch);
         }
         s->labels[s->nlabels] = tc_parse_stmt_label_const(&body[i])->name;
         s->label_spans[s->nlabels] = tc_parse_stmt_label_const(&body[i])->name_span;
+        sem_index_status(
+            s->an, tc_name_index_insert(
+                      s->scratch, TC_PERF_INDEX_IR_LABEL, &s->label_index,
+                      sem_label_key, s, nlabels, s->nlabels));
         s->nlabels++;
     }
     if (func != NULL && sig != NULL) {
@@ -5810,6 +6072,7 @@ static void check_body(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     s->stmt_cap = 0;
     s->labels = NULL;
     s->label_spans = NULL;
+    memset(&s->label_index, 0, sizeof(s->label_index));
     s->nlocals = 0;
     s->nlabels = 0;
  #ifdef TC_FRONTEND_MEMORY_STATS
@@ -5820,19 +6083,29 @@ static void check_body(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
 }
 
 static TcMember *value_member_at(TcModuleSem *module, size_t decl_index) {
-    size_t i;
+    size_t index;
+    TcMember *member;
     tc_perf_stats_lookup_call(TC_PERF_MEMBER);
-    for (i = 0; i < module->nmembers; i++) {
-        TcMember *m = &module->members[i];
-        tc_perf_stats_probe(TC_PERF_MEMBER);
-        if ((m->kind == TC_MEM_CONST || m->kind == TC_MEM_STATIC) &&
-            m->decl_index == decl_index) {
-            tc_perf_stats_comparison(TC_PERF_MEMBER);
-            return m;
-        }
-        tc_perf_stats_comparison(TC_PERF_MEMBER);
+    if (decl_index >= module->info->parse->nconsts) {
+        module->analysis->impl = TC_IMPL_INTERNAL;
+        longjmp(module->analysis->env, 1);
     }
-    return NULL;
+    tc_perf_stats_direct_access(TC_PERF_MEMBER);
+    index = module->decl_to_member[decl_index];
+    if (index == SIZE_MAX) {
+        return NULL;
+    }
+    if (index >= module->nmembers) {
+        module->analysis->impl = TC_IMPL_INTERNAL;
+        longjmp(module->analysis->env, 1);
+    }
+    member = &module->members[index];
+    if ((member->kind != TC_MEM_CONST && member->kind != TC_MEM_STATIC) ||
+        member->decl_index != decl_index) {
+        module->analysis->impl = TC_IMPL_INTERNAL;
+        longjmp(module->analysis->env, 1);
+    }
+    return member;
 }
 
 static void check_module_values(Sem *s) {
@@ -6105,6 +6378,8 @@ static TcAnalysis *analyze_impl(const char *root_path,
            (an->nmodules == 0 ? 1u : an->nmodules) * sizeof(TcModuleSem));
     for (mi = 0; mi < an->nmodules; mi++) {
         an->modules[mi].info = &graph->modules[mi];
+        an->modules[mi].analysis = an;
+        an->modules[mi].index = (uint32_t)mi;
         total_structs += graph->modules[mi].parse->nstructs;
     }
     an->structs = (TcStructSlot *)an_alloc(
@@ -6416,23 +6691,16 @@ const TcFuncSig *tc_analysis_find_func(const TcAnalysis *analysis,
     if (analysis == NULL || func_name == NULL) {
         return NULL;
     }
-    tc_perf_stats_lookup_call(TC_PERF_FUNCTION);
     for (mi = 0; mi < analysis->nmodules; mi++) {
         TcModuleSem *module = &analysis->modules[mi];
-        size_t i;
+        TcMemberRetained *member;
         if (module_path != NULL &&
             strcmp(module->info->path, module_path) != 0) {
             continue;
         }
-        for (i = 0; i < module->nretained; i++) {
-            TcMemberRetained *member = &module->retained[i];
-            tc_perf_stats_probe(TC_PERF_FUNCTION);
-            if (member->kind == TC_MEM_FUNC) {
-                tc_perf_stats_comparison(TC_PERF_FUNCTION);
-                if (strcmp(member->name, func_name) == 0) {
-                    return &member->sig;
-                }
-            }
+        member = find_retained_member_kind(module, func_name, TC_PERF_FUNCTION);
+        if (member != NULL && member->kind == TC_MEM_FUNC) {
+            return &member->sig;
         }
     }
     return NULL;
@@ -6802,7 +7070,8 @@ static const TcType *infer_const_value_type(Sem *s, const TcParseValue *v) {
         type = tc_member_type(member);
         for (i = 0; i < nfields; i++) {
             TcStructDef *def = struct_def_for_type(s->an, type);
-            const TcField *field = find_struct_field(def, fields[i]);
+            const TcField *field =
+                find_struct_field(s->an, def, fields[i]);
             if (field == NULL) {
                 return NULL;
             }
@@ -6965,7 +7234,7 @@ static int eval_field_from_init(Sem *s, const TcParseConstInit *init,
     if (def == NULL) {
         return 0;
     }
-    field = find_struct_field(def, fields[0]);
+    field = find_struct_field(s->an, def, fields[0]);
     if (field == NULL || field->type == NULL) {
         return 0;
     }

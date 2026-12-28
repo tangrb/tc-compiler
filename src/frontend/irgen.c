@@ -11,6 +11,7 @@
  */
 #include "frontend/irgen.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -18,21 +19,10 @@
 #include "frontend/ct.h"
 #include "frontend/mem_stats.h"
 #include "frontend/name_hash.h"
+#include "frontend/name_index.h"
 #include "frontend/perf_stats.h"
 #include "ir/intrinsic.h"
 #include "runtime/trap.h"
-
-typedef struct {
-    uint32_t module;
-    size_t decl_index;
-    uint32_t object;
-} StaticObject;
-
-typedef struct {
-    uint32_t module;
-    const TcParseFunc *func;
-    uint32_t id;
-} FuncEntry;
 
 typedef struct {
     TcAnalysis *an;
@@ -43,11 +33,8 @@ typedef struct {
     TcConst *consts;
     size_t nconsts;
     size_t capconsts;
-    StaticObject *statics;
-    size_t nstatics;
-    size_t capstatics;
-    FuncEntry *funcs;
-    size_t nfuncs;
+    uint32_t **static_ids;
+    uint32_t **func_ids;
     /* program top-level var object per body statement (SIZE_MAX = none). */
     uint32_t *prog_vars;
     size_t nprog_vars;
@@ -139,55 +126,51 @@ static uint32_t add_const(IrBuild *b, TcConst value) {
 
 static void add_static_object(IrBuild *b, uint32_t module, size_t decl_index,
                               uint32_t object) {
-    if (b->nstatics == b->capstatics) {
-        size_t cap = b->capstatics == 0 ? 16u : b->capstatics * 2u;
-        StaticObject *fresh =
-            (StaticObject *)ir_alloc(b->an, cap * sizeof(StaticObject));
-        if (b->nstatics != 0) {
-            memcpy(fresh, b->statics,
-                   b->nstatics * sizeof(StaticObject));
-#ifdef TC_FRONTEND_MEMORY_STATS
-            tc_mem_stats_copy(b->nstatics * sizeof(StaticObject));
-#endif
-        }
-        b->statics = fresh;
-        b->capstatics = cap;
+    if (module >= b->an->nmodules || b->static_ids == NULL ||
+        b->static_ids[module] == NULL ||
+        decl_index >= b->an->modules[module].info->parse->nconsts ||
+        b->static_ids[module][decl_index] != UINT32_MAX) {
+        b->an->impl = TC_IMPL_INTERNAL;
+        longjmp(b->an->env, 1);
     }
-    b->statics[b->nstatics].module = module;
-    b->statics[b->nstatics].decl_index = decl_index;
-    b->statics[b->nstatics].object = object;
-    b->nstatics++;
+    b->static_ids[module][decl_index] = object;
+    tc_perf_stats_index_insert(TC_PERF_INDEX_IR_STATIC);
 }
 
 static uint32_t static_object_for(const IrBuild *b, uint32_t module,
                                   size_t decl_index) {
-    size_t i;
+    TcParseModule *parse;
     tc_perf_stats_lookup_call(TC_PERF_STATIC);
-    for (i = 0; i < b->nstatics; i++) {
-        tc_perf_stats_probe(TC_PERF_STATIC);
-        if (b->statics[i].module == module &&
-            b->statics[i].decl_index == decl_index) {
-            tc_perf_stats_comparison(TC_PERF_STATIC);
-            return b->statics[i].object;
-        }
-        tc_perf_stats_comparison(TC_PERF_STATIC);
+    if (module >= b->an->nmodules || b->static_ids == NULL) {
+        b->an->impl = TC_IMPL_INTERNAL;
+        longjmp(b->an->env, 1);
     }
-    return UINT32_MAX;
+    parse = b->an->modules[module].info->parse;
+    if (decl_index >= parse->nconsts || b->static_ids[module] == NULL) {
+        b->an->impl = TC_IMPL_INTERNAL;
+        longjmp(b->an->env, 1);
+    }
+    tc_perf_stats_direct_access(TC_PERF_STATIC);
+    return b->static_ids[module][decl_index];
 }
 
 static uint32_t func_id_for(const IrBuild *b, uint32_t module,
                             const TcParseFunc *func) {
-    size_t i;
+    TcParseModule *parse;
+    size_t parse_index;
     tc_perf_stats_lookup_call(TC_PERF_FUNCTION);
-    for (i = 0; i < b->nfuncs; i++) {
-        tc_perf_stats_probe(TC_PERF_FUNCTION);
-        if (b->funcs[i].module == module && b->funcs[i].func == func) {
-            tc_perf_stats_comparison(TC_PERF_FUNCTION);
-            return b->funcs[i].id;
-        }
-        tc_perf_stats_comparison(TC_PERF_FUNCTION);
+    if (module >= b->an->nmodules || b->func_ids == NULL || func == NULL) {
+        b->an->impl = TC_IMPL_INTERNAL;
+        longjmp(b->an->env, 1);
     }
-    return UINT32_MAX;
+    parse = b->an->modules[module].info->parse;
+    parse_index = (size_t)(func - parse->funcs);
+    if (parse_index >= parse->nfuncs || b->func_ids[module] == NULL) {
+        b->an->impl = TC_IMPL_INTERNAL;
+        longjmp(b->an->env, 1);
+    }
+    tc_perf_stats_direct_access(TC_PERF_FUNCTION);
+    return b->func_ids[module][parse_index];
 }
 
 static TcUnit *add_unit(IrBuild *b) {
@@ -323,10 +306,33 @@ static void build_static_objects(IrBuild *b) {
     uint64_t offset = 0;
     size_t oi;
     size_t mi;
+    if (an->nmodules > SIZE_MAX / sizeof(uint32_t *)) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    b->static_ids = (uint32_t **)ir_alloc(
+        an, (an->nmodules == 0 ? 1u : an->nmodules) * sizeof(uint32_t *));
+    tc_perf_stats_index_alloc(
+        TC_PERF_INDEX_IR_STATIC,
+        (an->nmodules == 0 ? 1u : an->nmodules) * sizeof(uint32_t *));
+    tc_perf_stats_index_zero_slots(TC_PERF_INDEX_IR_STATIC, an->nmodules);
     b->prog_vars = NULL;
     b->nprog_vars = 0;
     for (mi = 0; mi < an->nmodules; mi++) {
         TcParseModule *parse = an->modules[mi].info->parse;
+        size_t map_count = parse->nconsts == 0 ? 1u : parse->nconsts;
+        size_t map_bytes;
+        if (map_count > SIZE_MAX / sizeof(uint32_t)) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        map_bytes = map_count * sizeof(uint32_t);
+        b->static_ids[mi] = (uint32_t *)ir_alloc(an, map_bytes);
+        for (oi = 0; oi < parse->nconsts; oi++) {
+            b->static_ids[mi][oi] = UINT32_MAX;
+        }
+        tc_perf_stats_index_alloc(TC_PERF_INDEX_IR_STATIC, map_bytes);
+        tc_perf_stats_index_zero_slots(TC_PERF_INDEX_IR_STATIC, parse->nconsts);
         if (parse->is_program) {
             b->nprog_vars = parse->nbody;
             b->prog_vars = (uint32_t *)ir_alloc(
@@ -521,21 +527,53 @@ static void build_funcs(IrBuild *b) {
     size_t total = 0;
     size_t mi;
     for (mi = 0; mi < an->nmodules; mi++) {
-        total += an->modules[mi].info->parse->nfuncs;
+        size_t count = an->modules[mi].info->parse->nfuncs;
+        if (count > SIZE_MAX - total) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        total += count;
+    }
+    if (total > UINT32_MAX || total > SIZE_MAX / sizeof(TcFunc) ||
+        an->nmodules > SIZE_MAX / sizeof(uint32_t *)) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
     }
     b->ir->funcs = (TcFunc *)ir_alloc(
         an, (total == 0 ? 1u : total) * sizeof(TcFunc));
     b->ir->nfuncs = 0;
-    b->funcs = (FuncEntry *)ir_alloc(
-        an, (total == 0 ? 1u : total) * sizeof(FuncEntry));
-    b->nfuncs = 0;
+    b->func_ids = (uint32_t **)ir_alloc(
+        an, (an->nmodules == 0 ? 1u : an->nmodules) * sizeof(uint32_t *));
+    tc_perf_stats_index_alloc(
+        TC_PERF_INDEX_IR_FUNCTION,
+        (an->nmodules == 0 ? 1u : an->nmodules) * sizeof(uint32_t *));
+    tc_perf_stats_index_zero_slots(TC_PERF_INDEX_IR_FUNCTION, an->nmodules);
+    for (mi = 0; mi < an->nmodules; mi++) {
+        TcParseModule *parse = an->modules[mi].info->parse;
+        size_t map_count = parse->nfuncs == 0 ? 1u : parse->nfuncs;
+        size_t map_bytes;
+        if (map_count > SIZE_MAX / sizeof(uint32_t)) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        map_bytes = map_count * sizeof(uint32_t);
+        b->func_ids[mi] = (uint32_t *)ir_alloc(an, map_bytes);
+        {
+            size_t i;
+            for (i = 0; i < parse->nfuncs; i++) {
+                b->func_ids[mi][i] = UINT32_MAX;
+            }
+        }
+        tc_perf_stats_index_alloc(TC_PERF_INDEX_IR_FUNCTION, map_bytes);
+        tc_perf_stats_index_zero_slots(TC_PERF_INDEX_IR_FUNCTION, parse->nfuncs);
+    }
     for (mi = 0; mi < an->nmodules; mi++) {
         TcParseModule *parse = an->modules[mi].info->parse;
         size_t i;
         for (i = 0; i < parse->nfuncs; i++) {
             TcParseFunc *func = &parse->funcs[i];
-            TcMemberRetained *member = tc_sem_find_retained_member(&an->modules[mi],
-                                                  func->name);
+            TcMemberRetained *member =
+                tc_sem_retained_func_member(an, (uint32_t)mi, i);
             TcFunc *out;
             if (member == NULL || member->kind != TC_MEM_FUNC ||
                 member->sig.ret == NULL) {
@@ -550,10 +588,8 @@ static void build_funcs(IrBuild *b) {
             out->sig = member->sig;
             out->flags = func_flags(func);
             out->body = NULL;
-            b->funcs[b->nfuncs].module = (uint32_t)mi;
-            b->funcs[b->nfuncs].func = func;
-            b->funcs[b->nfuncs].id = out->id;
-            b->nfuncs++;
+            b->func_ids[mi][i] = out->id;
+            tc_perf_stats_index_insert(TC_PERF_INDEX_IR_FUNCTION);
             b->ir->nfuncs++;
         }
     }
@@ -630,11 +666,7 @@ typedef struct {
     uint32_t object;
 } IrLocal;
 
-typedef struct {
-    uint32_t *slots; /* local index + 1; zero is empty */
-    size_t cap;
-    size_t count;
-} IrLocalIndex;
+typedef TcNameIndex IrLocalIndex;
 
 typedef struct {
     IrBuild *b;
@@ -651,6 +683,7 @@ typedef struct {
     IrLocalIndex local_index;
     const char **labels;
     size_t nlabels;
+    TcNameIndex label_index;
     uint32_t *label_block;
     TcBlock *blocks;
     size_t nblocks;
@@ -667,6 +700,11 @@ typedef struct {
     unsigned depth;
     uint32_t next_asm_label_suffix;
 } UnitBuild;
+
+static const char *ir_label_key(const void *context, size_t index) {
+    const UnitBuild *unit = (const UnitBuild *)context;
+    return unit->labels[index];
+}
 
 static void ir_local_index_grow(UnitBuild *u) {
     size_t cap = u->local_index.cap == 0 ? 16u : u->local_index.cap * 2u;
@@ -848,7 +886,7 @@ static int lower_resolve_field_path(UnitBuild *u, const TcType *base,
         if (def == NULL) {
             return 0;
         }
-        field = tc_sem_find_field(def, names[i]);
+        field = tc_sem_find_field(u->an, def, names[i]);
         if (field == NULL) {
             return 0;
         }
@@ -981,7 +1019,7 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
                 if (def == NULL) {
                     return 0;
                 }
-                field = tc_sem_find_field(def, fields[i]);
+                field = tc_sem_find_field(u->an, def, fields[i]);
                 if (field == NULL) {
                     return 0;
                 }
@@ -1047,7 +1085,7 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
                 if (def == NULL) {
                     return 0;
                 }
-                field = tc_sem_find_field(def, fields[i]);
+                field = tc_sem_find_field(u->an, def, fields[i]);
                 if (field == NULL) {
                     return 0;
                 }
@@ -1263,17 +1301,22 @@ static int lower_target(UnitBuild *u, const TcParseInstr *instr,
 }
 
 static int label_index_of(UnitBuild *u, const char *name) {
-    size_t i;
-    tc_perf_stats_lookup_call(TC_PERF_LABEL);
-    for (i = 0; i < u->nlabels; i++) {
-        tc_perf_stats_probe(TC_PERF_LABEL);
-        if (strcmp(u->labels[i], name) == 0) {
-            tc_perf_stats_comparison(TC_PERF_LABEL);
-            return (int)i;
-        }
-        tc_perf_stats_comparison(TC_PERF_LABEL);
+    size_t index = 0;
+    int found = tc_name_index_find_counted(
+        TC_PERF_LABEL, &u->label_index, ir_label_key, u, u->nlabels, name,
+        &index);
+    if (found < 0) {
+        u->an->impl = TC_IMPL_INTERNAL;
+        longjmp(u->an->env, 1);
     }
-    return -1;
+    if (!found) {
+        return -1;
+    }
+    if (index > (size_t)INT_MAX) {
+        u->an->impl = TC_IMPL_INTERNAL;
+        longjmp(u->an->env, 1);
+    }
+    return (int)index;
 }
 
 static int lower_label_operand(UnitBuild *u, const TcParseValue *v,
@@ -2466,7 +2509,7 @@ static int lower_instr(UnitBuild *u, const TcParseInstr *instr,
         if (instr->args[1].name != NULL) {
             for (i = 1; i < instr->nargs; i++) {
                 const TcField *field =
-                    tc_sem_find_field(def, instr->args[i].name);
+                    tc_sem_find_field(u->an, def, instr->args[i].name);
                 size_t index;
                 if (field == NULL) {
                     return 0;
@@ -2616,6 +2659,7 @@ static int build_unit(IrBuild *b, uint32_t module, TcMemberRetained *member,
     TcUnit *unit;
     size_t i;
     size_t nparams = func != NULL ? func->nparams : 0;
+    size_t expected_locals = nparams;
     uint64_t frame_offset = 0;
     memset(&u, 0, sizeof(u));
     u.b = b;
@@ -2632,6 +2676,9 @@ static int build_unit(IrBuild *b, uint32_t module, TcMemberRetained *member,
     for (i = 0; i < nbody; i++) {
         if (body[i].kind == TC_STMT_LABEL) {
             u.nlabels++;
+        } else if (body[i].kind == TC_STMT_VAR ||
+                   body[i].kind == TC_STMT_CONST) {
+            expected_locals++;
         }
     }
     u.labels = (const char **)ir_alloc(
@@ -2648,6 +2695,32 @@ static int build_unit(IrBuild *b, uint32_t module, TcMemberRetained *member,
             }
         }
     }
+    if (u.nlabels != 0u) {
+        int reserved = tc_name_index_reserve(
+            &b->an->ir_builder, TC_PERF_INDEX_IR_LABEL, &u.label_index,
+            u.nlabels);
+        if (reserved == 0) {
+            b->an->impl = TC_IMPL_OOM;
+            return 0;
+        }
+        if (reserved < 0) {
+            b->an->impl = TC_IMPL_INTERNAL;
+            return 0;
+        }
+    }
+    for (i = 0; i < u.nlabels; i++) {
+        int status = tc_name_index_insert(
+            &b->an->ir_builder, TC_PERF_INDEX_IR_LABEL, &u.label_index,
+            ir_label_key, &u, u.nlabels, i);
+        if (status == 0) {
+            b->an->impl = TC_IMPL_OOM;
+            return 0;
+        }
+        if (status < 0) {
+            b->an->impl = TC_IMPL_INTERNAL;
+            return 0;
+        }
+    }
     /* Local table: parameters first, then var/const declarations. */
     if (nbody == SIZE_MAX || nparams > SIZE_MAX - nbody) {
         b->an->impl = TC_IMPL_INTERNAL;
@@ -2662,6 +2735,19 @@ static int build_unit(IrBuild *b, uint32_t module, TcMemberRetained *member,
         b->an, (u.nlocals == 0 ? 1u : u.nlocals) * sizeof(IrLocal));
     memset(u.locals, 0, (u.nlocals == 0 ? 1u : u.nlocals) * sizeof(IrLocal));
     u.nlocals = 0;
+    if (expected_locals != 0u) {
+        int reserved = tc_name_index_reserve(
+            &b->an->ir_builder, TC_PERF_INDEX_SEM_LOCAL, &u.local_index,
+            expected_locals);
+        if (reserved == 0) {
+            b->an->impl = TC_IMPL_OOM;
+            return 0;
+        }
+        if (reserved < 0) {
+            b->an->impl = TC_IMPL_INTERNAL;
+            return 0;
+        }
+    }
     unit->func_id = func_id;
     unit->entry = 0;
     /* Pre-assign parameter and var vregs so references are stable. */
@@ -2988,8 +3074,8 @@ static int build_units(IrBuild *b) {
         TcParseModule *parse = an->modules[mi].info->parse;
         size_t i;
         for (i = 0; i < parse->nfuncs; i++) {
-            TcMemberRetained *member = tc_sem_find_retained_member(&an->modules[mi],
-                                                  parse->funcs[i].name);
+            TcMemberRetained *member =
+                tc_sem_retained_func_member(an, (uint32_t)mi, i);
             size_t fm = SIZE_MAX;
             if (member == NULL || member->kind != TC_MEM_FUNC) {
                 an->impl = TC_IMPL_INTERNAL;

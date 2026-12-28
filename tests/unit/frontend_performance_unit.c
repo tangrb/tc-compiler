@@ -7,7 +7,10 @@
 #include "frontend/sem.h"
 
 #include <inttypes.h>
+#include <stdlib.h>
+#include <string.h>
 #include <stdio.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define CHECK(condition) do { \
@@ -100,6 +103,111 @@ static int check_product_local_indexes(void) {
     return 0;
 }
 
+static int write_m2_source(const char *directory, const char *name,
+                           const char *source) {
+    char path[1024];
+    int length = snprintf(path, sizeof(path), "%s/%s", directory, name);
+    FILE *file;
+    size_t size = strlen(source);
+    if (length < 0 || (size_t)length >= sizeof(path)) {
+        return 0;
+    }
+    file = fopen(path, "wb");
+    if (file == NULL) {
+        return 0;
+    }
+    if (fwrite(source, 1, size, file) != size || fclose(file) != 0) {
+        unlink(path);
+        return 0;
+    }
+    return 1;
+}
+
+static int check_product_m2_indexes(void) {
+    char directory[] = TC_TEST_TMP_ROOT "/tc-m2-index-XXXXXX";
+    char root[1024];
+    TcAnalysisStatus status;
+    TcAnalysisDiag diag;
+    TcImplError impl = TC_IMPL_OK;
+    TcAnalysis *an;
+    const TcPerfStats *stats;
+    const TcIR *ir;
+    const TcStructDef *pair;
+    int length;
+    if (mkdtemp(directory) == NULL) {
+        CHECK(0);
+        return 1;
+    }
+    CHECK(write_m2_source(
+        directory, "lib.tc",
+        "#lib\n"
+        "public struct Pair then\n"
+        "    readonly first: int32\n"
+        "    var second: int32\n"
+        "end\n"
+        "public const BASE: int32 = 40\n"
+        "public static var COUNTER: int32 = 2\n"
+        "public func sum(a: int32, b: int32) int32 then\n"
+        "    const local: int32 = add int32, Self.BASE, 2\n"
+        "    _ = return local\n"
+        "end\n"));
+    CHECK(write_m2_source(
+        directory, "root.tc",
+        "#program\n"
+        "import lib\n"
+        "const ROOT: int32 = add int32, lib.BASE, 1\n"
+        "const LOCAL: int32 = add int32, lib.BASE, 2\n"
+        "var pair: lib.Pair = make lib.Pair, first: ROOT, second: lib.COUNTER\n"
+        "var result: int32 = call lib.sum, pair.first, pair.second\n"
+        "var flag: bool = copy bool, true\n"
+        "_ = br_if flag, done\n"
+        "_ = trap\n"
+        "label done:\n"
+        "_ = writeln int32, result\n"));
+    length = snprintf(root, sizeof(root), "%s/root.tc", directory);
+    CHECK(length > 0 && (size_t)length < sizeof(root));
+
+    tc_perf_stats_reset();
+    an = tc_analyze(root, 64, NULL, 0, &status, &diag, &impl);
+    CHECK(an != NULL);
+    CHECK(status == TC_ANALYSIS_OK);
+    CHECK(impl == TC_IMPL_OK);
+    stats = tc_perf_stats_snapshot();
+    CHECK(stats->direct_accesses[TC_PERF_MEMBER] > 0u);
+    CHECK(stats->probes[TC_PERF_FIELD] > 0u);
+    CHECK(stats->direct_accesses[TC_PERF_FUNCTION] > 0u);
+    CHECK(stats->direct_accesses[TC_PERF_CT_VALUE] > 0u);
+    CHECK(stats->direct_accesses[TC_PERF_CT_LOCAL] > 0u);
+    CHECK(stats->direct_accesses[TC_PERF_STATIC] > 0u);
+    CHECK(stats->probes[TC_PERF_LABEL] > 0u);
+    CHECK(stats->index_allocations[TC_PERF_INDEX_SEM_MEMBER] > 0u);
+    CHECK(stats->index_allocations[TC_PERF_INDEX_SEM_FIELD] > 0u);
+    CHECK(stats->index_allocations[TC_PERF_INDEX_CT_FUNCTION] > 0u);
+    CHECK(stats->index_allocations[TC_PERF_INDEX_CT_DECL] > 0u);
+    CHECK(stats->index_allocations[TC_PERF_INDEX_CT_LOCAL] > 0u);
+    CHECK(stats->index_allocations[TC_PERF_INDEX_IR_FUNCTION] > 0u);
+    CHECK(stats->index_allocations[TC_PERF_INDEX_IR_STATIC] > 0u);
+    CHECK(stats->index_allocations[TC_PERF_INDEX_IR_LABEL] > 0u);
+    CHECK(stats->saturated == 0);
+
+    ir = tc_analysis_ir(an);
+    CHECK(ir != NULL);
+    CHECK(ir->nfuncs == 1u);
+    pair = tc_analysis_find_struct(an, NULL, "Pair");
+    CHECK(pair != NULL);
+    CHECK(pair->nfields == 2u);
+    CHECK(strcmp(pair->fields[0].name, "first") == 0);
+    CHECK(strcmp(pair->fields[1].name, "second") == 0);
+    tc_analysis_destroy(an);
+
+    unlink(root);
+    snprintf(root, sizeof(root), "%s/lib.tc", directory);
+    unlink(root);
+    rmdir(directory);
+    tc_perf_stats_reset();
+    return 0;
+}
+
 int main(void) {
     const TcPerfStats *stats;
     size_t i;
@@ -149,6 +257,9 @@ int main(void) {
     CHECK(stats->saturated == 0);
     CHECK(stats->combined_peak == 0);
     if (check_product_local_indexes() != 0) {
+        return 1;
+    }
+    if (check_product_m2_indexes() != 0) {
         return 1;
     }
     puts("frontend performance stats: ok");

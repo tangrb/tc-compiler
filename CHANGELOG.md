@@ -9,6 +9,10 @@
 - G16c M0 候选完整 CTest 182/182、closeout 51/51 通过。
 - 完成 G16c M1：SEM/IRGen 局部名称索引、SEM statement→local 直接映射、可见性与首声明回归、B1 规模/确定性/观测报告；`FP-CALL-40` 局部查找操作 221,136，低于冻结上限 4,842,817。
 - G16c M1 对抗覆盖包含 11 个局部索引产品对抗用例与 3 个源码变异，全套对抗 CTest 25/25 通过。
+- 完成 G16c M2：SEM 成员/字段索引、SEM/retained 声明映射、CT 函数/声明/局部结果映射、IR 函数/静态对象映射、SEM/IRGen 标签索引与 IMPORT 冲突预检索引；40 份 B2 deterministic_core 报告与 11 项阶段阈值通过。
+- 新增 `adversarial.frontend_member_index`，覆盖重复成员/字段、未知字段、IMPORT 本地名冲突、缺失/重复标签、多模块同名、CT 局部同名、前向标签与强制 hash 碰撞/扩容。
+- G16c M2 完整回归通过：CTest 184/184、全套对抗 26/26、注册源码变异 87/87、ASan/UBSan 聚焦 7/7、closeout 静态检查 51/51。
+- B2 墙钟观测混合：查询密集大负载提升 3.35–3.60x，但 40 个 fixture 中 29 个回退；时间仍为 observational，M4/Bfc 须进一步配对验证与固定开销优化。
 
 ## [0.0.52]
 

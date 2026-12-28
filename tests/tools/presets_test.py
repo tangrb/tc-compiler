@@ -42,6 +42,7 @@ FIXED_LABELS = {
     "adversarial.diagnostics": {"conformance", "fast"},
     "adversarial.pointer_state": {"conformance", "fast"},
     "adversarial.frontend_local_index": {"toolchain", "fast"},
+    "adversarial.frontend_member_index": {"toolchain", "fast"},
     "adversarial.filesystem": {"toolchain", "fast"},
     "adversarial.security_hardening": {"toolchain", "fast"},
     "adversarial.release_workflow": {"toolchain", "fast"},
@@ -89,8 +90,8 @@ FIXED_LABELS = {
     "frontend.performance_reproducible": {"toolchain", "slow"},
     "adversarial.frontend_performance": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 169
-FAST_CTESTS = 89
+TOTAL_CTESTS = 170
+FAST_CTESTS = 90
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "harness.selftest_stress",

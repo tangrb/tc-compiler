@@ -215,6 +215,11 @@ add_test(NAME adversarial.frontend_local_index
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_local_index_adversary.py
                  --tc-vm $<TARGET_FILE:tc-vm>)
 set_tests_properties(adversarial.frontend_local_index PROPERTIES TIMEOUT 180)
+add_test(NAME adversarial.frontend_member_index
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_member_index_adversary.py
+                 --tc-vm $<TARGET_FILE:tc-vm>)
+set_tests_properties(adversarial.frontend_member_index PROPERTIES TIMEOUT 180)
 add_test(NAME adversarial.filesystem
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/filesystem_adversary.py
@@ -356,7 +361,7 @@ if(TC_FRONTEND_MEMORY_STATS)
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_performance_reports.py
                      --build-dir ${CMAKE_BINARY_DIR}
-                     --phase B1 --report-kind deterministic_core
+                     --phase B2 --report-kind deterministic_core
                      --check-thresholds
                      --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-scale
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-scale-work)
@@ -370,7 +375,7 @@ if(TC_FRONTEND_MEMORY_STATS)
                      --time-build-dir ${TC_FRONTEND_PERFORMANCE_TIME_BUILD}
                      --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-time
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-time-work
-                     --jobs ${TC_TEST_JOBS} --phase B1)
+                     --jobs ${TC_TEST_JOBS} --phase B2)
     set_tests_properties(frontend.performance_time PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 1800 RUN_SERIAL TRUE
                          FIXTURES_REQUIRED frontend-performance-fixtures)
@@ -378,7 +383,7 @@ if(TC_FRONTEND_MEMORY_STATS)
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_performance_reports.py
                      --build-dir ${CMAKE_BINARY_DIR}
-                     --phase B1 --report-kind deterministic_core
+                     --phase B2 --report-kind deterministic_core
                      --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-reproducible
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-reproducible-work)
     set_tests_properties(frontend.performance_reproducible PROPERTIES
@@ -1382,7 +1387,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|security_hardening|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4|acceptance|frontend_performance|frontend_local_index)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|security_hardening|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4|acceptance|frontend_performance|frontend_local_index|frontend_member_index)$")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^backend\\.(opt_facts|frame_analysis|report)$")
         list(APPEND tc_labels unit)

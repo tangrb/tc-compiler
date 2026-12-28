@@ -108,6 +108,9 @@ Chinese: [README.md](README.md)。
 | [0.0.52 M3 record](gates/TC-M3记录-0.0.52.md) | Lifecycle partitions, retained index, deep IR freeze, B3 and 50 adversarial rounds |
 | [0.0.52 G16a record](gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and current-candidate formal-freeze status |
 | [0.0.52 G16b record](gates/TC-G16b门禁报告-0.0.52.md) | Scale-expansion gate, Bfa/Bfb, M4 N/A, reproducible builds and dual-bundle evidence chain |
+| [0.0.53 M0 record](gates/TC-M0记录-0.0.53.md) | G16c hotspot classification, B0 evidence, frozen thresholds and reproduction commands |
+| [0.0.53 M1 record](gates/TC-M1记录-0.0.53.md) | SEM/IRGen local indexes, statement mapping, B1, adversarial coverage and current limits |
+| [0.0.53 M2 record](gates/TC-M2记录-0.0.53.md) | Member/field/CT/IR/label maps, B2, adversarial coverage and current limits |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |
 | [Acceptance bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | Candidate/ASan content identity, phase summaries, evidence and file hashes |
 | [Acceptance bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | Repository, workflow, run, event, ref, timestamp and runner identity for a bundle |
@@ -132,7 +135,7 @@ Current capabilities, verification scope and limits are maintained in
 capability lists or test counts.
 
 - Current toolchain version is 0.0.52, language version is 0.0.50 and contract version is 2. G0–G16b PASS and v0.0.52 is released.
-- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds and PhaseSpec commit binding, and the related CTests are registered. M1 local indexes are implemented, with 11 fixed adversaries and three source mutants passing; the remaining product indexes and dynamic AOT source-file table belong to M2/M3, and G17 must wait for G16c to pass.
+- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds and PhaseSpec commit binding, and the related CTests are registered. M1 local indexes and M2 member/field/CT/IR/label maps are implemented; the dynamic AOT source-file table remains M3 work, and G17 must wait for G16c to pass.
 - 0.0.52 G16a/G16b PASS with active tags `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; signed evidence, CI/ASan and Release acceptance are complete.
 - Current contracts, tests and release process require exact rollback-tag binding, signed long-branch evidence, read-only default CI permissions and identity-checked AOT workspace cleanup.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),

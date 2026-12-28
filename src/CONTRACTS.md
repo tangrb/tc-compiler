@@ -162,16 +162,22 @@ contract check.
   candidate and baseline observational reports.
   Allocation counts are arena block allocations from the underlying allocator; arena
   suballocations are reported separately.
-  The G16c B0 model reproduces retained-member index growth per module. The current growth
-  condition uses `module->nretained` (the final member count) rather than the number already
-  inserted, so early growth is deterministic but overallocates; M2 must audit and tighten it
-  without changing first-member order, duplicate diagnostics or retained lookup identity.
+   G16c name indexes use `tc_frontend_name_hash`, power-of-two capacity, a 75% load limit and
+   first-insertion-wins duplicate handling. Indexes with a known cardinality reserve their final
+   capacity before insertion; the deterministic growth fallback starts at 16 slots. Retained
+   member capacity is derived from the transient unique-name count rather than the final member
+   count, preserving first-member order, duplicate diagnostics and retained lookup identity.
    G16c M1 uses private `SemLocalIndex` and `UnitBuild` local-name indexes plus a SEM
-   `stmt_to_local` direct map. Both name indexes use `tc_frontend_name_hash`, 16 initial
-   slots, a 75% load limit and first-insertion-wins duplicate handling. Parameters remain
-   visible and declarations become visible only after their statement; the direct map stores
-   the actual declaration slot. The frozen report schema has one local-index resource bucket,
-   so SEM and IRGen local-index build counters share `sem_local`; no frozen IR shape changes.
+   `stmt_to_local` direct map. Parameters remain visible and declarations become visible only
+   after their statement; the direct map stores the actual declaration slot. The frozen report
+   schema has one local-index resource bucket, so SEM and IRGen local-index build counters share
+   `sem_local`; no frozen IR shape changes.
+   G16c M2 adds private SEM member/field indexes, SEM/retained declaration-to-member maps, CT
+   function/declaration/local result maps, IR function/static-object maps and SEM/IRGen label
+   indexes. Direct maps store only authoritative indexes or IDs; CT result maps and copied local
+   names live in the compilation arena so private CT queries remain valid after CT arena release.
+   IMPORT conflict prechecks build a member-name index and a local-name index filtered to import
+   names, preserving source-order diagnostics without rescanning every local for every import.
   G16c observational RSS is the child-process high-water mark reported by `getrusage`; it is
   repeatable only as an observation and never enters deterministic comparison or a hard threshold.
   G16c observational reports require a separate default-off Release companion build; the time
@@ -1185,8 +1191,9 @@ Current implementation status:
 | 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds |
 | 0.0.52 G16a core frontend memory | compact analysis arenas, older-block-preserving host arena release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, strict non-sanitizer time checks with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, W32/W64 DI automation, complete `parse_other`/IR copied-byte telemetry, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 with `time_sampling` implemented; typed stress/reproducible/ASan/long-branch evidence, exact rollback-tag commit binding, strict closeout logs/JUnit and actual-compiler identity are validated; G16a PASS and released in v0.0.52; the existing `gate-v0.0.52-g16a` points to ancestor `f3dcee3` |
 | 0.0.52 G16b scale evidence | FM-14/FM-15 Bfa/Bfb deterministic and observational reports, M4 not-applicable decision validation, Bfb/FM-14 reproducible builds, dual G16a/G16b evidence generation and attestation, typed supplemental semantic validation, and Release workflow enforcement implemented; G16b PASS and released in v0.0.52 |
-| 0.0.53 G16c M0 compile-performance architecture | frozen PhaseSpec, 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, private operation/allocation/copy/peak counters, independent retained-index B0 and M1 local-index models, stage threshold evaluator, 15 formal thresholds, 24 hotspot wiring checks, contract/adversarial validators and G16c CTests implemented; product member/field/local/CT/IR/label indexes and dynamic AOT source-file tables remain M1–M3 work; G17 remains blocked until G16c passes |
-| 0.0.53 G16c M1 local lookup and slot mapping | SEM/IRGen deterministic local-name indexes, SEM statement-to-local direct mapping, visibility/first-declaration preservation, private local-index telemetry, B1 reports, 11 fixed adversaries and three source mutants implemented; `FP-CALL-40` local lookup operations meet the frozen B1 threshold; G16c remains incomplete pending M2–M4 |
+| 0.0.53 G16c M0 compile-performance architecture | frozen PhaseSpec, 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, private operation/allocation/copy/peak counters, independent retained-index B0 and M1 local-index models, stage threshold evaluator, 15 formal thresholds, 24 hotspot wiring checks, contract/adversarial validators and G16c CTests implemented; product member/field/local/CT/IR/label indexes are implemented through M2, while the dynamic AOT source-file table remains M3 work; G17 remains blocked until G16c passes |
+| 0.0.53 G16c M1 local lookup and slot mapping | SEM/IRGen deterministic local-name indexes, SEM statement-to-local direct mapping, visibility/first-declaration preservation, private local-index telemetry, B1 reports, 11 fixed adversaries and three source mutants implemented; `FP-CALL-40` local lookup operations meet the frozen B1 threshold; G16c remains incomplete pending M3–M4 |
+| 0.0.53 G16c M2 member and function maps | SEM member/field indexes, SEM/retained declaration maps, CT function/declaration/local result maps, IR function/static-object maps, SEM/IRGen label indexes, filtered IMPORT conflict precheck indexes, B2 reports, 17 fixed product adversaries and five source mutants implemented; all 11 B2 stage thresholds pass; wall-clock observations improve lookup-dense large fixtures but remain mixed across the full matrix, so no universal compile-time speedup is claimed; G16c remains incomplete pending M3–M4 |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

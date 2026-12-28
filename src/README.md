@@ -157,6 +157,7 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.52 M3 | Lifecycle arena partitions, retained member index, per-function scratch release, stable CT results, deep IR freeze and ParseArena release | `frontend.memory_lifecycle`, `frontend.memory_baseline`, `oom.unit`, `ct.unit`, `ir.unit`, `adversarial.frontend_memory_lifecycle` |
 | 0.0.52 G16a | Frozen core frontend-memory thresholds, compact analysis arenas, older-block-preserving arena release, stage-tag-bound B1/B2/B3 reports, deterministic/observational Bfa reports, strict five-iteration time checks, candidate-compiler-bound reproducible builds, W64/W32 DI, complete copy/vector telemetry, three-scale stress probes and fail-closed evidence bundle v2 with typed supplemental evidence, `time_sampling` and actual-compiler identity | `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation` |
 | 0.0.52 G16b | FM-14/FM-15 Bfa/Bfb scale reports, M4 not-applicable decision validation, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle Release verification | `frontend.memory_baseline`, `frontend.memory_reproducible`, `frontend.memory_stress`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `adversarial.release_workflow` |
+| 0.0.53 G16c M2 | SEM member/field indexes, SEM/retained declaration maps, CT function/declaration/local result maps, IR function/static-object maps, SEM/IRGen label indexes and filtered IMPORT conflict precheck indexes | `frontend.performance_unit`, `sem.unit`, `ct.unit`, `ir.unit`, B2 `frontend.performance_*`, `adversarial.frontend_member_index`, `adversarial.mutation` |
 
 The 0.0.52 M1, M2 and M3 records are in
 [TC-M1记录-0.0.52.md](../docs/gates/TC-M1记录-0.0.52.md),
@@ -174,15 +175,16 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 169 CTests, including 89 fast tests. The optional
-  frontend-memory statistics build registers 183 CTests.
+- The default build registers 170 CTests, including 90 fast tests. The optional
+  frontend-memory statistics build registers 184 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16b are PASS; versions 0.0.48 through 0.0.52 are released.
 - G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and
-  commit binding. M1 SEM/IRGen local indexes and the statement-to-local direct map are implemented;
-  the remaining member/field/CT/IR/label indexes and dynamic AOT source-file table belong to M2/M3,
-  and G17 remains blocked until G16c passes.
+  commit binding. M1 SEM/IRGen local indexes and M2 member/field/CT/IR/label maps are implemented;
+  the dynamic AOT source-file table remains M3 work, and G17 remains blocked until G16c passes.
+- B2 wall-clock observations are mixed: lookup-dense large fixtures improve by 3.35–3.60x, while
+  29 of 40 fixtures regress. Time remains observational and requires paired M4/Bfc validation.
 - Pre-release local verification for 0.0.52 passes: 175/175 CTests, 51/51 closeout checks,
   79/79 critical source/evidence mutants, 82 frontend-memory fail-closed checks, 8/8 focused
   ASan/UBSan checks (plus one fixture setup) and 419 release-workflow adversarial checks.

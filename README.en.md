@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.52` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, and 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening |
 | Gates | G0–G15 PASS; G16a/G16b PASS |
-| Current stage | v0.0.52 is released with G16a/G16b PASS; active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; G16c M1 is implemented on `tc-0.0.53`, and M2/M3 remain |
+| Current stage | v0.0.52 is released with G16a/G16b PASS; active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; G16c M1/M2 are implemented on `tc-0.0.53`, and M3 remains |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -279,13 +279,15 @@ publication.
 
 ### Verification status
 
-- The default build registers 169 CTests, including 89 fast tests; the statistics build registers 183 CTests. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- The default build registers 170 CTests, including 90 fast tests; the statistics build registers 184 CTests. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
 - PRs run fast and impacted tests, with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated `conformance.s10_long_branch` evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`; macOS records it as isolated acceptance evidence, and Linux validates that report against the macOS build artifact before merging it into the G16a/G16b bundles. ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. Long-branch log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G16b PASS; v0.0.52 is released.** The current language/contract versions are 0.0.50/2.
-- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and PhaseSpec commit binding. M1 local indexes are implemented, with 11 fixed adversaries and three source mutants passing; the remaining product indexes and dynamic AOT source-file table belong to M2/M3, and G17 must wait for G16c to pass.
-- The full adversarial CTest run passes 25/25.
+- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and PhaseSpec commit binding. M1 local indexes and M2 member/field/CT/IR/label maps are implemented; the dynamic AOT source-file table remains M3 work, and G17 must wait for G16c to pass.
+- G16c M2 passes 40 B2 deterministic_core reports and all 11 stage thresholds. `FP-CALL-40` records 380,644 index-build operations, 18,558 allocations and a 1,325,080 B index peak. Seventeen product adversaries, five source mutants, seven focused ASan/UBSan checks and 51 closeout static checks pass; full CTest passes 184/184.
+- B2 wall-clock observations are mixed: `FP-CALL-40` and `FP-FUN-40` improve by 3.60x and 3.35x, while 29 of 40 fixtures regress. Time remains observational; paired timing and fixed-overhead optimization are required in M4/Bfc, so no universal compile-time speedup is claimed.
+- The full adversarial CTest run passes 26/26.
 - G16c M0 candidate `475944f4` passes the full local CTest suite **182/182** and closeout **51/51**.
 - 0.0.52 G16a/G16b pass and are included in the v0.0.52 release. FM-00 Bfa CLI peak is 49,412,080 B, FM-SMALL remains 196,608 B, and the FM-14/FM-15 Bfb budgets and M4 N/A decision pass. Active gate tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`.
 - Pre-release Homebrew Clang statistics-build verification for 0.0.52 passes: **175/175** CTests, **51/51** closeout checks, **79/79** critical source/evidence mutants, **82** frontend-memory fail-closed checks, **8/8** focused ASan/UBSan checks (plus one fixture setup) and **419** release-workflow adversarial checks.
@@ -380,6 +382,7 @@ from `PATH`.
 | [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, B1 results, evidence entry points and current limits |
 | [0.0.52 M2 record](docs/gates/TC-M2记录-0.0.52.md) | SEM DI sparsification, B2 results, evidence entry points and current limits |
 | [0.0.52 M3 record](docs/gates/TC-M3记录-0.0.52.md) | Lifecycle and retained index, B3 results, evidence entry points and current limits |
+| [0.0.53 M2 record](docs/gates/TC-M2记录-0.0.53.md) | Member/field/CT/IR/label maps, B2, adversarial coverage and current limits |
 | [0.0.52 G16a record](docs/gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and current-candidate formal-freeze status |
 | [0.0.52 G16b record](docs/gates/TC-G16b门禁报告-0.0.52.md) | Scale-expansion gate, Bfa/Bfb, M4 N/A, reproducible builds and dual-bundle evidence chain |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |

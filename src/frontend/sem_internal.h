@@ -23,6 +23,7 @@
 #include "diagnostic/diagnostic.h"
 #include "frontend/diag.h"
 #include "frontend/module.h"
+#include "frontend/name_index.h"
 #include "frontend/parse.h"
 #include "frontend/sem.h"
 #include "ir/ir.h"
@@ -152,12 +153,19 @@ static inline void tc_member_set_type(TcMember *member, const TcType *type) {
 
 typedef struct {
     TcModuleInfo *info;
+    TcAnalysis *analysis;
+    uint32_t index;
     TcMember *members;
     size_t nmembers;
+    TcNameIndex member_index;
+    size_t *decl_to_member;
     TcMemberRetained *retained;
     size_t nretained;
     uint32_t *name_slots; /* retained index + 1; zero is empty */
     size_t name_cap;
+    size_t name_count;
+    size_t *retained_decl_to_member;
+    uint32_t *parse_to_retained_func;
 } TcModuleSem;
 
 typedef struct {
@@ -166,6 +174,7 @@ typedef struct {
     TcParseStruct *structure;
     int state; /* 0 unresolved, 1 resolving, 2 complete */
     uint64_t *paddings;
+    TcNameIndex field_index;
 } TcStructSlot;
 
 struct TcAnalysis {
@@ -216,9 +225,16 @@ TcMemberRetained *tc_sem_find_retained_member(TcModuleSem *module,
 TcMemberRetained *tc_sem_find_retained_member_in(TcAnalysis *an,
                                                  uint32_t module,
                                                  const char *name);
+TcMemberRetained *tc_sem_retained_value_member(TcAnalysis *an,
+                                               uint32_t module,
+                                               size_t decl_index);
+TcMemberRetained *tc_sem_retained_func_member(TcAnalysis *an,
+                                             uint32_t module,
+                                             size_t parse_index);
 int tc_sem_publish_retained(TcAnalysis *an);
 void tc_sem_release_scratch(TcAnalysis *an);
-const TcField *tc_sem_find_field(const TcStructDef *def, const char *name);
+const TcField *tc_sem_find_field(TcAnalysis *an, const TcStructDef *def,
+                                 const char *name);
 TcStructDef *tc_sem_struct_for_type(TcAnalysis *an, const TcType *type);
 unsigned tc_sem_type_bits(const TcAnalysis *an, const TcType *type);
 uint64_t tc_sem_type_size(TcAnalysis *an, const TcType *type, int *ok);

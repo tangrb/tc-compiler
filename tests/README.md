@@ -43,7 +43,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 | 0.0.49 后端效率 | `ctest -R '^(backend\.|toolchain\.backend_efficiency_)'` |
 | 0.0.50 inline asm/intrinsics | `ctest -R '^(frontend\.inline_asm|ir\.asm_intrinsics|backend\.(inline_asm_shape|asm_execution)|runtime\.intrinsics|conformance\.s12_inline_asm|determinism\.s12|adversarial\.inline_asm)$'` |
 | 0.0.52 前端内存 | `ctest -R '^(frontend\.memory_.*|toolchain\.frontend_memory_|adversarial\.frontend_memory)'` |
-| 0.0.53 G16c M1 | `ctest -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_(local_index|performance))$'` |
+| 0.0.53 G16c M1/M2 | `ctest -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_(local_index|member_index|performance))$'` |
 | S1 确定性分片反馈 | `python3 tests/determinism/s1_determinism.py ... --phase repeated --shard-index 0 --shard-count 8` |
 
 CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
@@ -288,7 +288,7 @@ M1 当前结果与限制见 [M1 记录](../docs/gates/TC-M1记录-0.0.52.md)。
 - 独立算术/诊断/指针 Oracle、文件身份与输出发布攻击。
 - 发布工作流、审查证据 JSON/JUnit/worktree/输出身份与工具链失败关闭。
 - 后端效率证据、四 profile 深度 `D` trap 优先级、链接布局与运行时缓冲失败关闭。
-- 当前必须杀死 82 个关键源码/证据变异和 44 个 M1–M4 布局变异。
+- 当前必须杀死 87 个关键源码/证据变异和 44 个 M1–M4 布局变异。
 - 每次实现默认评估并补齐对抗覆盖；候选与分支收尾运行全套对抗并完成 `review-tc-code` 自审。
 
 完整入口与覆盖快照见 [adversarial/README.md](adversarial/README.md)。
@@ -321,15 +321,15 @@ python3 tests/tools/s10_release_audit.py --check
 同时下载并验证 G16a/G16b 两个 bundle，任一缺失、身份漂移或签名失败均失败关闭。完整结论见
 [G16b 门禁报告](../docs/gates/TC-G16b门禁报告-0.0.52.md)。
 
-### 编译性能架构与算法复杂度（0.0.53/G16c M1）
+### 编译性能架构与算法复杂度（0.0.53/G16c M1/M2）
 
 G16c 的[详细设计](../docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、
 [开发测试计划](../docs/plans/TC开发计划-0.0.53.md)、
 [PhaseSpec](../docs/plans/TC-PhaseSpec-0.0.53.json)与
 [验收方案](../docs/plans/TC-G16c验收方案-0.0.53.md)已冻结 M0：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、
 15 个正式门槛、24 个热点接线检查与 commit 绑定已完成。M1 已实现 SEM/IRGen 局部名称索引与
-statement→local 直接映射，11 个固定对抗用例与 3 个源码变异均通过；成员/字段/
-CT/IR/标签索引及 AOT 动态 source-file 表仍待 M2/M3，G17 必须等待 G16c 完整通过。
+statement→local 直接映射；M2 已实现成员/字段/声明/CT/IR/标签映射与 IMPORT 冲突预检索引。
+AOT 动态 source-file 表仍待 M3，G17 必须等待 G16c 完整通过。
 
 ```sh
 cmake -S . -B .tmp/build-0.0.53 -DCMAKE_BUILD_TYPE=Release \
@@ -343,7 +343,7 @@ python3 tests/tools/frontend_performance_boundary_fixtures.py --check
 python3 tests/tools/frontend_performance_model.py --selftest
 python3 tests/tools/frontend_performance_contract.py --check
 ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
-  -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_performance)$'
+  -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_(local_index|member_index|performance))$'
 ```
 
 - `toolchain.frontend_performance_contract`：PhaseSpec、fixture manifest、B0 报告、独立 retained-index
@@ -351,8 +351,8 @@ ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
 - `toolchain.frontend_performance_fixtures`：40 个规模 fixture 与 17 个语义边界 fixture 的真实文件集、拓扑、SHA-256 与编译器行为校验。
 - `frontend.performance_unit`：私有计数器、饱和/重置，以及真实 SEM/IRGen 局部索引和直接映射探针。
 - `frontend.performance_scale`：40 个 B1 deterministic_core 报告、重复一致性、冻结局部门槛与索引资源统计。
-- `frontend.performance_time`：自动确保 `<build-dir>-time` Stats OFF Release 伴随构建，生成 B1 observational_full 原始样本、中位数与 CV。
-- `frontend.performance_reproducible`：B1 deterministic_core 重复样本与构建身份一致性。
+- `frontend.performance_time`：自动确保 `<build-dir>-time` Stats OFF Release 伴随构建，生成 B2 observational_full 原始样本、中位数与 CV。
+- `frontend.performance_reproducible`：B2 deterministic_core 重复样本与构建身份一致性。
 - B1/B2/B3/Bfc 报告通过 `frontend_performance_reports.py --phase <phase> --check-thresholds` 按 PhaseSpec 冻结门槛判定；M1 局部门槛使用独立 hash/直接映射模型。
 - `adversarial.frontend_performance`：报告总数/profile、fixture 哈希、缺失文件集与空冻结阈值。
 
@@ -362,7 +362,8 @@ ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
 [前端性能 fixture manifest](../docs/gates/schemas/frontend-performance-fixture-manifest.schema.json)
 [前端性能语义边界 manifest](../docs/gates/schemas/frontend-performance-boundary-manifest.schema.json)
 与 [G16c evidence](../docs/gates/schemas/g16c-evidence.schema.json)。M1 结论与当前限制见
-[M1 记录](../docs/gates/TC-M1记录-0.0.53.md)。
+[M1 记录](../docs/gates/TC-M1记录-0.0.53.md)与
+[M2 记录](../docs/gates/TC-M2记录-0.0.53.md)。
 
 ## 运行与证据
 
@@ -603,13 +604,15 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 169 项 CTest（fast 89）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 183 项。
+- 默认构建注册 170 项 CTest（fast 90）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 184 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16b 全部通过，v0.0.52 已正式发布；active corrective tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
-- 0.0.53/G16c M0 已冻结，M1 已实现 SEM/IRGen 局部索引与 statement 映射，11 个固定对抗用例与 3 个源码变异均通过；成员/字段/CT/IR/标签索引及 AOT 动态 source-file 表仍待 M2/M3，G17 须等待 G16c 通过。
+- 0.0.53/G16c M0 已冻结，M1/M2 已实现局部、成员、字段、声明、CT、IR 与标签映射；AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
 - 0.0.53/G16c M0 候选 `475944f4` 完整 CTest 182/182、closeout 51/51 通过。
 - 0.0.53/G16c M1：`FP-CALL-40` 局部查找操作 221,136（冻结上限 4,842,817），B1 规模/确定性/观测报告、完整 CTest 183/183、全套对抗 CTest 25/25（含 1 项 fixture setup）、3 个源码变异全部通过，closeout 51/51 通过。
+- 0.0.53/G16c M2：40 份 B2 deterministic_core 报告与 11 项阶段阈值通过；`FP-CALL-40` 索引构建操作 380,644、分配 18,558、峰值 1,325,080 B。新增 17 个成员/字段/CT/IR/标签产品对抗用例与 5 个源码变异；完整 CTest 184/184、全套对抗 26/26、ASan/UBSan 聚焦 7/7、closeout 静态检查 51/51 通过。
+- B2 墙钟观测混合：`FP-CALL-40`/`FP-FUN-40` 为 3.60x/3.35x，但 40 个 fixture 中 29 个回退；时间不作为 M2 硬门槛，M4/Bfc 须进一步配对验证和优化。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
-- 当前统计构建注册 183 项；G16a/G16b 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支补充证据、`time_sampling`、PhaseSpec active rollback tag 精确提交绑定与独立通过决策。
+- 当前统计构建注册 184 项；G16a/G16b 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支补充证据、`time_sampling`、PhaseSpec active rollback tag 精确提交绑定与独立通过决策。
 - 0.0.52 发布前本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 82 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 419 项通过。v0.0.52 已正式发布，active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。

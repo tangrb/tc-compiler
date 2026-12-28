@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.52` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a/G16b 证据/安全加固 |
 | 门禁 | G0–G15 PASS；G16a PASS；G16b PASS |
-| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；active tag 分别为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；当前开发分支 `tc-0.0.53` 的 G16c M1 已实施，M2/M3 待完成 |
+| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；active tag 分别为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；当前开发分支 `tc-0.0.53` 的 G16c M1/M2 已实施，M3 待完成 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -75,7 +75,7 @@ python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# 对抗测试（18 个 fast + 6 个 slow：源码、harness、后端效率、内联汇编、布局与前端性能）
+# 对抗测试（19 个 fast + 6 个 slow：源码、harness、后端效率、内联汇编、布局与前端性能）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # 0.0.49 后端执行效率聚焦门禁
@@ -233,7 +233,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、工具/模块/运行时缓冲失败关闭、
-   harness deadline/清理/进程身份检查、44 个布局变异与 82 个关键源码/证据变异测试。
+   harness deadline/清理/进程身份检查、44 个布局变异与 87 个关键源码/证据变异测试。
 - 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
   与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
 - `tests/closeout.py --base <revision>` 增加分支提交差异的 `git diff --check` 门禁；对抗审查证据使用
@@ -250,12 +250,14 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- 默认构建注册 169 项 CTest，其中 fast 89；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 183 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- 默认构建注册 170 项 CTest，其中 fast 90；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 184 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
 - PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 `frontend.performance_time`；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16b PASS；v0.0.52 已正式发布**。当前语言/契约为 0.0.50/2。
-- 0.0.53/G16c M0 已冻结，M1 已实现 SEM/IRGen 局部索引与 statement 映射；11 个固定对抗用例与 3 个源码变异均通过。成员/字段/CT/IR/标签索引和 AOT 动态 source-file 表仍待 M2/M3，G17 须等待 G16c 通过。
+- 0.0.53/G16c M0 已冻结，M1 已实现 SEM/IRGen 局部索引与 statement 映射；M2 已实现 SEM 成员/字段索引、SEM/retained 声明映射、CT 函数/声明/局部结果映射、IR 函数/静态对象映射与 SEM/IRGen 标签索引。AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
+- 0.0.53/G16c M2 的 40 份 B2 deterministic_core 报告与 11 项阶段阈值通过；`FP-CALL-40` 索引构建操作 380,644、分配 18,558、峰值 1,325,080 B，均低于冻结上限。新增 17 个成员/字段/CT/IR/标签产品对抗用例与 5 个源码变异；完整 CTest 184/184、全套对抗 26/26、ASan/UBSan 聚焦 7/7、closeout 静态检查 51/51 通过。
+- B2 墙钟观测呈混合结果：`FP-CALL-40`/`FP-FUN-40` 大负载分别为 3.60x/3.35x，但 40 个 fixture 中 29 个时间回退。时间仍为 observational 项，M4/Bfc 须完成配对计时与固定开销优化，当前不宣称全场景编译时间提升。
 - 0.0.53/G16c M0 候选 `475944f4` 本地完整 CTest **182/182**、closeout **51/51** 通过。
 - 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B；FM-14/FM-15 Bfb 规模预算与 M4 N/A 均通过。active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 - 0.0.52 发布前本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **82 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **419 项**通过。
@@ -345,6 +347,7 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
 | [0.0.53 M0 记录](docs/gates/TC-M0记录-0.0.53.md) | G16c 热点分类、B0 证据、冻结门槛与复现命令 |
 | [0.0.53 M1 记录](docs/gates/TC-M1记录-0.0.53.md) | SEM/IRGen 局部索引、statement 映射、B1、对抗覆盖与当前限制 |
+| [0.0.53 M2 记录](docs/gates/TC-M2记录-0.0.53.md) | 成员/字段/CT/IR/标签映射、B2、对抗覆盖与当前限制 |
 | [0.0.52 M0 记录](docs/gates/TC-M0基线记录-0.0.52.md) | 前端内存基线、冻结门槛与复现命令 |
 | [0.0.52 M1 记录](docs/gates/TC-M1记录-0.0.52.md) | Parse 热点优化、B1 结果、证据入口与当前限制 |
 | [0.0.52 M2 记录](docs/gates/TC-M2记录-0.0.52.md) | SEM DI 稀疏化、B2 结果、证据入口与当前限制 |

@@ -21,6 +21,7 @@
 #include "runtime/semantics.h"
 
 #include <float.h>
+#include <limits.h>
 #include <string.h>
 
 /* CT floating evaluation must round once per instruction in the target
@@ -65,11 +66,31 @@ typedef struct {
 } TcCtLocal;
 
 typedef struct {
+    TcNameIndex names;
+    const char **name_keys;
+    size_t name_cap;
+    size_t *stmt_to_local;
+    size_t stmt_cap;
+    const TcParseStmt *body;
+    size_t nbody;
+} CtUnitIndex;
+
+typedef struct {
+    size_t *decl_to_slot;
+    size_t ndecls;
+} CtModuleMap;
+
+typedef struct {
     TcAnalysis *an;
     TcCtDecl *decls;
     size_t ndecls;
     TcCtLocal *locals;
     size_t nlocals;
+    CtModuleMap *module_maps;
+    CtUnitIndex *units;
+    size_t nunits;
+    uint32_t *unit_by_func;
+    size_t *unit_bases;
     size_t eval_count;
     int has_failure;
     TcCtDiagnostic failure;
@@ -84,10 +105,96 @@ typedef struct {
     size_t nbody;
     size_t func_member;
     size_t stmt_index;
+    size_t unit_index;
     TcSpan decl_span;
     unsigned depth;
     int failed;
 } CtScope;
+
+static const char *ct_unit_name_key(const void *context, size_t index) {
+    const CtUnitIndex *unit = (const CtUnitIndex *)context;
+    return unit->name_keys[index];
+}
+
+static size_t ct_decl_slot(TcCt *ct, uint32_t module, size_t decl_index) {
+    CtModuleMap *map;
+    size_t slot;
+    if (module >= ct->an->nmodules) {
+        ct->an->impl = TC_IMPL_INTERNAL;
+        longjmp(ct->an->env, 1);
+    }
+    map = &ct->module_maps[module];
+    if (decl_index >= map->ndecls) {
+        ct->an->impl = TC_IMPL_INTERNAL;
+        longjmp(ct->an->env, 1);
+    }
+    slot = map->decl_to_slot[decl_index];
+    if (slot == SIZE_MAX) {
+        return SIZE_MAX;
+    }
+    if (slot >= ct->ndecls || ct->decls[slot].module != module ||
+        ct->decls[slot].decl_index != decl_index) {
+        ct->an->impl = TC_IMPL_INTERNAL;
+        longjmp(ct->an->env, 1);
+    }
+    return slot;
+}
+
+static size_t ct_unit_slot(TcCt *ct, uint32_t module, size_t func_member) {
+    size_t base;
+    size_t key;
+    uint32_t encoded;
+    if (module >= ct->an->nmodules) {
+        ct->an->impl = TC_IMPL_INTERNAL;
+        longjmp(ct->an->env, 1);
+    }
+    if (func_member != SIZE_MAX &&
+        func_member >= ct->an->modules[module].nretained) {
+        ct->an->impl = TC_IMPL_INTERNAL;
+        longjmp(ct->an->env, 1);
+    }
+    base = ct->unit_bases[module];
+    key = func_member == SIZE_MAX ? ct->an->modules[module].nretained
+                                  : func_member;
+    encoded = ct->unit_by_func[base + key];
+    if (encoded == UINT32_MAX) {
+        return SIZE_MAX;
+    }
+    if ((size_t)(encoded - 1u) >= ct->nunits) {
+        ct->an->impl = TC_IMPL_INTERNAL;
+        longjmp(ct->an->env, 1);
+    }
+    return (size_t)(encoded - 1u);
+}
+
+static size_t ct_local_slot(TcCt *ct, uint32_t module, size_t func_member,
+                            size_t stmt_index) {
+    size_t unit_index = ct_unit_slot(ct, module, func_member);
+    CtUnitIndex *unit;
+    size_t slot;
+    if (unit_index == SIZE_MAX) {
+        return SIZE_MAX;
+    }
+    unit = &ct->units[unit_index];
+    if (unit_index == 0u) {
+        return SIZE_MAX;
+    }
+    if (stmt_index >= unit->stmt_cap) {
+        ct->an->impl = TC_IMPL_INTERNAL;
+        longjmp(ct->an->env, 1);
+    }
+    slot = unit->stmt_to_local[stmt_index];
+    if (slot == SIZE_MAX) {
+        return SIZE_MAX;
+    }
+    if (slot >= ct->nlocals || ct->locals[slot].module != module ||
+        ct->locals[slot].func_member != func_member ||
+        ct->locals[slot].stmt_index != stmt_index) {
+        ct->an->impl = TC_IMPL_INTERNAL;
+        longjmp(ct->an->env, 1);
+    }
+    return slot;
+}
 
 static void *ct_alloc(TcCt *ct, size_t size) {
     void *p = tc_arena_alloc0(&ct->an->ct_arena, size == 0 ? 1u : size);
@@ -105,6 +212,50 @@ static void *ct_retained_alloc(TcAnalysis *an, size_t size) {
         longjmp(an->env, 1);
     }
     return p;
+}
+
+static void *ct_index_alloc(TcAnalysis *an, size_t count, size_t element,
+                            TcPerfIndexKind kind) {
+    size_t bytes;
+    void *memory;
+    (void)kind;
+    if (count == 0u) {
+        count = 1u;
+    }
+    if (count > SIZE_MAX / element) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    bytes = count * element;
+    memory = ct_retained_alloc(an, bytes);
+    tc_perf_stats_index_alloc(kind, bytes);
+    tc_perf_stats_index_zero_slots(kind, count);
+    return memory;
+}
+
+static void ct_index_status(TcAnalysis *an, int status) {
+    if (status == 0) {
+        an->impl = TC_IMPL_OOM;
+        longjmp(an->env, 1);
+    }
+    if (status < 0) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+}
+
+static void ct_find_status(TcAnalysis *an, int status) {
+    if (status < 0) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+}
+
+static char *ct_copy_string(TcAnalysis *an, const char *text) {
+    size_t size = strlen(text) + 1u;
+    char *copy = (char *)ct_retained_alloc(an, size);
+    memcpy(copy, text, size);
+    return copy;
 }
 
 static TcSpan ct_copy_span(TcAnalysis *an, TcSpan span) {
@@ -243,6 +394,11 @@ void tc_ct_release_arena(TcAnalysis *an) {
     copy->an = an;
     copy->ndecls = source->ndecls;
     copy->nlocals = source->nlocals;
+    copy->module_maps = source->module_maps;
+    copy->units = source->units;
+    copy->nunits = source->nunits;
+    copy->unit_by_func = source->unit_by_func;
+    copy->unit_bases = source->unit_bases;
     copy->eval_count = source->eval_count;
     copy->has_failure = source->has_failure;
     copy->failure = ct_copy_diagnostic(an, source->failure);
@@ -272,6 +428,10 @@ void tc_ct_release_arena(TcAnalysis *an) {
             copy->locals[i].value = ct_copy_value(an, source->locals[i].value,
                                                   &values);
         }
+    }
+    for (i = 0; i < source->nunits; i++) {
+        copy->units[i].body = NULL;
+        copy->units[i].nbody = 0;
     }
     an->ct = copy;
     an->ct_released = 1;
@@ -446,7 +606,7 @@ static int ct_select_fields(CtScope *sc, const TcCtValue *base,
         if (def == NULL) {
             return ct_internal(sc);
         }
-        field = tc_sem_find_field(def, fields[i]);
+        field = tc_sem_find_field(sc->an, def, fields[i]);
         if (field == NULL) {
             return ct_internal(sc);
         }
@@ -462,36 +622,36 @@ static int ct_select_fields(CtScope *sc, const TcCtValue *base,
 
 /* Find the local const named `name` visible at the current statement. */
 static int ct_find_local_entry(CtScope *sc, const char *name) {
-    size_t i;
-    tc_perf_stats_lookup_call(TC_PERF_CT_LOCAL);
-    for (i = 0; i < sc->nbody; i++) {
-        const TcParseStmt *stmt = &sc->body[i];
-        size_t j;
-        tc_perf_stats_probe(TC_PERF_CT_LOCAL);
-        if (stmt->kind != TC_STMT_CONST ||
-            strcmp(tc_parse_stmt_cnst_const(stmt)->name, name) != 0) {
-            if (stmt->kind == TC_STMT_CONST) {
-                tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
-            }
-            continue;
-        }
-        tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
-        if (i >= sc->stmt_index) {
-            return -1;
-        }
-        for (j = 0; j < sc->ct->nlocals; j++) {
-            TcCtLocal *local = &sc->ct->locals[j];
-            tc_perf_stats_probe(TC_PERF_CT_LOCAL);
-            tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
-            if (local->module == sc->module &&
-                local->func_member == sc->func_member &&
-                local->stmt_index == i) {
-                return (int)j;
-            }
-        }
+    CtUnitIndex *unit;
+    size_t stmt_index = 0;
+    size_t slot;
+    int found;
+    if (sc->unit_index >= sc->ct->nunits) {
+        return ct_internal(sc);
+    }
+    unit = &sc->ct->units[sc->unit_index];
+    found = tc_name_index_find_counted(
+        TC_PERF_CT_LOCAL, &unit->names, ct_unit_name_key, unit,
+        unit->name_cap, name, &stmt_index);
+    ct_find_status(sc->an, found);
+    if (!found || stmt_index >= sc->stmt_index) {
         return -1;
     }
-    return -1;
+    tc_perf_stats_direct_access(TC_PERF_CT_LOCAL);
+    slot = unit->stmt_to_local[stmt_index];
+    if (slot == SIZE_MAX) {
+        return ct_internal(sc);
+    }
+    if (slot >= sc->ct->nlocals ||
+        sc->ct->locals[slot].module != sc->module ||
+        sc->ct->locals[slot].func_member != sc->func_member ||
+        sc->ct->locals[slot].stmt_index != stmt_index) {
+        return ct_internal(sc);
+    }
+    if (slot > (size_t)INT_MAX) {
+        return ct_internal(sc);
+    }
+    return (int)slot;
 }
 
 static int ct_eval_name(CtScope *sc, const TcParseValue *v,
@@ -517,17 +677,11 @@ static int ct_eval_name(CtScope *sc, const TcParseValue *v,
             return ct_internal(sc);
         }
         tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
-        for (slot = 0; slot < sc->ct->ndecls; slot++) {
-            tc_perf_stats_probe(TC_PERF_CT_VALUE);
-            tc_perf_stats_comparison(TC_PERF_CT_VALUE);
-            if (sc->ct->decls[slot].module == module &&
-                sc->ct->decls[slot].decl_index == member->decl_index) {
-                break;
-            }
-        }
-        if (slot >= sc->ct->ndecls) {
+        slot = ct_decl_slot(sc->ct, module, member->decl_index);
+        if (slot == SIZE_MAX) {
             return ct_internal(sc);
         }
+        tc_perf_stats_direct_access(TC_PERF_CT_VALUE);
         if (!ct_eval_decl_slot(sc, slot, &base)) {
             return 0;
         }
@@ -741,7 +895,7 @@ static int ct_eval_make(CtScope *sc, const TcParseInstr *instr,
             if (arg->kind != TC_PARG_VALUE || arg->name == NULL) {
                 return ct_internal(sc);
             }
-            field = tc_sem_find_field(def, arg->name);
+            field = tc_sem_find_field(sc->an, def, arg->name);
             if (field == NULL) {
                 return ct_internal(sc);
             }
@@ -964,7 +1118,6 @@ static int ct_eval_decl_slot(CtScope *sc, size_t slot,
                              const TcCtValue **out) {
     TcCt *ct = sc->ct;
     TcCtDecl *decl = &ct->decls[slot];
-    tc_perf_stats_direct_access(TC_PERF_CT_VALUE);
     CtScope inner;
     const TcCtValue *value = NULL;
     if (decl->state == TC_CT_SUCCESS) {
@@ -1022,7 +1175,6 @@ static int ct_eval_local_slot(CtScope *sc, size_t slot,
                               const TcCtValue **out) {
     TcCt *ct = sc->ct;
     TcCtLocal *local = &ct->locals[slot];
-    tc_perf_stats_direct_access(TC_PERF_CT_LOCAL);
     CtScope inner;
     const TcCtValue *value = NULL;
     if (local->state == TC_CT_SUCCESS) {
@@ -1053,6 +1205,7 @@ static int ct_eval_local_slot(CtScope *sc, size_t slot,
     inner.nbody = sc->nbody;
     inner.func_member = local->func_member;
     inner.stmt_index = local->stmt_index;
+    inner.unit_index = sc->unit_index;
     inner.decl_span = tc_parse_stmt_cnst_const(local->stmt)->name_span;
     inner.depth = sc->depth + 1u;
     local->state = TC_CT_EVALUATING;
@@ -1076,35 +1229,31 @@ static int ct_eval_local_slot(CtScope *sc, size_t slot,
 /* ------------------------------------------------------------------------- */
 
 static TcMemberRetained *value_member(TcModuleSem *module, size_t decl_index) {
-    size_t i;
+    TcMemberRetained *member;
     tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
-    for (i = 0; i < module->nretained; i++) {
-        TcMemberRetained *member = &module->retained[i];
-        tc_perf_stats_probe(TC_PERF_CT_VALUE);
-        if ((member->kind == TC_MEM_CONST || member->kind == TC_MEM_STATIC) &&
-            member->decl_index == decl_index) {
-            tc_perf_stats_comparison(TC_PERF_CT_VALUE);
-            return member;
-        }
-        tc_perf_stats_comparison(TC_PERF_CT_VALUE);
+    member = tc_sem_retained_value_member(module->analysis,
+                                          module->index, decl_index);
+    if (member != NULL) {
+        tc_perf_stats_direct_access(TC_PERF_CT_VALUE);
     }
-    return NULL;
+    return member;
 }
 
 static size_t func_member_index(TcModuleSem *module, const TcParseFunc *func) {
-    size_t i;
+    size_t parse_index = (size_t)(func - module->info->parse->funcs);
+    TcMemberRetained *member;
     tc_perf_stats_lookup_call(TC_PERF_FUNCTION);
-    for (i = 0; i < module->nretained; i++) {
-        tc_perf_stats_probe(TC_PERF_FUNCTION);
-        if (module->retained[i].kind == TC_MEM_FUNC) {
-            tc_perf_stats_comparison(TC_PERF_FUNCTION);
-            if (module->retained[i].parse_index ==
-                (size_t)(func - module->info->parse->funcs)) {
-                return i;
-            }
-        }
+    if (parse_index >= module->info->parse->nfuncs) {
+        module->analysis->impl = TC_IMPL_INTERNAL;
+        longjmp(module->analysis->env, 1);
     }
-    return SIZE_MAX;
+    member = tc_sem_retained_func_member(module->analysis, module->index,
+                                         parse_index);
+    if (member == NULL) {
+        return SIZE_MAX;
+    }
+    tc_perf_stats_direct_access(TC_PERF_FUNCTION);
+    return (size_t)(member - module->retained);
 }
 
 static const TcType *local_const_type(TcAnalysis *an, uint32_t module,
@@ -1143,8 +1292,25 @@ static int count_locals(TcAnalysis *an) {
 }
 
 static void add_locals(TcCt *ct, uint32_t module, const TcParseStmt *body,
-                       size_t nbody, size_t func_member, size_t *li) {
+                       size_t nbody, size_t func_member, CtUnitIndex *unit,
+                       size_t *li) {
     size_t i;
+    memset(unit, 0, sizeof(*unit));
+    unit->body = body;
+    unit->nbody = nbody;
+    if (nbody == SIZE_MAX) {
+        ct->an->impl = TC_IMPL_INTERNAL;
+        longjmp(ct->an->env, 1);
+    }
+    unit->stmt_cap = nbody + 1u;
+    unit->name_cap = nbody + 1u;
+    unit->stmt_to_local = (size_t *)ct_index_alloc(
+        ct->an, unit->stmt_cap, sizeof(size_t), TC_PERF_INDEX_CT_LOCAL);
+    unit->name_keys = (const char **)ct_index_alloc(
+        ct->an, unit->name_cap, sizeof(const char *), TC_PERF_INDEX_CT_LOCAL);
+    for (i = 0; i < unit->stmt_cap; i++) {
+        unit->stmt_to_local[i] = SIZE_MAX;
+    }
     for (i = 0; i < nbody; i++) {
         const TcParseStmt *stmt = &body[i];
         TcCtLocal *local;
@@ -1158,30 +1324,107 @@ static void add_locals(TcCt *ct, uint32_t module, const TcParseStmt *body,
         local->stmt = stmt;
         local->type = local_const_type(ct->an, module, stmt);
         local->state = TC_CT_EMPTY;
+        unit->stmt_to_local[i] = *li - 1u;
+        unit->name_keys[i] = ct_copy_string(
+            ct->an, tc_parse_stmt_cnst_const(stmt)->name);
+        ct_index_status(
+            ct->an, tc_name_index_insert(
+                        &ct->an->arena, TC_PERF_INDEX_CT_LOCAL, &unit->names,
+                        ct_unit_name_key, unit, unit->name_cap, i));
     }
+}
+
+static size_t body_const_count(const TcParseStmt *body, size_t nbody) {
+    size_t count = 0;
+    size_t i;
+    for (i = 0; i < nbody; i++) {
+        if (body[i].kind == TC_STMT_CONST) {
+            count++;
+        }
+    }
+    return count;
 }
 
 static void build_tables(TcCt *ct) {
     TcAnalysis *an = ct->an;
     size_t ndecls = 0;
     size_t nlocals = count_locals(an);
+    size_t local_units = 0;
+    size_t nunits = 0;
+    size_t func_slots = 0;
+    size_t func_base = 0;
     size_t mi;
     size_t di = 0;
     size_t li = 0;
     for (mi = 0; mi < an->nmodules; mi++) {
-        ndecls += an->modules[mi].info->parse->nconsts;
+        TcParseModule *parse = an->modules[mi].info->parse;
+        if (parse->nconsts > SIZE_MAX - ndecls ||
+            an->modules[mi].nretained == SIZE_MAX ||
+            func_slots > SIZE_MAX - an->modules[mi].nretained - 1u) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        ndecls += parse->nconsts;
+        func_slots += an->modules[mi].nretained + 1u;
+        if (parse->is_program) {
+            if (body_const_count(parse->body, parse->nbody) != 0u) {
+                if (local_units == SIZE_MAX) {
+                    an->impl = TC_IMPL_INTERNAL;
+                    longjmp(an->env, 1);
+                }
+                local_units++;
+            }
+        } else {
+            size_t f;
+            for (f = 0; f < parse->nfuncs; f++) {
+                if (body_const_count(parse->funcs[f].body,
+                                     parse->funcs[f].nbody) != 0u) {
+                    if (local_units == SIZE_MAX) {
+                        an->impl = TC_IMPL_INTERNAL;
+                        longjmp(an->env, 1);
+                    }
+                    local_units++;
+                }
+            }
+        }
     }
+    if (local_units == SIZE_MAX) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    nunits = local_units + 1u;
     ct->decls = (TcCtDecl *)ct_alloc(
         ct, (ndecls == 0 ? 1u : ndecls) * sizeof(TcCtDecl));
     ct->ndecls = ndecls;
     ct->locals = (TcCtLocal *)ct_alloc(
         ct, (nlocals == 0 ? 1u : nlocals) * sizeof(TcCtLocal));
     ct->nlocals = nlocals;
+    ct->module_maps = (CtModuleMap *)ct_index_alloc(
+        an, an->nmodules, sizeof(CtModuleMap), TC_PERF_INDEX_CT_DECL);
+    ct->units = (CtUnitIndex *)ct_index_alloc(
+        an, nunits, sizeof(CtUnitIndex), TC_PERF_INDEX_CT_LOCAL);
+    ct->nunits = 1;
+    ct->unit_by_func = (uint32_t *)ct_index_alloc(
+        an, func_slots, sizeof(uint32_t), TC_PERF_INDEX_CT_LOCAL);
+    ct->unit_bases = (size_t *)ct_index_alloc(
+        an, an->nmodules, sizeof(size_t), TC_PERF_INDEX_CT_LOCAL);
+    for (mi = 0; mi < func_slots; mi++) {
+        ct->unit_by_func[mi] = 1u;
+    }
     for (mi = 0; mi < an->nmodules; mi++) {
         TcModuleSem *module = &an->modules[mi];
         TcParseModule *parse = module->info->parse;
+        CtModuleMap *map = &ct->module_maps[mi];
         size_t i;
+        map->ndecls = parse->nconsts;
+        map->decl_to_slot = (size_t *)ct_index_alloc(
+            an, parse->nconsts, sizeof(size_t), TC_PERF_INDEX_CT_DECL);
         for (i = 0; i < parse->nconsts; i++) {
+            map->decl_to_slot[i] = SIZE_MAX;
+        }
+        ct->unit_bases[mi] = func_base;
+        for (i = 0; i < parse->nconsts; i++) {
+            map->decl_to_slot[i] = di;
             ct->decls[di].module = (uint32_t)mi;
             ct->decls[di].decl_index = i;
             ct->decls[di].member = value_member(module, i);
@@ -1189,16 +1432,45 @@ static void build_tables(TcCt *ct) {
             di++;
         }
         if (parse->is_program) {
-            add_locals(ct, (uint32_t)mi, parse->body, parse->nbody, SIZE_MAX,
-                       &li);
+            if (body_const_count(parse->body, parse->nbody) != 0u) {
+                if (ct->nunits >= UINT32_MAX) {
+                    an->impl = TC_IMPL_INTERNAL;
+                    longjmp(an->env, 1);
+                }
+                ct->unit_by_func[func_base + module->nretained] =
+                    (uint32_t)(ct->nunits + 1u);
+                add_locals(ct, (uint32_t)mi, parse->body, parse->nbody,
+                           SIZE_MAX, &ct->units[ct->nunits], &li);
+                ct->nunits++;
+            }
         } else {
             size_t f;
             for (f = 0; f < parse->nfuncs; f++) {
-                add_locals(ct, (uint32_t)mi, parse->funcs[f].body,
-                           parse->funcs[f].nbody,
-                           func_member_index(module, &parse->funcs[f]), &li);
+                size_t member_index = func_member_index(module, &parse->funcs[f]);
+                if (member_index == SIZE_MAX) {
+                    an->impl = TC_IMPL_INTERNAL;
+                    longjmp(an->env, 1);
+                }
+                if (body_const_count(parse->funcs[f].body,
+                                     parse->funcs[f].nbody) != 0u) {
+                    if (ct->nunits >= UINT32_MAX) {
+                        an->impl = TC_IMPL_INTERNAL;
+                        longjmp(an->env, 1);
+                    }
+                    ct->unit_by_func[func_base + member_index] =
+                        (uint32_t)(ct->nunits + 1u);
+                    add_locals(ct, (uint32_t)mi, parse->funcs[f].body,
+                               parse->funcs[f].nbody, member_index,
+                               &ct->units[ct->nunits], &li);
+                    ct->nunits++;
+                }
             }
         }
+        func_base += module->nretained + 1u;
+    }
+    if (di != ndecls || li != nlocals || ct->nunits != nunits) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
     }
 }
 
@@ -1228,40 +1500,27 @@ static int eval_all_locals(TcCt *ct) {
     for (i = 0; i < ct->nlocals; i++) {
         CtScope sc;
         const TcCtValue *value = NULL;
-        TcModuleSem *module;
-        TcParseStmt *body = NULL;
-        size_t nbody = 0;
+        CtUnitIndex *unit;
+        size_t unit_index;
         if (ct->locals[i].state != TC_CT_EMPTY) {
             continue;
         }
-        module = &ct->an->modules[ct->locals[i].module];
-        if (module->info->parse->is_program) {
-            body = module->info->parse->body;
-            nbody = module->info->parse->nbody;
-        } else {
-            size_t f;
-            for (f = 0; f < module->info->parse->nfuncs; f++) {
-                if (func_member_index(module,
-                                      &module->info->parse->funcs[f]) ==
-                    ct->locals[i].func_member) {
-                    body = module->info->parse->funcs[f].body;
-                    nbody = module->info->parse->funcs[f].nbody;
-                    break;
-                }
-            }
-        }
-        if (body == NULL) {
+        unit_index = ct_unit_slot(ct, ct->locals[i].module,
+                                  ct->locals[i].func_member);
+        if (unit_index == SIZE_MAX) {
             ct->internal = 1;
             return 0;
         }
+        unit = &ct->units[unit_index];
         memset(&sc, 0, sizeof(sc));
         sc.ct = ct;
         sc.an = ct->an;
         sc.module = ct->locals[i].module;
-        sc.body = body;
-        sc.nbody = nbody;
+        sc.body = unit->body;
+        sc.nbody = unit->nbody;
         sc.func_member = ct->locals[i].func_member;
         sc.stmt_index = ct->locals[i].stmt_index;
+        sc.unit_index = unit_index;
         if (!ct_eval_local_slot(&sc, i, &value)) {
             return 0;
         }
@@ -1307,23 +1566,23 @@ int tc_ct_run(TcAnalysis *an, TcCtDiagnostic *out_diag) {
 
 const TcCtValue *tc_ct_module_value(const TcAnalysis *an, uint32_t module,
                                     size_t decl_index) {
-    const TcCt *ct = an != NULL ? (const TcCt *)an->ct : NULL;
-    size_t i;
+    TcCt *ct = an != NULL ? (TcCt *)an->ct : NULL;
+    size_t slot;
     if (ct == NULL) {
         return NULL;
     }
-    tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
-    for (i = 0; i < ct->ndecls; i++) {
-        tc_perf_stats_probe(TC_PERF_CT_VALUE);
-        if (ct->decls[i].module == module &&
-            ct->decls[i].decl_index == decl_index) {
-            tc_perf_stats_comparison(TC_PERF_CT_VALUE);
-            return ct->decls[i].state == TC_CT_SUCCESS ? ct->decls[i].value
-                                                       : NULL;
-        }
-        tc_perf_stats_comparison(TC_PERF_CT_VALUE);
+    if (module >= an->nmodules ||
+        decl_index >= ct->module_maps[module].ndecls) {
+        return NULL;
     }
-    return NULL;
+    tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
+    slot = ct_decl_slot(ct, module, decl_index);
+    if (slot == SIZE_MAX) {
+        return NULL;
+    }
+    tc_perf_stats_direct_access(TC_PERF_CT_VALUE);
+    return ct->decls[slot].state == TC_CT_SUCCESS ? ct->decls[slot].value
+                                                 : NULL;
 }
 
 const TcCtValue *tc_ct_module_value_by_member(const TcAnalysis *an,
@@ -1337,25 +1596,25 @@ const TcCtValue *tc_ct_module_value_by_member(const TcAnalysis *an,
 
 const TcCtValue *tc_ct_local_value(const TcAnalysis *an, uint32_t module,
                                    size_t func_member, size_t stmt_index) {
-    const TcCt *ct = an != NULL ? (const TcCt *)an->ct : NULL;
-    size_t i;
+    TcCt *ct = an != NULL ? (TcCt *)an->ct : NULL;
+    size_t slot;
     if (ct == NULL) {
         return NULL;
     }
-    tc_perf_stats_lookup_call(TC_PERF_CT_LOCAL);
-    for (i = 0; i < ct->nlocals; i++) {
-        tc_perf_stats_probe(TC_PERF_CT_LOCAL);
-        if (ct->locals[i].module == module &&
-            ct->locals[i].func_member == func_member &&
-            ct->locals[i].stmt_index == stmt_index) {
-            tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
-            return ct->locals[i].state == TC_CT_SUCCESS
-                       ? ct->locals[i].value
-                       : NULL;
-        }
-        tc_perf_stats_comparison(TC_PERF_CT_LOCAL);
+    if (module >= an->nmodules ||
+        (func_member != SIZE_MAX &&
+         func_member >= an->modules[module].nretained)) {
+        return NULL;
     }
-    return NULL;
+    tc_perf_stats_lookup_call(TC_PERF_CT_LOCAL);
+    slot = ct_local_slot(ct, module, func_member, stmt_index);
+    if (slot == SIZE_MAX) {
+        return NULL;
+    }
+    tc_perf_stats_direct_access(TC_PERF_CT_LOCAL);
+    tc_perf_stats_direct_access(TC_PERF_CT_LOCAL);
+    return ct->locals[slot].state == TC_CT_SUCCESS ? ct->locals[slot].value
+                                                  : NULL;
 }
 
 size_t tc_ct_eval_count(const TcAnalysis *an) {
@@ -1365,25 +1624,25 @@ size_t tc_ct_eval_count(const TcAnalysis *an) {
 
 int tc_ct_decl_is_static(const TcAnalysis *an, uint32_t module,
                          size_t decl_index) {
-    const TcCt *ct = an != NULL ? (const TcCt *)an->ct : NULL;
-    size_t i;
+    TcCt *ct = an != NULL ? (TcCt *)an->ct : NULL;
+    size_t slot;
     if (ct == NULL) {
         return -1;
     }
-    tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
-    for (i = 0; i < ct->ndecls; i++) {
-        tc_perf_stats_probe(TC_PERF_CT_VALUE);
-        if (ct->decls[i].module == module &&
-            ct->decls[i].decl_index == decl_index) {
-            tc_perf_stats_comparison(TC_PERF_CT_VALUE);
-            return ct->decls[i].member != NULL &&
-                           ct->decls[i].member->kind == TC_MEM_STATIC
-                       ? 1
-                       : 0;
-        }
-        tc_perf_stats_comparison(TC_PERF_CT_VALUE);
+    if (module >= an->nmodules ||
+        decl_index >= ct->module_maps[module].ndecls) {
+        return -1;
     }
-    return -1;
+    tc_perf_stats_lookup_call(TC_PERF_CT_VALUE);
+    slot = ct_decl_slot(ct, module, decl_index);
+    if (slot == SIZE_MAX) {
+        return -1;
+    }
+    tc_perf_stats_direct_access(TC_PERF_CT_VALUE);
+    return ct->decls[slot].member != NULL &&
+                   ct->decls[slot].member->kind == TC_MEM_STATIC
+               ? 1
+               : 0;
 }
 
 static void write_scalar_image(uint8_t *bytes, uint64_t bits, unsigned width,
