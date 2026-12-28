@@ -1002,6 +1002,41 @@ MUTANTS = [
         "target": "tc_frontend_memory_lifecycle",
         "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
     },
+    {
+        "name": "g16c-m1-sem-local-visibility",
+        "file": "src/frontend/sem.c",
+        "old": "    if (s->locals[index].visible_from >= s->stmt_index) {\n"
+               "        return NULL;\n"
+               "    }",
+        "new": "    (void)s->stmt_index;",
+        "target": "tc-vm",
+        "test": [sys.executable,
+                 str(ROOT / "tests/adversarial/frontend_local_index_adversary.py"),
+                 "--tc-vm", "{build}/src/driver/tc-vm",
+                 "--work-dir", "{build}/mutation-g16c-m1-sem-local-visibility"],
+    },
+    {
+        "name": "g16c-m1-sem-statement-map-offset",
+        "file": "src/frontend/sem.c",
+        "old": "        s->stmt_to_local[i] = s->nlocals - 1u;",
+        "new": "        s->stmt_to_local[i] = s->nlocals;",
+        "target": "tc-vm",
+        "test": [sys.executable,
+                 str(ROOT / "tests/adversarial/frontend_local_index_adversary.py"),
+                 "--tc-vm", "{build}/src/driver/tc-vm",
+                 "--work-dir", "{build}/mutation-g16c-m1-sem-statement-map-offset"],
+    },
+    {
+        "name": "g16c-m1-irgen-local-index-omission",
+        "file": "src/frontend/irgen.c",
+        "old": "        ir_local_index_insert(&u, u.nlocals - 1u);",
+        "new": "        (void)u.nlocals;",
+        "target": "tc-vm",
+        "test": [sys.executable,
+                 str(ROOT / "tests/adversarial/frontend_local_index_adversary.py"),
+                 "--tc-vm", "{build}/src/driver/tc-vm",
+                 "--work-dir", "{build}/mutation-g16c-m1-irgen-local-index-omission"],
+    },
 ]
 
 
@@ -1097,7 +1132,8 @@ def main() -> int:
             return 1
         baseline_targets = ["tc-vm", "tc-aot", "tc_contract_test", "tc_vm_test",
                             "tc_aot_test", "tc_backend_efficiency_test",
-                            "tc_frontend_memory_probe", "tc_oom_test"]
+                             "tc_frontend_memory_probe", "tc_oom_test",
+                             "tc_sem_test", "tc_ir_test"]
         baseline = run([cmake, "--build", str(build), "--target", *baseline_targets,
                         "-j", str(args.jobs)], repo, 900)
         if baseline.returncode != 0:
@@ -1108,6 +1144,7 @@ def main() -> int:
             "tc_backend_efficiency_test": 3, "tc-aot": 4, "tc-vm": 5, None: 6,
             "tc_frontend_memory_probe": 7, "tc_oom_test": 8,
             "tc_frontend_memory_lifecycle": 9, "tc_frontend_memory_unit": 10,
+            "tc_sem_test": 11, "tc_ir_test": 12,
         }
         ordered = sorted(MUTANTS, key=lambda item: (
             target_order.get(item["target"], 99), item["name"]))

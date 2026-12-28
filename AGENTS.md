@@ -32,8 +32,10 @@ G15 PASS，v0.0.51 已正式发布。
 `gate-v0.0.52-g16a` 仍指向祖先 `f3dcee3`，不可移动或重写。当前开发分支为 `tc-0.0.53`；
 G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛、24 个热点接线检查与
 PhaseSpec commit 绑定已完成，并已注册 `toolchain.frontend_performance_*`、`frontend.performance_*`
-与 `adversarial.frontend_performance`。成员/字段/局部/CT/IR/标签索引及 AOT 动态 source-file 表
-尚未实现；M1 可开始，G17 仍须等待 G16c 完整通过。
+与 `adversarial.frontend_performance`、`adversarial.frontend_local_index`。M1 已实现
+SEM/IRGen 局部名称索引与 statement→local 直接映射，11 个固定对抗用例与 3 个源码变异均通过；
+成员/字段/CT/IR/标签索引及 AOT 动态 source-file 表仍待 M2/M3，
+G17 仍须等待 G16c 完整通过。
 候选 `475944f4` 完整 CTest 182/182、closeout 51/51 通过。
 
 ## StepCode 项目资源
@@ -171,8 +173,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G15 PASS；G16a/G16b PASS；
   0.0.48、0.0.49、0.0.50、0.0.51、0.0.52 均已正式发布。
-   默认构建注册 CTest 总数 168（fast 88）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 182 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 23 项，见 `docs/gates/README.md`。
+   默认构建注册 CTest 总数 169（fast 89）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 183 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 24 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -326,6 +328,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.52 开发测试计划 / G16a/G16b 门禁 | `docs/plans/TC开发计划-0.0.52.md` |
 | 0.0.53 编译性能架构 / G16c 门禁 | `docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md`、`docs/plans/TC开发计划-0.0.53.md`、`docs/plans/TC-PhaseSpec-0.0.53.json`、`docs/plans/TC-G16c验收方案-0.0.53.md`、`docs/gates/schemas/frontend-performance-*.schema.json`、`docs/gates/schemas/g16c-evidence.schema.json` |
 | 0.0.53 M0 当前记录 | `docs/gates/TC-M0记录-0.0.53.md` |
+| 0.0.53 M1 当前记录 | `docs/gates/TC-M1记录-0.0.53.md` |
 | 0.0.52 M0 当前记录 | `docs/gates/TC-M0基线记录-0.0.52.md` |
 | 0.0.52 M1 当前记录 | `docs/gates/TC-M1记录-0.0.52.md` |
 | 0.0.52 M2 当前记录 | `docs/gates/TC-M2记录-0.0.52.md` |

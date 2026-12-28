@@ -535,6 +535,102 @@ static void test_ir_control_flow(void) {
     tc_analysis_destroy(an);
 }
 
+static void test_ir_local_identity(void) {
+    static const char *root =
+        "#program\n"
+        "import lib\n"
+        "var first: int32 = copy int32, 1\n"
+        "var second: int32 = add int32, first, 2\n"
+        "_ = write int32, second\n";
+    static const char *lib =
+        "#lib\n"
+        "public func f(p: int32) int32 then\n"
+        "    var first: int32 = add int32, p, 1\n"
+        "    var second: int32 = add int32, first, 2\n"
+        "    _ = return second\n"
+        "end\n";
+    Fixture fixture;
+    unsigned width;
+    if (!make_fixture(&fixture, root, lib)) {
+        CHECK(0);
+        return;
+    }
+    for (width = 32u; width <= 64u; width += 32u) {
+        TcAnalysisStatus status;
+        TcAnalysisDiag diag;
+        TcAnalysis *an = analyze_fixture(&fixture, width, &status, &diag);
+        const TcIR *ir;
+        const TcUnit *top;
+        const TcUnit *fun;
+        CHECK(an != NULL);
+        if (an == NULL) {
+            continue;
+        }
+        CHECK(status == TC_ANALYSIS_OK);
+        ir = tc_analysis_ir(an);
+        top = ir != NULL ? find_unit(ir, TC_UNIT_TOP_LEVEL) : NULL;
+        fun = ir != NULL && ir->nfuncs == 1u ? find_unit(ir, ir->funcs[0].id)
+                                            : NULL;
+        CHECK(ir != NULL);
+        CHECK(top != NULL);
+        CHECK(fun != NULL);
+        if (ir == NULL || top == NULL || fun == NULL) {
+            tc_analysis_destroy(an);
+            continue;
+        }
+        CHECK(top->nvregs >= 2u);
+        CHECK_EQ(fun->nvregs, 3u);
+        CHECK_EQ(ir->nobjects, 5u);
+        if (top->nvregs >= 2u && ir->nobjects == 5u) {
+            CHECK_EQ(top->vreg_objects[0], 0u);
+            CHECK_EQ(top->vreg_objects[1], 1u);
+            CHECK_EQ(ir->objects[0].region, TC_REG_STATIC);
+            CHECK_EQ(ir->objects[1].region, TC_REG_STATIC);
+        }
+        if (fun->nvregs == 3u && ir->nobjects == 5u) {
+            CHECK_EQ(fun->vreg_objects[0], 2u);
+            CHECK_EQ(fun->vreg_objects[1], 3u);
+            CHECK_EQ(fun->vreg_objects[2], 4u);
+            CHECK_EQ(ir->objects[2].writable, 0);
+            CHECK_EQ(ir->objects[3].writable, 1);
+            CHECK_EQ(ir->objects[4].writable, 1);
+        }
+        {
+            const TcInstr *second = instr_at(top, 0, 1);
+            CHECK(second != NULL && second->op == TC_ADD);
+            if (second != NULL && second->nargs == 2u) {
+                CHECK_EQ(second->dst.vreg, 1u);
+                CHECK_EQ(second->args[0].value.kind, TC_OP_VREG);
+                CHECK_EQ(second->args[0].value.vreg, 0u);
+            }
+        }
+        {
+            const TcInstr *first = instr_at(fun, 0, 0);
+            const TcInstr *second = instr_at(fun, 0, 1);
+            const TcInstr *ret = instr_at(fun, 0, 2);
+            CHECK(first != NULL && first->op == TC_ADD);
+            CHECK(second != NULL && second->op == TC_ADD);
+            CHECK(ret != NULL && ret->op == TC_RETURN);
+            if (first != NULL && first->nargs == 2u) {
+                CHECK_EQ(first->dst.vreg, 1u);
+                CHECK_EQ(first->args[0].value.vreg, 0u);
+            }
+            if (second != NULL && second->nargs == 2u) {
+                CHECK_EQ(second->dst.vreg, 2u);
+                CHECK_EQ(second->args[0].value.vreg, 1u);
+            }
+            if (ret != NULL && ret->nargs == 1u) {
+                CHECK_EQ(ret->args[0].value.kind, TC_OP_VREG);
+                CHECK_EQ(ret->args[0].value.vreg, 2u);
+            }
+        }
+        validate_unit(ir, top);
+        validate_unit(ir, fun);
+        tc_analysis_destroy(an);
+    }
+    free_fixture(&fixture);
+}
+
 static void test_top_level_conditional_exit(void) {
     static const char *root =
         "#program\n"
@@ -1681,6 +1777,7 @@ static void test_inline_asm_ir_contract(void) {
 int main(void) {
     test_ir_shape();
     test_ir_control_flow();
+    test_ir_local_identity();
     test_top_level_conditional_exit();
     test_ir_switch_successor_capacity();
     test_ir_aggregate_const();

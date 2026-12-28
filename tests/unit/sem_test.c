@@ -506,6 +506,89 @@ static void test_zero_field_paths(void) {
     }
 }
 
+static void test_local_scope(void) {
+    static const char *valid =
+        "#program\n"
+        "var first: int32 = copy int32, 1\n"
+        "var second: int32 = add int32, first, 2\n"
+        "_ = write int32, second\n";
+    static const char *before =
+        "#program\n"
+        "var first: int32 = copy int32, second\n"
+        "var second: int32 = copy int32, 2\n";
+    static const char *self =
+        "#program\n"
+        "var first: int32 = copy int32, first\n";
+    static const char *duplicate =
+        "#program\n"
+        "var first: int32 = copy int32, 1\n"
+        "var first: int32 = copy int32, 2\n";
+    static const char *parameter =
+        "#lib\n"
+        "public func f(p: int32) int32 then\n"
+        "    var local: int32 = add int32, p, 1\n"
+        "    _ = return local\n"
+        "end\n";
+    unsigned widths[2] = {32, 64};
+    size_t i;
+    for (i = 0; i < 2u; i++) {
+        TcAnalysisStatus status;
+        TcAnalysisDiag diag;
+        TcAnalysis *an = analyze_text(valid, widths[i], &status, &diag);
+        CHECK(an != NULL);
+        if (an != NULL) {
+            CHECK(status == TC_ANALYSIS_OK);
+            tc_analysis_destroy(an);
+        }
+    }
+    {
+        TcAnalysisStatus status;
+        TcAnalysisDiag diag;
+        TcAnalysis *an = analyze_text(before, 64, &status, &diag);
+        CHECK(an != NULL);
+        if (an != NULL) {
+            CHECK(status == TC_ANALYSIS_DIAGNOSTIC);
+            CHECK_EQ(diag.code, TC_CE_UNDEFINED_NAME);
+            tc_analysis_destroy(an);
+        }
+    }
+    {
+        TcAnalysisStatus status;
+        TcAnalysisDiag diag;
+        TcAnalysis *an = analyze_text(self, 64, &status, &diag);
+        CHECK(an != NULL);
+        if (an != NULL) {
+            CHECK(status == TC_ANALYSIS_DIAGNOSTIC);
+            CHECK_EQ(diag.code, TC_CE_UNDEFINED_NAME);
+            tc_analysis_destroy(an);
+        }
+    }
+    {
+        TcAnalysisStatus status;
+        TcAnalysisDiag diag;
+        TcAnalysis *an = analyze_text(duplicate, 64, &status, &diag);
+        CHECK(an != NULL);
+        if (an != NULL) {
+            CHECK(status == TC_ANALYSIS_DIAGNOSTIC);
+            CHECK_EQ(diag.code, TC_CE_DUPLICATE_NAME);
+            CHECK_EQ(diag.span.line, 3u);
+            CHECK(diag.has_related);
+            CHECK_EQ(diag.related.line, 2u);
+            tc_analysis_destroy(an);
+        }
+    }
+    {
+        TcAnalysisStatus status;
+        TcAnalysisDiag diag;
+        TcAnalysis *an = analyze_lib_text(parameter, 64, &status, &diag);
+        CHECK(an != NULL);
+        if (an != NULL) {
+            CHECK(status == TC_ANALYSIS_OK);
+            tc_analysis_destroy(an);
+        }
+    }
+}
+
 static void test_module_order(void) {
     const char *root =
         TC_TEST_SOURCE_DIR "/conformance/static/accept_s3/tc-tool-sem-0006/root.tc";
@@ -605,6 +688,7 @@ int main(void) {
     test_type_identity();
     test_conversion_flip();
     test_zero_field_paths();
+    test_local_scope();
     test_annotation_metadata();
     test_annotation_cast_w32();
     test_module_order();

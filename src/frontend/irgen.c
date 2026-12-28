@@ -17,6 +17,7 @@
 #include "base/checked.h"
 #include "frontend/ct.h"
 #include "frontend/mem_stats.h"
+#include "frontend/name_hash.h"
 #include "frontend/perf_stats.h"
 #include "ir/intrinsic.h"
 #include "runtime/trap.h"
@@ -630,6 +631,12 @@ typedef struct {
 } IrLocal;
 
 typedef struct {
+    uint32_t *slots; /* local index + 1; zero is empty */
+    size_t cap;
+    size_t count;
+} IrLocalIndex;
+
+typedef struct {
     IrBuild *b;
     TcAnalysis *an;
     TcIR *ir;
@@ -641,6 +648,7 @@ typedef struct {
     const TcParseFunc *func;
     IrLocal *locals;
     size_t nlocals;
+    IrLocalIndex local_index;
     const char **labels;
     size_t nlabels;
     uint32_t *label_block;
@@ -659,6 +667,75 @@ typedef struct {
     unsigned depth;
     uint32_t next_asm_label_suffix;
 } UnitBuild;
+
+static void ir_local_index_grow(UnitBuild *u) {
+    size_t cap = u->local_index.cap == 0 ? 16u : u->local_index.cap * 2u;
+    uint32_t *slots;
+    size_t i;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    size_t occupied = 0;
+#endif
+    if (cap < u->local_index.cap || cap > SIZE_MAX / sizeof(uint32_t)) {
+        u->an->impl = TC_IMPL_INTERNAL;
+        longjmp(u->an->env, 1);
+    }
+    slots = (uint32_t *)ir_alloc(u->an, cap * sizeof(uint32_t));
+    tc_perf_stats_index_growth(TC_PERF_INDEX_SEM_LOCAL);
+    tc_perf_stats_index_zero_slots(TC_PERF_INDEX_SEM_LOCAL, cap);
+    tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_LOCAL,
+                              cap * sizeof(uint32_t));
+    for (i = 0; i < u->local_index.cap; i++) {
+        uint32_t value = u->local_index.slots[i];
+        if (value != 0u) {
+            size_t slot;
+            if ((size_t)value > u->nlocals) {
+                u->an->impl = TC_IMPL_INTERNAL;
+                longjmp(u->an->env, 1);
+            }
+#ifdef TC_FRONTEND_MEMORY_STATS
+            occupied++;
+#endif
+            slot = (size_t)(tc_frontend_name_hash(u->locals[value - 1u].name) &
+                            (cap - 1u));
+            while (slots[slot] != 0u) {
+                slot = (slot + 1u) & (cap - 1u);
+            }
+            slots[slot] = value;
+        }
+    }
+    tc_perf_stats_index_rehash(TC_PERF_INDEX_SEM_LOCAL, occupied);
+    u->local_index.slots = slots;
+    u->local_index.cap = cap;
+}
+
+static void ir_local_index_insert(UnitBuild *u, size_t index) {
+    size_t slot;
+    if (index >= UINT32_MAX) {
+        u->an->impl = TC_IMPL_INTERNAL;
+        longjmp(u->an->env, 1);
+    }
+    tc_perf_stats_index_insert(TC_PERF_INDEX_SEM_LOCAL);
+    if (u->local_index.cap == 0u ||
+        u->local_index.count + 1u >
+            u->local_index.cap - u->local_index.cap / 4u) {
+        ir_local_index_grow(u);
+    }
+    slot = (size_t)(tc_frontend_name_hash(u->locals[index].name) &
+                    (u->local_index.cap - 1u));
+    while (u->local_index.slots[slot] != 0u) {
+        size_t prior = (size_t)u->local_index.slots[slot] - 1u;
+        if (prior >= u->nlocals) {
+            u->an->impl = TC_IMPL_INTERNAL;
+            longjmp(u->an->env, 1);
+        }
+        if (strcmp(u->locals[prior].name, u->locals[index].name) == 0) {
+            return;
+        }
+        slot = (slot + 1u) & (u->local_index.cap - 1u);
+    }
+    u->local_index.slots[slot] = (uint32_t)(index + 1u);
+    u->local_index.count++;
+}
 
 static uint32_t alloc_vreg(UnitBuild *u, const TcType *type, uint32_t object) {
     uint32_t id;
@@ -791,19 +868,31 @@ static int lower_resolve_field_path(UnitBuild *u, const TcType *base,
 }
 
 static IrLocal *find_local(UnitBuild *u, const char *name, size_t stmt_index) {
-    size_t i;
+    size_t slot;
     tc_perf_stats_lookup_call(TC_PERF_LOCAL);
-    for (i = 0; i < u->nlocals; i++) {
-        IrLocal *local = &u->locals[i];
+    if (u->local_index.cap == 0u) {
+        return NULL;
+    }
+    slot = (size_t)(tc_frontend_name_hash(name) & (u->local_index.cap - 1u));
+    while (u->local_index.slots[slot] != 0u) {
+        size_t index;
+        IrLocal *local;
         tc_perf_stats_probe(TC_PERF_LOCAL);
-        if (strcmp(local->name, name) != 0) {
+        index = (size_t)u->local_index.slots[slot] - 1u;
+        if (index >= u->nlocals) {
+            u->an->impl = TC_IMPL_INTERNAL;
+            longjmp(u->an->env, 1);
+        }
+        local = &u->locals[index];
+        if (strcmp(local->name, name) == 0) {
             tc_perf_stats_comparison(TC_PERF_LOCAL);
-            continue;
+            if (local->is_param || local->stmt_index < stmt_index) {
+                return local;
+            }
+            return NULL;
         }
         tc_perf_stats_comparison(TC_PERF_LOCAL);
-        if (local->is_param || local->stmt_index < stmt_index) {
-            return local;
-        }
+        slot = (slot + 1u) & (u->local_index.cap - 1u);
     }
     return NULL;
 }
@@ -2560,7 +2649,15 @@ static int build_unit(IrBuild *b, uint32_t module, TcMemberRetained *member,
         }
     }
     /* Local table: parameters first, then var/const declarations. */
+    if (nbody == SIZE_MAX || nparams > SIZE_MAX - nbody) {
+        b->an->impl = TC_IMPL_INTERNAL;
+        return 0;
+    }
     u.nlocals = nparams + nbody;
+    if (u.nlocals > SIZE_MAX / sizeof(IrLocal)) {
+        b->an->impl = TC_IMPL_INTERNAL;
+        return 0;
+    }
     u.locals = (IrLocal *)ir_alloc(
         b->an, (u.nlocals == 0 ? 1u : u.nlocals) * sizeof(IrLocal));
     memset(u.locals, 0, (u.nlocals == 0 ? 1u : u.nlocals) * sizeof(IrLocal));
@@ -2587,6 +2684,7 @@ static int build_unit(IrBuild *b, uint32_t module, TcMemberRetained *member,
         }
         local->object = object;
         local->vreg = alloc_vreg(&u, type, object);
+        ir_local_index_insert(&u, u.nlocals - 1u);
     }
     for (i = 0; i < nbody; i++) {
         const TcParseStmt *stmt = &body[i];
@@ -2634,6 +2732,7 @@ static int build_unit(IrBuild *b, uint32_t module, TcMemberRetained *member,
                 local->object = UINT32_MAX;
                 local->vreg = UINT32_MAX;
             }
+            ir_local_index_insert(&u, u.nlocals - 1u);
         }
     }
     /* Blocks and instructions. */

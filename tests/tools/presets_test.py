@@ -41,6 +41,7 @@ FIXED_LABELS = {
     "adversarial.semantics_oracle": {"unit", "fast"},
     "adversarial.diagnostics": {"conformance", "fast"},
     "adversarial.pointer_state": {"conformance", "fast"},
+    "adversarial.frontend_local_index": {"toolchain", "fast"},
     "adversarial.filesystem": {"toolchain", "fast"},
     "adversarial.security_hardening": {"toolchain", "fast"},
     "adversarial.release_workflow": {"toolchain", "fast"},
@@ -88,8 +89,8 @@ FIXED_LABELS = {
     "frontend.performance_reproducible": {"toolchain", "slow"},
     "adversarial.frontend_performance": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 168
-FAST_CTESTS = 88
+TOTAL_CTESTS = 169
+FAST_CTESTS = 89
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "harness.selftest_stress",

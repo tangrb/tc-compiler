@@ -22,7 +22,7 @@ src/
   base/         assertions, version, canonical/display path context
   contract/     frozen-contract checks and zero-pass policy
   diagnostic/   closed 87-code set, generated table, first-diagnostic selection
-  frontend/     input arena num lex parse module sem ct irgen mem_stats perf_stats vec string_pool
+  frontend/     input arena num lex parse module sem ct irgen mem_stats perf_stats name_hash vec string_pool
   ir/           type type_width instr operand block span region object address
                 structs pointer_state asm intrinsic print linemap
   runtime/      alloc io trap profile module_loader rt_config rt_memory rt_status wide
@@ -174,14 +174,15 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 168 CTests, including 88 fast tests. The optional
-  frontend-memory statistics build registers 182 CTests.
+- The default build registers 169 CTests, including 89 fast tests. The optional
+  frontend-memory statistics build registers 183 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16b are PASS; versions 0.0.48 through 0.0.52 are released.
 - G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and
-  commit binding. Product member/field/local/CT/IR/label indexes and the dynamic AOT source-file table
-  remain unimplemented, and G17 remains blocked until G16c passes.
+  commit binding. M1 SEM/IRGen local indexes and the statement-to-local direct map are implemented;
+  the remaining member/field/CT/IR/label indexes and dynamic AOT source-file table belong to M2/M3,
+  and G17 remains blocked until G16c passes.
 - Pre-release local verification for 0.0.52 passes: 175/175 CTests, 51/51 closeout checks,
   79/79 critical source/evidence mutants, 82 frontend-memory fail-closed checks, 8/8 focused
   ASan/UBSan checks (plus one fixture setup) and 419 release-workflow adversarial checks.

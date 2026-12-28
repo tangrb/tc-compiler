@@ -111,23 +111,6 @@ def file_sha256(path: Path) -> str:
         raise ContractError(f"cannot hash {path}: {exc}") from exc
 
 
-def source_tree_sha256() -> str:
-    paths = [ROOT / "CMakeLists.txt", ROOT / "src/CMakeLists.txt",
-             ROOT / "tests/CMakeLists.txt"]
-    paths.extend(sorted(
-        path for path in (ROOT / "src").rglob("*")
-        if path.is_file() and
-        (path.suffix in {".c", ".h", ".S"} or path.name == "CMakeLists.txt")
-    ))
-    digest = hashlib.sha256()
-    for path in paths:
-        digest.update(path.relative_to(ROOT).as_posix().encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-        digest.update(b"\0")
-    return digest.hexdigest()
-
-
 def fixture_hash(files: list[dict]) -> str:
     records = [{"path": item["path"], "role": item["role"],
                 "bytes": item["bytes"], "sha256": item["sha256"]}
@@ -849,6 +832,7 @@ def validate_phase_spec(payload: dict, fixtures: dict,
         require(candidates["G16c"]["local_lookup_operations_max"] ==
                 local_model["total_upper"],
                 "local lookup threshold differs from the independent M1 model")
+        frozen_identities = {}
         for fixture_id, pair in baselines.items():
             require(fixture_id in fixtures, "baseline fixture is absent from manifest")
             exact_fields(pair, {"deterministic", "observational"},
@@ -870,8 +854,19 @@ def validate_phase_spec(payload: dict, fixtures: dict,
                         "baseline report identity mismatch")
                 require(report["build"]["commit"] == freeze["commit"],
                         "baseline report commit differs from freeze commit")
-                require(report["build"]["source_tree_sha256"] == source_tree_sha256(),
-                        "baseline report source-tree identity drifted")
+                identity = {
+                    key: (report["fixture_manifest_sha256"]
+                          if key == "fixture_manifest_sha256"
+                          else report["build"][key])
+                    for key in measurement["b0_identity"]
+                }
+                if expected_kind not in frozen_identities:
+                    frozen_identities[expected_kind] = identity
+                else:
+                    require(identity == frozen_identities[expected_kind],
+                            f"baseline {expected_kind} identity differs from frozen B0 reports")
+                require(report["build"]["worktree_dirty"] is False,
+                        "frozen B0 identity must come from a clean worktree")
                 require(report["build"]["measurement_script_sha256"] ==
                         file_sha256(ROOT / "tests/tools/frontend_performance_baseline.py"),
                         "baseline measurement script identity drifted")

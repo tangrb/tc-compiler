@@ -7,6 +7,8 @@
 - Added 0.0.53/G16c for compile-performance architecture and algorithmic complexity, shifted the former 0.0.53–0.0.60 roadmap to 0.0.54–0.0.61, and made G16c a mandatory prerequisite for G17 standard-library implementation. R1/`v0.0.52` remains unchanged.
 - Completed the 0.0.53/G16c M0 freeze with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 deterministic/observational reports, private operation/index-resource counters, 15 formal thresholds, 24 hotspot wiring checks, PhaseSpec commit binding and contract/adversarial CTests. Product indexes and the dynamic AOT source-file table remain M1–M3 work.
 - The G16c M0 candidate passes full CTest 182/182 and closeout 51/51.
+- Completed G16c M1 with SEM/IRGen local-name indexes, the SEM statement-to-local direct map, visibility/first-declaration regressions and B1 reports; `FP-CALL-40` records 221,136 local lookup operations against the frozen limit of 4,842,817.
+- G16c M1 adversarial coverage includes 11 local-index product cases and three source mutants; the full adversarial CTest run passes 25/25.
 
 ## [0.0.52]
 

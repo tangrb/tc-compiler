@@ -4,6 +4,7 @@
 #include "frontend/ct.h"
 #include "frontend/irgen.h"
 #include "frontend/mem_stats.h"
+#include "frontend/name_hash.h"
 #include "frontend/perf_stats.h"
 #include "ir/intrinsic.h"
 #include "runtime/semantics.h"
@@ -30,6 +31,12 @@ typedef struct {
 } TcLocal;
 
 typedef struct {
+    uint32_t *slots; /* local index + 1; zero is empty */
+    size_t cap;
+    size_t count;
+} SemLocalIndex;
+
+typedef struct {
     TcAnalysis *an;
     uint32_t module_index;
     TcModuleSem *module;
@@ -45,6 +52,9 @@ typedef struct {
     const TcType *ret;
     TcLocal *locals;
     size_t nlocals;
+    SemLocalIndex local_index;
+    size_t *stmt_to_local;
+    size_t stmt_cap;
     const char **labels;
     TcSpan *label_spans;
     size_t nlabels;
@@ -508,13 +518,124 @@ typedef struct {
 } SemNameMap;
 
 static uint64_t sem_name_hash(const char *text) {
-    uint64_t hash = UINT64_C(1469598103934665603);
-    const unsigned char *at = (const unsigned char *)text;
-    while (*at != 0u) {
-        hash ^= (uint64_t)*at++;
-        hash *= UINT64_C(1099511628211);
+    return tc_frontend_name_hash(text);
+}
+
+static void sem_local_index_grow(Sem *s) {
+    size_t cap = s->local_index.cap == 0 ? 16u : s->local_index.cap * 2u;
+    uint32_t *slots;
+    size_t i;
+#ifdef TC_FRONTEND_MEMORY_STATS
+    size_t occupied = 0;
+#endif
+    if (cap < s->local_index.cap || cap > SIZE_MAX / sizeof(uint32_t)) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
     }
-    return hash;
+    slots = (uint32_t *)function_alloc(s, cap * sizeof(uint32_t));
+    tc_perf_stats_index_growth(TC_PERF_INDEX_SEM_LOCAL);
+    tc_perf_stats_index_zero_slots(TC_PERF_INDEX_SEM_LOCAL, cap);
+    tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_LOCAL,
+                              cap * sizeof(uint32_t));
+    for (i = 0; i < s->local_index.cap; i++) {
+        uint32_t value = s->local_index.slots[i];
+        if (value != 0u) {
+            size_t slot;
+            if ((size_t)value > s->nlocals) {
+                s->an->impl = TC_IMPL_INTERNAL;
+                longjmp(s->an->env, 1);
+            }
+#ifdef TC_FRONTEND_MEMORY_STATS
+            occupied++;
+#endif
+            slot = (size_t)(sem_name_hash(s->locals[value - 1u].name) &
+                            (cap - 1u));
+            while (slots[slot] != 0u) {
+                slot = (slot + 1u) & (cap - 1u);
+            }
+            slots[slot] = value;
+        }
+    }
+    tc_perf_stats_index_rehash(TC_PERF_INDEX_SEM_LOCAL, occupied);
+    s->local_index.slots = slots;
+    s->local_index.cap = cap;
+}
+
+static int sem_local_index_find_raw(const Sem *s, const char *name,
+                                    size_t *out_value) {
+    size_t slot;
+    if (s->local_index.cap == 0u) {
+        return 0;
+    }
+    slot = (size_t)(sem_name_hash(name) & (s->local_index.cap - 1u));
+    while (s->local_index.slots[slot] != 0u) {
+        size_t value = (size_t)s->local_index.slots[slot] - 1u;
+        if (value >= s->nlocals) {
+            s->an->impl = TC_IMPL_INTERNAL;
+            longjmp(s->an->env, 1);
+        }
+        if (strcmp(s->locals[value].name, name) == 0) {
+            *out_value = value;
+            return 1;
+        }
+        slot = (slot + 1u) & (s->local_index.cap - 1u);
+    }
+    return 0;
+}
+
+static int sem_local_index_find_counted(Sem *s, const char *name,
+                                        size_t *out_value) {
+    size_t slot;
+    if (s->local_index.cap == 0u) {
+        return 0;
+    }
+    slot = (size_t)(sem_name_hash(name) & (s->local_index.cap - 1u));
+    while (s->local_index.slots[slot] != 0u) {
+        size_t value;
+        tc_perf_stats_probe(TC_PERF_LOCAL);
+        value = (size_t)s->local_index.slots[slot] - 1u;
+        if (value >= s->nlocals) {
+            s->an->impl = TC_IMPL_INTERNAL;
+            longjmp(s->an->env, 1);
+        }
+        if (strcmp(s->locals[value].name, name) == 0) {
+            tc_perf_stats_comparison(TC_PERF_LOCAL);
+            *out_value = value;
+            return 1;
+        }
+        tc_perf_stats_comparison(TC_PERF_LOCAL);
+        slot = (slot + 1u) & (s->local_index.cap - 1u);
+    }
+    return 0;
+}
+
+static void sem_local_index_insert(Sem *s, size_t index) {
+    size_t slot;
+    if (index >= UINT32_MAX) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+    tc_perf_stats_index_insert(TC_PERF_INDEX_SEM_LOCAL);
+    if (s->local_index.cap == 0u ||
+        s->local_index.count + 1u >
+            s->local_index.cap - s->local_index.cap / 4u) {
+        sem_local_index_grow(s);
+    }
+    slot = (size_t)(sem_name_hash(s->locals[index].name) &
+                    (s->local_index.cap - 1u));
+    while (s->local_index.slots[slot] != 0u) {
+        size_t prior = (size_t)s->local_index.slots[slot] - 1u;
+        if (prior >= s->nlocals) {
+            s->an->impl = TC_IMPL_INTERNAL;
+            longjmp(s->an->env, 1);
+        }
+        if (strcmp(s->locals[prior].name, s->locals[index].name) == 0) {
+            return;
+        }
+        slot = (slot + 1u) & (s->local_index.cap - 1u);
+    }
+    s->local_index.slots[slot] = (uint32_t)(index + 1u);
+    s->local_index.count++;
 }
 
 static void sem_name_map_grow_in(TcAnalysis *an, SemNameMap *map,
@@ -1025,19 +1146,19 @@ static void check_import_name_conflicts(TcAnalysis *an) {
 /* ------------------------------------------------------------------------- */
 
 static TcLocal *lookup_local(Sem *s, const char *name) {
-    size_t i;
+    size_t index;
     tc_perf_stats_lookup_call(TC_PERF_LOCAL);
-    for (i = 0; i < s->nlocals; i++) {
-        TcLocal *local = &s->locals[i];
-        int visible = local->visible_from < s->stmt_index;
-        tc_perf_stats_probe(TC_PERF_LOCAL);
-        if (strcmp(local->name, name) == 0 && visible) {
-            tc_perf_stats_comparison(TC_PERF_LOCAL);
-            return local;
-        }
-        tc_perf_stats_comparison(TC_PERF_LOCAL);
+    if (!sem_local_index_find_counted(s, name, &index)) {
+        return NULL;
     }
-    return NULL;
+    if (index >= s->nlocals) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+    if (s->locals[index].visible_from >= s->stmt_index) {
+        return NULL;
+    }
+    return &s->locals[index];
 }
 
 /* Resolve a module member reference.  `base_is_self` selects the current
@@ -4701,14 +4822,35 @@ static void add_local(Sem *s, TcLocal local) {
 static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
                          const TcParseStmt *body, size_t nbody) {
     size_t i;
-    size_t cap = (func == NULL ? 0 : func->nparams) + nbody + 1u;
+    size_t nparams = func == NULL ? 0 : func->nparams;
+    size_t cap;
     size_t nlabels = 0;
     SemNameMap first_labels;
-    SemNameMap first_locals;
+    if (nbody == SIZE_MAX || nparams > SIZE_MAX - nbody - 1u) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+    cap = nparams + nbody + 1u;
+    if (cap > SIZE_MAX / sizeof(TcLocal)) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
     s->locals = (TcLocal *)function_alloc(s, cap * sizeof(TcLocal));
     s->nlocals = 0;
+    memset(&s->local_index, 0, sizeof(s->local_index));
+    s->stmt_cap = nbody + 1u;
+    if (s->stmt_cap > SIZE_MAX / sizeof(size_t)) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+    s->stmt_to_local = (size_t *)function_alloc(
+        s, s->stmt_cap * sizeof(size_t));
+    for (i = 0; i < s->stmt_cap; i++) {
+        s->stmt_to_local[i] = SIZE_MAX;
+    }
+    tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_LOCAL,
+                              s->stmt_cap * sizeof(size_t));
     memset(&first_labels, 0, sizeof(first_labels));
-    memset(&first_locals, 0, sizeof(first_locals));
     for (i = 0; i < nbody; i++) {
         if (body[i].kind == TC_STMT_LABEL) {
             nlabels++;
@@ -4748,14 +4890,12 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
             local.kind = TC_LOC_PARAM;
             local.type = sig->params[i].type;
             local.visible_from = -1;
-            if (sem_name_map_find(&first_locals, local.name, &first_index)) {
+            if (sem_local_index_find_raw(s, local.name, &first_index)) {
                 sem_diag_related(s, TC_CE_DUPLICATE_PARAMETER,
                                  local.span, s->locals[first_index].span);
-            } else {
-                sem_name_map_insert_in(s->an, &first_locals, local.name,
-                                       s->nlocals, s->scratch);
             }
             add_local(s, local);
+            sem_local_index_insert(s, s->nlocals - 1u);
         }
     }
     for (i = 0; i < nbody; i++) {
@@ -4775,12 +4915,9 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
         } else {
             continue;
         }
-        if (sem_name_map_find(&first_locals, name, &first_index)) {
+        if (sem_local_index_find_raw(s, name, &first_index)) {
             sem_diag_related(s, TC_CE_DUPLICATE_NAME, span,
                              s->locals[first_index].span);
-        } else {
-            sem_name_map_insert_in(s->an, &first_locals, name, s->nlocals,
-                                   s->scratch);
         }
         memset(&local, 0, sizeof(local));
         local.name = name;
@@ -4789,24 +4926,26 @@ static void build_locals(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
         local.type = NULL;
         local.visible_from = (int)i;
         add_local(s, local);
+        s->stmt_to_local[i] = s->nlocals - 1u;
+        sem_local_index_insert(s, s->nlocals - 1u);
     }
 }
 
 static TcLocal *local_slot(Sem *s, const char *name, int visible_from) {
-    size_t i;
+    size_t index;
     tc_perf_stats_lookup_call(TC_PERF_LOCAL);
-    for (i = 0; i < s->nlocals; i++) {
-        tc_perf_stats_probe(TC_PERF_LOCAL);
-        if (s->locals[i].visible_from == visible_from &&
-            strcmp(s->locals[i].name, name) == 0) {
-            tc_perf_stats_comparison(TC_PERF_LOCAL);
-            return &s->locals[i];
-        }
-        if (s->locals[i].visible_from == visible_from) {
-            tc_perf_stats_comparison(TC_PERF_LOCAL);
-        }
+    tc_perf_stats_direct_access(TC_PERF_LOCAL);
+    if (visible_from < 0 || (size_t)visible_from >= s->stmt_cap) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
     }
-    return NULL;
+    index = s->stmt_to_local[(size_t)visible_from];
+    if (index == SIZE_MAX || index >= s->nlocals ||
+        strcmp(s->locals[index].name, name) != 0) {
+        s->an->impl = TC_IMPL_INTERNAL;
+        longjmp(s->an->env, 1);
+    }
+    return &s->locals[index];
 }
 
 /* ------------------------------------------------------------------------- */
@@ -5666,6 +5805,9 @@ static void check_body(Sem *s, const TcParseFunc *func, const TcFuncSig *sig,
     check_unit_flow(s, body, nbody);
     s->scratch = NULL;
     s->locals = NULL;
+    memset(&s->local_index, 0, sizeof(s->local_index));
+    s->stmt_to_local = NULL;
+    s->stmt_cap = 0;
     s->labels = NULL;
     s->label_spans = NULL;
     s->nlocals = 0;

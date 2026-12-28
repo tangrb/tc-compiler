@@ -56,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--time-build-dir", type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--work-dir", required=True, type=Path)
+    parser.add_argument("--phase", choices=("B0", "B1", "B2", "B3", "Bfc"),
+                        default="B0")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--timeout", type=int, default=300)
     args = parser.parse_args(argv)
@@ -67,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         command = [sys.executable, str(REPORTS),
                    "--build-dir", str(args.build_dir),
                    "--time-build-dir", str(time_build),
-                   "--phase", "B0", "--report-kind", "observational_full",
+                   "--phase", args.phase, "--report-kind", "observational_full",
                    "--output-dir", str(args.output_dir),
                    "--work-dir", str(args.work_dir),
                    "--timeout", str(args.timeout)]

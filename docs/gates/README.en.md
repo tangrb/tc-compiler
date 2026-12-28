@@ -25,7 +25,7 @@ semantic authorities.
 | G15 | 0.0.51 release orchestration and safety | **PASS** | [Gate report](TC-G15门禁报告-0.0.51.md), [Development test plan](../plans/TC开发计划-0.0.51.md), [Detailed design](../designs/TC发布编排详细设计-0.0.51.md) |
 | G16a | 0.0.52 core frontend memory | **PASS** | [Gate report](TC-G16a门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md), [Detailed design](../designs/TC前端内存优化设计-0.0.52.md) |
 | G16b | 0.0.52 scale expansion | **PASS** | [Gate report](TC-G16b门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md) |
-| G16c | 0.0.53 compile-performance architecture and algorithmic complexity | M0 frozen | [M0 record](TC-M0记录-0.0.53.md), [Development test plan](../plans/TC开发计划-0.0.53.md), [Detailed design](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json), [Acceptance plan](../plans/TC-G16c验收方案-0.0.53.md) |
+| G16c | 0.0.53 compile-performance architecture and algorithmic complexity | M0 frozen, M1 implemented | [M0 record](TC-M0记录-0.0.53.md), [M1 record](TC-M1记录-0.0.53.md), [Development test plan](../plans/TC开发计划-0.0.53.md), [Detailed design](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json), [Acceptance plan](../plans/TC-G16c验收方案-0.0.53.md) |
 
 ## Current conclusion
 
@@ -33,9 +33,10 @@ semantic authorities.
 - G16a/G16b active annotated tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`. The existing `gate-v0.0.52-g16a` still points to `f3dcee3` and remains immutable.
 - G16a preserves older arena blocks on release, enforces the time gate with frozen five-iteration sampling, binds reproducible builds to the candidate compiler, corrects `parse_other`/IR copied-byte telemetry and automates W32 DI. All M1–M3 memory, copied-byte, allocation-count, struct-size, DI and lifecycle targets pass.
 - G16b Bfb budgets, M4 N/A, full CTest 175/175 and closeout 51/51 pass; signed evidence, CI/ASan and Release acceptance are complete.
-- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 24 hotspot wiring checks, 15 formal thresholds and PhaseSpec commit binding. Product indexes and the dynamic AOT source-file table remain unimplemented. G16c remains a mandatory prerequisite for G17; R1/`v0.0.52` is unchanged and G16c belongs to R2.
+- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 24 hotspot wiring checks, 15 formal thresholds and PhaseSpec commit binding. M1 local indexes are implemented; the remaining product indexes and dynamic AOT source-file table belong to M2/M3. G16c remains a mandatory prerequisite for G17; R1/`v0.0.52` is unchanged and G16c belongs to R2.
+- G16c M1 implements SEM/IRGen local-name indexes and the SEM statement-to-local direct map. B1 scale, repeatability and observational reports pass; `FP-CALL-40` records 221,136 local lookup operations against the frozen limit of 4,842,817. Eleven fixed local-index adversaries and three source mutants pass; M2/M3 and the final G16c gate remain incomplete.
 - G16c M0 candidate `475944f4` passes full CTest 182/182 and closeout 51/51.
-- The default suite registers 168 CTests (88 fast); the statistics build registers 182 CTests. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
+- The default suite registers 169 CTests (89 fast); the statistics build registers 183 CTests. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
 - The G16a statistics build registers 175 CTests; evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan/long-branch evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision.
 - Pre-release Homebrew Clang statistics-build verification for 0.0.52 passes: 175/175 CTests, 51/51 closeout checks, 79/79 critical source/evidence mutants, 82 frontend-memory fail-closed checks, 8/8 focused ASan/UBSan checks (plus one fixture setup) and 419 release-workflow adversarial checks.
 - Current gate contracts require rollback tags to point exactly at the evidence commit, include long-branch log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and fail closed on AOT workspace replacement. `release.layout` covers symlinked-TMPDIR path redaction.
@@ -64,6 +65,7 @@ semantic authorities.
 | 0.0.52 G16a | [G16a record](TC-G16a门禁报告-0.0.52.md), `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `conformance.s10_long_branch`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, full CTest, closeout, ASan/UBSan and the G16 evidence bundle |
 | 0.0.52 G16b | [G16b record](TC-G16b门禁报告-0.0.52.md), FM-14/FM-15 Bfa/Bfb, M4 N/A, Bfb/FM-14 reproducible builds, `frontend.memory_stress`, G16b evidence/attestation and dual-bundle Release verification |
 | 0.0.53 G16c M0 | [M0 record](TC-M0记录-0.0.53.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json), [fixture manifest](../../tests/fixtures/frontend_performance/manifest.json), `tests/fixtures/frontend_performance/b0/`, `toolchain.frontend_performance_*`, `frontend.performance_*`, `adversarial.frontend_performance` |
+| 0.0.53 G16c M1 | [M1 record](TC-M1记录-0.0.53.md), `frontend.performance_unit`, `sem.unit`, `ir.unit`, B1 `frontend.performance_*` reports, `adversarial.frontend_local_index` and `adversarial.frontend_performance` |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the
