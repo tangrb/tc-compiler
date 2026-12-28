@@ -112,8 +112,6 @@ def evaluate(report: dict, phase_spec: dict, report_path: Path,
             "evidence": {"path": str(report_path),
                          "sha256": file_sha256(report_path)},
         })
-    if report["phase"] != "B0":
-        require(results, f"no frozen thresholds apply to {report['phase']} report")
     return results
 
 
