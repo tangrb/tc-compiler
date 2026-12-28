@@ -156,6 +156,17 @@ def parse_local_tables(files: dict[str, bytes]) -> list[list[str]]:
             if line.startswith("struct ") or line.startswith("public struct "):
                 blocks.append("struct")
                 continue
+            if re.search(r"\basm\.(?:aarch64|arm32|riscv32)\b.*\bthen\b", line):
+                if "func" in blocks:
+                    name = _local_name(line, ("var ", "const "))
+                    if name:
+                        current.append(name)
+                elif module_kind == "#program" and "struct" not in blocks:
+                    name = _local_name(line, ("var ",))
+                    if name:
+                        current.append(name)
+                blocks.append("asm")
+                continue
             parameters = _function_params(line)
             if parameters is not None:
                 current = []
@@ -259,10 +270,12 @@ def selftest() -> dict:
         "lib.tc": (b"#lib\npublic @safe func f(@align(1) p: int32) void then\n"
                    b"unsafe then\n"
                    b"var x: int32 = copy int32, 1\nend\n"
-                   b"var y: int32 = copy int32, 2\n_ = return\nend\n"),
+                   b"var y: int32 = copy int32, 2\n"
+                   b"var z: int32 = asm.aarch64 then\nnop\nend\n"
+                   b"_ = return\nend\n"),
         "root.tc": b"#program\nimport lib\n",
     }
-    require(parse_local_tables(nested) == [["p", "x", "y"], []],
+    require(parse_local_tables(nested) == [["p", "x", "y", "z"], []],
             "nested block parsing corrupted the local table")
     return {"collision_chain": 12, "growth_capacity": grown.capacity,
             "call40_tables": len(prediction["tables"]),
