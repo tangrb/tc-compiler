@@ -86,7 +86,7 @@
     }
   ],
   "build": {
-    "commit": "cc49790e4a29173fc75423a8770582ffc939e5c9",
+    "commit": "e7d505583c3e8e5757a906c35ff0eb980e535a06",
     "build_type": "Release",
     "clang_version": "Homebrew clang version 23.1.5",
     "host_arch": "arm64",
@@ -139,51 +139,51 @@
       {
         "repeat_index": 0,
         "process_peak_rss_bytes": 2899968,
-        "wall_time_ns": 15718167,
-        "user_time_ns": 2072999,
-        "system_time_ns": 12033999
+        "wall_time_ns": 16086500,
+        "user_time_ns": 2104000,
+        "system_time_ns": 12297000
       },
       {
         "repeat_index": 1,
         "process_peak_rss_bytes": 2899968,
-        "wall_time_ns": 15653041,
-        "user_time_ns": 2084000,
-        "system_time_ns": 12045999
+        "wall_time_ns": 15440333,
+        "user_time_ns": 2069999,
+        "system_time_ns": 11956000
       },
       {
         "repeat_index": 2,
         "process_peak_rss_bytes": 2899968,
-        "wall_time_ns": 15519125,
-        "user_time_ns": 2035999,
-        "system_time_ns": 11979000
+        "wall_time_ns": 15755042,
+        "user_time_ns": 2076000,
+        "system_time_ns": 12028999
       },
       {
         "repeat_index": 3,
         "process_peak_rss_bytes": 2899968,
-        "wall_time_ns": 15486792,
-        "user_time_ns": 2049000,
-        "system_time_ns": 11987999
+        "wall_time_ns": 15484125,
+        "user_time_ns": 2104999,
+        "system_time_ns": 11930999
       },
       {
         "repeat_index": 4,
         "process_peak_rss_bytes": 2899968,
-        "wall_time_ns": 15259458,
-        "user_time_ns": 2036999,
-        "system_time_ns": 11907999
+        "wall_time_ns": 16233208,
+        "user_time_ns": 2108000,
+        "system_time_ns": 12477000
       }
     ],
     "aggregate": {
       "wall_time_ns": {
-        "median": 15519125,
-        "cv": 0.010210937712903993
+        "median": 15755042,
+        "cv": 0.020032818926989486
       },
       "user_time_ns": {
-        "median": 2049000,
-        "cv": 0.009439332708943746
+        "median": 2104000,
+        "cv": 0.007726864001399474
       },
       "system_time_ns": {
-        "median": 11987999,
-        "cv": 0.0040712187100962
+        "median": 12028999,
+        "cv": 0.01759499841789514
       },
       "process_peak_rss_bytes": {
         "max": 2899968
@@ -191,7 +191,7 @@
     }
   },
   "process_peak_rss_bytes": 2899968,
-  "wall_time_ns": 15519125,
-  "user_time_ns": 2049000,
-  "system_time_ns": 11987999
+  "wall_time_ns": 15755042,
+  "user_time_ns": 2104000,
+  "system_time_ns": 12028999
 }

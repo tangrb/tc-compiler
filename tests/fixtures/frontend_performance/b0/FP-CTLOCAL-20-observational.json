@@ -16,7 +16,7 @@
     }
   ],
   "build": {
-    "commit": "cc49790e4a29173fc75423a8770582ffc939e5c9",
+    "commit": "e7d505583c3e8e5757a906c35ff0eb980e535a06",
     "build_type": "Release",
     "clang_version": "Homebrew clang version 23.1.5",
     "host_arch": "arm64",
@@ -54,46 +54,46 @@
     "samples": [
       {
         "repeat_index": 0,
-        "process_peak_rss_bytes": 5537792,
-        "wall_time_ns": 32489500,
-        "user_time_ns": 26664000,
-        "system_time_ns": 4385000
+        "process_peak_rss_bytes": 5554176,
+        "wall_time_ns": 32373458,
+        "user_time_ns": 26636000,
+        "system_time_ns": 3999000
       },
       {
         "repeat_index": 1,
-        "process_peak_rss_bytes": 5619712,
-        "wall_time_ns": 32460084,
-        "user_time_ns": 26790999,
-        "system_time_ns": 4191999
+        "process_peak_rss_bytes": 5570560,
+        "wall_time_ns": 32713041,
+        "user_time_ns": 26745999,
+        "system_time_ns": 4310000
       },
       {
         "repeat_index": 2,
-        "process_peak_rss_bytes": 5619712,
-        "wall_time_ns": 32103416,
-        "user_time_ns": 26591000,
-        "system_time_ns": 3897000
+        "process_peak_rss_bytes": 5570560,
+        "wall_time_ns": 32001000,
+        "user_time_ns": 26520000,
+        "system_time_ns": 3941000
       }
     ],
     "aggregate": {
       "wall_time_ns": {
-        "median": 32460084,
-        "cv": 0.005424244358137082
+        "median": 32373458,
+        "cv": 0.00898548572274411
       },
       "user_time_ns": {
-        "median": 26664000,
-        "cv": 0.0030970432597879805
+        "median": 26636000,
+        "cv": 0.0034645396119886165
       },
       "system_time_ns": {
-        "median": 4191999,
-        "cv": 0.04826130404246254
+        "median": 3999000,
+        "cv": 0.039677668376095786
       },
       "process_peak_rss_bytes": {
-        "max": 5619712
+        "max": 5570560
       }
     }
   },
-  "process_peak_rss_bytes": 5619712,
-  "wall_time_ns": 32460084,
-  "user_time_ns": 26664000,
-  "system_time_ns": 4191999
+  "process_peak_rss_bytes": 5570560,
+  "wall_time_ns": 32373458,
+  "user_time_ns": 26636000,
+  "system_time_ns": 3999000
 }

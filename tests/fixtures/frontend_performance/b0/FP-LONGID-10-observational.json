@@ -16,7 +16,7 @@
     }
   ],
   "build": {
-    "commit": "cc49790e4a29173fc75423a8770582ffc939e5c9",
+    "commit": "e7d505583c3e8e5757a906c35ff0eb980e535a06",
     "build_type": "Release",
     "clang_version": "Homebrew clang version 23.1.5",
     "host_arch": "arm64",
@@ -54,60 +54,60 @@
     "samples": [
       {
         "repeat_index": 0,
-        "process_peak_rss_bytes": 6569984,
-        "wall_time_ns": 25710542,
-        "user_time_ns": 19371999,
-        "system_time_ns": 4656000
+        "process_peak_rss_bytes": 6537216,
+        "wall_time_ns": 25729041,
+        "user_time_ns": 19292999,
+        "system_time_ns": 4640000
       },
       {
         "repeat_index": 1,
-        "process_peak_rss_bytes": 6569984,
-        "wall_time_ns": 25917000,
-        "user_time_ns": 19609000,
-        "system_time_ns": 4843000
+        "process_peak_rss_bytes": 6553600,
+        "wall_time_ns": 25656750,
+        "user_time_ns": 19470000,
+        "system_time_ns": 4553000
       },
       {
         "repeat_index": 2,
-        "process_peak_rss_bytes": 6569984,
-        "wall_time_ns": 25837167,
-        "user_time_ns": 19386000,
-        "system_time_ns": 4687999
+        "process_peak_rss_bytes": 6553600,
+        "wall_time_ns": 26378208,
+        "user_time_ns": 19373000,
+        "system_time_ns": 4831999
       },
       {
         "repeat_index": 3,
-        "process_peak_rss_bytes": 6569984,
-        "wall_time_ns": 26046833,
-        "user_time_ns": 19473999,
-        "system_time_ns": 4809999
+        "process_peak_rss_bytes": 6553600,
+        "wall_time_ns": 25539167,
+        "user_time_ns": 19305000,
+        "system_time_ns": 4617000
       },
       {
         "repeat_index": 4,
-        "process_peak_rss_bytes": 6569984,
-        "wall_time_ns": 26076208,
-        "user_time_ns": 19476000,
-        "system_time_ns": 4558000
+        "process_peak_rss_bytes": 6553600,
+        "wall_time_ns": 25975667,
+        "user_time_ns": 19541999,
+        "system_time_ns": 4705000
       }
     ],
     "aggregate": {
       "wall_time_ns": {
-        "median": 25917000,
-        "cv": 0.005210982967581841
+        "median": 25729041,
+        "cv": 0.011515132148937941
       },
       "user_time_ns": {
-        "median": 19473999,
-        "cv": 0.004348414835900073
+        "median": 19373000,
+        "cv": 0.004956250278436148
       },
       "system_time_ns": {
-        "median": 4687999,
-        "cv": 0.022097995582977155
+        "median": 4640000,
+        "cv": 0.020286501972489313
       },
       "process_peak_rss_bytes": {
-        "max": 6569984
+        "max": 6553600
       }
     }
   },
-  "process_peak_rss_bytes": 6569984,
-  "wall_time_ns": 25917000,
-  "user_time_ns": 19473999,
-  "system_time_ns": 4687999
+  "process_peak_rss_bytes": 6553600,
+  "wall_time_ns": 25729041,
+  "user_time_ns": 19373000,
+  "system_time_ns": 4640000
 }

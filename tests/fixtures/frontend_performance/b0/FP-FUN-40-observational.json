@@ -16,7 +16,7 @@
     }
   ],
   "build": {
-    "commit": "cc49790e4a29173fc75423a8770582ffc939e5c9",
+    "commit": "e7d505583c3e8e5757a906c35ff0eb980e535a06",
     "build_type": "Release",
     "clang_version": "Homebrew clang version 23.1.5",
     "host_arch": "arm64",
@@ -54,38 +54,38 @@
     "samples": [
       {
         "repeat_index": 0,
-        "process_peak_rss_bytes": 75251712,
-        "wall_time_ns": 820172750,
-        "user_time_ns": 781929000,
-        "system_time_ns": 32603000
+        "process_peak_rss_bytes": 75218944,
+        "wall_time_ns": 819532500,
+        "user_time_ns": 781731000,
+        "system_time_ns": 32380000
       },
       {
         "repeat_index": 1,
         "process_peak_rss_bytes": 75251712,
-        "wall_time_ns": 820635250,
-        "user_time_ns": 782535000,
-        "system_time_ns": 32722000
+        "wall_time_ns": 820486333,
+        "user_time_ns": 781983999,
+        "system_time_ns": 32786999
       },
       {
         "repeat_index": 2,
         "process_peak_rss_bytes": 75251712,
-        "wall_time_ns": 819825917,
-        "user_time_ns": 781709000,
-        "system_time_ns": 32687000
+        "wall_time_ns": 835821500,
+        "user_time_ns": 788908000,
+        "system_time_ns": 33149999
       }
     ],
     "aggregate": {
       "wall_time_ns": {
-        "median": 820172750,
-        "cv": 0.0004042027660828787
+        "median": 820486333,
+        "cv": 0.009044265107108719
       },
       "user_time_ns": {
-        "median": 781929000,
-        "cv": 0.0004466051567418465
+        "median": 781983999,
+        "cv": 0.0042402573264779244
       },
       "system_time_ns": {
-        "median": 32687000,
-        "cv": 0.0015284510255196187
+        "median": 32786999,
+        "cv": 0.00959717454373335
       },
       "process_peak_rss_bytes": {
         "max": 75251712
@@ -93,7 +93,7 @@
     }
   },
   "process_peak_rss_bytes": 75251712,
-  "wall_time_ns": 820172750,
-  "user_time_ns": 781929000,
-  "system_time_ns": 32687000
+  "wall_time_ns": 820486333,
+  "user_time_ns": 781983999,
+  "system_time_ns": 32786999
 }

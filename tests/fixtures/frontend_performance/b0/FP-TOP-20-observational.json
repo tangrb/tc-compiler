@@ -16,7 +16,7 @@
     }
   ],
   "build": {
-    "commit": "cc49790e4a29173fc75423a8770582ffc939e5c9",
+    "commit": "e7d505583c3e8e5757a906c35ff0eb980e535a06",
     "build_type": "Release",
     "clang_version": "Homebrew clang version 23.1.5",
     "host_arch": "arm64",
@@ -55,45 +55,45 @@
       {
         "repeat_index": 0,
         "process_peak_rss_bytes": 12992512,
-        "wall_time_ns": 56416334,
-        "user_time_ns": 48300000,
-        "system_time_ns": 5831999
+        "wall_time_ns": 55626125,
+        "user_time_ns": 47746000,
+        "system_time_ns": 5579999
       },
       {
         "repeat_index": 1,
         "process_peak_rss_bytes": 12992512,
-        "wall_time_ns": 55816667,
-        "user_time_ns": 47865000,
-        "system_time_ns": 5659000
+        "wall_time_ns": 56194375,
+        "user_time_ns": 47888999,
+        "system_time_ns": 6173000
       },
       {
         "repeat_index": 2,
-        "process_peak_rss_bytes": 13025280,
-        "wall_time_ns": 55428667,
-        "user_time_ns": 47612999,
-        "system_time_ns": 5677999
+        "process_peak_rss_bytes": 13041664,
+        "wall_time_ns": 55328542,
+        "user_time_ns": 47651000,
+        "system_time_ns": 5705999
       }
     ],
     "aggregate": {
       "wall_time_ns": {
-        "median": 55816667,
-        "cv": 0.007269786181532964
+        "median": 55626125,
+        "cv": 0.006446687559422971
       },
       "user_time_ns": {
-        "median": 47865000,
-        "cv": 0.00592088545027043
+        "median": 47746000,
+        "cv": 0.0020480534670326745
       },
       "system_time_ns": {
-        "median": 5677999,
-        "cv": 0.013535506508337191
+        "median": 5705999,
+        "cv": 0.0438315870871232
       },
       "process_peak_rss_bytes": {
-        "max": 13025280
+        "max": 13041664
       }
     }
   },
-  "process_peak_rss_bytes": 13025280,
-  "wall_time_ns": 55816667,
-  "user_time_ns": 47865000,
-  "system_time_ns": 5677999
+  "process_peak_rss_bytes": 13041664,
+  "wall_time_ns": 55626125,
+  "user_time_ns": 47746000,
+  "system_time_ns": 5705999
 }

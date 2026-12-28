@@ -5,7 +5,7 @@
   "freeze": {
     "frozen": true,
     "required_before_implementation": true,
-    "commit": "cc49790e4a29173fc75423a8770582ffc939e5c9",
+    "commit": "e7d505583c3e8e5757a906c35ff0eb980e535a06",
     "note": "M0 baseline contract is bound to this commit; the commit containing this PhaseSpec records the completed freeze. B0 reports bind the working source tree, toolchain, measurement script and fixture manifest hashes."
   },
   "gates": [
@@ -3204,401 +3204,401 @@
       "FP-SMALL": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SMALL.json",
-          "sha256": "c4149b766af852c3ac29f3bf9da453935cfe2db3bf990ade87b91ab50d61deb2"
+          "sha256": "f1d7cc4fe56ec23bdfff4d262e1a592f4e18e7e14847662743857325ddc0127d"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SMALL-observational.json",
-          "sha256": "c55036f23fe0106ae603b3c1d715a421d043d632edf12091d46aa8f7282809d8"
+          "sha256": "7eb0323a31ca28e9f653fbc84a1f31bc37efdef7c47e3969a0460bc71a54c708"
         }
       },
       "FP-TOP-05": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-TOP-05.json",
-          "sha256": "bd569e4966da7c7dde77516a24cdc9c726bc8ad19b9f91d469d0ed66e94871c0"
+          "sha256": "897dbf3d26d7d2e9c7ef49dea049506ce1440027864962b2bfe9a583f36ac79f"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-TOP-05-observational.json",
-          "sha256": "e4850b05e6354c5a213731ee328b489a997d7187d3b0c438211eceae68b506df"
+          "sha256": "e3af77625a9da9c80aa0f3d2d6b96523fc3c91285cd0c63c60ecc42194aa0b2e"
         }
       },
       "FP-TOP-10": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-TOP-10.json",
-          "sha256": "1eede37fbedad9eece0f42a1ce943ad938d3e876ebe5075fb684236ff7da0425"
+          "sha256": "0ce5e74930cd61acc71d0c1056f76a7bca701113ef55ffcbc60d40f40a69dbca"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-TOP-10-observational.json",
-          "sha256": "ba5dd1c0ce8a4755f0d5221cd4bcf19bb41507254455a8d2b1a33e33eb169c8e"
+          "sha256": "3befd4eed15667cdee69681acd696a70e24d8ac829a4d8d18bb005651900444d"
         }
       },
       "FP-TOP-20": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-TOP-20.json",
-          "sha256": "fa3607c383866f80e5b060ed27a42d938b53de5759df859c6668ca6004edd107"
+          "sha256": "955dfadb3a915d04192708ebd8fcd737beb2634970df9adb4d582911e81f428e"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-TOP-20-observational.json",
-          "sha256": "618310e90a0fde6709c5759d4dc079ad930f59a9655df792024f39259e6c7b84"
+          "sha256": "9d76d301a6259a606a23848883f18cd9607e47755fc3fc678e0123e03059d5f1"
         }
       },
       "FP-TOP-40": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-TOP-40.json",
-          "sha256": "a0c6e508d709c45455cc4c177b03eca3aa000999aec1e627e0df83abedb7d660"
+          "sha256": "bb77b9de9a753e81952ec3b5a71ac54a607959e15fafa94003abfa843cf79d91"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-TOP-40-observational.json",
-          "sha256": "9213035c39b985523aeac20e83001d0bc97d3842dda66fb603f59e0c4a39b18b"
+          "sha256": "4eb418722f8f36cee30f87a48318c2c7444fd52015a0a1b5ea2c4cdcac66ccef"
         }
       },
       "FP-FUN-05": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-FUN-05.json",
-          "sha256": "dddd611835a327913fc2201752683c00c13e2e49740970ece5b174dff6492a26"
+          "sha256": "ad826c396c80ffa6265a8425692ca0d3d9d7a451521499c87384617163b65862"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-FUN-05-observational.json",
-          "sha256": "78a09801332d30a11effeb228e72e05f2c9986f13725ecae678f8f751aa19e12"
+          "sha256": "36bdd6d5707a916168b8b43e687407a4efe2b6f9ee5f00b9d129106e383de252"
         }
       },
       "FP-FUN-10": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-FUN-10.json",
-          "sha256": "06f1e9cbf4c3874b3a5d5f90ead1aa209108796ca51be18e7a324e76c2bdc802"
+          "sha256": "6bfb67103b3913fc056f36827a1c542edb10badfba0a699e75365020c4ff667c"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-FUN-10-observational.json",
-          "sha256": "bdc4235393fcfaf6a08e31e4c56116734c39cbc121d70549de5aefea7e57cefa"
+          "sha256": "55bfd7fb90f8bd96052919af2ac68aa6827397a6335c87a5d929d5b28cd69e02"
         }
       },
       "FP-FUN-20": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-FUN-20.json",
-          "sha256": "ecf5e0a2ef189da88b9ff37eb7b24d24f229429e56d0760f2368e020df26e0de"
+          "sha256": "a015d55cbd8af454419f910c1bbe2e673d3791d182785730b013bcbbd13c4525"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-FUN-20-observational.json",
-          "sha256": "4a938d077a849288f6f32410df5c204aedf67bce613560883d91c0209e8ee935"
+          "sha256": "fca190789f8ef96fc63e27c51dc017137d6e9fbaa8825056c0c49bdd44b98db4"
         }
       },
       "FP-FUN-40": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-FUN-40.json",
-          "sha256": "9b17b6a6b1c905ec17477f772270e7156af4eb82ec1d91600cec6706ef901a0f"
+          "sha256": "603db4d153561e8a637b192c74236a2bf153c55bc96856d75e28694292137086"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-FUN-40-observational.json",
-          "sha256": "89616de22a5f6761080cbfebffac2168ed425511b42f25ede969e0283ac75780"
+          "sha256": "0db6eba8f3eb2a2e25b33a361e63a5d4c91d03bd842eb6a45db6bb5ecc94ffb6"
         }
       },
       "FP-STRUCT-05": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-05.json",
-          "sha256": "d96ed4fffadc50530bfe08f24b7234d8b3d329e33833befb1b195cd2d67c2a4c"
+          "sha256": "329152009bbaaf0659ecfefb2c0a38ea77f68eee08aa028a9366c8183699cd83"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-05-observational.json",
-          "sha256": "092201f4cb58282b3f25bcfab479f95007263f0cdf96c5cfc38a9ab21b8fa11d"
+          "sha256": "9ad124f722af2eface478f80969e54293ac537c253cf06c2fe50477e246a8f7a"
         }
       },
       "FP-STRUCT-10": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-10.json",
-          "sha256": "9e5cdb9af3c77cc1877c5083c70280d75f5b9a3bb456142b1f4b11b0d6f9d812"
+          "sha256": "42a8a1f37df7565bfa98d186b1701f1de2bdf074fbe2e99da16728a89057a326"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-10-observational.json",
-          "sha256": "bc7cb07b0ef7045d0778613af38fda39f67cf37f3818a00301c6034e2e7ae06b"
+          "sha256": "fa206e3d12cf6d4954a43839e7b15c89fb6524a415c51c7eb3dc93bbdfa09e86"
         }
       },
       "FP-STRUCT-20": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-20.json",
-          "sha256": "231be36c92da2a257475dc3f724cb02a0c9ab8879e8524fec7fc8d0162535c04"
+          "sha256": "2a266fed039676ddae622d467f7a96f660e427a33fbacc14532fae99b6986336"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-20-observational.json",
-          "sha256": "b14b53c4613ac71b135d5e4120d586fd2825f6dec7f1e0ea4423344905936a65"
+          "sha256": "a8c934663a45ca22f451c6cc622f32a2c2688bf57e1b685aac96252da9016b4c"
         }
       },
       "FP-STRUCT-40": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-40.json",
-          "sha256": "88ee4bdaf43c43a8d150f6235667edf7290c27de36beb71a40c9e3aeeca48fd6"
+          "sha256": "4b9931834e01f78d5dc030656530404d6525dfcce915e58ad37054e913d2af98"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-STRUCT-40-observational.json",
-          "sha256": "2017fd32775b0e223e64e600f6392e1a2c10acde6a9fd543954d0c3e78e85cf1"
+          "sha256": "39cecef9d5d820bc0d269f2804d7bd9b71e86c0b2fcbaf52fa2c32945d16ed7d"
         }
       },
       "FP-CALL-05": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CALL-05.json",
-          "sha256": "4bf0383012835fae82060974f476a26e5ef47093bd15952015f8f070fc0842f8"
+          "sha256": "f6dbabac12b59686b7357087ddc5f9239b09ab8d4593773287cc15e5c9332c0a"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CALL-05-observational.json",
-          "sha256": "9f833bc763c3ed9ecd4fe2cf9303717c7d32d9faca7e8fd1ab76fa096ec0b6c9"
+          "sha256": "6cfdfdf115fdf3f2e96d5a6fc12b5ddb8a52c0fb13aafa9f837ad581a5e3f8c8"
         }
       },
       "FP-CALL-10": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CALL-10.json",
-          "sha256": "7cb69e41a259368ab336874084a06684dfc5b047658cabd1513fc1d7393a08ff"
+          "sha256": "89818e67350238c6436f655c5cff3c70fad7a60adec41ab59a1a1320383073bc"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CALL-10-observational.json",
-          "sha256": "f3b0d195adfe9c0c31b5e46a22fa2d7405ba55874ac23bac6b346f3c5c53d541"
+          "sha256": "f1428de069231ef70efcf88f9503d3592399e7ad74155df9a4acebb09097fd2d"
         }
       },
       "FP-CALL-20": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CALL-20.json",
-          "sha256": "1c73d22f5a193d898381a746ec1cfd7aaf93d516596e3dd318fa3e0a1ce7c843"
+          "sha256": "46f0f9c91286a4fdca3cb1880450ed5afe490c2c5e29c2ba094e74711a227fb2"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CALL-20-observational.json",
-          "sha256": "63f8a699c2807134fa8a86c6dd2a77a911ae087239f2f48c394100c9f84fa55f"
+          "sha256": "a724bbc5a374521279a489444b1f2b22f8f70c44ef0a5516d81b597b302e6b87"
         }
       },
       "FP-CALL-40": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CALL-40.json",
-          "sha256": "00094e4d2a48fdf444a7b3e7c07901535c9aa1d7460c3e81713af945c1b45aeb"
+          "sha256": "97db6c5d060ad268fb37e003fd83b88faa4d8f5b9671f02b3e00d5dcf6d0e248"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CALL-40-observational.json",
-          "sha256": "edc700d038e83623336b50ed2735cd1bb70d5be686247455cfd3a06dc663a68a"
+          "sha256": "3b59190fccfe0bb042f026e021b49f8d53a8fc262e8e62ee2df9aa95519c40e2"
         }
       },
       "FP-CTLOCAL-05": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-05.json",
-          "sha256": "1e7320dc761d3dd6d619783ff7762fd4b6ad5994fe67c3617907385e46c8fcd5"
+          "sha256": "4fd1138e2aacf8ad982433424f50eb4d314d0691ef95191caae7f231d3c4a7be"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-05-observational.json",
-          "sha256": "ede8991e1cd5e24c1740d9f4ec5710c6e5e699cc6a829b775c88f24b47c533fb"
+          "sha256": "17e3efec59dd9ca9f5adc5690e19ad247d3346d063c69aa4bc23e4141d9b3e70"
         }
       },
       "FP-CTLOCAL-10": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-10.json",
-          "sha256": "1b4ce30bf29084e688c00f035be737eb0159dfe3a400aafec60b1df3335b8f74"
+          "sha256": "ff2e77577998032953334057e7a2f4bddf3dd83877f9a2a4529c3859605f19d4"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-10-observational.json",
-          "sha256": "3fa1ed3fbb95d01753138d1973b875c22d9a156968b37d348f0e3f5b742d705a"
+          "sha256": "4f5d46bad31cd1147025d505d83cb73ff2fb5d2c9e9700af491fc8be02e3302f"
         }
       },
       "FP-CTLOCAL-20": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-20.json",
-          "sha256": "81994ade6c75dffb749052289f7a133e6e27eed8173f0a943bf160f197e63405"
+          "sha256": "68c06feab59d62e2f7056c34559cbbd70fbc3c8b8f8872f3311d74b49f5722ec"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-20-observational.json",
-          "sha256": "2045b57eed8addbae12f4cba058ff87341944fd8ef6c3b05f24fb87f9b4c9f68"
+          "sha256": "9b761882c255daedafe982b4d960ba4d00bdf86a6b3c7a0990b8a9c0a959cb9a"
         }
       },
       "FP-CTLOCAL-40": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-40.json",
-          "sha256": "05386b4fcc70bd27365a711d65cebd326ae0feec479801be4b96ff3e60bbeeb6"
+          "sha256": "96b3386d3fa6ab6164b8f78e7df6985f7f41a9e85a10609b4c6498c4c28a0cab"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-CTLOCAL-40-observational.json",
-          "sha256": "2c3fab36879ea16c43f0d6325175ce20fbfe3449f0da687da0ca2c2117a199c4"
+          "sha256": "b4637543d228d819120e9974fd2397127fb00572f8bd0051e94f63cdd122a657"
         }
       },
       "FP-SWITCH-05": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-05.json",
-          "sha256": "ce632c6b675c864dd5ae9c84c94d8b5745e61f723093d17040ee2cd971d02a7b"
+          "sha256": "6c224b67897f33f9a2a5d9ac32181a19d017e34f1fb6a860991552067a0df0c6"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-05-observational.json",
-          "sha256": "7792345accc985af8966476e27d6a31ab272a6a8d6a1500341ddeceb6ca36f02"
+          "sha256": "9470237d5ffdbd0b7301a33873ace95f7335b52ef4b9d30f6030ece25f036cf6"
         }
       },
       "FP-SWITCH-10": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-10.json",
-          "sha256": "539d60a69200bb86e6fabf32bfa9eabc13cfb462b6f8baa8217204ef92bd14d7"
+          "sha256": "b9336e3748fbb1dc681d23f3cf558bcd0c54acf9797d64c015738d84397bd5b3"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-10-observational.json",
-          "sha256": "10e8a3a2a00600ee5a379977b36f505826a1eb843bc232e8d996ee33fd7952e8"
+          "sha256": "663ab48dab2271eeb07bf750abfbdb18afd66eee9a05e8ce78f5ec139ee9be13"
         }
       },
       "FP-SWITCH-20": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-20.json",
-          "sha256": "d07b3b496bcb7492feb212ab16815044b2f97529773916b0a36cb84a03d534c0"
+          "sha256": "744bb1651527870931a1f5dadb5e97eb7e36282865a3988bcce203a0e9550b3c"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-20-observational.json",
-          "sha256": "dbeb71ed2f82ff4f8b94c28283d3b061902877be387a1a3e81af9e395ea6f677"
+          "sha256": "7f773d4c02b4754d8e00e03939c0a481e2502ad495a48f36df669b9c47a9ac92"
         }
       },
       "FP-SWITCH-40": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-40.json",
-          "sha256": "6e7f8f335b30e267de2d9b9e28b62c7c8ffbec02ec2a0bd0e4f1101c3423bbe1"
+          "sha256": "035e861a38308043578e8d2c22404fc5eb8f4d6d221bf013e4886c8fe38ae3eb"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-SWITCH-40-observational.json",
-          "sha256": "2e4597f10a696cdb8f8999417d35eb525c6aecb6507b9989956faf535f72d73d"
+          "sha256": "02a15097c15657178df9899de0af4dcfaf4a734f2c8aa271942261db685cd444"
         }
       },
       "FP-LONGID-05": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-05.json",
-          "sha256": "4fe78999126cd2b018c21666859547afde1e60c9b3abd25bd3b19bad78707b1d"
+          "sha256": "89970af11fc6fa4099b63877f91c0adcb7a53f6cc7183d5b156e38eb9b646c75"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-05-observational.json",
-          "sha256": "d0d04e04349a0accf4a04a7d96aeade44cbfe8d5b9fd72e13cdf9d98b0313e61"
+          "sha256": "a1e423b2a3846dd7cf97c34358e794a2c7a5bebb21d9dd613e6ab14b6d2f7264"
         }
       },
       "FP-LONGID-10": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-10.json",
-          "sha256": "ec209adabc9026a018d7e3700f63c050a0ec697a07bfb556aad7ccb74d52cd38"
+          "sha256": "5a0d5e27d3c0502940890c411f34aff45688058c9865a864fb61973998144955"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-10-observational.json",
-          "sha256": "4d4b76f75569961c886e24f927589dc5d221851b2108d6909c7947d4f54b3eaa"
+          "sha256": "ffd64a01aa4b539e836755e32c580157d726c997ce3f1fb5aa8556ac7392270c"
         }
       },
       "FP-LONGID-20": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-20.json",
-          "sha256": "86f8132af7472cb95d699289af0427f905e724426fa36bc6e99581412a7df237"
+          "sha256": "94cf6875fdeba3a252a1361e3b07d891ecd80ee55245ceda5039a706acbec4bc"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-20-observational.json",
-          "sha256": "c73d765d47e3a1e42afa839460bdf2c80ad61141c9934b0197a63c621ddde3a1"
+          "sha256": "e1346027edf7b560539f4a1f23385c38e9b93f14b65515d811e71da44d07a1fa"
         }
       },
       "FP-LONGID-40": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-40.json",
-          "sha256": "3d0237b050617fb1af10ace5797da1c7656fbc30b22772bea442a23701c3d362"
+          "sha256": "0fde3e0a7dd3e290c7265130fe2b5b13de90b8d3f43bcc4fd497bb19b92c0fac"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-LONGID-40-observational.json",
-          "sha256": "fe7135905dd4dfb75be2a181889d00f2d35bb7189101c92953d04327afd0b988"
+          "sha256": "550524205d4231e15977a5cf807297ae6e067f0326f37e88d3579a2b5c0f5080"
         }
       },
       "FP-COMMENT-05": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-05.json",
-          "sha256": "0dc39f2b8684d2dae3927247815238430c6286a293043d2e11c3f9a4bf78c950"
+          "sha256": "cdf5e45b87ebd01c8ff98d3a78b19f30a667e81af0968965e5c685cc0dcf86a8"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-05-observational.json",
-          "sha256": "88bbe36aaa09a3e4be505e1542bf782b41bae4facc01f0594a42a8b0272481f5"
+          "sha256": "c55040cb474446cfe06a0a1b96a4c4e1dc5b0d9d1e3a6249cf7ff4920a3cadbd"
         }
       },
       "FP-COMMENT-10": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-10.json",
-          "sha256": "b88c1b55acef58ae556b534855bf6fe54910f58a5e48e4ce3172bf62b72abcd8"
+          "sha256": "84c5bd76f7f5cb1c3c473ddbeb070c7dec26fe69e4bfbbb7799ee0d2052d1063"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-10-observational.json",
-          "sha256": "945b4abfade1980823fde70d93e4aa115d0175f51874586d72b561613649ce7b"
+          "sha256": "d2f49217ccf58aa2bb96a3cd766dc96e152fb0ece80f0b7abb559095eab89a11"
         }
       },
       "FP-COMMENT-20": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-20.json",
-          "sha256": "0267bae8c47fb76f40fc71861e77505d75dfb5f51f11ea61be3d8c6fdd6def88"
+          "sha256": "1105088571450d3229fc250c22971b3e6efbb46d68474d92b8f27084a20be49f"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-20-observational.json",
-          "sha256": "726c3bd37df1cf490a4c0474e3f9a5ca16e9f7c9f7805496d0d7edbf5d30c311"
+          "sha256": "1bd41fed0461c6d7519233b52af4c37f812b561751f5c3b296d829ffc7d062ea"
         }
       },
       "FP-COMMENT-40": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-40.json",
-          "sha256": "7ff91b00a2ccc6376f003ceca7623b7ab0fa7f9c9cd94211120b0a71310c7e6b"
+          "sha256": "1ae57f44a0b381767c0272d31ea8608589ab483b012dba1a878154770f66aaf5"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-COMMENT-40-observational.json",
-          "sha256": "9cfa008379cf5fd9fdbc59bc3975915dcfab2802aae38f26893be81074f7536b"
+          "sha256": "42f0a8b3216d655a27ffc5dfcda4a18fd66f5720ffa1d30f35acb735f7f75ebb"
         }
       },
       "FP-IMPORT-001": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-001.json",
-          "sha256": "0aad0cc3c5aaaf52509355a71721fc39fb13030269235528423fe10e0fb99f6b"
+          "sha256": "ee95b64fd5c5ffaae12ab34def55d7220a76c188cca838f353b250c445739875"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-001-observational.json",
-          "sha256": "1d6528460a99ddbb9dcafe1d014678b65a0b641f110b5142f34d9b189fef554b"
+          "sha256": "ddae99c1993ce425d1759405a31249aceca7ac83b5a08e4ee559918ebf400908"
         }
       },
       "FP-IMPORT-004": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-004.json",
-          "sha256": "39c95f7c176ac19c8cb58de51569d87dc5ffa827bd96e862a8fd3c911f05694e"
+          "sha256": "2b94d3cbb599e4945633706a100ad5cadc4d9111f38eb0f5093f8b18b6fb8979"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-004-observational.json",
-          "sha256": "ddf7daae79856b235a7252810dded9101a29c04bba325877c3060e0bb7e2c192"
+          "sha256": "796e263343d1d27f5fef229031072ab36b5701ff85de8ab5e4ae42d87e155022"
         }
       },
       "FP-IMPORT-016": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-016.json",
-          "sha256": "a59b4a8f38e2e78ebdd5c0742bf26b0c1042c429a707e970006f900b82dec87e"
+          "sha256": "88d8e960d443ba7c935320b00f1bec0d1a80956e333936e2d37793e26314141f"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-016-observational.json",
-          "sha256": "c08d6ebb371d69a4e1f411a21830c751111639c80fccbdfcf5b46dbd3d88461f"
+          "sha256": "ffcb6be9259ecd6c6ad92425651c5bef9546bf1bd9cf4a401b321acf5ef04ad0"
         }
       },
       "FP-IMPORT-032": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-032.json",
-          "sha256": "bd937d21065a9f0ef061613fa8cd0f3257d20159bf71065c9b7162ea28cc88e9"
+          "sha256": "0ea94037c4c7275b04b32de530f5288e43de32530a2ab766396f39de66ebb7b6"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-032-observational.json",
-          "sha256": "119539eeedd6642b41cb77b670d93d0f9b8a69e5ef3916c928281e2efefac3e5"
+          "sha256": "e840e569ea4de44c0faa5136918cd1a4e2983f094faf78eb2b341a0119e1fc43"
         }
       },
       "FP-IMPORT-064": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-064.json",
-          "sha256": "b328ff901990b37c6659ac94ac184d3013c0115c86a6199386678c32c13a8c8b"
+          "sha256": "3696696c4ce7d8429082e6d767b7e0175836968a7756a17d7a34dd86546d7c36"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-064-observational.json",
-          "sha256": "d165279e3650bd1e50004c18c676d1f6b44d85861b78205140b84edcd5394f6d"
+          "sha256": "96d0916dd837f3e017ad3484031e79512bd2ef19807feccd1b174138ac9e5b13"
         }
       },
       "FP-IMPORT-128": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-128.json",
-          "sha256": "d3b9bd4324052a20687d99833bf4369b278378c456c999f7783810008909b3ae"
+          "sha256": "8eb0671c92c0273a7e3b727aa2b53248c261870eb4617ec748bf05b01fdf0fdc"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-128-observational.json",
-          "sha256": "27cbbdb462109414d1bb9c64be10951a9ec0b9d520738211d3d01d0e4b96a402"
+          "sha256": "8b1c020f98eb5e5f1bb9f52e4a0df99a1a8817f169eab89f7191f399283502f6"
         }
       },
       "FP-IMPORT-256": {
         "deterministic": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-256.json",
-          "sha256": "0479a4e3ed03f77b23202847e55e09be1c546c71a18b0504def93cb87a0dfbfd"
+          "sha256": "445702e1423b60ab12d06bd109d8daca9b99fa9abd3005eb28515d4ca160cdcc"
         },
         "observational": {
           "path": "tests/fixtures/frontend_performance/b0/FP-IMPORT-256-observational.json",
-          "sha256": "4fe54cb9ac896106227d1bf92591c935097dd961dddccb755cd4fe451da96833"
+          "sha256": "837468f966e0e97a0d089435e168df1afb17cb991c419286b62c90987fbbc3f5"
         }
       }
     },
