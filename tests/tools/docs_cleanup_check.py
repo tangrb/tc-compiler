@@ -295,6 +295,24 @@ def check_external_evidence(failures: list[str], repo: Path = REPO,
                     failures.append(f"{relative}:{line}: {label}: {match.group(0)!r}")
 
 
+def check_gate_document_counts(failures: list[str], repo: Path = REPO) -> None:
+    gate_dir = repo / "docs" / "gates"
+    if not gate_dir.is_dir():
+        failures.append("missing gate document directory: docs/gates")
+        return
+    by_version: dict[str, list[Path]] = {}
+    for gate in sorted(gate_dir.glob("TC-G*门禁报告-*.md")):
+        match = re.search(r"-(\d+\.\d+\.\d+)\.md$", gate.name)
+        if match:
+            by_version.setdefault(match.group(1), []).append(gate)
+    for version, gates in sorted(by_version.items()):
+        if len(gates) > 1:
+            names = ", ".join(gate.name for gate in gates)
+            failures.append(
+                f"docs/gates: version {version} has {len(gates)} gate documents; "
+                f"keep exactly one: {names}")
+
+
 def selftest() -> int:
     with tempfile.TemporaryDirectory() as temporary:
         repo = Path(temporary).resolve()
@@ -302,6 +320,8 @@ def selftest() -> int:
         for directory in directories:
             directory.mkdir(parents=True)
         (repo / "docs" / "process").mkdir()
+        (directories[3] / "TC-G1门禁报告-1.2.3.md").write_text("G1\n", encoding="utf-8")
+        (directories[3] / "TC-G2门禁报告-1.2.3.md").write_text("G2\n", encoding="utf-8")
         (directories[0] / "standard.md").write_text(
             "IEEE 754: https://www.ieee.org/\n", encoding="utf-8")
         (repo / "docs" / "process" / "release.md").write_text(
@@ -318,6 +338,12 @@ def selftest() -> int:
         check_external_evidence(failures, repo, directories)
         if not any("external repository evidence link" in item for item in failures):
             print("FAIL: documentation independence selftest missed external evidence",
+                  file=sys.stderr)
+            return 1
+        failures.clear()
+        check_gate_document_counts(failures, repo)
+        if not any("has 2 gate documents" in item for item in failures):
+            print("FAIL: gate-document count selftest missed duplicate version",
                   file=sys.stderr)
             return 1
     print("documentation independence selftest: OK")
@@ -351,6 +377,7 @@ def main() -> int:
         check_current_counts(text, rel, ctest_count, fast_ctests, failures)
     check_stepcode_resources(failures)
     check_external_evidence(failures)
+    check_gate_document_counts(failures)
     for gate in sorted((REPO / "docs" / "gates").glob("TC-G*门禁报告-*.md")):
         lines = len(gate.read_text(encoding="utf-8").splitlines())
         if lines > MAX_GATE_LINES:

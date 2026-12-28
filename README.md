@@ -233,7 +233,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、工具/模块/运行时缓冲失败关闭、
-   harness deadline/清理/进程身份检查、44 个布局变异与 87 个关键源码/证据变异测试。
+   harness deadline/清理/进程身份检查、44 个布局变异与 96 个关键源码/证据变异测试。
 - 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
   与容量边界，`conformance.s11_runtime_alloc` 覆盖四 profile 16 KiB float token 与混合读取。
 - `tests/closeout.py --base <revision>` 增加分支提交差异的 `git diff --check` 门禁；对抗审查证据使用
@@ -256,20 +256,15 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16b PASS；v0.0.52 已正式发布**。当前语言/契约为 0.0.50/2。
 - 0.0.53/G16c M0 已冻结，M1 已实现 SEM/IRGen 局部索引与 statement 映射；M2 已实现 SEM 成员/字段索引、SEM/retained 声明映射、CT 函数/声明/局部结果映射、IR 函数/静态对象映射与 SEM/IRGen 标签索引。AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
-- 0.0.53/G16c M2 的 40 份 B2 deterministic_core 报告与 11 项阶段阈值通过；`FP-CALL-40` 索引构建操作 380,644、分配 18,558、峰值 1,325,080 B，均低于冻结上限。新增 17 个成员/字段/CT/IR/标签产品对抗用例与 5 个源码变异；完整 CTest 184/184、全套对抗 26/26、ASan/UBSan 聚焦 7/7、closeout 静态检查 51/51 通过。
+- 0.0.53/G16c M2 的 40 份 B2 deterministic_core 报告与 11 项阶段阈值通过；34 个成员/字段/CT/IR/标签产品对抗用例与 14 个 M2 源码变异通过。完整 CTest 184/184、全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）、注册源码/证据变异 96/96、ASan/UBSan 聚焦 7/7 与 closeout 静态检查 51/51 通过。
 - B2 墙钟观测呈混合结果：`FP-CALL-40`/`FP-FUN-40` 大负载分别为 3.60x/3.35x，但 40 个 fixture 中 29 个时间回退。时间仍为 observational 项，M4/Bfc 须完成配对计时与固定开销优化，当前不宣称全场景编译时间提升。
-- 0.0.53/G16c M0 候选 `475944f4` 本地完整 CTest **182/182**、closeout **51/51** 通过。
-- 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布。FM-00 Bfa CLI peak 49,412,080 B，FM-SMALL 保持 196,608 B；FM-14/FM-15 Bfb 规模预算与 M4 N/A 均通过。active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
-- 0.0.52 发布前本地 Homebrew Clang 统计构建复验：CTest **175/175**、closeout **51/51**、关键源码/证据变异 **79/79**、前端内存失败关闭 **82 项**、ASan/UBSan 聚焦 **8/8**（另 1 项 fixture setup）、发布工作流对抗 **419 项**通过。
+- 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布；active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；CI 的 macOS `test-host` job 在同一 runner 上完成构建、host 冒烟、隔离的 `frontend.memory_time` acceptance、长分支证据与 G16 reports、stress/reproducible、ASan 准备，避免多次获取 hosted macOS arm64 runner；Linux `g16-evidence` job 校验 macOS acceptance 的 commit/worktree/toolchain/cache/build-artifact 身份后组 bundle、签名和上传。stress、可复现构建和 ASan/UBSan 为类型化补充证据，`time_sampling` 绑定冻结迭代数、warmup 数与候选/基线观测报告哈希。Release 验证同一提交的四类 bundle 及其语义后复跑长分支、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
-  [0.0.52 M0 记录](docs/gates/TC-M0基线记录-0.0.52.md)、[0.0.52 M1 记录](docs/gates/TC-M1记录-0.0.52.md)、
-  [0.0.52 M2 记录](docs/gates/TC-M2记录-0.0.52.md)、
-   [0.0.52 M3 记录](docs/gates/TC-M3记录-0.0.52.md)、
-   [0.0.52 G16a 记录](docs/gates/TC-G16a门禁报告-0.0.52.md)、
-   [0.0.52 G16b 记录](docs/gates/TC-G16b门禁报告-0.0.52.md)、
+  [0.0.53 G16c 记录](docs/gates/TC-G16c门禁报告-0.0.53.md)、
+  [0.0.52 G16 记录](docs/gates/TC-G16门禁报告-0.0.52.md)、
   [G12 记录](docs/gates/TC-G12门禁报告-0.0.48.md)、
   [G13 记录](docs/gates/TC-G13门禁报告-0.0.49.md)、
   [G14 记录](docs/gates/TC-G14门禁报告-0.0.50.md)、
@@ -345,15 +340,8 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
-| [0.0.53 M0 记录](docs/gates/TC-M0记录-0.0.53.md) | G16c 热点分类、B0 证据、冻结门槛与复现命令 |
-| [0.0.53 M1 记录](docs/gates/TC-M1记录-0.0.53.md) | SEM/IRGen 局部索引、statement 映射、B1、对抗覆盖与当前限制 |
-| [0.0.53 M2 记录](docs/gates/TC-M2记录-0.0.53.md) | 成员/字段/CT/IR/标签映射、B2、对抗覆盖与当前限制 |
-| [0.0.52 M0 记录](docs/gates/TC-M0基线记录-0.0.52.md) | 前端内存基线、冻结门槛与复现命令 |
-| [0.0.52 M1 记录](docs/gates/TC-M1记录-0.0.52.md) | Parse 热点优化、B1 结果、证据入口与当前限制 |
-| [0.0.52 M2 记录](docs/gates/TC-M2记录-0.0.52.md) | SEM DI 稀疏化、B2 结果、证据入口与当前限制 |
-| [0.0.52 M3 记录](docs/gates/TC-M3记录-0.0.52.md) | 生命周期与 retained index、B3 结果、证据入口与当前限制 |
-| [0.0.52 G16a 记录](docs/gates/TC-G16a门禁报告-0.0.52.md) | 核心前端内存门禁、Bfa、压力测试、证据 bundle 与正式发布状态 |
-| [0.0.52 G16b 记录](docs/gates/TC-G16b门禁报告-0.0.52.md) | 规模扩展门禁、Bfa/Bfb、M4 N/A、可复现构建与双 bundle 证据链 |
+| [0.0.53 G16c 记录](docs/gates/TC-G16c门禁报告-0.0.53.md) | G16c M0–M2 当前结论、阶段范围、证据入口与限制 |
+| [0.0.52 G16 记录](docs/gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b 核心前端内存与规模扩展门禁、Bfa/Bfb、M4 N/A、证据 bundle 与正式发布状态 |
 | [G12 门禁报告](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论与当前限制 |
 | [G13 门禁报告](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 门禁结论与当前限制 |
 | [G14 门禁报告](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 门禁结论与当前限制 |

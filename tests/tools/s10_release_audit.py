@@ -756,21 +756,24 @@ def check_docs(failures: list[str]) -> None:
     workflow_checks = re.search(
         r"(\d+) release-workflow structure/mutation/shell",
         read("tests/adversarial/README.md"))
-    if workflow_checks is None or workflow_checks.group(1) != "419":
+    if workflow_checks is None or workflow_checks.group(1) != "421":
         failures.append(
             f"{CASE_ID}: adversarial/README.md has a stale release-workflow check count")
-    gate = ROOT / "docs/gates/TC-G10门禁报告-0.0.46.md"
+    gate = ROOT / "docs/gates/TC-G0-G10门禁报告-0.0.46.md"
     if not gate.is_file():
-        failures.append(f"{CASE_ID}: missing G10 gate record")
+        failures.append(f"{CASE_ID}: missing 0.0.46 gate record")
+    elif "G0" not in read("docs/gates/TC-G0-G10门禁报告-0.0.46.md") or \
+            "G10" not in read("docs/gates/TC-G0-G10门禁报告-0.0.46.md"):
+        failures.append(f"{CASE_ID}: incomplete 0.0.46 gate record")
     g15 = ROOT / "docs/gates/TC-G15门禁报告-0.0.51.md"
     if not g15.is_file():
         failures.append(f"{CASE_ID}: missing G15 gate record")
-    g16a = ROOT / "docs/gates/TC-G16a门禁报告-0.0.52.md"
-    if not g16a.is_file():
-        failures.append(f"{CASE_ID}: missing G16a gate record")
-    g16b = ROOT / "docs/gates/TC-G16b门禁报告-0.0.52.md"
-    if not g16b.is_file():
-        failures.append(f"{CASE_ID}: missing G16b gate record")
+    g16 = ROOT / "docs/gates/TC-G16门禁报告-0.0.52.md"
+    if not g16.is_file():
+        failures.append(f"{CASE_ID}: missing 0.0.52 gate record")
+    elif "G16a" not in read("docs/gates/TC-G16门禁报告-0.0.52.md") or \
+            "G16b" not in read("docs/gates/TC-G16门禁报告-0.0.52.md"):
+        failures.append(f"{CASE_ID}: incomplete 0.0.52 gate record")
     for relative in ("docs/plans/TC开发计划-0.0.51.md",
                      "docs/designs/TC发布编排详细设计-0.0.51.md"):
         if "重建版草案" in read(relative):
@@ -1181,7 +1184,7 @@ def selftest() -> int:
          lambda text: text.replace("37 expanded samples", "35 expanded samples", 1),
          check_docs),
         ("tests/adversarial/README.md",
-            lambda text: text.replace("419 release-workflow structure/mutation/shell",
+             lambda text: text.replace("421 release-workflow structure/mutation/shell",
                                       "409 release-workflow structure/mutation/shell", 1),
          check_docs),
     )

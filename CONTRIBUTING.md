@@ -1,6 +1,6 @@
 # 贡献指南
 
-感谢关注 TC-Compiler。最新正式发布分支为 **`tc-0.0.52`**。G0–G16b 全部通过：
+感谢关注 TC-Compiler。G0–G16b 全部通过：
 0.0.46 clean-sheet 基线、0.0.47 工具链与工程模型、0.0.48 运行时模块化、0.0.49 后端执行效率、
 0.0.50 内联汇编与私有 intrinsics、0.0.51 发布编排与发布安全加固均已交付。其[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
@@ -20,7 +20,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 - 已发布 0.0.49 的回归、证据与文档一致性维护。
 - 发布流程与 Release 门禁维护。
 - 0.0.53/G16c M3–M4 实现；M0 冻结契约、B0 基线、M1 局部索引与 M2 成员/字段/CT/IR/标签映射已完成。
-- 0.0.50 标准、设计与测试计划的一致性维护，以及已交付 0.0.46 标准的勘误、歧义澄清、诊断/平台档案修订。
+- 0.0.50 标准、设计与测试计划的一致性维护，以及已交付 0.0.46 标准的歧义澄清与诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
 - `src/` 冻结契约、模块边界与前端接口。
 - 32/64 字长语义、`usize`/`isize`、`sizeof`/`bitcast`/`trunc`/布局的目标相关规则。
@@ -85,7 +85,7 @@ python3 tests/run.py --preset macos-dev-full --parallel
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 # PR 影响分析（基础设施或共享契约变更自动回退全量）
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
-# 对抗测试（17 个 fast + 5 个 slow：源码、harness、后端效率、内联汇编与布局变异）
+# 对抗测试（19 个 fast + 6 个 slow：源码、harness、后端效率、内联汇编、布局与前端性能）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # harness 高负载压力回归
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure

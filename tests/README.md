@@ -65,7 +65,7 @@ CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
 | Tools | `tools/` | L6 | CLI、观测、诊断、调试、发布审计、性能与规模工具 |
 | Determinism | `determinism/` | L7 | 重复执行、哈希种子/顺序扰动、跨根与 O0/O2 产物一致性 |
 | Adversarial | `adversarial/` | L0–L6 | 独立 Oracle、身份攻击、失败关闭、变异与发布门禁负向测试 |
-| Docs | `tools/docs_cleanup_check.py` | — | 文档清理、外部证据边界、门禁记录长度与 StepCode 资源检查 |
+| Docs | `tools/docs_cleanup_check.py` | — | 文档清理、外部证据边界、每版本单一 gate 文档、门禁记录长度与 StepCode 资源检查 |
 
 更细的目录说明见 [conformance/README.md](conformance/README.md)、
 [unit/README.md](unit/README.md)、[harness/README.md](harness/README.md)、
@@ -223,9 +223,10 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 
 ### 对抗测试
 
-对抗套件共 23 个 CTest：17 个 fast；`adversarial.backend_efficiency_m2`、
+对抗套件注册 25 个入口：19 个 fast；`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm` 与
-`adversarial.runtime_layout`、`adversarial.frontend_performance` 为 slow。
+`adversarial.runtime_layout`、`adversarial.frontend_performance` 为 slow。按 `adversarial.*`
+选择执行时另包含 1 个 fixture setup，因此完整运行为 26 项。
 
 `adversarial.frontend_memory` 覆盖 PhaseSpec、fixture manifest、确定性报告与 G16 证据的缺失、
 重复、路径逃逸、弱证据集合、profile/冻结 commit 漂移、分配次数与结构体尺寸门槛失败、
@@ -281,14 +282,14 @@ raw asm 后的真实导入仍须参与输出身份保护。
 `frontend.memory_unit` 覆盖 SmallVec 0/1/4/5、ChunkVec 255/256/257、精确冻结失败原子性、
 字符串 intern、token 跨 chunk、parse union 种类与错误 kind 断言，以及 source/token/raw asm
 文本生命周期。M1 的 B1 报告使用同一冻结 fixture 与阈值；驱动预检逐行回收 token arena。
-M1 当前结果与限制见 [M1 记录](../docs/gates/TC-M1记录-0.0.52.md)。
+M1 当前结果与限制见 [G16 记录](../docs/gates/TC-G16门禁报告-0.0.52.md)。
 
 #### 前端内存对抗覆盖
 
 - 独立算术/诊断/指针 Oracle、文件身份与输出发布攻击。
 - 发布工作流、审查证据 JSON/JUnit/worktree/输出身份与工具链失败关闭。
 - 后端效率证据、四 profile 深度 `D` trap 优先级、链接布局与运行时缓冲失败关闭。
-- 当前必须杀死 87 个关键源码/证据变异和 44 个 M1–M4 布局变异。
+- 当前必须杀死 96 个关键源码/证据变异和 44 个 M1–M4 布局变异。
 - 每次实现默认评估并补齐对抗覆盖；候选与分支收尾运行全套对抗并完成 `review-tc-code` 自审。
 
 完整入口与覆盖快照见 [adversarial/README.md](adversarial/README.md)。
@@ -319,7 +320,7 @@ python3 tests/tools/s10_release_audit.py --check
 `frontend_memory_evidence.py --gate G16b` 生成 G16b bundle，`--m4-decision` 校验流式 Lexer
 条件项；`frontend_memory_attestation.py --gate G16b` 验证 bundle 与 CI attestation。Release
 同时下载并验证 G16a/G16b 两个 bundle，任一缺失、身份漂移或签名失败均失败关闭。完整结论见
-[G16b 门禁报告](../docs/gates/TC-G16b门禁报告-0.0.52.md)。
+[G16 门禁报告](../docs/gates/TC-G16门禁报告-0.0.52.md)。
 
 ### 编译性能架构与算法复杂度（0.0.53/G16c M1/M2）
 
@@ -349,8 +350,8 @@ ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
 - `toolchain.frontend_performance_contract`：PhaseSpec、fixture manifest、B0 报告、独立 retained-index
   模型与热点接线校验；selftest 覆盖 8 类失败关闭。
 - `toolchain.frontend_performance_fixtures`：40 个规模 fixture 与 17 个语义边界 fixture 的真实文件集、拓扑、SHA-256 与编译器行为校验。
-- `frontend.performance_unit`：私有计数器、饱和/重置，以及真实 SEM/IRGen 局部索引和直接映射探针。
-- `frontend.performance_scale`：40 个 B1 deterministic_core 报告、重复一致性、冻结局部门槛与索引资源统计。
+- `frontend.performance_unit`：私有计数器、饱和/重置，以及真实 SEM/IRGen 局部、成员/字段、CT、IR 与标签索引/直接映射探针。
+- `frontend.performance_scale`：40 个 B2 deterministic_core 报告、重复一致性、冻结局部门槛与索引资源统计。
 - `frontend.performance_time`：自动确保 `<build-dir>-time` Stats OFF Release 伴随构建，生成 B2 observational_full 原始样本、中位数与 CV。
 - `frontend.performance_reproducible`：B2 deterministic_core 重复样本与构建身份一致性。
 - B1/B2/B3/Bfc 报告通过 `frontend_performance_reports.py --phase <phase> --check-thresholds` 按 PhaseSpec 冻结门槛判定；M1 局部门槛使用独立 hash/直接映射模型。
@@ -359,11 +360,10 @@ ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
 对应 schema 为
 [前端性能 PhaseSpec](../docs/gates/schemas/frontend-performance-phase-spec.schema.json)、
 [前端性能报告](../docs/gates/schemas/frontend-performance-report.schema.json)、
-[前端性能 fixture manifest](../docs/gates/schemas/frontend-performance-fixture-manifest.schema.json)
+[前端性能 fixture manifest](../docs/gates/schemas/frontend-performance-fixture-manifest.schema.json)、
 [前端性能语义边界 manifest](../docs/gates/schemas/frontend-performance-boundary-manifest.schema.json)
-与 [G16c evidence](../docs/gates/schemas/g16c-evidence.schema.json)。M1 结论与当前限制见
-[M1 记录](../docs/gates/TC-M1记录-0.0.53.md)与
-[M2 记录](../docs/gates/TC-M2记录-0.0.53.md)。
+与 [G16c evidence](../docs/gates/schemas/g16c-evidence.schema.json)。M0–M2 结论与当前限制见
+[G16c 记录](../docs/gates/TC-G16c门禁报告-0.0.53.md)。
 
 ## 运行与证据
 
@@ -607,13 +607,11 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - 默认构建注册 170 项 CTest（fast 90）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 184 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16b 全部通过，v0.0.52 已正式发布；active corrective tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 - 0.0.53/G16c M0 已冻结，M1/M2 已实现局部、成员、字段、声明、CT、IR 与标签映射；AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
-- 0.0.53/G16c M0 候选 `475944f4` 完整 CTest 182/182、closeout 51/51 通过。
-- 0.0.53/G16c M1：`FP-CALL-40` 局部查找操作 221,136（冻结上限 4,842,817），B1 规模/确定性/观测报告、完整 CTest 183/183、全套对抗 CTest 25/25（含 1 项 fixture setup）、3 个源码变异全部通过，closeout 51/51 通过。
-- 0.0.53/G16c M2：40 份 B2 deterministic_core 报告与 11 项阶段阈值通过；`FP-CALL-40` 索引构建操作 380,644、分配 18,558、峰值 1,325,080 B。新增 17 个成员/字段/CT/IR/标签产品对抗用例与 5 个源码变异；完整 CTest 184/184、全套对抗 26/26、ASan/UBSan 聚焦 7/7、closeout 静态检查 51/51 通过。
+- 0.0.53/G16c M2：40 份 B2 deterministic_core 报告与 11 项阶段阈值通过；34 个成员/字段/CT/IR/标签产品对抗用例与 14 个 M2 源码变异通过。完整 CTest 184/184、全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）、注册源码/证据变异 96/96、ASan/UBSan 聚焦 7/7 与 closeout 静态检查 51/51 通过。
 - B2 墙钟观测混合：`FP-CALL-40`/`FP-FUN-40` 为 3.60x/3.35x，但 40 个 fixture 中 29 个回退；时间不作为 M2 硬门槛，M4/Bfc 须进一步配对验证和优化。
 - 0.0.52 前端内存：FM-00 B1/B2/B3 均达到冻结门槛；`frontend.memory_di` 与 `frontend.memory_di_w32` 分别覆盖 W64/W32 的 21 个语义、分块顺序与 4095/4096/4097 场景，以及 64 个固定种子生成式场景；`frontend.memory_lifecycle` 与 50 轮生命周期对抗覆盖 M3 所有权和释放时机。
 - 当前统计构建注册 184 项；G16a/G16b 证据 bundle v2 强制校验阶段 commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支补充证据、`time_sampling`、PhaseSpec active rollback tag 精确提交绑定与独立通过决策。
-- 0.0.52 发布前本地 Homebrew Clang 统计构建：CTest 175/175、closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 82 项、ASan/UBSan 聚焦 8/8（另 1 项 fixture setup）、发布工作流对抗 419 项通过。v0.0.52 已正式发布，active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
+- v0.0.52 已正式发布，active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

@@ -1,7 +1,6 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. The latest released branch is **`tc-0.0.52`**. G0–G16b
-are PASS: the 0.0.46 clean-sheet
+Thanks for your interest in TC-Compiler. G0–G16b are PASS: the 0.0.46 clean-sheet
 baseline, 0.0.47 toolchain/project model, 0.0.48 runtime modularization, 0.0.49 backend efficiency,
 0.0.50 inline assembly/private intrinsics and 0.0.51 release orchestration and safety hardening are delivered.
 Its [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
@@ -24,7 +23,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 - Regression, evidence and documentation maintenance for the released 0.0.49.
 - Release-process and Release-gate maintenance.
 - M3–M4 implementation for 0.0.53/G16c; the M0 freeze, B0 baseline, M1 local indexes and M2 member/field/CT/IR/label maps are complete.
-- Consistency maintenance for the 0.0.50 standard, design and test plan, plus errata, ambiguity clarifications and diagnostic/platform-profile revisions for the delivered 0.0.46 standard.
+- Consistency maintenance for the 0.0.50 standard, design and test plan, plus ambiguity clarifications and diagnostic/platform-profile revisions for the delivered 0.0.46 standard.
 - Native compiler design: IR, ABI, profiles, roadmap.
 - `src/` frozen contracts, module boundaries and front-end interfaces.
 - 32/64-bit semantics: `usize`/`isize`, `sizeof`, `bitcast`/`trunc`, layout, and target-dependent rules.
@@ -100,7 +99,7 @@ contention. Override with `--jobs`/`--test-jobs` when needed.
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 # PR impact analysis (infrastructure or shared-contract changes select the full suite)
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
-# Adversarial tests (seventeen fast + five slow: source, harness, backend efficiency, inline asm and layout mutations)
+# Adversarial tests (nineteen fast + six slow: source, harness, backend efficiency, inline asm, layout and frontend performance)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Harness concurrent stress regression
 ctest --test-dir .tmp/build -R '^harness\.selftest_stress$' --output-on-failure

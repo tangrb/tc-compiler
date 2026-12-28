@@ -195,6 +195,35 @@ static int write_diag_limit_source(const char *path, size_t count) {
     return ok;
 }
 
+static int write_m2_sources(const char *root, const char *library) {
+    return write_source(
+               root,
+               "#program\n"
+               "import m2lib\n"
+               "const ROOT: int32 = add int32, m2lib.BASE, 1\n"
+               "const LOCAL: int32 = add int32, m2lib.BASE, 2\n"
+               "var pair: m2lib.Pair = make m2lib.Pair, first: ROOT, second: m2lib.COUNTER\n"
+               "var result: int32 = call m2lib.sum, pair.first, pair.second\n"
+               "var flag: bool = copy bool, true\n"
+               "_ = br_if flag, done\n"
+               "_ = trap\n"
+               "label done:\n"
+               "_ = writeln int32, result\n") &&
+           write_source(
+               library,
+               "#lib\n"
+               "public struct Pair then\n"
+               "    readonly first: int32\n"
+               "    var second: int32\n"
+               "end\n"
+               "public const BASE: int32 = 40\n"
+               "public static var COUNTER: int32 = 2\n"
+               "public func sum(a: int32, b: int32) int32 then\n"
+               "    const local: int32 = add int32, Self.BASE, 2\n"
+               "    _ = return local\n"
+               "end\n");
+}
+
 static int discard_write(void *ctx, const uint8_t *bytes, size_t size) {
     (void)ctx;
     (void)bytes;
@@ -279,6 +308,7 @@ static void test_analysis_oom(const char *root, FailAllocator *allocator) {
         CHECK(status == TC_ANALYSIS_IMPL);
         CHECK(impl == TC_IMPL_OOM);
         if (analysis != NULL) {
+            CHECK(tc_analysis_ir(analysis) == NULL);
             tc_analysis_destroy(analysis);
         }
         CHECK(allocator->live == 0);
@@ -647,6 +677,8 @@ int main(void) {
     char diag_limit_root[512];
     char diag_boundary_root[512];
     char read_root[512];
+    char m2_root[512];
+    char m2_library[512];
     FailAllocator allocator;
     static const char *source =
         "#program\n"
@@ -689,11 +721,14 @@ int main(void) {
     snprintf(diag_boundary_root, sizeof(diag_boundary_root),
              "%s/diag-boundary.tc", directory);
     snprintf(read_root, sizeof(read_root), "%s/read.tc", directory);
+    snprintf(m2_root, sizeof(m2_root), "%s/m2-root.tc", directory);
+    snprintf(m2_library, sizeof(m2_library), "%s/m2lib.tc", directory);
     if (!write_source(root, source) || !write_source(lib, library) ||
         !write_growth_source(growth_root) || !write_di_source(di_root) ||
         !write_diag_limit_source(diag_limit_root, 4097u) ||
         !write_diag_limit_source(diag_boundary_root, 4096u) ||
-        !write_source(read_root, read_source)) {
+        !write_source(read_root, read_source) ||
+        !write_m2_sources(m2_root, m2_library)) {
         printf("FAIL cannot write OOM fixture\n");
         unlink(root);
         unlink(lib);
@@ -702,12 +737,15 @@ int main(void) {
         unlink(diag_limit_root);
         unlink(diag_boundary_root);
         unlink(read_root);
+        unlink(m2_root);
+        unlink(m2_library);
         rmdir(directory);
         return 1;
     }
     test_analysis_oom(root, &allocator);
     test_analysis_oom(growth_root, &allocator);
     test_analysis_oom(di_root, &allocator);
+    test_analysis_oom(m2_root, &allocator);
     test_diag_limit_oom_priority(diag_boundary_root, diag_limit_root,
                                  &allocator);
     test_linemap_oom(&allocator);
@@ -723,6 +761,8 @@ int main(void) {
     unlink(diag_limit_root);
     unlink(diag_boundary_root);
     unlink(read_root);
+    unlink(m2_root);
+    unlink(m2_library);
     rmdir(directory);
     if (failures != 0) {
         printf("OOM contract: %d failure(s) in %zu checks\n", failures,

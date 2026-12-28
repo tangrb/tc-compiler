@@ -11,7 +11,7 @@ English: [README.en.md](README.en.md)。
 | [`designs/`](designs/) | 编译器、运行时、工具链、工程模型与版本详细设计 |
 | [`plans/`](plans/) | 开发目标规划与各版本开发测试计划 |
 | [`process/`](process/) | 发布流程、对抗测试与审查方案 |
-| [`gates/`](gates/) | 门禁状态、阶段记录与审查证据 schema |
+| [`gates/`](gates/) | 门禁状态、按版本收敛的门禁报告与审查证据 schema |
 
 ## 文档权威与外部证据边界
 
@@ -103,15 +103,8 @@ English: [README.en.md](README.en.md)。
 | [G13 门禁报告](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
 | [G14 门禁报告](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 结论、证据入口与当前限制 |
 | [G15 门禁报告](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 发布编排/G15 本地结论、证据入口与当前限制 |
-| [0.0.52 M0 记录](gates/TC-M0基线记录-0.0.52.md) | 前端内存正式门槛、B0 证据、复现命令与当前限制 |
-| [0.0.52 M1 记录](gates/TC-M1记录-0.0.52.md) | Parse 热点优化、FM-00 B1、证据入口与当前限制 |
-| [0.0.52 M2 记录](gates/TC-M2记录-0.0.52.md) | SEM DI 稀疏化、FM-00 B2、证据入口与当前限制 |
-| [0.0.52 M3 记录](gates/TC-M3记录-0.0.52.md) | 生命周期分层、retained index、IR 深度冻结、B3 与 50 轮对抗 |
-| [0.0.53 M0 记录](gates/TC-M0记录-0.0.53.md) | G16c 热点分类、B0 证据、冻结门槛与复现命令 |
-| [0.0.53 M1 记录](gates/TC-M1记录-0.0.53.md) | SEM/IRGen 局部索引、statement 映射、B1、对抗覆盖与当前限制 |
-| [0.0.53 M2 记录](gates/TC-M2记录-0.0.53.md) | 成员/字段/CT/IR/标签映射、B2、对抗覆盖与当前限制 |
-| [0.0.52 G16a 记录](gates/TC-G16a门禁报告-0.0.52.md) | 核心前端内存门禁、Bfa、压力测试、证据 bundle 与正式发布状态 |
-| [0.0.52 G16b 记录](gates/TC-G16b门禁报告-0.0.52.md) | 规模扩展门禁、Bfa/Bfb、M4 N/A、可复现构建与双 bundle 证据链 |
+| [0.0.53 G16c 记录](gates/TC-G16c门禁报告-0.0.53.md) | G16c M0–M2 当前结论、阶段范围、证据入口、复现命令与限制 |
+| [0.0.52 G16 记录](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b 核心前端内存与规模扩展门禁、Bfa/Bfb、M4 N/A、证据 bundle 与正式发布状态 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [候选验收 bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | candidate/ASan bundle 的内容身份、阶段汇总、证据与文件哈希 |
 | [候选验收 bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | bundle 的仓库、工作流、run、event、ref、时间与 runner 身份 |
@@ -125,7 +118,7 @@ English: [README.en.md](README.en.md)。
 | [前端性能语义边界 manifest schema](gates/schemas/frontend-performance-boundary-manifest.schema.json) | G16c 空/重复/可见性/多模块/source-file/hash/sentinel 边界契约 |
 | [G16c 证据 schema](gates/schemas/g16c-evidence.schema.json) | G16c PhaseSpec、fixture、测量、阈值、测试、AC、变异、条件项与回滚身份 |
 
-0.0.48 与 0.0.49 的阶段记录统一保留在 [`gates/`](gates/README.md)，按版本与阶段查阅。
+门禁记录按版本收敛到 [`gates/`](gates/README.md) 内的单份报告，子 gate 与阶段作为文档内章节查阅。
 
 ## 当前状态
 
@@ -134,7 +127,7 @@ English: [README.en.md](README.en.md)。
 本页只保留文档导航，不重复维护能力清单和测试计数。
 
 - 当前工具链版本为 0.0.52，语言版本为 0.0.50，契约版本为 2；G0–G16b 全部通过，v0.0.52 已正式发布。
-- 0.0.53/G16c M0 已冻结，M1/M2 已实现局部、成员、字段、声明、CT、IR 与标签映射；AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
+- 0.0.53/G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛、24 个热点接线检查与 PhaseSpec commit 绑定已完成；M1/M2 已实现局部、成员、字段、声明、CT、IR 与标签映射。AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
 - 0.0.52 G16a/G16b PASS，active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；签名 evidence、CI/ASan 与 Release 验收均已完成。
 - 当前契约、测试与发布流程要求：rollback tag 精确绑定、长分支签名证据、CI 默认只读权限和 AOT 工作区目录身份清理。
 - 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。

@@ -157,15 +157,14 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.52 M3 | Lifecycle arena partitions, retained member index, per-function scratch release, stable CT results, deep IR freeze and ParseArena release | `frontend.memory_lifecycle`, `frontend.memory_baseline`, `oom.unit`, `ct.unit`, `ir.unit`, `adversarial.frontend_memory_lifecycle` |
 | 0.0.52 G16a | Frozen core frontend-memory thresholds, compact analysis arenas, older-block-preserving arena release, stage-tag-bound B1/B2/B3 reports, deterministic/observational Bfa reports, strict five-iteration time checks, candidate-compiler-bound reproducible builds, W64/W32 DI, complete copy/vector telemetry, three-scale stress probes and fail-closed evidence bundle v2 with typed supplemental evidence, `time_sampling` and actual-compiler identity | `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation` |
 | 0.0.52 G16b | FM-14/FM-15 Bfa/Bfb scale reports, M4 not-applicable decision validation, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle Release verification | `frontend.memory_baseline`, `frontend.memory_reproducible`, `frontend.memory_stress`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `adversarial.release_workflow` |
-| 0.0.53 G16c M2 | SEM member/field indexes, SEM/retained declaration maps, CT function/declaration/local result maps, IR function/static-object maps, SEM/IRGen label indexes and filtered IMPORT conflict precheck indexes | `frontend.performance_unit`, `sem.unit`, `ct.unit`, `ir.unit`, B2 `frontend.performance_*`, `adversarial.frontend_member_index`, `adversarial.mutation` |
+| 0.0.53 G16c M1 | SEM/IRGen deterministic local-name indexes, SEM statement-to-local direct mapping, visibility/first-declaration preservation, B1 reports, 11 fixed product adversaries and three source mutants | `frontend.performance_unit`, `sem.unit`, `ir.unit`, B1 `frontend.performance_*`, `adversarial.frontend_local_index`, `adversarial.mutation` |
+| 0.0.53 G16c M2 | SEM member/field indexes, SEM/retained declaration maps, CT function/declaration/local result maps, IR function/static-object maps, SEM/IRGen label indexes and filtered IMPORT conflict precheck indexes; 34 fixed product adversaries and fourteen source mutants | `frontend.performance_unit`, `sem.unit`, `ct.unit`, `ir.unit`, B2 `frontend.performance_*`, `adversarial.frontend_member_index`, `adversarial.mutation` |
 
-The 0.0.52 M1, M2 and M3 records are in
-[TC-M1记录-0.0.52.md](../docs/gates/TC-M1记录-0.0.52.md),
-[TC-M2记录-0.0.52.md](../docs/gates/TC-M2记录-0.0.52.md) and
-[TC-M3记录-0.0.52.md](../docs/gates/TC-M3记录-0.0.52.md) and
-[TC-G16a门禁报告-0.0.52.md](../docs/gates/TC-G16a门禁报告-0.0.52.md). G16a/G16b PASS and v0.0.52 is released.
-Active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; the existing
-`gate-v0.0.52-g16a` remains immutable at ancestor `f3dcee3`.
+The 0.0.52 frontend-memory stages are consolidated in
+[TC-G16门禁报告-0.0.52.md](../docs/gates/TC-G16门禁报告-0.0.52.md). G16a/G16b PASS and v0.0.52 is released.
+Active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`.
+The G16c M0–M2 status, evidence entry points and limits are in
+[TC-G16c门禁报告-0.0.53.md](../docs/gates/TC-G16c门禁报告-0.0.53.md).
 
 The 0.0.50 intrinsics registry uses only TC core types; helper calling conventions are implementation
 details, not ABI contracts. Raw-asm directive boundaries cover labels, statement separators and block
@@ -185,9 +184,9 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   the dynamic AOT source-file table remains M3 work, and G17 remains blocked until G16c passes.
 - B2 wall-clock observations are mixed: lookup-dense large fixtures improve by 3.35–3.60x, while
   29 of 40 fixtures regress. Time remains observational and requires paired M4/Bfc validation.
-- Pre-release local verification for 0.0.52 passes: 175/175 CTests, 51/51 closeout checks,
-  79/79 critical source/evidence mutants, 82 frontend-memory fail-closed checks, 8/8 focused
-  ASan/UBSan checks (plus one fixture setup) and 419 release-workflow adversarial checks.
+- G16c M2 adversarial coverage passes 34 product adversaries and fourteen M2 source mutants;
+  the complete adversarial selection passes 26/26 (25 entries plus one fixture setup), and all
+  96 registered source/evidence mutants are killed.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and
   fail closed when an AOT workspace directory is replaced. `release.layout` covers symlinked-TMPDIR
@@ -205,6 +204,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 | Backend efficiency | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
 | Inline asm/intrinsics | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 | Frontend memory/G16 | `toolchain.frontend_memory_contract`, `toolchain.frontend_memory_fixtures`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `frontend.memory_unit`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `adversarial.frontend_memory`, `adversarial.frontend_memory_lifecycle` |
+| Frontend performance/G16c | `toolchain.frontend_performance_contract`, `toolchain.frontend_performance_fixtures`, `frontend.performance_unit`, `frontend.performance_scale`, `frontend.performance_time`, `frontend.performance_reproducible`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_performance`, `adversarial.mutation` |
 
 ### Harness, determinism and performance
 
@@ -229,7 +229,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   Closeout supports `--base <revision>`, `--phase static` and `--no-reuse-gates` for focused, resumed
   or raw gate runs. S1 sharding is covered by `determinism.s1_runner`.
 - Adversarial coverage includes independent arithmetic/diagnostic/pointer oracles, filesystem identity
-  attacks, release-workflow and evidence-integrity negatives, 44 layout mutants and 79 critical
+  attacks, release-workflow and evidence-integrity negatives, 44 layout mutants and 96 critical
   source/evidence mutants.
 - Release gates require SHA-pinned actions, read-only default permissions, no `pull_request_target`
   or fail-open steps, commit-bound evidence queries and identity-scoped candidate cleanup.

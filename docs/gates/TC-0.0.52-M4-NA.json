@@ -6,7 +6,7 @@
   "reason": "FM-14/FM-15 frozen Bfb budgets are met after M1-M3; the conditional streaming lexer is not required.",
   "counts_as_delivered_capability": false,
   "evidence": [
-    "docs/gates/TC-G16b门禁报告-0.0.52.md",
+    "docs/gates/TC-G16门禁报告-0.0.52.md",
     "docs/plans/TC-PhaseSpec-0.0.52.json"
   ]
 }

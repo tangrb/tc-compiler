@@ -55,6 +55,5 @@ is the delivered S11/M5 gate.
 
 - [0.0.48 development test plan](../../../docs/plans/TC开发计划-0.0.48.md)
 - [Runtime modularization design](../../../docs/designs/TC运行时模块化设计-0.0.48.md)
-- [M0 baseline record](../../../docs/gates/TC-M0基线记录-0.0.48.md)
-- [M1 link-layout record](../../../docs/gates/TC-M1链接布局记录-0.0.48.md)
+- [G12 gate record](../../../docs/gates/TC-G12门禁报告-0.0.48.md)
 - [Testing guide](../../README.md)

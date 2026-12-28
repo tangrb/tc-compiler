@@ -109,7 +109,7 @@ registered as `frontend.unit` and currently runs 702 checks.
 ### L1 SEM tests (`tc_sem_test`)
 
 `tc_sem_test` calls the private `frontend/sem.h` interface directly.  It
-currently runs 107 checks.
+currently runs 125 checks.
 
 | Case ID | C function | Pins |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ programs with an in-memory I/O harness.  It currently runs 670 checks.
 ### L1 IR tests (`tc_ir_test`)
 
 `tc_ir_test` analyzes small multi-module programs and inspects the finalized
-`TcIR` directly.  It currently runs 15450 checks.
+`TcIR` directly.  It currently runs 15640 checks.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |
@@ -176,7 +176,7 @@ instruction arrays grow.
 ### L1 AArch64 backend tests (`tc_aot_test`)
 
 `tc_aot_test` analyzes small programs, emits assembly to memory and inspects the
-lowering shape.  It currently runs 181 checks and needs no qemu/linker.
+lowering shape.  It currently runs 201 checks and needs no qemu/linker.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |

@@ -12,7 +12,7 @@ Chinese: [README.md](README.md)。
 | [`designs/`](designs/) | Compiler, runtime, toolchain, project model and version designs |
 | [`plans/`](plans/) | Development roadmap and versioned development/test plans |
 | [`process/`](process/) | Release process, adversarial testing and review policy |
-| [`gates/`](gates/) | Gate status, milestone records and review-evidence schema |
+| [`gates/`](gates/) | Gate status, version-consolidated gate reports and review-evidence schema |
 
 ## Authority and external-evidence boundary
 
@@ -102,15 +102,8 @@ Chinese: [README.md](README.md)。
 | [G13 gate record](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
 | [G14 gate record](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 conclusion, evidence entry points and current limits |
 | [G15 gate record](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration/local conclusion, evidence entry points and current limits |
-| [0.0.52 M0 record](gates/TC-M0基线记录-0.0.52.md) | Frontend-memory thresholds, B0 evidence, reproduction commands and current limits |
-| [0.0.52 M1 record](gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, FM-00 B1, evidence entry points and current limits |
-| [0.0.52 M2 record](gates/TC-M2记录-0.0.52.md) | SEM DI sparsification, FM-00 B2, evidence entry points and current limits |
-| [0.0.52 M3 record](gates/TC-M3记录-0.0.52.md) | Lifecycle partitions, retained index, deep IR freeze, B3 and 50 adversarial rounds |
-| [0.0.52 G16a record](gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and current-candidate formal-freeze status |
-| [0.0.52 G16b record](gates/TC-G16b门禁报告-0.0.52.md) | Scale-expansion gate, Bfa/Bfb, M4 N/A, reproducible builds and dual-bundle evidence chain |
-| [0.0.53 M0 record](gates/TC-M0记录-0.0.53.md) | G16c hotspot classification, B0 evidence, frozen thresholds and reproduction commands |
-| [0.0.53 M1 record](gates/TC-M1记录-0.0.53.md) | SEM/IRGen local indexes, statement mapping, B1, adversarial coverage and current limits |
-| [0.0.53 M2 record](gates/TC-M2记录-0.0.53.md) | Member/field/CT/IR/label maps, B2, adversarial coverage and current limits |
+| [0.0.53 G16c record](gates/TC-G16c门禁报告-0.0.53.md) | Current G16c M0–M2 conclusion, stage scope, evidence entry points, reproduction commands and limits |
+| [0.0.52 G16 record](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b core frontend-memory and scale-expansion gates, Bfa/Bfb, M4 N/A, evidence bundles and release status |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |
 | [Acceptance bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | Candidate/ASan content identity, phase summaries, evidence and file hashes |
 | [Acceptance bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | Repository, workflow, run, event, ref, timestamp and runner identity for a bundle |
@@ -121,10 +114,11 @@ Chinese: [README.md](README.md)。
 | [Frontend performance PhaseSpec schema](gates/schemas/frontend-performance-phase-spec.schema.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, freeze conditions and rollback |
 | [Frontend performance report schema](gates/schemas/frontend-performance-report.schema.json) | G16c multi-file sources, per-index statistics, raw samples, aggregates and layered time/memory reports |
 | [Frontend performance fixture manifest schema](gates/schemas/frontend-performance-fixture-manifest.schema.json) | G16c complete fixture file sets, per-file hashes, total bytes and topology |
+| [Frontend performance boundary manifest schema](gates/schemas/frontend-performance-boundary-manifest.schema.json) | G16c empty/duplicate/visibility/multi-module/source-file/hash/sentinel boundary contract |
 | [G16c evidence schema](gates/schemas/g16c-evidence.schema.json) | G16c PhaseSpec, fixture, measurement, threshold, test, AC, mutation, conditional-item and rollback identity |
 
-Milestone records for 0.0.48 and 0.0.49 remain under [`gates/`](gates/README.en.md), grouped by
-version and stage.
+Gate records are consolidated into one report per version under [`gates/`](gates/README.en.md);
+subgates and stages remain sections within each report.
 
 ## Current status
 
@@ -135,7 +129,7 @@ Current capabilities, verification scope and limits are maintained in
 capability lists or test counts.
 
 - Current toolchain version is 0.0.52, language version is 0.0.50 and contract version is 2. G0–G16b PASS and v0.0.52 is released.
-- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds and PhaseSpec commit binding, and the related CTests are registered. M1 local indexes and M2 member/field/CT/IR/label maps are implemented; the dynamic AOT source-file table remains M3 work, and G17 must wait for G16c to pass.
+- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and PhaseSpec commit binding, and the related CTests are registered. M1 local indexes and M2 member/field/CT/IR/label maps are implemented; the dynamic AOT source-file table remains M3 work, and G17 must wait for G16c to pass.
 - 0.0.52 G16a/G16b PASS with active tags `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; signed evidence, CI/ASan and Release acceptance are complete.
 - Current contracts, tests and release process require exact rollback-tag binding, signed long-branch evidence, read-only default CI permissions and identity-checked AOT workspace cleanup.
 - The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),

@@ -39,6 +39,10 @@ types, and helper calling conventions are not ABI contracts. Raw-asm directive r
 labels, statement separators and block comments; object-symbol audits distinguish raw-asm and
 compiler origins.
 
+Current entry points are `frontend.inline_asm`, `ir.asm_intrinsics`,
+`backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`,
+`conformance.s12_inline_asm`, `determinism.s12` and `adversarial.inline_asm`.
+
 ## Quick start
 
 ### Build and test
@@ -80,7 +84,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (eighteen fast + six slow: source, harness, backend efficiency, inline asm, layout and frontend performance)
+# Adversarial tests (nineteen fast + six slow: source, harness, backend efficiency, inline asm, layout and frontend performance)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Focused 0.0.49 backend-efficiency gates
@@ -259,7 +263,7 @@ publication.
   joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
   negative mutations, tool/module/runtime-buffer failure closure, harness deadline/cleanup/
-  process-identity checks, 44 layout mutants and 79 critical source/evidence mutants.
+   process-identity checks, 44 layout mutants and 96 critical source/evidence mutants.
 - The real runtime allocator aligns headers and payloads to 16 bytes; `runtime.allocator` covers
   alignment, splitting, reuse, realloc and capacity boundaries, while
   `conformance.s11_runtime_alloc` covers four-profile 16 KiB float tokens and mixed reads.
@@ -285,22 +289,15 @@ publication.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G16b PASS; v0.0.52 is released.** The current language/contract versions are 0.0.50/2.
 - G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and PhaseSpec commit binding. M1 local indexes and M2 member/field/CT/IR/label maps are implemented; the dynamic AOT source-file table remains M3 work, and G17 must wait for G16c to pass.
-- G16c M2 passes 40 B2 deterministic_core reports and all 11 stage thresholds. `FP-CALL-40` records 380,644 index-build operations, 18,558 allocations and a 1,325,080 B index peak. Seventeen product adversaries, five source mutants, seven focused ASan/UBSan checks and 51 closeout static checks pass; full CTest passes 184/184.
+- G16c M2 passes 40 B2 deterministic_core reports and all 11 stage thresholds. Thirty-four product adversaries and fourteen M2 source mutants pass; full CTest passes 184/184, the adversarial selection passes 26/26 (25 adversarial entries plus one fixture setup), the registered mutation suite passes 96/96, focused ASan/UBSan passes 7/7 and closeout static checks pass 51/51.
 - B2 wall-clock observations are mixed: `FP-CALL-40` and `FP-FUN-40` improve by 3.60x and 3.35x, while 29 of 40 fixtures regress. Time remains observational; paired timing and fixed-overhead optimization are required in M4/Bfc, so no universal compile-time speedup is claimed.
-- The full adversarial CTest run passes 26/26.
-- G16c M0 candidate `475944f4` passes the full local CTest suite **182/182** and closeout **51/51**.
-- 0.0.52 G16a/G16b pass and are included in the v0.0.52 release. FM-00 Bfa CLI peak is 49,412,080 B, FM-SMALL remains 196,608 B, and the FM-14/FM-15 Bfb budgets and M4 N/A decision pass. Active gate tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`.
-- Pre-release Homebrew Clang statistics-build verification for 0.0.52 passes: **175/175** CTests, **51/51** closeout checks, **79/79** critical source/evidence mutants, **82** frontend-memory fail-closed checks, **8/8** focused ASan/UBSan checks (plus one fixture setup) and **419** release-workflow adversarial checks.
+- 0.0.52 G16a/G16b pass and are included in the v0.0.52 release. Active gate tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`.
 - Current gate contracts require rollback tags to point exactly at the evidence commit, include long-branch log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and record AOT workspace parent-fd/leaf/directory identity with fail-closed replacement handling. `release.layout` covers symlinked-TMPDIR path redaction.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
 - CI/ASan produce signed candidate/ASan acceptance bundles for pushes/tags. The macOS `test-host` job builds, runs host smoke, records isolated `frontend.memory_time` acceptance and long-branch evidence, and prepares G16 reports, stress/reproducible and ASan evidence on one runner, avoiding repeated hosted macOS arm64 runner acquisition. The Linux `g16-evidence` job validates the macOS acceptance commit/worktree/toolchain/cache/build-artifact identity before bundling, attesting and uploading. Typed stress, reproducible-build and ASan/UBSan evidence is included, and `time_sampling` binds the frozen iteration count, warmup count and candidate/baseline observational report hashes. Release verifies all four same-commit bundles and their semantics, then reruns long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
-  the [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md) and
-  [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md),
-  the [0.0.52 M2 record](docs/gates/TC-M2记录-0.0.52.md),
-   the [0.0.52 M3 record](docs/gates/TC-M3记录-0.0.52.md),
-   the [0.0.52 G16a record](docs/gates/TC-G16a门禁报告-0.0.52.md),
-   the [0.0.52 G16b record](docs/gates/TC-G16b门禁报告-0.0.52.md),
+  the [0.0.53 G16c record](docs/gates/TC-G16c门禁报告-0.0.53.md),
+  the [0.0.52 G16 record](docs/gates/TC-G16门禁报告-0.0.52.md),
   the [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md),
   the [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md),
   the [G14 record](docs/gates/TC-G14门禁报告-0.0.50.md),
@@ -360,7 +357,8 @@ from `PATH`.
 
 | Document | Purpose |
 | -------- | ------- |
-| [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) | Authority for 0.0.50 implementation; 0.0.46 remains the clean-sheet baseline |
+| [TC Language and Compiler Specification 0.0.46](docs/standards/TC语言及编译器标准-0.0.46.md) | Clean-sheet baseline for language semantics, diagnostics, compiler requirements and platform profiles |
+| [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) | Normative authority for the 0.0.50 language increment and G14 implementation |
 | [TC Native Compiler Design 0.0.46](docs/designs/TC原生编译器设计说明书-0.0.46.md) | Flat TAC IR, runtime, platform profiles, backend and phasing |
 | [TC Development Test Plan 0.0.46](docs/plans/TC开发测试计划-0.0.46.md) | Stages, gates, coverage and traceability |
 | [TC Development and Debugging Toolchain 0.0.47](docs/designs/TC开发调试工具链-0.0.47.md) | Toolchain scope, interface contracts and current capabilities |
@@ -378,13 +376,8 @@ from `PATH`.
 | [TC Development Test Plan 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixtures, metrics, sampling, CTests, 16 mutations, stage exits and rollback |
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
 | [TC G16c Acceptance Plan 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
-| [0.0.52 M0 record](docs/gates/TC-M0基线记录-0.0.52.md) | Frontend-memory baseline, frozen thresholds and reproduction commands |
-| [0.0.52 M1 record](docs/gates/TC-M1记录-0.0.52.md) | Parse hot-spot optimization, B1 results, evidence entry points and current limits |
-| [0.0.52 M2 record](docs/gates/TC-M2记录-0.0.52.md) | SEM DI sparsification, B2 results, evidence entry points and current limits |
-| [0.0.52 M3 record](docs/gates/TC-M3记录-0.0.52.md) | Lifecycle and retained index, B3 results, evidence entry points and current limits |
-| [0.0.53 M2 record](docs/gates/TC-M2记录-0.0.53.md) | Member/field/CT/IR/label maps, B2, adversarial coverage and current limits |
-| [0.0.52 G16a record](docs/gates/TC-G16a门禁报告-0.0.52.md) | Core frontend-memory gate, Bfa, stress tests, evidence bundle and current-candidate formal-freeze status |
-| [0.0.52 G16b record](docs/gates/TC-G16b门禁报告-0.0.52.md) | Scale-expansion gate, Bfa/Bfb, M4 N/A, reproducible builds and dual-bundle evidence chain |
+| [0.0.53 G16c record](docs/gates/TC-G16c门禁报告-0.0.53.md) | Current G16c M0–M2 conclusion, stage scope, evidence entry points and limits |
+| [0.0.52 G16 record](docs/gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b core frontend-memory and scale-expansion gates, Bfa/Bfb, M4 N/A, evidence bundles and release status |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
 | [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |

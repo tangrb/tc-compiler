@@ -28,19 +28,17 @@ raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符�
 仅允许手动恢复 draft、有界等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布；
 G15 PASS，v0.0.51 已正式发布。
 0.0.52 G16a/G16b PASS，v0.0.52 已正式发布；active annotated tag 分别为
-`gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。既有
-`gate-v0.0.52-g16a` 仍指向祖先 `f3dcee3`，不可移动或重写。当前开发分支为 `tc-0.0.53`；
+`gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。当前开发分支为 `tc-0.0.53`；
 G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛、24 个热点接线检查与
 PhaseSpec commit 绑定已完成，并已注册 `toolchain.frontend_performance_*`、`frontend.performance_*`
 与 `adversarial.frontend_performance`、`adversarial.frontend_local_index`、
 `adversarial.frontend_member_index`。M1 已实现 SEM/IRGen 局部名称索引与 statement→local
 直接映射；M2 已实现 SEM 成员/字段索引、SEM/retained 声明映射、CT 函数/声明/局部结果映射、
 IR 函数/静态对象映射、SEM/IRGen 标签索引与 IMPORT 冲突预检索引。40 份 B2 deterministic_core
-报告、11 项阶段阈值、完整 CTest 184/184 与全套对抗 26/26 通过；AOT 动态 source-file 表仍待 M3，
+报告、11 项阶段阈值、34 个产品对抗、14 个 M2 源码变异、完整 CTest 184/184、注册源码/证据变异 96/96 与全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）通过；AOT 动态 source-file 表仍待 M3，
 G17 仍须等待 G16c 完整通过。
 B2 墙钟观测混合：查询密集大负载提升 3.35–3.60x，但 40 个 fixture 中 29 个回退；时间仍为
 observational 项，M4/Bfc 须进行配对计时与固定开销优化，不得宣称全场景编译时间提升。
-候选 `475944f4` 完整 CTest 182/182、closeout 51/51 通过。
 
 ## StepCode 项目资源
 
@@ -129,20 +127,13 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 
 - 0.0.48 已交付运行时模块化、4 KiB/GC/根集合、`D+1` 帧表、双 arena、真实分配器对齐与 S11
   产物/确定性门禁；`tests/closeout.py --base` 提供分支提交差异空白门禁。
-- 0.0.49 已交付字段/复制、帧/调用、三后端浮点快速路径与 `--opt-report`；完整 CTest 141/141、
-  对抗 15/15、ASan/UBSan 140/140、closeout 51/51 通过。三后端 FP 状态测试覆盖正常/NaN/Inf、
-  strict trap、返回值、调用者状态、helper 命中与超时；27 个关键源码/证据变异与 44 个布局变异
-  全部杀死。
+- 0.0.49 已交付字段/复制、帧/调用、三后端浮点快速路径与 `--opt-report`；G13 PASS，v0.0.49 已正式发布。三后端 FP 状态测试覆盖正常/NaN/Inf、strict trap、返回值、调用者状态、helper 命中与超时；关键源码/证据变异与布局变异均由聚焦对抗测试杀死。
 - 0.0.49 工程约定：性能阶段报告强制校验冻结 calibration、当前工具链与 B0 绑定；审查证据由统一 schema 采集，校验 RFC3339 时间、
   commit/SHA 精确长度与 JUnit 汇总/testcase/结果节点一致性，拒绝 SKIP、disabled、空/嵌套/仅计数
   和隐藏失败报告；测试工具从 `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`，
   缺少账户或不可遍历 fixture 均失败关闭；property 支持确定性分片，`lex_random` 保持原随机序列并报告全局 trial。
-- 0.0.51 已交付发布编排与发布安全加固；完整 CTest 158/158、对抗 20/20、ASan core 137/137、
-  ASan gates 21/21、closeout 51/51、发布工作流对抗 257 项通过；G15 PASS，v0.0.51 已正式发布。
-- 0.0.52 G16a 已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、
-  遥测修正、W32 DI 自动化与证据 bundle v2；本地 Homebrew Clang 统计构建 CTest 175/175、
-   closeout 51/51、关键源码/证据变异 79/79、前端内存失败关闭 82 项、ASan/UBSan 聚焦 8/8
-   （另 1 项 fixture setup）、发布工作流对抗 419 项通过；G16a/G16b PASS，v0.0.52 已正式发布。
+- 0.0.51 已交付发布编排与发布安全加固；G15 PASS，v0.0.51 已正式发布。
+- 0.0.52 G16a/G16b 已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、W32 DI 自动化与证据 bundle v2；G16a/G16b PASS，v0.0.52 已正式发布。
 - 当前门禁契约：G16 passing evidence 要求 annotated rollback tag 精确指向 evidence commit；
   长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 顶层默认 `contents: read`；AOT 工作区清理记录父目录
   fd、叶子名和目录身份，替换时返回 70 并保留替换项。
@@ -167,7 +158,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
-- 0.0.52 已正式发布：G16a/G16b PASS，active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；签名 G11/G16 evidence、tag CI/ASan、Release gate、双平台构建与 Publish 全部成功。
+- 0.0.52 已正式发布：G16a/G16b PASS，active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
 
 ### 实现边界与门禁
 
@@ -178,7 +169,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 门禁：G0–G15 PASS；G16a/G16b PASS；
   0.0.48、0.0.49、0.0.50、0.0.51、0.0.52 均已正式发布。
    默认构建注册 CTest 总数 170（fast 90）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 184 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 26 项，见 `docs/gates/README.md`。
+   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 25 项（19 fast、6 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 26 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -201,9 +192,10 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    [.stepcode/constraints/implementation-evidence.md](.stepcode/constraints/implementation-evidence.md)。
 2. **不要恢复旧实现**：不得从 git 历史或旧分支复制旧实现；0.0.46 按设计重写。
 3. **文档改动最小化**：只改相关章节；不要凭旧实现行为反推语义。
-4. **32/64 同时考虑**：`usize`/`isize`、`sizeof`、`bitcast`/`trunc`、布局与诊断的字长差异
+4. **每版本单一 gate 文档**：`docs/gates/` 下每个版本只能保留一份 gate 文档；子 gate、子阶段和条件项必须作为该文档内的章节，不得另建独立文档。多 gate 版本使用父 gate 名称命名，例如 `TC-G0-G10门禁报告-0.0.46.md` 与 `TC-G16门禁报告-0.0.52.md`。
+5. **32/64 同时考虑**：`usize`/`isize`、`sizeof`、`bitcast`/`trunc`、布局与诊断的字长差异
    必须显式处理。
-5. **构建与测试**：`cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`。
+6. **构建与测试**：`cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`。
    CTest 将 `TMPDIR` 固定为项目 `.tmp/`；临时测试脚本、fixture 与编译产物均置于 `.tmp/`，
    版本控制测试源仍位于 `tests/`。不得提交 `build/`、`.tmp/` 或生成物。
    `--syntax-only`/`--sem-only`/`--static-only` 都是部分检查，退出 0 不表示程序有效；
@@ -222,21 +214,22 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
    其中 `adversarial.backend_efficiency_m2`、`adversarial.backend_efficiency_m4`、
-   `adversarial.mutation`、`adversarial.inline_asm` 与 `adversarial.runtime_layout` 为 slow，其余 17 项为 fast。发布工作流变更还必须通过
+   `adversarial.mutation`、`adversarial.inline_asm`、`adversarial.runtime_layout` 与
+   `adversarial.frontend_performance` 为 slow，其余 19 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
-6. **临时文件隔离**：所有临时测试脚本、数据、fixture、日志与编译产物必须保存在项目根目录下的
+7. **临时文件隔离**：所有临时测试脚本、数据、fixture、日志与编译产物必须保存在项目根目录下的
    `.tmp/` 中；不得使用系统临时目录或其它项目外位置，避免污染系统目录。
-7. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
+8. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
    语义、运行时、后端、工具链、文件身份或发布门禁变更不得以 N/A 跳过。PR 运行 fast/受影响对抗，
    候选与分支收尾运行 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`，并按
    `/skill:review-tc-code` 审查本次 diff。候选/收尾自动执行全套对抗、自审与
    `tests/closeout.py` 的 `git diff --check`，无需用户再次输入 `/closeout` 或其它提醒。
-8. **提交信息**：`docs(0.0.53): ...` 或 `chore(0.0.53): ...`。
-9. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
+9. **提交信息**：`docs(0.0.53): ...` 或 `chore(0.0.53): ...`。
+10. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
-10. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
+11. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
    不是可选的整理工作。
-11. **正式发布**：必须遵循 `docs/process/TC发布流程.md`；最终候选提交、签名证据、master、tag 与
+12. **正式发布**：必须遵循 `docs/process/TC发布流程.md`；最终候选提交、签名证据、master、tag 与
     Release 必须一致，未完成发布门禁前不得启动下一版本。
 
 ## 收尾工作
@@ -253,8 +246,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    - 按日期堆叠的迭代 changelog 条目、过期的阶段状态/计数；
    - 已被当前实现取代的约定或“历史实现如何做”的叙述。
    详细过程保留在 git 历史中，不进入分支文档。
-3. **收敛门禁记录**：`docs/gates/` 只保留 G 状态表与每阶段一页以内的当前记录
-   （结论、范围、证据入口、复现命令、当前限制）。门禁记录不得复述审计过程。
+3. **收敛门禁记录**：`docs/gates/` 只保留 G 状态表与每版本一份 gate 文档；子 gate、子阶段和条件项作为文档内章节保留。每份 gate 文档只包含当前结论、范围、证据入口、复现命令与当前限制，不得复述审计过程。
 4. **归并当前约定**：仍影响实现的诊断位置、边界裁定、已知限制与后续阶段移交事项写入
    `src/CONTRACTS.md`，不留在门禁过程记录中。
 5. **同步当前状态**：更新 README/AGENTS/CONTRIBUTING/文档地图/测试 README 的当前能力、
@@ -329,19 +321,10 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.50 内联汇编 / intrinsics 详细设计 | `docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md` |
 | 0.0.50 开发测试计划 / G14 门禁 | `docs/plans/TC开发计划-0.0.50.md` |
 | 0.0.52 前端内存优化详细设计 | `docs/designs/TC前端内存优化设计-0.0.52.md` |
-| 0.0.52 开发测试计划 / G16a/G16b 门禁 | `docs/plans/TC开发计划-0.0.52.md` |
-| 0.0.53 编译性能架构 / G16c 门禁 | `docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md`、`docs/plans/TC开发计划-0.0.53.md`、`docs/plans/TC-PhaseSpec-0.0.53.json`、`docs/plans/TC-G16c验收方案-0.0.53.md`、`docs/gates/schemas/frontend-performance-*.schema.json`、`docs/gates/schemas/g16c-evidence.schema.json` |
-| 0.0.53 M0 当前记录 | `docs/gates/TC-M0记录-0.0.53.md` |
-| 0.0.53 M1 当前记录 | `docs/gates/TC-M1记录-0.0.53.md` |
-| 0.0.53 M2 当前记录 | `docs/gates/TC-M2记录-0.0.53.md` |
-| 0.0.52 M0 当前记录 | `docs/gates/TC-M0基线记录-0.0.52.md` |
-| 0.0.52 M1 当前记录 | `docs/gates/TC-M1记录-0.0.52.md` |
-| 0.0.52 M2 当前记录 | `docs/gates/TC-M2记录-0.0.52.md` |
-| 0.0.52 M3 当前记录 | `docs/gates/TC-M3记录-0.0.52.md` |
-| 0.0.52 G16a 当前记录 | `docs/gates/TC-G16a门禁报告-0.0.52.md` |
-| 0.0.52 G16b 当前记录 | `docs/gates/TC-G16b门禁报告-0.0.52.md` |
+| 0.0.52 开发测试计划 / G16 门禁 | `docs/plans/TC开发计划-0.0.52.md`、`docs/gates/TC-G16门禁报告-0.0.52.md` |
+| 0.0.53 编译性能架构 / G16c 门禁 | `docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md`、`docs/plans/TC开发计划-0.0.53.md`、`docs/plans/TC-PhaseSpec-0.0.53.json`、`docs/plans/TC-G16c验收方案-0.0.53.md`、`docs/gates/TC-G16c门禁报告-0.0.53.md`、`docs/gates/schemas/frontend-performance-*.schema.json`、`docs/gates/schemas/g16c-evidence.schema.json` |
 | 0.0.54–0.0.61 详细设计 / 开发测试计划 | `docs/designs/` 与 `docs/plans/` 中对应版本文件；统一索引见路线图 §0 |
-| 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/TC-M4集成对抗记录-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
+| 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
 | 正式发布 / master 快进 / tag / Release | `docs/process/TC发布流程.md` |
 | 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`/`--parallel`、`macos-dev`/`macos-dev-full`、`tests/closeout.py`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
