@@ -7,7 +7,7 @@ M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 det
 M0 不改变产品语义、诊断、冻结 IR、公共 ABI 或目标产物；G16c 尚未 PASS。
 
 - 证据等级：E1–E3；E4 跨 profile/确定性/发布证据由 M4/G16c 产生。
-- 冻结基线：`e7d505583c3e8e5757a906c35ff0eb980e535a06`；B0 报告从干净工作树生成，绑定源码、工具链、测量脚本与 fixture manifest 哈希。
+- 冻结基线：`04ecda47c7a02a4c998d82b8459b2785df03da9b`；B0 报告从干净工作树生成，绑定源码、工具链、测量脚本与 fixture manifest 哈希。
 - 正式门槛：成员/字段/局部/CT 局部/函数/CT 值/静态/标签/source-file 查询、索引构建与资源、
   普通小程序内存不回退；时间仍为观测项。
 - 条件项：`streaming_lexer=not_applicable`；B0 注释对照与语义密集报告未证明 Lex/Parse 为主瓶颈。
