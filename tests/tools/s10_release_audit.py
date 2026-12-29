@@ -185,15 +185,19 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "asan-acceptance-bundle",
             "g16a-evidence-bundle",
             "g16b-evidence-bundle",
+            "g16c-evidence-bundle",
             "tests/tools/frontend_memory_attestation.py",
+            "tests/tools/frontend_performance_evidence.py",
             "--gate G16a --check .tmp/g16a-evidence",
             "--gate G16b --check .tmp/g16b-evidence",
+            "--bundle .tmp/g16c-evidence",
+            "--require-attestation",
             "--workflow .github/workflows/ci.yml",
             '--ref "refs/tags/$RELEASE_TAG"',
             '--commit "$RELEASE_COMMIT"',
             "--require-closeout",
              "--ctest-exclude '^frontend\\.memory_reproducible$'",
-             "--ctest-exclude '^frontend\\.performance_time$'",
+             '--ctest-exclude "$G16C_HOST_EXCLUDE"',
             "conformance\\.s10_long_branch",
             "git diff --check \"$RELEASE_BASE_COMMIT..HEAD\"",
              "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang",
@@ -213,6 +217,7 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             'echo "$release_state" >&2',
             'phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"',
             "python3 tests/tools/release_gate_evidence.py",
+            "--train R2",
             '--phase-spec "$phase_spec"',
             '--release-tag "$RELEASE_TAG"',
             '--release-commit "$RELEASE_COMMIT"',
@@ -224,8 +229,8 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
         failures.append(f"{CASE_ID}: release lookup must bind the tag directly")
     if 'gate_tag="gate-v${release_version%%[-+]*}"' in workflow:
         failures.append(f"{CASE_ID}: release must not use the obsolete single-gate check")
-    if workflow.count("python3 tests/tools/release_gate_evidence.py") != 1:
-        failures.append(f"{CASE_ID}: release gate evidence must run exactly once")
+    if workflow.count("python3 tests/tools/release_gate_evidence.py") != 2:
+        failures.append(f"{CASE_ID}: release gate evidence must cover single-version and R2 trains")
     if "--phase ctest" in workflow or "--phase gates" in workflow:
         failures.append(f"{CASE_ID}: release must reuse candidate bundles, not rerun full phases")
     if workflow.count("tests/tools/acceptance_bundle.py verify") != 2:
@@ -250,14 +255,26 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
         "            --ref \"refs/tags/$RELEASE_TAG\" \\\n"
         "            --commit \"$RELEASE_COMMIT\"",
         "G16b attestation is not bound to the audited repository, workflow, tag and commit")
+    require(
+        "python3 tests/tools/frontend_performance_evidence.py verify \\\n"
+        "            --bundle .tmp/g16c-evidence \\\n"
+        "            --repo \"$GITHUB_REPOSITORY\" \\\n"
+        "            --workflow .github/workflows/ci.yml \\\n"
+        "            --ref \"refs/tags/$RELEASE_TAG\" \\\n"
+        "            --commit \"$RELEASE_COMMIT\" --require-attestation",
+        "G16c attestation is not bound to the audited repository, workflow, tag and commit")
     g16a_download = workflow.find('gh run download "$ci_run_id" --name g16a-evidence-bundle')
     g16b_download = workflow.find('gh run download "$ci_run_id" --name g16b-evidence-bundle')
+    g16c_download = workflow.find('gh run download "$ci_run_id" --name g16c-evidence-bundle')
     g16a_verify = workflow.find("--gate G16a --check .tmp/g16a-evidence")
     g16b_verify = workflow.find("--gate G16b --check .tmp/g16b-evidence")
+    g16c_verify = workflow.find("--bundle .tmp/g16c-evidence")
     if not 0 <= g16a_download < g16a_verify:
         failures.append(f"{CASE_ID}: G16a evidence is verified before its signed artifact is downloaded")
     if not 0 <= g16b_download < g16b_verify:
         failures.append(f"{CASE_ID}: G16b evidence is verified before its signed artifact is downloaded")
+    if not 0 <= g16c_download < g16c_verify:
+        failures.append(f"{CASE_ID}: G16c evidence is verified before its signed artifact is downloaded")
     if workflow.count("--build-dir build") != 4:
         failures.append(f"{CASE_ID}: bundle verification must bind the audited build")
     require_pattern(
@@ -528,7 +545,7 @@ def check_release_surface(failures: list[str]) -> None:
     check_release_gate_surface(failures)
     check_gdb_workflow(failures)
     ci_workflow = read(".github/workflows/ci.yml")
-    if "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]" not in ci_workflow:
+    if "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]" not in ci_workflow:
         failures.append(
             f"{CASE_ID}: candidate bundle does not depend on the macOS host job")
     for needle in (
@@ -544,6 +561,17 @@ def check_release_surface(failures: list[str]) -> None:
             "subject-path: .tmp/g16a-evidence/g16-evidence.json",
             "name: g16b-evidence-bundle",
              "subject-path: .tmp/g16b-evidence/g16-evidence.json",
+            "g16c-evidence:",
+            "G16C_HOST_EXCLUDE",
+            "name: g16c-host-ctest",
+            "name: g16c-mutations",
+            "name: g16c-reports",
+            "name: g16c-asan",
+            "name: g16c-evidence-bundle",
+            "subject-path: .tmp/g16c-evidence/evidence.json",
+            "tests/tools/frontend_performance_evidence.py",
+            "--host-ctest-report-dir .tmp/acceptance/ci-g16c-host",
+            "--rollback-tag \"$G16C_TAG\"",
              "name: g16-host-ctest",
              "--host-ctest-report-dir .tmp/acceptance/ci-host"):
         if needle not in ci_workflow:
@@ -551,6 +579,9 @@ def check_release_surface(failures: list[str]) -> None:
     if ci_workflow.count("--host-ctest-report-dir .tmp/acceptance/ci-host") != 3:
         failures.append(
             f"{CASE_ID}: CI must bind host time evidence in G16a, G16b and candidate bundles")
+    if ci_workflow.count("--host-ctest-report-dir .tmp/acceptance/ci-g16c-host") != 2:
+        failures.append(
+            f"{CASE_ID}: CI must bind G16c host evidence in the G16c and candidate bundles")
     for name in ("tc", "tc-vm", "tc-aot"):
         if f"add_executable({name} " not in driver:
             failures.append(f"{CASE_ID}: missing CLI entry point {name}")
@@ -731,7 +762,9 @@ def check_docs(failures: list[str]) -> None:
         failures.append(f"{CASE_ID}: release process does not cite the 0.0.50 standard")
     if "TC语言及编译器标准-0.0.46.md" in process:
         failures.append(f"{CASE_ID}: release process still cites the 0.0.46 standard")
-    for needle in ("g16-evidence", "G16 attestation", "frontend_memory_attestation.py"):
+    for needle in ("g16-evidence", "g16c-evidence", "G16a/G16b/G16c attestation",
+                   "frontend_memory_attestation.py",
+                   "frontend_performance_evidence.py", "R2"):
         if needle not in process:
             failures.append(f"{CASE_ID}: release process does not require {needle}")
     release_steps = re.findall(
@@ -1032,8 +1065,22 @@ def selftest() -> int:
         (".github/workflows/release.yml",
          lambda text: text.replace("g16b-evidence-bundle", "forged-g16b-bundle", 1),
          check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("g16c-evidence-bundle", "forged-g16c-bundle"),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("tests/tools/frontend_performance_evidence.py verify",
+                                   "true", 1),
+         check_release_surface),
         (".github/workflows/ci.yml",
          lambda text: text.replace("g16-evidence:", "g16-evidence-disabled:", 1),
+         check_release_surface),
+        (".github/workflows/ci.yml",
+         lambda text: text.replace("g16c-evidence:", "g16c-evidence-disabled:", 1),
+         check_release_surface),
+        (".github/workflows/ci.yml",
+         lambda text: text.replace("name: g16c-host-ctest",
+                                   "name: missing-g16c-host"),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace("            --build-dir build \\\n", "", 1),
@@ -1051,7 +1098,7 @@ def selftest() -> int:
          check_release_surface),
          (".github/workflows/release.yml",
           lambda text: text.replace(
-              "            --ctest-exclude '^frontend\\.performance_time$' \\\n", "", 1),
+              '            --ctest-exclude "$G16C_HOST_EXCLUDE" \\\n', "", 1),
           check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace("conformance\\.s10_long_branch",
@@ -1125,10 +1172,10 @@ def selftest() -> int:
                                    "true", 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace('            --release-commit "$RELEASE_COMMIT" \\\n', "", 1),
+         lambda text: text.replace('--release-commit "$RELEASE_COMMIT"', ""),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace("            --fetch\n", "", 1),
+         lambda text: text.replace("--fetch", ""),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace('gh release view "$RELEASE_TAG"',
@@ -1150,8 +1197,8 @@ def selftest() -> int:
          check_release_surface),
         (".github/workflows/ci.yml",
          lambda text: text.replace(
-             "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
-             "needs: [test-core, test-gates, test-gdb-peer, test-closeout, g16-evidence]", 1),
+             "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]",
+             "needs: [test-core, test-gates, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]", 1),
          check_release_surface),
         (".github/workflows/ci.yml",
          lambda text: text.replace(
@@ -1167,7 +1214,7 @@ def selftest() -> int:
          .replace("## 5. 生成签名 G11 证据", "## 4. 生成签名 G11 证据", 1),
          check_docs),
          ("docs/process/TC发布流程.md",
-          lambda text: text.replace("G16 attestation", "G16 evidence"),
+         lambda text: text.replace("G16a/G16b/G16c attestation", "G16 evidence"),
           check_docs),
         ("tests/README.md",
          lambda text: text.replace("扩展对抗样本", "扩展样本", 1),
@@ -1180,10 +1227,10 @@ def selftest() -> int:
                                        "structure checks", 1),
          check_docs),
     )
-    for target, replacement, checker in mutations:
+    for index, (target, replacement, checker) in enumerate(mutations):
         failures = run_with_read(target, replacement, checker)
         if not failures:
-            print(f"release audit selftest: mutation was not rejected: {target}")
+            print(f"release audit selftest: mutation {index} was not rejected: {target}")
             return 1
 
     original_run = subprocess.run

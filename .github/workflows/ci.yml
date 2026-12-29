@@ -18,6 +18,9 @@ on:
 permissions:
   contents: read
 
+env:
+  G16C_HOST_EXCLUDE: '^frontend\.(memory_time|performance_(scale|time|final|source_files))$'
+
 jobs:
   build-linux-stats:
     runs-on: ubuntu-26.04
@@ -112,7 +115,7 @@ jobs:
           python3 tests/acceptance.py --build-dir build --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
-            --exclude '^frontend\.memory_time$' \
+            --exclude "$G16C_HOST_EXCLUDE" \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -183,7 +186,7 @@ jobs:
           python3 tests/acceptance.py --build-dir build --phase ctest \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
-            --exclude '^frontend\.memory_time$' \
+            --exclude "$G16C_HOST_EXCLUDE" \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -241,7 +244,7 @@ jobs:
             --test-jobs "$TC_TEST_JOBS" \
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
-            --exclude '^frontend\.memory_time$' \
+            --exclude "$G16C_HOST_EXCLUDE" \
             --report-dir .tmp/acceptance/ci-core
 
       - name: Record core acceptance timing
@@ -328,6 +331,16 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+      - name: Upload G16c mutation shard
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16c-mutations-${{ matrix.shard_index }}
+          path: .tmp/g16c-mutations/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
+
   test-gates:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: [build-linux-stats, test-gates-shards]
@@ -385,6 +398,33 @@ jobs:
         with:
           name: frontend-memory-mutations
           path: .tmp/frontend-memory-mutations/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Download G16c mutation shards
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: g16c-mutations-*
+          path: .tmp/g16c-mutation-shards
+
+      - name: Collect G16c mutation records
+        run: |
+          mkdir -p .tmp/g16c-mutations
+          mapfile -t records < <(find .tmp/g16c-mutation-shards \
+            -type f -name mutations.json | sort)
+          if [[ "${#records[@]}" -ne 1 ]]; then
+            echo "expected exactly one G16c mutation record, found ${#records[@]}" >&2
+            exit 1
+          fi
+          cp -R "$(dirname "${records[0]}")"/. .tmp/g16c-mutations/
+          test -s .tmp/g16c-mutations/mutations.json
+
+      - name: Upload G16c mutation records
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16c-mutations
+          path: .tmp/g16c-mutations/
+          include-hidden-files: true
           retention-days: 30
           if-no-files-found: error
 
@@ -577,7 +617,7 @@ jobs:
             python3 tests/acceptance.py --build-dir build --phase ctest \
               --exclude '^adversarial\.' \
               --exclude '^conformance\.s10_long_branch$' \
-              --exclude '^frontend\.memory_time$' \
+              --exclude "$G16C_HOST_EXCLUDE" \
               --shard-count 4 --all-shards --mode single \
               --test-jobs "$TC_TEST_JOBS" --max-seconds 1100 \
               --report-dir .tmp/acceptance/pr
@@ -596,7 +636,7 @@ jobs:
             python3 tests/acceptance.py --build-dir build --phase ctest \
               --include "$include" --exclude '^adversarial\.' \
               --exclude '^conformance\.s10_long_branch$' \
-              --exclude '^frontend\.memory_time$' \
+              --exclude "$G16C_HOST_EXCLUDE" \
               --shard-count 2 --all-shards --mode single \
               --test-jobs "$TC_TEST_JOBS" --max-seconds 600 \
               --report-dir .tmp/acceptance/pr
@@ -696,6 +736,25 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      - name: Record macOS G16c host acceptance
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 tests/acceptance.py --build-dir build --phase ctest \
+            --include '^frontend\.performance_(scale|time|final|source_files)$' \
+            --shard-count 1 --all-shards --mode itemized \
+            --test-jobs "$TC_TEST_JOBS" --max-seconds 1200 \
+            --report-dir .tmp/acceptance/ci-g16c-host
+
+      - name: Upload macOS G16c host acceptance
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16c-host-ctest
+          path: .tmp/acceptance/ci-g16c-host/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Pack macOS statistics build
         run: |
           python3 .github/scripts/build-artifact.py pack \
@@ -713,11 +772,54 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      - name: Pack macOS Stats-OFF companion build
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 .github/scripts/build-artifact.py pack \
+            --source build-time --output .tmp/build-macos-time.tar.gz \
+            --checksum .tmp/build-macos-time.tar.gz.sha256
+
+      - name: Upload macOS Stats-OFF companion build
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-macos-time
+          path: |
+            .tmp/build-macos-time.tar.gz
+            .tmp/build-macos-time.tar.gz.sha256
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Materialize frontend memory fixtures
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           python3 tests/tools/frontend_memory_fixtures.py \
             --check --output-dir .tmp/frontend_memory
+
+      - name: Materialize frontend performance fixtures
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 tests/tools/frontend_performance_fixtures.py --check
+          python3 tests/tools/frontend_performance_boundary_fixtures.py --check
+
+      - name: Generate G16c stage and final reports
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          for phase in B1 B2 B3; do
+            for kind in deterministic_core observational_full; do
+              python3 tests/tools/frontend_performance_reports.py \
+                --build-dir build --time-build-dir build-time \
+                --phase "$phase" --report-kind "$kind" \
+                --output-dir ".tmp/g16c-reports/$phase/$kind" \
+                --work-dir ".tmp/g16c-reports/$phase-$kind-work" \
+                --check-thresholds
+            done
+          done
+          python3 tests/tools/frontend_performance_final.py \
+            --build-dir build --time-build-dir build-time \
+            --output-dir .tmp/g16c-reports/Bfc \
+            --work-dir .tmp/g16c-reports/Bfc-work --jobs "$TC_TEST_JOBS"
 
       - name: Rebuild stage reports and binaries
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -751,6 +853,7 @@ jobs:
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           echo "ASAN_OPTIONS=$(sh .github/scripts/asan-options.sh)" >> "$GITHUB_ENV"
+          echo "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1" >> "$GITHUB_ENV"
           cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON \
             -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g" \
@@ -764,6 +867,21 @@ jobs:
           status=$?
           set -e
           cat .tmp/g16-asan.log
+          if [[ "$status" -ne 0 ]]; then
+            exit "$status"
+          fi
+          set +e
+          ctest --test-dir build-asan --output-on-failure \
+            --output-junit "$PWD/.tmp/g16c-asan.xml" \
+            -R '^(toolchain\.frontend_performance_(contract|fixtures|evidence)|frontend\.performance_unit|frontend\.unit|sem\.unit|ct\.unit|ir\.unit|aot\.unit|oom\.unit|frontend\.memory_lifecycle|adversarial\.frontend_(performance|local_index|member_index|source_file))$' \
+            > .tmp/g16c-asan.log 2>&1
+          status=$?
+          set -e
+          cat .tmp/g16c-asan.log
+          mkdir -p .tmp/g16c-asan
+          cp .tmp/g16c-asan.log .tmp/g16c-asan/ctest.log
+          cp .tmp/g16c-asan.xml .tmp/g16c-asan/junit.xml
+          cp build-asan/tc-toolchain.json build-asan/CMakeCache.txt .tmp/g16c-asan/
           exit "$status"
 
       - name: Upload prepared G16 reports
@@ -799,6 +917,26 @@ jobs:
           path: |
             .tmp/g16-asan.log
             .tmp/g16-asan.xml
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload G16c reports
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16c-reports
+          path: .tmp/g16c-reports/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload G16c ASan evidence
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16c-asan
+          path: .tmp/g16c-asan/
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: error
@@ -1007,9 +1145,139 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  g16c-evidence:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: [test-core, test-gates, test-closeout, test-host]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Fetch G16c gate tag
+        run: |
+          tag="$(python3 -c 'import json; print(json.load(open("docs/plans/TC-PhaseSpec-0.0.53.json"))["gates"][0]["tag"])')"
+          git fetch --no-tags origin \
+            "+refs/tags/$tag:refs/tags/$tag"
+          test "$(git cat-file -t "$tag")" = tag
+          test "$(git rev-parse "$tag^{commit}")" = "$(git rev-parse HEAD)"
+          echo "G16C_TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Download macOS statistics build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-macos-stats
+          path: .tmp/build-artifact
+
+      - name: Unpack macOS statistics build
+        run: |
+          python3 .github/scripts/build-artifact.py unpack \
+            --archive .tmp/build-artifact/build-macos-stats.tar.gz \
+            --checksum .tmp/build-artifact/build-macos-stats.tar.gz.sha256 \
+            --destination "$GITHUB_WORKSPACE"
+
+      - name: Download macOS Stats-OFF companion build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-macos-time
+          path: .tmp/build-time-artifact
+
+      - name: Unpack macOS Stats-OFF companion build
+        run: |
+          python3 .github/scripts/build-artifact.py unpack \
+            --archive .tmp/build-time-artifact/build-macos-time.tar.gz \
+            --checksum .tmp/build-time-artifact/build-macos-time.tar.gz.sha256 \
+            --destination "$GITHUB_WORKSPACE"
+
+      - name: Download G16c host acceptance
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: g16c-host-ctest
+          path: .tmp/acceptance/ci-g16c-host
+
+      - name: Download core acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-core-Linux
+          path: .tmp/acceptance/ci-core
+
+      - name: Download gate acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-gates-Linux
+          path: .tmp/acceptance/ci-gates
+
+      - name: Download closeout acceptance reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: acceptance-reports-closeout-Linux
+          path: .tmp/acceptance/ci-closeout
+
+      - name: Download G16c mutation records
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: g16c-mutations
+          path: .tmp/g16c-mutations
+
+      - name: Download G16c reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: g16c-reports
+          path: .tmp/g16c-reports
+
+      - name: Download G16c ASan evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: g16c-asan
+          path: .tmp/g16c-asan
+
+      - name: Materialize frontend performance fixtures
+        run: |
+          python3 tests/tools/frontend_performance_fixtures.py --check
+          python3 tests/tools/frontend_performance_boundary_fixtures.py --check
+
+      - name: Create and verify G16c evidence bundle
+        run: |
+          python3 tests/tools/frontend_performance_evidence.py generate \
+            --build-dir build --time-build-dir build-time \
+            --reports-dir .tmp/g16c-reports \
+            --mutations-dir .tmp/g16c-mutations \
+            --ctest-report-dir .tmp/acceptance/ci-core \
+            --gates-report-dir .tmp/acceptance/ci-gates \
+            --closeout-report-dir .tmp/acceptance/ci-closeout \
+            --host-ctest-report-dir .tmp/acceptance/ci-g16c-host \
+            --asan-build-dir .tmp/g16c-asan \
+            --asan-log .tmp/g16c-asan/ctest.log \
+            --asan-junit .tmp/g16c-asan/junit.xml \
+            --output-dir .tmp/g16c-evidence \
+            --rollback-tag "$G16C_TAG"
+          python3 tests/tools/frontend_performance_evidence.py verify \
+            --bundle .tmp/g16c-evidence
+
+      - name: Attest G16c evidence bundle
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: .tmp/g16c-evidence/evidence.json
+
+      - name: Upload G16c evidence bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g16c-evidence-bundle
+          path: .tmp/g16c-evidence/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: error
+
   candidate-bundle:
     if: github.event_name == 'push'
-    needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]
+    needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -1045,6 +1313,12 @@ jobs:
           name: g16-host-ctest
           path: .tmp/acceptance/ci-host
 
+      - name: Download macOS G16c host acceptance
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: g16c-host-ctest
+          path: .tmp/acceptance/ci-g16c-host
+
       - name: Create candidate acceptance bundle
         run: |
           python3 tests/tools/acceptance_bundle.py create \
@@ -1052,6 +1326,7 @@ jobs:
             --gates-report-dir .tmp/acceptance/ci-gates \
             --closeout-report-dir .tmp/acceptance/ci-closeout \
             --host-ctest-report-dir .tmp/acceptance/ci-host \
+            --host-ctest-report-dir .tmp/acceptance/ci-g16c-host \
             --output .tmp/candidate-bundle \
             --repository "$GITHUB_REPOSITORY" \
             --workflow .github/workflows/ci.yml \

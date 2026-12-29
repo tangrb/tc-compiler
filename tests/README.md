@@ -272,8 +272,8 @@ B0 工具链身份、时间带与 `time_sampling`，CMake 实际编译器路径�
 ASan/UBSan 构建跳过 time-only 墙钟报告，baseline 报告只采样一次，但保留全部内存与语义检查；正式 G16 证据只从非 sanitizer
 Release 构建生成。`frontend.memory_preflight` 在同一统计构建中运行 125 组 stdin/stdout/stderr 组合，
 覆盖普通文件、pipe、`/dev/null`、关闭和终端，并验证 `/dev/null` 同源别名仍按既有身份规则返回用法错误。
-candidate acceptance bundle 会合并 macOS 隔离的 `frontend.memory_time` 宿主证据，确保 Release 验证的 ctest item set 完整。
-ASan acceptance bundle 验证会排除 sanitizer 不支持的 `frontend.memory_reproducible` 与 `frontend.performance_time`，候选 bundle 仍校验完整 item set。
+candidate acceptance bundle 会合并 macOS 隔离的 `frontend.memory_time` 与 G16c host-bound 性能证据，确保 Release 验证的 ctest item set 完整。
+ASan acceptance bundle 验证会排除 sanitizer 不支持的 `frontend.memory_reproducible` 与 host-only 性能测试集合，候选 bundle 仍校验完整 item set。
 `frontend.memory_stats_isolation`
 验证预检后阶段恢复、空统计路径不写文件、启用后的快照形状、符号链接/输入别名拒绝，
 以及写入失败时保留旧快照并清理临时文件。
@@ -602,17 +602,17 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - push/tag/`workflow_dispatch` 在 Linux 复用一次构建，构建以带 SHA-256 校验的 tar 归档传递并保留可执行权限；
   core 拆为 4 个 correctness 分片和 4 个 evidence 分片，gates 运行 2 个矩阵分片；aggregate job 下载并合并报告，
   验证同一 HEAD/worktree/build/toolchain 身份、完整 8-shard 集合、无重复或隐藏失败。
-  Linux statistics 构建固定为 `Release`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，
-  正式时间证据仍由 macOS G16 准备 job 生成，并以隔离 acceptance 记录 `frontend.memory_time`；
-   Linux 按 macOS build artifact 的 toolchain/cache/二进制身份校验后合入 G16a/G16b bundle。ASan core 排除要求非 sanitizer Release 候选的
-   `frontend.memory_reproducible` 与 `frontend.performance_time`，这些检查继续在 Linux/macOS 非 sanitizer 构建中执行。
+   Linux statistics 构建固定为 `Release`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`
+   与 G16c `frontend.performance_(scale|time|final|source_files)`。macOS 生成隔离 host acceptance、B1–Bfc
+   报告、Stats-OFF companion 与 G16c ASan 证据；Linux 按 macOS build artifact 身份校验后组装并签名
+   G16a/G16b/G16c bundle。ASan core 同时排除 `frontend.memory_reproducible` 与 host-only 性能测试集合。
 - evidence lane 使用显式固定归属：`backend.perf`、`frontend.memory_stress`、`frontend.memory_preflight`
   各占一个分片，`toolchain.backend_efficiency_perf` 与其余慢速前端内存门禁共享第四个分片；
   `backend.perf` 按 profile 并行，`frontend.memory_stress` 按 fixture 并行，`frontend.memory_preflight`
   按 125 个 stdio case 并行，报告仍按固定顺序聚合。
 - closeout job 下载 core acceptance 证据并复用 48 项 CTest 检查，只执行 3 项独立审计；macOS 构建与 host
-  冒烟合并为单个 macOS job，host CTest 使用 `-j2`，并在同一 runner 上完成 G16 reports、stress/reproducible
-   与 ASan 准备，避免多次获取 hosted macOS arm64 runner；最终 G16a/G16b bundle 在 Linux 上组装、签名和上传。
+   冒烟合并为单个 macOS job，host CTest 使用 `-j2`，并在同一 runner 上完成 G16 reports、stress/reproducible、
+   G16c B1–Bfc 报告与 ASan 准备，避免多次获取 hosted macOS arm64 runner；最终 G16a/G16b/G16c bundle 在 Linux 上组装、签名和上传。
   `workflow_dispatch` 可运行完整测试验证，candidate bundle 与特权 GDB peer 门禁仍只在 push/tag 执行。
 - ASan 工作流同样只构建一次并使用校验归档，core 运行 4/4 个 correctness/evidence 分片、gates 运行
   2 个矩阵分片后聚合，再生成签名 ASan bundle。
@@ -620,7 +620,8 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
   不改变单项 CTest 的语义超时或验收阈值。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle。Release 使用
   `tests/tools/acceptance_bundle.py verify --build-dir <build>` 校验同一提交的 workflow、ref、
-  内容身份、证据哈希、完整记录集合与 attestation，再复跑长分支、分支 diff 和发布审计。
+   内容身份、证据哈希、完整记录集合与 attestation；Release 同时验证 G16a/G16b/G16c evidence bundle，
+   再复跑长分支、分支 diff 和发布审计。
 - 性能、longterm 和扩展 fuzz 由 `.github/workflows/nightly.yml` 运行；`conformance.s10_long_branch`
   在 macOS `test-host` 隔离运行，日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。
 - `UBScan` 不是当前仓库配置的工作流；UBSan 已包含在 `ASan` 工作流中。

@@ -150,13 +150,14 @@ contract check.
   of the validated candidate. The preflight matrix covers 125 file/pipe/devnull/closed/TTY
    combinations. Linux CI, ASan and the Release gate build with statistics enabled;
    the Linux CI statistics build is Release. Linux core excludes `frontend.memory_time`
-   because formal time evidence requires the macOS B0 toolchain identity, and ASan core
-   excludes `frontend.memory_reproducible` because it requires a non-sanitizer Release
-   candidate. Both checks remain in the single macOS build/host/G16-preparation job and
-   non-sanitizer local builds. The macOS job records `frontend.memory_time` as an isolated
-   acceptance report; Linux validates its commit, worktree, toolchain, CMake cache and
-   build-artifact fingerprint against the unpacked macOS build before merging its passing
-   JUnit testcase into the final evidence bundle, which is assembled and attested on Linux.
+   and the G16c host-bound `frontend.performance_(scale|time|final|source_files)` tests
+   because formal evidence requires the macOS B0 toolchain identity. ASan core also excludes
+   `frontend.memory_reproducible` because it requires a non-sanitizer Release candidate.
+   These checks remain in the single macOS build/host/G16/G16c-preparation job and
+   non-sanitizer local builds. The macOS job records isolated host acceptance reports and
+   generates the G16c B1–Bfc reports plus Stats-OFF companion build; Linux validates commit,
+   worktree, toolchain, CMake cache and build-artifact identity against the unpacked macOS
+   builds before assembling and attesting the final evidence bundles.
    Core threshold CTests compare the frozen numeric thresholds across toolchains; formal
    evidence generation additionally requires the B0 toolchain identity and time bands.
   Formal evidence records the frozen iteration count, warmup count and hashes of the
@@ -538,9 +539,11 @@ contract check.
   checks. Bundle verification requires the audited build directory
   and compares each phase's records with the complete CTest, gate or closeout item
   set. Missing, corrupted, incomplete or mismatched bundles fail closed.
-  G16 evidence bundle v2 additionally treats stress measurements, both retained
-  reproducible-build reports, the focused ASan/UBSan log/JUnit and isolated
-  long-branch log/JUnit as typed evidence. Release validation recomputes their identities and
+   G16a/G16b evidence bundle v2 additionally treats stress measurements, both retained
+   reproducible-build reports, the focused ASan/UBSan log/JUnit and isolated
+   long-branch log/JUnit as typed evidence. G16c evidence binds the complete B0–Bfc report
+   matrix, host acceptance, formal mutations, closeout and focused ASan/UBSan evidence.
+   Release validation recomputes their identities and
   semantic checks; closeout logs must be nonempty and any closeout JUnit must be
   strict passing JUnit. The configured C compiler resolved by CMake must match
   the compiler recorded in the toolchain manifest, and reproducible probe builds

@@ -152,9 +152,21 @@ def ci_structure_failures(text: str) -> list[str]:
             "if: github.event_name == 'pull_request'",
             "runs-on: macos-15", "test-core:", "test-gates:",
             "test-closeout:", "test-gdb-peer:", "--require-cross-user",
-            "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
+            "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]",
             "candidate-bundle:",
             "g16-evidence:",
+            "g16c-evidence:",
+            "G16C_HOST_EXCLUDE",
+              "tests/tools/frontend_performance_fixtures.py",
+             "tests/tools/frontend_performance_reports.py",
+             "tests/tools/frontend_performance_final.py",
+             "tests/tools/frontend_performance_evidence.py",
+              "name: g16c-host-ctest",
+              "name: g16c-mutations",
+              "name: g16c-reports",
+              "name: g16c-asan",
+             "name: g16c-evidence-bundle",
+             "subject-path: .tmp/g16c-evidence/evidence.json",
              "tests/tools/frontend_memory_fixtures.py",
             "tests/tools/frontend_memory_stage_reports.py",
             "tests/tools/frontend_memory_evidence.py",
@@ -180,10 +192,11 @@ def ci_structure_failures(text: str) -> list[str]:
     if len(re.findall(r"(?m)^\s*--long-branch-log\s", text)) != 2 or \
             len(re.findall(r"(?m)^\s*--long-branch-junit\s", text)) != 2:
         failures.append("CI must bind long-branch evidence in both G16a and G16b bundles")
-    if text.count("--host-ctest-report-dir") != 3:
-        failures.append("CI must bind host time evidence in G16a, G16b and candidate bundles")
+    if text.count("--host-ctest-report-dir") != 5:
+        failures.append("CI must bind host evidence in G16a, G16b, G16c and candidate bundles")
     for job in ("test-core-shards", "test-evidence-shards", "test-core",
-                "test-gates-shards", "test-gates", "test-closeout", "g16-evidence"):
+                "test-gates-shards", "test-gates", "test-closeout", "g16-evidence",
+                "g16c-evidence"):
         if "github.event_name == 'workflow_dispatch'" not in job_section(text, job):
             failures.append(f"CI {job} does not support manual verification")
     return failures
@@ -207,20 +220,20 @@ def ci_matrix_failures(text: str) -> list[str]:
             "needs: build-linux-stats", "shard_index: [0, 1, 2, 3]",
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
-            "--exclude '^frontend\\.memory_time$'",
+            '--exclude "$G16C_HOST_EXCLUDE"',
             "name: build-linux-stats", "build-artifact.py unpack"),
         "test-evidence-shards": (
             "needs: build-linux-stats", "shard_index: [4, 5, 6, 7]",
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
-            "--exclude '^frontend\\.memory_time$'",
+            '--exclude "$G16C_HOST_EXCLUDE"',
             "name: build-linux-stats", "build-artifact.py unpack"),
         "test-core": (
             "needs: [build-linux-stats, test-core-shards, test-evidence-shards]",
             "pattern: acceptance-reports-core-Linux-*",
             "--phase aggregate", "--target-phase ctest",
             "--shard-count 8", "--evidence-shards 4",
-            "--exclude '^frontend\\.memory_time$'",
+            '--exclude "$G16C_HOST_EXCLUDE"',
             "name: acceptance-reports-core-Linux", "build-artifact.py unpack"),
         "test-gates-shards": (
             "needs: build-linux-stats", "shard_index: [0, 1]",
@@ -242,7 +255,7 @@ def ci_matrix_failures(text: str) -> list[str]:
         "test-pr": (
             "if: github.event_name == 'pull_request'",
             "needs: build-linux-stats", "name: build-linux-stats",
-            "build-artifact.py unpack", "--exclude '^frontend\\.memory_time$'"),
+            "build-artifact.py unpack", '--exclude "$G16C_HOST_EXCLUDE"'),
         "test-host": (
             "runs-on: macos-15", "name: build-macos-stats",
             "build-artifact.py pack", ".tmp/build-macos-stats.tar.gz",
@@ -251,6 +264,12 @@ def ci_matrix_failures(text: str) -> list[str]:
             "--include '^frontend\\.memory_time$'",
             "--report-dir .tmp/acceptance/ci-host", "name: g16-host-ctest",
             "path: .tmp/acceptance/ci-host/",
+            "--include '^frontend\\.performance_(scale|time|final|source_files)$'",
+            "--report-dir .tmp/acceptance/ci-g16c-host", "name: g16c-host-ctest",
+            "name: build-macos-time", "build-artifact.py pack",
+            "tests/tools/frontend_performance_reports.py",
+            "tests/tools/frontend_performance_final.py",
+            "name: g16c-reports", "name: g16c-asan",
             '-j "$TC_TEST_JOBS"', "tests/tools/frontend_memory_stage_reports.py",
             "tests/tools/frontend_memory_gate_reports.py", "tests/tools/frontend_memory_stress.py",
             "tests/tools/frontend_memory_reproducible.py", "cmake -S . -B build-asan",
@@ -264,10 +283,23 @@ def ci_matrix_failures(text: str) -> list[str]:
             "--host-ctest-report-dir .tmp/acceptance/ci-host",
             "name: g16-prepared-reports", "name: g16-prepared-stress",
             "name: g16-prepared-asan", "tests/tools/frontend_memory_evidence.py"),
+        "g16c-evidence": (
+            "needs: [test-core, test-gates, test-closeout, test-host]",
+            "runs-on: ubuntu-26.04", "name: build-macos-stats",
+            "name: build-macos-time", "build-artifact.py unpack",
+            "name: g16c-host-ctest", "name: g16c-mutations",
+            "name: g16c-reports", "name: g16c-asan",
+            "--host-ctest-report-dir .tmp/acceptance/ci-g16c-host",
+            "tests/tools/frontend_performance_evidence.py",
+            "--rollback-tag \"$G16C_TAG\"",
+            "subject-path: .tmp/g16c-evidence/evidence.json",
+            "name: g16c-evidence-bundle"),
         "candidate-bundle": (
-            "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
+            "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]",
             "name: g16-host-ctest", "path: .tmp/acceptance/ci-host",
             "--host-ctest-report-dir .tmp/acceptance/ci-host",
+            "name: g16c-host-ctest", "path: .tmp/acceptance/ci-g16c-host",
+            "--host-ctest-report-dir .tmp/acceptance/ci-g16c-host",
             "tests/tools/acceptance_bundle.py create"),
     }
     sections = {}
@@ -323,14 +355,14 @@ def asan_matrix_failures(text: str) -> list[str]:
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
             "--exclude '^frontend\\.memory_reproducible$'",
-            "--exclude '^frontend\\.performance_time$'",
+            '--exclude "$G16C_HOST_EXCLUDE"',
             "name: build-linux-asan", "build-artifact.py unpack"),
         "asan-evidence-shards": (
             "needs: build-asan", "shard_index: [4, 5, 6, 7]",
             '--shard-index "${{ matrix.shard_index }}" --shard-count 8',
             "--evidence-shards 4",
             "--exclude '^frontend\\.memory_reproducible$'",
-            "--exclude '^frontend\\.performance_time$'",
+            '--exclude "$G16C_HOST_EXCLUDE"',
             "name: build-linux-asan", "build-artifact.py unpack"),
         "asan-core": (
             "needs: [build-asan, asan-core-shards, asan-evidence-shards]",
@@ -338,7 +370,7 @@ def asan_matrix_failures(text: str) -> list[str]:
             "--phase aggregate", "--target-phase ctest",
             "--shard-count 8", "--evidence-shards 4",
             "--exclude '^frontend\\.memory_reproducible$'",
-            "--exclude '^frontend\\.performance_time$'",
+            '--exclude "$G16C_HOST_EXCLUDE"',
             "name: acceptance-reports-asan-core", "build-artifact.py unpack"),
         "asan-gates-shards": (
             "needs: build-asan", "shard_index: [0, 1]",
@@ -756,7 +788,7 @@ def main() -> int:
             ("asan-bundle-reproducible-included", release.replace(
                 "            --ctest-exclude '^frontend\\.memory_reproducible$' \\\n", "", 1)),
         ("asan-bundle-performance-time-included", release.replace(
-            "            --ctest-exclude '^frontend\\.performance_time$' \\\n", "", 1)),
+            '            --ctest-exclude "$G16C_HOST_EXCLUDE" \\\n', "", 1)),
         ("g16-bundle-artifact", release.replace(
             "g16a-evidence-bundle", "forged-g16a-evidence-bundle", 1)),
         ("g16b-bundle-artifact", release.replace(
@@ -813,8 +845,8 @@ def main() -> int:
         ("gate-evidence-bypass", release.replace(
             "python3 tests/tools/release_gate_evidence.py", "true", 1)),
         ("gate-release-commit", release.replace(
-            '            --release-commit "$RELEASE_COMMIT" \\\n', "", 1)),
-        ("gate-fetch", release.replace("            --fetch\n", "", 1)),
+            '--release-commit "$RELEASE_COMMIT"', "")),
+        ("gate-fetch", release.replace("--fetch", "")),
         ("release-direct-query", release.replace(
             'gh release view "$RELEASE_TAG"',
             "gh release list --limit 100", 1)),
@@ -937,11 +969,14 @@ def main() -> int:
             ("gdb-peer-gate-missing", ci.replace("test-gdb-peer:", "test-gdb-peer-disabled:", 1)),
             ("gdb-peer-not-required", ci.replace("--require-cross-user", "", 1)),
             ("gdb-peer-not-candidate-dependency", ci.replace(
-                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
-                  "needs: [test-core, test-gates, test-host, test-closeout, g16-evidence]", 1)),
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]",
+                  "needs: [test-core, test-gates, test-host, test-closeout, g16-evidence, g16c-evidence]", 1)),
              ("g16-not-candidate-dependency", ci.replace(
-                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
-                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout]", 1)),
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]",
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16c-evidence]", 1)),
+             ("g16c-not-candidate-dependency", ci.replace(
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]",
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]", 1)),
              ("g16-job-missing", ci.replace("g16-evidence:", "g16-evidence-disabled:", 1)),
              ("workflow-dispatch-missing", ci.replace("  workflow_dispatch:\n", "", 1)),
              ("g16-finalizer-heavy-work", ci.replace(
@@ -969,8 +1004,8 @@ def main() -> int:
               ("g16b-attestation-missing", ci.replace(
                    "subject-path: .tmp/g16b-evidence/g16-evidence.json", "", 1)),
              ("host-not-candidate-dependency", ci.replace(
-                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence]",
-                  "needs: [test-core, test-gates, test-gdb-peer, test-closeout, g16-evidence]", 1)),
+                  "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]",
+                  "needs: [test-core, test-gates, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]", 1)),
             ("linux-build-artifact-missing", ci.replace(
                 "name: build-linux-stats", "name: forged-build-linux-stats", 1)),
             ("linux-build-checksum-missing", ci.replace(
@@ -979,7 +1014,7 @@ def main() -> int:
                 "build-artifact.py unpack", "true", 1)),
             ("linux-release-missing", ci.replace("-DCMAKE_BUILD_TYPE=Release ", "", 1)),
             ("linux-time-gate-included", ci.replace(
-                "--exclude '^frontend\\.memory_time$'", "", 1)),
+                '--exclude "$G16C_HOST_EXCLUDE"', "", 1)),
             ("core-shard-matrix-missing", ci.replace(
                 "shard_index: [0, 1, 2, 3]", "shard_index: [0]", 1)),
             ("evidence-lane-missing", ci.replace(
@@ -1052,7 +1087,7 @@ def main() -> int:
             ("asan-reproducible-included", asan.replace(
                 "--exclude '^frontend\\.memory_reproducible$'", "", 1)),
         ("asan-performance-time-included", asan.replace(
-            "--exclude '^frontend\\.performance_time$'", "", 1)),
+            '--exclude "$G16C_HOST_EXCLUDE"', "", 1)),
             ("asan-core-matrix-missing", asan.replace(
                 "shard_index: [0, 1, 2, 3]", "shard_index: [0]", 1)),
             ("asan-evidence-lane-missing", asan.replace(

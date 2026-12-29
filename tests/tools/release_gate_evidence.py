@@ -19,6 +19,9 @@ import acceptance  # noqa: E402
 CASE_ID = "TC-RELEASE-GATE-0001"
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 RELEASE_RE = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?\Z")
+TRAINS = {
+    "R2": ("0.0.53", "0.0.54", "0.0.55", "0.0.56"),
+}
 
 
 class GateEvidenceError(RuntimeError):
@@ -51,7 +54,9 @@ def release_version(release_tag: str) -> str:
 
 def validate_phase_spec(payload: object, version: str) -> tuple[list[dict], list[dict]]:
     require(isinstance(payload, dict), "PhaseSpec root must be an object")
-    require(payload.get("schema") == "tc-phase-spec-v1", "unsupported PhaseSpec schema")
+    require(payload.get("schema") in {"tc-phase-spec-v1",
+                                      "tc-frontend-performance-phase-spec-v1"},
+            "unsupported PhaseSpec schema")
     require(payload.get("version") == version, "PhaseSpec version does not match release")
     require(payload.get("status") == "frozen", "release PhaseSpec must be frozen")
     freeze = payload.get("freeze")
@@ -125,52 +130,89 @@ def validate_na_record(payload: object, version: str, item_id: str,
                 f"N/A record for {item_id} has invalid evidence {relative!r}: {exc}") from exc
 
 
-def verify(phase_spec_path: Path, release_tag: str, release_commit: str, *,
-           root: Path = ROOT, fetch: bool = False) -> dict:
+def verify_many(phase_spec_paths: list[Path], release_tag: str,
+                release_commit: str, *, root: Path = ROOT,
+                fetch: bool = False) -> dict:
     version = release_version(release_tag)
     require(COMMIT_RE.fullmatch(release_commit) is not None,
             "release commit must be a full lowercase SHA")
-    try:
-        payload = acceptance.load_json_file(phase_spec_path)
-    except acceptance.AcceptanceError as exc:
-        raise GateEvidenceError(str(exc)) from exc
-    gates, conditional = validate_phase_spec(payload, version)
+    require(bool(phase_spec_paths), "at least one PhaseSpec is required")
+    specs = []
+    versions = set()
+    for phase_spec_path in phase_spec_paths:
+        try:
+            payload = acceptance.load_json_file(phase_spec_path)
+        except acceptance.AcceptanceError as exc:
+            raise GateEvidenceError(str(exc)) from exc
+        require(isinstance(payload, dict), "PhaseSpec root must be an object")
+        spec_version = payload.get("version")
+        require(isinstance(spec_version, str) and spec_version not in versions,
+                "duplicate or invalid PhaseSpec version")
+        versions.add(spec_version)
+        gates, conditional = validate_phase_spec(payload, spec_version)
+        specs.append((spec_version, gates, conditional))
+    require(version in versions,
+            f"release version {version} has no PhaseSpec in the train")
     tag_commit = git_output(root, "rev-list", "-n", "1", f"{release_tag}^{{commit}}")
     require(tag_commit == release_commit, "release tag does not point at the release commit")
     verified = []
-    for gate in gates:
-        tag = gate["tag"]
-        if fetch:
-            git_output(root, "fetch", "--no-tags", "origin",
-                       f"+refs/tags/{tag}:refs/tags/{tag}", timeout=120)
-        object_type = git_output(root, "cat-file", "-t", f"refs/tags/{tag}")
-        require(object_type == "tag", f"gate tag {tag} must be annotated")
-        gate_commit = git_output(root, "rev-list", "-n", "1", f"{tag}^{{commit}}")
-        require(COMMIT_RE.fullmatch(gate_commit) is not None,
-                f"gate tag {tag} does not resolve to a commit")
-        try:
-            ancestor = subprocess.run(
-                ["git", "merge-base", "--is-ancestor", gate_commit, release_commit],
-                cwd=root, check=False, stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE, timeout=30)
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise GateEvidenceError(f"cannot verify gate ancestor {tag}: {exc}") from exc
-        require(ancestor.returncode == 0,
-                f"gate tag {tag} is not an ancestor of the release commit")
-        verified.append({"id": gate["id"], "tag": tag, "commit": gate_commit})
+    for spec_version, gates, _ in specs:
+        for gate in gates:
+            tag = gate["tag"]
+            if fetch:
+                git_output(root, "fetch", "--no-tags", "origin",
+                           f"+refs/tags/{tag}:refs/tags/{tag}", timeout=120)
+            object_type = git_output(root, "cat-file", "-t", f"refs/tags/{tag}")
+            require(object_type == "tag", f"gate tag {tag} must be annotated")
+            gate_commit = git_output(root, "rev-list", "-n", "1", f"{tag}^{{commit}}")
+            require(COMMIT_RE.fullmatch(gate_commit) is not None,
+                    f"gate tag {tag} does not resolve to a commit")
+            try:
+                ancestor = subprocess.run(
+                    ["git", "merge-base", "--is-ancestor", gate_commit, release_commit],
+                    cwd=root, check=False, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE, timeout=30)
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise GateEvidenceError(f"cannot verify gate ancestor {tag}: {exc}") from exc
+            require(ancestor.returncode == 0,
+                    f"gate tag {tag} is not an ancestor of the release commit")
+            verified.append({"version": spec_version, "id": gate["id"],
+                             "tag": tag, "commit": gate_commit})
     na_records = []
-    for item in conditional:
-        item_id = item["id"]
-        path = root / "docs" / "gates" / f"TC-{version}-{item_id}-NA.json"
-        try:
-            na_payload = acceptance.load_json_file(path)
-        except acceptance.AcceptanceError as exc:
-            raise GateEvidenceError(f"missing or invalid N/A record for {item_id}: {exc}") from exc
-        validate_na_record(na_payload, version, item_id, root)
-        na_records.append(item_id)
+    for spec_version, _, conditional in specs:
+        for item in conditional:
+            item_id = item["id"]
+            path = root / "docs" / "gates" / f"TC-{spec_version}-{item_id}-NA.json"
+            try:
+                na_payload = acceptance.load_json_file(path)
+            except acceptance.AcceptanceError as exc:
+                raise GateEvidenceError(
+                    f"missing or invalid N/A record for {spec_version}/{item_id}: {exc}"
+                ) from exc
+            validate_na_record(na_payload, spec_version, item_id, root)
+            na_records.append(f"{spec_version}/{item_id}")
     return {"schema": "tc-release-gate-evidence-v1", "release_tag": release_tag,
             "release_commit": release_commit, "gates": verified,
             "conditional_not_applicable": na_records}
+
+
+def verify(phase_spec_path: Path, release_tag: str, release_commit: str, *,
+           root: Path = ROOT, fetch: bool = False) -> dict:
+    result = verify_many([phase_spec_path], release_tag, release_commit,
+                         root=root, fetch=fetch)
+    result["gates"] = [{key: value for key, value in gate.items()
+                        if key != "version"} for gate in result["gates"]]
+    result["conditional_not_applicable"] = [
+        item.split("/", 1)[1] for item in result["conditional_not_applicable"]]
+    return result
+
+
+def verify_train(train: str, release_tag: str, release_commit: str, *,
+                 root: Path = ROOT, fetch: bool = False) -> dict:
+    require(train in TRAINS, f"unknown release train {train!r}")
+    paths = [root / "docs" / "plans" / f"TC-PhaseSpec-{version}.json"
+             for version in TRAINS[train]]
+    return verify_many(paths, release_tag, release_commit, root=root, fetch=fetch)
 
 
 def _git(root: Path, *arguments: str) -> str:
@@ -236,6 +278,39 @@ def selftest() -> int:
                 "valid gate ancestors were not verified")
         require(result["conditional_not_applicable"] == ["M4"],
                 "valid conditional N/A record was not verified")
+
+        phase53 = root / "docs" / "plans" / "TC-PhaseSpec-0.0.53.json"
+        phase53.write_text(json.dumps({
+            "schema": "tc-frontend-performance-phase-spec-v1",
+            "version": "0.0.53", "status": "frozen",
+            "freeze": {"frozen": True},
+            "gates": [{"id": "G16c", "tag": "gate-v0.0.53-g16c",
+                       "depends_on": ["G16b"]}],
+            "conditional_items": [{
+                "id": "streaming_lexer",
+                "not_started_record": "not required by frozen B0 evidence",
+                "counts_as_delivered_capability": False,
+            }],
+        }), encoding="utf-8")
+        na53 = root / "docs" / "gates" / "TC-0.0.53-streaming_lexer-NA.json"
+        na53.write_text(json.dumps({
+            "schema": "tc-gate-na-v1", "version": "0.0.53",
+            "item": "streaming_lexer", "status": "not_applicable",
+            "reason": "B0 control fixtures do not identify Lex/Parse as dominant",
+            "counts_as_delivered_capability": False,
+            "evidence": ["docs/gates/decision.md"],
+        }), encoding="utf-8")
+        _git(root, "tag", "-a", "gate-v0.0.53-g16c", "-m", "G16c", first)
+        _git(root, "tag", "-a", "v0.0.53", "-m", "release 0.0.53", release_commit)
+        train_result = verify_many([phase_spec, phase53], "v0.0.53",
+                                   release_commit, root=root)
+        require({gate["tag"] for gate in train_result["gates"]} ==
+                {"gate-v0.0.52-g16a-corrective-1", "gate-v0.0.52-g16b",
+                 "gate-v0.0.53-g16c"},
+                "cross-version release train gate set drifted")
+        require(train_result["conditional_not_applicable"] ==
+                ["0.0.52/M4", "0.0.53/streaming_lexer"],
+                "cross-version conditional N/A records were not verified")
         original_na = na_path.read_text(encoding="utf-8")
         invalid_na = json.loads(original_na)
         invalid_na["status"] = "completed"
@@ -313,7 +388,9 @@ def selftest() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase-spec", type=Path)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--phase-spec", type=Path)
+    source.add_argument("--train", choices=sorted(TRAINS))
     parser.add_argument("--release-tag")
     parser.add_argument("--release-commit")
     parser.add_argument("--fetch", action="store_true")
@@ -322,11 +399,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.selftest:
             return selftest()
-        if args.phase_spec is None or args.release_tag is None or \
-                args.release_commit is None:
-            parser.error("--phase-spec, --release-tag and --release-commit are required")
-        result = verify(args.phase_spec, args.release_tag, args.release_commit,
-                        fetch=args.fetch)
+        if (args.phase_spec is None and args.train is None) or \
+                args.release_tag is None or args.release_commit is None:
+            parser.error("--phase-spec or --train, --release-tag and "
+                         "--release-commit are required")
+        if args.train is not None:
+            result = verify_train(args.train, args.release_tag,
+                                  args.release_commit, fetch=args.fetch)
+        else:
+            result = verify(args.phase_spec, args.release_tag,
+                            args.release_commit, fetch=args.fetch)
     except GateEvidenceError as exc:
         print(f"{CASE_ID}: {exc}", file=sys.stderr)
         return 1

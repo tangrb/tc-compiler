@@ -16,6 +16,9 @@ on:
 permissions:
   contents: read
 
+env:
+  G16C_HOST_EXCLUDE: '^frontend\.(memory_time|performance_(scale|time|final|source_files))$'
+
 jobs:
   build-asan:
     runs-on: ubuntu-26.04
@@ -128,7 +131,7 @@ jobs:
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --exclude '^frontend\.memory_reproducible$' \
-            --exclude '^frontend\.performance_time$' \
+            --exclude "$G16C_HOST_EXCLUDE" \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -198,7 +201,7 @@ jobs:
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --exclude '^frontend\.memory_reproducible$' \
-            --exclude '^frontend\.performance_time$' \
+            --exclude "$G16C_HOST_EXCLUDE" \
             --shard-index "${{ matrix.shard_index }}" --shard-count 8 \
             --evidence-shards 4 \
             --test-jobs "$TC_TEST_JOBS" --mode itemized \
@@ -256,7 +259,7 @@ jobs:
             --exclude '^adversarial\.' \
             --exclude '^conformance\.s10_long_branch$' \
             --exclude '^frontend\.memory_reproducible$' \
-            --exclude '^frontend\.performance_time$' \
+            --exclude "$G16C_HOST_EXCLUDE" \
             --report-dir .tmp/acceptance/asan-core
 
       - name: Record core ASan acceptance timing

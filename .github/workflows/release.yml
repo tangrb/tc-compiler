@@ -39,6 +39,7 @@ jobs:
       RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
       RELEASE_TAG: ${{ github.event.workflow_run.head_branch || github.ref_name }}
       TC_TEST_JOBS: 4
+      G16C_HOST_EXCLUDE: '^frontend\.(memory_time|performance_(scale|time|final|source_files))$'
     steps:
       - name: Checkout audited commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -80,12 +81,17 @@ jobs:
             exit 1
           fi
           release_version="${RELEASE_TAG#v}"
-          phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"
-          python3 tests/tools/release_gate_evidence.py \
-            --phase-spec "$phase_spec" \
-            --release-tag "$RELEASE_TAG" \
-            --release-commit "$RELEASE_COMMIT" \
-            --fetch
+          if [[ "$release_version" == "0.0.56" ]]; then
+            python3 tests/tools/release_gate_evidence.py \
+              --train R2 --release-tag "$RELEASE_TAG" \
+              --release-commit "$RELEASE_COMMIT" --fetch
+          else
+            phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"
+            python3 tests/tools/release_gate_evidence.py \
+              --phase-spec "$phase_spec" \
+              --release-tag "$RELEASE_TAG" \
+              --release-commit "$RELEASE_COMMIT" --fetch
+          fi
           if release_state="$(gh release view "$RELEASE_TAG" \
               --json isDraft --jq '.isDraft' 2>&1)"; then
             :
@@ -216,6 +222,8 @@ jobs:
             --dir .tmp/g16a-evidence
           gh run download "$ci_run_id" --name g16b-evidence-bundle \
             --dir .tmp/g16b-evidence
+          gh run download "$ci_run_id" --name g16c-evidence-bundle \
+            --dir .tmp/g16c-evidence
           python3 tests/tools/acceptance_bundle.py verify \
             --bundle .tmp/candidate-bundle \
             --build-dir build \
@@ -228,7 +236,7 @@ jobs:
             --bundle .tmp/asan-bundle \
             --build-dir build \
             --ctest-exclude '^frontend\.memory_reproducible$' \
-            --ctest-exclude '^frontend\.performance_time$' \
+            --ctest-exclude "$G16C_HOST_EXCLUDE" \
             --repo "$GITHUB_REPOSITORY" \
             --commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/asan.yml \
@@ -247,6 +255,12 @@ jobs:
             --workflow .github/workflows/ci.yml \
             --ref "refs/tags/$RELEASE_TAG" \
             --commit "$RELEASE_COMMIT"
+          python3 tests/tools/frontend_performance_evidence.py verify \
+            --bundle .tmp/g16c-evidence \
+            --repo "$GITHUB_REPOSITORY" \
+            --workflow .github/workflows/ci.yml \
+            --ref "refs/tags/$RELEASE_TAG" \
+            --commit "$RELEASE_COMMIT" --require-attestation
 
       - name: Run release-only verification
         timeout-minutes: 30

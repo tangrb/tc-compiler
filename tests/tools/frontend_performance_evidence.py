@@ -113,6 +113,28 @@ def git_output(arguments: list[str]) -> str:
     return result.stdout.strip()
 
 
+def committed_source_tree_sha256(commit: str) -> str:
+    contract.commit(commit, "evidence commit")
+    paths = git_output(["ls-tree", "-r", "--name-only", commit, "--",
+                        "CMakeLists.txt", "src", "tests/CMakeLists.txt"]).splitlines()
+    selected = ["CMakeLists.txt", "src/CMakeLists.txt", "tests/CMakeLists.txt"]
+    selected += sorted(
+        path for path in paths
+        if path.startswith("src/") and
+        (Path(path).suffix in {".c", ".h", ".S"} or
+         Path(path).name == "CMakeLists.txt"))
+    digest = hashlib.sha256()
+    for path in selected:
+        data = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=ROOT,
+                              capture_output=True, check=False)
+        require(data.returncode == 0, f"cannot read committed source {path}")
+        digest.update(path.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(data.stdout)
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
 def annotated_tag_commit(tag: str) -> str:
     require(isinstance(tag, str) and TAG_RE.fullmatch(tag) is not None,
             "invalid G16c rollback tag")
@@ -295,11 +317,19 @@ def copy_measurements(args: argparse.Namespace, output_dir: Path,
     return measurements, [threshold_results[key] for key in sorted(threshold_results)], loaded
 
 
-def discover_acceptance(report_dir: Path, commit: str) -> dict[str, dict]:
+def acceptance_report_dir(args: argparse.Namespace, phase: str) -> Path:
+    if args.acceptance_dir is not None:
+        return args.acceptance_dir.resolve()
+    return getattr(args, f"{phase}_report_dir").resolve()
+
+
+def discover_acceptance(args: argparse.Namespace,
+                        commit: str) -> tuple[dict[str, dict], dict | None]:
     discovered = {}
     content = None
     for phase in ("ctest", "gates", "closeout"):
-        value = acceptance_bundle.discover_phase(report_dir, phase)
+        value = acceptance_bundle.discover_phase(acceptance_report_dir(args, phase),
+                                                 phase)
         identity = value["identity"]
         require(identity.get("head") == commit,
                 f"{phase}: acceptance commit does not match evidence commit")
@@ -309,7 +339,22 @@ def discover_acceptance(report_dir: Path, commit: str) -> dict[str, dict]:
         else:
             require(current == content, f"{phase}: acceptance content identity differs")
         discovered[phase] = value
-    return discovered
+    host = None
+    if args.host_ctest_report_dir is not None:
+        host = acceptance_bundle.discover_phase(args.host_ctest_report_dir.resolve(),
+                                                "ctest")
+        identity = host["identity"]
+        require(identity.get("head") == commit,
+                "host ctest: acceptance commit does not match evidence commit")
+        require(acceptance_bundle.content_identity(identity) == content,
+                "host ctest: acceptance content identity differs")
+        host_ids = {record["id"] for record in host["records"]}
+        require(host_ids == set(acceptance_bundle.G16C_HOST_CTEST_IDS),
+                "host ctest: expected the complete host-only test set")
+        core_ids = {record["id"] for record in discovered["ctest"]["records"]}
+        require(not (host_ids & core_ids),
+                "host ctest: host-only tests duplicate core ctest evidence")
+    return discovered, host
 
 
 def test_command(record: dict) -> str:
@@ -322,14 +367,24 @@ def test_command(record: dict) -> str:
 
 
 def copy_acceptance(args: argparse.Namespace, output_dir: Path, commit: str,
-                    discovered: dict[str, dict]) -> tuple[list[dict], dict, list[dict]]:
+                    discovered: dict[str, dict],
+                    host_ctest: dict | None = None) -> tuple[list[dict], dict, list[dict]]:
     tests = []
     artifacts = []
     record_index = {}
     for phase in ("ctest", "gates"):
-        copied = acceptance_bundle.copy_evidence(discovered[phase]["records"],
-                                                 args.acceptance_dir.resolve(),
-                                                 output_dir, phase)
+        source_dir = acceptance_report_dir(args, phase)
+        if phase == "ctest" and host_ctest is not None:
+            copied = acceptance_bundle.copy_evidence(
+                discovered[phase]["records"], source_dir, output_dir, phase)
+            copied += acceptance_bundle.copy_evidence(
+                host_ctest["records"], args.host_ctest_report_dir.resolve(),
+                output_dir, phase, namespace="host")
+        else:
+            copied = acceptance_bundle.copy_evidence(
+                discovered[phase]["records"], source_dir, output_dir, phase)
+        require(len({record["id"] for record in copied}) == len(copied),
+                f"{phase}: duplicate acceptance record")
         for record in copied:
             evidence = record["evidence"]
             if "junit" in evidence:
@@ -360,7 +415,7 @@ def copy_acceptance(args: argparse.Namespace, output_dir: Path, commit: str,
         artifacts.append(artifact_ref(output_dir, summary_path))
 
     closeout_records = acceptance_bundle.copy_evidence(
-        discovered["closeout"]["records"], args.acceptance_dir.resolve(),
+        discovered["closeout"]["records"], acceptance_report_dir(args, "closeout"),
         output_dir, "closeout")
     require(len(closeout_records) == 51, "closeout must contain exactly 51 records")
     require(all(record["status"] == acceptance.PASSED for record in closeout_records),
@@ -634,9 +689,9 @@ def generate(args: argparse.Namespace) -> dict:
         args, output_dir, phase_spec, fixtures, manifest_hash, commit,
         provenance, candidate_hash, time_hash)
     final_refs = copy_final(args, output_dir, commit, fixtures, threshold_results)
-    discovered = discover_acceptance(args.acceptance_dir.resolve(), commit)
+    discovered, host_ctest = discover_acceptance(args, commit)
     tests, record_index, test_artifacts = copy_acceptance(
-        args, output_dir, commit, discovered)
+        args, output_dir, commit, discovered, host_ctest)
     mutations, mutation_artifacts = copy_mutations(args, output_dir, phase_spec,
                                                  commit)
     conditional_items, conditional_artifacts = copy_conditional(
@@ -804,21 +859,23 @@ def validate_bundle(output_dir: Path, *, require_gate_tag: bool = True) -> dict:
     manifest_hash = contract.file_sha256(MANIFEST)
     contract.validate_phase_spec(phase_spec, fixtures, manifest_hash)
     commit = payload["commit"]
-    require(commit == git_output(["rev-parse", "HEAD"]),
-            "evidence commit is not current HEAD")
+    ancestor = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=ROOT,
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=False)
+    require(ancestor.returncode == 0,
+            "evidence commit is not an ancestor of the validated checkout")
     require(payload["phase_spec_sha256"] == file_sha256(PHASE_SPEC),
             "PhaseSpec hash drifted")
     host = payload["host_matrix"]
-    require(host == {"host_arch": platform.machine(), "os": platform.system(),
-                     "bitness": struct.calcsize("P") * 8,
-                     "host_32_status": "not_verified"},
+    require(host == phase_spec["measurement"]["host_matrix"],
             "host matrix identity drifted")
     provenance = payload["provenance"]
     require(provenance["fixture_manifest_sha256"] == manifest_hash,
             "fixture manifest identity drifted")
     require(provenance["validator_sha256"] == file_sha256(Path(__file__)),
             "validator hash drifted")
-    require(provenance["source_tree_sha256"] == baseline.source_tree_sha256(),
+    require(provenance["source_tree_sha256"] ==
+            committed_source_tree_sha256(commit),
             "source tree identity drifted")
     if payload["decision"]["result"] == "pass":
         require(provenance["worktree_dirty"] is False,
@@ -1149,6 +1206,42 @@ def selftest() -> dict:
             checks += 1
         else:
             raise EvidenceError("selftest accepted failed test summary")
+
+        commit = git_output(["rev-parse", "HEAD"])
+        identity = {
+            "head": commit, "worktree": "b" * 64,
+            "build_dir": str(root / "build"),
+            "toolchain_sha256": "c" * 64,
+            "cmake_cache_sha256": "d" * 64,
+            "build_artifacts_sha256": "e" * 64, "base": None,
+        }
+        ctest_dir = root / "ctest"
+        gates_dir = root / "gates"
+        closeout_dir = root / "closeout"
+        host_dir = root / "host"
+        acceptance_bundle.fake_phase(ctest_dir, "ctest", identity,
+                                     "frontend.performance_unit", "ctest")
+        acceptance_bundle.fake_phase(gates_dir, "gates", identity,
+                                     "adversarial.frontend_performance", "ctest")
+        acceptance_bundle.fake_phase(closeout_dir, "closeout", identity,
+                                     "closeout:fake", "command")
+        acceptance_bundle.fake_phase(
+            host_dir, "ctest", identity, "frontend.performance_scale", "ctest",
+            *sorted(acceptance_bundle.G16C_HOST_CTEST_IDS -
+                    {"frontend.performance_scale"}))
+        acceptance_args = argparse.Namespace(
+            acceptance_dir=None, ctest_report_dir=ctest_dir,
+            gates_report_dir=gates_dir, closeout_report_dir=closeout_dir,
+            host_ctest_report_dir=host_dir)
+        discovered, host = discover_acceptance(acceptance_args, commit)
+        require(host is not None and
+                {record["id"] for record in host["records"]} ==
+                set(acceptance_bundle.G16C_HOST_CTEST_IDS),
+                "separate host acceptance reports were not merged")
+        require("frontend.performance_unit" in
+                {record["id"] for record in discovered["ctest"]["records"]},
+                "separate core acceptance report was not discovered")
+        checks += 1
     return {"acceptance_criteria": len(AC_TEST_MAP), "negative_cases": checks - 1,
             "checks": checks}
 
@@ -1161,7 +1254,11 @@ def main(argv: list[str] | None = None) -> int:
     generate_parser.add_argument("--time-build-dir", required=True, type=Path)
     generate_parser.add_argument("--reports-dir", required=True, type=Path)
     generate_parser.add_argument("--mutations-dir", required=True, type=Path)
-    generate_parser.add_argument("--acceptance-dir", required=True, type=Path)
+    generate_parser.add_argument("--acceptance-dir", type=Path)
+    generate_parser.add_argument("--ctest-report-dir", type=Path)
+    generate_parser.add_argument("--gates-report-dir", type=Path)
+    generate_parser.add_argument("--closeout-report-dir", type=Path)
+    generate_parser.add_argument("--host-ctest-report-dir", type=Path)
     generate_parser.add_argument("--asan-build-dir", type=Path,
                                  default=ROOT / ".tmp/build-asan")
     generate_parser.add_argument("--asan-log", type=Path)
@@ -1174,16 +1271,38 @@ def main(argv: list[str] | None = None) -> int:
     verify_parser = mode.add_parser("verify")
     verify_parser.add_argument("--bundle", required=True, type=Path)
     verify_parser.add_argument("--allow-fail", action="store_true")
+    verify_parser.add_argument("--repo")
+    verify_parser.add_argument("--workflow")
+    verify_parser.add_argument("--ref")
+    verify_parser.add_argument("--commit")
+    verify_parser.add_argument("--require-attestation", action="store_true")
     mode.add_parser("selftest")
     args = parser.parse_args(argv)
     try:
         if args.mode == "selftest":
             result = selftest()
         elif args.mode == "generate":
+            if args.acceptance_dir is None:
+                require(all(value is not None for value in (
+                    args.ctest_report_dir, args.gates_report_dir,
+                    args.closeout_report_dir)),
+                    "separate ctest, gates and closeout report directories are required")
+            else:
+                require(all(value is None for value in (
+                    args.ctest_report_dir, args.gates_report_dir,
+                    args.closeout_report_dir)),
+                    "--acceptance-dir cannot be combined with separate report directories")
             args.commit = args.commit or git_output(["rev-parse", "HEAD"])
             result = generate(args)
         else:
             result = validate_bundle(args.bundle, require_gate_tag=not args.allow_fail)
+            if args.require_attestation:
+                require(all(isinstance(value, str) and value for value in (
+                    args.repo, args.workflow, args.ref, args.commit)),
+                    "attestation verification requires repo, workflow, ref and commit")
+                acceptance_bundle.verify_attestation(
+                    args.bundle.resolve() / "evidence.json", repo=args.repo,
+                    workflow=args.workflow, ref=args.ref, commit=args.commit)
     except (EvidenceError, contract.ContractError, thresholds.ThresholdError,
             OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"frontend-performance evidence: {exc}", file=sys.stderr)

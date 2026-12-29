@@ -29,6 +29,14 @@ CONTENT_FIELDS = ("head", "worktree", "toolchain_sha256",
                   "cmake_cache_sha256", "build_artifacts_sha256")
 CTEST_EXCLUDES = (r"^adversarial\.", r"^conformance\.s10_long_branch$")
 HOST_CTEST_ID = "frontend.memory_time"
+HOST_CTEST_IDS = frozenset({
+    "frontend.memory_time",
+    "frontend.performance_scale",
+    "frontend.performance_time",
+    "frontend.performance_final",
+    "frontend.performance_source_files",
+})
+G16C_HOST_CTEST_IDS = HOST_CTEST_IDS - {"frontend.memory_time"}
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 REPOSITORY_RE = re.compile(r"[^/\s]+/[^/\s]+\Z")
 
@@ -193,24 +201,37 @@ def content_identity(identity: dict) -> dict:
     return result
 
 
-def merge_host_ctest(core: dict, host: dict) -> dict:
+def merge_host_ctests(core: dict, hosts: list[dict]) -> dict:
+    if not hosts:
+        return core
     core_identity = core["identity"]
-    host_identity = host["identity"]
-    require(host_identity.get("head") == core_identity.get("head"),
-            "host ctest: commit identity does not match core ctest")
-    require(host_identity.get("worktree") == core_identity.get("worktree"),
-            "host ctest: worktree identity does not match core ctest")
-    host_records = host["records"]
-    require({record["id"] for record in host_records} == {HOST_CTEST_ID},
-            "host ctest: expected only frontend.memory_time evidence")
-    require(all(record["status"] == acceptance.PASSED for record in host_records),
-            "host ctest: evidence is not fully passing")
+    host_records = []
+    seen = set()
+    for host in hosts:
+        host_identity = host["identity"]
+        require(host_identity.get("head") == core_identity.get("head"),
+                "host ctest: commit identity does not match core ctest")
+        require(host_identity.get("worktree") == core_identity.get("worktree"),
+                "host ctest: worktree identity does not match core ctest")
+        for record in host["records"]:
+            require(record["id"] not in seen,
+                    f"host ctest: duplicate host-only test {record['id']}")
+            require(record["status"] == acceptance.PASSED,
+                    "host ctest: evidence is not fully passing")
+            seen.add(record["id"])
+            host_records.append(record)
+    require(seen == set(HOST_CTEST_IDS),
+            "host ctest: expected the complete host-only test set")
     core_ids = {record["id"] for record in core["records"]}
-    require(HOST_CTEST_ID not in core_ids,
-            "host ctest: frontend.memory_time duplicates core ctest evidence")
-    records = list(core["records"]) + list(host_records)
+    require(not (HOST_CTEST_IDS & core_ids),
+            "host ctest: host-only tests duplicate core ctest evidence")
+    records = list(core["records"]) + host_records
     return {**core, "records": records,
             "summary": acceptance.state_summary(records)}
+
+
+def merge_host_ctest(core: dict, host: dict) -> dict:
+    return merge_host_ctests(core, [host])
 
 
 def create_bundle(args: argparse.Namespace) -> dict:
@@ -228,12 +249,12 @@ def create_bundle(args: argparse.Namespace) -> dict:
     selected = tuple(reports)
     discovered = {phase: discover_phase(reports[phase], phase)
                   for phase in selected}
-    host_ctest = None
-    host_report_dir = None
-    if args.host_ctest_report_dir is not None:
-        host_report_dir = args.host_ctest_report_dir.resolve()
-        host_ctest = discover_phase(host_report_dir, "ctest")
-        discovered["ctest"] = merge_host_ctest(discovered["ctest"], host_ctest)
+    host_ctests = []
+    host_report_dirs = []
+    for report_dir in args.host_ctest_report_dirs:
+        host_report_dirs.append(report_dir.resolve())
+        host_ctests.append(discover_phase(report_dir.resolve(), "ctest"))
+    discovered["ctest"] = merge_host_ctests(discovered["ctest"], host_ctests)
     identity = content_identity(discovered["ctest"]["identity"])
     for phase in selected[1:]:
         if content_identity(discovered[phase]["identity"]) != identity:
@@ -254,13 +275,17 @@ def create_bundle(args: argparse.Namespace) -> dict:
     write_json(output / "provenance.json", provenance)
     phases = {}
     for phase in selected:
-        if phase == "ctest" and host_ctest is not None:
+        if phase == "ctest" and host_ctests:
             core_records = copy_evidence(
                 [record for record in discovered["ctest"]["records"]
-                 if record["id"] != HOST_CTEST_ID],
+                 if record["id"] not in HOST_CTEST_IDS],
                 reports[phase], output, phase)
-            host_records = copy_evidence(host_ctest["records"], host_report_dir,
-                                         output, phase, namespace="host")
+            host_records = []
+            for index, (host, report_dir) in enumerate(zip(host_ctests,
+                                                           host_report_dirs)):
+                host_records += copy_evidence(
+                    host["records"], report_dir, output, phase,
+                    namespace=f"host-{index}")
             records = core_records + host_records
         else:
             records = copy_evidence(discovered[phase]["records"], reports[phase],
@@ -478,12 +503,16 @@ def selftest() -> int:
         fake_phase(reports["closeout"], "closeout", identity,
                    "closeout:fake", "command")
         host_report = root / "host-ctest"
-        fake_phase(host_report, "ctest", identity, HOST_CTEST_ID, "ctest")
+        fake_phase(host_report, "ctest", identity, "frontend.memory_time", "ctest")
+        g16c_host_report = root / "g16c-host-ctest"
+        fake_phase(g16c_host_report, "ctest", identity,
+                   "frontend.performance_scale", "ctest",
+                   *sorted(G16C_HOST_CTEST_IDS - {"frontend.performance_scale"}))
         output = root / "bundle"
         create_args = argparse.Namespace(
             ctest_report_dir=reports["ctest"], gates_report_dir=reports["gates"],
             closeout_report_dir=reports["closeout"], output=output,
-            host_ctest_report_dir=host_report,
+            host_ctest_report_dirs=[host_report, g16c_host_report],
             repository="owner/repo", workflow=".github/workflows/ci.yml",
             run_id=1, event="push", ref="refs/tags/v0.0.50",
             created_at="2026-12-15T00:00:00Z", runner_os="Linux",
@@ -494,7 +523,8 @@ def selftest() -> int:
             workflow=".github/workflows/ci.yml", event="push",
             ref="refs/tags/v0.0.50", no_attestation=True,
             expected_ids={
-                "ctest": ["conformance.fake", "conformance.fake2", HOST_CTEST_ID],
+                "ctest": ["conformance.fake", "conformance.fake2",
+                          *sorted(HOST_CTEST_IDS)],
                 "gates": ["adversarial.fake"],
                 "closeout": ["closeout:fake"],
             })
@@ -641,7 +671,8 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--ctest-report-dir", type=Path, required=True)
     create.add_argument("--gates-report-dir", type=Path, required=True)
     create.add_argument("--closeout-report-dir", type=Path)
-    create.add_argument("--host-ctest-report-dir", type=Path)
+    create.add_argument("--host-ctest-report-dir", dest="host_ctest_report_dirs",
+                        action="append", type=Path, default=[])
     create.add_argument("--output", type=Path, required=True)
     create.add_argument("--repository", required=True)
     create.add_argument("--workflow", required=True)

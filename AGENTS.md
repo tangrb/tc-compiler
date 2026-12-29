@@ -112,8 +112,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   构建与发布复用门禁结果，且强制校验 G11 签名证据。发布审计还强制 action SHA 固定、
   默认只读权限、禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit 与
   候选目录限定清理。`tests/adversarial/` 提供独立算术/诊断/指针 Oracle、文件身份攻击、
-   发布工作流负向变异与关键源码变异测试；push/tag/`workflow_dispatch` 的 macOS `g16-evidence`
-   job 生成并签名 G16a/G16b bundle，reports、stress/reproducible 与 ASan 准备 job 同 Linux matrix 并行，Release 强制验证。`UBScan` 不是仓库工作流；UBSan 已包含在
+    发布工作流负向变异与关键源码变异测试；push/tag/`workflow_dispatch` 的 macOS `g16-evidence`
+   与 `g16c-evidence` job 生成并签名 G16a/G16b/G16c bundle，reports、stress/reproducible、G16c B1–Bfc
+   与 ASan 准备 job 同 Linux matrix 并行，Release 强制验证。`UBScan` 不是仓库工作流；UBSan 已包含在
   `ASan` 工作流中。合成 `tc_ir_pc` 使用
   64 位 `uint64`，架构 pc 仍为 `code_ptr`（AArch64 64 位，ARM32/RISC-V32 32 位），
   ARM/RISC-V 的 Z0 kind=2 已被接受；ARM 客户端需 `set arm force-mode thumb`。
@@ -131,7 +132,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.51 已交付发布编排与发布安全加固；G15 PASS，v0.0.51 已正式发布。
 - 0.0.52 G16a/G16b 已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、W32 DI 自动化与证据 bundle v2；G16a/G16b PASS，v0.0.52 已正式发布。
 - 当前门禁契约：G16 passing evidence 要求 annotated rollback tag 精确指向 evidence commit；
-  长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 顶层默认 `contents: read`；AOT 工作区清理记录父目录
+  长分支日志/JUnit 纳入签名 G16a/G16b bundle，G16c bundle 绑定 B0–Bfc 报告、host acceptance、正式变异与 ASan；
+  CI 顶层默认 `contents: read`；AOT 工作区清理记录父目录
   fd、叶子名和目录身份，替换时返回 70 并保留替换项。
 
 ### 测试与自动化
@@ -143,7 +145,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。CTest 通过 `TC_TEST_JOBS` 与默认资源规格
   避免嵌套并发；`tests/acceptance.py` 提供确定性分片、身份绑定续跑、JUnit/JSON 证据与聚合，
   `tests/tools/acceptance_report.py` 提供耗时分位数和基础设施超时校准建议，不改变语义 deadline 或性能阈值。
-- CI 分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量，且全量回退使用单批 CTest；push/tag/`workflow_dispatch` 复用校验过的 Linux Release statistics build，core 运行 4 个 correctness 与 4 个固定 evidence 分片，gates 运行 2 个分片；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 `frontend.performance_time`；macOS build、host、隔离长分支证据与 G16 准备合并为单个 job，避免多次获取 hosted runner，最终 bundle 在 Linux 组装、签名和上传；core/evidence/gates 使用 1500/1500/900 秒软预算并生成 `timing.json`。性能、longterm 和扩展 fuzz 由独立 nightly 工作流运行，长分支由 macOS 隔离证据与 Release 独立复跑覆盖。
+- CI 分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量，且全量回退使用单批 CTest；push/tag/`workflow_dispatch` 复用校验过的 Linux Release statistics build，core 运行 4 个 correctness 与 4 个固定 evidence 分片，gates 运行 2 个分片；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time` 与 G16c host-bound 性能测试，macOS 生成隔离 acceptance、B1–Bfc 报告与 ASan 证据，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b/G16c bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 host-only 性能测试集合；macOS build、host、隔离长分支证据与 G16/G16c 准备合并为单个 job，避免多次获取 hosted runner，最终 bundle 在 Linux 组装、签名和上传；core/evidence/gates 使用 1500/1500/900 秒软预算并生成 `timing.json`。性能、longterm 和扩展 fuzz 由独立 nightly 工作流运行，长分支由 macOS 隔离证据与 Release 独立复跑覆盖。
 - macOS 日常验证：`python3 tests/run.py --preset macos-dev --parallel` 运行 Release statistics fast 套件，构建与 CTest 最多 4 路并行；`python3 tests/run.py --preset macos-dev-full --parallel` 使用独立构建、内部 2 并发与 CTest 2 路并行，并自动构建 `<build-dir>-time` 的 Stats OFF 伴随构建供 G16c 观测报告使用。完整套件不盲目拉高 CTest 并发，避免 QEMU 资源争用。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
@@ -166,7 +168,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 门禁：G0–G15 PASS；G16a/G16b/G16c PASS；
   0.0.48、0.0.49、0.0.50、0.0.51、0.0.52 均已正式发布。
    默认构建注册 CTest 总数 173（fast 91）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 189 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 27 项（19 fast、8 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 28 项，见 `docs/gates/README.md`。
+   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟、隔离长分支与 G16c host-bound 性能证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 27 项（19 fast、8 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 28 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

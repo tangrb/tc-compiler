@@ -84,7 +84,8 @@ runtime size/layout, inline assembly, backend efficiency, harness cleanup, accep
 resume and source/evidence mutation. Inline-asm coverage includes frozen raw-asm
 frontend subcases and expanded samples. Release-workflow coverage includes
 structure/mutation/shell checks for gate identity, permissions, evidence wiring,
-bundles, shards, signing and fail-closed behavior.
+bundles, shards, signing and fail-closed behavior, including G16c host acceptance,
+evidence-bundle attestation and R2 cross-version gate-tag validation.
 
 The G16c entries cover local-index visibility and mapping, member/field/CT/IR/label
 identity, dynamic AOT source-file ordering and determinism, and performance-report

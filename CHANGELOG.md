@@ -8,6 +8,7 @@
 - G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`：交付编译性能架构、确定性 fixture/报告与前端索引；三后端共享动态有序 source-file 表与确定性 hash，移除固定 256 文件上限，并覆盖 255/256/257 产物边界、trap/location 引用、OOM/清理与产品对抗。
 - M4 已实现 Bfc 规模/拟合与 B0/Bfc 配对报告、`G16c-MUT-01`–`G16c-MUT-16` 正式变异证据，以及绑定完整测量矩阵、严格 JUnit、closeout 与 annotated tag 的 G16c evidence bundle 生成/校验工具。
 - G16c 已 PASS：干净候选提交 `e621cff2` 上的完整回归、正式变异、ASan/UBSan 与 evidence bundle 均通过；annotated rollback tag 为 `gate-v0.0.53-g16c`，G17 前置条件已满足。
+- CI/Release 已扩展 G16c host-bound 性能证据、B1–Bfc 报告、正式变异与 ASan 装配链路，并增加 R2 跨版本 gate tag/N/A 校验。
 
 ## [0.0.52]
 

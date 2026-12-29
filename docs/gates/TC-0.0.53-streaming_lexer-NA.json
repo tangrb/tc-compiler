@@ -1,0 +1,13 @@
+{
+  "schema": "tc-gate-na-v1",
+  "version": "0.0.53",
+  "item": "streaming_lexer",
+  "status": "not_applicable",
+  "reason": "Frozen B0 FP-COMMENT control fixtures and semantic-dense operation reports do not identify Lex/Parse as the dominant G16c bottleneck; no streaming-lexer scope or threshold was frozen.",
+  "counts_as_delivered_capability": false,
+  "evidence": [
+    "docs/gates/TC-G16c门禁报告-0.0.53.md",
+    "tests/fixtures/frontend_performance/b0/FP-COMMENT-05.json",
+    "tests/fixtures/frontend_performance/b0/FP-COMMENT-40.json"
+  ]
+}
