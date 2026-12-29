@@ -88,7 +88,7 @@ bundles, shards, signing and fail-closed behavior.
 
 The G16c entries cover local-index visibility and mapping, member/field/CT/IR/label
 identity, dynamic AOT source-file ordering and determinism, and performance-report
-integrity. Formal G16c mutation evidence remains M4 work; see the
+integrity. Formal `G16c-MUT-01`–`G16c-MUT-16` evidence is registered and passing; see the
 [G16c acceptance plan](../../docs/plans/TC-G16c验收方案-0.0.53.md).
 
 ## Mutation build strategy

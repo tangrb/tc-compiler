@@ -102,7 +102,7 @@ Chinese: [README.md](README.md)。
 | [G13 gate record](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
 | [G14 gate record](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 conclusion, evidence entry points and current limits |
 | [G15 gate record](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration/local conclusion, evidence entry points and current limits |
-| [0.0.53 G16c record](gates/TC-G16c门禁报告-0.0.53.md) | Frozen G16c M0–M3 conclusion, stage scope, evidence entry points, reproduction commands and limits |
+| [0.0.53 G16c record](gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS conclusion, evidence commit, rollback tag, evidence entry points and limits |
 | [0.0.52 G16 record](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b core frontend-memory and scale-expansion gates, Bfa/Bfb, M4 N/A, evidence bundles and release status |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |
 | [Acceptance bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | Candidate/ASan content identity, phase summaries, evidence and file hashes |

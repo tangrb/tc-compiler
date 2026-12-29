@@ -103,7 +103,7 @@ English: [README.en.md](README.en.md)。
 | [G13 门禁报告](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
 | [G14 门禁报告](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 结论、证据入口与当前限制 |
 | [G15 门禁报告](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 发布编排/G15 本地结论、证据入口与当前限制 |
-| [0.0.53 G16c 记录](gates/TC-G16c门禁报告-0.0.53.md) | G16c M0–M3 冻结结论、M4 工具、证据入口、复现命令与最终门禁限制 |
+| [0.0.53 G16c 记录](gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS 结论、evidence commit、rollback tag、证据入口与当前限制 |
 | [0.0.52 G16 记录](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b 核心前端内存与规模扩展门禁、Bfa/Bfb、M4 N/A、证据 bundle 与正式发布状态 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [候选验收 bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | candidate/ASan bundle 的内容身份、阶段汇总、证据与文件哈希 |

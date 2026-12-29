@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in TC-Compiler. G0–G16b are PASS: the 0.0.46 clean-sheet
+Thanks for your interest in TC-Compiler. G0–G16c are PASS: the 0.0.46 clean-sheet
 baseline, 0.0.47 toolchain/project model, 0.0.48 runtime modularization, 0.0.49 backend efficiency,
 0.0.50 inline assembly/private intrinsics and 0.0.51 release orchestration and safety hardening are delivered.
 Its [language standard](docs/standards/TC语言及编译器标准-0.0.50.md),
@@ -11,7 +11,7 @@ Later version order is defined in the
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
 The latest released branch is **`tc-0.0.52`**, with G16a/G16b PASS. The current
-development branch is **`tc-0.0.53`**; G16c M0–M3 are frozen with rollback point `m3-v0.0.53`. M4 tooling is implemented, while final evidence and the gate tag await confirmation.
+development branch is **`tc-0.0.53`**; G16c is PASS with rollback tag `gate-v0.0.53-g16c`.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -45,7 +45,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Latest released branch: `tc-0.0.52` with G16a/G16b PASS; current development branch: `tc-0.0.53`, with G16c M0–M3 frozen, rollback point `m3-v0.0.53`, and M4 next.
+- Latest released branch: `tc-0.0.52` with G16a/G16b PASS; current development branch: `tc-0.0.53`, with G16c PASS and rollback tag `gate-v0.0.53-g16c`.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
@@ -128,7 +128,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-The default build registers 173 tests (91 fast), and the statistics build registers 189 tests. There are 2 automation gates and 51 closing checks. G0–G16b PASS and v0.0.52 is released. G16c M0–M3 are frozen with rollback point `m3-v0.0.53`; M4 tooling is implemented, while final evidence and the gate tag await confirmation.
+The default build registers 173 tests (91 fast), and the statistics build registers 189 tests. There are 2 automation gates and 51 closing checks. G0–G16c PASS and v0.0.52 is released. The G16c rollback tag is `gate-v0.0.53-g16c`.
 PRs run fast/impacted tests with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated long-branch evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`, and ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. macOS build, host, long-branch evidence and G16 preparation share one job to avoid repeated hosted-runner acquisition; `frontend.memory_time` produces isolated acceptance evidence on macOS, and Linux validates it against the macOS build artifact before assembling, attesting and uploading the final bundle. `conformance.s10_long_branch` log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

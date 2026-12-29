@@ -12,8 +12,8 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Contract version | `2` |
 | Toolchain version | `0.0.52` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, and 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening |
-| Gates | G0–G15 PASS; G16a/G16b PASS |
-| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c M0–M3 are frozen on `tc-0.0.53` with rollback point `m3-v0.0.53`; M4 tooling is implemented, while final evidence and the gate tag await confirmation |
+| Gates | G0–G15 PASS; G16a/G16b/G16c PASS |
+| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c on `tc-0.0.53` is PASS with rollback tag `gate-v0.0.53-g16c`, and R2 release-freeze preparation is complete |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -289,8 +289,8 @@ publication.
 - PRs run fast and impacted tests, with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated `conformance.s10_long_branch` evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`; macOS records it as isolated acceptance evidence, and Linux validates that report against the macOS build artifact before merging it into the G16a/G16b bundles. ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. Long-branch log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/665.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
-- **G0–G16b PASS; v0.0.52 is released.** The current language/contract versions are 0.0.50/2.
-- G16c M0–M3 are frozen: frontend local/member/field/CT/IR/label indexes, dynamic AOT source-file tables and performance telemetry are delivered, with rollback point `m3-v0.0.53`. M4 Bfc/fit, formal mutation and evidence-bundle tooling is implemented; the final gate still requires clean-candidate evidence and an annotated tag, and G17 must wait for G16c to pass.
+- **G0–G16c PASS; v0.0.52 is released.** The current language/contract versions are 0.0.50/2.
+- G16c is closed: frontend indexes, dynamic AOT source-file tables, telemetry, Bfc scale/fit reports, all 16 formal mutations and the evidence bundle are delivered. The evidence commit is `e621cff2`, and the rollback tag is `gate-v0.0.53-g16c`.
 - 0.0.52 G16a/G16b pass and are included in the v0.0.52 release. Active rollback tags are recorded in the PhaseSpec.
 - Current gate contracts require rollback tags to point exactly at the evidence commit, include long-branch log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and record AOT workspace parent-fd/leaf/directory identity with fail-closed replacement handling. `release.layout` covers symlinked-TMPDIR path redaction.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
@@ -376,7 +376,7 @@ from `PATH`.
 | [TC Development Test Plan 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixtures, metrics, sampling, CTests, 16 mutations, stage exits and rollback |
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
 | [TC G16c Acceptance Plan 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
-| [0.0.53 G16c record](docs/gates/TC-G16c门禁报告-0.0.53.md) | Frozen G16c M0–M3 conclusion, stage scope, evidence entry points and limits |
+| [0.0.53 G16c record](docs/gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS conclusion, evidence commit, rollback tag, evidence entry points and limits |
 | [0.0.52 G16 record](docs/gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b core frontend-memory and scale-expansion gates, Bfa/Bfb, M4 N/A, evidence bundles and release status |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |

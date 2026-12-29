@@ -174,8 +174,8 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   frontend-memory statistics build registers 189 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
-- G0–G16b are PASS; versions 0.0.48 through 0.0.52 are released.
-- G16c M0–M3 are frozen with rollback point `m3-v0.0.53`; M4 tooling is implemented, while the final gate still requires clean-candidate evidence and an annotated tag. G17 stays blocked until G16c passes.
+- G0–G16c are PASS; versions 0.0.48 through 0.0.52 are released.
+- G16c is PASS with evidence commit `e621cff2` and annotated rollback tag `gate-v0.0.53-g16c`; the G17 prerequisite is satisfied.
 - Wall-clock time remains observational; no universal compile-time improvement is claimed.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and

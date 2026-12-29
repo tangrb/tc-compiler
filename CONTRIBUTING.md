@@ -1,6 +1,6 @@
 # 贡献指南
 
-感谢关注 TC-Compiler。G0–G16b 全部通过：
+感谢关注 TC-Compiler。G0–G16c 全部通过：
 0.0.46 clean-sheet 基线、0.0.47 工具链与工程模型、0.0.48 运行时模块化、0.0.49 后端执行效率、
 0.0.50 内联汇编与私有 intrinsics、0.0.51 发布编排与发布安全加固均已交付。其[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
@@ -8,7 +8,7 @@
 [TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS。当前开发分支为 **`tc-0.0.53`**，G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`；M4 工具已实现，最终证据与 gate tag 待确认。
+最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS。当前开发分支为 **`tc-0.0.53`**，G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c`。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -41,7 +41,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；当前开发分支：`tc-0.0.53`，G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`，M4 是下一步。
+- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；当前开发分支：`tc-0.0.53`，G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c`。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -112,7 +112,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 173 项（fast 91），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 189 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16b 全部通过，v0.0.52 已正式发布；G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`，M4 工具已实现，最终证据与 gate tag 待确认。
+默认构建注册 173 项（fast 91），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 189 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c rollback tag 为 `gate-v0.0.53-g16c`。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics
 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的

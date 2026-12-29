@@ -333,7 +333,7 @@ G16c 的[详细设计](../docs/designs/TC编译性能架构与算法复杂度设
 [PhaseSpec](../docs/plans/TC-PhaseSpec-0.0.53.json)与
 [验收方案](../docs/plans/TC-G16c验收方案-0.0.53.md)已冻结。G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`：确定性 fixture/报告、
 前端局部/成员/字段/CT/IR/标签索引、直接映射、性能遥测，以及三后端动态有序 source-file 表与确定性 hash 已交付。
-M4 的 Bfc 规模/拟合、正式变异与 evidence bundle 工具已实现；最终门禁仍须由干净候选提交、完整回归证据与 annotated gate tag 确认，G17 必须等待 G16c 完整通过。
+M4 的 Bfc 规模/拟合、正式变异与 evidence bundle 已交付；G16c 已 PASS，evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c`。
 
 ```sh
 cmake -S . -B .tmp/build-0.0.53 -DCMAKE_BUILD_TYPE=Release \
@@ -628,8 +628,8 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 ## 当前验证状态
 
 - 默认构建注册 173 项 CTest（fast 91）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 189 项。
-- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16b 全部通过，v0.0.52 已正式发布。
-- 0.0.53/G16c M0–M3 已冻结：前端索引、性能遥测与三后端动态 source-file 表已交付，回滚点为 `m3-v0.0.53`；M4 的 Bfc、正式变异与 evidence bundle 工具已实现，最终门禁待干净候选证据与 annotated tag 确认，G17 须等待 G16c 通过。
+- 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
+- 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c`。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。

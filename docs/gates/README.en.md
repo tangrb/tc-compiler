@@ -31,13 +31,13 @@ semantic authorities.
 | G15 | 0.0.51 release orchestration and safety | **PASS** | [Gate report](TC-G15门禁报告-0.0.51.md), [Development test plan](../plans/TC开发计划-0.0.51.md), [Detailed design](../designs/TC发布编排详细设计-0.0.51.md) |
 | G16a | 0.0.52 core frontend memory | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md), [Detailed design](../designs/TC前端内存优化设计-0.0.52.md) |
 | G16b | 0.0.52 scale expansion | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md) |
-| G16c | 0.0.53 compile-performance architecture and algorithmic complexity | M0–M3 frozen; M4 tooling implemented, final evidence/tag pending | [G16c record](TC-G16c门禁报告-0.0.53.md), [Development test plan](../plans/TC开发计划-0.0.53.md), [Detailed design](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json), [Acceptance plan](../plans/TC-G16c验收方案-0.0.53.md) |
+| G16c | 0.0.53 compile-performance architecture and algorithmic complexity | **PASS** | [G16c record](TC-G16c门禁报告-0.0.53.md), [Development test plan](../plans/TC开发计划-0.0.53.md), [Detailed design](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json), [Acceptance plan](../plans/TC-G16c验收方案-0.0.53.md) |
 
 ## Current conclusion
 
-- G0–G16b PASS; v0.0.52 is released, and the current language/contract versions are 0.0.50/2.
+- G0–G16c PASS; v0.0.52 is released, and the current language/contract versions are 0.0.50/2.
 - G16a/G16b pass and are included in the v0.0.52 release; signed evidence, CI/ASan and Release acceptance are complete.
-- G16c M0–M3 are frozen with rollback point `m3-v0.0.53`: the compile-performance architecture, deterministic fixtures/reports, frontend local/member/field/CT/IR/label indexes and three-backend dynamic source-file table are delivered. M4 Bfc/fit, formal mutation and evidence-bundle tooling is implemented; the final gate still requires clean-candidate evidence and an annotated tag. G16c is a mandatory prerequisite for G17, R1/`v0.0.52` is unchanged and G16c belongs to R2.
+- G16c is PASS: evidence commit `e621cff205be8a2de8d06ea7168119e97de58d0d`, annotated rollback tag `gate-v0.0.53-g16c`. G16c is a mandatory prerequisite for G17, R1/`v0.0.52` is unchanged and G16c belongs to R2.
 - The default suite registers 173 CTests (91 fast); the statistics build registers 189 CTests. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
 - Evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan/long-branch evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision.
 - Current gate contracts require rollback tags to point exactly at the evidence commit, include long-branch log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and fail closed on AOT workspace replacement. `release.layout` covers symlinked-TMPDIR path redaction.
