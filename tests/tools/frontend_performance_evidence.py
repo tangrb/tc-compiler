@@ -34,6 +34,7 @@ SCHEMA = ROOT / "docs/gates/schemas/g16c-evidence.schema.json"
 PHASES = ("B0", "B1", "B2", "B3", "Bfc")
 REPORT_KINDS = ("deterministic_core", "observational_full")
 TAG_RE = re.compile(r"gate-v0\.0\.53-g16c(?:-corrective-[1-9][0-9]*)?\Z")
+G16C_HOST_INCLUDE = r"^frontend\.performance_(scale|time|final|source_files)$"
 ASAN_TESTS = {
     "toolchain.frontend_performance_contract",
     "toolchain.frontend_performance_fixtures",
@@ -323,6 +324,33 @@ def acceptance_report_dir(args: argparse.Namespace, phase: str) -> Path:
     return getattr(args, f"{phase}_report_dir").resolve()
 
 
+def validate_host_acceptance(host: dict, build_dir: Path, commit: str) -> None:
+    identity = host["identity"]
+    require(identity.get("schema") == acceptance.SCHEMA,
+            "host ctest: unsupported acceptance identity schema")
+    require(identity.get("head") == commit,
+            "host ctest: acceptance commit does not match evidence commit")
+    require(identity.get("worktree") == acceptance.worktree_fingerprint(),
+            "host ctest: acceptance worktree identity does not match")
+    require(identity.get("phase") == "ctest", "host ctest: acceptance phase is not ctest")
+    require(identity.get("shard_count") == 1, "host ctest: expected exactly one shard")
+    require(identity.get("evidence_shards") == 0,
+            "host ctest: evidence shards are not valid for host-only tests")
+    require(identity.get("base") is None, "host ctest: unexpected base revision")
+    require(identity.get("selection") == {
+        "include": [G16C_HOST_INCLUDE], "exclude": [], "labels": [],
+    }, "host ctest: selection is not the isolated G16c host-only test set")
+    build_dir = build_dir.resolve()
+    expected_identity = {
+        "toolchain_sha256": acceptance_bundle.sha256_file(build_dir / "tc-toolchain.json"),
+        "cmake_cache_sha256": acceptance_bundle.sha256_file(build_dir / "CMakeCache.txt"),
+        "build_artifacts_sha256": acceptance.build_fingerprint(build_dir),
+    }
+    for field, expected in expected_identity.items():
+        require(identity.get(field) == expected,
+                f"host ctest: {field} does not match the macOS build artifact")
+
+
 def discover_acceptance(args: argparse.Namespace,
                         commit: str) -> tuple[dict[str, dict], dict | None]:
     discovered = {}
@@ -343,11 +371,7 @@ def discover_acceptance(args: argparse.Namespace,
     if args.host_ctest_report_dir is not None:
         host = acceptance_bundle.discover_phase(args.host_ctest_report_dir.resolve(),
                                                 "ctest")
-        identity = host["identity"]
-        require(identity.get("head") == commit,
-                "host ctest: acceptance commit does not match evidence commit")
-        require(acceptance_bundle.content_identity(identity) == content,
-                "host ctest: acceptance content identity differs")
+        validate_host_acceptance(host, args.build_dir, commit)
         host_ids = {record["id"] for record in host["records"]}
         require(host_ids == set(acceptance_bundle.G16C_HOST_CTEST_IDS),
                 "host ctest: expected the complete host-only test set")
@@ -1215,6 +1239,29 @@ def selftest() -> dict:
             "cmake_cache_sha256": "d" * 64,
             "build_artifacts_sha256": "e" * 64, "base": None,
         }
+        host_build = root / "host-build"
+        host_build.mkdir()
+        (host_build / "tc-toolchain.json").write_text(
+            json.dumps({"schema": 1, "tools": {"clang": "/opt/homebrew/bin/clang"}}),
+            encoding="utf-8")
+        (host_build / "CMakeCache.txt").write_text(
+            "CMAKE_BUILD_TYPE:STRING=Release\n", encoding="utf-8")
+        (host_build / "src/driver").mkdir(parents=True)
+        (host_build / "src/driver/tc-aot").write_bytes(b"host candidate")
+        host_identity = {
+            **identity,
+            "schema": acceptance.SCHEMA,
+            "worktree": acceptance.worktree_fingerprint(),
+            "build_dir": str(host_build),
+            "toolchain_sha256": acceptance_bundle.sha256_file(
+                host_build / "tc-toolchain.json"),
+            "cmake_cache_sha256": acceptance_bundle.sha256_file(
+                host_build / "CMakeCache.txt"),
+            "build_artifacts_sha256": acceptance.build_fingerprint(host_build),
+            "evidence_shards": 0,
+            "selection": {"include": [G16C_HOST_INCLUDE],
+                          "exclude": [], "labels": []},
+        }
         ctest_dir = root / "ctest"
         gates_dir = root / "gates"
         closeout_dir = root / "closeout"
@@ -1226,13 +1273,13 @@ def selftest() -> dict:
         acceptance_bundle.fake_phase(closeout_dir, "closeout", identity,
                                      "closeout:fake", "command")
         acceptance_bundle.fake_phase(
-            host_dir, "ctest", identity, "frontend.performance_scale", "ctest",
+            host_dir, "ctest", host_identity, "frontend.performance_scale", "ctest",
             *sorted(acceptance_bundle.G16C_HOST_CTEST_IDS -
                     {"frontend.performance_scale"}))
         acceptance_args = argparse.Namespace(
             acceptance_dir=None, ctest_report_dir=ctest_dir,
             gates_report_dir=gates_dir, closeout_report_dir=closeout_dir,
-            host_ctest_report_dir=host_dir)
+            host_ctest_report_dir=host_dir, build_dir=host_build)
         discovered, host = discover_acceptance(acceptance_args, commit)
         require(host is not None and
                 {record["id"] for record in host["records"]} ==
@@ -1242,6 +1289,19 @@ def selftest() -> dict:
                 {record["id"] for record in discovered["ctest"]["records"]},
                 "separate core acceptance report was not discovered")
         checks += 1
+        bad_host_dir = root / "bad-host"
+        bad_identity = dict(host_identity, toolchain_sha256="0" * 64)
+        acceptance_bundle.fake_phase(
+            bad_host_dir, "ctest", bad_identity, "frontend.performance_scale", "ctest",
+            *sorted(acceptance_bundle.G16C_HOST_CTEST_IDS -
+                    {"frontend.performance_scale"}))
+        acceptance_args.host_ctest_report_dir = bad_host_dir
+        try:
+            discover_acceptance(acceptance_args, commit)
+        except EvidenceError:
+            checks += 1
+        else:
+            raise EvidenceError("selftest accepted a host build identity mismatch")
     return {"acceptance_criteria": len(AC_TEST_MAP), "negative_cases": checks - 1,
             "checks": checks}
 

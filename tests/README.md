@@ -272,7 +272,7 @@ B0 工具链身份、时间带与 `time_sampling`，CMake 实际编译器路径�
 ASan/UBSan 构建跳过 time-only 墙钟报告，baseline 报告只采样一次，但保留全部内存与语义检查；正式 G16 证据只从非 sanitizer
 Release 构建生成。`frontend.memory_preflight` 在同一统计构建中运行 125 组 stdin/stdout/stderr 组合，
 覆盖普通文件、pipe、`/dev/null`、关闭和终端，并验证 `/dev/null` 同源别名仍按既有身份规则返回用法错误。
-candidate acceptance bundle 会合并 macOS 隔离的 `frontend.memory_time` 与 G16c host-bound 性能证据，确保 Release 验证的 ctest item set 完整。
+candidate acceptance bundle 与 G16a/G16b 的 full-regression JUnit 会合并 macOS 隔离的 `frontend.memory_time` 与 G16c host-bound 性能证据，确保 Release 验证的 ctest item set 完整。
 ASan acceptance bundle 验证会排除 sanitizer 不支持的 `frontend.memory_reproducible` 与 host-only 性能测试集合，候选 bundle 仍校验完整 item set。
 `frontend.memory_stats_isolation`
 验证预检后阶段恢复、空统计路径不写文件、启用后的快照形状、符号链接/输入别名拒绝，

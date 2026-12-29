@@ -472,7 +472,8 @@ def fake_phase(report_dir: Path, phase: str, identity: dict,
             item, acceptance.PASSED, duration_s=0.1,
             evidence=acceptance.evidence_record(log, report_dir)))
     phase_identity = dict(identity, phase=phase, shard_count=1,
-                          test_jobs=1, selection={})
+                          test_jobs=1, selection=identity.get("selection", {}),
+                          evidence_shards=identity.get("evidence_shards", 0))
     identity_hash = acceptance.sha256_bytes(
         acceptance.canonical_json(phase_identity))
     acceptance.write_state(

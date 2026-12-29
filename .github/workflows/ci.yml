@@ -976,6 +976,12 @@ jobs:
           name: g16-host-ctest
           path: .tmp/acceptance/ci-host
 
+      - name: Download macOS G16c host acceptance
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: g16c-host-ctest
+          path: .tmp/acceptance/ci-g16c-host
+
       - name: Download G16 long-branch evidence
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -1037,6 +1043,7 @@ jobs:
             --gates-report-dir .tmp/acceptance/ci-gates \
             --closeout-report-dir .tmp/acceptance/ci-closeout \
             --host-ctest-report-dir .tmp/acceptance/ci-host \
+            --g16c-host-ctest-report-dir .tmp/acceptance/ci-g16c-host \
             --mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl \
             --measurement B1:FM-00=.tmp/g16-stages/B1-FM-00.json \
             --measurement-binary B1:FM-00=.tmp/g16-stages/B1-FM-00.bin \
@@ -1114,6 +1121,7 @@ jobs:
             --gates-report-dir .tmp/acceptance/ci-gates \
             --closeout-report-dir .tmp/acceptance/ci-closeout \
             --host-ctest-report-dir .tmp/acceptance/ci-host \
+            --g16c-host-ctest-report-dir .tmp/acceptance/ci-g16c-host \
             --mutation-jsonl .tmp/frontend-memory-mutations/frontend-memory-mutations.jsonl \
             --measurement Bfa:FM-14=.tmp/g16-final/Bfa-FM-14.json \
             --measurement Bfa:FM-14:observational_full=.tmp/g16-final/Bfa-FM-14-observational.json \

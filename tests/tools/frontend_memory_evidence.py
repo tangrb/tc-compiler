@@ -62,6 +62,7 @@ def require(condition: bool, message: str) -> None:
 
 HOST_TIME_TEST = "frontend.memory_time"
 HOST_TIME_INCLUDE = r"^frontend\.memory_time$"
+G16C_HOST_INCLUDE = r"^frontend\.performance_(scale|time|final|source_files)$"
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -380,8 +381,9 @@ def record_testcase(record: dict, report_dir: Path) -> ET.Element | None:
     return copy.deepcopy(case)
 
 
-def validate_host_testcase(report_dir: Path, build_dir: Path,
-                           commit: str) -> tuple[ET.Element, dict, list[dict]]:
+def validate_host_acceptance(report_dir: Path, build_dir: Path, commit: str,
+                             expected_ids: set[str], include: str,
+                             label: str) -> tuple[dict[str, ET.Element], dict, list[dict]]:
     discovered, records = report_records(report_dir, "ctest")
     identity = discovered.get("identity")
     require(isinstance(identity, dict), "host ctest: acceptance identity is missing")
@@ -394,11 +396,11 @@ def validate_host_testcase(report_dir: Path, build_dir: Path,
     require(identity.get("phase") == "ctest", "host ctest: acceptance phase is not ctest")
     require(identity.get("shard_count") == 1, "host ctest: expected exactly one shard")
     require(identity.get("evidence_shards") == 0,
-            "host ctest: evidence shards are not valid for the host time test")
+            f"host ctest: evidence shards are not valid for the {label}")
     require(identity.get("base") is None, "host ctest: unexpected base revision")
     require(identity.get("selection") == {
-        "include": [HOST_TIME_INCLUDE], "exclude": [], "labels": [],
-    }, "host ctest: selection is not the isolated frontend.memory_time test")
+        "include": [include], "exclude": [], "labels": [],
+    }, f"host ctest: selection is not the isolated {label}")
     build_dir = build_dir.resolve()
     expected_identity = {
         "toolchain_sha256": acceptance_bundle.sha256_file(build_dir / "tc-toolchain.json"),
@@ -408,21 +410,37 @@ def validate_host_testcase(report_dir: Path, build_dir: Path,
     for field, expected in expected_identity.items():
         require(identity.get(field) == expected,
                 f"host ctest: {field} does not match the macOS build artifact")
-    require(len(records) == 1, "host ctest: expected exactly one acceptance record")
-    record = records[0]
-    require(record.get("id") == HOST_TIME_TEST and record.get("kind") == "ctest",
-            "host ctest: acceptance record is not frontend.memory_time")
-    case = record_testcase(record, report_dir)
-    require(case is not None, "host ctest: frontend.memory_time has no JUnit evidence")
-    return case, discovered, records
+    require({record.get("id") for record in records} == set(expected_ids),
+            f"host ctest: acceptance record set differs for the {label}")
+    require(all(record.get("kind") == "ctest" for record in records),
+            f"host ctest: acceptance record kind differs for the {label}")
+    cases = {}
+    for record in records:
+        case = record_testcase(record, report_dir)
+        require(case is not None,
+                f"host ctest: {record['id']} has no JUnit evidence")
+        cases[record["id"]] = case
+    return cases, discovered, records
+
+
+def validate_host_testcase(report_dir: Path, build_dir: Path,
+                           commit: str) -> tuple[ET.Element, dict, list[dict]]:
+    cases, discovered, records = validate_host_acceptance(
+        report_dir, build_dir, commit, {HOST_TIME_TEST}, HOST_TIME_INCLUDE,
+        "frontend.memory_time test")
+    return cases[HOST_TIME_TEST], discovered, records
 
 
 def copy_host_acceptance(report_dir: Path, discovered: dict, records: list[dict],
-                         output_dir: Path) -> list[dict]:
-    copied = acceptance_bundle.copy_evidence(records, report_dir, output_dir, "host-ctest")
+                         output_dir: Path, namespace: str = "") -> list[dict]:
+    copied = acceptance_bundle.copy_evidence(
+        records, report_dir, output_dir, "host-ctest", namespace=namespace)
     states = sorted(report_dir.glob("*/ctest/shard-*-of-*.json"))
     require(len(states) == 1, "host ctest: expected exactly one acceptance state")
-    state_target = output_dir / "evidence/host-ctest/state.json"
+    target_dir = output_dir / "evidence/host-ctest"
+    if namespace:
+        target_dir /= namespace
+    state_target = target_dir / "state.json"
     artifacts = [{
         "path": state_target.relative_to(output_dir).as_posix(),
         "sha256": copy_artifact(states[0], state_target),
@@ -432,7 +450,7 @@ def copy_host_acceptance(report_dir: Path, discovered: dict, records: list[dict]
         for key, hash_key in (("log", "log_sha256"), ("junit", "junit_sha256")):
             if key in evidence:
                 artifacts.append({"path": evidence[key], "sha256": evidence[hash_key]})
-    identity_target = output_dir / "evidence/host-ctest/identity.json"
+    identity_target = target_dir / "identity.json"
     atomic_write(identity_target, (json.dumps(discovered["identity"], indent=2,
                                               sort_keys=True) + "\n").encode("utf-8"))
     artifacts.append({
@@ -722,6 +740,19 @@ def generate(args: argparse.Namespace) -> dict:
         full_cases[HOST_TIME_TEST] = host_case
         host_artifacts = copy_host_acceptance(
             host_report_dir, host_discovered, host_records, output_dir)
+    g16c_host_dir = getattr(args, "g16c_host_ctest_report_dir", None)
+    if g16c_host_dir is not None:
+        g16c_host_dir = g16c_host_dir.resolve()
+        g16c_cases, g16c_discovered, g16c_records = validate_host_acceptance(
+            g16c_host_dir, args.build_dir, commit,
+            set(acceptance_bundle.G16C_HOST_CTEST_IDS), G16C_HOST_INCLUDE,
+            "G16c host-only test set")
+        require(not (set(g16c_cases) & set(full_cases)),
+                "host ctest: G16c host-only tests duplicate Linux or memory-time evidence")
+        full_cases.update(g16c_cases)
+        host_artifacts += copy_host_acceptance(
+            g16c_host_dir, g16c_discovered, g16c_records, output_dir,
+            namespace="g16c")
     adversarial_cases = aggregate_testcases(
         [report_dirs[1]], lambda record: record.get("id", "").startswith("adversarial."))
     closeout_case = closeout_testcase_from_reports(report_dirs[2][0])
@@ -1231,6 +1262,42 @@ def selftest() -> dict:
         require(len(host_artifacts) == 4 and all(
             file_sha256(host_output / item["path"]) == item["sha256"]
             for item in host_artifacts), "host acceptance artifacts were not retained")
+        g16c_host_report = root / "g16c-host-ctest"
+        g16c_host_report.mkdir()
+        g16c_records = []
+        for name in sorted(acceptance_bundle.G16C_HOST_CTEST_IDS):
+            log = g16c_host_report / f"{name}.log"
+            junit = g16c_host_report / f"{name}.xml"
+            log.write_bytes(b"passed\n")
+            junit.write_text(
+                '<testsuite tests="1" failures="0" errors="0" skipped="0" disabled="0">'
+                f'<testcase name="{name}"/></testsuite>', encoding="utf-8")
+            g16c_records.append(acceptance.item_record(
+                acceptance.Item(id=name, kind="ctest"), acceptance.PASSED,
+                evidence=acceptance.evidence_record(log, g16c_host_report, junit)))
+        g16c_identity = dict(host_identity, selection={
+            "include": [G16C_HOST_INCLUDE], "exclude": [], "labels": [],
+        })
+        g16c_identity_hash = acceptance.sha256_bytes(
+            acceptance.canonical_json(g16c_identity))
+        acceptance.write_state(
+            acceptance.state_path(g16c_host_report, g16c_identity_hash, "ctest", 0, 1),
+            g16c_identity, g16c_identity_hash, "ctest", 0, 1,
+            acceptance.PASSED, g16c_records)
+        g16c_cases, g16c_discovered, g16c_records = validate_host_acceptance(
+            g16c_host_report, host_build, host_commit,
+            set(acceptance_bundle.G16C_HOST_CTEST_IDS), G16C_HOST_INCLUDE,
+            "G16c host-only test set")
+        require(set(g16c_cases) == set(acceptance_bundle.G16C_HOST_CTEST_IDS),
+                "isolated G16c host acceptance validation failed")
+        g16c_output = root / "g16c-host-output"
+        g16c_output.mkdir()
+        g16c_artifacts = copy_host_acceptance(
+            g16c_host_report, g16c_discovered, g16c_records, g16c_output,
+            namespace="g16c")
+        require(g16c_artifacts and all(
+            file_sha256(g16c_output / item["path"]) == item["sha256"]
+            for item in g16c_artifacts), "G16c host acceptance artifacts were not retained")
     return {"mutations": len(MUTATION_MAP), "negative_cases": 10}
 
 
@@ -1251,6 +1318,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--closeout-report-dir", type=Path)
     parser.add_argument("--host-ctest-report-dir", type=Path,
                         help="isolated macOS frontend.memory_time acceptance report")
+    parser.add_argument("--g16c-host-ctest-report-dir", type=Path,
+                        help="isolated macOS G16c host-only acceptance report")
     parser.add_argument("--mutation-jsonl", type=Path)
     parser.add_argument("--stress-report", type=Path)
     parser.add_argument("--reproducible-report", type=Path)

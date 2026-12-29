@@ -154,10 +154,12 @@ contract check.
    because formal evidence requires the macOS B0 toolchain identity. ASan core also excludes
    `frontend.memory_reproducible` because it requires a non-sanitizer Release candidate.
    These checks remain in the single macOS build/host/G16/G16c-preparation job and
-   non-sanitizer local builds. The macOS job records isolated host acceptance reports and
-   generates the G16c B1–Bfc reports plus Stats-OFF companion build; Linux validates commit,
-   worktree, toolchain, CMake cache and build-artifact identity against the unpacked macOS
-   builds before assembling and attesting the final evidence bundles.
+   non-sanitizer local builds. The macOS job records isolated `frontend.memory_time` and
+   G16c host-only acceptance reports and generates the G16c B1–Bfc reports plus Stats-OFF
+   companion build; Linux validates commit, worktree, toolchain, CMake cache and
+   build-artifact identity against the unpacked macOS builds before merging both host
+   report sets into the candidate bundle and G16a/G16b full-regression evidence and
+   assembling and attesting the final evidence bundles.
    Core threshold CTests compare the frozen numeric thresholds across toolchains; formal
    evidence generation additionally requires the B0 toolchain identity and time bands.
   Formal evidence records the frozen iteration count, warmup count and hashes of the

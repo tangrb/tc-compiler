@@ -107,6 +107,47 @@ def write_host_report(root: Path, identity: dict, *, status: str | None = None,
     return report_dir
 
 
+def write_g16c_host_report(root: Path, identity: dict, *, status: str | None = None,
+                           missing_record: bool = False, extra_record: bool = False,
+                           failing_junit: bool = False) -> Path:
+    acceptance = evidence.acceptance_bundle.acceptance
+    report_dir = root / "g16c-host-ctest"
+    report_dir.mkdir(parents=True)
+    names = sorted(evidence.acceptance_bundle.G16C_HOST_CTEST_IDS)
+    if missing_record:
+        names = names[:-1]
+    records = []
+    for index, name in enumerate(names):
+        log = report_dir / f"{name}.log"
+        junit = report_dir / f"{name}.xml"
+        log.write_bytes(b"acceptance completed\n")
+        failure = "<failure/>" if failing_junit and index == 0 else ""
+        junit.write_text(
+            '<testsuite tests="1" failures="1" errors="0" skipped="0" disabled="0">'
+            f'<testcase name="{name}">{failure}</testcase></testsuite>',
+            encoding="utf-8")
+        records.append(acceptance.item_record(
+            acceptance.Item(id=name, kind="ctest"), acceptance.PASSED,
+            evidence=acceptance.evidence_record(log, report_dir, junit)))
+    if extra_record:
+        name = "unrelated"
+        log = report_dir / f"{name}.log"
+        junit = report_dir / f"{name}.xml"
+        log.write_bytes(b"acceptance completed\n")
+        junit.write_text(
+            '<testsuite tests="1" failures="0" errors="0" skipped="0" disabled="0">'
+            f'<testcase name="{name}"/></testsuite>', encoding="utf-8")
+        records.append(acceptance.item_record(
+            acceptance.Item(id=name, kind="ctest"), acceptance.PASSED,
+            evidence=acceptance.evidence_record(log, report_dir, junit)))
+    observed_status = status or acceptance.PASSED
+    identity_hash = acceptance.sha256_bytes(acceptance.canonical_json(identity))
+    acceptance.write_state(
+        acceptance.state_path(report_dir, identity_hash, "ctest", 0, 1),
+        identity, identity_hash, "ctest", 0, 1, observed_status, records)
+    return report_dir
+
+
 def host_evidence_checks() -> int:
     acceptance = evidence.acceptance_bundle.acceptance
     checks = 0
@@ -171,6 +212,60 @@ def host_evidence_checks() -> int:
                                  status=acceptance.FAILED))
         reject("failing host JUnit",
                write_host_report(root / "failed-junit", identity, failing_junit=True))
+
+        g16c_identity = dict(identity, selection={
+            "include": [evidence.G16C_HOST_INCLUDE], "exclude": [], "labels": [],
+        })
+
+        def reject_g16c(label: str, report_dir: Path) -> None:
+            nonlocal checks
+            try:
+                evidence.validate_host_acceptance(
+                    report_dir, build, commit,
+                    set(evidence.acceptance_bundle.G16C_HOST_CTEST_IDS),
+                    evidence.G16C_HOST_INCLUDE, "G16c host-only test set")
+            except (ValueError, RuntimeError, OSError, ET.ParseError):
+                checks += 1
+            else:
+                raise AssertionError(f"accepted {label}")
+
+        valid_g16c = write_g16c_host_report(root / "valid-g16c", g16c_identity)
+        g16c_cases, _, g16c_records = evidence.validate_host_acceptance(
+            valid_g16c, build, commit,
+            set(evidence.acceptance_bundle.G16C_HOST_CTEST_IDS),
+            evidence.G16C_HOST_INCLUDE, "G16c host-only test set")
+        require(set(g16c_cases) == set(evidence.acceptance_bundle.G16C_HOST_CTEST_IDS) and
+                len(g16c_records) == len(evidence.acceptance_bundle.G16C_HOST_CTEST_IDS),
+                "valid isolated G16c host evidence was rejected")
+        checks += 1
+        reject_g16c("missing G16c host acceptance report", root / "missing-g16c")
+        for label, field, value in (
+                ("G16c host commit mismatch", "head", "0" * 40),
+                ("G16c host worktree mismatch", "worktree", "0" * 64),
+                ("G16c host toolchain mismatch", "toolchain_sha256", "0" * 64),
+                ("G16c host CMake cache mismatch", "cmake_cache_sha256", "0" * 64),
+                ("G16c host build artifact mismatch", "build_artifacts_sha256", "0" * 64)):
+            mutated = dict(g16c_identity, **{field: value})
+            reject_g16c(label, write_g16c_host_report(
+                root / label.replace(" ", "-"), mutated))
+        wrong_g16c_selection = dict(g16c_identity, selection={
+            "include": [".*"], "exclude": [], "labels": [],
+        })
+        reject_g16c("broad G16c host acceptance selection",
+                    write_g16c_host_report(root / "broad-g16c-selection",
+                                           wrong_g16c_selection))
+        reject_g16c("missing G16c host acceptance record",
+                    write_g16c_host_report(root / "missing-g16c-record",
+                                           g16c_identity, missing_record=True))
+        reject_g16c("extra G16c host acceptance record",
+                    write_g16c_host_report(root / "extra-g16c-record",
+                                           g16c_identity, extra_record=True))
+        reject_g16c("failed G16c host acceptance state",
+                    write_g16c_host_report(root / "failed-g16c-state",
+                                           g16c_identity, status=acceptance.FAILED))
+        reject_g16c("failing G16c host JUnit",
+                    write_g16c_host_report(root / "failed-g16c-junit",
+                                           g16c_identity, failing_junit=True))
     return checks
 
 
