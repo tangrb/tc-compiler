@@ -30,9 +30,9 @@ G15 PASS，v0.0.51 已正式发布。
 0.0.52 G16a/G16b PASS，v0.0.52 已正式发布；active rollback tag 记录在 PhaseSpec 中。
 当前开发分支为 `tc-0.0.53`；
 G16c M0–M3 已冻结：SEM/IRGen 局部、成员/字段、CT/IR/标签索引与动态 AOT source-file 表已交付，
-性能遥测、fixture、报告和对抗入口已注册，回滚点为 `m3-v0.0.53`。M4 与 G16c 最终门禁待完成，G17 仍须等待 G16c 完整通过。
+性能遥测、fixture、报告和对抗入口已注册，回滚点为 `m3-v0.0.53`。M4 的 Bfc 规模/拟合、正式变异与 evidence bundle 工具已实现，最终门禁仍须干净候选证据与 annotated tag，G17 仍须等待 G16c 完整通过。
 相关入口为 `toolchain.frontend_performance_*`、`frontend.performance_*`、
-`adversarial.frontend_performance`、`adversarial.frontend_local_index`、
+`adversarial.frontend_performance`、`adversarial.frontend_performance_mutations`、`adversarial.frontend_local_index`、
 `adversarial.frontend_member_index` 与 `adversarial.frontend_source_file`。
 
 ## StepCode 项目资源
@@ -154,7 +154,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
-- 0.0.53 G16c M0–M3 已冻结：前端索引、性能遥测与三后端动态 source-file 表已交付，回滚点为 `m3-v0.0.53`；M4 与最终门禁待完成。
+- 0.0.53 G16c M0–M3 已冻结：前端索引、性能遥测与三后端动态 source-file 表已交付，回滚点为 `m3-v0.0.53`；M4 的 Bfc、正式变异与 evidence bundle 工具已实现，最终门禁待干净候选证据与 annotated tag。
 
 ### 实现边界与门禁
 
@@ -164,8 +164,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G15 PASS；G16a/G16b PASS；
   0.0.48、0.0.49、0.0.50、0.0.51、0.0.52 均已正式发布。
-   默认构建注册 CTest 总数 171（fast 90）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 186 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 26 项（19 fast、7 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 27 项，见 `docs/gates/README.md`。
+   默认构建注册 CTest 总数 173（fast 91）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 189 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 27 项（19 fast、8 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 28 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。

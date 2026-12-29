@@ -56,11 +56,13 @@ SUPPORTED_SCHEMA_KEYWORDS = frozenset({
     "$schema", "$id", "$ref", "$defs", "title", "description", "type",
     "const", "enum", "pattern", "minLength", "maxLength", "minimum",
     "maximum", "format", "required", "properties", "items", "minItems",
-    "additionalProperties", "allOf", "anyOf", "contains", "if", "then",
+    "maxItems", "additionalProperties", "allOf", "anyOf", "contains", "if", "then",
 })
 
 
-def _matches_type(value, expected: str) -> bool:
+def _matches_type(value, expected) -> bool:
+    if isinstance(expected, list):
+        return any(_matches_type(value, item) for item in expected)
     if expected == "object":
         return isinstance(value, dict)
     if expected == "array":
@@ -168,6 +170,8 @@ def validate(value, schema: dict, root: dict | None = None, path: str = "$") -> 
     if isinstance(value, list):
         if "minItems" in schema and len(value) < schema["minItems"]:
             raise EvidenceError(f"{path}: too few items")
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            raise EvidenceError(f"{path}: too many items")
         if "contains" in schema and not any(
                 _schema_matches(child, schema["contains"], root, f"{path}[{index}]")
                 for index, child in enumerate(value)):

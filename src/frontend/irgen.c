@@ -935,6 +935,39 @@ static IrLocal *find_local(UnitBuild *u, const char *name, size_t stmt_index) {
     return NULL;
 }
 
+#ifdef TC_FRONTEND_MEMORY_STATS
+static const char *ir_visibility_probe_key(const void *context, size_t index) {
+    const UnitBuild *unit = (const UnitBuild *)context;
+    return unit->locals[index].name;
+}
+
+int tc_irgen_probe_local_visibility(void) {
+    TcArena arena;
+    UnitBuild unit;
+    IrLocal local;
+    int ok = 1;
+    memset(&unit, 0, sizeof(unit));
+    memset(&local, 0, sizeof(local));
+    local.name = "probe";
+    local.stmt_index = 0u;
+    unit.locals = &local;
+    unit.nlocals = 1u;
+    tc_arena_init(&arena, NULL);
+    if (tc_name_index_reserve(&arena, TC_PERF_INDEX_SEM_LOCAL,
+                              &unit.local_index, 1u) != 1 ||
+        tc_name_index_insert(&arena, TC_PERF_INDEX_SEM_LOCAL,
+                             &unit.local_index, ir_visibility_probe_key,
+                             &unit, 1u, 0u) != 1) {
+        ok = 0;
+    } else {
+        ok = find_local(&unit, "probe", 0u) == NULL &&
+             find_local(&unit, "probe", 1u) == &local;
+    }
+    tc_arena_destroy(&arena);
+    return ok;
+}
+#endif
+
 typedef enum {
     IR_REF_LOCAL_VAR = 0,
     IR_REF_LOCAL_CONST,

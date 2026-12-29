@@ -4,6 +4,8 @@
 #endif
 
 #include "backend/common/source_files.h"
+#include "frontend/irgen.h"
+#include "frontend/name_index.h"
 #include "frontend/perf_stats.h"
 #include "frontend/sem.h"
 
@@ -209,6 +211,55 @@ static int check_product_m2_indexes(void) {
     return 0;
 }
 
+static int check_duplicate_member_first(void) {
+    char directory[] = TC_TEST_TMP_ROOT "/tc-duplicate-member-XXXXXX";
+    char root[1024];
+    char library_path[1024];
+    TcAnalysisStatus status;
+    TcAnalysisDiag diag;
+    TcImplError impl = TC_IMPL_OK;
+    TcAnalysis *an;
+    const TcFuncSig *signature;
+    const char *module_path = NULL;
+    size_t i;
+    if (mkdtemp(directory) == NULL) {
+        CHECK(0);
+        return 1;
+    }
+    CHECK(write_m2_source(
+        directory, "lib.tc",
+        "#lib\n"
+        "public func f() int32 then\n"
+        "_ = return 1\n"
+        "end\n"
+        "public func f() int64 then\n"
+        "_ = return 2\n"
+        "end\n"));
+    CHECK(write_m2_source(directory, "root.tc", "#program\nimport lib\n"));
+    CHECK(snprintf(root, sizeof(root), "%s/root.tc", directory) > 0);
+    CHECK(snprintf(library_path, sizeof(library_path), "%s/lib.tc", directory) > 0);
+    an = tc_analyze_sem_only(root, 64, NULL, 0, &status, &diag, &impl);
+    CHECK(an != NULL);
+    CHECK(status == TC_ANALYSIS_DIAGNOSTIC);
+    CHECK(diag.code == TC_CE_DUPLICATE_MEMBER);
+    for (i = 0; i < tc_analysis_module_count(an); i++) {
+        const char *path = tc_analysis_module_path(an, i);
+        if (path != NULL && strcmp(path, library_path) == 0) {
+            module_path = path;
+            break;
+        }
+    }
+    CHECK(module_path != NULL);
+    signature = tc_analysis_find_func(an, module_path, "f");
+    CHECK(signature != NULL && signature->ret != NULL);
+    CHECK(signature->ret->tag == TC_TY_I32);
+    tc_analysis_destroy(an);
+    unlink(root);
+    unlink(library_path);
+    rmdir(directory);
+    return 0;
+}
+
 static int check_source_file_index(void) {
     TcSourceFiles table;
     char names[257][32];
@@ -238,6 +289,42 @@ static int check_source_file_index(void) {
     CHECK(stats->index_allocations[TC_PERF_INDEX_AOT_SOURCE_FILE] > 0u);
     CHECK(stats->saturated == 0);
     tc_source_files_destroy(&table);
+    tc_perf_stats_reset();
+    return 0;
+}
+
+static const char *growth_name_key(const void *context, size_t index) {
+    return ((const char *const *)context)[index];
+}
+
+static int check_name_index_growth_probes(void) {
+    TcArena arena;
+    TcNameIndex index;
+    const char *names[49];
+    char storage[49][8];
+    size_t value = 0;
+    size_t i;
+    const TcPerfStats *stats;
+    for (i = 0; i < 49u; i++) {
+        int length = snprintf(storage[i], sizeof(storage[i]), "a%zu", i);
+        CHECK(length > 0 && (size_t)length < sizeof(storage[i]));
+        names[i] = storage[i];
+    }
+    memset(&index, 0, sizeof(index));
+    tc_arena_init(&arena, NULL);
+    tc_perf_stats_reset();
+    for (i = 0; i < 49u; i++) {
+        CHECK(tc_name_index_insert(&arena, TC_PERF_INDEX_SEM_MEMBER, &index,
+                                   growth_name_key, names, 49u, i) == 1);
+    }
+    tc_perf_stats_reset();
+    CHECK(tc_name_index_find_counted(TC_PERF_MEMBER, &index, growth_name_key,
+                                     names, 49u, names[0], &value) == 1);
+    CHECK(value == 0u);
+    stats = tc_perf_stats_snapshot();
+    CHECK(stats->probes[TC_PERF_MEMBER] == 1u);
+    CHECK(stats->comparisons[TC_PERF_MEMBER] == 1u);
+    tc_arena_destroy(&arena);
     tc_perf_stats_reset();
     return 0;
 }
@@ -296,9 +383,16 @@ int main(void) {
     if (check_product_m2_indexes() != 0) {
         return 1;
     }
+    if (check_duplicate_member_first() != 0) {
+        return 1;
+    }
     if (check_source_file_index() != 0) {
         return 1;
     }
+    if (check_name_index_growth_probes() != 0) {
+        return 1;
+    }
+    CHECK(tc_irgen_probe_local_visibility());
     puts("frontend performance stats: ok");
     return 0;
 }

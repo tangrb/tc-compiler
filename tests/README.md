@@ -223,10 +223,11 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 
 ### 对抗测试
 
-对抗套件注册 26 个入口：19 个 fast；`adversarial.backend_efficiency_m2`、
-`adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm` 与
-`adversarial.runtime_layout`、`adversarial.frontend_performance`、`adversarial.frontend_source_file`
-为 slow。按 `adversarial.*` 选择执行时另包含 1 个 fixture setup，因此完整运行为 27 项。
+对抗套件注册 27 个入口：19 个 fast；`adversarial.backend_efficiency_m2`、
+`adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm`、
+`adversarial.runtime_layout`、`adversarial.frontend_performance`、
+`adversarial.frontend_performance_mutations` 与 `adversarial.frontend_source_file`
+为 slow。按 `adversarial.*` 选择执行时另包含 1 个 fixture setup，因此完整运行为 28 项。
 
 `adversarial.frontend_memory` 覆盖 PhaseSpec、fixture manifest、确定性报告与 G16 证据的缺失、
 重复、路径逃逸、弱证据集合、profile/冻结 commit 漂移、分配次数与结构体尺寸门槛失败、
@@ -332,7 +333,7 @@ G16c 的[详细设计](../docs/designs/TC编译性能架构与算法复杂度设
 [PhaseSpec](../docs/plans/TC-PhaseSpec-0.0.53.json)与
 [验收方案](../docs/plans/TC-G16c验收方案-0.0.53.md)已冻结。G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`：确定性 fixture/报告、
 前端局部/成员/字段/CT/IR/标签索引、直接映射、性能遥测，以及三后端动态有序 source-file 表与确定性 hash 已交付。
-M4 与最终门禁待完成，G17 必须等待 G16c 完整通过。
+M4 的 Bfc 规模/拟合、正式变异与 evidence bundle 工具已实现；最终门禁仍须由干净候选提交、完整回归证据与 annotated gate tag 确认，G17 必须等待 G16c 完整通过。
 
 ```sh
 cmake -S . -B .tmp/build-0.0.53 -DCMAKE_BUILD_TYPE=Release \
@@ -346,7 +347,21 @@ python3 tests/tools/frontend_performance_boundary_fixtures.py --check
 python3 tests/tools/frontend_performance_model.py --selftest
 python3 tests/tools/frontend_performance_contract.py --check
 ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
-  -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_(local_index|member_index|source_file|performance))$'
+  -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_(local_index|member_index|source_file|performance.*))$'
+```
+
+Bfc 与正式证据可在干净候选提交上按以下入口生成；`rollback_tag` 必须精确指向同一提交：
+
+```sh
+ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
+  -R '^(frontend\.performance_final|adversarial\.frontend_performance_mutations)$'
+python3 tests/tools/frontend_performance_evidence.py generate \
+  --build-dir .tmp/build-0.0.53 --time-build-dir .tmp/build-0.0.53-time \
+  --reports-dir .tmp/g16c-reports --mutations-dir .tmp/g16c-mutations \
+  --acceptance-dir .tmp/g16c-acceptance --asan-build-dir .tmp/build-asan \
+  --asan-log .tmp/g16c-asan.log --asan-junit .tmp/g16c-asan.xml \
+  --output-dir .tmp/g16c-evidence --rollback-tag gate-v0.0.53-g16c
+python3 tests/tools/frontend_performance_evidence.py verify --bundle .tmp/g16c-evidence
 ```
 
 - `toolchain.frontend_performance_contract`：PhaseSpec、fixture manifest、B0 报告、独立 retained-index
@@ -356,7 +371,10 @@ ctest --test-dir .tmp/build-0.0.53 --output-on-failure \
 - `frontend.performance_scale`：deterministic_core 报告、重复一致性、冻结局部门槛与索引资源统计。
 - `frontend.performance_time`：自动确保 `<build-dir>-time` Stats OFF Release 伴随构建，生成 B2 observational_full 原始样本、中位数与 CV。
 - `frontend.performance_reproducible`：B2 deterministic_core 重复样本与构建身份一致性。
+- `frontend.performance_final`：40 个 fixture 的 Bfc deterministic/observational 报告、9 类规模拟合、B0/Bfc 配对内存与时间观测，以及 Bfc 硬门槛。
 - `frontend.performance_source_files`：B3 `FP-IMPORT-256` deterministic_core 报告与冻结 source-file 操作数门槛。
+- `toolchain.frontend_performance_evidence`：G16c evidence schema、JUnit、artifact reference、test summary 与条件项的失败关闭自测。
+- `adversarial.frontend_performance_mutations`：在私有仓库副本中执行 `G16c-MUT-01`–`G16c-MUT-16`，保存逐项 killed 结果与 SHA-256 证据。
 - `toolchain.frontend_performance_fixtures` 还解码 255/256/257 个源文件在四 profile 下的有序标签、trap/location 引用与重复构建确定性。
 - B1/B2/B3/Bfc 报告通过 `frontend_performance_reports.py --phase <phase> --check-thresholds` 按 PhaseSpec 冻结门槛判定；局部门槛使用独立 hash/直接映射模型。
 - `adversarial.frontend_performance`：报告总数/profile、fixture 哈希、缺失文件集与空冻结阈值。
@@ -609,10 +627,10 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 171 项 CTest（fast 90）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 186 项。
+- 默认构建注册 173 项 CTest（fast 91）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 189 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16b 全部通过，v0.0.52 已正式发布。
-- 0.0.53/G16c M0–M3 已冻结：前端索引、性能遥测与三后端动态 source-file 表已交付，回滚点为 `m3-v0.0.53`；M4 与最终门禁待完成，G17 须等待 G16c 通过。
-- 墙钟时间只作观测，不声明全场景编译时间提升；M4/Bfc 须完成配对验证和固定开销优化。
+- 0.0.53/G16c M0–M3 已冻结：前端索引、性能遥测与三后端动态 source-file 表已交付，回滚点为 `m3-v0.0.53`；M4 的 Bfc、正式变异与 evidence bundle 工具已实现，最终门禁待干净候选证据与 annotated tag 确认，G17 须等待 G16c 通过。
+- 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源

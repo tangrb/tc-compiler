@@ -22,6 +22,7 @@ CONTRACT = ROOT / "tests/tools/frontend_performance_contract.py"
 BASELINE = ROOT / "tests/tools/frontend_performance_baseline.py"
 MANIFEST = ROOT / "tests/fixtures/frontend_performance/manifest.json"
 PHASE_SPEC = ROOT / "docs/plans/TC-PhaseSpec-0.0.53.json"
+EVIDENCE = ROOT / "tests/tools/frontend_performance_evidence.py"
 
 
 class AdversaryError(ValueError):
@@ -208,6 +209,11 @@ def main(argv: list[str] | None = None) -> int:
             cases.append("wrong-fixture")
         else:
             raise AdversaryError("wrong fixture identity was accepted")
+
+        result = run([sys.executable, str(EVIDENCE), "selftest"])
+        require(result.returncode == 0,
+                f"G16c evidence selftest failed: {result.stderr.strip()}")
+        cases.append("g16c-evidence-selftest")
 
         print(json.dumps({"cases": cases, "killed": len(cases)}, sort_keys=True))
         return 0

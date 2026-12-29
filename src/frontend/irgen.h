@@ -8,4 +8,9 @@
  * Returns 0 on success, -1 on an implementation failure (analysis->impl set). */
 int tc_ir_build(TcAnalysis *an);
 
+#ifdef TC_FRONTEND_MEMORY_STATS
+/* Private statistics-build probe for local visibility boundaries. */
+int tc_irgen_probe_local_visibility(void);
+#endif
+
 #endif /* TC_FRONTEND_IRGEN_H */

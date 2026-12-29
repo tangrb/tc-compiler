@@ -85,17 +85,21 @@ FIXED_LABELS = {
     "adversarial.frontend_memory_lifecycle": {"toolchain", "fast"},
     "toolchain.frontend_performance_contract": {"toolchain", "fast"},
     "toolchain.frontend_performance_fixtures": {"toolchain", "fast"},
+    "toolchain.frontend_performance_evidence": {"toolchain", "fast"},
     "frontend.performance_unit": {"unit", "toolchain", "fast"},
     "frontend.performance_scale": {"toolchain", "slow"},
     "frontend.performance_time": {"toolchain", "slow"},
     "frontend.performance_reproducible": {"toolchain", "slow"},
     "frontend.performance_source_files": {"toolchain", "slow"},
+    "frontend.performance_final": {"toolchain", "slow"},
     "adversarial.frontend_performance": {"toolchain", "slow"},
+    "adversarial.frontend_performance_mutations": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 171
-FAST_CTESTS = 90
+TOTAL_CTESTS = 173
+FAST_CTESTS = 91
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
+    "adversarial.frontend_performance_mutations",
     "harness.selftest_stress",
     "backend.perf",
     "frontend.memory_stress",
@@ -640,7 +644,7 @@ def main() -> int:
         stats_enabled = (cache_path.is_file() and
                          "TC_FRONTEND_MEMORY_STATS:BOOL=ON" in
                          cache_path.read_text(encoding="utf-8", errors="replace"))
-        expected_tests = TOTAL_CTESTS + (15 if stats_enabled else 0)
+        expected_tests = TOTAL_CTESTS + (16 if stats_enabled else 0)
         check(len(tests) == expected_tests,
               f"CTest registers {expected_tests} tests, got {len(tests)}")
     fast_count = 0

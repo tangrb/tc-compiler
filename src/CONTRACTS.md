@@ -184,6 +184,12 @@ contract check.
   repeatable only as an observation and never enters deterministic comparison or a hard threshold.
   G16c observational reports require a separate default-off Release companion build; the time
    CTest entry configures and builds `<build-dir>-time` with the candidate C compiler before sampling.
+   G16c Bfc reports retain every deterministic/observational raw sample, per-category scale fits and
+   paired B0/Bfc memory/time observations; log-log slope and wall time remain observational.
+   G16c evidence bundles bind PhaseSpec/schema/fixture/script/toolchain/source/binary identities,
+   the complete B0–Bfc measurement matrix, frozen thresholds, strict JUnit, all 16 formal mutations,
+   51 closeout records, the streaming-lexer decision and an annotated rollback tag. Missing, duplicate,
+   escaping, hash-drifted, skipped or non-passing evidence fails closed.
 - Hosted arena blocks grow from 64 KiB through 1 MiB as cumulative payload grows;
   ConstructScratchArena uses a compact 4 KiB geometric policy for small builders and grows to
   1 MiB for large builders. Analysis-owned compilation/SEM/function/CT/IR-builder/frozen-IR arenas
@@ -1187,7 +1193,7 @@ Current implementation status:
 | 0.0.50 release-gate hardening | strict C11/POSIX declarations, literal-pool/mapping-symbol/ELF REL addend audit, indexed raw-line/label/range/token lookups, scale regressions, CI required-tool/tracked-fixture checks, observation-cleanup error domains, mutation-kill classification and upward-only environment-B0 calibration implemented |
 | 0.0.51 release orchestration | Release waits for successful tag CI and ASan runs with a bounded timeout; candidate bundles depend on the macOS host job; already-published releases are rejected before rebuild or asset replacement |
 | 0.0.52 frontend-memory tooling and optimization | default-off host statistics, deterministic fixtures/reports, stdio/TTY preflight, parse/DI/lifecycle optimization, retained indexes, stable CT results, deep IR freeze, reproducible builds, W32/W64 DI and evidence bundle v2 implemented; G16a/G16b PASS and released in v0.0.52 |
-| 0.0.53 compile-performance architecture | deterministic fixtures/reports, private operation/resource counters, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry and shared dynamic AOT source-file tables implemented; M0–M3 are frozen with rollback point `m3-v0.0.53`; M4 and the final G16c gate remain, and G17 stays blocked until G16c passes |
+| 0.0.53 compile-performance architecture | deterministic fixtures/reports, private operation/resource counters, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry and shared dynamic AOT source-file tables implemented; M0–M3 are frozen with rollback point `m3-v0.0.53`; M4 Bfc/fit, formal mutation and evidence-bundle tooling is implemented, while the final G16c gate still requires clean-candidate evidence and an annotated tag; G17 stays blocked until G16c passes |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

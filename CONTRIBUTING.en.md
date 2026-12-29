@@ -11,7 +11,7 @@ Later version order is defined in the
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
 The latest released branch is **`tc-0.0.52`**, with G16a/G16b PASS. The current
-development branch is **`tc-0.0.53`**; G16c M0–M3 are frozen with rollback point `m3-v0.0.53`, and M4 remains.
+development branch is **`tc-0.0.53`**; G16c M0–M3 are frozen with rollback point `m3-v0.0.53`. M4 tooling is implemented, while final evidence and the gate tag await confirmation.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -128,7 +128,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-The default build registers 171 tests (90 fast), and the statistics build registers 186 tests. There are 2 automation gates and 51 closing checks. G0–G16b PASS and v0.0.52 is released. G16c M0–M3 are frozen with rollback point `m3-v0.0.53`, and M4 remains pending.
+The default build registers 173 tests (91 fast), and the statistics build registers 189 tests. There are 2 automation gates and 51 closing checks. G0–G16b PASS and v0.0.52 is released. G16c M0–M3 are frozen with rollback point `m3-v0.0.53`; M4 tooling is implemented, while final evidence and the gate tag await confirmation.
 PRs run fast/impacted tests with single-batch CTest for full fallback. Pushes/tags/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes/tags also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated long-branch evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`, and ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. macOS build, host, long-branch evidence and G16 preparation share one job to avoid repeated hosted-runner acquisition; `frontend.memory_time` produces isolated acceptance evidence on macOS, and Linux validates it against the macOS build artifact before assembling, attesting and uploading the final bundle. `conformance.s10_long_branch` log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, candidate/ASan bundles and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

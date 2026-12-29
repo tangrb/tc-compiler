@@ -87,6 +87,8 @@ def evaluate(report: dict, phase_spec: dict, report_path: Path,
         if item["profile"] is not None and item["profile"] != report["build"]["profile"]:
             continue
         identity = item["build_identity"]
+        if identity["stats_build"] != report["build"]["stats_build"]:
+            continue
         require(report["build"]["build_type"] == identity["build_type"],
                 f"{threshold_id}: build type differs from frozen identity")
         require(report["build"]["stats_build"] is identity["stats_build"],

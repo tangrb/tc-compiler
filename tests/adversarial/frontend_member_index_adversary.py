@@ -183,6 +183,15 @@ def main(argv: list[str] | None = None) -> int:
             "b.tc": "#lib\npublic static var V: int32 = 7\n"
                     "public func get() int32 then\n_ = return Self.V\nend\n",
         }
+        static_adjacent = {
+            "root.tc": "#program\nimport lib\nvar x: int32 = call lib.get\n"
+                       "_ = writeln int32, x\n",
+            "lib.tc": "#lib\npublic static var A: int32 = 5\n"
+                      "public static var B: int32 = 7\n"
+                      "public func get() int32 then\n"
+                      "var sum: int32 = add int32, Self.A, Self.B\n"
+                      "_ = return sum\nend\n",
+        }
         function_order = {
             "root.tc": "#program\nimport lib\nvar x: int32 = call lib.g\n"
                        "var y: int32 = call lib.f\n"
@@ -215,6 +224,9 @@ def main(argv: list[str] | None = None) -> int:
             cases.append(check_run(args.tc_vm, args.work_dir,
                                    f"static-map-{profile}", static_map, "5\n7\n",
                                    profile=profile))
+            cases.append(check_run(args.tc_vm, args.work_dir,
+                                   f"static-adjacent-{profile}", static_adjacent,
+                                   "12\n", profile=profile))
             cases.append(check_run(args.tc_vm, args.work_dir,
                                    f"function-order-{profile}", function_order,
                                    "2\n1\n", profile=profile))
