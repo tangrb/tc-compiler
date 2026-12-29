@@ -16,13 +16,10 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   python3 tests/adversarial/semantics_oracle.py .tmp/build/src/driver/tc-vm
 ```
 
-Nineteen entries are `fast`; `adversarial.backend_efficiency_m2`,
-`adversarial.backend_efficiency_m4`, `adversarial.mutation`,
-`adversarial.inline_asm`, `adversarial.runtime_layout` and
-`adversarial.frontend_performance` are `slow`. The mutation
-and layout entries build private repository copies under `.tmp/`.
-The `adversarial.*` selection also runs `toolchain.frontend_performance_fixtures`
-as fixture setup, so a complete run reports 26 tests for 25 adversarial entries.
+Entries are labeled `fast` or `slow`; mutation and layout entries build private
+repository copies under `.tmp/`. The `adversarial.*` selection also runs
+`toolchain.frontend_performance_fixtures` as fixture setup. Current registration
+counts are maintained in [tests/README.md](../README.md).
 
 ## Mandatory development flow
 
@@ -54,64 +51,44 @@ review obligations at PR, candidate and release layers.
 | `adversarial.semantics_oracle` | `semantics_oracle.py` | Independent integer/float arithmetic, formatting and input models | `unit`, `fast` |
 | `adversarial.diagnostics` | `diagnostic_adversary.py` | First-diagnostic priority and exact positions | `conformance`, `fast` |
 | `adversarial.pointer_state` | `pointer_state_adversary.py` | Null/live/one-past/dangling permission matrix | `conformance`, `fast` |
-| `adversarial.frontend_local_index` | `frontend_local_index_adversary.py` | 11 fixed SEM/IRGen local-index adversaries covering visibility, duplicates, parameters, forced hash collision/growth, statement-map chains and W32/W64 IR identity | `toolchain`, `fast` |
-| `adversarial.frontend_member_index` | `frontend_member_index_adversary.py` | 34 fixed member/field/CT/IR/label adversaries covering duplicates, unknown/readonly fields, field order, private cross-module access, multi-module const/static/function identity, CT local shadowing and reference chains, label/block identity, empty modules and forced member/field/CT-local/label hash collision/growth | `toolchain`, `fast` |
+| `adversarial.frontend_local_index` | `frontend_local_index_adversary.py` | SEM/IRGen local-index visibility, duplicates, parameters, forced hash collision/growth, statement-map chains and W32/W64 IR identity | `toolchain`, `fast` |
+| `adversarial.frontend_member_index` | `frontend_member_index_adversary.py` | Member/field/CT/IR/label identity, duplicates, unknown/readonly fields, field order, cross-module access, CT shadowing, label/block identity and forced hash collision/growth | `toolchain`, `fast` |
+| `adversarial.frontend_source_file` | `frontend_source_file_adversary.py` | Duplicate references, forced FNV-1a collision chains and growth, 257-file dynamic growth, four-profile first-observation order, trap/location references, cross-root and object determinism, special display-name escaping and independent order-mutation rejection | `toolchain`, `aot`, `slow` |
 | `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs, stdio mixing and AOT workspace replacement fail-closed behavior | `toolchain`, `fast` |
 | `adversarial.security_hardening` | `security_hardening.py` | Huge-layout fail-closed behavior, import/diagnostic budgets, linear name checks, binary sidecar limit, test-runner root/entry type fail-closed behavior, same-UID/GID GDB access and privileged cross-user rejection | `toolchain`, `fast` |
 | `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, exact annotated gate-tag/evidence-commit binding, default read-only token permissions, isolated long-branch evidence wiring, dual G16a/G16b bundle download and attestation, direct tag lookup, manual-only draft recovery, bounded tag CI/ASan wait, macOS host dependency, duplicate-release protection, CI/ASan build-artifact reuse, correctness/evidence lane completeness, matrix shard completeness, aggregate failure closure, closeout evidence reuse, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.inline_asm_gate` | `inline_asm_gate_adversary.py` | 0.0.50 fixture contract/selector/profile/execution-mode/allowlist semantics, descriptor, diagnostic-position, stdout/termination and coverage failure closure | `toolchain`, `fast` |
-| `adversarial.inline_asm_m0b` | `inline_asm_m0b_adversary.py` | M0b B0 identity/report/baseline drift, CTest WILL_FAIL registration, sidecar identity and expected old-implementation failure reasons | `toolchain`, `fast` |
+| `adversarial.inline_asm_m0b` | `inline_asm_m0b_adversary.py` | B0 identity/report/baseline drift, CTest WILL_FAIL registration, sidecar identity and expected rejection reasons | `toolchain`, `fast` |
 | `adversarial.inline_asm` | `inline_asm_backend.py --mode adversarial` | Three-backend raw-asm execution, clobber/ABI, large-offset writeback, object-symbol audit, DWARF and cross-root determinism negatives | `toolchain`, `aot`, `slow` |
-| `adversarial.backend_efficiency_m0a` | `backend_efficiency_m0a_adversary.py` | M0a manifest identity/path traversal, Trace/ELF parsing and report-contract failure closure | `toolchain`, `fast` |
-| `adversarial.backend_efficiency_m0b` | `backend_efficiency_m0b_adversary.py` | M0b fixture assertion vocabulary and B0 report/profile/artifact/count failure closure | `toolchain`, `fast` |
-| `adversarial.backend_efficiency_m1` | `backend_efficiency_m1_adversary.py` | M1 assembly shape, fixture assertions and B1 repeat/threshold/size failure closure | `toolchain`, `fast` |
+| `adversarial.backend_efficiency_m0a` | `backend_efficiency_m0a_adversary.py` | Manifest identity/path traversal, Trace/ELF parsing and report-contract failure closure | `toolchain`, `fast` |
+| `adversarial.backend_efficiency_m0b` | `backend_efficiency_m0b_adversary.py` | Fixture assertion vocabulary and B0 report/profile/artifact/count failure closure | `toolchain`, `fast` |
+| `adversarial.backend_efficiency_m1` | `backend_efficiency_m1_adversary.py` | Assembly shape, fixture assertions and B1 repeat/threshold/size failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m2` | `backend_efficiency_m2_adversary.py` | B2 provenance/trace failure closure and four-profile depth-`D` null/non-null/direct trap priority | `toolchain`, `aot`, `slow` |
-| `adversarial.backend_efficiency_m3` | `backend_efficiency_m3_adversary.py` | M3 native FP shape, ARM32 F64 software fallback, FP-state restore and B3 repeat/threshold/size failure closure | `toolchain`, `fast` |
+| `adversarial.backend_efficiency_m3` | `backend_efficiency_m3_adversary.py` | Native FP shape, ARM32 F64 software fallback, FP-state restore and B3 repeat/threshold/size failure closure | `toolchain`, `fast` |
 | `adversarial.backend_efficiency_m4` | `backend_efficiency_m4_adversary.py` | Bf evidence, report schema/CLI/publication failure closure, debug artifact invariance and O0/O2 determinism | `toolchain`, `aot`, `slow` |
 | `adversarial.harness_timeout` | `harness_timeout_adversary.py` | Deadline clamping, bounded cleanup, cleanup-result precedence, snapshot failure, PID reuse and cached libproc binding | `toolchain`, `fast` |
 | `adversarial.acceptance` | `acceptance_adversary.py` | Missing/duplicate shards, SKIP/disabled, identity mismatch, evidence tampering/path traversal and failed/incomplete resume rejection | `toolchain`, `fast` |
 | `adversarial.frontend_memory` | `frontend_memory_adversary.py` | PhaseSpec/fixture/report/evidence drift, evidence-root symlink escape, profile/freeze identity, allocation/struct-size thresholds, RSS separation, G16b Bfb reports, M4 not-applicable decisions, typed stress/reproducible/ASan/long-branch evidence, closeout log/JUnit, exact rollback-tag binding and conditional-item failure closure | `toolchain`, `fast` |
-| `adversarial.frontend_memory_lifecycle` | `frontend_memory_lifecycle_adversary.py` | 50 independent M3 rounds covering retained lookup, CT/IR ownership, raw-asm aux, field/switch graphs, diamond imports, scratch release, diagnostics and W32/W64/four-profile determinism | `toolchain`, `fast` |
+| `adversarial.frontend_memory_lifecycle` | `frontend_memory_lifecycle_adversary.py` | Retained lookup, CT/IR ownership, raw-asm aux, field/switch graphs, diamond imports, scratch release, diagnostics and W32/W64/four-profile determinism | `toolchain`, `fast` |
 | `adversarial.frontend_performance` | `frontend_performance_adversary.py` | G16c report totals/profile, saturated counters, fixture hash drift, missing fixtures, empty/over-limit thresholds, reproducible baseline drift, observational aggregate drift, threshold identity drift, boundary sentinel drift and wrong fixture identity | `toolchain`, `slow` |
 | `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input, frame/call priority, three-backend FP-state save/restore, frontend scratch/vector/string contracts, cross-block DI order, statistics aliases/atomic publication, raw-asm preflight state, retained index, SEM/IRGen local indexes, statement-to-local mapping, CT/IR ownership, scratch/ParseArena release, arena older-block preservation, strict time mode/iteration drift, candidate-bound reproducibility, copy/vector telemetry, evidence time sampling, report contracts and stage evidence | `toolchain`, `slow` |
-| `adversarial.runtime_layout` | `runtime_layout_adversary.py` | M1–M4 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and 44 negative mutants | `toolchain`, `aot`, `slow` |
+| `adversarial.runtime_layout` | `runtime_layout_adversary.py` | 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and negative mutants | `toolchain`, `aot`, `slow` |
 
-## Coverage snapshot
+## Coverage
 
-The current suite covers:
+The suite covers independent semantics/input models, diagnostic and pointer-state
+oracles, frontend local/member/source-file indexes, filesystem identity and output
+publication, implementation resource limits, release-workflow and evidence integrity,
+runtime size/layout, inline assembly, backend efficiency, harness cleanup, acceptance
+resume and source/evidence mutation. Inline-asm coverage includes frozen raw-asm
+frontend subcases and expanded samples. Release-workflow coverage includes
+structure/mutation/shell checks for gate identity, permissions, evidence wiring,
+bundles, shards, signing and fail-closed behavior.
 
-- 29 independent semantics/input groups;
-- 14 diagnostic priority/position cases;
-- 18 pointer-state cases;
-- 11 fixed local-index product adversaries covering visibility, duplicates, parameters, forced hash collision/growth, statement-map chains and W32/W64 IR identity;
-- 34 fixed member/field/CT/IR/label product adversaries covering duplicate/unknown/readonly names, field order, private cross-module access, multi-module const/static/function identity, CT local shadowing and reference chains, label/block identity, empty modules and forced member/field/CT-local/label hash collision/growth;
-- 50 filesystem identity/publication checks, including AOT workspace replacement fail-closed behavior;
-- security-hardening checks covering layout overflow, import/diagnostic budgets, 100k-member/20k-label scale, binary sidecars, test-runner root/entry types and GDB peer access;
-- 421 release-workflow structure/mutation/shell checks, including exact gate-tag commit binding, default read-only token permissions, isolated long-branch evidence wiring, dual G16a/G16b bundle download and attestation, PhaseSpec-driven conditional N/A records, direct tag lookup and fail-closed errors, manual-only draft recovery, tag CI/ASan waiting, parallel macOS host smoke, a single macOS build/host/long-branch/G16-preparation job to avoid hosted-runner capacity cancellation, Linux G16 finalization, Release Linux statistics builds, platform-specific frontend-memory evidence boundaries, isolated macOS time-test acceptance evidence, G16 preparation/finalization separation and signing, duplicate-release protection, CI/ASan verified build-artifact reuse, fixed evidence lanes, matrix shard completeness, wall-clock budgets, aggregate failure closure and closeout evidence reuse, plus review-evidence schema/JUnit/worktree/output-identity integrity and toolchain fail-closed checks;
-- 49 tool fail-closed checks and 20 backend-efficiency manifest/Trace/ELF/report checks;
-- 21 inline-asm gate negatives, 20 B0 identity/report/baseline negatives, 8 registration checks and 1 sidecar-identity negative;
-- 113 frozen raw-asm frontend subcases plus 37 expanded samples covering diagnostic positions, contextual keywords, managed-label duplicate/forward references, placeholders, clobbers, DI and asm-header continuation;
-- 51 valid raw-asm IR fixtures plus field-subobject, signed-immediate, 256-label scale, invalid-aux and determinism checks;
-- three-backend execution, clobber/ABI, large-offset input/writeback, unaligned RISC-V operands, private allowlist, debug/non-debug code identity and cross-root determinism;
-- literal-pool external-symbol, mapping-symbol, comment/string, same-section multi-range, cross-section and out-of-range relocation negatives;
-- B0/B1/B2/B3/Bf evidence, four-profile depth-`D` trap priority, nested checked frames, floating-point state and report/CLI publication failure closure;
-- 118 link-layout/module/runtime-buffer/final-size fail-closed checks;
-- 21 harness deadline/cleanup/process-identity/libproc fail-closed checks;
-- 22 acceptance state/evidence, bundle and impact-analysis fail-closed checks;
-- 82 frontend-memory contract/evidence fail-closed checks, including G16b Bfb reports, M4 not-applicable decisions, exact rollback-tag binding, isolated macOS time-test acceptance identity, typed stress/reproducible/ASan/long-branch evidence, G16b supplemental semantic validation, artifact shape, sanitizer report sampling, time sampling and closeout log/JUnit validation;
-- 96 critical source/evidence mutants and 44 layout mutants, all of which must be killed;
-- 2 target fault injections validate the `TC-INTERNAL`/71 and OOM/`TC_RE_IO` channels.
-
-Counts are maintained in the individual scripts and summarized here only for
-navigation. The authoritative test index is [tests/README.md](../README.md).
-
-The 0.0.53/G16c entries `adversarial.frontend_performance`,
-`adversarial.frontend_local_index` and `adversarial.frontend_member_index` are registered.
-M1 coverage includes product-level local-index adversaries and three source mutants for SEM
-visibility, statement mapping and IRGen index omission. M2 adds 34 product-level member/field/
-CT/IR/label adversaries and fourteen source mutants; all 96 registered source/evidence mutants
-are killed. The PhaseSpec `G16c-MUT-01`–`G16c-MUT-16` formal evidence remains M3/M4 work; see the
+The G16c entries cover local-index visibility and mapping, member/field/CT/IR/label
+identity, dynamic AOT source-file ordering and determinism, and performance-report
+integrity. Formal G16c mutation evidence remains M4 work; see the
 [G16c acceptance plan](../../docs/plans/TC-G16c验收方案-0.0.53.md).
 
 ## Mutation build strategy

@@ -20,10 +20,10 @@
 #include "backend/common/emit_stats.h"
 #include "backend/common/opt_report.h"
 #include "backend/common/rt_abi.h"
+#include "backend/common/source_files.h"
 #include "ir/ir.h"
 #include "runtime/profile.h"
 
-#define TC_ARM32_MAX_SOURCE_FILES 256u
 #define TC_ARM32_MAX_PARAMS 64u
 
 /* Emitter scratch registers; both are callee-saved and pushed by every
@@ -60,8 +60,7 @@ typedef struct TcArm32Emitter {
     int output_failed;
     unsigned next_label;
 
-    const char *source_files[TC_ARM32_MAX_SOURCE_FILES];
-    size_t source_file_count;
+    TcSourceFiles source_files;
 
     const TcType **types;
     uint32_t *type_ids;

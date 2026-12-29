@@ -43,6 +43,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 | Zero pass | `contract/optimizer.h`, `contract/optimizer.c` | contract (frontend/backend consumers) | O0 and O2 run zero IR passes; `@fast`/`@fast_math` recorded only; `@inline`/`@noinline` stored only | VM, AOT |
 | Build/CLI | `driver/cli.h`, `driver/cli.c`, `driver/tc.c`, `driver/profile_select.h`, `src/CMakeLists.txt` | build | private static `tc_core`; exactly `tc`/`tc-vm`/`tc-aot`; no install/public C ABI; one implementation-error exit mapping | tools, tests |
 | AOT workspace | `driver/aot_workspace.h`, `driver/aot_workspace.c` | driver | private per-invocation workspace and temporary-file lifecycle; directory-fd-relative nofollow creation; identity-checked cleanup; no artifact publication | AOT driver, output/temp-file tests |
+| AOT source-file table | `backend/common/source_files.h`, `source_files.c` | backend | dynamic ordered display-path table plus deterministic open-addressing hash; first-observation order is authoritative; NULL spans use `<source>`; checked growth maps capacity exhaustion to OOM; accessors fail closed on corrupt entries; emitter-owned idempotent cleanup | AArch64/ARM32/RISC-V32 emitters |
 | Project model | `project/name.h`, `project/manifest.h`, `project/manifest.c`, `project/paths.h`, `project/init.h`, `project/init.c` | project | private project-name validation; `tc.project` v1 parsing/defaults/bounded reads; nearest-ancestor discovery; canonical/display path binding; init template, nofollow creation, identity preflight and rollback | `tc`, compiler drivers, project tests |
 | Project test runner | `driver/test_runner.h`, `driver/test_runner.c` | driver/project | one-level discovery; fd-anchored beneath resolution; private read-only snapshots; ordered sidecars; serial fork workers; streaming capture, deadline and structured result frame; report/error precedence | `tc --test`, `project.test_runner` |
 | AArch64 backend | `backend/aarch64/emit.h`, `emit_internal.h`, `emit.c`, `emit_abi.c`, `emit_ops.c`, `start.S`, `link.ld`, `platform_semihost.c`, `platform_baremetal.c`; `backend/common/toolchain.h` | backend | W=64 full lowering and deterministic assembly; AAPCS64 composites/HFA/indirect returns; object-table memory helpers; frame/static layout, static `.data`, reset entry with BSS clearing and region facts; far conditional/switch transfers use a local skip plus `b`; semihosting and bare-metal platform instances; ICF disabled; platform-instance capability limits rejected before emission | `tc-aot`, L5/L6 tests |
@@ -167,17 +168,18 @@ contract check.
    capacity before insertion; the deterministic growth fallback starts at 16 slots. Retained
    member capacity is derived from the transient unique-name count rather than the final member
    count, preserving first-member order, duplicate diagnostics and retained lookup identity.
-   G16c M1 uses private `SemLocalIndex` and `UnitBuild` local-name indexes plus a SEM
-   `stmt_to_local` direct map. Parameters remain visible and declarations become visible only
-   after their statement; the direct map stores the actual declaration slot. The frozen report
-   schema has one local-index resource bucket, so SEM and IRGen local-index build counters share
-   `sem_local`; no frozen IR shape changes.
-   G16c M2 adds private SEM member/field indexes, SEM/retained declaration-to-member maps, CT
-   function/declaration/local result maps, IR function/static-object maps and SEM/IRGen label
-   indexes. Direct maps store only authoritative indexes or IDs; CT result maps and copied local
-   names live in the compilation arena so private CT queries remain valid after CT arena release.
-   IMPORT conflict prechecks build a member-name index and a local-name index filtered to import
-   names, preserving source-order diagnostics without rescanning every local for every import.
+    G16c local lookup uses private `SemLocalIndex` and `UnitBuild` local-name indexes plus a SEM
+    `stmt_to_local` direct map. Parameters remain visible and declarations become visible only
+    after their statement; the direct map stores the actual declaration slot. The frozen report
+    schema has one local-index resource bucket, so SEM and IRGen local-index build counters share
+    `sem_local`; no frozen IR shape changes.
+    G16c member/function mapping uses private SEM member/field indexes, SEM/retained
+    declaration-to-member maps, CT function/declaration/local result maps, IR function/static-object
+    maps and SEM/IRGen label indexes. Direct maps store only authoritative indexes or IDs; CT result
+    maps and copied local names live in the compilation arena so private CT queries remain valid
+    after CT arena release. IMPORT conflict prechecks build a member-name index and a local-name
+    index filtered to import names, preserving source-order diagnostics without rescanning every
+    local for every import.
   G16c observational RSS is the child-process high-water mark reported by `getrusage`; it is
   repeatable only as an observation and never enters deterministic comparison or a hard threshold.
   G16c observational reports require a separate default-off Release companion build; the time
@@ -235,7 +237,7 @@ contract check.
   sizes and alignment. Archive dependency closure starts from object undefined
   symbols and follows the transitive archive-member graph through `llvm-nm`; it
   is not a substitute for the actual linker map. Schema 1 reports use
-  `kind: "B0"` for the historical M0 baseline and `kind: "B1"` after M1 alignment/GC;
+  `kind: "B0"` for the baseline and `kind: "B1"` for aligned/GC reports;
   they are generated beneath `.tmp/` and are not final size or dependency gates.
 - `tests/tools/arena_capacity_check.py` builds a host-only probe under `.tmp/`
   with separate integer and floating-point allocators. It instruments a generated
@@ -1170,30 +1172,22 @@ Current implementation status:
 | AArch64/ARM32/RISC-V lowering, ABI and frame layout | implemented (W=64 and W=32) |
 | checked build (VM, AArch64, ARM32 and RISC-V) | implemented |
 | freestanding/bare-metal platform instances, 32-bit backends | implemented |
-| 0.0.48 M0 baseline tooling and arena prototype | implemented as host-side test tooling |
+| 0.0.48 runtime-size tooling and arena prototype | implemented as host-side test tooling |
 | build-tree test toolchain manifest and closeout runner | implemented as test infrastructure |
 | automatic adversarial-coverage, full-adversarial, review and closeout gates | implemented in AGENTS/StepCode/CI/PR workflow |
-| 0.0.48 M1 4 KiB alignment, section GC, explicit roots and B1 | implemented |
+| 0.0.48 4 KiB alignment, section GC and explicit roots | implemented |
 | bounded test parallelism, native process snapshots, incremental mutation builds and optional metrics | implemented as test infrastructure |
-| 0.0.48 M2 runtime modules, type-specific helpers and per-function sections | implemented |
-| 0.0.48 M3 `D+1` frame table, dual arenas and bounded input/decimal buffers | implemented |
-| 0.0.48 M4 S11 artifact/determinism, B1-to-final size gates and adversarial validation | implemented; local M5 complete; released; G12 PASS |
+| 0.0.48 runtime modules, type-specific helpers, per-function sections, `D+1` frames, dual arenas and bounded input/decimal buffers | implemented |
+| 0.0.48 S11 artifact/determinism, size/dependency gates and adversarial validation | implemented; released; G12 PASS |
 | ARM32 frame registry return balance | implemented; every emitted function leaves its runtime frame before restoring the machine frame |
-| 0.0.49 M0a manifest/report/FP/performance evidence tooling | implemented as host-side test tooling; no product lowering pass |
-| 0.0.49 M0b target_caps/opt_facts/frame_analysis/opt_report | implemented as host-only tc_core modules; consumed by lowering and `--opt-report` |
-| 0.0.49 backend efficiency design and development test plan | frozen; M0a–M4 complete; Bf passed; G13 PASS; released |
-| 0.0.50 raw asm and private intrinsics | raw-asm frontend/SEM, `TC_ASM` IR/linemap, three-backend lowering, source-mapped object audit, private external-symbol allowlists, core intrinsic lowering, VM/AOT parity, reserved heap rejection and explicit top-level conditional exit implemented; product suites are real passing suites; G14 PASS, branch closeout complete and released |
+| 0.0.49 backend-efficiency evidence tooling | implemented as host-side test tooling; no product lowering pass |
+| 0.0.49 target_caps/opt_facts/frame_analysis/opt_report | implemented as host-only tc_core modules; consumed by lowering and `--opt-report` |
+| 0.0.49 backend efficiency | implemented; G13 PASS; released |
+| 0.0.50 raw asm and private intrinsics | raw-asm frontend/SEM, `TC_ASM` IR/linemap, three-backend lowering, source-mapped object audit, private external-symbol allowlists, core intrinsic lowering, VM/AOT parity, reserved heap rejection and explicit top-level conditional exit implemented; product suites implemented; G14 PASS and released |
 | 0.0.50 release-gate hardening | strict C11/POSIX declarations, literal-pool/mapping-symbol/ELF REL addend audit, indexed raw-line/label/range/token lookups, scale regressions, CI required-tool/tracked-fixture checks, observation-cleanup error domains, mutation-kill classification and upward-only environment-B0 calibration implemented |
 | 0.0.51 release orchestration | Release waits for successful tag CI and ASan runs with a bounded timeout; candidate bundles depend on the macOS host job; already-published releases are rejected before rebuild or asset replacement |
-| 0.0.52 M0 frontend-memory tooling | default-off host statistics build, deterministic fixtures/B0 reports, 125-case stdio/TTY preflight matrix, frozen allocation/struct-size/CI-memory thresholds, profile/freeze-identity checks and CI/ASan/Release wiring implemented; M0 complete |
-| 0.0.52 M1 parse hot spots | chunked tokens, four-item SmallVec, tagged parse unions, exact body/field freezes, retained-name interning, raw-asm text/span ownership, consts capacity fix and per-line driver-preflight token reclamation implemented; FM-00 B1 meets frozen M1 thresholds |
-| 0.0.52 M2 SEM DI sparsification | reachable candidate filtering, parameter-free DI bits, linear CFG fast path, 256-candidate chunk pools, virtual diagnostic sequence/ordered insertion, 4096/OOM priority and DI telemetry implemented; FM-00 B2 meets frozen M2 thresholds |
-| 0.0.52 M3 lifecycle and retained index | compilation/SEM/function/CT/IR-builder/frozen-IR arena partitions, deterministic retained member index, stable CT result retention, deep IR freeze and ParseArena release implemented; FM-00 B3 meets frozen M3 thresholds |
-| 0.0.52 G16a core frontend memory | compact analysis arenas, older-block-preserving host arena release, stage-tag-bound B1/B2/B3 reports, Bfa deterministic/observational reports, strict non-sanitizer time checks with frozen five-iteration sampling, candidate-compiler-bound reproducible builds, W32/W64 DI automation, complete `parse_other`/IR copied-byte telemetry, 512 KiB/1 MiB/4 MiB stress probes and fail-closed evidence bundle v2 with `time_sampling` implemented; typed stress/reproducible/ASan/long-branch evidence, exact rollback-tag commit binding, strict closeout logs/JUnit and actual-compiler identity are validated; G16a PASS and released in v0.0.52 |
-| 0.0.52 G16b scale evidence | FM-14/FM-15 Bfa/Bfb deterministic and observational reports, M4 not-applicable decision validation, Bfb/FM-14 reproducible builds, dual G16a/G16b evidence generation and attestation, typed supplemental semantic validation, and Release workflow enforcement implemented; G16b PASS and released in v0.0.52 |
-| 0.0.53 G16c M0 compile-performance architecture | frozen PhaseSpec, 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, private operation/allocation/copy/peak counters, independent retained-index B0 and M1 local-index models, stage threshold evaluator, 15 formal thresholds, 24 hotspot wiring checks, contract/adversarial validators and G16c CTests implemented; product member/field/local/CT/IR/label indexes are implemented through M2, while the dynamic AOT source-file table remains M3 work; G17 remains blocked until G16c passes |
-| 0.0.53 G16c M1 local lookup and slot mapping | SEM/IRGen deterministic local-name indexes, SEM statement-to-local direct mapping, visibility/first-declaration preservation, private local-index telemetry, B1 reports, 11 fixed adversaries and three source mutants implemented; `FP-CALL-40` local lookup operations meet the frozen B1 threshold; G16c remains incomplete pending M3–M4 |
-| 0.0.53 G16c M2 member and function maps | SEM member/field indexes, SEM/retained declaration maps, CT function/declaration/local result maps, IR function/static-object maps, SEM/IRGen label indexes, filtered IMPORT conflict precheck indexes, B2 reports, 34 fixed product adversaries and fourteen source mutants implemented; all 11 B2 stage thresholds pass; M2 frozen at `7323c28918dd224bea0194378eb72227a7bc4875`; wall-clock observations improve lookup-dense large fixtures but remain mixed across the full matrix, so no universal compile-time speedup is claimed; G16c remains incomplete pending M3–M4 |
+| 0.0.52 frontend-memory tooling and optimization | default-off host statistics, deterministic fixtures/reports, stdio/TTY preflight, parse/DI/lifecycle optimization, retained indexes, stable CT results, deep IR freeze, reproducible builds, W32/W64 DI and evidence bundle v2 implemented; G16a/G16b PASS and released in v0.0.52 |
+| 0.0.53 compile-performance architecture | deterministic fixtures/reports, private operation/resource counters, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry and shared dynamic AOT source-file tables implemented; M0–M3 are frozen with rollback point `m3-v0.0.53`; M4 and the final G16c gate remain, and G17 stays blocked until G16c passes |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 
 Changing a frozen structure requires a contract review, updating this file, the

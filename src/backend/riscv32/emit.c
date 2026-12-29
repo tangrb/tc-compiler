@@ -532,25 +532,14 @@ void tc_riscv32_store_bits_native(TcRiscv32Emitter *emitter, unsigned base_reg,
 /* ------------------------------------------------------------------------- */
 
 static size_t source_file_index(TcRiscv32Emitter *emitter, const char *file) {
-    size_t index = 0;
-    size_t i;
-    tc_perf_stats_lookup_call(TC_PERF_SOURCE_FILE);
-    for (i = 0; i < emitter->source_file_count; i++) {
-        tc_perf_stats_probe(TC_PERF_SOURCE_FILE);
-        if (strcmp(emitter->source_files[i], file) == 0) {
-            tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
-            return i;
-        }
-        tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
+    size_t index = 0u;
+    TcSourceFilesStatus status =
+        tc_source_files_find_or_add(&emitter->source_files, file, &index);
+    if (status == TC_SOURCE_FILES_OOM) {
+        tc_riscv32_oom(emitter, "too many source files to emit trap locations");
+    } else if (status != TC_SOURCE_FILES_OK) {
+        tc_riscv32_internal_error(emitter, "invalid source-file table");
     }
-    if (emitter->source_file_count >= TC_RISCV32_MAX_SOURCE_FILES) {
-        tc_riscv32_error(emitter,
-                         "too many source files to emit trap locations");
-        return 0;
-    }
-    emitter->source_files[emitter->source_file_count] = file;
-    index = emitter->source_file_count;
-    emitter->source_file_count++;
     return index;
 }
 
@@ -559,6 +548,9 @@ void tc_riscv32_trap(TcRiscv32Emitter *emitter, const TcSpan *span,
     const char *file =
         span != NULL && span->file != NULL ? span->file : "<source>";
     size_t index = source_file_index(emitter, file);
+    if (emitter->failed) {
+        return;
+    }
     tc_riscv32_move_immediate(emitter, 10u, (uint32_t)kind);
     tc_riscv32_move_immediate(emitter, 11u, span != NULL ? span->line : 0u);
     tc_riscv32_move_immediate(emitter, 12u, span != NULL ? span->column : 0u);
@@ -1052,6 +1044,9 @@ void tc_riscv32_arg_file(TcRiscv32Emitter *emitter, unsigned word,
     const char *file =
         span != NULL && span->file != NULL ? span->file : "<source>";
     size_t index = source_file_index(emitter, file);
+    if (emitter->failed) {
+        return;
+    }
     {
         char label[64];
         snprintf(label, sizeof(label), ".Lsource_file_%zu", index);
@@ -2482,14 +2477,16 @@ static void emit_static_shadow(TcRiscv32Emitter *emitter) {
 
 static void emit_source_file_strings(TcRiscv32Emitter *emitter) {
     size_t i;
-    if (emitter->source_file_count == 0) {
+    if (emitter->source_files.count == 0) {
         return;
     }
     tc_riscv32_write(emitter, "\n  .section .rodata.tc_source_files,\"a\",%%progbits\n");
-    for (i = 0; i < emitter->source_file_count; i++) {
-        const char *p = emitter->source_files[i] != NULL
-                            ? emitter->source_files[i]
-                            : "<source>";
+    for (i = 0; i < emitter->source_files.count; i++) {
+        const char *p = tc_source_files_at(&emitter->source_files, i);
+        if (p == NULL) {
+            tc_riscv32_internal_error(emitter, "invalid source-file table");
+            return;
+        }
         tc_riscv32_write(emitter, ".Lsource_file_%zu:\n  .asciz \"", i);
         while (*p != '\0') {
             unsigned char c = (unsigned char)*p++;
@@ -2768,6 +2765,7 @@ TcRiscv32EmitStatus tc_riscv32_emit_asm(FILE *out, const TcIR *ir,
             return TC_RISCV32_EMIT_INTERNAL;
         }
     }
+    tc_source_files_init(&emitter.source_files, emitter.alloc);
     for (u = 0; u < ir->nunits; u++) {
         if (ir->units[u].func_id == TC_UNIT_TOP_LEVEL) {
             saw_top = 1;
@@ -2817,6 +2815,7 @@ TcRiscv32EmitStatus tc_riscv32_emit_asm(FILE *out, const TcIR *ir,
                          "\n  .section .note.GNU-stack,\"\",@progbits\n");
     }
     tc_emit_stats_free(&emitter.emit_counter);
+    tc_source_files_destroy(&emitter.source_files);
     emitter.alloc->free(emitter.alloc->ctx, emitter.types);
     emitter.alloc->free(emitter.alloc->ctx, emitter.type_ids);
     if (emitter.failed) {

@@ -62,7 +62,7 @@ pass or a failure.
   §12.5.1 conventions.  S4 acceptance tool cases use `--sem-only` because they
   assert SEM acceptance only.
 - S6 per-opcode static shape: `opcode_static/<case-id>/` (source table
-  `s6_static_cases.py`).  Each of the 63 opcode-table items gets one
+  `s6_static_cases.py`).  Each opcode-table item gets one
   missing-operand SEM `TC_CE_OPERAND_COUNT` case at the mnemonic; type, mode,
   safety and result-type negatives remain in the S3/S4 tables.
 - S6 VM runtime: `runtime/run/<case-id>/` (source table `runtime/s6_cases.py`).
@@ -95,14 +95,14 @@ pass or a failure.
 - S8 ABI: `abi/s8_abi_cases.py` covers the full AAPCS64 surface plus an
   assembly-shape audit (v registers for HFAs, x8 indirect returns, 16-byte stack
   steps, `blr`, by-reference large composites); `abi/s8_interop_cases.py` compiles
-  a C caller with clang and calls the AArch64 callee for 33 composite/HFA/spill/
+  a C caller with clang and calls the AArch64 callee for composite/HFA/spill/
   narrow-value cases, checking the published ABI independently of the VM.
-  `abi/reverse_interop_cases.py` adds 19 TC-caller → C-callee cases across
+  `abi/reverse_interop_cases.py` adds TC-caller → C-callee cases across
   AArch64, ARM32 and RISC-V ILP32; the reference edition, rule matrix and explicit ABI scope limits are
   in `abi/README.md`.
 - S8 generated: `diff/s8_abi_fuzz.py`, `s8_layout_fuzz.py`, `s8_mem_fuzz.py` and
   `s8_fp_fuzz.py` derive expected behavior in Python and run fixed seed sets
-  (scalable with `--seeds`; CTest uses 64 seeds per family);
+  (scalable with `--seeds`);
   `tools/s8_static_fuzz.py` compares both tools on mutated sources.
 - S8 checked: `checked/s8_checked_cases.py` separates checked-build UB traps
   (out-of-object, one-past, dangling, uninitialized) from mandatory traps and
@@ -117,34 +117,34 @@ pass or a failure.
   semihosting: PL011 UART0 stdout and framed stdin, UART1 exit record, PSCI
   termination, the four device policies, static initializer bytes, ELF/flat
   artifacts and an ELF/symbol/no-libc/dynamic-dependency audit.
-- S9 ARM32: `platform/s9_arm32_cases.py` runs 31 fixed W=32 semantics/ABI cases
+- S9 ARM32: `platform/s9_arm32_cases.py` runs fixed W=32 semantics/ABI cases
   plus the complete S6 runtime and S8 differential corpora as same-profile
   VM↔AOT comparisons on qemu-system-arm MPS2 AN500; it also audits the ARM32
   ELF header/entry/symbols and the absence of dynamic or libc imports.
-  `abi/s9_arm32_interop.py` compiles a C caller with clang and exercises 14
+  `abi/s9_arm32_interop.py` compiles a C caller with clang and exercises
   AAPCS32 composite/int64/float64/narrow cases; `tools/s9_static_parity.py` compares
   VM/AOT static results over every source under both bare-metal profiles;
   `platform/s9_profiles.py` pins the §13.2.2 W=32/W=64 differences.
 - S10 RISC-V: `platform/s10_riscv32_cases.py` builds `riscv32-baremetal` ELF32
-  images and runs them on qemu-system-riscv32 virt: 31 fixed W=32 semantics/ABI
+  images and runs them on qemu-system-riscv32 virt: fixed W=32 semantics/ABI
   cases plus the complete S6/S8 corpora as same-profile VM↔AOT comparisons,
   ELF/symbol/no-dynamic/no-libc audits, the four device policies, checked/UB
   separation, UART framed stdin and flat artifacts.  `abi/s10_riscv32_interop.py`
-  adds 32 C-caller ILP32 cases (including the one-register 2×XLEN split) and
-  `abi/s10_reverse_interop.py` adds 14 TC-caller → C-callee cases;
+  adds C-caller ILP32 cases (including the one-register 2×XLEN split) and
+  `abi/s10_reverse_interop.py` adds TC-caller → C-callee cases;
   `tools/s10_static_parity.py` compares VM/AOT first diagnostics over every
   static source under the RISC-V profile.  `longterm/s10_longterm.py` is the
   long-term corpus: sampled standard/boundary sources, differential cases,
   fuzz regression seeds and a platform program on all three targets.
   `abi/s10_abi_fuzz.py` generates random scalar/composite signatures for all
-  three AOT targets (C→TC and TC→C; CTest uses 32 seeds, 192 cases);
+  three AOT targets (C→TC and TC→C) with a fixed CTest seed set;
   `platform/s10_limits_cases.py` covers
   frame/static-region budgets, deep recursion, device-window end, empty input,
   flat execution and long trap-record paths; `tools/s8_static_fuzz.py --profile=riscv32-baremetal`
-  checks 240 mutated sources;
-  `tools/s10_frontend_scale.py` emits an 800-case switch, above the lexer's
-  32768-token growth step; `checked/s10_checked_cases.py` reruns the 39
-  checked-build UB fixtures on RISC-V and requires VM/AOT agreement;
+  checks mutated sources;
+  `tools/s10_frontend_scale.py` emits a large switch above the lexer's growth
+  step; `checked/s10_checked_cases.py` reruns the checked-build UB fixtures on
+  RISC-V and requires VM/AOT agreement;
   `platform/s10_long_branch.py` builds a 30000-instruction function and checks
   the auipc/jalr far-branch lowering.  `tests/tools/s10_release_audit.py` checks the
   release surface.

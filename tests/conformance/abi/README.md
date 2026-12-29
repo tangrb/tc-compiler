@@ -44,22 +44,23 @@ profile whose descriptor does not match its fixed classifier limits:
 
 ## Suites
 
-| Suite | Direction | Cases | Purpose |
-| --- | --- | ---: | --- |
-| `s8_interop_cases.py` | C caller → TC callee (AAPCS64) | 33 | Callee-side oracle: composites, HFA, stack spill, indirect returns and narrow values |
-| `s9_arm32_interop.py` | C caller → TC callee (AAPCS32) | 14 | Base AAPCS32 callee oracle, including Rule C.5 splits and by-value composites |
-| `s10_riscv32_interop.py` | C caller → TC callee (RISC-V ILP32) | 32 | Callee oracle: one-register 2×XLEN split, packed/nested composites, 64-bit pairs, sret+arguments, 20-argument stack cases and a C callback |
-| `s10_reverse_interop.py` | TC caller → C callee (RISC-V ILP32) | 14 | Caller-side oracle on target-neutral reverse cases, including sret+arguments and a TC function pointer called by C |
-| `s10_abi_fuzz.py` | Generated C/TC signatures on all three AOT targets | 48 script default; 192 CTest | Two directions, random scalars/composites/padding, expected checksum from a Python model |
-| `reverse_interop_cases.py` | TC caller → C callee (AAPCS64, AAPCS32 and RISC-V ILP32) | 19 | Caller-side oracle; redirects the TC caller's call to a C callee |
+| Suite | Direction | Purpose |
+| --- | --- | --- |
+| `s8_interop_cases.py` | C caller → TC callee (AAPCS64) | Callee-side oracle: composites, HFA, stack spill, indirect returns and narrow values |
+| `s9_arm32_interop.py` | C caller → TC callee (AAPCS32) | Base AAPCS32 callee oracle, including Rule C.5 splits and by-value composites |
+| `s10_riscv32_interop.py` | C caller → TC callee (RISC-V ILP32) | Callee oracle: one-register 2×XLEN split, packed/nested composites, 64-bit pairs, sret+arguments, 20-argument stack cases and a C callback |
+| `s10_reverse_interop.py` | TC caller → C callee (RISC-V ILP32) | Caller-side oracle on target-neutral reverse cases, including sret+arguments and a TC function pointer called by C |
+| `s10_abi_fuzz.py` | Generated C/TC signatures on all three AOT targets | Two directions, random scalars/composites/padding, expected checksum from a Python model |
+| `reverse_interop_cases.py` | TC caller → C callee (AAPCS64, AAPCS32 and RISC-V ILP32) | Caller-side oracle; redirects the TC caller's call to a C callee |
 
 The reverse suite is test infrastructure only. TC has no extern/FFI declaration:
 the suite compiles the TC caller to assembly, makes `tc_function_1` global,
 redirects its call target to a C `c_callee`, and lets a C `tc_main` invoke it.
 
 `s10_abi_fuzz.py` generates matched TC/C signatures from a Python model. CTest
-uses 32 seeds × 3 AOT targets × two directions. All-float AArch64 HFA candidates
-are padding-free because a packed C padding member would change HFA membership.
+uses a fixed seed set across all three AOT targets and both directions.
+All-float AArch64 HFA candidates are padding-free because a packed C padding
+member would change HFA membership.
 
 ## Rule matrix
 

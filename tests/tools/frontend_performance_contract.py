@@ -433,10 +433,14 @@ HOTSPOTS = (
     ("src/frontend/irgen.c", "func_id_for", "TC_PERF_FUNCTION"),
     ("src/frontend/irgen.c", "find_local", "TC_PERF_LOCAL"),
     ("src/frontend/irgen.c", "label_index_of", "TC_PERF_LABEL"),
-    ("src/backend/aarch64/emit.c", "tc_a64_trap", "TC_PERF_SOURCE_FILE"),
-    ("src/backend/aarch64/emit.c", "tc_a64_span_arguments", "TC_PERF_SOURCE_FILE"),
-    ("src/backend/arm32/emit.c", "source_file_index", "TC_PERF_SOURCE_FILE"),
-    ("src/backend/riscv32/emit.c", "source_file_index", "TC_PERF_SOURCE_FILE"),
+    ("src/backend/common/source_files.c", "tc_source_files_find_or_add",
+     "TC_PERF_SOURCE_FILE"),
+    ("src/backend/aarch64/emit.c", "source_file_index",
+     "tc_source_files_find_or_add"),
+    ("src/backend/arm32/emit.c", "source_file_index",
+     "tc_source_files_find_or_add"),
+    ("src/backend/riscv32/emit.c", "source_file_index",
+     "tc_source_files_find_or_add"),
 )
 
 
@@ -449,12 +453,14 @@ def validate_hotspot_text(sources: dict[str, str]) -> None:
         window = text[index:index + 4000]
         require(counter in window, f"hotspot {symbol} is not wired to {counter}")
     for path, macro in (
-        ("src/backend/aarch64/emit_internal.h", "TC_A64_MAX_SOURCE_FILES 256u"),
-        ("src/backend/arm32/emit_internal.h", "TC_ARM32_MAX_SOURCE_FILES 256u"),
-        ("src/backend/riscv32/emit_internal.h", "TC_RISCV32_MAX_SOURCE_FILES 256u"),
+        ("src/backend/aarch64/emit_internal.h", "TC_A64_MAX_SOURCE_FILES"),
+        ("src/backend/arm32/emit_internal.h", "TC_ARM32_MAX_SOURCE_FILES"),
+        ("src/backend/riscv32/emit_internal.h", "TC_RISCV32_MAX_SOURCE_FILES"),
     ):
-        require(path in sources and macro in sources[path],
-                f"missing documented B0 source-file limit in {path}")
+        require(path in sources and macro not in sources[path],
+                f"fixed source-file limit remains in {path}")
+        require("TcSourceFiles source_files;" in sources[path],
+                f"dynamic source-file table missing in {path}")
 
 
 def validate_hotspots() -> None:

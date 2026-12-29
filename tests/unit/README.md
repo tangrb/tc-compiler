@@ -51,8 +51,9 @@ ctest --test-dir .tmp/build -R '^(contract|frontend|sem|ct|ir|vm|aot|oom)\.unit$
 - `aot.unit` (`tc_aot_test`): AArch64 lowering shape for integer/float/memory
   helpers, frame alignment, HFA and indirect-return ABI, checked-build shadow
   and define tracking, static initializer emission, deterministic assembly,
-  large-function-safe conditional/switch lowering, and explicit rejection of
-  unsupported platform instances (L1).
+  large-function-safe conditional/switch lowering, dynamic source-file identity,
+  collision/growth and OOM cleanup, and explicit rejection of unsupported
+  platform instances (L1).
 - `oom.unit` (`tc_oom_test`): allocation-failure injection and cleanup across
   SEM, the VM, all three backends, block-array growth and instruction-array growth.
 
@@ -81,8 +82,8 @@ specific contract assertions; they are not conformance `.tc` cases.
 
 ### L1 front-end tests (`tc_frontend_test`)
 
-`tc_frontend_test` calls the private `frontend/` interfaces directly.  It is
-registered as `frontend.unit` and currently runs 702 checks.
+`tc_frontend_test` calls the private `frontend/` interfaces directly and is
+registered as `frontend.unit`.
 
 | Case ID | C function | Pins |
 | --- | --- | --- |
@@ -108,8 +109,7 @@ registered as `frontend.unit` and currently runs 702 checks.
 
 ### L1 SEM tests (`tc_sem_test`)
 
-`tc_sem_test` calls the private `frontend/sem.h` interface directly.  It
-currently runs 125 checks.
+`tc_sem_test` calls the private `frontend/sem.h` interface directly.
 
 | Case ID | C function | Pins |
 | --- | --- | --- |
@@ -123,7 +123,7 @@ currently runs 125 checks.
 ### L1 CT tests (`tc_ct_test`)
 
 `tc_ct_test` evaluates spec-derived CT vectors through `tc_analyze` and reads
-the CT value table directly.  It currently runs 384 checks.  Expectations come
+the CT value table directly. Expectations come
 from the standard (integer strict/mode matrix, IEEE strict arithmetic and
 exception priority, exact `mod`, `cast`/`trunc`/`bitcast`, `sizeof`/layout and
 the 32/64 matrix), never from compiler output.
@@ -138,7 +138,7 @@ the 32/64 matrix), never from compiler output.
 ### L1/L2 VM tests (`tc_vm_test`)
 
 `tc_vm_test` links the private runtime/VM interfaces and also analyzes complete
-programs with an in-memory I/O harness.  It currently runs 670 checks.
+programs with an in-memory I/O harness.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ programs with an in-memory I/O harness.  It currently runs 670 checks.
 ### L1 IR tests (`tc_ir_test`)
 
 `tc_ir_test` analyzes small multi-module programs and inspects the finalized
-`TcIR` directly.  It currently runs 15640 checks.
+`TcIR` directly.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |
@@ -176,7 +176,7 @@ instruction arrays grow.
 ### L1 AArch64 backend tests (`tc_aot_test`)
 
 `tc_aot_test` analyzes small programs, emits assembly to memory and inspects the
-lowering shape.  It currently runs 201 checks and needs no qemu/linker.
+lowering shape. It needs no qemu/linker.
 
 | Case ID | Function | Pins |
 | --- | --- | --- |

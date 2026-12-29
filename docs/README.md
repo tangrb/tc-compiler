@@ -103,7 +103,7 @@ English: [README.en.md](README.en.md)。
 | [G13 门禁报告](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
 | [G14 门禁报告](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 结论、证据入口与当前限制 |
 | [G15 门禁报告](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 发布编排/G15 本地结论、证据入口与当前限制 |
-| [0.0.53 G16c 记录](gates/TC-G16c门禁报告-0.0.53.md) | G16c M0–M2 当前结论、阶段范围、证据入口、复现命令与限制 |
+| [0.0.53 G16c 记录](gates/TC-G16c门禁报告-0.0.53.md) | G16c M0–M3 冻结结论、阶段范围、证据入口、复现命令与限制 |
 | [0.0.52 G16 记录](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b 核心前端内存与规模扩展门禁、Bfa/Bfb、M4 N/A、证据 bundle 与正式发布状态 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [候选验收 bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | candidate/ASan bundle 的内容身份、阶段汇总、证据与文件哈希 |
@@ -122,18 +122,9 @@ English: [README.en.md](README.en.md)。
 
 ## 当前状态
 
-当前能力、验证规模与限制统一维护在 [README.md](../README.md)；测试入口与证据入口见
+当前版本、门禁结论、验证规模与限制统一维护在 [README.md](../README.md)；测试入口与证据入口见
 [tests/README.md](../tests/README.md)，门禁结论见 [门禁状态](gates/README.md)。
-本页只保留文档导航，不重复维护能力清单和测试计数。
-
-- 当前工具链版本为 0.0.52，语言版本为 0.0.50，契约版本为 2；G0–G16b 全部通过，v0.0.52 已正式发布。
-- 0.0.53/G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛、24 个热点接线检查与 PhaseSpec commit 绑定已完成；M1 已实现局部索引，M2 已冻结于 `7323c28918dd224bea0194378eb72227a7bc4875`，覆盖成员、字段、声明、CT、IR 与标签映射。AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
-- 0.0.52 G16a/G16b PASS，active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；签名 evidence、CI/ASan 与 Release 验收均已完成。
-- 当前契约、测试与发布流程要求：rollback tag 精确绑定、长分支签名证据、CI 默认只读权限和 AOT 工作区目录身份清理。
-- 0.0.50 的[语言标准](standards/TC语言及编译器标准-0.0.50.md)、[内联汇编与运行时 intrinsics 设计](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)与[开发测试计划](plans/TC开发计划-0.0.50.md)已冻结，G14 PASS 且分支收尾完成，v0.0.50 已正式发布。
-- 实现安全边界与资源预算见 [`src/CONTRACTS.md`](../src/CONTRACTS.md)，回归入口为 `adversarial.security_hardening`。
-- 不提供 C 宿主公共库、嵌入 API/ABI；私有入口仅为 `tc`/`tc-vm`/`tc-aot`。
-- 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
+本页只保留文档导航，不重复维护能力清单、阶段状态或测试计数。
 
 证据速查：RISC-V/`riscv32` 平台见 S10 套件；源级调试见 `t2.debug`、`t2.gdb`；
 VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 tests README。

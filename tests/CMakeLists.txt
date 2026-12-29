@@ -220,6 +220,11 @@ add_test(NAME adversarial.frontend_member_index
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_member_index_adversary.py
                  --tc-vm $<TARGET_FILE:tc-vm>)
 set_tests_properties(adversarial.frontend_member_index PROPERTIES TIMEOUT 180)
+add_test(NAME adversarial.frontend_source_file
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/frontend_source_file_adversary.py
+                 --tc-aot $<TARGET_FILE:tc-aot>)
+set_tests_properties(adversarial.frontend_source_file PROPERTIES TIMEOUT 180)
 add_test(NAME adversarial.filesystem
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/filesystem_adversary.py
@@ -367,6 +372,18 @@ if(TC_FRONTEND_MEMORY_STATS)
                      --work-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-scale-work)
     set_tests_properties(frontend.performance_scale PROPERTIES
                          LABELS "toolchain;slow" TIMEOUT 1800 RUN_SERIAL TRUE
+                         FIXTURES_REQUIRED frontend-performance-fixtures)
+    add_test(NAME frontend.performance_source_files
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/frontend_performance_reports.py
+                     --build-dir ${CMAKE_BINARY_DIR}
+                     --phase B3 --fixture FP-IMPORT-256
+                     --profile aarch64-linux-user
+                     --report-kind deterministic_core --check-thresholds
+                     --output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-source-files
+                     --work-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-performance-source-files-work)
+    set_tests_properties(frontend.performance_source_files PROPERTIES
+                         LABELS "toolchain;slow" TIMEOUT 300 RUN_SERIAL TRUE
                          FIXTURES_REQUIRED frontend-performance-fixtures)
     add_test(NAME frontend.performance_time
              COMMAND ${Python3_EXECUTABLE}
@@ -1374,7 +1391,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit toolchain)
     elseif(tc_test_name STREQUAL "frontend.performance_unit")
         list(APPEND tc_labels unit toolchain)
-    elseif(tc_test_name MATCHES "^frontend\\.performance_(scale|time|reproducible)$")
+    elseif(tc_test_name MATCHES "^frontend\\.performance_(scale|time|reproducible|source_files)$")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name STREQUAL "frontend.memory_time" OR
            tc_test_name STREQUAL "frontend.memory_reproducible")
@@ -1387,7 +1404,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
         list(APPEND tc_labels unit)
     elseif(tc_test_name MATCHES "^adversarial\\.(diagnostics|pointer_state)$")
         list(APPEND tc_labels conformance)
-    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|security_hardening|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4|acceptance|frontend_performance|frontend_local_index|frontend_member_index)$")
+    elseif(tc_test_name MATCHES "^adversarial\\.(filesystem|security_hardening|release_workflow|runtime_size|runtime_layout|harness_timeout|mutation|inline_asm|inline_asm_gate|inline_asm_m0b|backend_efficiency_m0a|backend_efficiency_m0b|backend_efficiency_m1|backend_efficiency_m2|backend_efficiency_m3|backend_efficiency_m4|acceptance|frontend_performance|frontend_local_index|frontend_member_index|frontend_source_file)$")
         list(APPEND tc_labels toolchain)
     elseif(tc_test_name MATCHES "^backend\\.(opt_facts|frame_analysis|report)$")
         list(APPEND tc_labels unit)
@@ -1430,7 +1447,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^backend\\.(execution|asm_shape|inline_asm_shape|asm_execution|frame_abi|float_fuzz|report_cli|perf)$" OR
        tc_test_name STREQUAL "toolchain.size_baseline" OR
        tc_test_name STREQUAL "toolchain.runtime_layout" OR
-       tc_test_name MATCHES "^adversarial\\.(runtime_layout|inline_asm)$" OR
+       tc_test_name MATCHES "^adversarial\\.(runtime_layout|inline_asm|frontend_source_file)$" OR
        tc_test_name MATCHES "^adversarial\\.backend_efficiency_m(2|4)$" OR
        tc_test_name MATCHES "^release\\.(layout|t6_repro|s10_audit)$")
         set(tc_is_aot TRUE)
@@ -1439,7 +1456,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
 
     set(tc_is_slow FALSE)
     if(tc_test_name STREQUAL "adversarial.mutation" OR
-       tc_test_name MATCHES "^frontend\\.performance_(scale|time|reproducible)$" OR
+       tc_test_name MATCHES "^frontend\\.performance_(scale|time|reproducible|source_files)$" OR
        tc_test_name STREQUAL "adversarial.frontend_performance" OR
        tc_test_name STREQUAL "frontend.memory_baseline" OR
        tc_test_name STREQUAL "frontend.memory_time" OR
@@ -1455,7 +1472,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name MATCHES "^determinism\\.s(11|12)$" OR
        tc_test_name STREQUAL "conformance.s12_inline_asm" OR
-       tc_test_name MATCHES "^adversarial\\.(runtime_layout|inline_asm)$" OR
+       tc_test_name MATCHES "^adversarial\\.(runtime_layout|inline_asm|frontend_source_file)$" OR
        tc_test_name MATCHES "^adversarial\\.backend_efficiency_m(2|4)$" OR
        tc_test_name STREQUAL "harness.selftest_stress" OR
        tc_test_name STREQUAL "toolchain.arena_prototype" OR

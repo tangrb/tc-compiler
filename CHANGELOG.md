@@ -5,17 +5,15 @@
 ### 交付
 
 - 新增 0.0.53/G16c 编译性能架构与算法复杂度门禁，并将其设为 G17 标准库实现的强制前置；R1/`v0.0.52` 范围不变。
-- 完成 G16c M0–M2：冻结 40 个规模 fixture、17 个语义边界 fixture、B0 报告、15 个正式门槛与 PhaseSpec；实现 SEM/IRGen 局部索引、SEM 成员/字段/声明映射、CT 函数/声明/局部映射、IR 函数/静态对象映射、标签索引与 IMPORT 冲突预检。M2 已冻结于 `7323c28918dd224bea0194378eb72227a7bc4875`。
-- M2 的 40 份 B2 deterministic_core 报告与 11 项阶段阈值通过；34 个产品对抗用例、14 个 M2 源码变异与 96 个注册源码/证据变异全部通过。
-- 完整 CTest 184/184、全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）、ASan/UBSan 聚焦 7/7 与 closeout 静态检查 51/51 通过。
-- AOT 动态 source-file 表仍由 M3 实现；M4 完成配对性能验证、正式变异证据与 G16c 门禁。
+- G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`：交付编译性能架构、确定性 fixture/报告与前端索引；三后端共享动态有序 source-file 表与确定性 hash，移除固定 256 文件上限，并覆盖 255/256/257 产物边界、trap/location 引用、OOM/清理与产品对抗。
+- M4 与 G16c 最终门禁待完成；G17 仍须等待 G16c 通过。
 
 ## [0.0.52]
 
 ### 交付
 
 - 交付前端内存优化、私有统计构建、确定性 fixture/PhaseSpec/schema、Parse 热点瘦身、SEM DI 稀疏化与前端生命周期分层。
-- G16a/G16b PASS，active annotated tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；[v0.0.52](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.52) 已正式发布。
+- G16a/G16b PASS；[v0.0.52](https://github.com/tangrb/tc-compiler/releases/tag/v0.0.52) 已正式发布。
 
 ## [0.0.51]
 

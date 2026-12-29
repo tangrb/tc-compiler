@@ -3,6 +3,7 @@
 #define _DARWIN_C_SOURCE
 #endif
 
+#include "backend/common/source_files.h"
 #include "frontend/perf_stats.h"
 #include "frontend/sem.h"
 
@@ -208,6 +209,39 @@ static int check_product_m2_indexes(void) {
     return 0;
 }
 
+static int check_source_file_index(void) {
+    TcSourceFiles table;
+    char names[257][32];
+    const TcPerfStats *stats;
+    size_t index;
+    size_t i;
+
+    tc_perf_stats_reset();
+    tc_source_files_init(&table, tc_allocator_libc());
+    for (i = 0u; i < 257u; i++) {
+        snprintf(names[i], sizeof(names[i]), "source%03zu.tc", i);
+        CHECK(tc_source_files_find_or_add(&table, names[i], &index) ==
+              TC_SOURCE_FILES_OK);
+        CHECK(index == i);
+        CHECK(strcmp(tc_source_files_at(&table, index), names[i]) == 0);
+    }
+    CHECK(tc_source_files_find_or_add(&table, names[0], &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 0u);
+    CHECK(tc_source_files_find_or_add(&table, NULL, &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 257u);
+    CHECK(strcmp(tc_source_files_at(&table, index), "<source>") == 0);
+    stats = tc_perf_stats_snapshot();
+    CHECK(stats->lookup_calls[TC_PERF_SOURCE_FILE] == 259u);
+    CHECK(stats->index_inserts[TC_PERF_INDEX_AOT_SOURCE_FILE] == 258u);
+    CHECK(stats->index_allocations[TC_PERF_INDEX_AOT_SOURCE_FILE] > 0u);
+    CHECK(stats->saturated == 0);
+    tc_source_files_destroy(&table);
+    tc_perf_stats_reset();
+    return 0;
+}
+
 int main(void) {
     const TcPerfStats *stats;
     size_t i;
@@ -260,6 +294,9 @@ int main(void) {
         return 1;
     }
     if (check_product_m2_indexes() != 0) {
+        return 1;
+    }
+    if (check_source_file_index() != 0) {
         return 1;
     }
     puts("frontend performance stats: ok");

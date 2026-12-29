@@ -19,10 +19,10 @@
 #include "backend/common/emit_stats.h"
 #include "backend/common/opt_report.h"
 #include "backend/common/rt_abi.h"
+#include "backend/common/source_files.h"
 #include "ir/ir.h"
 #include "runtime/profile.h"
 
-#define TC_A64_MAX_SOURCE_FILES 256u
 #define TC_A64_MAX_PARAMS 64u   /* only a planning-array limit, not semantic */
 
 typedef enum {
@@ -52,8 +52,7 @@ typedef struct TcA64Emitter {
     int output_failed;
     unsigned next_label;
 
-    const char *source_files[TC_A64_MAX_SOURCE_FILES];
-    size_t source_file_count;
+    TcSourceFiles source_files;
 
     /* Deterministic type identity shared by descriptors and helpers. */
     const TcType **types;

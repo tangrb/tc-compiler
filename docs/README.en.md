@@ -102,7 +102,7 @@ Chinese: [README.md](README.md)。
 | [G13 gate record](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
 | [G14 gate record](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 conclusion, evidence entry points and current limits |
 | [G15 gate record](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration/local conclusion, evidence entry points and current limits |
-| [0.0.53 G16c record](gates/TC-G16c门禁报告-0.0.53.md) | Current G16c M0–M2 conclusion, stage scope, evidence entry points, reproduction commands and limits |
+| [0.0.53 G16c record](gates/TC-G16c门禁报告-0.0.53.md) | Frozen G16c M0–M3 conclusion, stage scope, evidence entry points, reproduction commands and limits |
 | [0.0.52 G16 record](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b core frontend-memory and scale-expansion gates, Bfa/Bfb, M4 N/A, evidence bundles and release status |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |
 | [Acceptance bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | Candidate/ASan content identity, phase summaries, evidence and file hashes |
@@ -122,22 +122,11 @@ subgates and stages remain sections within each report.
 
 ## Current status
 
-Current capabilities, verification scope and limits are maintained in
+Current versions, gate conclusions, verification scope and limits are maintained in
 [README.en.md](../README.en.md). Test and evidence entry points are in
 [tests/README.md](../tests/README.md), and gate conclusions are in
 [gate status](gates/README.en.md). This page is navigation only and does not duplicate
-capability lists or test counts.
-
-- Current toolchain version is 0.0.52, language version is 0.0.50 and contract version is 2. G0–G16b PASS and v0.0.52 is released.
-- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and PhaseSpec commit binding, and the related CTests are registered. M1 local indexes are implemented and M2 member/field/CT/IR/label maps are frozen at `7323c28918dd224bea0194378eb72227a7bc4875`; the dynamic AOT source-file table remains M3 work, and G17 must wait for G16c to pass.
-- 0.0.52 G16a/G16b PASS with active tags `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`; signed evidence, CI/ASan and Release acceptance are complete.
-- Current contracts, tests and release process require exact rollback-tag binding, signed long-branch evidence, read-only default CI permissions and identity-checked AOT workspace cleanup.
-- The 0.0.50 [language standard](standards/TC语言及编译器标准-0.0.50.md),
-  [inline assembly/runtime intrinsics design](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)
-  and [development test plan](plans/TC开发计划-0.0.50.md) are frozen; G14 PASS, branch closeout is complete and v0.0.50 is released.
-- No C host public library, embedding API or ABI is provided; the private entry points are
-  `tc`/`tc-vm`/`tc-aot`.
-- Both 32/64 are targets; `usize`/`isize` are platform-word types.
+capability lists, stage status or test counts.
 
 ## README organization
 

@@ -27,19 +27,13 @@ raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符�
 0.0.51 已交付发布编排与发布安全加固：Release gate 校验 annotated gate tag、直接查询 Release、
 仅允许手动恢复 draft、有界等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布；
 G15 PASS，v0.0.51 已正式发布。
-0.0.52 G16a/G16b PASS，v0.0.52 已正式发布；active annotated tag 分别为
-`gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。当前开发分支为 `tc-0.0.53`；
-G16c M0 已冻结：40 个规模 fixture、17 个语义边界 fixture、80 份 B0 报告、15 个正式门槛、24 个热点接线检查与
-PhaseSpec commit 绑定已完成，并已注册 `toolchain.frontend_performance_*`、`frontend.performance_*`
-与 `adversarial.frontend_performance`、`adversarial.frontend_local_index`、
-`adversarial.frontend_member_index`。M1 已实现 SEM/IRGen 局部名称索引与 statement→local
-直接映射；M2 已冻结于 `7323c28918dd224bea0194378eb72227a7bc4875`，覆盖 SEM 成员/字段索引、
-SEM/retained 声明映射、CT 函数/声明/局部结果映射、IR 函数/静态对象映射、SEM/IRGen 标签索引与
-IMPORT 冲突预检索引。40 份 B2 deterministic_core
-报告、11 项阶段阈值、34 个产品对抗、14 个 M2 源码变异、完整 CTest 184/184、注册源码/证据变异 96/96 与全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）通过；AOT 动态 source-file 表仍待 M3，
-G17 仍须等待 G16c 完整通过。
-B2 墙钟观测混合：查询密集大负载提升 3.35–3.60x，但 40 个 fixture 中 29 个回退；时间仍为
-observational 项，M4/Bfc 须进行配对计时与固定开销优化，不得宣称全场景编译时间提升。
+0.0.52 G16a/G16b PASS，v0.0.52 已正式发布；active rollback tag 记录在 PhaseSpec 中。
+当前开发分支为 `tc-0.0.53`；
+G16c M0–M3 已冻结：SEM/IRGen 局部、成员/字段、CT/IR/标签索引与动态 AOT source-file 表已交付，
+性能遥测、fixture、报告和对抗入口已注册，回滚点为 `m3-v0.0.53`。M4 与 G16c 最终门禁待完成，G17 仍须等待 G16c 完整通过。
+相关入口为 `toolchain.frontend_performance_*`、`frontend.performance_*`、
+`adversarial.frontend_performance`、`adversarial.frontend_local_index`、
+`adversarial.frontend_member_index` 与 `adversarial.frontend_source_file`。
 
 ## StepCode 项目资源
 
@@ -107,7 +101,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `tests/closeout.py`、构建树 `tc-toolchain.json`
   与 `tests/toolchain.py` 工具链解析、`tc-reduce` 及三架构调试产物重复/跨根确定性。证据入口为
   `t1.observe`、`t2.debug`、`t2.gdb`、`gdb_journal.unit`、`gdb_rsp.unit`、
-  `vm.gdb.protocol`（452 checks）、`vm.gdb.semantics`、`vm.gdb.e2e`、
+  `vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、
   `toolchain.debug_elf`、`toolchain.g11_evidence`、`t4.diag`、`toolchain.diag_json`、
   `toolchain.presets`、`toolchain.reduce` 与 `release.t6_repro`。AOT 临时工作区
   创建/身份校验/清理由 `driver/aot_workspace.c` 私有模块负责；S1 确定性 runner
@@ -128,7 +122,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 
 - 0.0.48 已交付运行时模块化、4 KiB/GC/根集合、`D+1` 帧表、双 arena、真实分配器对齐与 S11
   产物/确定性门禁；`tests/closeout.py --base` 提供分支提交差异空白门禁。
-- 0.0.49 已交付字段/复制、帧/调用、三后端浮点快速路径与 `--opt-report`；G13 PASS，v0.0.49 已正式发布。三后端 FP 状态测试覆盖正常/NaN/Inf、strict trap、返回值、调用者状态、helper 命中与超时；关键源码/证据变异与布局变异均由聚焦对抗测试杀死。
+- 0.0.49 已交付字段/复制、帧/调用、三后端浮点快速路径与 `--opt-report`；G13 PASS，v0.0.49 已正式发布。
 - 0.0.49 工程约定：性能阶段报告强制校验冻结 calibration、当前工具链与 B0 绑定；审查证据由统一 schema 采集，校验 RFC3339 时间、
   commit/SHA 精确长度与 JUnit 汇总/testcase/结果节点一致性，拒绝 SKIP、disabled、空/嵌套/仅计数
   和隐藏失败报告；测试工具从 `TC_BUILD_DIR` 发现产品二进制；root 权限负向测试切换到 `nobody`，
@@ -159,7 +153,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.50 发布门禁加固：raw asm literal pool 与 mapping symbol 来源审计、mapping token 注释/字符串区分、ELF REL addend、raw-line/label/range/token 索引化与规模回归已实现；CI 必需工具和 inline asm fixture tracked 检查失败关闭；性能环境 B0 只允许在冻结迭代数之上校准。
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
-- 0.0.52 已正式发布：G16a/G16b PASS，active tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
+- 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
+- 0.0.53 G16c M0–M3 已冻结：前端索引、性能遥测与三后端动态 source-file 表已交付，回滚点为 `m3-v0.0.53`；M4 与最终门禁待完成。
 
 ### 实现边界与门禁
 
@@ -169,9 +164,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G15 PASS；G16a/G16b PASS；
   0.0.48、0.0.49、0.0.50、0.0.51、0.0.52 均已正式发布。
-   默认构建注册 CTest 总数 170（fast 90）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 184 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 25 项（19 fast、6 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 26 项，见 `docs/gates/README.md`。
-- 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已由 M1–M4 实现。
+   默认构建注册 CTest 总数 171（fast 90）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 186 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 26 项（19 fast、7 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 27 项，见 `docs/gates/README.md`。
+- 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
 - 实现级退出码只由 `tc_impl_error_exit` 映射：OK→0、USAGE→2、IO/UNAVAILABLE/OOM→70、
@@ -346,6 +341,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | AArch64 后端 / 目标映射 | `src/backend/aarch64/emit.h`、`emit.c`、`platform_semihost.c`、`platform_baremetal.c`、`start.S`、`link.ld`；`src/backend/common/toolchain.h` |
 | ARM32 后端 / 平台 | `src/backend/arm32/emit.h`、`emit.c`、`emit_abi.c`、`emit_ops.c`、`rt_helpers.c`、`aeabi.c`、`platform_mps2.c`、`start.S`、`link.ld` |
 | RISC-V 32 后端 / 平台 | `src/backend/riscv32/emit.h`、`emit.c`、`emit_abi.c`、`emit_ops.c`、`rt_helpers.c`、`compiler_rt.c`、`platform_virt.c`、`semi.S`、`start.S`、`link.ld` |
+| AOT source-file 表 | `src/backend/common/source_files.h`、`source_files.c`；入口 `frontend.performance_unit`、`frontend.performance_source_files`、`adversarial.frontend_source_file` |
 | freestanding 运行时核 / 平台缝 | `src/backend/common/runtime_core.c`、`runtime_memory.c`、`runtime_input.c`、`runtime_scalar.c`、`io_*.c`、`rt_abi.h`、`rt_platform.h`；`src/backend/{aarch64,arm32,riscv32}/platform_*.c` |
 | AOT 工具链驱动 | `src/driver/aot_driver.h`、`aot_driver.c`；私有临时工作区 `src/driver/aot_workspace.h`、`aot_workspace.c`；`src/driver/cli.h` |
 | VM 接口 / 内存对象 / 解释器 | `src/vm/vm.h`、`src/vm/internal.h`、`src/vm/memory.c`、`src/vm/interp.c` |

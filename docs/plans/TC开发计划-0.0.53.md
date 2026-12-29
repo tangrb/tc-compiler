@@ -2,7 +2,7 @@
 
 ## 0. 文档定位
 
-- 文档状态：M0 已冻结；fixture、B0、正式阈值与 commit 绑定已完成，M1/M2 已实施，M3/M4 按本稿执行。
+- 文档状态：M0–M3 已冻结，回滚点为 `m3-v0.0.53`；M4 与 G16c 最终门禁待完成。
 - 交付基线：0.0.52 工具链，语言/契约为 0.0.50/2；进入实现前 G16a/G16b 必须已通过。
 - 工具链版本目标：`0.0.53`；语言版本保持 `0.0.50`；契约版本保持 `2`。
 - 验收门禁：G16c；发布列车：R2。
@@ -197,11 +197,14 @@ M0 冻结后至少注册：
 | 入口 | 覆盖 | 建议标签 |
 | --- | --- | --- |
 | `toolchain.frontend_performance_contract` | PhaseSpec、schema、fixture 哈希、条件项和 gate tag | `toolchain`, `fast` |
+| `toolchain.frontend_performance_fixtures` | 40 个规模 fixture、17 个语义边界 fixture 与 255/256/257 四 profile 产物检查 | `toolchain`, `fast` |
 | `frontend.performance_unit` | 索引语义、可见性、顺序、生命周期和直接映射 | `unit`, `fast` |
 | `frontend.performance_scale` | 唯一规模点、操作计数、分配和内存 | `toolchain`, `slow` |
 | `frontend.performance_time` | Stats OFF 配对 B0/Bf、冻结采样 | `toolchain`, `slow` |
 | `frontend.performance_reproducible` | 候选编译器/参数绑定和报告一致性 | `toolchain`, `slow` |
-| `adversarial.frontend_performance` | 索引与 source-file 负向变异 | `adversarial`, `slow` |
+| `frontend.performance_source_files` | B3 `FP-IMPORT-256` 报告与冻结 source-file 操作数门槛 | `toolchain`, `slow` |
+| `adversarial.frontend_performance` | 索引与性能证据负向变异 | `toolchain`, `slow` |
+| `adversarial.frontend_source_file` | 重复引用、257 文件扩容、四 profile 顺序/引用/确定性与顺序变异 | `toolchain`, `aot`, `slow` |
 
 硬门槛进入 slow/gate 套件，不进入 PR fast 套件。既有 `frontend.unit`、`sem.unit`、`ct.unit`、`ir.unit`、`oom.unit`、AOT、平台、调试和确定性套件继续必选。
 
@@ -214,9 +217,9 @@ M0 冻结后至少注册：
 | 局部索引 | 参数、变量、常量、当前声明、重复名称、声明点前后可见性 | `frontend.performance_unit`、`sem.unit`、`ir.unit`、独立作用域模型 |
 | CT 映射 | 函数 ID/retained index、模块声明槽位、局部 const 槽位、跨模块引用、缓存首错 | `frontend.performance_unit`、`ct.unit`、`ir.unit`、CT 对拍 |
 | IR 映射 | function ID、static object ID、label index/block ID、switch 目标顺序 | `frontend.performance_unit`、`ir.unit`、冻结 IR 对拍 |
-| source-file | 首次观察顺序、重复文件、不同显示路径、255/256/257、空 span | `frontend.performance_unit`、artifact/determinism、独立 asm/ELF 解码器 |
+| source-file | 首次观察顺序、重复文件、不同显示路径、255/256/257、空 span | `frontend.performance_unit`、`aot.unit`、`toolchain.frontend_performance_fixtures`、`adversarial.frontend_source_file`、独立 asm/ELF 解码器 |
 | 直接映射 | statement/parse/decl/label 边界、`SIZE_MAX`/`UINT32_MAX`、越界、稀疏键选择 | `frontend.performance_unit`、操作计数探针 |
-| OOM/损坏 | 每个索引分配点和扩容点、半初始化表、悬垂键、部分发布 | `oom.unit`、`adversarial.frontend_performance` |
+| OOM/损坏 | 每个索引分配点和扩容点、半初始化表、悬垂键、部分发布 | `aot.unit`、`oom.unit`、`adversarial.frontend_performance`、`adversarial.frontend_source_file` |
 
 ### 5.3 负向变异
 
@@ -236,8 +239,8 @@ M0 冻结后至少注册：
 | `G16c-MUT-10` | IR function ID 映射使用错误模块 | IR function map | `frontend.performance_unit`、`ir.unit` |
 | `G16c-MUT-11` | static object 映射返回相邻对象 | IR static map | `frontend.performance_unit`、`ir.unit` |
 | `G16c-MUT-12` | label index 改变源序或 block 目标 | IRGen label index | `frontend.performance_unit`、`ir.unit` |
-| `G16c-MUT-13` | source-file hash 返回错误有序下标 | AOT source-file hash | `frontend.performance_unit`、artifact 解码 |
-| `G16c-MUT-14` | source-file 动态表恢复固定 256 上限 | 三后端 source-file 表 | 255/256/257 产品测试 |
+| `G16c-MUT-13` | source-file hash 返回错误有序下标 | AOT source-file hash | `frontend.performance_unit`、`adversarial.frontend_source_file`、artifact 解码 |
+| `G16c-MUT-14` | source-file 动态表恢复固定 256 上限 | 三后端 source-file 表 | `frontend.performance_unit`、`toolchain.frontend_performance_fixtures`、255/256/257 产品测试 |
 | `G16c-MUT-15` | hash 扩容依赖遍历顺序 | 名称索引扩容 | 确定性对拍 |
 | `G16c-MUT-16` | 索引 OOM 后继续发布部分 IR/产物 | 全部分配/发布路径 | `oom.unit`、产物不存在断言 |
 

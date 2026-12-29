@@ -133,8 +133,8 @@ derived from standard §2.1/§2.2/§12.3/§12.5.1, with the primary position at 
 | `TC-SYN-GOLD-0004` | `common/syn_var_missing_init.golden.yaml` | SYN `TC_CE_VAR_MISSING_INIT` at the identifier, 2:19 |
 | `TC-SYN-GOLD-0005` | `common/syn_program_mode_self.golden.yaml` | SYN `TC_CE_PROGRAM_MODE_MISUSE` at `Self`, 2:1 |
 
-The runtime set contains eleven `kind: run` goldens: eight under `w64/` and three
-under `w32/`. Additional conventions are exercised by the unit and conformance
+The runtime set contains `kind: run` goldens under both `w64/` and `w32/`.
+Additional conventions are exercised by the unit and conformance
 suites: `MODULE_LAYER` points at the construct first token including `#lib`,
 multiple unclosed openers report one `MISSING_END` at the earliest opener,
 `TC_CE_SYNTAX` cases assert the concrete LEX or SYN stage, and Unicode-scalar

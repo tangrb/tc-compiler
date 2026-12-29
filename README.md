@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.52` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a/G16b 证据/安全加固 |
 | 门禁 | G0–G15 PASS；G16a PASS；G16b PASS |
-| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；active tag 分别为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`；当前开发分支 `tc-0.0.53` 的 G16c M2 已冻结于 `7323c28918dd224bea0194378eb72227a7bc4875`，M3 待完成 |
+| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；当前开发分支 `tc-0.0.53` 的 G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`，M4 待完成 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -23,7 +23,7 @@ S11 产物/确定性门禁；0.0.49 交付字段/小结构体复制、帧/调用
 0.0.50 的[语言标准](docs/standards/TC语言及编译器标准-0.0.50.md)、
 [内联汇编与运行时 intrinsics 设计](docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md)和
 [开发测试计划](docs/plans/TC开发计划-0.0.50.md)已冻结，规定 AOT-only raw asm、52 个源码 opcode、
-53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；G14-A–G14-H 已通过且分支收尾完成，v0.0.50 已正式发布。当前工程约定还包括性能
+53 个内部 IR opcode、87 个诊断码与私有 intrinsics 边界；G14-A–G14-H 已通过，v0.0.50 已正式发布。当前工程约定还包括性能
 基线的工具链与 calibration 绑定、审查证据 JSON/JUnit/worktree/输出身份完整性校验、构建树
 产品工具发现、root 权限负向测试，以及保持总覆盖不变的 LEX fuzz 确定性分片。发布门禁还覆盖
 raw asm literal pool/mapping symbol 来源审计、ELF REL addend、raw-line/label 规模回归、CI
@@ -75,7 +75,7 @@ python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# 对抗测试（19 个 fast + 6 个 slow：源码、harness、后端效率、内联汇编、布局与前端性能）
+# 对抗测试（19 个 fast + 7 个 slow：源码、harness、后端效率、内联汇编、布局、前端性能与 source-file）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # 0.0.49 后端执行效率聚焦门禁
@@ -209,6 +209,8 @@ ELF 可执行文件与裸二进制；`--output=<path>` 指定产物路径。
 均支持 checked build、多尺寸与未对齐访问、静态区、
 复位入口、BSS 清零、ELF/flat 产物与远距离分支。ABI 规则与范围限制见
 [ABI 规则矩阵](tests/conformance/abi/README.md)。
+三后端共享动态有序 source-file 表与确定性 hash 索引，不再存在固定 256 文件上限；
+255/256/257 边界与 trap/location 元数据由四 profile 产物测试覆盖。
 
 0.0.49 后端执行效率快速路径已接入：四 profile 字段直接访问与 1–16 字节小结构体 `copy`、
 保守帧分析与内联帧表、AArch64 F32/F64、ARM32 F32 与 RISC-V32 F/D 原生算术/比较；
@@ -250,15 +252,13 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- 默认构建注册 170 项 CTest，其中 fast 90；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 184 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- 默认构建注册 171 项 CTest，其中 fast 90；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 186 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
 - PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 `frontend.performance_time`；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16b PASS；v0.0.52 已正式发布**。当前语言/契约为 0.0.50/2。
-- 0.0.53/G16c M0 已冻结，M1 已实现 SEM/IRGen 局部索引与 statement 映射；M2 已冻结于 `7323c28918dd224bea0194378eb72227a7bc4875`，覆盖 SEM 成员/字段索引、SEM/retained 声明映射、CT 函数/声明/局部结果映射、IR 函数/静态对象映射与 SEM/IRGen 标签索引。AOT 动态 source-file 表仍待 M3，G17 须等待 G16c 通过。
-- 0.0.53/G16c M2 的 40 份 B2 deterministic_core 报告与 11 项阶段阈值通过；34 个成员/字段/CT/IR/标签产品对抗用例与 14 个 M2 源码变异通过。完整 CTest 184/184、全套对抗选择 26/26（25 个对抗入口加 1 个 fixture setup）、注册源码/证据变异 96/96、ASan/UBSan 聚焦 7/7 与 closeout 静态检查 51/51 通过。
-- B2 墙钟观测呈混合结果：`FP-CALL-40`/`FP-FUN-40` 大负载分别为 3.60x/3.35x，但 40 个 fixture 中 29 个时间回退。时间仍为 observational 项，M4/Bfc 须完成配对计时与固定开销优化，当前不宣称全场景编译时间提升。
-- 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布；active gate tag 为 `gate-v0.0.52-g16a-corrective-9` 与 `gate-v0.0.52-g16b-corrective-5`。
+- 0.0.53/G16c M0–M3 已冻结：前端局部/成员/字段/CT/IR/标签索引、动态 AOT source-file 表与性能遥测已交付；回滚点为 `m3-v0.0.53`。M4 与 G16c 最终门禁待完成，G17 须等待 G16c 通过。
+- 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布；active rollback tag 记录在 PhaseSpec 中。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
 - CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；CI 的 macOS `test-host` job 在同一 runner 上完成构建、host 冒烟、隔离的 `frontend.memory_time` acceptance、长分支证据与 G16 reports、stress/reproducible、ASan 准备，避免多次获取 hosted macOS arm64 runner；Linux `g16-evidence` job 校验 macOS acceptance 的 commit/worktree/toolchain/cache/build-artifact 身份后组 bundle、签名和上传。stress、可复现构建和 ASan/UBSan 为类型化补充证据，`time_sampling` 绑定冻结迭代数、warmup 数与候选/基线观测报告哈希。Release 验证同一提交的四类 bundle 及其语义后复跑长分支、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
@@ -340,7 +340,7 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
-| [0.0.53 G16c 记录](docs/gates/TC-G16c门禁报告-0.0.53.md) | G16c M0–M2 当前结论、阶段范围、证据入口与限制 |
+| [0.0.53 G16c 记录](docs/gates/TC-G16c门禁报告-0.0.53.md) | G16c M0–M3 冻结结论、阶段范围、证据入口与限制 |
 | [0.0.52 G16 记录](docs/gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b 核心前端内存与规模扩展门禁、Bfa/Bfb、M4 N/A、证据 bundle 与正式发布状态 |
 | [G12 门禁报告](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 门禁结论与当前限制 |
 | [G13 门禁报告](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 门禁结论与当前限制 |
@@ -365,7 +365,7 @@ src/
   runtime/            alloc io trap profile module_loader rt_config rt_memory rt_status wide；
                       semantics semantics_float32 format input
   vm/                 解释器、内存、观测、GDBstub 与调试 ELF
-  backend/common      目标无关 freestanding 运行时、ABI/帧/优化报告/asm 审计与 target 描述
+  backend/common      目标无关 freestanding 运行时、ABI/帧/优化报告/asm 审计、source-file 表与 target 描述
   backend/aarch64     AArch64 后端与 semihosting/PL011 平台实例
   backend/arm32       Cortex-M7 后端与 MPS2 平台实例
   backend/riscv32     RISC-V32 后端与 QEMU virt 平台实例

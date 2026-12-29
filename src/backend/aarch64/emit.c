@@ -402,31 +402,26 @@ void tc_a64_store_bits(TcA64Emitter *emitter, unsigned base_reg,
     }
 }
 
+static size_t source_file_index(TcA64Emitter *emitter, const char *file) {
+    size_t index = 0u;
+    TcSourceFilesStatus status =
+        tc_source_files_find_or_add(&emitter->source_files, file, &index);
+    if (status == TC_SOURCE_FILES_OOM) {
+        tc_a64_oom(emitter, "too many source files to emit trap locations");
+    } else if (status != TC_SOURCE_FILES_OK) {
+        tc_a64_internal_error(emitter, "invalid source-file table");
+    }
+    return index;
+}
+
 void tc_a64_trap(TcA64Emitter *emitter, const TcSpan *span, TcErrorKind kind) {
     const TcDiagInfo *info = tc_diag_info((TcDiagCode)kind);
     const char *symbol = info != NULL ? info->symbol : "TC_RE_TRAP";
     const char *file = span != NULL && span->file != NULL ? span->file
                                                           : "<source>";
-    size_t index = 0;
-    size_t i;
-    tc_perf_stats_lookup_call(TC_PERF_SOURCE_FILE);
-    for (i = 0; i < emitter->source_file_count; i++) {
-        tc_perf_stats_probe(TC_PERF_SOURCE_FILE);
-        if (strcmp(emitter->source_files[i], file) == 0) {
-            tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
-            index = i;
-            break;
-        }
-        tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
-    }
-    if (i == emitter->source_file_count) {
-        if (emitter->source_file_count >= TC_A64_MAX_SOURCE_FILES) {
-            tc_a64_error(emitter, "too many source files to emit trap locations");
-            return;
-        }
-        emitter->source_files[emitter->source_file_count] = file;
-        index = emitter->source_file_count;
-        emitter->source_file_count++;
+    size_t index = source_file_index(emitter, file);
+    if (emitter->failed) {
+        return;
     }
     tc_a64_write(emitter, "  /* trap %s */\n", symbol);
     tc_a64_move_immediate(emitter, 0u, (uint64_t)kind);
@@ -445,26 +440,9 @@ void tc_a64_span_arguments(TcA64Emitter *emitter, const TcSpan *span,
                            unsigned first_reg) {
     const char *file = span != NULL && span->file != NULL ? span->file
                                                           : "<source>";
-    size_t index = 0;
-    size_t i;
-    tc_perf_stats_lookup_call(TC_PERF_SOURCE_FILE);
-    for (i = 0; i < emitter->source_file_count; i++) {
-        tc_perf_stats_probe(TC_PERF_SOURCE_FILE);
-        if (strcmp(emitter->source_files[i], file) == 0) {
-            tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
-            index = i;
-            break;
-        }
-        tc_perf_stats_comparison(TC_PERF_SOURCE_FILE);
-    }
-    if (i == emitter->source_file_count) {
-        if (emitter->source_file_count >= TC_A64_MAX_SOURCE_FILES) {
-            tc_a64_error(emitter, "too many source files to emit locations");
-            return;
-        }
-        emitter->source_files[emitter->source_file_count] = file;
-        index = emitter->source_file_count;
-        emitter->source_file_count++;
+    size_t index = source_file_index(emitter, file);
+    if (emitter->failed) {
+        return;
     }
     tc_a64_move_immediate(emitter, first_reg,
                           span != NULL ? span->line : 0u);
@@ -1912,14 +1890,16 @@ static void emit_static_shadow(TcA64Emitter *emitter) {
 
 static void emit_source_file_strings(TcA64Emitter *emitter) {
     size_t i;
-    if (emitter->source_file_count == 0) {
+    if (emitter->source_files.count == 0) {
         return;
     }
     tc_a64_write(emitter, "\n  .section .rodata.tc_source_files,\"a\",%%progbits\n");
-    for (i = 0; i < emitter->source_file_count; i++) {
-        const char *p = emitter->source_files[i] != NULL
-                            ? emitter->source_files[i]
-                            : "<source>";
+    for (i = 0; i < emitter->source_files.count; i++) {
+        const char *p = tc_source_files_at(&emitter->source_files, i);
+        if (p == NULL) {
+            tc_a64_internal_error(emitter, "invalid source-file table");
+            return;
+        }
         tc_a64_write(emitter, ".Lsource_file_%zu:\n  .asciz \"", i);
         while (*p != '\0') {
             unsigned char c = (unsigned char)*p++;
@@ -2184,6 +2164,7 @@ TcAArch64EmitStatus tc_aarch64_emit_asm(FILE *out, const TcIR *ir,
             return TC_AARCH64_EMIT_INTERNAL;
         }
     }
+    tc_source_files_init(&emitter.source_files, emitter.alloc);
     for (u = 0; u < ir->nunits; u++) {
         if (ir->units[u].func_id == TC_UNIT_TOP_LEVEL) {
             saw_top = 1;
@@ -2233,6 +2214,7 @@ TcAArch64EmitStatus tc_aarch64_emit_asm(FILE *out, const TcIR *ir,
                      "\n  .section .note.GNU-stack,\"\",%%progbits\n");
     }
     tc_emit_stats_free(&emitter.emit_counter);
+    tc_source_files_destroy(&emitter.source_files);
     emitter.alloc->free(emitter.alloc->ctx, emitter.types);
     emitter.alloc->free(emitter.alloc->ctx, emitter.type_ids);
     if (emitter.failed) {

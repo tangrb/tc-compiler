@@ -47,9 +47,9 @@ not in this directory.
 - `TC_TEST_METRICS=1` adds observational elapsed-time and subprocess counters;
   it does not change the report schema or introduce a timing threshold.
 
-The current CTest writes the final four-profile size/dependency report and compares it
-with the frozen M1 B1 baseline. B0 remains the historical M0 baseline; the final report
-is the delivered S11/M5 gate.
+The CTest writes the four-profile size/dependency report and compares it with the
+frozen aligned baseline. Schema 1 uses `kind: "B0"` for the baseline and
+`kind: "B1"` for aligned/GC reports.
 
 ## References
 

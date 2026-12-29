@@ -43,6 +43,7 @@ FIXED_LABELS = {
     "adversarial.pointer_state": {"conformance", "fast"},
     "adversarial.frontend_local_index": {"toolchain", "fast"},
     "adversarial.frontend_member_index": {"toolchain", "fast"},
+    "adversarial.frontend_source_file": {"toolchain", "aot", "slow"},
     "adversarial.filesystem": {"toolchain", "fast"},
     "adversarial.security_hardening": {"toolchain", "fast"},
     "adversarial.release_workflow": {"toolchain", "fast"},
@@ -88,9 +89,10 @@ FIXED_LABELS = {
     "frontend.performance_scale": {"toolchain", "slow"},
     "frontend.performance_time": {"toolchain", "slow"},
     "frontend.performance_reproducible": {"toolchain", "slow"},
+    "frontend.performance_source_files": {"toolchain", "slow"},
     "adversarial.frontend_performance": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 170
+TOTAL_CTESTS = 171
 FAST_CTESTS = 90
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
@@ -638,7 +640,7 @@ def main() -> int:
         stats_enabled = (cache_path.is_file() and
                          "TC_FRONTEND_MEMORY_STATS:BOOL=ON" in
                          cache_path.read_text(encoding="utf-8", errors="replace"))
-        expected_tests = TOTAL_CTESTS + (14 if stats_enabled else 0)
+        expected_tests = TOTAL_CTESTS + (15 if stats_enabled else 0)
         check(len(tests) == expected_tests,
               f"CTest registers {expected_tests} tests, got {len(tests)}")
     fast_count = 0

@@ -39,6 +39,7 @@ add_library(tc_core STATIC
     backend/common/asm_emit.c
     backend/common/asm_audit.c
     backend/common/emit_stats.c
+    backend/common/source_files.c
     backend/common/target_caps.c
     backend/common/opt_facts.c
     backend/common/frame_analysis.c

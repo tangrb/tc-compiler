@@ -29,7 +29,7 @@ src/
                 semantics semantics_float32 format input
   vm/           interpreter, memory, observation, GDBstub and debug ELF
   backend/
-    common/     target-neutral freestanding runtime, ABI/frame/opt-report/asm-audit
+    common/     target-neutral freestanding runtime, ABI/frame/opt-report/asm-audit/source-file table
     aarch64/    AArch64 emitter, AAPCS64 classifier, semihosting/PL011/PSCI platforms
     arm32/      Cortex-M7 emitter, AAPCS32 classifier, ARM EABI helpers, MPS2 platform
     riscv32/    RV32IMAFDC emitter, ILP32 classifier, compiler runtime, QEMU virt platform
@@ -105,6 +105,8 @@ src/
 - RISC-V32 provides 64-bit divide/remainder helpers, UART framed stdin/stdout and auipc/jalr far jumps.
 - Target backends share the freestanding runtime core, not lowering: each target keeps its own
   emitter, ABI classifier, startup code and linker script.
+- All three emitters use `backend/common/source_files.c` for dynamic source-file identity:
+  an ordered display-path array plus deterministic hash index, with no fixed 256-file limit.
 
 ### Driver, project and debugging tools
 
@@ -152,18 +154,12 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.49 | Field/small-struct access, conservative frame analysis, call fast paths, native AArch64 F32/F64, ARM32 F32, RISC-V32 F/D and `tc-aot --opt-report` | `backend.opt_facts`, `backend.frame_analysis`, `backend.execution`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
 | 0.0.50 | AOT-only raw asm, 53 internal opcodes, 87 diagnostics, private intrinsics, three-backend lowering, raw-line debug data, source-attributed object audits and four-profile VM/AOT parity | `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12` |
 | 0.0.51 | Release orchestration, annotated gate-tag identity/ancestry, signed candidate/ASan bundles, bounded tag-CI/ASan waits and duplicate-release rejection | `adversarial.release_workflow`, `release.s10_audit` |
-| 0.0.52 M1 | Chunked tokens, SmallVec, tagged parse unions, exact body/field freezes, string interning, raw-asm ownership, consts capacity fix and per-line preflight reclamation | `frontend.memory_unit`, `frontend.memory_baseline`, `adversarial.frontend_memory`, `adversarial.mutation` |
-| 0.0.52 M2 | Reachable DI candidate filtering, linear CFG, 256-candidate chunk pools, virtual diagnostic ordering, 4096/OOM priority and W64/W32 DI telemetry | `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_baseline`, `oom.unit`, `contract.unit` |
-| 0.0.52 M3 | Lifecycle arena partitions, retained member index, per-function scratch release, stable CT results, deep IR freeze and ParseArena release | `frontend.memory_lifecycle`, `frontend.memory_baseline`, `oom.unit`, `ct.unit`, `ir.unit`, `adversarial.frontend_memory_lifecycle` |
-| 0.0.52 G16a | Frozen core frontend-memory thresholds, compact analysis arenas, older-block-preserving arena release, stage-tag-bound B1/B2/B3 reports, deterministic/observational Bfa reports, strict five-iteration time checks, candidate-compiler-bound reproducible builds, W64/W32 DI, complete copy/vector telemetry, three-scale stress probes and fail-closed evidence bundle v2 with typed supplemental evidence, `time_sampling` and actual-compiler identity | `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation` |
-| 0.0.52 G16b | FM-14/FM-15 Bfa/Bfb scale reports, M4 not-applicable decision validation, Bfb/FM-14 reproducible builds, G16b evidence/attestation and dual-bundle Release verification | `frontend.memory_baseline`, `frontend.memory_reproducible`, `frontend.memory_stress`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `adversarial.release_workflow` |
-| 0.0.53 G16c M1 | SEM/IRGen deterministic local-name indexes, SEM statement-to-local direct mapping, visibility/first-declaration preservation, B1 reports, 11 fixed product adversaries and three source mutants | `frontend.performance_unit`, `sem.unit`, `ir.unit`, B1 `frontend.performance_*`, `adversarial.frontend_local_index`, `adversarial.mutation` |
-| 0.0.53 G16c M2 | SEM member/field indexes, SEM/retained declaration maps, CT function/declaration/local result maps, IR function/static-object maps, SEM/IRGen label indexes and filtered IMPORT conflict precheck indexes; 34 fixed product adversaries and fourteen source mutants; frozen at `7323c28918dd224bea0194378eb72227a7bc4875` | `frontend.performance_unit`, `sem.unit`, `ct.unit`, `ir.unit`, B2 `frontend.performance_*`, `adversarial.frontend_member_index`, `adversarial.mutation` |
+| 0.0.52 | Frontend-memory optimization: chunked tokens, SmallVec, tagged parse unions, exact freezes, name interning, DI sparsification, lifecycle arena partitions, retained indexes, stable CT results, deep IR freeze, deterministic reports, reproducible builds, W32/W64 DI and evidence bundle v2 | `frontend.memory_*`, `toolchain.frontend_memory_*`, `adversarial.frontend_memory*`, `adversarial.release_workflow` |
+| 0.0.53 | Frozen M0–M3 compile-performance architecture: deterministic fixtures/reports, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry and a shared dynamic AOT source-file table with deterministic hash | `frontend.performance_*`, `toolchain.frontend_performance_*`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_source_file`, `adversarial.frontend_performance`, `adversarial.mutation` |
 
-The 0.0.52 frontend-memory stages are consolidated in
+The 0.0.52 frontend-memory gate conclusion is in
 [TC-G16门禁报告-0.0.52.md](../docs/gates/TC-G16门禁报告-0.0.52.md). G16a/G16b PASS and v0.0.52 is released.
-Active tags are `gate-v0.0.52-g16a-corrective-9` and `gate-v0.0.52-g16b-corrective-5`.
-The G16c M0–M2 status, evidence entry points and limits are in
+The G16c status, evidence entry points and limits are in
 [TC-G16c门禁报告-0.0.53.md](../docs/gates/TC-G16c门禁报告-0.0.53.md).
 
 The 0.0.50 intrinsics registry uses only TC core types; helper calling conventions are implementation
@@ -174,25 +170,17 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 170 CTests, including 90 fast tests. The optional
-  frontend-memory statistics build registers 184 CTests.
+- The default build registers 171 CTests, including 90 fast tests. The optional
+  frontend-memory statistics build registers 186 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16b are PASS; versions 0.0.48 through 0.0.52 are released.
-- G16c M0 is frozen with 40 scale fixtures, 17 semantic-boundary fixtures, 80 B0 reports, 15 formal thresholds, 24 hotspot wiring checks and
-  commit binding. M1 SEM/IRGen local indexes are implemented and M2 member/field/CT/IR/label maps are frozen at
-  `7323c28918dd224bea0194378eb72227a7bc4875`;
-  the dynamic AOT source-file table remains M3 work, and G17 remains blocked until G16c passes.
-- B2 wall-clock observations are mixed: lookup-dense large fixtures improve by 3.35–3.60x, while
-  29 of 40 fixtures regress. Time remains observational and requires paired M4/Bfc validation.
-- G16c M2 adversarial coverage passes 34 product adversaries and fourteen M2 source mutants;
-  the complete adversarial selection passes 26/26 (25 entries plus one fixture setup), and all
-  96 registered source/evidence mutants are killed.
+- G16c M0–M3 are frozen with rollback point `m3-v0.0.53`; M4 and the final gate remain. G17 stays blocked until G16c passes.
+- Wall-clock time remains observational; no universal compile-time improvement is claimed.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and
   fail closed when an AOT workspace directory is replaced. `release.layout` covers symlinked-TMPDIR
   path redaction.
-- `vm.gdb.protocol` currently runs 452 checks.
 
 ### Evidence entry points
 
@@ -205,7 +193,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 | Backend efficiency | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
 | Inline asm/intrinsics | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 | Frontend memory/G16 | `toolchain.frontend_memory_contract`, `toolchain.frontend_memory_fixtures`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `frontend.memory_unit`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `adversarial.frontend_memory`, `adversarial.frontend_memory_lifecycle` |
-| Frontend performance/G16c | `toolchain.frontend_performance_contract`, `toolchain.frontend_performance_fixtures`, `frontend.performance_unit`, `frontend.performance_scale`, `frontend.performance_time`, `frontend.performance_reproducible`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_performance`, `adversarial.mutation` |
+| Frontend performance/G16c | `toolchain.frontend_performance_contract`, `toolchain.frontend_performance_fixtures`, `frontend.performance_unit`, `frontend.performance_scale`, `frontend.performance_time`, `frontend.performance_reproducible`, `frontend.performance_source_files`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_source_file`, `adversarial.frontend_performance`, `adversarial.mutation` |
 
 ### Harness, determinism and performance
 

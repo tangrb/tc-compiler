@@ -25,6 +25,7 @@
 #include "backend/common/asm_audit.h"
 #include "backend/common/asm_emit.h"
 #include "backend/common/intrinsic_bits.h"
+#include "backend/common/source_files.h"
 #include "driver/aot_driver.h"
 #include "driver/aot_workspace.h"
 #include "frontend/sem.h"
@@ -48,6 +49,246 @@ typedef struct {
     char root[1536];
     char lib[1536];
 } Fixture;
+
+typedef struct {
+    const TcAllocator *base;
+    size_t fail_at;
+    size_t calls;
+    size_t live;
+    int armed;
+} SourceFileFailAllocator;
+
+static int source_file_should_fail(SourceFileFailAllocator *allocator) {
+    size_t call = allocator->calls++;
+    return allocator->armed && call == allocator->fail_at;
+}
+
+static void *source_file_fail_alloc(void *ctx, size_t size) {
+    SourceFileFailAllocator *allocator = (SourceFileFailAllocator *)ctx;
+    void *memory;
+    if (source_file_should_fail(allocator)) {
+        return NULL;
+    }
+    memory = allocator->base->alloc(allocator->base->ctx, size);
+    if (memory != NULL) {
+        allocator->live++;
+    }
+    return memory;
+}
+
+static void *source_file_fail_realloc(void *ctx, void *ptr, size_t size) {
+    SourceFileFailAllocator *allocator = (SourceFileFailAllocator *)ctx;
+    void *memory;
+    if (source_file_should_fail(allocator)) {
+        return NULL;
+    }
+    memory = allocator->base->realloc(allocator->base->ctx, ptr, size);
+    if (ptr == NULL && memory != NULL) {
+        allocator->live++;
+    }
+    return memory;
+}
+
+static void source_file_fail_free(void *ctx, void *ptr) {
+    SourceFileFailAllocator *allocator = (SourceFileFailAllocator *)ctx;
+    if (ptr != NULL) {
+        allocator->live--;
+    }
+    allocator->base->free(allocator->base->ctx, ptr);
+}
+
+static void source_file_fail_init(SourceFileFailAllocator *allocator,
+                                  TcAllocator *wrapper) {
+    memset(allocator, 0, sizeof(*allocator));
+    allocator->base = tc_allocator_libc();
+    wrapper->alloc = source_file_fail_alloc;
+    wrapper->realloc = source_file_fail_realloc;
+    wrapper->free = source_file_fail_free;
+    wrapper->ctx = allocator;
+}
+
+static void arm_source_file_failure(SourceFileFailAllocator *allocator,
+                                    size_t index) {
+    allocator->fail_at = index;
+    allocator->calls = 0u;
+    allocator->armed = 1;
+}
+
+static void test_source_file_table(void) {
+    static const char *const colliding[] = {
+        "lib009.tc", "lib027.tc", "lib034.tc", "lib052.tc",
+        "lib078.tc", "lib081.tc", "lib096.tc", "lib100.tc"
+    };
+    TcSourceFiles table;
+    SourceFileFailAllocator allocator;
+    TcAllocator wrapper;
+    size_t index;
+    size_t i;
+    const char **saved_items;
+    uint32_t *saved_slots;
+    size_t saved_capacity;
+    size_t saved_slot_capacity;
+    char generated[300][32];
+    char growth[13][32];
+    char root_copy[16];
+
+    tc_source_files_init(&table, tc_allocator_libc());
+    CHECK(tc_source_files_find_or_add(&table, "root.tc", &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 0u);
+    strcpy(root_copy, "root.tc");
+    CHECK(tc_source_files_find_or_add(&table, "root.tc", &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 0u);
+    CHECK(tc_source_files_find_or_add(&table, root_copy, &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 0u);
+    CHECK(tc_source_files_find_or_add(&table, NULL, &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 1u);
+    CHECK(strcmp(tc_source_files_at(&table, index), "<source>") == 0);
+    for (i = 0u; i < sizeof(colliding) / sizeof(colliding[0]); i++) {
+        CHECK(tc_source_files_find_or_add(&table, colliding[i], &index) ==
+              TC_SOURCE_FILES_OK);
+        CHECK(index == i + 2u);
+    }
+    for (i = 0u; i < 300u; i++) {
+        snprintf(generated[i], sizeof(generated[i]), "file%03zu.tc", i);
+        CHECK(tc_source_files_find_or_add(&table, generated[i], &index) ==
+              TC_SOURCE_FILES_OK);
+        CHECK(index == i + 10u);
+    }
+    CHECK(tc_source_files_find_or_add(&table, "a/root.tc", &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 310u);
+    CHECK(tc_source_files_find_or_add(&table, "b/root.tc", &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 311u);
+    CHECK(table.count == 312u);
+    for (i = 0u; i < table.count; i++) {
+        const char *item = tc_source_files_at(&table, i);
+        CHECK(item != NULL);
+        CHECK(tc_source_files_find_or_add(&table, item, &index) ==
+              TC_SOURCE_FILES_OK);
+        CHECK(index == i);
+    }
+    saved_items = table.items;
+    table.items[0] = NULL;
+    CHECK(tc_source_files_at(&table, 0u) == NULL);
+    table.items[0] = saved_items[0];
+    tc_source_files_destroy(&table);
+    tc_source_files_destroy(&table);
+
+    source_file_fail_init(&allocator, &wrapper);
+    tc_source_files_init(&table, &wrapper);
+    arm_source_file_failure(&allocator, 0u);
+    CHECK(tc_source_files_find_or_add(&table, "first.tc", &index) ==
+          TC_SOURCE_FILES_OOM);
+    CHECK(table.count == 0u && table.items == NULL && table.slots == NULL);
+    CHECK(allocator.live == 0u);
+    arm_source_file_failure(&allocator, 1u);
+    CHECK(tc_source_files_find_or_add(&table, "first.tc", &index) ==
+          TC_SOURCE_FILES_OOM);
+    CHECK(table.count == 0u && table.items == NULL && table.slots == NULL);
+    CHECK(allocator.live == 0u);
+
+    allocator.armed = 0;
+    for (i = 0u; i < 8u; i++) {
+        snprintf(growth[i], sizeof(growth[i]), "grow%02zu.tc", i);
+        CHECK(tc_source_files_find_or_add(&table, growth[i], &index) ==
+              TC_SOURCE_FILES_OK);
+    }
+    saved_items = table.items;
+    saved_slots = table.slots;
+    saved_capacity = table.capacity;
+    saved_slot_capacity = table.slot_capacity;
+    arm_source_file_failure(&allocator, 0u);
+    CHECK(tc_source_files_find_or_add(&table, "grow08.tc", &index) ==
+          TC_SOURCE_FILES_OOM);
+    CHECK(table.count == 8u && table.items == saved_items &&
+          table.slots == saved_slots && table.capacity == saved_capacity &&
+          table.slot_capacity == saved_slot_capacity);
+
+    allocator.armed = 0;
+    for (i = 8u; i < 12u; i++) {
+        snprintf(growth[i], sizeof(growth[i]), "grow%02zu.tc", i);
+        CHECK(tc_source_files_find_or_add(&table, growth[i], &index) ==
+              TC_SOURCE_FILES_OK);
+    }
+    saved_items = table.items;
+    saved_slots = table.slots;
+    saved_capacity = table.capacity;
+    saved_slot_capacity = table.slot_capacity;
+    arm_source_file_failure(&allocator, 0u);
+    CHECK(tc_source_files_find_or_add(&table, "grow12.tc", &index) ==
+          TC_SOURCE_FILES_OOM);
+    CHECK(table.count == 12u && table.items == saved_items &&
+          table.slots == saved_slots && table.capacity == saved_capacity &&
+          table.slot_capacity == saved_slot_capacity);
+    allocator.armed = 0;
+    snprintf(growth[12], sizeof(growth[12]), "grow12.tc");
+    CHECK(tc_source_files_find_or_add(&table, growth[12], &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 12u);
+    CHECK(tc_source_files_find_or_add(&table, "grow00.tc", &index) ==
+          TC_SOURCE_FILES_OK);
+    CHECK(index == 0u);
+    for (i = 0u; i < table.slot_capacity; i++) {
+        table.slots[i] = UINT32_MAX;
+    }
+    CHECK(tc_source_files_find_or_add(&table, "grow00.tc", &index) ==
+          TC_SOURCE_FILES_INTERNAL);
+    tc_source_files_destroy(&table);
+    CHECK(allocator.live == 0u);
+}
+
+static void test_source_file_oom_growth(void) {
+    char names[40][32];
+    SourceFileFailAllocator allocator;
+    TcAllocator wrapper;
+    TcSourceFiles table;
+    size_t baseline;
+    size_t failure;
+    size_t i;
+
+    for (i = 0u; i < 40u; i++) {
+        snprintf(names[i], sizeof(names[i]), "oom%02zu.tc", i);
+    }
+    source_file_fail_init(&allocator, &wrapper);
+    tc_source_files_init(&table, &wrapper);
+    for (i = 0u; i < 40u; i++) {
+        size_t index;
+        CHECK(tc_source_files_find_or_add(&table, names[i], &index) ==
+              TC_SOURCE_FILES_OK);
+    }
+    baseline = allocator.calls;
+    tc_source_files_destroy(&table);
+    CHECK(allocator.live == 0u);
+    CHECK(baseline != 0u);
+
+    for (failure = 0u; failure < baseline; failure++) {
+        size_t index;
+        int saw_oom = 0;
+        source_file_fail_init(&allocator, &wrapper);
+        tc_source_files_init(&table, &wrapper);
+        arm_source_file_failure(&allocator, failure);
+        for (i = 0u; i < 40u; i++) {
+            TcSourceFilesStatus status =
+                tc_source_files_find_or_add(&table, names[i], &index);
+            if (status == TC_SOURCE_FILES_OOM) {
+                saw_oom = 1;
+                break;
+            }
+            CHECK(status == TC_SOURCE_FILES_OK);
+        }
+        CHECK(saw_oom);
+        allocator.armed = 0;
+        CHECK(tc_source_files_find_or_add(&table, names[0], &index) ==
+              TC_SOURCE_FILES_OK);
+        tc_source_files_destroy(&table);
+        CHECK(allocator.live == 0u);
+    }
+}
 
 static int write_text(const char *path, const char *text) {
     FILE *file = fopen(path, "wb");
@@ -1157,6 +1398,8 @@ static void test_inline_asm_audit_edges(void) {
 }
 
 int main(void) {
+    test_source_file_table();
+    test_source_file_oom_growth();
     test_lowering_shapes();
     test_frame_alignment();
     test_profile_limits();
