@@ -9,9 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import platform
 import re
-import struct
 import subprocess
 import sys
 import tempfile
@@ -316,6 +314,20 @@ def copy_measurements(args: argparse.Namespace, output_dir: Path,
             f"threshold set differs: {sorted(expected_thresholds - set(threshold_results))}")
     thresholds.require_all_pass(list(threshold_results.values()))
     return measurements, [threshold_results[key] for key in sorted(threshold_results)], loaded
+
+
+def measurement_host_matrix(loaded: dict, phase_spec: dict) -> dict:
+    expected = phase_spec["measurement"]["host_matrix"]
+    observed = set()
+    for (_, _, _), (_, report) in loaded.items():
+        build = report["build"]
+        observed.add((build["host_arch"], build["host_bitness"], build["os"]))
+    require(len(observed) == 1, "measurement host matrix is inconsistent")
+    host_arch, bitness, os_name = observed.pop()
+    require(host_arch == expected["host_arch"] and
+            bitness == expected["bitness"] and os_name == expected["os"],
+            "measurement host matrix differs from PhaseSpec")
+    return dict(expected)
 
 
 def acceptance_report_dir(args: argparse.Namespace, phase: str) -> Path:
@@ -751,9 +763,7 @@ def generate(args: argparse.Namespace) -> dict:
         "generated_at": args.generated_at or datetime.now(timezone.utc).isoformat(),
         "commit": commit, "phase_spec_sha256": file_sha256(PHASE_SPEC),
         "provenance": provenance,
-        "host_matrix": {"host_arch": platform.machine(), "os": platform.system(),
-                        "bitness": struct.calcsize("P") * 8,
-                        "host_32_status": "not_verified"},
+        "host_matrix": measurement_host_matrix(loaded, phase_spec),
         "fixtures": [{"id": item["id"], "source_bytes": item["source_bytes"],
                       "sha256": item["sha256"]}
                      for item in sorted(manifest["fixtures"], key=lambda value: value["id"])],
@@ -1179,6 +1189,31 @@ def selftest() -> dict:
     with tempfile.TemporaryDirectory(prefix="g16c-evidence-selftest-",
                                      dir=ROOT / ".tmp") as temporary:
         root = Path(temporary)
+        expected_host = phase_spec["measurement"]["host_matrix"]
+        valid_loaded = {
+            ("B0", "deterministic_core", "FP-SMALL"): (
+                root / "report.json",
+                {"build": {"host_arch": expected_host["host_arch"],
+                           "host_bitness": expected_host["bitness"],
+                           "os": expected_host["os"]}},
+            )
+        }
+        require(measurement_host_matrix(valid_loaded, phase_spec) == expected_host,
+                "valid measurement host matrix was rejected")
+        bad_loaded = {
+            ("B0", "deterministic_core", "FP-SMALL"): (
+                root / "report.json",
+                {"build": {"host_arch": "x86_64", "host_bitness": 64,
+                           "os": "Linux"}},
+            )
+        }
+        try:
+            measurement_host_matrix(bad_loaded, phase_spec)
+        except EvidenceError:
+            pass
+        else:
+            raise EvidenceError("selftest accepted a mismatched measurement host matrix")
+        checks += 2
         junit = root / "passing.xml"
         junit.write_text('<testsuite tests="1" failures="0" errors="0" '
                          'skipped="0" disabled="0"><testcase name="ok"/></testsuite>',
