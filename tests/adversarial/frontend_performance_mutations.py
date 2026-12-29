@@ -264,6 +264,25 @@ def run_focused(commands: list[list[str]], repo: Path) -> tuple[bool, int, str]:
     return True, 0, "\n".join(outputs)
 
 
+def classify_test_failure(returncode: int) -> str:
+    require(returncode != 0, "mutant survived")
+    require(returncode not in {124, 137, -9, -15},
+            "mutant test timed out or was killed by the infrastructure")
+    return "test"
+
+
+def selftest() -> None:
+    require(classify_test_failure(1) == "test", "ordinary test failure was not a kill")
+    require(classify_test_failure(-6) == "test", "abort termination was not a kill")
+    require(classify_test_failure(-11) == "test", "fault termination was not a kill")
+    for returncode in (124, 137, -9, -15):
+        try:
+            classify_test_failure(returncode)
+        except MutationError:
+            continue
+        raise MutationError(f"infrastructure status {returncode} was accepted as a kill")
+
+
 def execute(repo: Path, build: Path, item: dict, commit: str, jobs: int,
             evidence_dir: Path) -> dict:
     path = repo / item["file"]
@@ -318,9 +337,8 @@ def execute(repo: Path, build: Path, item: dict, commit: str, jobs: int,
         record["exit_code"] = exit_code
         if passed:
             raise MutationError(f"{item['id']}: mutant survived")
-        if exit_code < 0 or exit_code in {124, 137}:
-            raise MutationError(f"{item['id']}: mutant died by signal or timeout")
-        record.update({"killed": True, "kill_kind": "test"})
+        record.update({"killed": True,
+                       "kill_kind": classify_test_failure(exit_code)})
         return record
     finally:
         path.write_bytes(original)
@@ -336,6 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("--jobs must be positive")
+    selftest()
     output_dir = args.output_dir.resolve()
     try:
         output_dir.relative_to(TMP_ROOT.resolve())
