@@ -30,14 +30,14 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | G16a | 0.0.52 核心前端内存 | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md)、[详细设计](../designs/TC前端内存优化设计-0.0.52.md) |
 | G16b | 0.0.52 规模扩展 | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md) |
 | G16c | 0.0.53 编译性能架构与算法复杂度 | **PASS** | [G16c 记录](TC-G16c门禁报告-0.0.53.md)、[开发测试计划](../plans/TC开发计划-0.0.53.md)、[详细设计](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json)、[验收方案](../plans/TC-G16c验收方案-0.0.53.md) |
-| G17a/G17b/G17c | 0.0.54 模块路径、枚举与动态内存 | **规划草案** | [G17 记录](TC-G17门禁报告-0.0.54.md)、[开发计划](../plans/TC开发计划-0.0.54.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.54.json) |
+| G17a/G17b/G17c | 0.0.54 Package 模型、模块路径、枚举与动态内存 | **规划草案** | [G17 记录](TC-G17门禁报告-0.0.54.md)、[开发计划](../plans/TC开发计划-0.0.54.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.54.json) |
 
 ## 当前结论
 
 - G0–G16c 全部通过，v0.0.52 已正式发布，当前语言/契约为 0.0.50/2。
 - G16a/G16b 已通过并随 v0.0.52 正式发布；签名 evidence、CI/ASan 与 Release 验收已完成。
 - G16c 已 PASS：evidence commit 为 `e621cff205be8a2de8d06ea7168119e97de58d0d`，annotated rollback tag 为 `gate-v0.0.53-g16c`。G16c 是 G17 的强制前置，R1/`v0.0.52` 范围不变，G16c 纳入 R2。
-- 0.0.54/G17 M0 v2 规划草案已同步：语言 0.0.54、G17a/G17b/G17c、模块路径、枚举、91 诊断目标、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；待重新冻结，尚未实现产品行为。
+- 0.0.54/G17 M0 v2 规划草案已同步：语言 0.0.54、G17a/G17b/G17c、source root/package 模型、模块路径、枚举、91 诊断目标、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；待重新冻结，尚未实现产品行为。
 - 默认构建注册 176 项 CTest（fast 94）；统计构建注册 192 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
 - 证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策。
 - 当前门禁契约：rollback tag 必须精确指向 evidence commit；最终候选另生成签名 Release Evidence，绑定所有 gate、CI/ASan/G11、host matrix 与 artifact 哈希；Release tag 必须登记在 release catalog；CI 默认 token 权限为只读；AOT 工作区替换失败关闭，symlinked TMPDIR 路径脱敏由 `release.layout` 覆盖。

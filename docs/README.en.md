@@ -32,7 +32,7 @@ Chinese: [README.md](README.md)。
 | --- | --- |
 | [TC Language and Compiler Specification 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | Clean-sheet baseline: syntax, semantics, diagnostics, compiler requirements and platform profiles (80 codes) |
 | [TC Language and Compiler Specification 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | Frozen and released 0.0.50: AOT inline assembly, 52 source opcodes, 87 diagnostics and private intrinsics boundary |
-| [TC Language and Compiler Specification 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 draft: dotted module paths, minimal enums, 91 diagnostics and contract 3 |
+| [TC Language and Compiler Specification 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 draft: source-root/package model, dotted module paths, minimal enums, 91 diagnostics and contract 3 |
 
 ### Detailed designs
 
@@ -47,7 +47,7 @@ Chinese: [README.md](README.md)。
 | [TC Front-end Memory Optimization Design 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
 | [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | Front-end hot paths, field/CT/label indexes, deterministic direct mappings, telemetry and AOT source-file locations |
 | [TC Release Catalog and Evidence Model 0.0.54](designs/TC发布目录与证据模型-0.0.54.md) | Release catalog, gate tags, Release Evidence, CI layering and cross-host identity |
-| [TC Module Paths and Enums Detailed Design 0.0.54](designs/TC模块路径与枚举设计-0.0.54.md) | G17a dotted imports, std reserved root, namespaces and G17b enum lowering |
+| [TC Module Paths and Enums Detailed Design 0.0.54](designs/TC模块路径与枚举设计-0.0.54.md) | G17a source roots, canonical package identity, dotted imports, legacy import compatibility, std reserved root and G17b enum lowering |
 | [TC Shared Stage Contracts 0.0.51–0.0.61](designs/TC阶段共同契约-0.0.51-0.0.61.md) | Cross-stage invariants, SLI, capability matrices, deterministic events, resource accounting, acceptance matrix and M0 freeze checklist |
 
 #### Detailed designs for 0.0.51–0.0.61
@@ -82,7 +82,7 @@ Chinese: [README.md](README.md)。
 | [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
 | [TC G16c Acceptance Plan 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
 | [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c draft scope, module paths, enums, API, registry, metadata, Oracles and rollback |
-| [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | Dotted module paths, enums, SLI, type descriptors, metadata, typed allocator and three-gate acceptance |
+| [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | Package model, dotted module paths, enums, SLI, type descriptors, metadata, typed allocator and three-gate acceptance |
 | [TC Development Test Plan 0.0.55](plans/TC开发计划-0.0.55.md) | Region, fixed mark depth, SLI escape checks, budgets and G18 |
 | [TC Development Test Plan 0.0.56](plans/TC开发计划-0.0.56.md) | G19a caller-buffer I/O, G19b Region formatting and compatibility |
 | [TC Development Test Plan 0.0.57](plans/TC开发计划-0.0.57.md) | ISR event queue, safe-point dispatch, record/replay and G20 |

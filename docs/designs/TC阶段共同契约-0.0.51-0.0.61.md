@@ -133,8 +133,9 @@ SLI manifest 是私有实现契约，不进入语言标准，也不构成公共 
 ### 3.1 标准库模块与打包
 
 - 标准库根模块使用保留身份 `std`，子模块按 `std.mem`、`std.io`、`std.platform` 组织。
-- 0.0.54/G17a 交付 `import a.b` 模块路径与 `std.*` 私有只读根；G17b 交付最小核心枚举，G17c 的 `std.mem` 依赖 G17a。
-- 标准库由工具链一起发布，使用私有只读 include root；模块发现顺序不得被用户路径覆盖。
+- 0.0.54/G17a 交付 source root/规范包身份、`import a.b` 与 `std.*` 私有只读 source root；点号 import 只从 source roots 解析，旧单组件 import 保持兼容。
+- G17b 交付最小核心枚举，G17c 的 `std.mem` 依赖 G17a。
+- 标准库由工具链一起发布，使用私有只读 source root；用户 source/include root 不得覆盖。
 - 标准库 API 版本与工具链版本分开记录；不匹配时失败关闭。
 - 标准库源码必须是普通 TC 模块；私有能力来自 SLI manifest，而不是源码注解或公共语法。
 

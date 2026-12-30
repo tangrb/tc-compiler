@@ -16,14 +16,37 @@
     "profile": {"enum": ["vm-w32", "vm-w64", "aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal"]},
     "modulePathContract": {
       "type": "object", "additionalProperties": false,
-      "required": ["schema", "max_components", "reserved_roots", "file_mapping", "namespace", "search_order"],
+      "required": ["schema", "max_components", "reserved_roots", "file_mapping", "package_identity", "source_roots", "dotted_import_search", "legacy_single_import_search", "namespace", "same_file_multiple_packages", "duplicate_package_path"],
       "properties": {
-        "schema": {"const": "tc-g17-module-paths-v1"},
+        "schema": {"const": "tc-g17-module-paths-v2"},
         "max_components": {"const": 256},
         "reserved_roots": {"const": ["std"]},
-        "file_mapping": {"const": "a.b -> a/b.tc"},
+        "file_mapping": {"const": "a.b -> <source-root>/a/b.tc"},
+        "package_identity": {"const": "source_root_relative_path"},
+        "source_roots": {"$ref": "#/$defs/moduleSourceRoots"},
+        "dotted_import_search": {"const": "source_roots_only"},
+        "legacy_single_import_search": {"const": ["importer_directory", "include_roots_in_order", "first_match"]},
         "namespace": {"const": "full_dotted_path"},
-        "search_order": {"const": ["importer_directory", "include_roots_in_order", "first_match"]}
+        "same_file_multiple_packages": {"const": "usage_error"},
+        "duplicate_package_path": {"const": "first_source_root_wins"}
+      }
+    },
+    "moduleSourceRoots": {
+      "type": "object", "additionalProperties": false,
+      "required": ["manifest_version", "manifest_field", "repeatable", "ordered", "default", "max_roots", "shared_budget_with_include", "cli_option", "missing_root", "non_directory", "no_manifest", "test_runner"],
+      "properties": {
+        "manifest_version": {"const": 2},
+        "manifest_field": {"const": "source"},
+        "repeatable": {"const": true},
+        "ordered": {"const": true},
+        "default": {"const": "src"},
+        "max_roots": {"const": 32},
+        "shared_budget_with_include": {"const": true},
+        "cli_option": {"const": "--source"},
+        "missing_root": {"const": "empty_candidate"},
+        "non_directory": {"const": "usage_error"},
+        "no_manifest": {"const": "root_parent_unless_cli_sources"},
+        "test_runner": {"const": "test_directory_last"}
       }
     },
     "enumDescriptor": {

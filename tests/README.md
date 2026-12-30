@@ -91,7 +91,7 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 - 0.0.54 目标套件 `frontend.module_path`、`project.module_path`、`conformance.module_path`、
   `adversarial.module_path`、`frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、
   `conformance.enum`、`adversarial.enum`、`runtime.heap`、`vm.heap`、`conformance.std_mem` 和
-  `adversarial.g17` 已在 PhaseSpec 中规划，M0 冻结后注册；当前不计入 CTest 数量。
+  `adversarial.g17` 已在 PhaseSpec 中规划，覆盖 source root、规范包身份和旧 import 兼容；M0 冻结后注册，当前不计入 CTest 数量。
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
 - 调试回归包括共享 JSON v3 行表、`.loc`/源注释/DWARF v4、VM 合成地址、真实 qemu/gdb

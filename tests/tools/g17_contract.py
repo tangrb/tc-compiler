@@ -183,22 +183,43 @@ def validate_phase_spec(payload: object) -> dict:
                 f"milestone {item['id']} behavior flag is invalid")
 
     module_paths = exact_fields(spec["module_paths"], {
-        "grammar", "file_mapping", "search_order", "namespace", "shared_prefix",
-        "max_components", "reserved_roots", "stdlib_root", "aliases",
+        "grammar", "file_mapping", "package_identity", "source_roots",
+        "dotted_import_search", "legacy_single_import_search", "namespace",
+        "shared_prefix", "max_components", "reserved_roots", "stdlib_root",
+        "same_file_multiple_packages", "duplicate_package_path", "aliases",
         "selective_import", "wildcard_import", "reexport", "transitive_visibility",
     }, "module_paths")
     require(module_paths["grammar"] == "import IDENT { . IDENT }" and
-            module_paths["file_mapping"] == "a.b -> a/b.tc",
+            module_paths["file_mapping"] == "a.b -> <source-root>/a/b.tc" and
+            module_paths["package_identity"] == "source_root_relative_path",
             "module path grammar drifted")
-    require(module_paths["search_order"] ==
+    require(module_paths["dotted_import_search"] == "source_roots_only" and
+            module_paths["legacy_single_import_search"] ==
             ["importer_directory", "include_roots_in_order", "first_match"],
             "module search order drifted")
+    source_roots = exact_fields(module_paths["source_roots"], {
+        "manifest_version", "manifest_field", "repeatable", "ordered", "default",
+        "max_roots", "shared_budget_with_include", "cli_option", "missing_root",
+        "non_directory", "no_manifest", "test_runner",
+    }, "source_roots")
+    require(source_roots == {
+        "manifest_version": 2, "manifest_field": "source", "repeatable": True,
+        "ordered": True, "default": "src", "max_roots": 32,
+        "shared_budget_with_include": True,
+        "cli_option": "--source", "missing_root": "empty_candidate",
+        "non_directory": "usage_error",
+        "no_manifest": "root_parent_unless_cli_sources",
+        "test_runner": "test_directory_last",
+    }, "source root contract drifted")
     require(module_paths["namespace"] == "full_dotted_path" and
             module_paths["shared_prefix"] is True and
             module_paths["max_components"] == 256 and
             module_paths["reserved_roots"] == ["std"] and
             module_paths["stdlib_root"] == "private_read_only",
             "module namespace contract drifted")
+    require(module_paths["same_file_multiple_packages"] == "usage_error" and
+            module_paths["duplicate_package_path"] == "first_source_root_wins",
+            "package identity contract drifted")
     for key in ("aliases", "selective_import", "wildcard_import", "reexport",
                 "transitive_visibility"):
         require(module_paths[key] is False, f"module path {key} must be false")
@@ -351,6 +372,12 @@ def selftest() -> int:
     value = copy.deepcopy(base)
     value["module_paths"]["max_components"] = 128
     mutants.append(("module-path-limit", value))
+    value = copy.deepcopy(base)
+    value["module_paths"]["source_roots"]["manifest_version"] = 1
+    mutants.append(("source-root-version", value))
+    value = copy.deepcopy(base)
+    value["module_paths"]["dotted_import_search"] = "importer_directory_first"
+    mutants.append(("dotted-import-search", value))
     value = copy.deepcopy(base)
     value["enums"]["integer_to_enum"] = True
     mutants.append(("enum-conversion", value))

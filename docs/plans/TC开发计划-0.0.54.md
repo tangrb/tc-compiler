@@ -5,7 +5,7 @@
 - 文档状态：草案；语言 0.0.54、G17a/G17b/G17c 的 M0 重新冻结后进入实现。
 - 前置条件：0.0.53 工具链与 G16c 已通过，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 - 工具链版本目标：`0.0.54`；语言版本目标：`0.0.54`；契约版本目标：`3`。
-- 验收门禁：G17a（模块路径）、G17b（枚举）、G17c（动态内存与 `std.mem`）；发布列车：R2，正式 Release 仍为 `v0.0.56`。
+- 验收门禁：G17a（Package 模型与模块路径）、G17b（枚举）、G17c（动态内存与 `std.mem`）；发布列车：R2，正式 Release 仍为 `v0.0.56`。
 - 语言语义以 [TC 语言及编译器标准 0.0.54](../standards/TC语言及编译器标准-0.0.54.md) 为准。
 - 模块路径与枚举设计以 [TC 模块路径与枚举详细设计 0.0.54](../designs/TC模块路径与枚举设计-0.0.54.md) 为准。
 - 动态内存设计以 [TC 动态内存与宿主对象详细设计 0.0.54](../designs/TC动态内存与宿主对象详细设计-0.0.54.md) 为准。
@@ -16,7 +16,7 @@
 
 ### 1.1 范围
 
-- G17a：`import a.b` 多组件模块路径、共享前缀、`std.*` 保留根、模块身份和驱动预扫描。
+- G17a：source root、规范包身份、`import a.b`、共享前缀、旧单组件 import 兼容、`std.*` 保留根和驱动预扫描。
 - G17b：最小核心枚举、名义类型、限定枚举器、CT、诊断和底层整数 lowering。
 - G17c：SLI manifest、类型描述符 side table、metadata 区、代际对象、checked shadow、typed allocator 和 `std.mem`。
 
@@ -35,6 +35,7 @@ var p: ptr<int32> = call std.mem.alloc_i32, 4
 ### 1.3 非目标
 
 - import 别名、选择性导入、通配符、重导出和传递依赖自动可见；
+- `package` 关键字、包级可见性和 Java 式类型导入；
 - 枚举关联数据、方法、运算符重载、泛型枚举和隐式整数转换；
 - 整数 → 枚举、枚举算术/位运算/`trunc`/`bitcast`/核心 I/O；
 - GC、引用计数、finalizer、自动回收和 `realloc`；
@@ -46,7 +47,7 @@ var p: ptr<int32> = call std.mem.alloc_i32, 4
 
 | Gate | 能力 | 依赖 | Tag |
 | --- | --- | --- | --- |
-| G17a | 点号模块路径与命名空间 | G16c | `gate-v0.0.54-g17a` |
+| G17a | Package 模型、点号模块路径与命名空间 | G16c | `gate-v0.0.54-g17a` |
 | G17b | 最小核心枚举 | G16c | `gate-v0.0.54-g17b` |
 | G17c | 动态内存与 `std.mem` | G17a | `gate-v0.0.54-g17c` |
 
@@ -56,7 +57,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 
 | 能力 | VM W32 | VM W64 | 四 AOT profile | 说明 |
 | --- | --- | --- | --- | --- |
-| 点号模块路径 | 必选 | 必选 | 必选 | 含 `std.*` 保留根和驱动预扫描 |
+| Package 模型与点号模块路径 | 必选 | 必选 | 必选 | source root、规范包身份、旧 import 兼容、`std.*` 和驱动预扫描 |
 | 枚举 | 必选 | 必选 | 必选 | SEM 名义类型，IR 底层整数 |
 | typed alloc/free | 必选 | 必选 | 必选 | 标量和标准库结构体 |
 | 代际对象句柄 | 必选 | 必选 | 必选 | 不静默回绕 |
@@ -70,7 +71,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 ### M0：重新冻结完整契约
 
 - 冻结语言 0.0.54/契约 3；
-- 冻结点号模块路径、枚举、91 诊断码和 EBNF；
+- 冻结 source root/package 模型、点号模块路径、枚举、91 诊断码和 EBNF；
 - 冻结 G17a/G17b/G17c PhaseSpec、schema、验收命令和回滚计划；
 - 更新 release catalog、版本断言、traceability 和文档地图；
 - 保留旧 M0 提交在 git 历史中，不创建或移动 gate tag。
@@ -81,10 +82,13 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 
 #### M1a / G17a
 
+- `tc-project = 2`、`source` 字段和 CLI `--source`；
 - SYN 保留点号 import 路径；
-- 模块加载器逐级目录 fd 解析；
+- 模块加载器从 source roots 逐级目录 fd 解析，并记录规范包路径；
+- 同一文件多包路径失败关闭，同包路径多根首匹配；
 - SEM/IRGen 支持共享前缀和完整命名空间；
-- `std.*` 私有只读根；
+- 旧单组件 import 保持 importer directory → include roots；
+- `std.*` 私有只读 source root；
 - AOT driver、`tc --test`、诊断 JSON 和显示路径同步；
 - 生成 G17a evidence 和 `gate-v0.0.54-g17a`。
 
@@ -125,10 +129,10 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 
 | 层级 | 覆盖 | 计划入口 |
 | --- | --- | --- |
-| 模块路径单元 | 路径解析、目录 fd、身份、前缀树 | `frontend.module_path` |
-| 模块路径项目 | `tc --test`、AOT 预扫描、显示路径 | `project.module_path` |
-| 模块路径一致性 | 正负向、循环/重复、std 保留根 | `conformance.module_path` |
-| 模块路径对抗 | symlink 逃逸、std 伪造、前缀冲突 | `adversarial.module_path` |
+| Package 单元 | source root、规范包路径、目录 fd、身份、前缀树 | `frontend.module_path` |
+| Package 项目 | `tc.project` v2、`--source`、`tc --test`、AOT 预扫描 | `project.module_path` |
+| Package 一致性 | 正负向、首匹配、旧 import、循环/重复、std 根 | `conformance.module_path` |
+| Package 对抗 | symlink 逃逸、std 伪造、同文件多包、前缀冲突 | `adversarial.module_path` |
 | 枚举前端 | SYN/SEM/CT/IR、诊断、可见性 | `frontend.enum`、`ct.enum`、`ir.enum` |
 | 枚举运行时 | VM/AOT、ABI、W32/W64 | `vm.enum`、`conformance.enum` |
 | 枚举对抗 | 名义检查跳过、值重复、私有泄露 | `adversarial.enum` |
@@ -142,7 +146,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 
 ## 6. 独立 Oracle 与对抗
 
-- 模块路径解析状态机和目录 fd 身份模型；
+- source root/package 解析状态机、规范包身份和目录 fd 模型；
 - 导入 DAG、`module_order` 和命名空间前缀树；
 - `std.*` 保留根与 SLI 身份模型；
 - 枚举值、名义类型、可见性和 ABI 模型；
@@ -153,7 +157,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - VM/AOT 同 profile 确定性差分；
 - 诊断首诊顺序和位置模型。
 
-正式变异至少覆盖 PhaseSpec 的 18 项，包括点号 import 平铺、中间目录 symlink 逃逸、std 根覆盖、共享前缀误报、前缀冲突漏报、枚举名义检查跳过、枚举值重复、私有枚举器泄露、CT 漂移和诊断顺序漂移。
+正式变异至少覆盖 PhaseSpec 的 18 项，包括点号 import 平铺、source root 顺序错误、中间目录 symlink 逃逸、同文件多包路径漏报、std 根覆盖、共享前缀误报、前缀冲突漏报、枚举名义检查跳过、枚举值重复、私有枚举器泄露、CT 漂移和诊断顺序漂移。
 
 ## 7. 验收标准
 
@@ -161,7 +165,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 
 1. 语言 0.0.54、契约 3、91 诊断码和 EBNF 已冻结；
 2. G17a/G17b/G17c 的 PhaseSpec、schema、验收命令和回滚点完整；
-3. 点号 import、共享前缀、std 保留根和模块身份在 VM/AOT/项目工具中一致；
+3. source root、规范包身份、点号 import、旧单组件 import、共享前缀、std 保留根和模块身份在 VM/AOT/项目工具中一致；
 4. 枚举名义类型、可见性、CT、ABI 和 lowering 在 W32/W64 与四 AOT profile 一致；
 5. `std.mem` 仅使用具体函数，无源码泛型、`void*`、公共 C ABI 或公共运行时符号；
 6. 分配零初始化；`n=0`、溢出、OOM、double-free 和 ID 耗尽行为确定；
@@ -187,7 +191,7 @@ python3 tests/tools/docs_cleanup_check.py
 
 ## 9. 交付
 
-- 语言标准 0.0.54、模块路径与枚举详细设计；
+- 语言标准 0.0.54、Package 模型与枚举详细设计；
 - G17a/G17b/G17c PhaseSpec、schema、evidence 和 gate tag；
 - `std.mem`、SLI、类型描述符、metadata manifest、对象模型和 allocator；
 - 91 诊断码、版本常量、traceability 和测试入口；

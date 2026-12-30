@@ -281,7 +281,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | 0.0.51 | 发布编排、gate tag 与发布安全加固 | G15 |
 | 0.0.52 | 编译器前端内存与编译性能优化 | G16a/G16b |
 | 0.0.53 | 前端算法复杂度、编译性能架构与 AOT 源文件定位 | G16c |
-| 0.0.54 | 点号模块路径、枚举、SLI、类型描述符、metadata、代际对象与 typed allocator | G17a/G17b/G17c |
+| 0.0.54 | Package 模型、点号模块路径、枚举、SLI、类型描述符、metadata、代际对象与 typed allocator | G17a/G17b/G17c |
 | 0.0.55 | 帧内 scratch 与固定深度 Region Allocator | G18 |
 | 0.0.56 | G19a 调用方缓冲 I/O 与 G19b Region 格式化 | G19a/G19b |
 | 0.0.57 | ISR 事件队列、安全点分发与确定性中断 | G20 |
@@ -339,8 +339,8 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC 开发计划 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、专项测试、对抗与 G16a/G16b 门禁 |
 | [TC 编译性能架构与算法复杂度设计 0.0.53](docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、字段/CT/标签索引、确定性直接映射、遥测与 AOT 源文件定位 |
 | [TC 发布目录与证据模型 0.0.54](docs/designs/TC发布目录与证据模型-0.0.54.md) | Release catalog、gate tag、Release Evidence、CI 分层与跨宿主身份 |
-| [TC 语言及编译器标准 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 草案：点号模块路径、最小枚举、91 诊断与契约 3 |
-| [TC 模块路径与枚举详细设计 0.0.54](docs/designs/TC模块路径与枚举设计-0.0.54.md) | G17a/G17b 的语法、模块身份、命名空间、枚举 lowering 与测试设计 |
+| [TC 语言及编译器标准 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 草案：source root/package 模型、点号模块路径、最小枚举、91 诊断与契约 3 |
+| [TC 模块路径与枚举详细设计 0.0.54](docs/designs/TC模块路径与枚举设计-0.0.54.md) | G17a source root、规范包身份、点号 import、旧 import 兼容、命名空间与 G17b 枚举 lowering |
 | [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |

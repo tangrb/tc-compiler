@@ -127,19 +127,42 @@
     },
     "modulePaths": {
       "type": "object", "additionalProperties": false,
-      "required": ["grammar", "file_mapping", "search_order", "namespace", "shared_prefix", "max_components", "reserved_roots", "stdlib_root", "aliases", "selective_import", "wildcard_import", "reexport", "transitive_visibility"],
+      "required": ["grammar", "file_mapping", "package_identity", "source_roots", "dotted_import_search", "legacy_single_import_search", "namespace", "shared_prefix", "max_components", "reserved_roots", "stdlib_root", "same_file_multiple_packages", "duplicate_package_path", "aliases", "selective_import", "wildcard_import", "reexport", "transitive_visibility"],
       "properties": {
         "grammar": { "const": "import IDENT { . IDENT }" },
-        "file_mapping": { "const": "a.b -> a/b.tc" },
-        "search_order": { "const": ["importer_directory", "include_roots_in_order", "first_match"] },
+        "file_mapping": { "const": "a.b -> <source-root>/a/b.tc" },
+        "package_identity": { "const": "source_root_relative_path" },
+        "source_roots": { "$ref": "#/$defs/sourceRoots" },
+        "dotted_import_search": { "const": "source_roots_only" },
+        "legacy_single_import_search": { "const": ["importer_directory", "include_roots_in_order", "first_match"] },
         "namespace": { "const": "full_dotted_path" },
         "shared_prefix": { "const": true },
         "max_components": { "const": 256 },
         "reserved_roots": { "const": ["std"] },
         "stdlib_root": { "const": "private_read_only" },
+        "same_file_multiple_packages": { "const": "usage_error" },
+        "duplicate_package_path": { "const": "first_source_root_wins" },
         "aliases": { "const": false }, "selective_import": { "const": false },
         "wildcard_import": { "const": false }, "reexport": { "const": false },
         "transitive_visibility": { "const": false }
+      }
+    },
+    "sourceRoots": {
+      "type": "object", "additionalProperties": false,
+      "required": ["manifest_version", "manifest_field", "repeatable", "ordered", "default", "max_roots", "shared_budget_with_include", "cli_option", "missing_root", "non_directory", "no_manifest", "test_runner"],
+      "properties": {
+        "manifest_version": { "const": 2 },
+        "manifest_field": { "const": "source" },
+        "repeatable": { "const": true },
+        "ordered": { "const": true },
+        "default": { "const": "src" },
+        "max_roots": { "const": 32 },
+        "shared_budget_with_include": { "const": true },
+        "cli_option": { "const": "--source" },
+        "missing_root": { "const": "empty_candidate" },
+        "non_directory": { "const": "usage_error" },
+        "no_manifest": { "const": "root_parent_unless_cli_sources" },
+        "test_runner": { "const": "test_directory_last" }
       }
     },
     "enums": {

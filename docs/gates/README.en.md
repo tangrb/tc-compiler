@@ -32,14 +32,14 @@ semantic authorities.
 | G16a | 0.0.52 core frontend memory | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md), [Detailed design](../designs/TC前端内存优化设计-0.0.52.md) |
 | G16b | 0.0.52 scale expansion | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md), [Development test plan](../plans/TC开发计划-0.0.52.md) |
 | G16c | 0.0.53 compile-performance architecture and algorithmic complexity | **PASS** | [G16c record](TC-G16c门禁报告-0.0.53.md), [Development test plan](../plans/TC开发计划-0.0.53.md), [Detailed design](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json), [Acceptance plan](../plans/TC-G16c验收方案-0.0.53.md) |
-| G17a/G17b/G17c | 0.0.54 module paths, enums and dynamic memory | **Planning draft** | [G17 record](TC-G17门禁报告-0.0.54.md), [Development plan](../plans/TC开发计划-0.0.54.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.54.json) |
+| G17a/G17b/G17c | 0.0.54 package model, module paths, enums and dynamic memory | **Planning draft** | [G17 record](TC-G17门禁报告-0.0.54.md), [Development plan](../plans/TC开发计划-0.0.54.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.54.json) |
 
 ## Current conclusion
 
 - G0–G16c PASS; v0.0.52 is released, and the current language/contract versions are 0.0.50/2.
 - G16a/G16b pass and are included in the v0.0.52 release; signed evidence, CI/ASan and Release acceptance are complete.
 - G16c is PASS: evidence commit `e621cff205be8a2de8d06ea7168119e97de58d0d`, annotated rollback tag `gate-v0.0.53-g16c`. G16c is a mandatory prerequisite for G17, R1/`v0.0.52` is unchanged and G16c belongs to R2.
-- 0.0.54/G17 M0 v2 is a planning draft: language 0.0.54, G17a/G17b/G17c, module paths, enums, the 91-code diagnostic target, PhaseSpec/schemas and `toolchain.g17_contract` are present; re-freeze and product implementation remain.
+- 0.0.54/G17 M0 v2 is a planning draft: language 0.0.54, G17a/G17b/G17c, the source-root/package model, module paths, enums, the 91-code diagnostic target, PhaseSpec/schemas and `toolchain.g17_contract` are present; re-freeze and product implementation remain.
 - The default suite registers 176 CTests (94 fast); the statistics build registers 192 CTests. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
 - Evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan/long-branch evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision.
 - Current gate contracts require rollback tags to point exactly at the evidence commit, signed Release Evidence for the final candidate binding all gates, CI/ASan/G11, host matrix and artifact hashes, release tags registered in the release catalog, read-only default CI permissions, and fail-closed AOT workspace replacement. `release.layout` covers symlinked-TMPDIR path redaction.

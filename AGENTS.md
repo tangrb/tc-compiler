@@ -11,7 +11,7 @@
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 后续 0.0.51–0.0.61 开发顺序见 `docs/plans/TC开发目标规划-0.0.51-0.0.61.md`；
 每个必需 gate 生成不可变回滚 tag：单 gate 使用 `gate-vX.Y.Z`，子 gate 使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时记录显式 N/A。正式 Release 按 R0–R4 列车批量执行，列车成员与 tag/commit 由 `docs/releases/trains.json` 统一登记，并验证所有 gate tag 为最终候选提交的祖先及最终候选的签名 Release Evidence。0.0.52 分为
-G16a/G16b；0.0.53 新增 G16c 编译性能架构与算法复杂度门禁，并作为 G17 的强制前置；0.0.54 分为 G17a 点号模块路径、G17b 最小枚举与 G17c SLI/类型描述符/metadata/代际对象；0.0.55 建设固定深度 Region；
+G16a/G16b；0.0.53 新增 G16c 编译性能架构与算法复杂度门禁，并作为 G17 的强制前置；0.0.54 分为 G17a source root/package 模型与点号模块路径、G17b 最小枚举与 G17c SLI/类型描述符/metadata/代际对象；0.0.55 建设固定深度 Region；
 0.0.56 分为 G19a 调用方缓冲 I/O 与 G19b Region 格式化；0.0.57–0.0.58 仅保留确定性中断与静态任务；
 0.0.59 冻结私有目标边界；0.0.60 分为 G23a 执行事实层与 G23b VM 运行态，0.0.61 交付 G24，且 G24 只依赖 G23a。
 固定缓冲区标准库、字符串标准库、核心数组、核心字符串/字面量、源码级 C FFI、通用并发及
@@ -164,7 +164,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
 - 0.0.53 G16c 已 PASS：M0–M4 全部完成，evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c`。
 - 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
-- 0.0.54/G17 M0 v2 规划草案已同步：语言 0.0.54、G17a/G17b/G17c、模块路径、枚举、91 诊断码、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；待新 M0 提交冻结，尚未实现产品行为。
+- 0.0.54/G17 M0 v2 规划草案已同步：语言 0.0.54、G17a/G17b/G17c、source root/package 模型、模块路径、枚举、91 诊断码、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；待新 M0 提交冻结，尚未实现产品行为。
 
 ### 实现边界与门禁
 

@@ -119,7 +119,7 @@ writable=1, state=LIVE|FREE, shadow_id
 ## 10. 标准库打包
 
 - `std.mem` 随工具链发布，使用保留模块身份和私有 include root。
-- `std.mem` 通过 G17a 的点号模块路径解析；用户 include 根不得覆盖 `std.*`。
+- `std.mem` 通过 G17a 的 source root/package 模型解析；用户 source/include 根不得覆盖 `std.*`。
 - 标准库 API 版本、支持类型表、SLI manifest、类型描述符 side table 和二进制内容哈希绑定。
 - 用户 include 根、同名模块和路径替换不得启用 SLI。
 - 版本不匹配、缺失模块或损坏内容在编译前失败关闭。

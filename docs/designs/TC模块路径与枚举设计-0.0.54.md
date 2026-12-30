@@ -33,47 +33,82 @@
 - 不引入公共 C ABI、公共运行时符号或源码级 C FFI。
 - 不在 G17a/G17b 中实现 SLI、分配器或 `std.mem` 产品行为；这些属于 G17c。
 
-## 3. G17a：点号模块路径
+## 3. G17a：Package 模型与点号导入
 
-### 3.1 语法与文件映射
+### 3.1 设计目标
+
+G17a 采用 Java 式 source root/package 组织，但不复制 Java 的类型导入、类路径或包级可见性：
+
+- 源码在 source root 下的相对路径决定规范包名；
+- `import a.b` 只从 source roots 解析，不再相对导入文件目录查找；
+- 包名、模块实例和文件身份分离但保持确定关系；
+- 保留旧单组件 import 的兼容语义；
+- 不引入 `package` 关键字、import 别名、通配符、重导出或包级可见性。
+
+### 3.2 Source root 与 `tc.project`
+
+0.0.54 的工程模型增量定义：
+
+```text
+tc-project = 2
+source = src
+source = generated
+include = vendor
+```
+
+- `source` 可重复、有序，路径相对工程根；缺省为 `src`。
+- `source` 与 `include` 合计仍受 32 个根上限约束；字段解析后、canonical 化前计数。
+- manifest `source` 按工程根解析；CLI `--source=<dir>` 按调用者 cwd 解析并排在 manifest source 之后。
+- 存在的 source root 必须最终为目录；不存在根是合法空候选根，全部无匹配才报告 `TC_CE_IMPORT_NOT_FOUND`。
+- source root 的 canonical 化、symlink、权限、`ENAMETOOLONG` 和宿主错误映射复用现有 include root 规则。
+- `tc-project = 1` 继续可读；点号 import 使用缺省 `src` source root，单组件 import 保持旧规则。
+- 无 manifest 时，若未提供 CLI `--source`，root 模块父目录作为隐式 source root；若提供 CLI source roots，则只使用这些根。
+- `tc --test` 使用工程 source roots，并把当前测试目录作为最后一个隐式 source root，以支持测试私有包。
+
+### 3.3 规范包身份
+
+- source root `src` 下的 `a/b.tc` 具有规范包路径 `a.b`。
+- 包路径组件必须是 `IDENT`，最终文件名去 `.tc` 后也必须是 `IDENT`。
+- 包路径上限为 256 个组件；超限属实现资源错误。
+- 包身份由“选中的 source root + 根内相对路径”确定，不由 import 的临时拼写确定。
+- 模块实例身份仍由现有父目录 fd 和最终目录项身份确定。
+- 同一模块实例只能在本轮编译中拥有一个规范包路径；若同一文件身份经不同包路径可达，按工程/用法错误退出 2，不产生语言诊断。
+- 同一包路径在多个 source roots 出现时，按 source root 顺序首个匹配胜出；后续根不参与该包路径解析。
+- symlink 别名按文件身份归并；硬链接不同目录项仍按现有规则视为不同模块实例。
+
+### 3.4 语法与文件映射
 
 ```tc
+import m
 import a.b
 import std.mem
 ```
 
-- 导入路径是一个或多个 `IDENT`，以 `.` 分隔。
-- `a.b` 映射为 `a/b.tc`；`std.mem` 映射为私有标准库根下的 `std/mem.tc`。
-- 最终文件名必须是合法标识符；中间组件必须是真实目录。
-- 路径组件上限为 256；超限按实现资源错误处理。
+- 点号导入路径映射为 `<source-root>/a/b.tc`。
+- `std.mem` 映射为工具链私有 source root 下的 `std/mem.tc`。
 - 空组件、`.`、`..`、非标识符组件和尾随点均为 `TC_CE_SYNTAX`。
 
-### 3.2 解析顺序
+### 3.5 解析算法
 
-对每个搜索根依次执行：
+点号 import 按以下算法解析：
 
-1. 绑定根目录 fd；
-2. 除最终组件外，逐级 `openat` 中间目录，使用 `O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC`；
-3. 对最终 `<ident>.tc` 执行现有 nofollow、非阻塞、普通文件和身份复核；
-4. 首个存在且可解析的候选胜出；
-5. 已观察但缺失、身份变化、目录替换或非法候选失败关闭，不改选后续根。
+1. 若首组件为 `std`，只绑定工具链私有标准库 source root；
+2. 否则按 manifest source roots、CLI source roots、隐式测试 root 的顺序绑定根目录 fd；
+3. 对每个根，除最终组件外逐级 `openat` 中间目录，使用 `O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC`；
+4. 对最终 `<ident>.tc` 执行现有 nofollow、非阻塞、普通文件和身份复核；
+5. 首个存在且可解析的候选胜出，并记录其规范包路径；
+6. 已观察但缺失、身份变化、目录替换或非法候选失败关闭，不改选后续根；
+7. 若同一文件身份已以不同规范包路径登记，按用法错误退出 2。
 
-搜索顺序保持：
+单组件 `import m` 保持旧规则：
 
 ```text
 导入文件所在目录 → include roots（按序）→ 首个匹配
 ```
 
-`std.*` 是例外：只搜索工具链私有只读标准库根，用户路径不得覆盖。
+旧单组件 import 与点号 import 可绑定同一模块实例；二者共享静态存储，但模块的规范包身份仍只由 source root 路径决定。
 
-### 3.3 模块身份
-
-- 模块实例身份仍由“父目录实际路径 + 最终实际目录项名”确定。
-- 点号导入路径不是模块身份；同一文件可被不同导入路径绑定，但仍只有一个模块实例和一份静态存储。
-- symlink 别名按现有规则归并；硬链接不同目录项名保持不同实例。
-- 模块的显示路径继续使用 canonical/display 分离规则，不直接输出 canonical 路径。
-
-### 3.4 命名空间
+### 3.6 命名空间
 
 - `import a.b` 绑定完整前缀 `a.b`。
 - `import a.b` 与 `import a.c` 共享首组件 `a`，合法。
@@ -82,15 +117,14 @@ import std.mem
 - 访问形式为 `a.b.f`、`a.b.K`、`a.b.S`、`a.b.E.V`。
 - 传递依赖不会自动可见；客户端必须显式导入所需模块。
 
-### 3.5 标准库保留根
+### 3.7 标准库保留根
 
-- `std` 是保留顶层命名空间。
-- 私有标准库根在用户 include root 之前绑定，但只对 `std.*` 生效。
+- `std` 是保留顶层包命名空间。
+- 私有标准库 source root 只对 `std.*` 生效，用户 source root、include root 和当前目录不得覆盖。
 - 标准库模块身份、内容哈希和 API 版本由 SLI manifest 绑定。
-- 用户不能通过当前目录、include root、symlink 或同名模块伪造 `std.*`。
-- `std` 本身不要求存在 `std.tc`；它首先是一个命名空间前缀。
+- `std` 本身不要求存在 `std.tc`；它首先是一个包前缀。
 
-### 3.6 前端数据模型
+### 3.8 前端数据模型
 
 `TcParseImport` 保留：
 
@@ -101,25 +135,36 @@ span          完整路径跨度
 final_span    最终组件跨度，用于 IMPORT 诊断
 ```
 
-模块图保留：
+模块图新增：
 
 ```text
-import_targets[]  每个 import 的模块实例 ID
-namespace edges   前缀 → 子前缀/模块实例
+source_roots[]        有序 source root fd/canonical/display 绑定
+package_paths[]       模块实例 ID → 规范包路径
+import_targets[]      每个 import 的模块实例 ID
+namespace edges       前缀 → 子前缀/模块实例
 ```
 
 SEM 使用确定性的前缀树或有序索引解析最长导入前缀；不得依赖哈希遍历顺序。
 
-### 3.7 消费者同步
+### 3.9 工程与消费者同步
 
-以下消费者必须理解点号 import：
+以下消费者必须使用同一 source root 和包身份模型：
 
-- `frontend/module.c`：模块发现与 IMPORT；
+- `project/manifest.*`：`tc-project = 2`、`source` 字段和根预算；
+- `driver/cli.*`：`--source` 参数与 include 根顺序；
+- `frontend/module.c`：source root 解析、规范包路径和 IMPORT；
 - `frontend/sem.c`：名称、类型、可见性和冲突；
 - `frontend/irgen.c`：函数、静态对象、类型和枚举器 lowering；
 - `driver/aot_driver.c`：失败路径 import 预扫描；
-- `driver/test_runner.c`：测试入口身份联合检查；
+- `driver/test_runner.c`：测试 source root 和身份联合检查；
 - 诊断 JSON、行表、显示路径和 AOT source-file 表。
+
+### 3.10 兼容性
+
+- 旧 `tc-project = 1` 与单组件 import 继续有效。
+- 旧程序不书写点号 import，因此 source root 规则不改变其接受集。
+- 点号 import、source root 和规范包身份仅在语言 0.0.54/契约 3 中生效。
+- 不增加源码 opcode、内部 IR opcode、公共 ABI 或运行时符号。
 
 ## 4. G17b：最小核心枚举
 
@@ -225,7 +270,7 @@ G17b 新增：
 | --- | --- | --- |
 | LEX | `src/frontend/lex.h`、`lex.c` | 新增 `enum` 关键字 Token；`.` 复用 |
 | SYN | `src/frontend/parse.h`、`parse.c` | 点号 import、枚举声明、枚举器路径 |
-| 模块图 | `src/frontend/module.h`、`module.c` | 多组件 fd 解析、前缀命名空间、std 保留根 |
+| 模块图 | `src/frontend/module.h`、`module.c` | source root 绑定、规范包路径、多组件 fd 解析、前缀命名空间、std 保留根 |
 | SEM | `src/frontend/sem.c`、`sem_internal.h` | 导入前缀解析、枚举事实、名义类型、可见性和诊断 |
 | CT | `src/frontend/ct.c` | 枚举器常量和跨模块 CT |
 | IRGen | `src/frontend/irgen.c` | 枚举 lowering、点号成员解析 |
@@ -279,6 +324,8 @@ G17b 新增：
 至少覆盖：
 
 - 点号 import 被错误映射为平铺文件名；
+- source root 顺序错误或点号 import 回退到导入文件目录；
+- 同一文件身份经不同包路径可达却漏报；
 - 中间目录 symlink 逃逸；
 - `std.*` 被用户路径覆盖；
 - 共享前缀被误报重复；
