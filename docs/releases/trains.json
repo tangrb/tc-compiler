@@ -1,6 +1,6 @@
 {
   "schema": "tc-release-catalog-v1",
-  "catalog_revision": 1,
+  "catalog_revision": 2,
   "trains": [
     {
       "id": "R0",
@@ -84,9 +84,21 @@
           "phase_spec": "docs/plans/TC-PhaseSpec-0.0.54.json",
           "gates": [
             {
-              "id": "G17",
+              "id": "G17a",
               "status": "planned",
-              "tag": "gate-v0.0.54-g17",
+              "tag": "gate-v0.0.54-g17a",
+              "commit": null
+            },
+            {
+              "id": "G17b",
+              "status": "planned",
+              "tag": "gate-v0.0.54-g17b",
+              "commit": null
+            },
+            {
+              "id": "G17c",
+              "status": "planned",
+              "tag": "gate-v0.0.54-g17c",
               "commit": null
             }
           ]

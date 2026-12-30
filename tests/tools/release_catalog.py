@@ -309,8 +309,8 @@ def _base_catalog() -> dict:
                 "release": {"version": "0.0.54", "tag": "v0.0.54", "commit": None},
                 "phases": [{
                     "version": "0.0.54", "status": "active", "phase_spec": None,
-                    "gates": [{"id": "G17", "status": "planned",
-                               "tag": "gate-v0.0.54-g17", "commit": None}],
+                    "gates": [{"id": "G17a", "status": "planned",
+                               "tag": "gate-v0.0.54-g17a", "commit": None}],
                 }],
             },
         ],

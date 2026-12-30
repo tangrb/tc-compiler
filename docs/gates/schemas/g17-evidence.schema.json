@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:tc-compiler:g17-evidence:1",
-  "title": "TC G17 gate evidence",
+  "$id": "urn:tc-compiler:g17-evidence:2",
+  "title": "TC G17 gate evidence v2",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,8 +11,8 @@
     "rollback_tag", "decision"
   ],
   "properties": {
-    "schema": {"const": "tc-g17-evidence-v1"},
-    "gate": {"const": "G17"},
+    "schema": {"const": "tc-g17-evidence-v2"},
+    "gate": {"enum": ["G17a", "G17b", "G17c"]},
     "generated_at": {"type": "string", "format": "date-time"},
     "commit": {"$ref": "#/$defs/commit"},
     "phase_spec_sha256": {"$ref": "#/$defs/sha256"},
@@ -32,12 +32,12 @@
     },
     "profiles": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"$ref": "#/$defs/profileResult"}},
     "tests": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/testResult"}},
-    "oracles": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/oracleResult"}},
-    "adversarial_mutations": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/$defs/mutationResult"}},
+    "oracles": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"$ref": "#/$defs/oracleResult"}},
+    "adversarial_mutations": {"type": "array", "minItems": 1, "maxItems": 18, "items": {"$ref": "#/$defs/mutationResult"}},
     "closeout": {"$ref": "#/$defs/closeout"},
     "conditional_items": {"type": "array", "maxItems": 0},
     "artifacts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/artifact"}},
-    "rollback_tag": {"const": "gate-v0.0.54-g17"},
+    "rollback_tag": {"enum": ["gate-v0.0.54-g17a", "gate-v0.0.54-g17b", "gate-v0.0.54-g17c"]},
     "decision": {
       "type": "object", "additionalProperties": false, "required": ["result", "reason"],
       "properties": {"result": {"enum": ["pass", "fail"]}, "reason": {"type": "string", "minLength": 1}}

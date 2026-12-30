@@ -516,7 +516,7 @@ def selftest() -> int:
         _git(root, "add", ".")
         _git(root, "commit", "-qm", "base")
         gate_commit = _git(root, "rev-parse", "HEAD")
-        _git(root, "tag", "-a", "gate-v0.0.54-g17", "-m", "G17", gate_commit)
+        _git(root, "tag", "-a", "gate-v0.0.54-g17a", "-m", "G17a", gate_commit)
         _write(root / "candidate", "candidate\n")
         _git(root, "add", ".")
         _git(root, "commit", "-qm", "candidate")
@@ -529,8 +529,8 @@ def selftest() -> int:
                 "release": {"version": "0.0.54", "tag": "v0.0.54", "commit": None},
                 "phases": [{
                     "version": "0.0.54", "status": "passed", "phase_spec": None,
-                    "gates": [{"id": "G17", "status": "passed",
-                               "tag": "gate-v0.0.54-g17", "commit": gate_commit}],
+                    "gates": [{"id": "G17a", "status": "passed",
+                               "tag": "gate-v0.0.54-g17a", "commit": gate_commit}],
                 }],
             }],
         }
@@ -559,7 +559,7 @@ def selftest() -> int:
             bundle_root=bundle, output=output, catalog=catalog_path, train="R2",
             release_tag="v0.0.54", candidate_commit=candidate_commit,
             candidate_binary=str(bundle / "candidate.bin"),
-            gate_evidence=[f"0.0.54:G17:{bundle / 'gate.json'}"],
+            gate_evidence=[f"0.0.54:G17a:{bundle / 'gate.json'}"],
             ci_bundle=str(bundle / "ci-bundle" / "manifest.json"),
             asan_bundle=str(bundle / "asan-bundle" / "manifest.json"),
             g11_bundle=str(bundle / "g11.json"), ci_run_id=11, asan_run_id=12,
@@ -609,8 +609,8 @@ def selftest() -> int:
         _expect_failure(lambda: verify_manifest(verify_args),
                         "artifact content tampering was accepted")
         _write(bundle / "candidate.bin", "candidate.bin\n")
-        _git(root, "tag", "-d", "gate-v0.0.54-g17")
-        _git(root, "tag", "gate-v0.0.54-g17", gate_commit)
+        _git(root, "tag", "-d", "gate-v0.0.54-g17a")
+        _git(root, "tag", "gate-v0.0.54-g17a", gate_commit)
         _expect_failure(lambda: verify_manifest(verify_args),
                         "lightweight gate tag was accepted")
     print(f"{CASE_ID}: release evidence create/verify and negative mutations passed")

@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.52` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, and 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening |
 | Gates | G0–G15 PASS; G16a/G16b/G16c PASS |
-| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c on `tc-0.0.53` is PASS with rollback tag `gate-v0.0.53-g16c`; the `tc-0.0.54` release refactor is committed and G17 M0 is frozen for M1 |
+| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c on `tc-0.0.53` is PASS with rollback tag `gate-v0.0.53-g16c-corrective-4`; the `tc-0.0.54` release refactor is committed and the G17 M0 v2 planning draft is synchronized pending re-freeze |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -314,7 +314,7 @@ publication.
 | 0.0.51 | Release orchestration, gate tags and release-safety hardening | G15 |
 | 0.0.52 | Compiler front-end memory and compile-time performance | G16a/G16b |
 | 0.0.53 | Front-end algorithmic complexity, compile-performance architecture and AOT source-file locations | G16c |
-| 0.0.54 | SLI, type descriptors, metadata region, generational objects and typed allocator | G17 |
+| 0.0.54 | Dotted module paths, enums, SLI, type descriptors, metadata, generational objects and typed allocator | G17a/G17b/G17c |
 | 0.0.55 | Frame-local scratch and fixed-depth Region Allocator | G18 |
 | 0.0.56 | G19a caller-buffer I/O and G19b Region formatting | G19a/G19b |
 | 0.0.57 | ISR event queue, safe-point dispatch and deterministic interrupts | G20 |

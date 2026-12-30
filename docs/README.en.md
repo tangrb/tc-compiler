@@ -32,6 +32,7 @@ Chinese: [README.md](README.md)。
 | --- | --- |
 | [TC Language and Compiler Specification 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | Clean-sheet baseline: syntax, semantics, diagnostics, compiler requirements and platform profiles (80 codes) |
 | [TC Language and Compiler Specification 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | Frozen and released 0.0.50: AOT inline assembly, 52 source opcodes, 87 diagnostics and private intrinsics boundary |
+| [TC Language and Compiler Specification 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 draft: dotted module paths, minimal enums, 91 diagnostics and contract 3 |
 
 ### Detailed designs
 
@@ -46,6 +47,7 @@ Chinese: [README.md](README.md)。
 | [TC Front-end Memory Optimization Design 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
 | [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | Front-end hot paths, field/CT/label indexes, deterministic direct mappings, telemetry and AOT source-file locations |
 | [TC Release Catalog and Evidence Model 0.0.54](designs/TC发布目录与证据模型-0.0.54.md) | Release catalog, gate tags, Release Evidence, CI layering and cross-host identity |
+| [TC Module Paths and Enums Detailed Design 0.0.54](designs/TC模块路径与枚举设计-0.0.54.md) | G17a dotted imports, std reserved root, namespaces and G17b enum lowering |
 | [TC Shared Stage Contracts 0.0.51–0.0.61](designs/TC阶段共同契约-0.0.51-0.0.61.md) | Cross-stage invariants, SLI, capability matrices, deterministic events, resource accounting, acceptance matrix and M0 freeze checklist |
 
 #### Detailed designs for 0.0.51–0.0.61
@@ -55,7 +57,7 @@ Chinese: [README.md](README.md)。
 | 0.0.51 | [TC Release Orchestration Detailed Design 0.0.51](designs/TC发布编排详细设计-0.0.51.md) |
 | 0.0.52 | [TC Front-end Memory Optimization Design 0.0.52](designs/TC前端内存优化设计-0.0.52.md) |
 | 0.0.53 | [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) |
-| 0.0.54 | [TC Dynamic Memory and Host Objects Detailed Design 0.0.54](designs/TC动态内存与宿主对象详细设计-0.0.54.md) |
+| 0.0.54 | [TC Module Paths and Enums Detailed Design 0.0.54](designs/TC模块路径与枚举设计-0.0.54.md), [TC Dynamic Memory and Host Objects Detailed Design 0.0.54](designs/TC动态内存与宿主对象详细设计-0.0.54.md) |
 | 0.0.55 | [TC Frame Region Detailed Design 0.0.55](designs/TC帧内Region详细设计-0.0.55.md) |
 | 0.0.56 | [TC Standard Library I/O Detailed Design 0.0.56](designs/TC标准库IO详细设计-0.0.56.md) |
 | 0.0.57 | [TC Deterministic Interrupt Runtime Detailed Design 0.0.57](designs/TC确定性中断运行时详细设计-0.0.57.md) |
@@ -79,8 +81,8 @@ Chinese: [README.md](README.md)。
 | [TC Development Test Plan 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixtures, metrics, sampling, CTests, 16 mutations, stage exits and rollback |
 | [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
 | [TC G16c Acceptance Plan 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
-| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | Frozen G17 M0 scope, capability matrix, API, registry, metadata, objects, allocator, Oracles and rollback |
-| [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | SLI, type descriptors, metadata region, generational objects, typed allocator and G17 |
+| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c draft scope, module paths, enums, API, registry, metadata, Oracles and rollback |
+| [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | Dotted module paths, enums, SLI, type descriptors, metadata, typed allocator and three-gate acceptance |
 | [TC Development Test Plan 0.0.55](plans/TC开发计划-0.0.55.md) | Region, fixed mark depth, SLI escape checks, budgets and G18 |
 | [TC Development Test Plan 0.0.56](plans/TC开发计划-0.0.56.md) | G19a caller-buffer I/O, G19b Region formatting and compatibility |
 | [TC Development Test Plan 0.0.57](plans/TC开发计划-0.0.57.md) | ISR event queue, safe-point dispatch, record/replay and G20 |
@@ -106,6 +108,7 @@ Chinese: [README.md](README.md)。
 | [G13 gate record](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
 | [G14 gate record](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 conclusion, evidence entry points and current limits |
 | [G15 gate record](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration/local conclusion, evidence entry points and current limits |
+| [G17 gate record](gates/TC-G17门禁报告-0.0.54.md) | 0.0.54 G17a/G17b/G17c draft scope, evidence entry points and current limits |
 | [0.0.53 G16c record](gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS conclusion, evidence commit, rollback tag, evidence entry points and limits |
 | [0.0.52 G16 record](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b core frontend-memory and scale-expansion gates, Bfa/Bfb, M4 N/A, evidence bundles and release status |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |

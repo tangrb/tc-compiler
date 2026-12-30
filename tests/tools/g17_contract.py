@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the frozen G17 PhaseSpec and private contract schemas."""
+"""Validate the draft/frozen G17 PhaseSpec v2 and private contract schemas."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 import acceptance  # noqa: E402
+from tools import review_evidence_check  # noqa: E402
 
 CASE_ID = "TC-G17-CONTRACT-0001"
 PHASE_SPEC = ROOT / "docs" / "plans" / "TC-PhaseSpec-0.0.54.json"
@@ -59,9 +60,9 @@ def load_json(path: Path) -> object:
 
 def validate_schemas() -> None:
     expected_ids = {
-        "phase_spec": "urn:tc-compiler:g17-phase-spec:1",
-        "contracts": "urn:tc-compiler:g17-contracts:1",
-        "gate_evidence": "urn:tc-compiler:g17-evidence:1",
+        "phase_spec": "urn:tc-compiler:g17-phase-spec:2",
+        "contracts": "urn:tc-compiler:g17-contracts:2",
+        "gate_evidence": "urn:tc-compiler:g17-evidence:2",
     }
     for name, path in SCHEMAS.items():
         payload = load_json(path)
@@ -71,35 +72,56 @@ def validate_schemas() -> None:
         require(payload.get("$id") == expected_ids[name], f"{name} schema id drifted")
 
 
+def validate_phase_spec_schema(payload: object) -> None:
+    try:
+        review_evidence_check.validate(payload, load_json(SCHEMAS["phase_spec"]))
+    except review_evidence_check.EvidenceError as exc:
+        raise G17ContractError(f"PhaseSpec schema validation failed: {exc}") from exc
+
+
 def validate_phase_spec(payload: object) -> dict:
     spec = exact_fields(payload, {
         "schema", "version", "status", "freeze", "gates", "product_outcome",
         "minimal_vertical_slice", "scope", "non_goals", "capability_matrix",
         "inputs", "outputs", "evidence_schemas", "acceptance_commands", "milestones",
-        "api", "registry", "metadata", "objects", "allocator", "compatibility",
+        "module_paths", "enums", "diagnostics", "api", "registry", "metadata",
+        "objects", "allocator", "compatibility",
         "rollback", "conditional_items", "oracles", "adversarial_mutations",
     }, "G17 PhaseSpec")
-    require(spec["schema"] == "tc-g17-phase-spec-v1", "G17 PhaseSpec schema drifted")
+    require(spec["schema"] == "tc-g17-phase-spec-v2", "G17 PhaseSpec schema drifted")
     require(spec["version"] == "0.0.54", "G17 PhaseSpec version drifted")
-    require(spec["status"] == "frozen", "G17 PhaseSpec is not frozen")
+    require(spec["status"] in {"draft", "frozen"}, "G17 PhaseSpec status is invalid")
     freeze = exact_fields(spec["freeze"], {"frozen", "required_before_implementation",
                                            "commit", "note"}, "freeze")
-    require(freeze["frozen"] is True and freeze["required_before_implementation"] is True,
-            "G17 freeze is not active")
-    require(isinstance(freeze["commit"], str) and COMMIT_RE.fullmatch(freeze["commit"]),
-            "G17 freeze commit is invalid")
+    require(freeze["required_before_implementation"] is True,
+            "G17 freeze must be required before implementation")
+    if spec["status"] == "frozen":
+        require(freeze["frozen"] is True and isinstance(freeze["commit"], str) and
+                COMMIT_RE.fullmatch(freeze["commit"]), "G17 freeze is not active")
+    else:
+        require(freeze["frozen"] is False and freeze["commit"] is None,
+                "draft G17 PhaseSpec cannot have an active freeze")
     require(isinstance(freeze["note"], str) and freeze["note"], "G17 freeze note is empty")
 
     gates = spec["gates"]
-    require(isinstance(gates, list) and len(gates) == 1, "G17 must declare one gate")
-    gate = exact_fields(gates[0], {"id", "tag", "title", "depends_on", "product_outcome"},
-                        "G17 gate")
-    require(gate["id"] == "G17" and gate["tag"] == "gate-v0.0.54-g17",
-            "G17 gate identity drifted")
-    require(gate["depends_on"] == ["G16c"], "G17 dependency drifted")
-    require(isinstance(gate["title"], str) and gate["title"], "G17 gate title is empty")
-    require(isinstance(gate["product_outcome"], str) and gate["product_outcome"],
-            "G17 gate outcome is empty")
+    require(isinstance(gates, list) and len(gates) == 3, "G17 must declare three gates")
+    expected_gates = {
+        "G17a": ("gate-v0.0.54-g17a", ["G16c"]),
+        "G17b": ("gate-v0.0.54-g17b", ["G16c"]),
+        "G17c": ("gate-v0.0.54-g17c", ["G17a"]),
+    }
+    require([gate.get("id") for gate in gates] == ["G17a", "G17b", "G17c"],
+            "G17 gate order drifted")
+    for gate in gates:
+        exact_fields(gate, {"id", "tag", "title", "depends_on", "product_outcome"},
+                     f"G17 gate {gate.get('id')}")
+        tag, dependencies = expected_gates[gate["id"]]
+        require(gate["tag"] == tag and gate["depends_on"] == dependencies,
+                f"G17 gate {gate['id']} identity drifted")
+        require(isinstance(gate["title"], str) and gate["title"],
+                f"G17 gate {gate['id']} title is empty")
+        require(isinstance(gate["product_outcome"], str) and gate["product_outcome"],
+                f"G17 gate {gate['id']} outcome is empty")
 
     for key in ("scope", "non_goals", "inputs", "outputs"):
         string_array(spec[key], key)
@@ -109,9 +131,14 @@ def validate_phase_spec(payload: object) -> dict:
             "minimal_vertical_slice is empty")
 
     capabilities = exact_fields(spec["capability_matrix"], {
+        "module_paths", "enums", "typed_alloc_free", "generational_objects",
+        "metadata_region", "checked_shadow",
         "VM W32", "VM W64", "aarch64-linux-user", "aarch64-baremetal",
         "arm32-baremetal", "riscv32-baremetal", "user_struct_generation", "realloc",
     }, "capability_matrix")
+    for key in ("module_paths", "enums", "typed_alloc_free", "generational_objects",
+                "metadata_region", "checked_shadow"):
+        require(capabilities[key] == "required", f"{key} must be required")
     for profile in ("VM W32", "VM W64", "aarch64-linux-user", "aarch64-baremetal",
                     "arm32-baremetal", "riscv32-baremetal"):
         require(capabilities[profile] == "required", f"{profile} must be required")
@@ -131,7 +158,8 @@ def validate_phase_spec(payload: object) -> dict:
         require((ROOT / value).is_file(), f"{key} schema is missing")
 
     commands = exact_fields(spec["acceptance_commands"], {
-        "contract", "full_regression", "adversarial", "closeout", "docs_cleanup",
+        "contract", "g17a", "g17b", "g17c", "full_regression", "adversarial",
+        "closeout", "docs_cleanup",
     }, "acceptance_commands")
     for key, value in commands.items():
         require(isinstance(value, str) and value, f"acceptance command {key} is empty")
@@ -153,6 +181,59 @@ def validate_phase_spec(payload: object) -> dict:
         string_array(item["outputs"], f"milestone {item['id']} outputs")
         require(type(item["product_behavior_change"]) is bool,
                 f"milestone {item['id']} behavior flag is invalid")
+
+    module_paths = exact_fields(spec["module_paths"], {
+        "grammar", "file_mapping", "search_order", "namespace", "shared_prefix",
+        "max_components", "reserved_roots", "stdlib_root", "aliases",
+        "selective_import", "wildcard_import", "reexport", "transitive_visibility",
+    }, "module_paths")
+    require(module_paths["grammar"] == "import IDENT { . IDENT }" and
+            module_paths["file_mapping"] == "a.b -> a/b.tc",
+            "module path grammar drifted")
+    require(module_paths["search_order"] ==
+            ["importer_directory", "include_roots_in_order", "first_match"],
+            "module search order drifted")
+    require(module_paths["namespace"] == "full_dotted_path" and
+            module_paths["shared_prefix"] is True and
+            module_paths["max_components"] == 256 and
+            module_paths["reserved_roots"] == ["std"] and
+            module_paths["stdlib_root"] == "private_read_only",
+            "module namespace contract drifted")
+    for key in ("aliases", "selective_import", "wildcard_import", "reexport",
+                "transitive_visibility"):
+        require(module_paths[key] is False, f"module path {key} must be false")
+
+    enums = exact_fields(spec["enums"], {
+        "syntax", "underlying_types", "min_variants", "unique_variant_names",
+        "unique_values", "default_start", "scoped_variants", "implicit_conversion",
+        "integer_to_enum", "enum_to_integer_cast", "arithmetic", "bit_operations",
+        "trunc", "bitcast", "core_io", "switch", "exhaustive_switch_required",
+        "lowering", "abi",
+    }, "enums")
+    require(enums["underlying_types"] ==
+            ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"],
+            "enum underlying types drifted")
+    require(enums["min_variants"] == 1 and enums["unique_variant_names"] is True and
+            enums["unique_values"] is True and enums["default_start"] == 0 and
+            enums["scoped_variants"] is True, "enum value contract drifted")
+    for key in ("implicit_conversion", "integer_to_enum", "arithmetic",
+                "bit_operations", "trunc", "bitcast", "core_io",
+                "exhaustive_switch_required"):
+        require(enums[key] is False, f"enum {key} must be false")
+    require(enums["enum_to_integer_cast"] is True and enums["switch"] is True,
+            "enum supported operations drifted")
+    require(enums["lowering"] == "semantic_nominal_ir_underlying_integer" and
+            enums["abi"] == "underlying_integer", "enum lowering drifted")
+
+    diagnostics = exact_fields(spec["diagnostics"], {
+        "previous_total", "added", "ce_count", "re_count", "total",
+    }, "diagnostics")
+    require(diagnostics == {
+        "previous_total": 87,
+        "added": ["TC_CE_EMPTY_ENUM", "TC_CE_DUPLICATE_ENUMERATOR",
+                  "TC_CE_ENUM_UNDERLYING_TYPE", "TC_CE_ENUM_VALUE_RANGE"],
+        "ce_count": 76, "re_count": 15, "total": 91,
+    }, "diagnostic set drifted")
 
     api = exact_fields(spec["api"], {
         "module", "api_version", "supported_scalar_types", "function_template",
@@ -218,29 +299,33 @@ def validate_phase_spec(payload: object) -> dict:
 
     compatibility = exact_fields(spec["compatibility"], {
         "language_version", "contract_version", "core_syntax", "source_opcodes",
-        "diagnostics", "public_abi",
+        "diagnostics", "public_abi", "frozen_ir_shape",
     }, "compatibility")
-    require(compatibility == {"language_version": "0.0.50", "contract_version": 2,
-                              "core_syntax": False, "source_opcodes": False,
-                              "diagnostics": False, "public_abi": False},
+    require(compatibility == {"language_version": "0.0.54", "contract_version": 3,
+                              "core_syntax": True, "source_opcodes": False,
+                              "diagnostics": True, "public_abi": False,
+                              "frozen_ir_shape": False},
             "G17 compatibility boundary drifted")
 
-    rollback = exact_fields(spec["rollback"], {"unit", "g17", "release_train", "release_tag"},
+    rollback = exact_fields(spec["rollback"], {
+        "unit", "g17a", "g17b", "g17c", "release_train", "release_tag",
+    },
                             "rollback")
     require(rollback["release_train"] == "R2" and rollback["release_tag"] == "v0.0.56",
             "G17 release train drifted")
     require(spec["conditional_items"] == [], "G17 conditional items must be empty")
 
     oracles = spec["oracles"]
-    require(isinstance(oracles, list) and len(oracles) == 4, "G17 must declare four Oracles")
+    require(isinstance(oracles, list) and len(oracles) == 12,
+            "G17 must declare twelve Oracles")
     require([item.get("id") for item in oracles] ==
-            ["G17-OR-01", "G17-OR-02", "G17-OR-03", "G17-OR-04"],
+            [f"G17-OR-{index:02d}" for index in range(1, 13)],
             "G17 Oracle set drifted")
     mutations = spec["adversarial_mutations"]
-    require(isinstance(mutations, list) and len(mutations) == 8,
-            "G17 must declare eight mutations")
+    require(isinstance(mutations, list) and len(mutations) == 18,
+            "G17 must declare eighteen mutations")
     require([item.get("id") for item in mutations] ==
-            [f"G17-MUT-{index:02d}" for index in range(1, 9)],
+            [f"G17-MUT-{index:02d}" for index in range(1, 19)],
             "G17 mutation set drifted")
     return spec
 
@@ -248,17 +333,30 @@ def validate_phase_spec(payload: object) -> dict:
 def selftest() -> int:
     validate_schemas()
     base = load_json(PHASE_SPEC)
+    validate_phase_spec_schema(base)
     validate_phase_spec(base)
     mutants: list[tuple[str, object]] = []
     value = copy.deepcopy(base)
     value["version"] = "0.0.55"
     mutants.append(("version", value))
     value = copy.deepcopy(base)
-    value["gates"][0]["tag"] = "gate-v0.0.54"
+    value["gates"][0]["tag"] = "gate-v0.0.54-g17c"
     mutants.append(("gate-tag", value))
+    value = copy.deepcopy(base)
+    value["gates"] = value["gates"][:-1]
+    mutants.append(("gate-set", value))
     value = copy.deepcopy(base)
     value["capability_matrix"]["VM W32"] = "unsupported"
     mutants.append(("capability", value))
+    value = copy.deepcopy(base)
+    value["module_paths"]["max_components"] = 128
+    mutants.append(("module-path-limit", value))
+    value = copy.deepcopy(base)
+    value["enums"]["integer_to_enum"] = True
+    mutants.append(("enum-conversion", value))
+    value = copy.deepcopy(base)
+    value["diagnostics"]["total"] = 87
+    mutants.append(("diagnostic-count", value))
     value = copy.deepcopy(base)
     value["metadata"]["profiles"]["vm-w64"]["max_free_blocks"] = 1
     mutants.append(("metadata-bound", value))
@@ -268,6 +366,9 @@ def selftest() -> int:
     value = copy.deepcopy(base)
     value["compatibility"]["public_abi"] = True
     mutants.append(("public-abi", value))
+    value = copy.deepcopy(base)
+    value["compatibility"]["language_version"] = "0.0.50"
+    mutants.append(("language-version", value))
     value = copy.deepcopy(base)
     value["adversarial_mutations"] = value["adversarial_mutations"][:-1]
     mutants.append(("mutation-set", value))
@@ -291,8 +392,10 @@ def main(argv: list[str] | None = None) -> int:
             return selftest()
         validate_schemas()
         spec = validate_phase_spec(load_json(PHASE_SPEC))
+        validate_phase_spec_schema(spec)
         print(json.dumps({"schema": spec["schema"], "version": spec["version"],
-                          "gate": spec["gates"][0]["id"], "status": spec["status"]},
+                          "gates": [gate["id"] for gate in spec["gates"]],
+                          "status": spec["status"]},
                          sort_keys=True, separators=(",", ":")))
         return 0
     except (G17ContractError, acceptance.AcceptanceError, OSError) as exc:

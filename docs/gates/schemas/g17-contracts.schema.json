@@ -1,8 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:tc-compiler:g17-contracts:1",
-  "title": "TC G17 private contracts",
+  "$id": "urn:tc-compiler:g17-contracts:2",
+  "title": "TC G17 private contracts v2",
   "oneOf": [
+    {"$ref": "#/$defs/modulePathContract"},
+    {"$ref": "#/$defs/enumDescriptor"},
     {"$ref": "#/$defs/sliManifest"},
     {"$ref": "#/$defs/typeDescriptorSideTable"},
     {"$ref": "#/$defs/metadataManifest"},
@@ -12,6 +14,38 @@
   "$defs": {
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "profile": {"enum": ["vm-w32", "vm-w64", "aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal"]},
+    "modulePathContract": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "max_components", "reserved_roots", "file_mapping", "namespace", "search_order"],
+      "properties": {
+        "schema": {"const": "tc-g17-module-paths-v1"},
+        "max_components": {"const": 256},
+        "reserved_roots": {"const": ["std"]},
+        "file_mapping": {"const": "a.b -> a/b.tc"},
+        "namespace": {"const": "full_dotted_path"},
+        "search_order": {"const": ["importer_directory", "include_roots_in_order", "first_match"]}
+      }
+    },
+    "enumDescriptor": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "enum_id", "module", "name", "underlying_type_id", "variants"],
+      "properties": {
+        "schema": {"const": "tc-g17-enum-descriptor-v1"},
+        "enum_id": {"type": "integer", "minimum": 1},
+        "module": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "underlying_type_id": {"type": "integer", "minimum": 1},
+        "variants": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/enumVariant"}}
+      }
+    },
+    "enumVariant": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "value": {"type": "integer"}
+      }
+    },
     "sliManifest": {
       "type": "object", "additionalProperties": false,
       "required": ["schema", "api_version", "module_id", "content_sha256", "functions"],

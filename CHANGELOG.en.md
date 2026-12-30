@@ -4,7 +4,7 @@
 
 ### Delivery
 
-- Froze 0.0.54/G17 M0: added the PhaseSpec, SLI/type-descriptor/metadata/object-handle/allocator schemas and `toolchain.g17_contract`, defining typed alloc/free, generational objects, checked shadow and four-profile resource budgets.
+- Refined the 0.0.54 planning draft: language 0.0.54/contract 3 adds dotted module paths and minimal enums; G17 is split into G17a/G17b/G17c, with PhaseSpec, schemas, release catalog and `toolchain.g17_contract` synchronized to the three-gate structure and a 91-code diagnostic target.
 - Added the release catalog, Release Evidence manifest and independent `release-evidence.yml`: formal release tags are restricted to registered train endpoints, and the final candidate binds all gates, CI/ASan/G11, host matrix and artifact hashes. Release Evidence dispatches candidate CI/ASan and can select a dedicated macOS runner through `TC_RELEASE_MACOS_RUNNER`. It creates the tag and publishes without rerunning full CI/ASan for the tag. Starting with 0.0.54, milestone and corrective tags are no longer created.
 - Added 0.0.53/G16c for compile-performance architecture and algorithmic complexity, and made it a mandatory prerequisite for G17 standard-library implementation. R1/`v0.0.52` remains unchanged.
 - Froze G16c M0–M3 with rollback point `m3-v0.0.53`: delivered the compile-performance architecture, deterministic fixtures/reports and frontend indexes; all three backends now share a dynamic ordered source-file table and deterministic hash, the fixed 256-file limit is removed, and 255/256/257 artifact boundaries, trap/location references, OOM/cleanup and product adversaries are covered.

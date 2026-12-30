@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.52` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a/G16b 证据/安全加固 |
 | 门禁 | G0–G15 PASS；G16a/G16b/G16c PASS |
-| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；`tc-0.0.53` 的 G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c`；`tc-0.0.54` 的发布重构已提交，G17 M0 已冻结，可进入 M1 |
+| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；`tc-0.0.53` 的 G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`tc-0.0.54` 已提交发布重构，G17 M0 v2 规划草案已同步，待重新冻结 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -281,7 +281,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | 0.0.51 | 发布编排、gate tag 与发布安全加固 | G15 |
 | 0.0.52 | 编译器前端内存与编译性能优化 | G16a/G16b |
 | 0.0.53 | 前端算法复杂度、编译性能架构与 AOT 源文件定位 | G16c |
-| 0.0.54 | SLI、类型描述符、metadata 区、代际对象与 typed allocator | G17 |
+| 0.0.54 | 点号模块路径、枚举、SLI、类型描述符、metadata、代际对象与 typed allocator | G17a/G17b/G17c |
 | 0.0.55 | 帧内 scratch 与固定深度 Region Allocator | G18 |
 | 0.0.56 | G19a 调用方缓冲 I/O 与 G19b Region 格式化 | G19a/G19b |
 | 0.0.57 | ISR 事件队列、安全点分发与确定性中断 | G20 |
@@ -339,6 +339,8 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC 开发计划 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、专项测试、对抗与 G16a/G16b 门禁 |
 | [TC 编译性能架构与算法复杂度设计 0.0.53](docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、字段/CT/标签索引、确定性直接映射、遥测与 AOT 源文件定位 |
 | [TC 发布目录与证据模型 0.0.54](docs/designs/TC发布目录与证据模型-0.0.54.md) | Release catalog、gate tag、Release Evidence、CI 分层与跨宿主身份 |
+| [TC 语言及编译器标准 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 草案：点号模块路径、最小枚举、91 诊断与契约 3 |
+| [TC 模块路径与枚举详细设计 0.0.54](docs/designs/TC模块路径与枚举设计-0.0.54.md) | G17a/G17b 的语法、模块身份、命名空间、枚举 lowering 与测试设计 |
 | [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
