@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "base/version.h"
 #include "ir/intrinsic.h"
 
 static const char *const tc_opcode_names[TC_OPCODE_COUNT] = {
@@ -389,7 +390,8 @@ int tc_ir_print(const TcIR *ir, FILE *out) {
     if (ir == NULL || out == NULL) {
         return -1;
     }
-    fprintf(out, "tc-ir 0.0.50 profile=%s w=%u endian=%s\n",
+    fprintf(out, "tc-ir %s profile=%s w=%u endian=%s\n",
+            TC_LANGUAGE_VERSION,
             ir->profile != NULL && ir->profile->target != NULL
                 ? ir->profile->target->name
                 : "-",

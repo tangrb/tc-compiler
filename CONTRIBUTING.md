@@ -8,7 +8,7 @@
 [TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS。当前开发分支为 **`tc-0.0.54`**，G16c 已 PASS，G17 M0 v2 规划草案已同步，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
+最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS。当前开发分支为 **`tc-0.0.54`**，G16c 已 PASS，G17 M0 v2 已冻结，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -41,7 +41,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；当前开发分支：`tc-0.0.54`，G16c 已 PASS，G17 M0 v2 规划草案已同步，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
+- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；当前开发分支：`tc-0.0.54`，G16c 已 PASS，G17 M0 v2 已冻结，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 
@@ -113,7 +113,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
 默认构建注册 176 项（fast 94），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c active rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-0.0.54/G17 仍为 M0 v2 设计草案；`toolchain.g17_contract`、`g17_evidence.py` 与 `gate_evidence.py` 校验设计契约和证据语义，产品实现尚未开始。
+0.0.54/G17 M0 v2 已冻结；`toolchain.g17_contract`、`g17_evidence.py` 与 `gate_evidence.py` 校验冻结契约和证据语义，产品实现尚未开始。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics
 构建上运行完整 core/gates/closeout，push 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build the TC-Compiler 0.0.50 structural coverage matrix skeleton.
+"""Build the TC-Compiler 0.0.54 structural coverage matrix skeleton.
 
 Rows are derived from the standard, the design and the test plan, never from
 an implementation:
 
-  * every standard chapter (§0-§14) with positive/negative slots,
+  * every standard chapter (§0-§15) with positive/negative slots,
   * all diagnostic codes with trigger/no-false-positive/position/stage slots,
   * every opcode in the normative §6.2 tables (cross-checked against the
     TcOpcode enum in design §3.2) with normal/static-error/trap slots,
@@ -13,7 +13,7 @@ an implementation:
   * the S10 RISC-V target/long-term/release cases,
   * explicit same-position code priorities (SAFE_VIOLATION over UNSAFE_*/FAST_CALL,
     call argument order, make field order, call safety first),
-  * the 32/64 flip table in standard §13.2.2,
+  * the 32/64 flip table in standard §14.2.2,
   * every annotation, the four TcDevicePolicy values, the four TcIoSrc states
     and the normal/trap exit branches.
 
@@ -44,7 +44,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 DEFAULT_CODES = HERE / "codes.json"
 DEFAULT_OUT = HERE
-DEFAULT_STANDARD = REPO_ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.50.md"
+DEFAULT_STANDARD = REPO_ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.54.md"
 DEFAULT_DESIGN = REPO_ROOT / "docs" / "designs" / "TC原生编译器设计说明书-0.0.46.md"
 DEFAULT_TEST_PLAN = REPO_ROOT / "docs" / "plans" / "TC开发测试计划-0.0.46.md"
 
@@ -111,11 +111,11 @@ SCOPE_NA_ROWS = {}
 # until its stage.
 _S1_SYNTAX = ["TC-LEX-SYN-0001", "TC-SYN-OP-0001"]
 S1_COVERED_ROWS = {
-    # §2 词法 and §14 EBNF: positive acceptance and negative diagnostics.
+    # §2 词法 and §15 EBNF: positive acceptance and negative diagnostics.
     "chapter:§2:positive": ["TC-TOOL-SYN-0004", "TC-TOOL-SYN-0005"],
     "chapter:§2:negative": ["TC-LEX-SYN-0001", "TC-LEX-SYN-0025"],
-    "chapter:§14:positive": ["TC-TOOL-SYN-0001", "TC-TOOL-SYN-0009"],
-    "chapter:§14:negative": ["TC-SYN-GRAM-0001", "TC-SYN-GRAM-0004"],
+    "chapter:§15:positive": ["TC-TOOL-SYN-0001", "TC-TOOL-SYN-0009"],
+    "chapter:§15:negative": ["TC-SYN-GRAM-0001", "TC-SYN-GRAM-0004"],
     # TC_CE_SYNTAX
     "code:TC_CE_SYNTAX:trigger": ["TC-LEX-SYN-0001"],
     "code:TC_CE_SYNTAX:no_false_positive": ["TC-TOOL-SYN-0001"],
@@ -236,36 +236,49 @@ def sha256_text(text: str) -> str:
 # Parsers
 # ---------------------------------------------------------------------------
 
+CHAPTER_META = {
+    0: ("S0/S3", ["L0", "L3"]),
+    1: ("S0/S6/S8", ["L1", "L3", "L4"]),
+    2: ("S1", ["L1", "L3（lex）"]),
+    3: ("S3/S6", ["L1", "L3（sem）", "L4（ptr/mem）"]),
+    4: ("S2/S3/S5", ["L1", "L3（import/sem）", "L5"]),
+    5: ("S3/S4/S6", ["L1", "L3（sem）", "L4"]),
+    6: ("S3/S4/S5/S6", ["L1", "L3", "L4", "L5"]),
+    7: ("S3/S7/S8", ["L1", "L3", "L5", "L6"]),
+    8: ("S4", ["L3", "L4"]),
+    9: ("S4/S6/S8", ["L3", "L4", "L5", "L6"]),
+    10: ("S4/S6", ["L3", "L4"]),
+    11: ("S5/S8", ["L3", "L5"]),
+    12: ("S6/S8/S9", ["L4", "L6"]),
+    13: ("S0/S1/S3/S4/S5", ["L0", "L3", "全阶段"]),
+    14: ("S0/S3/S7/S8/S9", ["L0", "L5", "L6", "L7"]),
+    15: ("S1", ["L1", "L3（syn）"]),
+}
+
+
 def parse_chapters(test_plan: str, standard: str):
-    section = section_between(test_plan, "### 8.1 标准章节 → 测试套件", "### 8.2")
+    if "### 8.1 标准章节 → 测试套件" not in test_plan:
+        raise CoverageError("test plan §8.1 chapter mapping is missing")
+    headings = re.findall(r"^## (\d+)\. (.+)$", standard, re.M)
     items = []
-    for cells in table_rows(section):
-        chapter = strip_code(cells[0])
-        if not re.fullmatch(r"§\d+", chapter):
-            continue
-        if len(cells) < 4:
-            raise CoverageError(f"malformed chapter row: {cells}")
-        title = strip_code(cells[1])
-        if chapter == "§12":
-            title = title.replace("80 码", f"{len(parse_standard_codes(standard))} 码")
+    for number, title in headings:
+        index = int(number)
+        if index not in CHAPTER_META:
+            raise CoverageError(f"standard chapter §{number} has no test mapping")
+        if index == 13:
+            title = f"诊断/首诊/位置/{len(parse_standard_codes(standard))} 码"
+        stage, suites = CHAPTER_META[index]
         items.append({
-            "item_id": f"chapter:{chapter}",
-            "chapter": chapter,
+            "item_id": f"chapter:§{number}",
+            "chapter": f"§{number}",
             "title": title,
-            "primary_stage": strip_code(cells[2]),
-            "suites": [part.strip() for part in strip_code(cells[3]).split("、") if part.strip()],
+            "primary_stage": stage,
+            "suites": suites,
         })
-    expected = [f"§{n}" for n in range(0, 15)]
+    expected = [f"§{n}" for n in range(0, 16)]
     found = [item["chapter"] for item in items]
     if found != expected:
-        raise CoverageError(
-            f"test plan §8.1 chapters must be {expected}, found {found}"
-        )
-    # Cross-check that the standard really has §0-§14.
-    std_chapters = {f"§{m}" for m in re.findall(r"^## (\d+)\.", standard, re.M)}
-    missing = [chapter for chapter in expected if chapter not in std_chapters]
-    if missing:
-        raise CoverageError(f"standard is missing chapters: {missing}")
+        raise CoverageError(f"standard chapters must be {expected}, found {found}")
     return items
 
 
@@ -458,7 +471,7 @@ def parse_same_site_priorities(codes_data: dict, standard: str):
             "item_id": "same_site_priority:SAFE_VIOLATION_OVER_UNSAFE",
             "item": "SAFE_VIOLATION over UNSAFE_*/FAST_CALL",
             "slot": "priority",
-            "spec": "standard §13.3 SAFE_VIOLATION trigger; §9.1/§9.3; test plan §3.6/§6.1",
+            "spec": "standard §13.3 SAFE_VIOLATION trigger; §10.1/§10.3; test plan §3.6/§6.1",
             "codes": ["TC_CE_SAFE_VIOLATION", "TC_CE_UNSAFE_OPERATION",
                       "TC_CE_UNSAFE_CALL", "TC_CE_FAST_CALL"],
         },
@@ -551,7 +564,7 @@ def parse_annotations(standard: str):
             "annotation": name,
             "location": info["location"] if info else "",
             "meaning": info["meaning"] if info else "",
-            "spec": "§2.6, §8.6" if info else "§2.3, §2.6",
+            "spec": "§2.6, §9.6" if info else "§2.3, §2.6",
         })
     return items
 
@@ -667,8 +680,8 @@ def parse_standard_codes(standard: str):
             if code in order:
                 raise CoverageError(f"duplicate code in standard §13.3: {code}")
             order.append(code)
-    if len(order) != 87:
-        raise CoverageError(f"expected 87 codes in standard §13.3, found {len(order)}")
+    if len(order) != 91:
+        raise CoverageError(f"expected 91 codes in standard §13.3, found {len(order)}")
     return order
 
 
@@ -734,8 +747,8 @@ S3_COVERED_ROWS = {
     "chapter:§6:negative": [
         "TC-SEM-OP-0001", "TC-SEM-OP-0004", "TC-SEM-MODE-0001",
     ],
-    "chapter:§13:positive": ["TC-TOOL-SEM-0009", "TC-TOOL-SEM-0010"],
-    "chapter:§13:negative": ["TC-SEM-LAYOUT-0001", "TC-SEM-CONV-0003"],
+    "chapter:§14:positive": ["TC-TOOL-SEM-0009", "TC-TOOL-SEM-0010"],
+    "chapter:§14:negative": ["TC-SEM-LAYOUT-0001", "TC-SEM-CONV-0003"],
     "code:TC_CE_UNDEFINED_NAME:trigger": ["TC-SEM-NAME-0001"],
     "code:TC_CE_UNDEFINED_NAME:no_false_positive": ["TC-TOOL-SEM-0001"],
     "code:TC_CE_UNDEFINED_NAME:position": [
@@ -971,16 +984,16 @@ S4_COVERED_ROWS = {
     ],
     "chapter:§6:positive": ["TC-TOOL-SEM-0106", "TC-TOOL-SEM-0112"],
     "chapter:§6:negative": ["TC-SEM-CFG-0010", "TC-SEM-CALL-0112"],
-    "chapter:§7:positive": ["TC-TOOL-SEM-0104", "TC-TOOL-SEM-0105"],
-    "chapter:§7:negative": [
+    "chapter:§8:positive": ["TC-TOOL-SEM-0104", "TC-TOOL-SEM-0105"],
+    "chapter:§8:negative": [
         "TC-SEM-CFG-0001", "TC-SEM-CFG-0005", "TC-SEM-CFG-0006",
         "TC-SEM-CFG-0008", "TC-SEM-CFG-0009", "TC-SEM-CFG-0022",
         "TC-SEM-CFG-0023", "TC-SEM-CFG-0024", "TC-SEM-CFG-0025",
         "TC-SEM-CFG-0026", "TC-SEM-CFG-0027", "TC-SEM-CFG-0028",
         "TC-SEM-CFG-0029",
     ],
-    "chapter:§8:positive": ["TC-TOOL-SEM-0106", "TC-TOOL-SEM-0109"],
-    "chapter:§8:negative": [
+    "chapter:§9:positive": ["TC-TOOL-SEM-0106", "TC-TOOL-SEM-0109"],
+    "chapter:§9:negative": [
         "TC-SEM-CFG-0012", "TC-SEM-CFG-0013", "TC-SEM-CALL-0101",
         "TC-SEM-CALL-0105", "TC-SEM-CALL-0108", "TC-SEM-CALL-0113",
         "TC-SEM-CALL-0120", "TC-SEM-CALL-0125", "TC-SEM-ANN-0201",
@@ -988,15 +1001,15 @@ S4_COVERED_ROWS = {
         "TC-SEM-ANN-0237", "TC-SEM-ANN-0238", "TC-SEM-ANN-0239",
         "TC-SEM-ANN-0240", "TC-SEM-ANN-0241",
     ],
-    "chapter:§9:positive": ["TC-TOOL-SEM-0107", "TC-TOOL-SEM-0119"],
-    "chapter:§9:negative": [
+    "chapter:§10:positive": ["TC-TOOL-SEM-0107", "TC-TOOL-SEM-0119"],
+    "chapter:§10:negative": [
         "TC-SEM-SAFE-0101", "TC-SEM-SAFE-0109", "TC-SEM-SAFE-0110",
         "TC-SEM-SAFE-0115", "TC-SEM-SAFE-0116", "TC-SEM-CALL-0108",
         "TC-SEM-CALL-0109", "TC-SEM-CALL-0114", "TC-SEM-CALL-0121",
     ],
-    "chapter:§10:positive": ["TC-TOOL-SEM-0109", "TC-TOOL-SEM-0110"],
-    "chapter:§10:negative": ["TC-SEM-ANN-0206", "TC-SEM-ANN-0224"],
-    "chapter:§12:negative": [
+    "chapter:§11:positive": ["TC-TOOL-SEM-0109", "TC-TOOL-SEM-0110"],
+    "chapter:§11:negative": ["TC-SEM-ANN-0206", "TC-SEM-ANN-0224"],
+    "chapter:§13:negative": [
         "TC-SEM-CFG-0016", "TC-SEM-CFG-0017",
     ],
     # §5.4/§5.7.1 definite initialization.
@@ -1014,7 +1027,7 @@ S4_COVERED_ROWS = {
         "TC-SEM-CFG-0024", "TC-SEM-CFG-0029",
     ],
     "code:TC_CE_UNINITIALIZED:stage": ["TC-SEM-DI-0001"],
-    # §7.2 labels and control.
+    # §8.2 labels and control.
     "code:TC_CE_DUPLICATE_LABEL:trigger": ["TC-SEM-CFG-0005", "TC-SEM-CFG-0025"],
     "code:TC_CE_DUPLICATE_LABEL:no_false_positive": ["TC-TOOL-SEM-0105"],
     "code:TC_CE_DUPLICATE_LABEL:position": ["TC-SEM-CFG-0005", "TC-SEM-CFG-0025"],
@@ -1040,7 +1053,7 @@ S4_COVERED_ROWS = {
     "code:TC_CE_SWITCH_TYPE:no_false_positive": ["TC-TOOL-SEM-0112"],
     "code:TC_CE_SWITCH_TYPE:position": ["TC-SEM-CFG-0009"],
     "code:TC_CE_SWITCH_TYPE:stage": ["TC-SEM-CFG-0009"],
-    # §7.7.3/§8.3 returns.
+    # §8.7.3/§9.3 returns.
     "code:TC_CE_RETURN_OUTSIDE_FUNCTION:trigger": ["TC-SEM-CFG-0011"],
     "code:TC_CE_RETURN_OUTSIDE_FUNCTION:no_false_positive": [
         "TC-TOOL-SEM-0106", "TC-TOOL-SEM-0104",
@@ -1130,7 +1143,7 @@ S4_COVERED_ROWS = {
     "code:TC_CE_VOID:trigger": ["TC-SEM-CALL-0112", "TC-SEM-CALL-0123"],
     "code:TC_CE_VOID:position": ["TC-SEM-CALL-0112", "TC-SEM-CALL-0123"],
     "code:TC_CE_VOID:stage": ["TC-SEM-CALL-0112", "TC-SEM-CALL-0123"],
-    # §9 safety.
+    # §10 safety.
     "code:TC_CE_UNSAFE_OPERATION:trigger": [
         "TC-SEM-SAFE-0101", "TC-SEM-SAFE-0102", "TC-SEM-SAFE-0103",
         "TC-SEM-SAFE-0104", "TC-SEM-SAFE-0105", "TC-SEM-SAFE-0106",
@@ -1167,7 +1180,7 @@ S4_COVERED_ROWS = {
         "TC-SEM-SAFE-0109", "TC-SEM-SAFE-0110",
     ],
     "code:TC_CE_SAFE_VIOLATION:stage": ["TC-SEM-SAFE-0109"],
-    # §2.6/§8.6 annotations.
+    # §2.6/§9.6 annotations.
     "code:TC_CE_ANNOTATION:trigger": [
         "TC-SEM-ANN-0201", "TC-SEM-ANN-0202", "TC-SEM-ANN-0204",
         "TC-SEM-ANN-0205", "TC-SEM-ANN-0208", "TC-SEM-ANN-0211",
@@ -1225,7 +1238,7 @@ S4_COVERED_ROWS = {
     "same_site_priority:CALL_SAFETY_FIRST:priority": [
         "TC-SEM-CALL-0107", "TC-SEM-CALL-0124", "TC-SEM-CALL-0126",
     ],
-    # §8.6 annotation matrix slots.
+    # §9.6 annotation matrix slots.
     "annotation:@unsafe:coverage": ["TC-TOOL-SEM-0109", "TC-SEM-ANN-0231", "TC-SEM-ANN-0204"],
     "annotation:@safe:coverage": ["TC-TOOL-SEM-0109", "TC-SEM-ANN-0230", "TC-SEM-ANN-0204"],
     "annotation:@fast:coverage": ["TC-TOOL-SEM-0109", "TC-SEM-ANN-0204", "TC-TOOL-SEM-0110"],
@@ -1273,7 +1286,7 @@ S5_COVERED_ROWS = {
         "TC-CT-ORDER-0003", "TC-CT-ORDER-0006", "TC-CT-ORDER-0007",
         "TC-CT-STATIC-0001",
     ],
-    "chapter:§12:negative": [
+    "chapter:§13:negative": [
         "TC-CT-ORDER-0001", "TC-CT-ORDER-0002", "TC-CT-STAGE-0001",
     ],
     # Six CT codes: trigger, no false positive, position, stage, word size.
@@ -1362,12 +1375,12 @@ S5_COVERED_ROWS = {
 }
 
 S6_COVERED_ROWS = {
-    # §1 observable behavior, §11 I/O and §12 runtime diagnostics.
+    # §1 observable behavior, §12 I/O and §13 runtime diagnostics.
     "chapter:§1:positive": ["TC-RT-INT-0001", "TC-RT-INT-0003", "TC-RT-MEM-0001"],
     "chapter:§1:negative": ["TC-RT-INT-0004", "TC-RT-CTRL-0002"],
-    "chapter:§11:positive": ["TC-RT-IO-0001", "TC-RT-IO-0002", "TC-RT-IO-0006"],
-    "chapter:§11:negative": ["TC-RT-IO-0003", "TC-RT-IO-0004", "TC-RT-IO-0005"],
-    "chapter:§12:positive": ["TC-RT-CTRL-0002", "TC-RT-MEM-0005", "TC-RT-INT-0001"],
+    "chapter:§12:positive": ["TC-RT-IO-0001", "TC-RT-IO-0002", "TC-RT-IO-0006"],
+    "chapter:§12:negative": ["TC-RT-IO-0003", "TC-RT-IO-0004", "TC-RT-IO-0005"],
+    "chapter:§13:positive": ["TC-RT-CTRL-0002", "TC-RT-MEM-0005", "TC-RT-INT-0001"],
     # Design §12 items owned by the reference VM and runtime.
     "design12:03:suite_mapping": [
         "TC-RT-GOLD-0001", "TC-RT-GOLD-0002", "TC-RT-GOLD-0101",
@@ -1881,7 +1894,7 @@ def build_rows(codes_data: dict, standard: str, design: str, test_plan: str):
             rows.append(slot_row(
                 "annotation", item["item_id"], item["annotation"],
                 "const_path_value",
-                "§8.6 constant-path endpoint value: power-of-two/lo<=hi/W",
+                "§9.6 constant-path endpoint value: power-of-two/lo<=hi/W",
                 annotation=item["annotation"], location=item["location"],
                 meaning=item["meaning"],
             ))
@@ -1968,7 +1981,7 @@ def build_document(codes_data, standard_text, design_text, test_plan_text,
     categories, total = summarize(rows)
     return {
         "schema": "tc-traceability-coverage/1",
-        "language_version": codes_data.get("language_version", "0.0.50"),
+        "language_version": codes_data.get("language_version", "0.0.54"),
         "spec": codes_data.get("spec", ""),
         "generated_from": {
             "codes_json": str(codes_path.relative_to(REPO_ROOT)) if codes_path.is_relative_to(REPO_ROOT) else str(codes_path),
@@ -2001,7 +2014,7 @@ def build_document(codes_data, standard_text, design_text, test_plan_text,
             "scope_na_rows": sorted(SCOPE_NA_ROWS),
         },
         "cross_checks": {
-            "standard_chapters": "§0-§14",
+            "standard_chapters": "§0-§15",
             "diagnostic_codes": len(parse_standard_codes(standard_text)),
             "standard_opcodes": len({row["item_id"] for row in rows if row["category"] == "opcode"}),
             "tc_opcode_enum": len(design_ops),
@@ -2015,9 +2028,9 @@ def build_document(codes_data, standard_text, design_text, test_plan_text,
 def render_markdown(doc) -> str:
     summary = doc["summary"]
     lines = [
-        "# TC-Compiler 0.0.50 Structural Coverage Matrix",
+        "# TC-Compiler 0.0.54 Structural Coverage Matrix",
         "",
-        "> Generated from the 0.0.50 standard, 0.0.46 design and baseline test plan.",
+        "> Generated from the 0.0.54 standard, 0.0.46 design and baseline test plan.",
         "> **Every row starts as `uncovered`; a row becomes `covered` only when it",
         "> carries at least one `case_ids` entry.** Coverage comes from the named",
         "> stage tables; missing coverage remains explicit (test plan §3.6/§7.5).",

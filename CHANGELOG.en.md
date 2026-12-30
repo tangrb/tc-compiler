@@ -4,8 +4,8 @@
 
 ### Delivery
 
-- Refined the 0.0.54/G17 M0 v2 design draft: language 0.0.54/contract 3 adds source roots, canonical package identity, dotted module paths and minimal enums. Enum `switch` uses underlying integer values, bare pointers do not promise provenance after address reuse, and G17c defines explicit heap/metadata budgets, per-profile type descriptors, internal slot generations and concrete `std.mem` APIs.
-- Split G17 into G17a/G17b/G17c and M1 into parallel M1a/M1b; G17c depends only on M1a. PhaseSpec, schemas, the release catalog and `toolchain.g17_contract` now use the three-gate structure with a 91-code diagnostic target.
+- Froze the 0.0.54/G17 M0 v2 contract: language 0.0.54/contract 3 adds source roots, canonical package identity, dotted module paths and minimal enums. Enum `switch` uses underlying integer values, bare pointers do not promise provenance after address reuse, and G17c defines explicit heap/metadata budgets, per-profile type descriptors, internal slot generations and concrete `std.mem` APIs.
+- Split G17 into G17a/G17b/G17c and M1 into parallel M1a/M1b; G17c depends only on M1a. PhaseSpec, schemas, the release catalog and `toolchain.g17_contract` now use the three-gate structure, and the 91-code diagnostic table, version constants and traceability are migrated.
 - Upgraded the release model to separated Gate/Phase/Release Evidence: the catalog records immutable gate evidence references, generic semantic verification and measurement-host-report derivation are available, and single-gate/subgate revision tags are supported. Version 0.0.54 M4 does not create formal Release Evidence; the R2 endpoint does.
 - Added `tests/tools/g17_evidence.py` and `tests/tools/gate_evidence.py`, which fail closed on failed evidence, missing items, dirty worktrees, wrong tags, artifact drift and forged host identity.
 - Fixed the 0.0.54 G17 machine contracts: evidence accepts revision tags and distinguishes failed evidence, release catalog/evidence reject corrective tags from 0.0.54 onward, private contract schemas cover module paths, SLI, metadata and allocator constraints, and validators bind contract/provenance/closeout/tag identity.

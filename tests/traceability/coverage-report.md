@@ -1,20 +1,20 @@
-# TC-Compiler 0.0.50 Structural Coverage Matrix
+# TC-Compiler 0.0.54 Structural Coverage Matrix
 
-> Generated from the 0.0.50 standard, 0.0.46 design and baseline test plan.
+> Generated from the 0.0.54 standard, 0.0.46 design and baseline test plan.
 > **Every row starts as `uncovered`; a row becomes `covered` only when it
 > carries at least one `case_ids` entry.** Coverage comes from the named
 > stage tables; missing coverage remains explicit (test plan §3.6/§7.5).
 
-- Language version: `0.0.50`
-- Spec: docs/standards/TC语言及编译器标准-0.0.50.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.50.md §3.2/§6.1
-- Rows: **665** total, **0** uncovered, **665** covered, **0** N/A
+- Language version: `0.0.54`
+- Spec: docs/standards/TC语言及编译器标准-0.0.54.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.54.md §6/§7
+- Rows: **683** total, **18** uncovered, **665** covered, **0** N/A
 
 ## Summary by category
 
 | Category | Items | Slots | Covered | Uncovered | N/A |
 |---|---:|---:|---:|---:|---:|
-| Standard chapter (`chapter`) | 15 | 30 | 30 | 0 | 0 |
-| Diagnostic code (`code`) | 87 | 372 | 372 | 0 | 0 |
+| Standard chapter (`chapter`) | 16 | 32 | 30 | 2 | 0 |
+| Diagnostic code (`code`) | 91 | 388 | 372 | 16 | 0 |
 | Opcode (`opcode`) | 63 | 155 | 155 | 0 | 0 |
 | Design §12 item (`design12`) | 15 | 30 | 30 | 0 | 0 |
 | First-diagnostic rule (§13.2) (`first_diag_rule`) | 11 | 11 | 11 | 0 | 0 |
@@ -24,7 +24,7 @@
 | Device policy (`device_policy`) | 4 | 4 | 4 | 0 | 0 |
 | I/O source state (`io_source_state`) | 4 | 4 | 4 | 0 | 0 |
 | Exit strategy (`exit_strategy`) | 2 | 2 | 2 | 0 | 0 |
-| **Total** | **239** | **665** | **665** | **0** | **0** |
+| **Total** | **244** | **683** | **665** | **18** | **0** |
 
 ## Coverage rows
 
@@ -32,36 +32,38 @@
 
 | Row ID | Item | Slot | Status | Case IDs | Spec |
 |---|---|---|---|---|---|
-| `chapter:§0:positive` | §0 原则/字长/目标相关静态结果 | positive | **covered** | TC-TOOL-SEM-0009, TC-TOOL-SEM-0010 | test plan §3.6/§8.1 |
-| `chapter:§0:negative` | §0 原则/字长/目标相关静态结果 | negative | **covered** | TC-SEM-CONV-0003, TC-SEM-LAYOUT-0001 | test plan §3.6/§8.1 |
-| `chapter:§1:positive` | §1 抽象机/可观察行为/阶段/顺序 | positive | **covered** | TC-RT-INT-0001, TC-RT-INT-0003, TC-RT-MEM-0001 | test plan §3.6/§8.1 |
-| `chapter:§1:negative` | §1 抽象机/可观察行为/阶段/顺序 | negative | **covered** | TC-RT-INT-0004, TC-RT-CTRL-0002 | test plan §3.6/§8.1 |
+| `chapter:§0:positive` | §0 设计原则与约定 | positive | **covered** | TC-TOOL-SEM-0009, TC-TOOL-SEM-0010 | test plan §3.6/§8.1 |
+| `chapter:§0:negative` | §0 设计原则与约定 | negative | **covered** | TC-SEM-CONV-0003, TC-SEM-LAYOUT-0001 | test plan §3.6/§8.1 |
+| `chapter:§1:positive` | §1 概述与抽象机 | positive | **covered** | TC-RT-INT-0001, TC-RT-INT-0003, TC-RT-MEM-0001 | test plan §3.6/§8.1 |
+| `chapter:§1:negative` | §1 概述与抽象机 | negative | **covered** | TC-RT-INT-0004, TC-RT-CTRL-0002 | test plan §3.6/§8.1 |
 | `chapter:§2:positive` | §2 词法 | positive | **covered** | TC-TOOL-SYN-0004, TC-TOOL-SYN-0005 | test plan §3.6/§8.1 |
 | `chapter:§2:negative` | §2 词法 | negative | **covered** | TC-LEX-SYN-0001, TC-LEX-SYN-0025 | test plan §3.6/§8.1 |
-| `chapter:§3:positive` | §3 类型/转换/对象/指针状态 | positive | **covered** | TC-TOOL-SEM-0001, TC-TOOL-SEM-0002, TC-TOOL-CT-CONV-0001, TC-TOOL-CT-LIT-0001, TC-TOOL-CT-OPS-0001, TC-TOOL-CT-XMOD-0001 | test plan §3.6/§8.1 |
-| `chapter:§3:negative` | §3 类型/转换/对象/指针状态 | negative | **covered** | TC-SEM-TYPE-0001, TC-SEM-TYPE-0004, TC-CT-CAST-0001, TC-CT-FORM-0009, TC-CT-WIDTH-0003 | test plan §3.6/§8.1 |
-| `chapter:§4:positive` | §4 程序结构/模块/导入/可见性/CT 顺序 | positive | **covered** | TC-TOOL-SEM-0006, TC-TOOL-SEM-0007, TC-TOOL-CT-REF-0001, TC-TOOL-CT-CHAIN-0001, TC-TOOL-CT-STATIC-0001 | test plan §3.6/§8.1 |
-| `chapter:§4:negative` | §4 程序结构/模块/导入/可见性/CT 顺序 | negative | **covered** | TC-IMP-0001, TC-IMP-0003, TC-CT-ORDER-0003, TC-CT-ORDER-0006, TC-CT-ORDER-0007, TC-CT-STATIC-0001 | test plan §3.6/§8.1 |
-| `chapter:§5:positive` | §5 存储对象/作用域/DI | positive | **covered** | TC-TOOL-SEM-0001, TC-TOOL-SEM-0008, TC-TOOL-SEM-0101, TC-TOOL-SEM-0102 | test plan §3.6/§8.1 |
-| `chapter:§5:negative` | §5 存储对象/作用域/DI | negative | **covered** | TC-SEM-NAME-0001, TC-SEM-NAME-0003, TC-SEM-DI-0001, TC-SEM-DI-0002, TC-SEM-DI-0003 | test plan §3.6/§8.1 |
-| `chapter:§6:positive` | §6 指令集/语义/验证 | positive | **covered** | TC-TOOL-SEM-0002, TC-TOOL-SEM-0004, TC-TOOL-SEM-0106, TC-TOOL-SEM-0112 | test plan §3.6/§8.1 |
-| `chapter:§6:negative` | §6 指令集/语义/验证 | negative | **covered** | TC-SEM-OP-0001, TC-SEM-OP-0004, TC-SEM-MODE-0001, TC-SEM-CFG-0010, TC-SEM-CALL-0112 | test plan §3.6/§8.1 |
-| `chapter:§7:positive` | §7 控制流核心/CFG | positive | **covered** | TC-TOOL-SEM-0104, TC-TOOL-SEM-0105 | test plan §3.6/§8.1 |
-| `chapter:§7:negative` | §7 控制流核心/CFG | negative | **covered** | TC-SEM-CFG-0001, TC-SEM-CFG-0005, TC-SEM-CFG-0006, TC-SEM-CFG-0008, TC-SEM-CFG-0009, TC-SEM-CFG-0022, TC-SEM-CFG-0023, TC-SEM-CFG-0024, TC-SEM-CFG-0025, TC-SEM-CFG-0026, TC-SEM-CFG-0027, TC-SEM-CFG-0028, TC-SEM-CFG-0029 | test plan §3.6/§8.1 |
-| `chapter:§8:positive` | §8 函数/调用/注解 | positive | **covered** | TC-TOOL-SEM-0106, TC-TOOL-SEM-0109 | test plan §3.6/§8.1 |
-| `chapter:§8:negative` | §8 函数/调用/注解 | negative | **covered** | TC-SEM-CFG-0012, TC-SEM-CFG-0013, TC-SEM-CALL-0101, TC-SEM-CALL-0105, TC-SEM-CALL-0108, TC-SEM-CALL-0113, TC-SEM-CALL-0120, TC-SEM-CALL-0125, TC-SEM-ANN-0201, TC-SEM-ANN-0234, TC-SEM-ANN-0235, TC-SEM-ANN-0236, TC-SEM-ANN-0237, TC-SEM-ANN-0238, TC-SEM-ANN-0239, TC-SEM-ANN-0240, TC-SEM-ANN-0241 | test plan §3.6/§8.1 |
-| `chapter:§9:positive` | §9 安全模型 | positive | **covered** | TC-TOOL-SEM-0107, TC-TOOL-SEM-0119 | test plan §3.6/§8.1 |
-| `chapter:§9:negative` | §9 安全模型 | negative | **covered** | TC-SEM-SAFE-0101, TC-SEM-SAFE-0109, TC-SEM-SAFE-0110, TC-SEM-SAFE-0115, TC-SEM-SAFE-0116, TC-SEM-CALL-0108, TC-SEM-CALL-0109, TC-SEM-CALL-0114, TC-SEM-CALL-0121 | test plan §3.6/§8.1 |
-| `chapter:§10:positive` | §10 优化契约 | positive | **covered** | TC-TOOL-SEM-0109, TC-TOOL-SEM-0110 | test plan §3.6/§8.1 |
-| `chapter:§10:negative` | §10 优化契约 | negative | **covered** | TC-SEM-ANN-0206, TC-SEM-ANN-0224 | test plan §3.6/§8.1 |
-| `chapter:§11:positive` | §11 标准 I/O | positive | **covered** | TC-RT-IO-0001, TC-RT-IO-0002, TC-RT-IO-0006 | test plan §3.6/§8.1 |
-| `chapter:§11:negative` | §11 标准 I/O | negative | **covered** | TC-RT-IO-0003, TC-RT-IO-0004, TC-RT-IO-0005 | test plan §3.6/§8.1 |
-| `chapter:§12:positive` | §12 诊断/首诊/位置/87 码 | positive | **covered** | TC-RT-CTRL-0002, TC-RT-MEM-0005, TC-RT-INT-0001 | test plan §3.6/§8.1 |
-| `chapter:§12:negative` | §12 诊断/首诊/位置/87 码 | negative | **covered** | TC-SEM-CFG-0016, TC-SEM-CFG-0017, TC-CT-ORDER-0001, TC-CT-ORDER-0002, TC-CT-STAGE-0001 | test plan §3.6/§8.1 |
-| `chapter:§13:positive` | §13 平台档案/验证要求 | positive | **covered** | TC-TOOL-SEM-0009, TC-TOOL-SEM-0010 | test plan §3.6/§8.1 |
-| `chapter:§13:negative` | §13 平台档案/验证要求 | negative | **covered** | TC-SEM-LAYOUT-0001, TC-SEM-CONV-0003 | test plan §3.6/§8.1 |
-| `chapter:§14:positive` | §14 EBNF | positive | **covered** | TC-TOOL-SYN-0001, TC-TOOL-SYN-0009 | test plan §3.6/§8.1 |
-| `chapter:§14:negative` | §14 EBNF | negative | **covered** | TC-SYN-GRAM-0001, TC-SYN-GRAM-0004 | test plan §3.6/§8.1 |
+| `chapter:§3:positive` | §3 类型系统 | positive | **covered** | TC-TOOL-SEM-0001, TC-TOOL-SEM-0002, TC-TOOL-CT-CONV-0001, TC-TOOL-CT-LIT-0001, TC-TOOL-CT-OPS-0001, TC-TOOL-CT-XMOD-0001 | test plan §3.6/§8.1 |
+| `chapter:§3:negative` | §3 类型系统 | negative | **covered** | TC-SEM-TYPE-0001, TC-SEM-TYPE-0004, TC-CT-CAST-0001, TC-CT-FORM-0009, TC-CT-WIDTH-0003 | test plan §3.6/§8.1 |
+| `chapter:§4:positive` | §4 程序结构、模块与声明 | positive | **covered** | TC-TOOL-SEM-0006, TC-TOOL-SEM-0007, TC-TOOL-CT-REF-0001, TC-TOOL-CT-CHAIN-0001, TC-TOOL-CT-STATIC-0001 | test plan §3.6/§8.1 |
+| `chapter:§4:negative` | §4 程序结构、模块与声明 | negative | **covered** | TC-IMP-0001, TC-IMP-0003, TC-CT-ORDER-0003, TC-CT-ORDER-0006, TC-CT-ORDER-0007, TC-CT-STATIC-0001 | test plan §3.6/§8.1 |
+| `chapter:§5:positive` | §5 存储对象、作用域与确定初始化 | positive | **covered** | TC-TOOL-SEM-0001, TC-TOOL-SEM-0008, TC-TOOL-SEM-0101, TC-TOOL-SEM-0102 | test plan §3.6/§8.1 |
+| `chapter:§5:negative` | §5 存储对象、作用域与确定初始化 | negative | **covered** | TC-SEM-NAME-0001, TC-SEM-NAME-0003, TC-SEM-DI-0001, TC-SEM-DI-0002, TC-SEM-DI-0003 | test plan §3.6/§8.1 |
+| `chapter:§6:positive` | §6 指令集 | positive | **covered** | TC-TOOL-SEM-0002, TC-TOOL-SEM-0004, TC-TOOL-SEM-0106, TC-TOOL-SEM-0112 | test plan §3.6/§8.1 |
+| `chapter:§6:negative` | §6 指令集 | negative | **covered** | TC-SEM-OP-0001, TC-SEM-OP-0004, TC-SEM-MODE-0001, TC-SEM-CFG-0010, TC-SEM-CALL-0112 | test plan §3.6/§8.1 |
+| `chapter:§7:positive` | §7 内联汇编 | positive | **uncovered** | — | test plan §3.6/§8.1 |
+| `chapter:§7:negative` | §7 内联汇编 | negative | **uncovered** | — | test plan §3.6/§8.1 |
+| `chapter:§8:positive` | §8 控制流核心 | positive | **covered** | TC-TOOL-SEM-0104, TC-TOOL-SEM-0105 | test plan §3.6/§8.1 |
+| `chapter:§8:negative` | §8 控制流核心 | negative | **covered** | TC-SEM-CFG-0001, TC-SEM-CFG-0005, TC-SEM-CFG-0006, TC-SEM-CFG-0008, TC-SEM-CFG-0009, TC-SEM-CFG-0022, TC-SEM-CFG-0023, TC-SEM-CFG-0024, TC-SEM-CFG-0025, TC-SEM-CFG-0026, TC-SEM-CFG-0027, TC-SEM-CFG-0028, TC-SEM-CFG-0029 | test plan §3.6/§8.1 |
+| `chapter:§9:positive` | §9 函数 | positive | **covered** | TC-TOOL-SEM-0106, TC-TOOL-SEM-0109 | test plan §3.6/§8.1 |
+| `chapter:§9:negative` | §9 函数 | negative | **covered** | TC-SEM-CFG-0012, TC-SEM-CFG-0013, TC-SEM-CALL-0101, TC-SEM-CALL-0105, TC-SEM-CALL-0108, TC-SEM-CALL-0113, TC-SEM-CALL-0120, TC-SEM-CALL-0125, TC-SEM-ANN-0201, TC-SEM-ANN-0234, TC-SEM-ANN-0235, TC-SEM-ANN-0236, TC-SEM-ANN-0237, TC-SEM-ANN-0238, TC-SEM-ANN-0239, TC-SEM-ANN-0240, TC-SEM-ANN-0241 | test plan §3.6/§8.1 |
+| `chapter:§10:positive` | §10 安全模型 | positive | **covered** | TC-TOOL-SEM-0107, TC-TOOL-SEM-0119 | test plan §3.6/§8.1 |
+| `chapter:§10:negative` | §10 安全模型 | negative | **covered** | TC-SEM-SAFE-0101, TC-SEM-SAFE-0109, TC-SEM-SAFE-0110, TC-SEM-SAFE-0115, TC-SEM-SAFE-0116, TC-SEM-CALL-0108, TC-SEM-CALL-0109, TC-SEM-CALL-0114, TC-SEM-CALL-0121 | test plan §3.6/§8.1 |
+| `chapter:§11:positive` | §11 优化契约 | positive | **covered** | TC-TOOL-SEM-0109, TC-TOOL-SEM-0110 | test plan §3.6/§8.1 |
+| `chapter:§11:negative` | §11 优化契约 | negative | **covered** | TC-SEM-ANN-0206, TC-SEM-ANN-0224 | test plan §3.6/§8.1 |
+| `chapter:§12:positive` | §12 标准 I/O 与运行时 | positive | **covered** | TC-RT-IO-0001, TC-RT-IO-0002, TC-RT-IO-0006 | test plan §3.6/§8.1 |
+| `chapter:§12:negative` | §12 标准 I/O 与运行时 | negative | **covered** | TC-RT-IO-0003, TC-RT-IO-0004, TC-RT-IO-0005 | test plan §3.6/§8.1 |
+| `chapter:§13:positive` | §13 诊断/首诊/位置/91 码 | positive | **covered** | TC-RT-CTRL-0002, TC-RT-MEM-0005, TC-RT-INT-0001 | test plan §3.6/§8.1 |
+| `chapter:§13:negative` | §13 诊断/首诊/位置/91 码 | negative | **covered** | TC-SEM-CFG-0016, TC-SEM-CFG-0017, TC-CT-ORDER-0001, TC-CT-ORDER-0002, TC-CT-STAGE-0001 | test plan §3.6/§8.1 |
+| `chapter:§14:positive` | §14 平台档案与实现验证 | positive | **covered** | TC-TOOL-SEM-0009, TC-TOOL-SEM-0010 | test plan §3.6/§8.1 |
+| `chapter:§14:negative` | §14 平台档案与实现验证 | negative | **covered** | TC-SEM-LAYOUT-0001, TC-SEM-CONV-0003 | test plan §3.6/§8.1 |
+| `chapter:§15:positive` | §15 形式化语法（EBNF） | positive | **covered** | TC-TOOL-SYN-0001, TC-TOOL-SYN-0009 | test plan §3.6/§8.1 |
+| `chapter:§15:negative` | §15 形式化语法（EBNF） | negative | **covered** | TC-SYN-GRAM-0001, TC-SYN-GRAM-0004 | test plan §3.6/§8.1 |
 
 ### Diagnostic code (`code`)
 
@@ -243,6 +245,22 @@
 | `code:TC_CE_EMPTY_STRUCT:no_false_positive` | TC_CE_EMPTY_STRUCT | no_false_positive | **covered** | TC-TOOL-SEM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_EMPTY_STRUCT:position` | TC_CE_EMPTY_STRUCT | position | **covered** | TC-SEM-NAME-0006 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_EMPTY_STRUCT:stage` | TC_CE_EMPTY_STRUCT | stage | **covered** | TC-SEM-NAME-0006 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_EMPTY_ENUM:trigger` | TC_CE_EMPTY_ENUM | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_EMPTY_ENUM:no_false_positive` | TC_CE_EMPTY_ENUM | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_EMPTY_ENUM:position` | TC_CE_EMPTY_ENUM | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_EMPTY_ENUM:stage` | TC_CE_EMPTY_ENUM | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_DUPLICATE_ENUMERATOR:trigger` | TC_CE_DUPLICATE_ENUMERATOR | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_DUPLICATE_ENUMERATOR:no_false_positive` | TC_CE_DUPLICATE_ENUMERATOR | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_DUPLICATE_ENUMERATOR:position` | TC_CE_DUPLICATE_ENUMERATOR | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_DUPLICATE_ENUMERATOR:stage` | TC_CE_DUPLICATE_ENUMERATOR | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_UNDERLYING_TYPE:trigger` | TC_CE_ENUM_UNDERLYING_TYPE | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_UNDERLYING_TYPE:no_false_positive` | TC_CE_ENUM_UNDERLYING_TYPE | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_UNDERLYING_TYPE:position` | TC_CE_ENUM_UNDERLYING_TYPE | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_UNDERLYING_TYPE:stage` | TC_CE_ENUM_UNDERLYING_TYPE | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_VALUE_RANGE:trigger` | TC_CE_ENUM_VALUE_RANGE | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_VALUE_RANGE:no_false_positive` | TC_CE_ENUM_VALUE_RANGE | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_VALUE_RANGE:position` | TC_CE_ENUM_VALUE_RANGE | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_VALUE_RANGE:stage` | TC_CE_ENUM_VALUE_RANGE | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_LAYOUT_OVERFLOW:trigger` | TC_CE_LAYOUT_OVERFLOW | trigger | **covered** | TC-SEM-LAYOUT-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_LAYOUT_OVERFLOW:no_false_positive` | TC_CE_LAYOUT_OVERFLOW | no_false_positive | **covered** | TC-TOOL-SEM-0009 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_LAYOUT_OVERFLOW:position` | TC_CE_LAYOUT_OVERFLOW | position | **covered** | TC-SEM-LAYOUT-0002 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
@@ -642,7 +660,7 @@
 | `first_diag_rule:01:combination_case` | 1. 阶段优先 | combination_case | **covered** | TC-L0-DIAG-0009, TC-UNIT-ORDER-0001 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:02:combination_case` | 2. 模块遍历顺序 | combination_case | **covered** | TC-L0-DIAG-0009, TC-SEM-CFG-0004 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:03:combination_case` | 3. 同模块源序 | combination_case | **covered** | TC-L0-DIAG-0009, TC-UNIT-ORDER-0002, TC-UNIT-ORDER-0003, TC-SEM-CFG-0003, TC-SEM-CFG-0022, TC-SEM-CFG-0023, TC-SEM-CFG-0024, TC-SEM-CFG-0029 | standard §13.2, test plan §3.6/§6.1 |
-| `first_diag_rule:04:combination_case` | 4. 同位置专用码优先 | combination_case | **covered** | TC-L0-DIAG-0009, TC-SYN-END-0001, TC-SYN-VAR-0001 | standard §13.2, test plan §3.6/§6.1 |
+| `first_diag_rule:04:combination_case` | 4. 同位置全局排序 | combination_case | **covered** | TC-L0-DIAG-0009, TC-SYN-END-0001, TC-SYN-VAR-0001 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:05:combination_case` | 5. 条款内顺序优先 | combination_case | **covered** | TC-L0-DIAG-0006 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:06:combination_case` | 6. 布局诊断归属 SEM | combination_case | **covered** | TC-SEM-LAYOUT-0001 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:07:combination_case` | 7. 遍历无关 | combination_case | **covered** | TC-UNIT-MODULE-0001, TC-TOOL-SEM-0006, TC-SEM-CFG-0003, TC-SEM-DI-0002, TC-SEM-CFG-0024 | standard §13.2, test plan §3.6/§6.1 |
@@ -655,7 +673,7 @@
 
 | Row ID | Item | Slot | Status | Case IDs | Spec |
 |---|---|---|---|---|---|
-| `same_site_priority:SAFE_VIOLATION_OVER_UNSAFE:priority` | SAFE_VIOLATION over UNSAFE_*/FAST_CALL | priority | **covered** | TC-L0-DIAG-0002, TC-SEM-SAFE-0114, TC-SEM-CALL-0111 | standard §13.3 SAFE_VIOLATION trigger; §9.1/§9.3; test plan §3.6/§6.1 |
+| `same_site_priority:SAFE_VIOLATION_OVER_UNSAFE:priority` | SAFE_VIOLATION over UNSAFE_*/FAST_CALL | priority | **covered** | TC-L0-DIAG-0002, TC-SEM-SAFE-0114, TC-SEM-CALL-0111 | standard §13.3 SAFE_VIOLATION trigger; §10.1/§10.3; test plan §3.6/§6.1 |
 | `same_site_priority:CALL_ARGUMENT_ORDER:priority` | call argument order | priority | **covered** | TC-L0-DIAG-0003, TC-SEM-CALL-0101, TC-SEM-CALL-0105 | standard §13.2 #10; test plan §3.6/§6.1 |
 | `same_site_priority:MAKE_FIELD_ORDER:priority` | make field order | priority | **covered** | TC-L0-DIAG-0004 | standard §13.2 #10; test plan §3.6/§6.1 |
 | `same_site_priority:CALL_SAFETY_FIRST:priority` | call safety before arguments | priority | **covered** | TC-L0-DIAG-0005, TC-SEM-CALL-0107, TC-SEM-CALL-0124, TC-SEM-CALL-0126 | standard §9.8.2/§13.2 #9 exception; test plan §3.6/§6.1 |
@@ -704,24 +722,24 @@
 
 | Row ID | Item | Slot | Status | Case IDs | Spec |
 |---|---|---|---|---|---|
-| `annotation:@unsafe:coverage` | @unsafe | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0231, TC-SEM-ANN-0204 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@safe:coverage` | @safe | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0230, TC-SEM-ANN-0204 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@fast:coverage` | @fast | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0204, TC-TOOL-SEM-0110 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@fast_math:coverage` | @fast_math | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0205 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@pure:coverage` | @pure | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0206, TC-TOOL-SEM-0110 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@readonly:coverage` | @readonly | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0224, TC-TOOL-SEM-0110 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@nounwind:coverage` | @nounwind | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0232, TC-TOOL-SEM-0110 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@willreturn:coverage` | @willreturn | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0226 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@no_overflow:coverage` | @no_overflow | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0227, TC-TOOL-SEM-0110 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@no_alias:coverage` | @no_alias | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0228, TC-TOOL-SEM-0110 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@nonnull:coverage` | @nonnull | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0208, TC-SEM-ANN-0209, TC-TOOL-SEM-0110 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@align:coverage` | @align | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0210, TC-SEM-ANN-0211, TC-SEM-ANN-0212, TC-SEM-ANN-0213, TC-SEM-ANN-0225, TC-TOOL-SEM-0110, TC-TOOL-SEM-0116, TC-TOOL-SEM-0120, TC-TOOL-SEM-0121, TC-SEM-ANN-0234, TC-SEM-ANN-0235, TC-SEM-ANN-0236, TC-SEM-ANN-0238, TC-SEM-ANN-0239, TC-SEM-ANN-0240, TC-SEM-ANN-0242, TC-SEM-ANN-0243, TC-SEM-ANN-0244, TC-SEM-ANN-0245, TC-SEM-ANN-0246, TC-SEM-ANN-0248, TC-TOOL-SEM-0124, TC-TOOL-SEM-0125, TC-TOOL-SEM-0127, TC-TOOL-SEM-0128, TC-TOOL-SEM-0130, TC-TOOL-SEM-0131, TC-TOOL-SEM-0132, TC-TOOL-SEM-0133, TC-SEM-ANN-0249, TC-SEM-ANN-0250, TC-TOOL-SEM-0134, TC-TOOL-SEM-0135, TC-TOOL-SEM-0137, TC-TOOL-SEM-0138, TC-TOOL-SEM-0139, TC-SEM-ANN-0252, TC-SEM-ANN-0254, TC-SEM-ANN-0255, TC-SEM-ANN-0256, TC-SEM-ANN-0257, TC-SEM-ANN-0258, TC-TOOL-SEM-0140, TC-TOOL-SEM-0141 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@align:const_path_value` | @align | const_path_value | **covered** | TC-SEM-ANN-0234, TC-SEM-ANN-0235, TC-SEM-ANN-0236, TC-SEM-ANN-0238, TC-SEM-ANN-0239, TC-SEM-ANN-0240, TC-SEM-ANN-0242, TC-SEM-ANN-0243, TC-SEM-ANN-0244, TC-SEM-ANN-0245, TC-SEM-ANN-0246, TC-SEM-ANN-0248, TC-TOOL-SEM-0116, TC-TOOL-SEM-0124, TC-TOOL-SEM-0125, TC-TOOL-SEM-0126, TC-TOOL-SEM-0127, TC-TOOL-SEM-0128, TC-TOOL-SEM-0129, TC-TOOL-SEM-0130, TC-TOOL-SEM-0131, TC-TOOL-SEM-0132, TC-TOOL-SEM-0133, TC-UNIT-ANN-0001, TC-SEM-ANN-0249, TC-SEM-ANN-0250, TC-TOOL-SEM-0134, TC-TOOL-SEM-0135, TC-TOOL-SEM-0137, TC-TOOL-SEM-0138, TC-TOOL-SEM-0139, TC-SEM-ANN-0252, TC-SEM-ANN-0253, TC-SEM-ANN-0254, TC-SEM-ANN-0255, TC-SEM-ANN-0256, TC-SEM-ANN-0257, TC-SEM-ANN-0258, TC-TOOL-SEM-0140, TC-TOOL-SEM-0141 | §8.6 constant-path endpoint value: power-of-two/lo<=hi/W |
-| `annotation:@range:coverage` | @range | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0215, TC-SEM-ANN-0214, TC-SEM-ANN-0216, TC-SEM-ANN-0217, TC-SEM-ANN-0218, TC-SEM-ANN-0219, TC-SEM-ANN-0220, TC-SEM-ANN-0221, TC-TOOL-SEM-0110, TC-TOOL-SEM-0116, TC-SEM-ANN-0233, TC-SEM-ANN-0237, TC-SEM-ANN-0241, TC-SEM-ANN-0247, TC-SEM-ANN-0248, TC-TOOL-SEM-0124, TC-TOOL-SEM-0125, TC-TOOL-SEM-0127, TC-TOOL-SEM-0128, TC-TOOL-SEM-0133 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@range:const_path_value` | @range | const_path_value | **covered** | TC-SEM-ANN-0237, TC-SEM-ANN-0241, TC-SEM-ANN-0247, TC-SEM-ANN-0248, TC-TOOL-SEM-0116, TC-TOOL-SEM-0124, TC-TOOL-SEM-0125, TC-TOOL-SEM-0127, TC-TOOL-SEM-0128, TC-TOOL-SEM-0133, TC-UNIT-ANN-0001 | §8.6 constant-path endpoint value: power-of-two/lo<=hi/W |
+| `annotation:@unsafe:coverage` | @unsafe | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0231, TC-SEM-ANN-0204 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@safe:coverage` | @safe | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0230, TC-SEM-ANN-0204 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@fast:coverage` | @fast | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0204, TC-TOOL-SEM-0110 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@fast_math:coverage` | @fast_math | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0205 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@pure:coverage` | @pure | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0206, TC-TOOL-SEM-0110 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@readonly:coverage` | @readonly | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0224, TC-TOOL-SEM-0110 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@nounwind:coverage` | @nounwind | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0232, TC-TOOL-SEM-0110 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@willreturn:coverage` | @willreturn | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0226 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@no_overflow:coverage` | @no_overflow | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0227, TC-TOOL-SEM-0110 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@no_alias:coverage` | @no_alias | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0228, TC-TOOL-SEM-0110 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@nonnull:coverage` | @nonnull | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0208, TC-SEM-ANN-0209, TC-TOOL-SEM-0110 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@align:coverage` | @align | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0210, TC-SEM-ANN-0211, TC-SEM-ANN-0212, TC-SEM-ANN-0213, TC-SEM-ANN-0225, TC-TOOL-SEM-0110, TC-TOOL-SEM-0116, TC-TOOL-SEM-0120, TC-TOOL-SEM-0121, TC-SEM-ANN-0234, TC-SEM-ANN-0235, TC-SEM-ANN-0236, TC-SEM-ANN-0238, TC-SEM-ANN-0239, TC-SEM-ANN-0240, TC-SEM-ANN-0242, TC-SEM-ANN-0243, TC-SEM-ANN-0244, TC-SEM-ANN-0245, TC-SEM-ANN-0246, TC-SEM-ANN-0248, TC-TOOL-SEM-0124, TC-TOOL-SEM-0125, TC-TOOL-SEM-0127, TC-TOOL-SEM-0128, TC-TOOL-SEM-0130, TC-TOOL-SEM-0131, TC-TOOL-SEM-0132, TC-TOOL-SEM-0133, TC-SEM-ANN-0249, TC-SEM-ANN-0250, TC-TOOL-SEM-0134, TC-TOOL-SEM-0135, TC-TOOL-SEM-0137, TC-TOOL-SEM-0138, TC-TOOL-SEM-0139, TC-SEM-ANN-0252, TC-SEM-ANN-0254, TC-SEM-ANN-0255, TC-SEM-ANN-0256, TC-SEM-ANN-0257, TC-SEM-ANN-0258, TC-TOOL-SEM-0140, TC-TOOL-SEM-0141 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@align:const_path_value` | @align | const_path_value | **covered** | TC-SEM-ANN-0234, TC-SEM-ANN-0235, TC-SEM-ANN-0236, TC-SEM-ANN-0238, TC-SEM-ANN-0239, TC-SEM-ANN-0240, TC-SEM-ANN-0242, TC-SEM-ANN-0243, TC-SEM-ANN-0244, TC-SEM-ANN-0245, TC-SEM-ANN-0246, TC-SEM-ANN-0248, TC-TOOL-SEM-0116, TC-TOOL-SEM-0124, TC-TOOL-SEM-0125, TC-TOOL-SEM-0126, TC-TOOL-SEM-0127, TC-TOOL-SEM-0128, TC-TOOL-SEM-0129, TC-TOOL-SEM-0130, TC-TOOL-SEM-0131, TC-TOOL-SEM-0132, TC-TOOL-SEM-0133, TC-UNIT-ANN-0001, TC-SEM-ANN-0249, TC-SEM-ANN-0250, TC-TOOL-SEM-0134, TC-TOOL-SEM-0135, TC-TOOL-SEM-0137, TC-TOOL-SEM-0138, TC-TOOL-SEM-0139, TC-SEM-ANN-0252, TC-SEM-ANN-0253, TC-SEM-ANN-0254, TC-SEM-ANN-0255, TC-SEM-ANN-0256, TC-SEM-ANN-0257, TC-SEM-ANN-0258, TC-TOOL-SEM-0140, TC-TOOL-SEM-0141 | §9.6 constant-path endpoint value: power-of-two/lo<=hi/W |
+| `annotation:@range:coverage` | @range | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0215, TC-SEM-ANN-0214, TC-SEM-ANN-0216, TC-SEM-ANN-0217, TC-SEM-ANN-0218, TC-SEM-ANN-0219, TC-SEM-ANN-0220, TC-SEM-ANN-0221, TC-TOOL-SEM-0110, TC-TOOL-SEM-0116, TC-SEM-ANN-0233, TC-SEM-ANN-0237, TC-SEM-ANN-0241, TC-SEM-ANN-0247, TC-SEM-ANN-0248, TC-TOOL-SEM-0124, TC-TOOL-SEM-0125, TC-TOOL-SEM-0127, TC-TOOL-SEM-0128, TC-TOOL-SEM-0133 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@range:const_path_value` | @range | const_path_value | **covered** | TC-SEM-ANN-0237, TC-SEM-ANN-0241, TC-SEM-ANN-0247, TC-SEM-ANN-0248, TC-TOOL-SEM-0116, TC-TOOL-SEM-0124, TC-TOOL-SEM-0125, TC-TOOL-SEM-0127, TC-TOOL-SEM-0128, TC-TOOL-SEM-0133, TC-UNIT-ANN-0001 | §9.6 constant-path endpoint value: power-of-two/lo<=hi/W |
 | `annotation:@padding:coverage` | @padding | coverage | **covered** | TC-TOOL-SEM-0019, TC-SEM-ANN-0229, TC-SEM-CONST-0001, TC-SEM-CONST-0002, TC-SEM-CONST-0003 | §2.3, §2.6; test plan §3.6 |
-| `annotation:@inline:coverage` | @inline | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0207 | §2.6, §8.6; test plan §3.6 |
-| `annotation:@noinline:coverage` | @noinline | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0207 | §2.6, §8.6; test plan §3.6 |
+| `annotation:@inline:coverage` | @inline | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0207 | §2.6, §9.6; test plan §3.6 |
+| `annotation:@noinline:coverage` | @noinline | coverage | **covered** | TC-TOOL-SEM-0109, TC-SEM-ANN-0207 | §2.6, §9.6; test plan §3.6 |
 
 ### Device policy (`device_policy`)
 

@@ -1,8 +1,8 @@
-"""Machine-checkable 0.0.50 diagnostic code table.
+"""Machine-checkable 0.0.54 diagnostic code table.
 
-The 87 codes are copied from standard section 13.3.  There is no runtime
+The 91 codes are copied from standard section 13.3.  There is no runtime
 dependency on the documentation: the selftest checks the frozen counts
-(72 TC_CE_* + 15 TC_RE_*) and the runner uses this table to reject unknown
+(76 TC_CE_* + 15 TC_RE_*) and the runner uses this table to reject unknown
 codes and inconsistent expected stages.
 """
 
@@ -50,6 +50,10 @@ DIAGNOSTIC_CODES = {
     "TC_CE_DUPLICATE_FIELD": ("DuplicateField", "SEM"),
     "TC_CE_STRUCT_SELF_VALUE": ("StructSelfValue", "SEM"),
     "TC_CE_EMPTY_STRUCT": ("EmptyStruct", "SEM"),
+    "TC_CE_EMPTY_ENUM": ("EmptyEnum", "SEM"),
+    "TC_CE_DUPLICATE_ENUMERATOR": ("DuplicateEnumerator", "SEM"),
+    "TC_CE_ENUM_UNDERLYING_TYPE": ("EnumUnderlyingType", "SEM"),
+    "TC_CE_ENUM_VALUE_RANGE": ("EnumValueRange", "CT"),
     "TC_CE_LAYOUT_OVERFLOW": ("LayoutOverflow", "SEM"),
     "TC_CE_FIELD_ORDER": ("FieldOrder", "SEM"),
     "TC_CE_IMMUTABLE_FIELD": ("ImmutableField", "SEM"),

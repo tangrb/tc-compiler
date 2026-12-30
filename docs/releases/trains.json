@@ -1,6 +1,6 @@
 {
   "schema": "tc-release-catalog-v2",
-  "catalog_revision": 3,
+  "catalog_revision": 4,
   "trains": [
     {
       "id": "R0",

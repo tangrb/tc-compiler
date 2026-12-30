@@ -476,12 +476,12 @@ def check_release_catalog_consistency(failures: list[str], repo: Path = REPO) ->
 
 def check_current_document_state(failures: list[str], repo: Path = REPO) -> None:
     required = {
-        "AGENTS.md": ["当前开发分支为 `tc-0.0.54`", "0.0.54/G17 M0 v2 规划草案已同步"],
-        "CONTRIBUTING.md": ["当前开发分支为 **`tc-0.0.54`**", "G17 M0 v2 规划草案已同步"],
-        "CONTRIBUTING.en.md": ["development branch is **`tc-0.0.54`**", "G17 M0 v2 planning draft is synchronized"],
-        "README.md": ["G17 M0 v2 规划草案已同步"],
-        "README.en.md": ["G17 M0 v2 planning draft is synchronized"],
-        "src/CONTRACTS.md": ["0.0.54 language/G17 M0 v2 draft"],
+        "AGENTS.md": ["当前开发分支为 `tc-0.0.54`", "0.0.54/G17 M0 已冻结"],
+        "CONTRIBUTING.md": ["当前开发分支为 **`tc-0.0.54`**", "G17 M0 v2 已冻结"],
+        "CONTRIBUTING.en.md": ["development branch is **`tc-0.0.54`**", "G17 M0 v2 contract is frozen"],
+        "README.md": ["G17 M0 v2 已冻结"],
+        "README.en.md": ["G17 M0 v2 contract is frozen"],
+        "src/CONTRACTS.md": ["0.0.54 language/G17 M0 v2"],
         "docs/plans/TC开发计划-0.0.54.md": ["gate-v0.0.54-g17c"],
     }
     for relative, needles in required.items():
@@ -499,9 +499,9 @@ def check_current_document_state(failures: list[str], repo: Path = REPO) -> None
         "docs/gates/README.md": ["push/tag/"],
         "docs/gates/README.en.md": ["Pushes/tags/"],
         "docs/plans/TC开发计划-0.0.54.md": ["`gate-v0.0.54`"],
-        "AGENTS.md": ["0.0.54/G17 M0 已冻结"],
-        "README.md": ["G17 M0 已冻结"],
-        "README.en.md": ["G17 M0 is frozen"],
+        "AGENTS.md": ["0.0.54/G17 M0 v2 规划草案已同步"],
+        "README.md": ["G17 M0 v2 规划草案已同步"],
+        "README.en.md": ["G17 M0 v2 planning draft is synchronized"],
     }
     for relative, needles in forbidden.items():
         path = repo / relative

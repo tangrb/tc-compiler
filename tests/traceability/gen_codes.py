@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generate the 0.0.50 machine-readable diagnostic-code table.
+"""Generate the 0.0.54 machine-readable diagnostic-code table.
 
-Single normative source: docs/standards/TC语言及编译器标准-0.0.50.md §13.3.
+Single normative source: docs/standards/TC语言及编译器标准-0.0.54.md §13.3.
 Position rules: same document §13.5.1.
 First-test stage: the 0.0.46 appendix-A mapping is retained for unchanged codes;
-asm diagnostics default to S12.
+asm diagnostics default to S12 and enum diagnostics use their semantic stage.
 
 The generated JSON is committed.  `check_codes.py` re-derives the normative
 facts from the standard and verifies the committed JSON (and, optionally, the
@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-STANDARD = ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.50.md"
+STANDARD = ROOT / "docs" / "standards" / "TC语言及编译器标准-0.0.54.md"
 PLAN = ROOT / "docs" / "plans" / "TC开发测试计划-0.0.46.md"
 OUT = Path(__file__).resolve().parent / "codes.json"
 
@@ -71,11 +71,19 @@ def parse_standard_codes(text: str) -> list[dict]:
         if not stripped.startswith("| `TC_"):
             continue
         cells = _cells(stripped)
-        if len(cells) == 4:
+        if len(cells) == 5:
+            code, print_name, stage, rank, trigger = cells
+            try:
+                same_site_priority = int(rank)
+            except ValueError as exc:
+                raise SystemExit(f"bad same-site priority: {rank!r}") from exc
+        elif len(cells) == 4:
             code, print_name, stage, trigger = cells
+            same_site_priority = 0
         elif len(cells) == 3:
             code, print_name, trigger = cells
             stage = ""
+            same_site_priority = 0
         else:
             raise SystemExit(f"unexpected §13.3 row: {line!r}")
         code = _plain(code)
@@ -91,6 +99,7 @@ def parse_standard_codes(text: str) -> list[dict]:
                 "stage": _plain(stage) if stage else "RT",
                 "trigger": _plain(trigger),
                 "group": group,
+                "standard_same_site_priority": same_site_priority,
             }
         )
     return out
@@ -128,12 +137,15 @@ def parse_wsensitive(text: str) -> set[str]:
     idx = text.find(marker)
     if idx < 0:
         raise SystemExit("standard: word-size condition paragraph not found")
-    end = text.find("\n", idx)
+    end = text.find("\n\n", idx)
+    if end < 0:
+        end = len(text)
     para = text[idx:end]
     # The sentence after the semicolon explicitly says STACK_OVERFLOW is
     # determined by D/stack size, not by W; it is not a word-size condition.
-    para = para.split("。`TC_RE_STACK_OVERFLOW`")[0]
-    return set(CODE_RE.findall(para))
+    codes = set(CODE_RE.findall(para))
+    codes.discard("TC_RE_STACK_OVERFLOW")
+    return codes
 
 
 def parse_first_test(text: str) -> dict[str, str]:
@@ -224,6 +236,13 @@ IMPORT_CODES = {
     "TC_CE_IMPORT_NAME_CONFLICT",
 }
 
+ENUM_FIRST_TEST = {
+    "TC_CE_EMPTY_ENUM": "S3",
+    "TC_CE_DUPLICATE_ENUMERATOR": "S3",
+    "TC_CE_ENUM_UNDERLYING_TYPE": "S3",
+    "TC_CE_ENUM_VALUE_RANGE": "S5",
+}
+
 
 def build() -> dict:
     text = STANDARD.read_text(encoding="utf-8")
@@ -237,6 +256,7 @@ def build() -> dict:
     if missing:
         raise SystemExit(f"no §13.5.1 position rule for: {', '.join(missing)}")
     missing = [c["code"] for c in codes if c["code"] not in first_test and
+               c["code"] not in ENUM_FIRST_TEST and
                not c["code"].startswith("TC_CE_ASM_")]
     if missing:
         raise SystemExit(f"no 附录 A first-test stage for: {', '.join(missing)}")
@@ -246,7 +266,8 @@ def build() -> dict:
         c["report_stage"] = "IMPORT" if code in IMPORT_CODES else c["stage"]
         c["position"] = positions[code]
         c["w_sensitive"] = code in w_sensitive
-        c["first_test_stage"] = first_test.get(code, "S12")
+        c["first_test_stage"] = first_test.get(
+            code, ENUM_FIRST_TEST.get(code, "S12"))
         c["same_site_rank"] = SAME_SITE_RANK.get(code, 0)
         c["clause_rank"] = CLAUSE_RANK.get(code, 0)
 
@@ -260,13 +281,14 @@ def build() -> dict:
         "position",
         "w_sensitive",
         "first_test_stage",
+        "standard_same_site_priority",
         "group",
         "same_site_rank",
         "clause_rank",
     ]
     return {
-        "spec": "docs/standards/TC语言及编译器标准-0.0.50.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.50.md §3.2/§6.1",
-        "language_version": "0.0.50",
+        "spec": "docs/standards/TC语言及编译器标准-0.0.54.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.54.md §6/§7",
+        "language_version": "0.0.54",
         "codes": [{k: c[k] for k in ordered} for c in codes],
     }
 

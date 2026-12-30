@@ -1,15 +1,15 @@
 {
   "schema": "tc-traceability-coverage/1",
-  "language_version": "0.0.50",
-  "spec": "docs/standards/TC语言及编译器标准-0.0.50.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.50.md §3.2/§6.1",
+  "language_version": "0.0.54",
+  "spec": "docs/standards/TC语言及编译器标准-0.0.54.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.54.md §6/§7",
   "generated_from": {
     "codes_json": "tests/traceability/codes.json",
-    "standard": "docs/standards/TC语言及编译器标准-0.0.50.md",
+    "standard": "docs/standards/TC语言及编译器标准-0.0.54.md",
     "design": "docs/designs/TC原生编译器设计说明书-0.0.46.md",
     "test_plan": "docs/plans/TC开发测试计划-0.0.46.md",
     "sha256": {
-      "codes_json": "00b401d3e7f08d2894472c19c4b844104b99534d1427b0c17bf53aed68bf6526",
-      "standard": "5afdf76b2936406591f67740127f06e5275b972913e9e489bc8a3d3826545025",
+      "codes_json": "5d87274053bcc23434923076ed93062f464d26d4849a481a60b90cb2f2c38bbd",
+      "standard": "9a77d28797f361469d803dc339cbb717949f521b31af36d16209fda3357c81ee",
       "design": "91495a7e41d12ea572e6e3acfb4056bd5fd88931254e72890dfda3953f33c9a0",
       "test_plan": "0839aa201777a8e26b4838d905ac4a7f9c275556d4176c7406fdfb0aa74a1ace"
     }
@@ -37,8 +37,8 @@
       "same_site_priority:SAFE_VIOLATION_OVER_UNSAFE:priority"
     ],
     "s1_covered_rows": [
-      "chapter:§14:negative",
-      "chapter:§14:positive",
+      "chapter:§15:negative",
+      "chapter:§15:positive",
       "chapter:§2:negative",
       "chapter:§2:positive",
       "code:TC_CE_LITERAL_LEX_RANGE:no_false_positive",
@@ -103,8 +103,8 @@
     "s3_covered_rows": [
       "chapter:§0:negative",
       "chapter:§0:positive",
-      "chapter:§13:negative",
-      "chapter:§13:positive",
+      "chapter:§14:negative",
+      "chapter:§14:positive",
       "chapter:§3:negative",
       "chapter:§3:positive",
       "chapter:§5:negative",
@@ -299,13 +299,13 @@
       "annotation:@willreturn:coverage",
       "chapter:§10:negative",
       "chapter:§10:positive",
-      "chapter:§12:negative",
+      "chapter:§11:negative",
+      "chapter:§11:positive",
+      "chapter:§13:negative",
       "chapter:§5:negative",
       "chapter:§5:positive",
       "chapter:§6:negative",
       "chapter:§6:positive",
-      "chapter:§7:negative",
-      "chapter:§7:positive",
       "chapter:§8:negative",
       "chapter:§8:positive",
       "chapter:§9:negative",
@@ -418,7 +418,7 @@
       "same_site_priority:SAFE_VIOLATION_OVER_UNSAFE:priority"
     ],
     "s5_covered_rows": [
-      "chapter:§12:negative",
+      "chapter:§13:negative",
       "chapter:§3:negative",
       "chapter:§3:positive",
       "chapter:§4:negative",
@@ -459,9 +459,9 @@
       "design12:13:suite_mapping"
     ],
     "s6_covered_rows": [
-      "chapter:§11:negative",
-      "chapter:§11:positive",
+      "chapter:§12:negative",
       "chapter:§12:positive",
+      "chapter:§13:positive",
       "chapter:§1:negative",
       "chapter:§1:positive",
       "code:TC_RE_ADDR_UNAVAILABLE:no_false_positive",
@@ -802,33 +802,33 @@
     "scope_na_rows": []
   },
   "cross_checks": {
-    "standard_chapters": "§0-§14",
-    "diagnostic_codes": 87,
+    "standard_chapters": "§0-§15",
+    "diagnostic_codes": 91,
     "standard_opcodes": 63,
     "tc_opcode_enum": 51
   },
   "summary": {
-    "items": 239,
-    "slots": 665,
+    "items": 244,
+    "slots": 683,
     "covered": 665,
-    "uncovered": 0,
+    "uncovered": 18,
     "suspended": 0
   },
   "categories": {
     "chapter": {
       "label": "Standard chapter",
-      "items": 15,
-      "slots": 30,
+      "items": 16,
+      "slots": 32,
       "covered": 30,
-      "uncovered": 0,
+      "uncovered": 2,
       "suspended": 0
     },
     "code": {
       "label": "Diagnostic code",
-      "items": 87,
-      "slots": 372,
+      "items": 91,
+      "slots": 388,
       "covered": 372,
-      "uncovered": 0,
+      "uncovered": 16,
       "suspended": 0
     },
     "opcode": {
@@ -909,7 +909,7 @@
       "id": "chapter:§0:positive",
       "category": "chapter",
       "item_id": "chapter:§0",
-      "item": "§0 原则/字长/目标相关静态结果",
+      "item": "§0 设计原则与约定",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -918,7 +918,7 @@
         "TC-TOOL-SEM-0010"
       ],
       "chapter": "§0",
-      "title": "原则/字长/目标相关静态结果",
+      "title": "设计原则与约定",
       "primary_stage": "S0/S3",
       "suites": [
         "L0",
@@ -929,7 +929,7 @@
       "id": "chapter:§0:negative",
       "category": "chapter",
       "item_id": "chapter:§0",
-      "item": "§0 原则/字长/目标相关静态结果",
+      "item": "§0 设计原则与约定",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -938,7 +938,7 @@
         "TC-SEM-LAYOUT-0001"
       ],
       "chapter": "§0",
-      "title": "原则/字长/目标相关静态结果",
+      "title": "设计原则与约定",
       "primary_stage": "S0/S3",
       "suites": [
         "L0",
@@ -949,7 +949,7 @@
       "id": "chapter:§1:positive",
       "category": "chapter",
       "item_id": "chapter:§1",
-      "item": "§1 抽象机/可观察行为/阶段/顺序",
+      "item": "§1 概述与抽象机",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -959,7 +959,7 @@
         "TC-RT-MEM-0001"
       ],
       "chapter": "§1",
-      "title": "抽象机/可观察行为/阶段/顺序",
+      "title": "概述与抽象机",
       "primary_stage": "S0/S6/S8",
       "suites": [
         "L1",
@@ -971,7 +971,7 @@
       "id": "chapter:§1:negative",
       "category": "chapter",
       "item_id": "chapter:§1",
-      "item": "§1 抽象机/可观察行为/阶段/顺序",
+      "item": "§1 概述与抽象机",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -980,7 +980,7 @@
         "TC-RT-CTRL-0002"
       ],
       "chapter": "§1",
-      "title": "抽象机/可观察行为/阶段/顺序",
+      "title": "概述与抽象机",
       "primary_stage": "S0/S6/S8",
       "suites": [
         "L1",
@@ -1032,7 +1032,7 @@
       "id": "chapter:§3:positive",
       "category": "chapter",
       "item_id": "chapter:§3",
-      "item": "§3 类型/转换/对象/指针状态",
+      "item": "§3 类型系统",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1045,7 +1045,7 @@
         "TC-TOOL-CT-XMOD-0001"
       ],
       "chapter": "§3",
-      "title": "类型/转换/对象/指针状态",
+      "title": "类型系统",
       "primary_stage": "S3/S6",
       "suites": [
         "L1",
@@ -1057,7 +1057,7 @@
       "id": "chapter:§3:negative",
       "category": "chapter",
       "item_id": "chapter:§3",
-      "item": "§3 类型/转换/对象/指针状态",
+      "item": "§3 类型系统",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1069,7 +1069,7 @@
         "TC-CT-WIDTH-0003"
       ],
       "chapter": "§3",
-      "title": "类型/转换/对象/指针状态",
+      "title": "类型系统",
       "primary_stage": "S3/S6",
       "suites": [
         "L1",
@@ -1081,7 +1081,7 @@
       "id": "chapter:§4:positive",
       "category": "chapter",
       "item_id": "chapter:§4",
-      "item": "§4 程序结构/模块/导入/可见性/CT 顺序",
+      "item": "§4 程序结构、模块与声明",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1093,17 +1093,19 @@
         "TC-TOOL-CT-STATIC-0001"
       ],
       "chapter": "§4",
-      "title": "程序结构/模块/导入/可见性/CT 顺序",
-      "primary_stage": "S1/S2/S5",
+      "title": "程序结构、模块与声明",
+      "primary_stage": "S2/S3/S5",
       "suites": [
-        "L3（import/sem/ct）"
+        "L1",
+        "L3（import/sem）",
+        "L5"
       ]
     },
     {
       "id": "chapter:§4:negative",
       "category": "chapter",
       "item_id": "chapter:§4",
-      "item": "§4 程序结构/模块/导入/可见性/CT 顺序",
+      "item": "§4 程序结构、模块与声明",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1116,17 +1118,19 @@
         "TC-CT-STATIC-0001"
       ],
       "chapter": "§4",
-      "title": "程序结构/模块/导入/可见性/CT 顺序",
-      "primary_stage": "S1/S2/S5",
+      "title": "程序结构、模块与声明",
+      "primary_stage": "S2/S3/S5",
       "suites": [
-        "L3（import/sem/ct）"
+        "L1",
+        "L3（import/sem）",
+        "L5"
       ]
     },
     {
       "id": "chapter:§5:positive",
       "category": "chapter",
       "item_id": "chapter:§5",
-      "item": "§5 存储对象/作用域/DI",
+      "item": "§5 存储对象、作用域与确定初始化",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1137,17 +1141,19 @@
         "TC-TOOL-SEM-0102"
       ],
       "chapter": "§5",
-      "title": "存储对象/作用域/DI",
-      "primary_stage": "S3/S4",
+      "title": "存储对象、作用域与确定初始化",
+      "primary_stage": "S3/S4/S6",
       "suites": [
-        "L3（sem/di）"
+        "L1",
+        "L3（sem）",
+        "L4"
       ]
     },
     {
       "id": "chapter:§5:negative",
       "category": "chapter",
       "item_id": "chapter:§5",
-      "item": "§5 存储对象/作用域/DI",
+      "item": "§5 存储对象、作用域与确定初始化",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1159,17 +1165,19 @@
         "TC-SEM-DI-0003"
       ],
       "chapter": "§5",
-      "title": "存储对象/作用域/DI",
-      "primary_stage": "S3/S4",
+      "title": "存储对象、作用域与确定初始化",
+      "primary_stage": "S3/S4/S6",
       "suites": [
-        "L3（sem/di）"
+        "L1",
+        "L3（sem）",
+        "L4"
       ]
     },
     {
       "id": "chapter:§6:positive",
       "category": "chapter",
       "item_id": "chapter:§6",
-      "item": "§6 指令集/语义/验证",
+      "item": "§6 指令集",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1180,8 +1188,8 @@
         "TC-TOOL-SEM-0112"
       ],
       "chapter": "§6",
-      "title": "指令集/语义/验证",
-      "primary_stage": "S1/S3/S4/S6/S8",
+      "title": "指令集",
+      "primary_stage": "S3/S4/S5/S6",
       "suites": [
         "L1",
         "L3",
@@ -1193,7 +1201,7 @@
       "id": "chapter:§6:negative",
       "category": "chapter",
       "item_id": "chapter:§6",
-      "item": "§6 指令集/语义/验证",
+      "item": "§6 指令集",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1205,8 +1213,8 @@
         "TC-SEM-CALL-0112"
       ],
       "chapter": "§6",
-      "title": "指令集/语义/验证",
-      "primary_stage": "S1/S3/S4/S6/S8",
+      "title": "指令集",
+      "primary_stage": "S3/S4/S5/S6",
       "suites": [
         "L1",
         "L3",
@@ -1218,7 +1226,45 @@
       "id": "chapter:§7:positive",
       "category": "chapter",
       "item_id": "chapter:§7",
-      "item": "§7 控制流核心/CFG",
+      "item": "§7 内联汇编",
+      "slot": "positive",
+      "spec": "test plan §3.6/§8.1",
+      "status": "uncovered",
+      "case_ids": [],
+      "chapter": "§7",
+      "title": "内联汇编",
+      "primary_stage": "S3/S7/S8",
+      "suites": [
+        "L1",
+        "L3",
+        "L5",
+        "L6"
+      ]
+    },
+    {
+      "id": "chapter:§7:negative",
+      "category": "chapter",
+      "item_id": "chapter:§7",
+      "item": "§7 内联汇编",
+      "slot": "negative",
+      "spec": "test plan §3.6/§8.1",
+      "status": "uncovered",
+      "case_ids": [],
+      "chapter": "§7",
+      "title": "内联汇编",
+      "primary_stage": "S3/S7/S8",
+      "suites": [
+        "L1",
+        "L3",
+        "L5",
+        "L6"
+      ]
+    },
+    {
+      "id": "chapter:§8:positive",
+      "category": "chapter",
+      "item_id": "chapter:§8",
+      "item": "§8 控制流核心",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1226,19 +1272,19 @@
         "TC-TOOL-SEM-0104",
         "TC-TOOL-SEM-0105"
       ],
-      "chapter": "§7",
-      "title": "控制流核心/CFG",
+      "chapter": "§8",
+      "title": "控制流核心",
       "primary_stage": "S4",
       "suites": [
-        "L1",
-        "L3（cfg）"
+        "L3",
+        "L4"
       ]
     },
     {
-      "id": "chapter:§7:negative",
+      "id": "chapter:§8:negative",
       "category": "chapter",
-      "item_id": "chapter:§7",
-      "item": "§7 控制流核心/CFG",
+      "item_id": "chapter:§8",
+      "item": "§8 控制流核心",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1257,19 +1303,19 @@
         "TC-SEM-CFG-0028",
         "TC-SEM-CFG-0029"
       ],
-      "chapter": "§7",
-      "title": "控制流核心/CFG",
+      "chapter": "§8",
+      "title": "控制流核心",
       "primary_stage": "S4",
       "suites": [
-        "L1",
-        "L3（cfg）"
+        "L3",
+        "L4"
       ]
     },
     {
-      "id": "chapter:§8:positive",
+      "id": "chapter:§9:positive",
       "category": "chapter",
-      "item_id": "chapter:§8",
-      "item": "§8 函数/调用/注解",
+      "item_id": "chapter:§9",
+      "item": "§9 函数",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1277,20 +1323,21 @@
         "TC-TOOL-SEM-0106",
         "TC-TOOL-SEM-0109"
       ],
-      "chapter": "§8",
-      "title": "函数/调用/注解",
-      "primary_stage": "S4/S7/S8/S9",
+      "chapter": "§9",
+      "title": "函数",
+      "primary_stage": "S4/S6/S8",
       "suites": [
         "L3",
         "L4",
-        "L6（abi）"
+        "L5",
+        "L6"
       ]
     },
     {
-      "id": "chapter:§8:negative",
+      "id": "chapter:§9:negative",
       "category": "chapter",
-      "item_id": "chapter:§8",
-      "item": "§8 函数/调用/注解",
+      "item_id": "chapter:§9",
+      "item": "§9 函数",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1313,20 +1360,21 @@
         "TC-SEM-ANN-0240",
         "TC-SEM-ANN-0241"
       ],
-      "chapter": "§8",
-      "title": "函数/调用/注解",
-      "primary_stage": "S4/S7/S8/S9",
+      "chapter": "§9",
+      "title": "函数",
+      "primary_stage": "S4/S6/S8",
       "suites": [
         "L3",
         "L4",
-        "L6（abi）"
+        "L5",
+        "L6"
       ]
     },
     {
-      "id": "chapter:§9:positive",
+      "id": "chapter:§10:positive",
       "category": "chapter",
-      "item_id": "chapter:§9",
-      "item": "§9 安全模型",
+      "item_id": "chapter:§10",
+      "item": "§10 安全模型",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1334,19 +1382,19 @@
         "TC-TOOL-SEM-0107",
         "TC-TOOL-SEM-0119"
       ],
-      "chapter": "§9",
+      "chapter": "§10",
       "title": "安全模型",
-      "primary_stage": "S4/S8",
+      "primary_stage": "S4/S6",
       "suites": [
-        "L3（safety）",
+        "L3",
         "L4"
       ]
     },
     {
-      "id": "chapter:§9:negative",
+      "id": "chapter:§10:negative",
       "category": "chapter",
-      "item_id": "chapter:§9",
-      "item": "§9 安全模型",
+      "item_id": "chapter:§10",
+      "item": "§10 安全模型",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1361,19 +1409,19 @@
         "TC-SEM-CALL-0114",
         "TC-SEM-CALL-0121"
       ],
-      "chapter": "§9",
+      "chapter": "§10",
       "title": "安全模型",
-      "primary_stage": "S4/S8",
+      "primary_stage": "S4/S6",
       "suites": [
-        "L3（safety）",
+        "L3",
         "L4"
       ]
     },
     {
-      "id": "chapter:§10:positive",
+      "id": "chapter:§11:positive",
       "category": "chapter",
-      "item_id": "chapter:§10",
-      "item": "§10 优化契约",
+      "item_id": "chapter:§11",
+      "item": "§11 优化契约",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1381,20 +1429,19 @@
         "TC-TOOL-SEM-0109",
         "TC-TOOL-SEM-0110"
       ],
-      "chapter": "§10",
+      "chapter": "§11",
       "title": "优化契约",
-      "primary_stage": "S0/S7/S8/S10",
+      "primary_stage": "S5/S8",
       "suites": [
         "L3",
-        "L5",
-        "L7"
+        "L5"
       ]
     },
     {
-      "id": "chapter:§10:negative",
+      "id": "chapter:§11:negative",
       "category": "chapter",
-      "item_id": "chapter:§10",
-      "item": "§10 优化契约",
+      "item_id": "chapter:§11",
+      "item": "§11 优化契约",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1402,20 +1449,19 @@
         "TC-SEM-ANN-0206",
         "TC-SEM-ANN-0224"
       ],
-      "chapter": "§10",
+      "chapter": "§11",
       "title": "优化契约",
-      "primary_stage": "S0/S7/S8/S10",
+      "primary_stage": "S5/S8",
       "suites": [
         "L3",
-        "L5",
-        "L7"
+        "L5"
       ]
     },
     {
-      "id": "chapter:§11:positive",
+      "id": "chapter:§12:positive",
       "category": "chapter",
-      "item_id": "chapter:§11",
-      "item": "§11 标准 I/O",
+      "item_id": "chapter:§12",
+      "item": "§12 标准 I/O 与运行时",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1424,19 +1470,19 @@
         "TC-RT-IO-0002",
         "TC-RT-IO-0006"
       ],
-      "chapter": "§11",
-      "title": "标准 I/O",
+      "chapter": "§12",
+      "title": "标准 I/O 与运行时",
       "primary_stage": "S6/S8/S9",
       "suites": [
-        "L4（io）",
+        "L4",
         "L6"
       ]
     },
     {
-      "id": "chapter:§11:negative",
+      "id": "chapter:§12:negative",
       "category": "chapter",
-      "item_id": "chapter:§11",
-      "item": "§11 标准 I/O",
+      "item_id": "chapter:§12",
+      "item": "§12 标准 I/O 与运行时",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1445,19 +1491,19 @@
         "TC-RT-IO-0004",
         "TC-RT-IO-0005"
       ],
-      "chapter": "§11",
-      "title": "标准 I/O",
+      "chapter": "§12",
+      "title": "标准 I/O 与运行时",
       "primary_stage": "S6/S8/S9",
       "suites": [
-        "L4（io）",
+        "L4",
         "L6"
       ]
     },
     {
-      "id": "chapter:§12:positive",
+      "id": "chapter:§13:positive",
       "category": "chapter",
-      "item_id": "chapter:§12",
-      "item": "§12 诊断/首诊/位置/87 码",
+      "item_id": "chapter:§13",
+      "item": "§13 诊断/首诊/位置/91 码",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1466,8 +1512,8 @@
         "TC-RT-MEM-0005",
         "TC-RT-INT-0001"
       ],
-      "chapter": "§12",
-      "title": "诊断/首诊/位置/87 码",
+      "chapter": "§13",
+      "title": "诊断/首诊/位置/91 码",
       "primary_stage": "S0/S1/S3/S4/S5",
       "suites": [
         "L0",
@@ -1476,10 +1522,10 @@
       ]
     },
     {
-      "id": "chapter:§12:negative",
+      "id": "chapter:§13:negative",
       "category": "chapter",
-      "item_id": "chapter:§12",
-      "item": "§12 诊断/首诊/位置/87 码",
+      "item_id": "chapter:§13",
+      "item": "§13 诊断/首诊/位置/91 码",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1490,8 +1536,8 @@
         "TC-CT-ORDER-0002",
         "TC-CT-STAGE-0001"
       ],
-      "chapter": "§12",
-      "title": "诊断/首诊/位置/87 码",
+      "chapter": "§13",
+      "title": "诊断/首诊/位置/91 码",
       "primary_stage": "S0/S1/S3/S4/S5",
       "suites": [
         "L0",
@@ -1500,10 +1546,10 @@
       ]
     },
     {
-      "id": "chapter:§13:positive",
+      "id": "chapter:§14:positive",
       "category": "chapter",
-      "item_id": "chapter:§13",
-      "item": "§13 平台档案/验证要求",
+      "item_id": "chapter:§14",
+      "item": "§14 平台档案与实现验证",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1511,8 +1557,8 @@
         "TC-TOOL-SEM-0009",
         "TC-TOOL-SEM-0010"
       ],
-      "chapter": "§13",
-      "title": "平台档案/验证要求",
+      "chapter": "§14",
+      "title": "平台档案与实现验证",
       "primary_stage": "S0/S3/S7/S8/S9",
       "suites": [
         "L0",
@@ -1522,10 +1568,10 @@
       ]
     },
     {
-      "id": "chapter:§13:negative",
+      "id": "chapter:§14:negative",
       "category": "chapter",
-      "item_id": "chapter:§13",
-      "item": "§13 平台档案/验证要求",
+      "item_id": "chapter:§14",
+      "item": "§14 平台档案与实现验证",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1533,8 +1579,8 @@
         "TC-SEM-LAYOUT-0001",
         "TC-SEM-CONV-0003"
       ],
-      "chapter": "§13",
-      "title": "平台档案/验证要求",
+      "chapter": "§14",
+      "title": "平台档案与实现验证",
       "primary_stage": "S0/S3/S7/S8/S9",
       "suites": [
         "L0",
@@ -1544,10 +1590,10 @@
       ]
     },
     {
-      "id": "chapter:§14:positive",
+      "id": "chapter:§15:positive",
       "category": "chapter",
-      "item_id": "chapter:§14",
-      "item": "§14 EBNF",
+      "item_id": "chapter:§15",
+      "item": "§15 形式化语法（EBNF）",
       "slot": "positive",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1555,8 +1601,8 @@
         "TC-TOOL-SYN-0001",
         "TC-TOOL-SYN-0009"
       ],
-      "chapter": "§14",
-      "title": "EBNF",
+      "chapter": "§15",
+      "title": "形式化语法（EBNF）",
       "primary_stage": "S1",
       "suites": [
         "L1",
@@ -1564,10 +1610,10 @@
       ]
     },
     {
-      "id": "chapter:§14:negative",
+      "id": "chapter:§15:negative",
       "category": "chapter",
-      "item_id": "chapter:§14",
-      "item": "§14 EBNF",
+      "item_id": "chapter:§15",
+      "item": "§15 形式化语法（EBNF）",
       "slot": "negative",
       "spec": "test plan §3.6/§8.1",
       "status": "covered",
@@ -1575,8 +1621,8 @@
         "TC-SYN-GRAM-0001",
         "TC-SYN-GRAM-0004"
       ],
-      "chapter": "§14",
-      "title": "EBNF",
+      "chapter": "§15",
+      "title": "形式化语法（EBNF）",
       "primary_stage": "S1",
       "suites": [
         "L1",
@@ -5262,6 +5308,294 @@
       "kind": "ce",
       "w_sensitive": false,
       "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_EMPTY_ENUM:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_EMPTY_ENUM",
+      "item": "TC_CE_EMPTY_ENUM",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_EMPTY_ENUM",
+      "print_name": "EmptyEnum",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_EMPTY_ENUM:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_EMPTY_ENUM",
+      "item": "TC_CE_EMPTY_ENUM",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_EMPTY_ENUM",
+      "print_name": "EmptyEnum",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_EMPTY_ENUM:position",
+      "category": "code",
+      "item_id": "code:TC_CE_EMPTY_ENUM",
+      "item": "TC_CE_EMPTY_ENUM",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_EMPTY_ENUM",
+      "print_name": "EmptyEnum",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_EMPTY_ENUM:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_EMPTY_ENUM",
+      "item": "TC_CE_EMPTY_ENUM",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_EMPTY_ENUM",
+      "print_name": "EmptyEnum",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_DUPLICATE_ENUMERATOR:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_DUPLICATE_ENUMERATOR",
+      "item": "TC_CE_DUPLICATE_ENUMERATOR",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_DUPLICATE_ENUMERATOR",
+      "print_name": "DuplicateEnumerator",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_DUPLICATE_ENUMERATOR:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_DUPLICATE_ENUMERATOR",
+      "item": "TC_CE_DUPLICATE_ENUMERATOR",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_DUPLICATE_ENUMERATOR",
+      "print_name": "DuplicateEnumerator",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_DUPLICATE_ENUMERATOR:position",
+      "category": "code",
+      "item_id": "code:TC_CE_DUPLICATE_ENUMERATOR",
+      "item": "TC_CE_DUPLICATE_ENUMERATOR",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_DUPLICATE_ENUMERATOR",
+      "print_name": "DuplicateEnumerator",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_DUPLICATE_ENUMERATOR:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_DUPLICATE_ENUMERATOR",
+      "item": "TC_CE_DUPLICATE_ENUMERATOR",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_DUPLICATE_ENUMERATOR",
+      "print_name": "DuplicateEnumerator",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_ENUM_UNDERLYING_TYPE:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_ENUM_UNDERLYING_TYPE",
+      "item": "TC_CE_ENUM_UNDERLYING_TYPE",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_ENUM_UNDERLYING_TYPE",
+      "print_name": "EnumUnderlyingType",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_ENUM_UNDERLYING_TYPE:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_ENUM_UNDERLYING_TYPE",
+      "item": "TC_CE_ENUM_UNDERLYING_TYPE",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_ENUM_UNDERLYING_TYPE",
+      "print_name": "EnumUnderlyingType",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_ENUM_UNDERLYING_TYPE:position",
+      "category": "code",
+      "item_id": "code:TC_CE_ENUM_UNDERLYING_TYPE",
+      "item": "TC_CE_ENUM_UNDERLYING_TYPE",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_ENUM_UNDERLYING_TYPE",
+      "print_name": "EnumUnderlyingType",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_ENUM_UNDERLYING_TYPE:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_ENUM_UNDERLYING_TYPE",
+      "item": "TC_CE_ENUM_UNDERLYING_TYPE",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_ENUM_UNDERLYING_TYPE",
+      "print_name": "EnumUnderlyingType",
+      "stage": "SEM",
+      "report_stage": "SEM",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S3"
+    },
+    {
+      "id": "code:TC_CE_ENUM_VALUE_RANGE:trigger",
+      "category": "code",
+      "item_id": "code:TC_CE_ENUM_VALUE_RANGE",
+      "item": "TC_CE_ENUM_VALUE_RANGE",
+      "slot": "trigger",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_ENUM_VALUE_RANGE",
+      "print_name": "EnumValueRange",
+      "stage": "CT",
+      "report_stage": "CT",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S5"
+    },
+    {
+      "id": "code:TC_CE_ENUM_VALUE_RANGE:no_false_positive",
+      "category": "code",
+      "item_id": "code:TC_CE_ENUM_VALUE_RANGE",
+      "item": "TC_CE_ENUM_VALUE_RANGE",
+      "slot": "no_false_positive",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_ENUM_VALUE_RANGE",
+      "print_name": "EnumValueRange",
+      "stage": "CT",
+      "report_stage": "CT",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S5"
+    },
+    {
+      "id": "code:TC_CE_ENUM_VALUE_RANGE:position",
+      "category": "code",
+      "item_id": "code:TC_CE_ENUM_VALUE_RANGE",
+      "item": "TC_CE_ENUM_VALUE_RANGE",
+      "slot": "position",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_ENUM_VALUE_RANGE",
+      "print_name": "EnumValueRange",
+      "stage": "CT",
+      "report_stage": "CT",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S5"
+    },
+    {
+      "id": "code:TC_CE_ENUM_VALUE_RANGE:stage",
+      "category": "code",
+      "item_id": "code:TC_CE_ENUM_VALUE_RANGE",
+      "item": "TC_CE_ENUM_VALUE_RANGE",
+      "slot": "stage",
+      "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
+      "status": "uncovered",
+      "case_ids": [],
+      "code": "TC_CE_ENUM_VALUE_RANGE",
+      "print_name": "EnumValueRange",
+      "stage": "CT",
+      "report_stage": "CT",
+      "group": "type_decl_control",
+      "kind": "ce",
+      "w_sensitive": false,
+      "first_test_stage": "S5"
     },
     {
       "id": "code:TC_CE_LAYOUT_OVERFLOW:trigger",
@@ -10824,7 +11158,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针；越界/悬垂/未初始化 UB；代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`"
+      "trap": "空指针；区外/代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂/未初始化 UB"
     },
     {
       "id": "opcode:load:static_error",
@@ -10844,7 +11178,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针；越界/悬垂/未初始化 UB；代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`"
+      "trap": "空指针；区外/代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂/未初始化 UB"
     },
     {
       "id": "opcode:load:trap",
@@ -10862,7 +11196,7 @@
       "mode": "strict",
       "tc_opcode": "TC_LOAD",
       "group": "内存与指针",
-      "trap": "空指针；越界/悬垂/未初始化 UB；代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`"
+      "trap": "空指针；区外/代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂/未初始化 UB"
     },
     {
       "id": "opcode:load.volatile:normal",
@@ -10940,7 +11274,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；只读区 → `TC_RE_WRITE_PROTECTED`；代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；只读参数对象 → `TC_RE_WRITE_PROTECTED`；区外/代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂 UB"
     },
     {
       "id": "opcode:store:static_error",
@@ -10960,7 +11294,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；只读区 → `TC_RE_WRITE_PROTECTED`；代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；只读参数对象 → `TC_RE_WRITE_PROTECTED`；区外/代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂 UB"
     },
     {
       "id": "opcode:store:trap",
@@ -10978,7 +11312,7 @@
       "mode": "strict",
       "tc_opcode": "TC_STORE",
       "group": "内存与指针",
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；只读区 → `TC_RE_WRITE_PROTECTED`；代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；只读参数对象 → `TC_RE_WRITE_PROTECTED`；区外/代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂 UB"
     },
     {
       "id": "opcode:store.volatile:normal",
@@ -11056,7 +11390,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；只读区 → `TC_RE_WRITE_PROTECTED`；代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂/未初始化读取 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；`dst` 为只读参数对象 → `TC_RE_WRITE_PROTECTED`；区外/代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂/未初始化读取 UB"
     },
     {
       "id": "opcode:memmove:static_error",
@@ -11076,7 +11410,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；只读区 → `TC_RE_WRITE_PROTECTED`；代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂/未初始化读取 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；`dst` 为只读参数对象 → `TC_RE_WRITE_PROTECTED`；区外/代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂/未初始化读取 UB"
     },
     {
       "id": "opcode:memmove:trap",
@@ -11094,7 +11428,7 @@
       "mode": "strict",
       "tc_opcode": "TC_MEMMOVE",
       "group": "内存与指针",
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；只读区 → `TC_RE_WRITE_PROTECTED`；代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂/未初始化读取 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；`dst` 为只读参数对象 → `TC_RE_WRITE_PROTECTED`；区外/代码区或设备策略不允许该访问 → `TC_RE_ADDR_UNAVAILABLE`；越界/悬垂/未初始化读取 UB"
     },
     {
       "id": "opcode:addr:normal",
@@ -11154,7 +11488,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅 `TC_DEV_REJECT` 或结果越出设备窗口时 trap；越界/悬垂 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；区外输入或结果/代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅在设备策略拒绝或结果越出设备窗口时以 `TC_RE_ADDR_UNAVAILABLE` trap；越界/悬垂 UB"
     },
     {
       "id": "opcode:ptradd:static_error",
@@ -11174,7 +11508,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅 `TC_DEV_REJECT` 或结果越出设备窗口时 trap；越界/悬垂 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；区外输入或结果/代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅在设备策略拒绝或结果越出设备窗口时以 `TC_RE_ADDR_UNAVAILABLE` trap；越界/悬垂 UB"
     },
     {
       "id": "opcode:ptradd:trap",
@@ -11192,7 +11526,7 @@
       "mode": "strict",
       "tc_opcode": "TC_PTRADD",
       "group": "内存与指针",
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅 `TC_DEV_REJECT` 或结果越出设备窗口时 trap；越界/悬垂 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；区外输入或结果/代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅在设备策略拒绝或结果越出设备窗口时以 `TC_RE_ADDR_UNAVAILABLE` trap；越界/悬垂 UB"
     },
     {
       "id": "opcode:ptrsub:normal",
@@ -11212,7 +11546,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅 `TC_DEV_REJECT` 或结果越出设备窗口时 trap；越界/悬垂 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；区外输入或结果/代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅在设备策略拒绝或结果越出设备窗口时以 `TC_RE_ADDR_UNAVAILABLE` trap；越界/悬垂 UB"
     },
     {
       "id": "opcode:ptrsub:static_error",
@@ -11232,7 +11566,7 @@
       "group": "内存与指针",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅 `TC_DEV_REJECT` 或结果越出设备窗口时 trap；越界/悬垂 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；区外输入或结果/代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅在设备策略拒绝或结果越出设备窗口时以 `TC_RE_ADDR_UNAVAILABLE` trap；越界/悬垂 UB"
     },
     {
       "id": "opcode:ptrsub:trap",
@@ -11250,7 +11584,7 @@
       "mode": "strict",
       "tc_opcode": "TC_PTRSUB",
       "group": "内存与指针",
-      "trap": "空指针 → `TC_RE_NULL_POINTER`；代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅 `TC_DEV_REJECT` 或结果越出设备窗口时 trap；越界/悬垂 UB"
+      "trap": "空指针 → `TC_RE_NULL_POINTER`；区外输入或结果/代码区 → `TC_RE_ADDR_UNAVAILABLE`；设备区仅在设备策略拒绝或结果越出设备窗口时以 `TC_RE_ADDR_UNAVAILABLE` trap；越界/悬垂 UB"
     },
     {
       "id": "opcode:ptrdiff:normal",
@@ -11706,7 +12040,7 @@
       "group": "函数",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针；深度；签名不符/伪造 UB"
+      "trap": "空指针与深度检查顺序见 §9.5；签名不符/伪造 UB"
     },
     {
       "id": "opcode:call_indirect:static_error",
@@ -11726,7 +12060,7 @@
       "group": "函数",
       "safety": "unsafe",
       "trap_capable": true,
-      "trap": "空指针；深度；签名不符/伪造 UB"
+      "trap": "空指针与深度检查顺序见 §9.5；签名不符/伪造 UB"
     },
     {
       "id": "opcode:call_indirect:trap",
@@ -11744,7 +12078,7 @@
       "mode": "strict",
       "tc_opcode": "TC_CALL_INDIRECT",
       "group": "函数",
-      "trap": "空指针；深度；签名不符/伪造 UB"
+      "trap": "空指针与深度检查顺序见 §9.5；签名不符/伪造 UB"
     },
     {
       "id": "opcode:funceq:normal",
@@ -13044,7 +13378,7 @@
       ],
       "number": 1,
       "title": "阶段优先",
-      "detail": "LEX → SYN → IMPORT → SEM → CT。前一阶段有诊断即停止，不进入后一阶段；全部静态阶段通过后才进入 RT，运行时报告首个 trap。"
+      "detail": "LEX/SYN 闭包内部按 §4.11.1 的逐模块发现顺序，首个 LEX/SYN 错误立即报告；闭包成功后进入 IMPORT，再进入 SEM、CT。IMPORT/SEM/CT 之间前一阶段有诊断即停止，不进入后一阶段；全部静态阶段通过后才进入 RT，运行时报告首个 trap。"
     },
     {
       "id": "first_diag_rule:02:combination_case",
@@ -13088,7 +13422,7 @@
       "id": "first_diag_rule:04:combination_case",
       "category": "first_diag_rule",
       "item_id": "first_diag_rule:04",
-      "item": "4. 同位置专用码优先",
+      "item": "4. 同位置全局排序",
       "slot": "combination_case",
       "spec": "standard §13.2, test plan §3.6/§6.1",
       "status": "covered",
@@ -13098,8 +13432,8 @@
         "TC-SYN-VAR-0001"
       ],
       "number": 4,
-      "title": "同位置专用码优先",
-      "detail": "同一位置存在多个候选码时，语义更专用的码优先于通用码。例如 `TC_CE_MISSING_END` 优先于 `TC_CE_SYNTAX`；字面量的 `TC_CE_LITERAL_TYPE`/`TC_CE_LITERAL_RANGE` 优先于笼统的 `TC_CE_TYPE_MISMATCH`；`TC_CE_CONDITION_TYPE` 只用于条件值本身不是 `bool`，不抢先于条件操作数内部的字面量/类型专用码。"
+      "title": "同位置全局排序",
+      "detail": "无第 5 款本地顺序时，静态诊断按 §13.3 诊断表的“同位置优先级”列升序选取；同一优先级内 `TC_CE_SYNTAX` 最后，其余按诊断码 ASCII 字典序选取。`TC_CE_LITERAL_TYPE` 与 `TC_CE_LITERAL_RANGE` 已分别列为优先级 3 与 4。"
     },
     {
       "id": "first_diag_rule:05:combination_case",
@@ -13114,7 +13448,7 @@
       ],
       "number": 5,
       "title": "条款内顺序优先",
-      "detail": "各章规定的顺序（浮点异常优先级、负移位计数先行、空指针分类先行等）优先于通用规则。"
+      "detail": "各章或本章明确定义的本地顺序（浮点异常优先级、负移位计数先行、空指针分类先行、`call` 安全先于实参、asm 构造内顺序等）优先于第 4 款的全局排序。"
     },
     {
       "id": "first_diag_rule:06:combination_case",
@@ -13181,7 +13515,7 @@
       ],
       "number": 9,
       "title": "操作数内部优先",
-      "detail": "同一位置同时存在操作数内部诊断（名称/可见性/字面量类别/范围/类型）与构造级诊断（条件/返回/分支/参数/字段/模式/安全）时，先报操作数内部诊断；例外是 `call` 的调用安全（§9.8.2）先于实参检查。字面量在 `br_if` 条件、`switch` 值、`return` 操作数、`call`/`make` 实参/字段位置先按期望类型检查；失败报 `TC_CE_LITERAL_TYPE`/`TC_CE_LITERAL_RANGE`，不报 `TC_CE_CONDITION_TYPE`/`TC_CE_SWITCH_TYPE`/`TC_CE_RETURN_TYPE`/`TC_CE_TYPE_MISMATCH`。同一字面量同时类别/符号性与范围不符时，`TC_CE_LITERAL_TYPE` 优先。 本项只在候选诊断的主位置（文件、行、列）相同时适用；主位置不同时仍按第 3 项 的列号升序。固定形态错误（如 `TC_CE_OPERAND_COUNT`、`TC_CE_RETURN_FORM`） 定位在助记符/`return` 关键字，若其列早于字面量操作数，仍可先报；本项第二句的 “字面量先检查”只适用于构造形态本身已合法、仅操作数内部类型有误的情形。"
+      "detail": "- 同一位置同时存在操作数内部诊断（名称/可见性/字面量类别/范围/类型）与构造级诊断（条件/返回/分支/参数/字段/模式/安全）时，先报操作数内部诊断； - 例外是 `call` 的调用安全（§9.8.2）先于实参检查； - 字面量在 `br_if` 条件、`return` 操作数、`call`/`make` 实参/字段位置先按期望类型检查； - `switch` 的整数字面量按 §2.4 定型，非整数字面量报 `TC_CE_LITERAL_TYPE`； - 失败报 `TC_CE_LITERAL_TYPE`/`TC_CE_LITERAL_RANGE`，不报 `TC_CE_CONDITION_TYPE`/`TC_CE_SWITCH_TYPE`/`TC_CE_RETURN_TYPE`/`TC_CE_TYPE_MISMATCH`； - 同一字面量同时类别/符号性与范围不符时，`TC_CE_LITERAL_TYPE` 优先。 本项只在候选诊断的主位置（文件、行、列）相同时适用；主位置不同时仍按第 3 项的列号升序。 固定形态错误（如 `TC_CE_OPERAND_COUNT`、`TC_CE_RETURN_FORM`）的主位置以 §13.5.1 为准； 若其列早于字面量操作数，仍可先报；本项第二句的“字面量先检查”只适用于构造形态本身已合法、 仅操作数内部类型有误的情形。"
     },
     {
       "id": "first_diag_rule:10:combination_case",
@@ -13218,7 +13552,7 @@
       ],
       "number": 11,
       "title": "asm 构造内顺序",
-      "detail": "VM/目标能力 → 安全上下文 → CT 形态 → operand 内部名称/可见性/字段/ DI/字面量/类型 → clobber → LHS/输出形态、空 clause、输出重叠与容量 → placeholder/标签/ 符号 → 效果。模块级 `const`/`static var` 初始化器跳过安全上下文检查，直接检查 CT 形态；函数体 和 `#program` 顶层中的 asm 先检查安全上下文。VM/目标、安全与 CT 形态诊断均以 `asm` 助记符为 主位置，按上述顺序选择同位置首诊；前项失败时不再生成依赖它的后续候选。placeholder/标签/符号 阶段同一位置的优先级为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` → `TC_CE_ASM_OPERAND`。 其它 asm 诊断保留各自 Token 位置，容量定位 `asm` 助记符且使用已验证的 clobber 集合。不同 asm 构造仍按第 1–10 项的模块序与源序选择首诊。 **VM/AOT 能力例外**：内联汇编在 VM 模式报告 `TC_CE_ASM_VM`，在 AOT 模式按 §7 继续。 执行模式是前端能力输入；除此之外，同一 profile 的 VM/AOT 前端静态结果必须一致。 **IMPORT 码的阶段例外**：`TC_CE_IMPORT_NOT_FOUND`、`TC_CE_IMPORT_NOT_LIB`、`TC_CE_DUPLICATE_IMPORT`、`TC_CE_CIRCULAR_IMPORT`、`TC_CE_IMPORT_NAME_CONFLICT` 在码表中归入 SEM 子阶段，但必须在 IMPORT 阶段报告。任何实现都不得把它们推迟到步骤 6–11 再报告。"
+      "detail": "目标 selector 合法性/匹配 → VM 能力 → 安全上下文 → CT 形态 → operand 内部名称/可见性/字段/ DI/字面量/类型 → clobber → LHS/输出形态、空 clause、输出重叠与容量 → placeholder/标签/ 符号 → 效果。模块级 `const`/`static var` 初始化器与枚举显式值在目标/VM 检查后跳过安全上下文检查， 直接检查 CT 形态；函数体和 `#program` 顶层中的 asm 在目标/VM 检查后检查安全上下文，CT 形态不适用。 目标/VM、安全与 CT 形态诊断均以 `asm` 助记符为 主位置，按上述顺序选择同位置首诊；前项失败时不再生成依赖它的后续候选。placeholder/标签/符号 阶段同一位置的优先级为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` → `TC_CE_ASM_OPERAND`。 其它 asm 诊断保留各自 Token 位置，容量定位 `asm` 助记符且使用已验证的 clobber 集合。不同 asm 构造仍按第 1–10 项的模块序与源序选择首诊。 **VM/AOT 能力例外**：内联汇编在 selector 合法时，VM 模式报告 `TC_CE_ASM_VM`，AOT 模式按 §7 继续；selector 未知或不匹配仍按第 11 项先报告 `TC_CE_ASM_TARGET`。 执行模式是前端能力输入；除此之外，同一 profile 的 VM/AOT 前端静态结果必须一致。 **IMPORT 码的阶段例外**：`TC_CE_IMPORT_NOT_FOUND`、`TC_CE_IMPORT_NOT_LIB`、`TC_CE_DUPLICATE_IMPORT`、`TC_CE_CIRCULAR_IMPORT`、`TC_CE_IMPORT_NAME_CONFLICT` 在码表中归入 SEM 子阶段，但必须在 IMPORT 阶段报告。 任何实现都不得把这些 IMPORT 码推迟到步骤 6–11 再报告。"
     },
     {
       "id": "same_site_priority:SAFE_VIOLATION_OVER_UNSAFE:priority",
@@ -13226,7 +13560,7 @@
       "item_id": "same_site_priority:SAFE_VIOLATION_OVER_UNSAFE",
       "item": "SAFE_VIOLATION over UNSAFE_*/FAST_CALL",
       "slot": "priority",
-      "spec": "standard §13.3 SAFE_VIOLATION trigger; §9.1/§9.3; test plan §3.6/§6.1",
+      "spec": "standard §13.3 SAFE_VIOLATION trigger; §10.1/§10.3; test plan §3.6/§6.1",
       "status": "covered",
       "case_ids": [
         "TC-L0-DIAG-0002",
@@ -13806,7 +14140,7 @@
       "item_id": "annotation:@unsafe",
       "item": "@unsafe",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -13815,7 +14149,7 @@
       ],
       "annotation": "@unsafe",
       "location": "函数",
-      "meaning": "函数体是 unsafe 上下文；调用者需要 unsafe 上下文",
+      "meaning": "安全上下文与调用规则见 §10.1/§10.3",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -13830,7 +14164,7 @@
       "item_id": "annotation:@safe",
       "item": "@safe",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -13839,7 +14173,7 @@
       ],
       "annotation": "@safe",
       "location": "函数",
-      "meaning": "断言函数体不含 unsafe 指令/调用；与 `@unsafe`/`@fast` 互斥",
+      "meaning": "安全断言与互斥规则见 §10.1/§10.3",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -13854,7 +14188,7 @@
       "item_id": "annotation:@fast",
       "item": "@fast",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -13863,7 +14197,7 @@
       ],
       "annotation": "@fast",
       "location": "函数",
-      "meaning": "unsafe 上下文 + 优化契约；调用者需要 unsafe 上下文；允许承诺注解",
+      "meaning": "优化契约与调用规则见 §10.6/§11.2",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -13878,7 +14212,7 @@
       "item_id": "annotation:@fast_math",
       "item": "@fast_math",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -13886,7 +14220,7 @@
       ],
       "annotation": "@fast_math",
       "location": "`@fast` 函数",
-      "meaning": "仅 §11.3 的浮点因果例外：浮点值、浮点 trap、由这些值决定的控制流/终止可能不同；调用者需要 unsafe 上下文",
+      "meaning": "浮点因果例外见 §11.3；调用者需要 unsafe 上下文",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -13901,7 +14235,7 @@
       "item_id": "annotation:@pure",
       "item": "@pure",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -13910,7 +14244,7 @@
       ],
       "annotation": "@pure",
       "location": "`@fast` 函数",
-      "meaning": "无内存效果（普通局部变量/参数值操作除外）；不 `addr`/`load`/`store`/I/O；不调用非 `@pure`；结果只依赖参数值；违反 UB",
+      "meaning": "精确契约见 §11.2.1；违反 UB",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -13925,7 +14259,7 @@
       "item_id": "annotation:@readonly",
       "item": "@readonly",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -13934,7 +14268,7 @@
       ],
       "annotation": "@readonly",
       "location": "`@fast` 函数",
-      "meaning": "无内存写入（普通局部变量写除外）；可读普通内存，不 I/O、不读 volatile/设备；只调用 `@pure`/`@readonly`；违反 UB",
+      "meaning": "精确契约见 §11.2.1；违反 UB",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -13949,7 +14283,7 @@
       "item_id": "annotation:@nounwind",
       "item": "@nounwind",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -13958,7 +14292,7 @@
       ],
       "annotation": "@nounwind",
       "location": "`@fast` 函数",
-      "meaning": "函数体及动态调用范围内无 trap（含栈溢出）；违反 UB",
+      "meaning": "精确契约见 §11.2.1；违反 UB",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -13973,7 +14307,7 @@
       "item_id": "annotation:@willreturn",
       "item": "@willreturn",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -13981,7 +14315,7 @@
       ],
       "annotation": "@willreturn",
       "location": "`@fast` 函数",
-      "meaning": "有限步内返回或执行终止 trap；不会无限执行；违反 UB",
+      "meaning": "精确契约见 §11.2.1；违反 UB",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -13996,7 +14330,7 @@
       "item_id": "annotation:@no_overflow",
       "item": "@no_overflow",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -14005,7 +14339,7 @@
       ],
       "annotation": "@no_overflow",
       "location": "`@fast` 函数",
-      "meaning": "函数内 strict 有符号 `add/sub/mul/neg/abs`、`div` 的溢出与全部 strict `shl` 不溢出（不覆盖除零、负移位计数）；违反 UB",
+      "meaning": "精确契约见 §11.2.1；违反 UB",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -14020,7 +14354,7 @@
       "item_id": "annotation:@no_alias",
       "item": "@no_alias",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -14029,7 +14363,7 @@
       ],
       "annotation": "@no_alias",
       "location": "`@fast` 指针形参",
-      "meaning": "对可达对象的内存访问必须经该参数或其合法派生指针；非派生访问违反",
+      "meaning": "精确契约见 §11.2.1；违反 UB",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -14044,7 +14378,7 @@
       "item_id": "annotation:@nonnull",
       "item": "@nonnull",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -14054,7 +14388,7 @@
       ],
       "annotation": "@nonnull",
       "location": "`@fast` 指针形参",
-      "meaning": "非空；违反 UB",
+      "meaning": "精确契约见 §11.2.1；违反 UB",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -14069,7 +14403,7 @@
       "item_id": "annotation:@align",
       "item": "@align",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -14120,7 +14454,7 @@
       ],
       "annotation": "@align",
       "location": "`@fast` 指针形参",
-      "meaning": "地址按 N 对齐；违反 UB",
+      "meaning": "精确契约见 §11.2.1；违反 UB",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -14135,7 +14469,7 @@
       "item_id": "annotation:@align",
       "item": "@align",
       "slot": "const_path_value",
-      "spec": "§8.6 constant-path endpoint value: power-of-two/lo<=hi/W",
+      "spec": "§9.6 constant-path endpoint value: power-of-two/lo<=hi/W",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ANN-0234",
@@ -14181,7 +14515,7 @@
       ],
       "annotation": "@align",
       "location": "`@fast` 指针形参",
-      "meaning": "地址按 N 对齐；违反 UB"
+      "meaning": "精确契约见 §11.2.1；违反 UB"
     },
     {
       "id": "annotation:@range:coverage",
@@ -14189,7 +14523,7 @@
       "item_id": "annotation:@range",
       "item": "@range",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -14216,7 +14550,7 @@
       ],
       "annotation": "@range",
       "location": "`@fast` 整数形参",
-      "meaning": "调用时值在 `[lo,hi]`；`lo/hi` 为同类型常量；违反 UB",
+      "meaning": "精确契约见 §11.2.1；违反 UB",
       "required_slots": [
         "position_legal",
         "position_illegal",
@@ -14231,7 +14565,7 @@
       "item_id": "annotation:@range",
       "item": "@range",
       "slot": "const_path_value",
-      "spec": "§8.6 constant-path endpoint value: power-of-two/lo<=hi/W",
+      "spec": "§9.6 constant-path endpoint value: power-of-two/lo<=hi/W",
       "status": "covered",
       "case_ids": [
         "TC-SEM-ANN-0237",
@@ -14248,7 +14582,7 @@
       ],
       "annotation": "@range",
       "location": "`@fast` 整数形参",
-      "meaning": "调用时值在 `[lo,hi]`；`lo/hi` 为同类型常量；违反 UB"
+      "meaning": "精确契约见 §11.2.1；违反 UB"
     },
     {
       "id": "annotation:@padding:coverage",
@@ -14282,7 +14616,7 @@
       "item_id": "annotation:@inline",
       "item": "@inline",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",
@@ -14305,7 +14639,7 @@
       "item_id": "annotation:@noinline",
       "item": "@noinline",
       "slot": "coverage",
-      "spec": "§2.6, §8.6; test plan §3.6",
+      "spec": "§2.6, §9.6; test plan §3.6",
       "status": "covered",
       "case_ids": [
         "TC-TOOL-SEM-0109",

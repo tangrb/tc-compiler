@@ -576,7 +576,7 @@ const char *tc_diag_contract_violation(void) {
         }
     }
     if (ce != TC_DIAG_CE_COUNT) {
-        return "TC_CE_* count is not 65";
+        return "TC_CE_* count is not 76";
     }
     if (re != TC_DIAG_RE_COUNT) {
         return "TC_RE_* count is not 15";

@@ -302,7 +302,7 @@ MUTANTS = [
     {
         "name": "opt-report-contract-version",
         "file": "tests/tools/backend_efficiency_report.py",
-        "old": "    require(report[\"contract_version\"] in (1, 2), \"unsupported contract version\")",
+        "old": "    require(report[\"contract_version\"] in (1, 2, 3), \"unsupported contract version\")",
         "new": "    require(True, \"unsupported contract version\")",
         "target": None,
         "test": [sys.executable, "tests/tools/backend_efficiency_report.py", "--selftest"],

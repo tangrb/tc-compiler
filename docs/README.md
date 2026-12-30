@@ -29,7 +29,7 @@ English: [README.en.md](README.en.md)。
 | --- | --- |
 | [TC 语言及编译器标准 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | clean-sheet 实现基线：语法、语义、诊断、编译器实现要求与平台档案（80 码） |
 | [TC 语言及编译器标准 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 已冻结并发布：AOT 内联汇编、52 源码 opcode、87 诊断与私有 intrinsics 边界 |
-| [TC 语言及编译器标准 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 草案：source root/package 模型、点号模块路径、最小枚举、裸指针地址复用限制、91 诊断与契约 3 |
+| [TC 语言及编译器标准 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 已冻结：source root/package 模型、点号模块路径、最小枚举、裸指针地址复用限制、91 诊断与契约 3 |
 
 ### 详细设计
 
@@ -79,7 +79,7 @@ English: [README.en.md](README.en.md)。
 | [TC 开发计划 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
-| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c 草案范围、模块路径、枚举、heap/metadata、API suffix、Oracle 适用性与回滚契约 |
+| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c 已冻结范围、模块路径、枚举、heap/metadata、API suffix、Oracle 适用性与回滚契约 |
 | [TC 开发计划 0.0.54](plans/TC开发计划-0.0.54.md) | Package 模型、点号模块路径、枚举、SLI、类型描述符、metadata、typed allocator 与三 gate 验收 |
 | [TC 开发计划 0.0.55](plans/TC开发计划-0.0.55.md) | Region、固定 mark 深度、SLI 逃逸、预算与 G18 验收 |
 | [TC 开发计划 0.0.56](plans/TC开发计划-0.0.56.md) | G19a 调用方缓冲 I/O、G19b Region 格式化与兼容性验收 |
@@ -110,7 +110,7 @@ English: [README.en.md](README.en.md)。
 | [G13 门禁报告](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 结论、Bf、完整验证与当前限制 |
 | [G14 门禁报告](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 结论、证据入口与当前限制 |
 | [G15 门禁报告](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 发布编排/G15 本地结论、证据入口与当前限制 |
-| [G17 门禁报告](gates/TC-G17门禁报告-0.0.54.md) | 0.0.54 G17a/G17b/G17c 草案范围、证据入口与当前限制 |
+| [G17 门禁报告](gates/TC-G17门禁报告-0.0.54.md) | 0.0.54 G17a/G17b/G17c M0 冻结结论、证据入口与当前限制 |
 | [0.0.53 G16c 记录](gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS 结论、evidence commit、rollback tag、证据入口与当前限制 |
 | [0.0.52 G16 记录](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b 核心前端内存与规模扩展门禁、Bfa/Bfb、M4 N/A、证据 bundle 与正式发布状态 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |

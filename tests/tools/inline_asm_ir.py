@@ -122,7 +122,7 @@ def main() -> int:
             plain = work / "plain.tc"
             plain.write_text("#program\n_ = writeln int32, 0\n", encoding="utf-8")
             text, linemap = build(args.tc_aot, plain, "aarch64-linux-user", work, "plain")
-            require(text.startswith("tc-ir 0.0.50 ") and "asm." not in text,
+            require(text.startswith("tc-ir 0.0.54 ") and "asm." not in text,
                     "non-asm IR header/content regressed")
             require(all("raw_line" not in entry for entry in linemap["entries"]),
                     "non-asm linemap gained raw-line fields")

@@ -11,7 +11,7 @@ Later version order is defined in the
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
 The latest released branch is **`tc-0.0.52`**, with G16a/G16b PASS. The current
-development branch is **`tc-0.0.54`**; G16c is PASS and the G17 M0 v2 planning draft is synchronized with rollback tag `gate-v0.0.53-g16c-corrective-4`.
+development branch is **`tc-0.0.54`**; G16c is PASS and the G17 M0 v2 contract is frozen with rollback tag `gate-v0.0.53-g16c-corrective-4`.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -45,7 +45,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Latest released branch: `tc-0.0.52` with G16a/G16b PASS; current development branch: `tc-0.0.54`, with G16c PASS, the G17 M0 v2 planning draft synchronized and rollback tag `gate-v0.0.53-g16c-corrective-4`.
+- Latest released branch: `tc-0.0.52` with G16a/G16b PASS; current development branch: `tc-0.0.54`, with G16c PASS, the G17 M0 v2 contract frozen and rollback tag `gate-v0.0.53-g16c-corrective-4`.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
@@ -129,7 +129,7 @@ contracts and rules → validation and evidence → references”. Link capabili
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
 The default build registers 176 tests (94 fast), and the statistics build registers 192 tests. There are 2 automation gates and 51 closing checks. G0–G16c PASS and v0.0.52 is released. The active G16c rollback tag is `gate-v0.0.53-g16c-corrective-4`.
-Version 0.0.54/G17 remains an M0 v2 design draft; `toolchain.g17_contract`, `g17_evidence.py` and `gate_evidence.py` validate the design contracts and evidence semantics, and product implementation has not started.
+Version 0.0.54/G17 M0 v2 is frozen; `toolchain.g17_contract`, `g17_evidence.py` and `gate_evidence.py` validate the frozen contracts and evidence semantics, and product implementation has not started.
 PRs run fast/impacted tests with single-batch CTest for full fallback. Pushes/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated long-branch evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`, and ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. macOS build, host, long-branch evidence and G16 preparation share one job to avoid repeated hosted-runner acquisition; `frontend.memory_time` produces isolated acceptance evidence on macOS, and Linux validates it against the macOS build artifact before assembling, attesting and uploading the final bundle. `conformance.s10_long_branch` log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, catalog gate evidence references, candidate/ASan bundles, measurement host reports and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

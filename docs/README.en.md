@@ -32,7 +32,7 @@ Chinese: [README.md](README.md)。
 | --- | --- |
 | [TC Language and Compiler Specification 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | Clean-sheet baseline: syntax, semantics, diagnostics, compiler requirements and platform profiles (80 codes) |
 | [TC Language and Compiler Specification 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | Frozen and released 0.0.50: AOT inline assembly, 52 source opcodes, 87 diagnostics and private intrinsics boundary |
-| [TC Language and Compiler Specification 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 draft: source-root/package model, dotted module paths, minimal enums, bare-pointer address-reuse limits, 91 diagnostics and contract 3 |
+| [TC Language and Compiler Specification 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 frozen: source-root/package model, dotted module paths, minimal enums, bare-pointer address-reuse limits, 91 diagnostics and contract 3 |
 
 ### Detailed designs
 
@@ -82,7 +82,7 @@ Chinese: [README.md](README.md)。
 | [TC Development Test Plan 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixtures, metrics, sampling, CTests, 16 mutations, stage exits and rollback |
 | [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
 | [TC G16c Acceptance Plan 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
-| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c draft scope, module paths, enums, heap/metadata, API suffixes, Oracle applicability and rollback |
+| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c frozen scope, module paths, enums, heap/metadata, API suffixes, Oracle applicability and rollback |
 | [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | Package model, dotted module paths, enums, SLI, type descriptors, metadata, typed allocator and three-gate acceptance |
 | [TC Development Test Plan 0.0.55](plans/TC开发计划-0.0.55.md) | Region, fixed mark depth, SLI escape checks, budgets and G18 |
 | [TC Development Test Plan 0.0.56](plans/TC开发计划-0.0.56.md) | G19a caller-buffer I/O, G19b Region formatting and compatibility |
@@ -109,7 +109,7 @@ Chinese: [README.md](README.md)。
 | [G13 gate record](gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 M0a–M4/G13 conclusion, Bf, full validation and current limits |
 | [G14 gate record](gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 raw asm/intrinsics/G14 conclusion, evidence entry points and current limits |
 | [G15 gate record](gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration/local conclusion, evidence entry points and current limits |
-| [G17 gate record](gates/TC-G17门禁报告-0.0.54.md) | 0.0.54 G17a/G17b/G17c draft scope, evidence entry points and current limits |
+| [G17 gate record](gates/TC-G17门禁报告-0.0.54.md) | 0.0.54 G17a/G17b/G17c M0 freeze conclusion, evidence entry points and current limits |
 | [0.0.53 G16c record](gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS conclusion, evidence commit, rollback tag, evidence entry points and limits |
 | [0.0.52 G16 record](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b core frontend-memory and scale-expansion gates, Bfa/Bfb, M4 N/A, evidence bundles and release status |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |

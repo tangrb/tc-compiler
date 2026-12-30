@@ -4,8 +4,8 @@
 
 ### 交付
 
-- 完善 0.0.54/G17 M0 v2 设计草案：语言 0.0.54/契约 3 新增 source root/规范包身份、点号模块路径和最小枚举；枚举 `switch` 按底层整数值映射，裸指针不承诺地址复用后的 provenance；G17c 增加显式堆/metadata 预算、per-profile 类型描述符、内部槽位代际和 `std.mem` 具体 API。
-- G17 拆为 G17a/G17b/G17c，M1 拆为可并行的 M1a/M1b，G17c 只依赖 M1a；PhaseSpec、schema、release catalog 与 `toolchain.g17_contract` 同步为三 gate 结构，诊断目标集为 91 码。
+- 冻结 0.0.54/G17 M0 v2 契约：语言 0.0.54/契约 3 新增 source root/规范包身份、点号模块路径和最小枚举；枚举 `switch` 按底层整数值映射，裸指针不承诺地址复用后的 provenance；G17c 增加显式堆/metadata 预算、per-profile 类型描述符、内部槽位代际和 `std.mem` 具体 API。
+- G17 拆为 G17a/G17b/G17c，M1 拆为可并行的 M1a/M1b，G17c 只依赖 M1a；PhaseSpec、schema、release catalog 与 `toolchain.g17_contract` 同步为三 gate 结构，91 码诊断表、版本常量与 traceability 已迁移。
 - 发布模型升级为 Gate/Phase/Release Evidence 分层：release catalog 记录不可变 gate evidence 引用，新增通用 gate evidence 语义校验和 measurement host report 派生，支持单 gate/子 gate revision tag；0.0.54 M4 不生成正式 Release Evidence，R2 终点才生成。
 - 新增 `tests/tools/g17_evidence.py` 与 `tests/tools/gate_evidence.py`，对失败证据、缺项、脏工作树、错误 tag、artifact 漂移和伪造宿主身份失败关闭。
 - 修复 0.0.54 G17 机器契约：evidence 支持 revision tag 并区分失败证据，release catalog/evidence 拒绝 0.0.54 起的 corrective tag，私有契约 schema 补齐模块路径、SLI、metadata 与 allocator 约束，校验器绑定 contract/provenance/closeout/tag 身份。

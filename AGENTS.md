@@ -165,11 +165,11 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
 - 0.0.53 G16c 已 PASS：M0–M4 全部完成，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`e621cff2`/`gate-v0.0.53-g16c` 保留为历史证据。
 - 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
-- 0.0.54/G17 M0 v2 规划草案已同步：语言 0.0.54、G17a/G17b/G17c、source root/package 模型、模块路径、枚举、91 诊断码、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact；待新 M0 提交冻结，尚未实现产品行为。
+- 0.0.54/G17 M0 已冻结：语言 0.0.54/契约 3、G17a/G17b/G17c、source root/package 模型、模块路径、枚举、91 诊断码、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact；G17 产品行为尚未实现。
 
 ### 实现边界与门禁
 
-- 版本：0.0.52 工具链、0.0.50 语言与契约 2 已落地；产品行为已实现。工具链版本不参与语言契约检查。
+- 版本：0.0.54 工具链、0.0.54 语言与契约 3 已落地；G17 产品行为尚未实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
@@ -177,7 +177,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   0.0.48、0.0.49、0.0.50、0.0.51、0.0.52 均已正式发布。
    默认构建注册 CTest 总数 176（fast 94）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
    PR 运行 fast/受影响测试；push/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟、隔离长分支与 G16c host-bound 性能证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑；Release tag 不重复完整矩阵。对抗套件注册 27 项（19 fast、8 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 28 项，见 `docs/gates/README.md`。
-- 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已实现。
+- 诊断码：0.0.54 表已落地为 91 个（76 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已实现，枚举诊断已入表但产品发射尚未实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
 - 实现级退出码只由 `tc_impl_error_exit` 映射：OK→0、USAGE→2、IO/UNAVAILABLE/OOM→70、

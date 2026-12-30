@@ -1,17 +1,17 @@
 # TC frozen contracts and toolchain governance
 
-**Language status: frozen at 0.0.50. Toolchain version: 0.0.52.** This file is the
+**Language status: frozen at 0.0.54. Toolchain version: 0.0.54.** This file is the
 index for frozen language contracts and current private implementation conventions.
 Language legality, diagnostics and observable behavior are governed by
-[the 0.0.50 standard](../docs/standards/TC语言及编译器标准-0.0.50.md); architecture is
+[the 0.0.54 standard](../docs/standards/TC语言及编译器标准-0.0.54.md); architecture is
 governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46.md) and the
 [0.0.50 inline assembly/runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md).
 
-The 0.0.50 standard, design and development test plan are frozen for G14. The
-contract-version-2 interfaces, diagnostic/opcode/registry tables, four-profile B0
-baseline, raw-asm parsing/lowering, intrinsic dispatch and product suites are
-implemented. Private intrinsic helper signatures and calling conventions are
-implementation details, not contract-2 ABI.
+The 0.0.54 M0 contract is frozen. Version constants and the 91-code diagnostic
+tables are migrated; G17 product behavior is not implemented. The released
+0.0.50 raw-asm/intrinsic interfaces, four-profile B0 baseline and product suites
+remain implemented. Private intrinsic helper signatures and calling conventions
+are implementation details, not a public ABI.
 
 Shared infrastructure lives outside the four language layers so no phase owns it:
 `base/` (assert/version), `contract/` (freeze check and zero-pass policy) and
@@ -22,7 +22,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 
 | Contract | Header(s) | Owner | Frozen facts | Consumers |
 | --- | --- | --- | --- | --- |
-| Foundation | `base/assert.h`, `base/version.h` | contract/build | compile-time assertions; language 0.0.50, contract 2, toolchain 0.0.52 | all modules |
+| Foundation | `base/assert.h`, `base/version.h` | contract/build | compile-time assertions; language 0.0.54, contract 3, toolchain 0.0.54 | all modules |
 | Type identity | `ir/type.h` | IR + SEM | scalar singletons; interned `ptr`/`fnptr`/struct nodes; pointer equality; no W-dependent layout in a type; freeze after Analyze | SEM, CT, VM, AOT |
 | Span | `ir/span.h` | LEX/SYN | file + 1-based line/column (Unicode scalar column); LEX valid-prefix bytes + 0-based invalid byte offset; `TC_SPAN_NO_INVALID_BYTE` | all diagnostics |
 | Operands/args | `ir/operand.h` | SYN + SEM | VREG/FIELD/CONST/LABEL/FUNC/STRUCT/DISCARD; `_` is LHS-only; `TcArg.name == NULL` means positional; field names disappear after SEM | SEM, IR freeze, VM, AOT |
@@ -39,7 +39,7 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 | IR finalization/print | `frontend/irgen.h`, `frontend/sem_internal.h`, `ir/print.h`, `ir/print.c` | frontend/IR | flat `TcInstr`/`TcUnit`/`TcIR` materialization from parse IR + SEM + CT; deterministic text dump | VM/AOT, L1 tests |
 | Platform profile | `runtime/profile.h`, `runtime/profile.c` | runtime/driver | W∈{32,64}; five non-overlapping regions excluding address 0; `D≥1`; `disable_icf == 1`; stack/pointer alignment from `TcTargetDesc`; checked build only adds UB checks | VM, AOT, tests |
 | Runtime seams | `runtime/io.h`, `runtime/alloc.h`, `runtime/trap.h`, `runtime/module_loader.h` | runtime | all-or-nothing sink; short-read/EOF/error source; allocator sizes are target-W; trap gets first error + line; device runtime resolves no imports | VM, AOT, freestanding |
-| Diagnostics | `diagnostic/codes.h`, `diagnostic/diagnostic.h`, `diagnostic/diagnostic.c`, generated `diagnostic/table.c` | diagnostic (cross-cutting) | closed 87 codes (72 `TC_CE_*` + 15 `TC_RE_*`); stage and report stage; 1-based positions; first-diagnostic comparator; `TC_ERR_OUT_OF_MEMORY` separate | all phases, VM |
+| Diagnostics | `diagnostic/codes.h`, `diagnostic/diagnostic.h`, `diagnostic/diagnostic.c`, generated `diagnostic/table.c` | diagnostic (cross-cutting) | closed 91 codes (76 `TC_CE_*` + 15 `TC_RE_*`); stage and report stage; 1-based positions; first-diagnostic comparator; `TC_ERR_OUT_OF_MEMORY` separate | all phases, VM |
 | Zero pass | `contract/optimizer.h`, `contract/optimizer.c` | contract (frontend/backend consumers) | O0 and O2 run zero IR passes; `@fast`/`@fast_math` recorded only; `@inline`/`@noinline` stored only | VM, AOT |
 | Build/CLI | `driver/cli.h`, `driver/cli.c`, `driver/tc.c`, `driver/profile_select.h`, `src/CMakeLists.txt` | build | private static `tc_core`; exactly `tc`/`tc-vm`/`tc-aot`; no install/public C ABI; one implementation-error exit mapping | tools, tests |
 | AOT workspace | `driver/aot_workspace.h`, `driver/aot_workspace.c` | driver | private per-invocation workspace and temporary-file lifecycle; directory-fd-relative nofollow creation; identity-checked cleanup; no artifact publication | AOT driver, output/temp-file tests |
@@ -58,8 +58,8 @@ contract check.
 
 ## Toolchain governance
 
-- `TC_LANGUAGE_VERSION` is `0.0.50`, `TC_CONTRACT_VERSION` is `2`, and
-  `TC_TOOLCHAIN_VERSION` is `0.0.52`. Version output identifies both versions and
+- `TC_LANGUAGE_VERSION` is `0.0.54`, `TC_CONTRACT_VERSION` is `3`, and
+  `TC_TOOLCHAIN_VERSION` is `0.0.54`. Version output identifies both versions and
   the tool role; the three exact lines are asserted by the CLI and release tests.
 - `tc_impl_error_exit()` in `driver/cli.c` is the only private implementation-error
   mapping: `TC_IMPL_OK`→0, `TC_IMPL_USAGE`→2, `TC_IMPL_IO`→70,
@@ -70,7 +70,7 @@ contract check.
   tools or platform capabilities, and actual allocation failure are environment
   or capability failures (70). Contract violations and documented implementation
   limits remain internal failures (71). Implementation errors never enter the
-  87-code language diagnostic table or diagnostic JSON.
+  91-code language diagnostic table or diagnostic JSON.
 - OOM prints exactly
   `<tool>: TC_ERR_OUT_OF_MEMORY: OutOfMemory: memory allocation failed`.
   Other implementation errors print `<tool>: <impl-error>: message[: detail]`.
@@ -122,8 +122,8 @@ contract check.
   floating-point comparisons use `TcWide`. `_Noreturn` and `_Alignas` replace
   the corresponding compiler attributes.
 - TC source syntax, semantics and diagnostics are defined by
-  `docs/standards/TC语言及编译器标准-0.0.50.md`; the language and contract versions are
-  0.0.50/2.
+  `docs/standards/TC语言及编译器标准-0.0.54.md`; the language and contract versions are
+  0.0.54/3.
 
 ### Development feedback and measurement
 
@@ -643,7 +643,7 @@ contract check.
   Neither count nor spelling may be changed by an implementation change.
 - `TC_ERR_OUT_OF_MEMORY` is not in `TcDiagCode`; it has a separate channel with
   the fixed print name `OutOfMemory` and message `memory allocation failed`.
-- No warnings and no codes outside the 87-code set. Resource limits are never a
+- No warnings and no codes outside the 91-code set. Resource limits are never a
   substitute for a language diagnostic.
 - 32-bit and 64-bit profiles are separate instances. Static results, layouts,
   consts, objects and golden values are never compared across W.
@@ -870,9 +870,9 @@ implementation error; allocation failure follows the common OOM path.
   operand shape, so a malformed `load`/`store` in safe code reports the unsafe
   diagnostic first.
 
-### 0.0.54 draft target internals
+### 0.0.54 frozen target internals
 
-These are internal target contracts migrated from the 0.0.54 draft standard.
+These are internal target contracts migrated from the frozen 0.0.54 standard.
 They do not assert that the 0.0.54 product behavior is implemented.
 
 - Type identity uses interned type objects (kind plus parameters). Symbols,
@@ -1254,8 +1254,8 @@ Current implementation status:
 | 0.0.51 release orchestration | Release waits for successful tag CI and ASan runs with a bounded timeout; candidate bundles depend on the macOS host job; already-published releases are rejected before rebuild or asset replacement |
 | 0.0.52 frontend-memory tooling and optimization | default-off host statistics, deterministic fixtures/reports, stdio/TTY preflight, parse/DI/lifecycle optimization, retained indexes, stable CT results, deep IR freeze, reproducible builds, W32/W64 DI and evidence bundle v2 implemented; G16a/G16b PASS and released in v0.0.52 |
 | 0.0.53 compile-performance architecture | deterministic fixtures/reports, private operation/resource counters, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry, shared dynamic AOT source-file tables, Bfc/fit reports, formal mutations and evidence-bundle tooling implemented; G16c PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied |
-| 0.0.54 release catalog and evidence | tooling for the M0 v2 draft is implemented: the release-train catalog records immutable gate evidence references; Gate/Phase/Release Evidence are separated; G17 verification checks typed contract files, provenance artifact hashes, closeout state and annotated tag-to-commit binding; measurement-host report derivation is available; Release Evidence dispatches candidate CI/ASan and release tags do not rerun the full CI/ASan matrix |
-| 0.0.54 language/G17 M0 v2 draft | language 0.0.54/contract 3 target, source-root/package identity, dotted module paths with legacy single-import compatibility, minimal enums, 91-code diagnostic target, G17a/G17b/G17c PhaseSpec and schemas drafted; `toolchain.g17_contract` validates the draft; product implementation not started |
+| 0.0.54 release catalog and evidence | tooling for the frozen M0 v2 contract is implemented: the release-train catalog records immutable gate evidence references; Gate/Phase/Release Evidence are separated; G17 verification checks typed contract files, provenance artifact hashes, closeout state and annotated tag-to-commit binding; measurement-host report derivation is available; Release Evidence dispatches candidate CI/ASan and release tags do not rerun the full CI/ASan matrix |
+| 0.0.54 language/G17 M0 v2 | language 0.0.54/contract 3, source-root/package identity, dotted module paths with legacy single-import compatibility, minimal enums, 91-code diagnostic table, G17a/G17b/G17c PhaseSpec and schemas frozen; `toolchain.g17_contract` validates the frozen contract; product implementation not started |
 | 0.0.54 G17c contracts | SLI/type-descriptor/metadata/object-handle/allocator schemas define typed alloc/free, per-profile type layouts, internal slot generations, bare-pointer no-provenance limits, checked shadow and explicit heap/metadata budgets; product implementation not started |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 

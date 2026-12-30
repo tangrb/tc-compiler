@@ -207,7 +207,7 @@ def parse_intrinsic_vm_output(output: str) -> tuple[bytes, int, str | None, str]
     stdout = bytes.fromhex(match.group(8))
     require(impl == 0, f"intrinsic VM driver reported implementation error: {impl}")
     if trapped:
-        index = kind - 72
+        index = kind - 76
         require(0 <= index < len(RUNTIME_TRAPS),
                 f"invalid intrinsic runtime trap code: {kind}")
         return stdout, 1, RUNTIME_TRAPS[index], span

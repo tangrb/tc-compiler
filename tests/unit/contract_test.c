@@ -53,15 +53,15 @@ static void test_contract_and_code_table(void) {
     size_t import_codes = 0;
     CHECK(tc_contract_check() == NULL);
     CHECK(tc_diag_contract_violation() == NULL);
-    CHECK(strcmp(TC_LANGUAGE_VERSION, "0.0.50") == 0);
-    CHECK(strcmp(TC_TOOLCHAIN_VERSION, "0.0.52") == 0);
-    CHECK_EQ_INT(TC_CONTRACT_VERSION, 2);
-    CHECK_EQ_INT(87, TC_DIAG_CODE_COUNT);
-    CHECK_EQ_INT(72, TC_DIAG_CE_COUNT);
+    CHECK(strcmp(TC_LANGUAGE_VERSION, "0.0.54") == 0);
+    CHECK(strcmp(TC_TOOLCHAIN_VERSION, "0.0.54") == 0);
+    CHECK_EQ_INT(TC_CONTRACT_VERSION, 3);
+    CHECK_EQ_INT(91, TC_DIAG_CODE_COUNT);
+    CHECK_EQ_INT(76, TC_DIAG_CE_COUNT);
     CHECK_EQ_INT(15, TC_DIAG_RE_COUNT);
     CHECK_EQ_INT(TC_CE_SYNTAX, 0);
-    CHECK_EQ_INT(TC_RE_INTEGER_OVERFLOW, 72);
-    CHECK_EQ_INT(TC_RE_TRAP, 86);
+    CHECK_EQ_INT(TC_RE_INTEGER_OVERFLOW, 76);
+    CHECK_EQ_INT(TC_RE_TRAP, 90);
     for (i = 0; i < TC_DIAG_CODE_COUNT; i++) {
         const TcDiagInfo *info = &tc_diag_table[i];
         CHECK(info->symbol != NULL);
@@ -84,7 +84,7 @@ static void test_contract_and_code_table(void) {
             CHECK(info->stage == TC_STAGE_MASK_SEM);
         }
     }
-    CHECK_EQ_INT(72, ce);
+    CHECK_EQ_INT(76, ce);
     CHECK_EQ_INT(15, re);
     CHECK_EQ_INT(12, w_sensitive);
     CHECK_EQ_INT(5, import_codes);

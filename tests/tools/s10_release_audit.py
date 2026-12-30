@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """S10 release audit (test plan S10 / design §12/§14/§15).
 
-Checks the release surface of the 0.0.52 toolchain with frozen 0.0.50
+Checks the release surface of the 0.0.54 toolchain with frozen 0.0.54
 language contracts:
 
-  * closed diagnostic set (72 TC_CE_* + 15 TC_RE_*), no extra codes;
+  * closed diagnostic set (76 TC_CE_* + 15 TC_RE_*), no extra codes;
   * private tc_core static library, no install/export rule, hidden symbols;
   * exactly three private tool entry points (tc, tc-vm, tc-aot), no C host
     public library or embedding API;
@@ -127,14 +127,14 @@ def check_codes(failures: list[str]) -> None:
 
     standard_codes = {
         entry["code"]
-        for entry in parse_standard_codes(read("docs/standards/TC语言及编译器标准-0.0.50.md"))
+        for entry in parse_standard_codes(read("docs/standards/TC语言及编译器标准-0.0.54.md"))
     }
     codes = read("src/diagnostic/codes.inc")
     ce = re.findall(r"\bTC_CE_[A-Z0-9_]+\b", codes)
     re_codes = re.findall(r"\bTC_RE_[A-Z0-9_]+\b", codes)
     implementation_codes = set(ce) | set(re_codes)
-    if len(set(ce)) != 72:
-        failures.append(f"{CASE_ID}: {len(set(ce))} TC_CE_* codes, expected 72")
+    if len(set(ce)) != 76:
+        failures.append(f"{CASE_ID}: {len(set(ce))} TC_CE_* codes, expected 76")
     if len(set(re_codes)) != 15:
         failures.append(
             f"{CASE_ID}: {len(set(re_codes))} TC_RE_* codes, expected 15")
@@ -712,9 +712,9 @@ def check_artifacts(failures: list[str]) -> None:
     finally:
         shutil.rmtree(directory, ignore_errors=True)
     versions = {
-        "tc": ("TC_PROJECT", "tc 0.0.52 (language 0.0.50; project tool)\n"),
-        "tc-vm": ("TC_VM", "tc-vm 0.0.52 (language 0.0.50; reference VM)\n"),
-        "tc-aot": ("TC_AOT", "tc-aot 0.0.52 (language 0.0.50; native AOT)\n"),
+        "tc": ("TC_PROJECT", "tc 0.0.54 (language 0.0.54; project tool)\n"),
+        "tc-vm": ("TC_VM", "tc-vm 0.0.54 (language 0.0.54; reference VM)\n"),
+        "tc-aot": ("TC_AOT", "tc-aot 0.0.54 (language 0.0.54; native AOT)\n"),
     }
     for name, (env, expected) in versions.items():
         proc = subprocess.run([tool(name, env), "--version"],
@@ -790,8 +790,8 @@ def check_docs(failures: list[str]) -> None:
                 failures.append(
                     f"{CASE_ID}: {relative} still says {needle!r}")
     process = read("docs/process/TC发布流程.md")
-    if "TC语言及编译器标准-0.0.50.md" not in process:
-        failures.append(f"{CASE_ID}: release process does not cite the 0.0.50 standard")
+    if "TC语言及编译器标准-0.0.54.md" not in process:
+        failures.append(f"{CASE_ID}: release process does not cite the 0.0.54 standard")
     if "TC语言及编译器标准-0.0.46.md" in process:
         failures.append(f"{CASE_ID}: release process still cites the 0.0.46 standard")
     for needle in ("release-evidence.yml", "release_catalog.py", "release_evidence.py",
@@ -838,26 +838,28 @@ def check_docs(failures: list[str]) -> None:
             failures.append(f"{CASE_ID}: {relative} is still a draft")
     if 'SIGNER_REF = "refs/heads/tc-0.0.52"' not in read("tests/tools/g11_evidence.py"):
         failures.append(f"{CASE_ID}: G11 signer ref is not the 0.0.52 release branch")
-    if "| 工具链版本 | `0.0.52` |" not in read("README.md"):
+    if "| 工具链版本 | `0.0.54` |" not in read("README.md"):
         failures.append(f"{CASE_ID}: README.md has a stale toolchain version")
-    if "| Toolchain version | `0.0.52` |" not in read("README.en.md"):
+    if "| Toolchain version | `0.0.54` |" not in read("README.en.md"):
         failures.append(f"{CASE_ID}: README.en.md has a stale toolchain version")
     for relative, needle in (
-            ("AGENTS.md", "版本：0.0.52 工具链"),
-            ("src/CONTRACTS.md", "Toolchain version: 0.0.52")):
+            ("AGENTS.md", "版本：0.0.54 工具链"),
+            ("src/CONTRACTS.md", "Toolchain version: 0.0.54")):
         if needle not in read(relative):
             failures.append(f"{CASE_ID}: {relative} has a stale toolchain version")
     version_h = read("src/base/version.h")
-    if '#define TC_LANGUAGE_VERSION "0.0.50"' not in version_h:
-        failures.append(f"{CASE_ID}: language version is not 0.0.50")
-    if '#define TC_TOOLCHAIN_VERSION "0.0.52"' not in version_h:
-        failures.append(f"{CASE_ID}: toolchain version is not 0.0.52")
-    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.52(?:\s|\))",
+    if '#define TC_LANGUAGE_VERSION "0.0.54"' not in version_h:
+        failures.append(f"{CASE_ID}: language version is not 0.0.54")
+    if '#define TC_TOOLCHAIN_VERSION "0.0.54"' not in version_h:
+        failures.append(f"{CASE_ID}: toolchain version is not 0.0.54")
+    if "#define TC_CONTRACT_VERSION 3" not in version_h:
+        failures.append(f"{CASE_ID}: contract version is not 3")
+    if not re.search(r"(?m)^\s*project\s*\([^)]*\bVERSION\s+0\.0\.54(?:\s|\))",
                      read("CMakeLists.txt")):
-        failures.append(f"{CASE_ID}: CMake project version is not 0.0.52")
+        failures.append(f"{CASE_ID}: CMake project version is not 0.0.54")
     for changelog in ("CHANGELOG.md", "CHANGELOG.en.md"):
         text = read(changelog)
-        if "0.0.50" not in text:
+        if "0.0.54" not in text:
             failures.append(f"{CASE_ID}: {changelog} lacks the language version")
         if "## [Unreleased]" not in text:
             failures.append(f"{CASE_ID}: {changelog} lacks the current Unreleased entry")
@@ -1178,19 +1180,19 @@ def selftest() -> int:
                                    "name: forged-release-evidence", 1),
          check_release_surface),
         ("CMakeLists.txt",
-         lambda text: text.replace("VERSION 0.0.52", "VERSION 0.0.520"),
+          lambda text: text.replace("VERSION 0.0.54", "VERSION 0.0.540"),
          check_docs),
         ("src/base/version.h",
-         lambda text: text.replace('TC_TOOLCHAIN_VERSION "0.0.52"',
-                                   'TC_TOOLCHAIN_VERSION "0.0.50"', 1),
+          lambda text: text.replace('TC_TOOLCHAIN_VERSION "0.0.54"',
+                                    'TC_TOOLCHAIN_VERSION "0.0.50"', 1),
          check_docs),
         ("tests/tools/g11_evidence.py",
          lambda text: text.replace('SIGNER_REF = "refs/heads/tc-0.0.52"',
                                    'SIGNER_REF = "refs/heads/tc-0.0.50"', 1),
          check_docs),
         ("README.md",
-         lambda text: text.replace("| 工具链版本 | `0.0.52` |",
-                                   "| 工具链版本 | `0.0.50` |", 1),
+          lambda text: text.replace("| 工具链版本 | `0.0.54` |",
+                                    "| 工具链版本 | `0.0.50` |", 1),
          check_docs),
         ("docs/plans/TC开发计划-0.0.51.md",
          lambda text: text.replace("文档状态：已冻结", "文档状态：重建版草案", 1),
@@ -1316,7 +1318,7 @@ def selftest() -> int:
              '  push:\n    branches: [master, "tc-0.0.*"]\n    tags: ["v*"]\n', 1),
          check_release_surface),
         ("docs/process/TC发布流程.md",
-         lambda text: text.replace("TC语言及编译器标准-0.0.50.md",
+          lambda text: text.replace("TC语言及编译器标准-0.0.54.md",
                                    "TC语言及编译器标准-0.0.46.md"),
          check_docs),
         ("docs/process/TC发布流程.md",

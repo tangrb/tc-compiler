@@ -1,12 +1,12 @@
 {
   "schema": "tc-g17-phase-spec-v2",
   "version": "0.0.54",
-  "status": "draft",
+  "status": "frozen",
   "freeze": {
-    "frozen": false,
+    "frozen": true,
     "required_before_implementation": true,
-    "commit": null,
-    "note": "0.0.54 redesign draft; G17a/G17b/G17c contracts must be frozen in a new M0 commit before product implementation."
+    "commit": "820b1ef9cab018be37a4875f66c4ee0dc2107ecd",
+    "note": "M0 baseline contract is bound to this commit; the commit containing this PhaseSpec records the completed freeze."
   },
   "gates": [
     {
