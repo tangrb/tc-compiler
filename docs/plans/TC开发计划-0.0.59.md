@@ -63,7 +63,7 @@
 
 - 冻结 G22 manifest 快照，绑定 G20/G21 gate tag。
 - 完成四 profile asm/obj/elf/flat、确定性、对抗和发布审计。
-- 生成 `gate-v0.0.59`，关闭 G22。
+- 生成 `gate-v0.0.59-g22`，关闭 G22。
 
 ## 4. 测试体系
 
@@ -95,7 +95,7 @@ G22 通过必须同时满足：
 6. 中断/任务 ABI 只在声明 profile 验证，未支持 profile 显式拒绝。
 7. 不增加源码级 C FFI、公共 C 符号或 C 类型系统。
 8. 确定性、产物审计、对抗、全套 CTest、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
-9. 无 SKIP；`gate-v0.0.59`、manifest 快照和回滚说明完整。
+9. 无 SKIP；`gate-v0.0.59-g22`、manifest 快照和回滚说明完整。
 
 ## 7. 复现入口
 
@@ -104,11 +104,11 @@ ctest --test-dir .tmp/build --output-on-failure -R '^(toolchain\.(runtime_layout
 python3 tests/closeout.py --build-dir .tmp/build
 ```
 
-新增套件在 M0b 注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
+新增套件在 M0 冻结并完成测试注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
 
 ## 8. 交付
 
 - 0.0.59 工具链版本、目标 manifest schema 和 G22 记录。
-- `gate-v0.0.59`、四 profile manifest 快照与 R3 证据。
+- `gate-v0.0.59-g22`、四 profile manifest 快照与 R3 证据。
 - manifest 生成器、ELF/归档解码器和产物审计套件。
 - README、AGENTS、CHANGELOG、文档地图和测试 README 同步。

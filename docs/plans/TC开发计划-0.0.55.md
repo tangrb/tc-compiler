@@ -65,7 +65,7 @@
 ### M3：验证与 gate
 
 - 完成 Region Oracle、逃逸对抗、递归/`D`/栈预算和四 profile 回归。
-- 生成 `gate-v0.0.55`，关闭 G18。
+- 生成 `gate-v0.0.55-g18`，关闭 G18。
 
 ## 4. 测试体系
 
@@ -99,7 +99,7 @@ G18 通过必须同时满足：
 7. VM/AOT 在四 profile、W32/W64、checked/release 下栈预算、trap 和调试行为一致。
 8. 独立 Region Oracle、SLI 审计和负向变异通过。
 9. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
-10. 无 SKIP；`gate-v0.0.55`、证据和回滚说明完整。
+10. 无 SKIP；`gate-v0.0.55-g18`、证据和回滚说明完整。
 
 ## 7. 复现入口
 
@@ -108,11 +108,11 @@ ctest --test-dir .tmp/build --output-on-failure -R '^(runtime\.|vm\.|backend\.|c
 python3 tests/closeout.py --build-dir .tmp/build
 ```
 
-新增套件在 M0b 注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
+新增套件在 M0 冻结并完成测试注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
 
 ## 8. 交付
 
 - 0.0.55 工具链版本、Region schema 和 G18 记录。
-- `gate-v0.0.55` 与 R2 证据。
+- `gate-v0.0.55-g18` 与 R2 证据。
 - SLI Region 模板、固定 mark 栈、generation shadow 和静态预算工具。
 - README、AGENTS、CHANGELOG、文档地图和测试 README 同步。

@@ -29,7 +29,7 @@ English: [README.en.md](README.en.md)。
 | --- | --- |
 | [TC 语言及编译器标准 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | clean-sheet 实现基线：语法、语义、诊断、编译器实现要求与平台档案（80 码） |
 | [TC 语言及编译器标准 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 已冻结并发布：AOT 内联汇编、52 源码 opcode、87 诊断与私有 intrinsics 边界 |
-| [TC 语言及编译器标准 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 草案：source root/package 模型、点号模块路径、最小枚举、91 诊断与契约 3 |
+| [TC 语言及编译器标准 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 草案：source root/package 模型、点号模块路径、最小枚举、裸指针地址复用限制、91 诊断与契约 3 |
 
 ### 详细设计
 
@@ -44,8 +44,9 @@ English: [README.en.md](README.en.md)。
 | [TC 前端内存优化设计 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | 前端生命周期、容器、parse、DI、retained index、IR 所有权与遥测 |
 | [TC 编译性能架构与算法复杂度设计 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、字段/CT/标签索引、确定性直接映射、遥测与 AOT 源文件定位 |
 | [TC 阶段共同契约 0.0.51–0.0.61](designs/TC阶段共同契约-0.0.51-0.0.61.md) | 跨阶段不变量、SLI、能力矩阵、确定性事件、资源记账、验收矩阵与 M0 冻结清单 |
-| [TC 发布目录与证据模型 0.0.54](designs/TC发布目录与证据模型-0.0.54.md) | Release catalog、gate tag、Release Evidence、CI 分层与跨宿主身份契约 |
+| [TC 发布目录与证据模型 0.0.54](designs/TC发布目录与证据模型-0.0.54.md) | Release catalog、gate evidence 引用、Gate/Phase/Release Evidence 分层、CI 分层与测量宿主派生契约 |
 | [TC 模块路径与枚举详细设计 0.0.54](designs/TC模块路径与枚举设计-0.0.54.md) | G17a source root、规范包身份、点号 import、旧 import 兼容、std 保留根与 G17b 枚举 lowering |
+| [TC 动态内存与宿主对象详细设计 0.0.54](designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17c 裸指针限制、槽位代际、显式堆/metadata 预算、per-profile 类型描述符、allocator 与 `std.mem` |
 
 #### 0.0.51–0.0.61 阶段详细设计
 
@@ -78,7 +79,7 @@ English: [README.en.md](README.en.md)。
 | [TC 开发计划 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
-| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c 草案范围、模块路径、枚举、API、registry、metadata、Oracle 与回滚契约 |
+| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c 草案范围、模块路径、枚举、heap/metadata、API suffix、Oracle 适用性与回滚契约 |
 | [TC 开发计划 0.0.54](plans/TC开发计划-0.0.54.md) | Package 模型、点号模块路径、枚举、SLI、类型描述符、metadata、typed allocator 与三 gate 验收 |
 | [TC 开发计划 0.0.55](plans/TC开发计划-0.0.55.md) | Region、固定 mark 深度、SLI 逃逸、预算与 G18 验收 |
 | [TC 开发计划 0.0.56](plans/TC开发计划-0.0.56.md) | G19a 调用方缓冲 I/O、G19b Region 格式化与兼容性验收 |
@@ -113,11 +114,13 @@ English: [README.en.md](README.en.md)。
 | [0.0.53 G16c 记录](gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS 结论、evidence commit、rollback tag、证据入口与当前限制 |
 | [0.0.52 G16 记录](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b 核心前端内存与规模扩展门禁、Bfa/Bfb、M4 N/A、证据 bundle 与正式发布状态 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
-| [Release catalog schema](gates/schemas/release-catalog.schema.json) | 发布列车、正式版本、phase/gate tag 与 commit 目录的机器可读形状 |
-| [Release evidence schema](gates/schemas/release-evidence.schema.json) | 最终候选、gate、CI/ASan/G11、host matrix 与 artifact 哈希的总证据形状 |
+| [Release catalog schema](gates/schemas/release-catalog.schema.json) | 发布列车、正式版本、phase/gate tag、commit、`not_applicable` gate 与不可变 gate evidence 引用的机器可读形状 |
+| [Release evidence schema](gates/schemas/release-evidence.schema.json) | 最终候选、passed gate evidence、条件 gate N/A record、CI/ASan/G11、measurement host matrix、assembly host 与 artifact 哈希的总证据形状 |
+| [Gate N/A schema](gates/schemas/gate-na.schema.json) | 条件 gate 或条件项未启动时的显式 N/A 决策记录 |
+| [Conditional item completed schema](gates/schemas/gate-conditional.schema.json) | 普通条件项完成时的能力计数、证据路径与 SHA-256 绑定 |
 | [G17 PhaseSpec schema](gates/schemas/g17-phase-spec.schema.json) | G17 M0 机器可读契约形状 |
-| [G17 private contracts schema](gates/schemas/g17-contracts.schema.json) | SLI、类型描述符、metadata、对象句柄与分配器报告形状 |
-| [G17 evidence schema](gates/schemas/g17-evidence.schema.json) | G17 gate evidence 的 profile、Oracle、变异与 artifact 形状 |
+| [G17 private contracts schema](gates/schemas/g17-contracts.schema.json) | SLI、per-profile 类型描述符、metadata、槽位代际记录与 heap-offset allocator 报告形状 |
+| [G17 evidence schema](gates/schemas/g17-evidence.schema.json) | G17 gate evidence 的 profile、适用 Oracle/mutation、contract 文件表与 artifact 形状 |
 | [候选验收 bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | candidate/ASan bundle 的内容身份、阶段汇总、证据与文件哈希 |
 | [候选验收 bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | bundle 的仓库、工作流、run、event、ref、时间与 runner 身份 |
 | [前端内存报告 schema](gates/schemas/frontend-memory-report.schema.json) | 0.0.52 确定性核心报告与完整观测报告的字段、类型和 RSS 边界 |

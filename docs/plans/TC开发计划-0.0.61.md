@@ -69,7 +69,7 @@ O2 获得首批确定性、可逐项关闭的 TAC 优化，且不改变静态接
 ### M4：gate 与 R4 发布
 
 - 完成性能计数、全套对抗、closeout 和发布审计。
-- 生成 `gate-v0.0.61`，关闭 G24，执行 R4 正式 Release。
+- 生成 `gate-v0.0.61-g24`，关闭 G24，执行 R4 正式 Release。
 
 ## 4. 测试体系
 
@@ -106,7 +106,7 @@ G24 通过必须同时满足：
 9. 四 profile、W32/W64、checked、ABI、差分、独立语义 Oracle 和对抗通过。
 10. 性能使用指令数、产物尺寸和分配次数证明；时间/RSS 只作观测。
 11. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
-12. 无 SKIP；`gate-v0.0.61`、证据和回滚说明完整；R4 正式 Release 一致。
+12. 无 SKIP；`gate-v0.0.61-g24`、证据和回滚说明完整；R4 正式 Release 一致。
 
 ## 7. 复现入口
 
@@ -115,11 +115,11 @@ ctest --test-dir .tmp/build --output-on-failure -R '^(contract\.|ir\.|vm\.|backe
 python3 tests/closeout.py --build-dir .tmp/build
 ```
 
-新增套件在 M0b 注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
+新增套件在 M0 冻结并完成测试注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
 
 ## 8. 交付
 
 - 0.0.61 工具链版本、pass schema 和 G24 记录。
-- `gate-v0.0.61` 与 R4 正式 Release。
+- `gate-v0.0.61-g24` 与 R4 正式 Release。
 - O0/O2 pass 管线、首批四个 pass、分析失效和源观察映射。
 - README、AGENTS、CHANGELOG、文档地图和测试 README 同步。

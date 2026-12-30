@@ -179,6 +179,7 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "workflow_run.head_repository.full_name == github.repository",
             "github.event.workflow_run.event == 'workflow_dispatch'",
             "github.event.workflow_run.conclusion == 'success'",
+             "      - name: Configure and build audited commit\n",
             "      - name: Download final release evidence\n",
             "release-evidence-bundle",
             "git tag -a \"$RELEASE_TAG\"",
@@ -189,15 +190,6 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "--build-dir build",
             "candidate-acceptance-bundle",
             "asan-acceptance-bundle",
-            "g16a-evidence-bundle",
-            "g16b-evidence-bundle",
-            "g16c-evidence-bundle",
-            "tests/tools/frontend_memory_attestation.py",
-            "tests/tools/frontend_performance_evidence.py",
-            "--gate G16a --check .tmp/g16a-evidence",
-            "--gate G16b --check .tmp/g16b-evidence",
-            "--bundle .tmp/g16c-evidence",
-            "--require-attestation",
             "--workflow .github/workflows/ci.yml",
             '--ref "$CANDIDATE_REF"',
             '--commit "$RELEASE_COMMIT"',
@@ -253,48 +245,13 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
         failures.append(f"{CASE_ID}: release must reuse candidate bundles, not rerun full phases")
     if workflow.count("tests/tools/acceptance_bundle.py verify") != 2:
         failures.append(f"{CASE_ID}: release must verify both candidate and ASan bundles")
-    if workflow.count("tests/tools/frontend_memory_attestation.py") != 2:
-        failures.append(f"{CASE_ID}: release must verify both G16a and G16b evidence bundles")
-    require(
-        "python3 tests/tools/frontend_memory_attestation.py \\\n"
-        "            --gate G16a --check .tmp/g16a-evidence \\\n"
-        "            --build-dir build \\\n"
-        "            --repo \"$GITHUB_REPOSITORY\" \\\n"
-        "            --workflow .github/workflows/ci.yml \\\n"
-        "            --ref \"$CANDIDATE_REF\" \\\n"
-        "            --commit \"$RELEASE_COMMIT\"",
-        "G16a attestation is not bound to the audited repository, workflow, candidate ref and commit")
-    require(
-        "python3 tests/tools/frontend_memory_attestation.py \\\n"
-        "            --gate G16b --check .tmp/g16b-evidence \\\n"
-        "            --build-dir build \\\n"
-        "            --repo \"$GITHUB_REPOSITORY\" \\\n"
-        "            --workflow .github/workflows/ci.yml \\\n"
-        "            --ref \"$CANDIDATE_REF\" \\\n"
-        "            --commit \"$RELEASE_COMMIT\"",
-        "G16b attestation is not bound to the audited repository, workflow, candidate ref and commit")
-    require(
-        "python3 tests/tools/frontend_performance_evidence.py verify \\\n"
-        "            --bundle .tmp/g16c-evidence \\\n"
-        "            --repo \"$GITHUB_REPOSITORY\" \\\n"
-        "            --workflow .github/workflows/ci.yml \\\n"
-        "            --ref \"$CANDIDATE_REF\" \\\n"
-        "            --commit \"$RELEASE_COMMIT\" --require-attestation",
-        "G16c attestation is not bound to the audited repository, workflow, candidate ref and commit")
-    g16a_download = workflow.find('gh run download "$CI_RUN_ID" --name g16a-evidence-bundle')
-    g16b_download = workflow.find('gh run download "$CI_RUN_ID" --name g16b-evidence-bundle')
-    g16c_download = workflow.find('gh run download "$CI_RUN_ID" --name g16c-evidence-bundle')
-    g16a_verify = workflow.find("--gate G16a --check .tmp/g16a-evidence")
-    g16b_verify = workflow.find("--gate G16b --check .tmp/g16b-evidence")
-    g16c_verify = workflow.find("--bundle .tmp/g16c-evidence")
-    if not 0 <= g16a_download < g16a_verify:
-        failures.append(f"{CASE_ID}: G16a evidence is verified before its signed artifact is downloaded")
-    if not 0 <= g16b_download < g16b_verify:
-        failures.append(f"{CASE_ID}: G16b evidence is verified before its signed artifact is downloaded")
-    if not 0 <= g16c_download < g16c_verify:
-        failures.append(f"{CASE_ID}: G16c evidence is verified before its signed artifact is downloaded")
     if workflow.count("--build-dir build") != 4:
         failures.append(f"{CASE_ID}: bundle verification must bind the audited build")
+    for legacy in ("g16a-evidence-bundle", "g16b-evidence-bundle",
+                   "g16c-evidence-bundle", ".tmp/g16a-evidence",
+                   ".tmp/g16b-evidence", ".tmp/g16c-evidence"):
+        if legacy in workflow:
+            failures.append(f"{CASE_ID}: release must consume catalog gate evidence, not {legacy}")
     require(
         "group: release-${{ github.event.workflow_run.head_branch || github.ref_name }}\n"
         "  cancel-in-progress: false",
@@ -342,11 +299,13 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "release branch-diff base is not bound to a previous stable tag")
     evidence_download = workflow.find("- name: Download final release evidence")
     evidence_verify = workflow.find("python3 tests/tools/release_evidence.py verify")
+    build_step = workflow.find("- name: Configure and build audited commit")
     tag_create = workflow.find('git tag -a "$RELEASE_TAG"')
     gate_check = workflow.find('train_id="$(python3 tests/tools/release_catalog.py --query-train "$RELEASE_TAG")"')
     bundle_step = workflow.find("- name: Verify candidate acceptance bundles")
     output_write = workflow.find("printf 'commit=%s\\ntag=%s\\n'")
-    if not 0 <= evidence_download < evidence_verify < tag_create < gate_check < output_write < bundle_step:
+    if not 0 <= build_step < evidence_download < evidence_verify < tag_create < \
+            gate_check < output_write < bundle_step:
         failures.append(f"{CASE_ID}: release evidence, tag, gate and bundle checks are out of order")
     require_pattern(
         r"s10_release_audit\.py\s+--check\s+\\\s*\n\s*"
@@ -421,8 +380,9 @@ def check_release_evidence_workflow(failures: list[str]) -> None:
             "gh workflow run ci.yml", "-f release_evidence=true",
             "gh workflow run asan.yml", "gh run watch",
             "release_evidence.py collect", "release_evidence.py verify",
+             "--build-dir build",
+             "TC_FRONTEND_MEMORY_STATS=ON",
             "g11_evidence.py --check",
-            "HOST_RUNNER:", "vars.TC_RELEASE_MACOS_RUNNER", '--host-runner "$HOST_RUNNER"',
             "actions: write",
             "--fetch --no-attestation",
             "subject-path: .tmp/release-evidence/release-evidence.json",
@@ -431,6 +391,11 @@ def check_release_evidence_workflow(failures: list[str]) -> None:
             failures.append(f"{CASE_ID}: release evidence workflow lacks {needle!r}")
     if "pull_request:" in text or "push:" in text:
         failures.append(f"{CASE_ID}: release evidence workflow must be manual-only")
+    if "TC_ENABLE_AOT_TESTS=OFF" in text:
+        failures.append(f"{CASE_ID}: release evidence build must retain full CTest registration")
+    for inferred in ("--host-os", "--host-arch", "--host-runner"):
+        if inferred in text:
+            failures.append(f"{CASE_ID}: release evidence must not infer {inferred}")
     if text.count("select(.headBranch") != 5:
         failures.append(f"{CASE_ID}: release evidence must bind CI, ASan and G11 runs to the candidate branch")
 
@@ -440,6 +405,19 @@ def check_release_gate_surface(failures: list[str]) -> None:
     if not script.is_file():
         failures.append(f"{CASE_ID}: release gate evidence script is missing")
         return
+    for relative in ("docs/gates/schemas/gate-na.schema.json",
+                     "docs/gates/schemas/gate-conditional.schema.json"):
+        if not (ROOT / relative).is_file():
+            failures.append(f"{CASE_ID}: conditional evidence schema is missing: {relative}")
+    for relative, version, item in (
+            ("docs/gates/TC-0.0.52-M4-NA.json", "0.0.52", "M4"),
+            ("docs/gates/TC-0.0.53-streaming_lexer-NA.json", "0.0.53",
+             "streaming_lexer")):
+        try:
+            payload = json.loads((ROOT / relative).read_text(encoding="utf-8"))
+            release_gate_evidence.validate_na_record(payload, version, item, ROOT)
+        except (OSError, ValueError, release_gate_evidence.GateEvidenceError) as exc:
+            failures.append(f"{CASE_ID}: invalid conditional N/A record {relative}: {exc}")
     phase_spec = ROOT / "docs/plans/TC-PhaseSpec-0.0.52.json"
     try:
         payload = json.loads(phase_spec.read_text(encoding="utf-8"))
@@ -605,6 +583,9 @@ def check_release_surface(failures: list[str]) -> None:
             "subject-path: .tmp/g16c-evidence/evidence.json",
             "tests/tools/frontend_performance_evidence.py",
             "--host-ctest-report-dir .tmp/acceptance/ci-g16c-host",
+             "measurement-host-report",
+             "tc-measurement-host-v1",
+             "--measurement-host-report .tmp/measurement-host/host-report.json",
             "--rollback-tag \"$G16C_TAG\"",
              "name: g16-host-ctest",
              "--host-ctest-report-dir .tmp/acceptance/ci-host"):
@@ -616,6 +597,23 @@ def check_release_surface(failures: list[str]) -> None:
     if ci_workflow.count("--host-ctest-report-dir .tmp/acceptance/ci-g16c-host") != 2:
         failures.append(
             f"{CASE_ID}: CI must bind G16c host evidence in the G16c and candidate bundles")
+    host_acceptance = ci_workflow.find("- name: Record macOS G16c host acceptance")
+    host_report = ci_workflow.find("- name: Record measurement host identity")
+    host_upload = ci_workflow.find("- name: Upload measurement host report")
+    if not 0 <= host_acceptance < host_report < host_upload:
+        failures.append(f"{CASE_ID}: measurement host report must follow host acceptance")
+    host_section = ci_workflow[ci_workflow.find("  test-host:"):]
+    host_section = host_section.split("\n  candidate-bundle:", 1)[0]
+    for needle in (
+            'HOST_RUNNER_LABEL: ${{ github.event_name == '
+            "'workflow_dispatch' && inputs.release_evidence && "
+            "vars.TC_RELEASE_MACOS_RUNNER || 'macos-15' }}",
+            'state.get("identity", {}).get("head")',
+            '"test_ids": sorted(test_ids)'):
+        if needle not in host_section:
+            failures.append(f"{CASE_ID}: measurement host identity lacks {needle!r}")
+    if '"test_ids": [' in host_section:
+        failures.append(f"{CASE_ID}: measurement host test_ids must be derived from acceptance")
     for name in ("tc", "tc-vm", "tc-aot"):
         if f"add_executable({name} " not in driver:
             failures.append(f"{CASE_ID}: missing CLI entry point {name}")
@@ -797,7 +795,7 @@ def check_docs(failures: list[str]) -> None:
     if "TC语言及编译器标准-0.0.46.md" in process:
         failures.append(f"{CASE_ID}: release process still cites the 0.0.46 standard")
     for needle in ("release-evidence.yml", "release_catalog.py", "release_evidence.py",
-                   "Release Evidence", "G16a/G16b/G16c", "R2"):
+                   "Release Evidence", "列车全部 passed gate", "not_applicable", "R2"):
         if needle not in process:
             failures.append(f"{CASE_ID}: release process does not require {needle}")
     release_steps = re.findall(
@@ -1088,21 +1086,14 @@ def selftest() -> int:
                                    "true", 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace("tests/tools/frontend_memory_attestation.py",
-                                   "true", 1),
+         lambda text: text.replace("release_gate_evidence.py", "true", 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace("g16a-evidence-bundle", "forged-g16a-bundle", 1),
+         lambda text: text.replace("--build-dir build", "--build-dir forged", 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace("g16b-evidence-bundle", "forged-g16b-bundle", 1),
-         check_release_surface),
-        (".github/workflows/release.yml",
-         lambda text: text.replace("g16c-evidence-bundle", "forged-g16c-bundle"),
-         check_release_surface),
-        (".github/workflows/release.yml",
-         lambda text: text.replace("tests/tools/frontend_performance_evidence.py verify",
-                                   "true", 1),
+         lambda text: text.replace("release-evidence-bundle",
+                                   "forged-bundle", 1),
          check_release_surface),
         (".github/workflows/ci.yml",
          lambda text: text.replace("g16-evidence:", "g16-evidence-disabled:", 1),
@@ -1168,7 +1159,8 @@ def selftest() -> int:
          lambda text: text.replace("select(.headBranch", "select(.databaseId", 1),
          check_release_surface),
         (".github/workflows/release-evidence.yml",
-         lambda text: text.replace('--host-runner "$HOST_RUNNER"', "--host-runner forged", 1),
+         lambda text: text.replace("release_evidence.py collect",
+                                   "release_evidence.py collect --host-os forged", 1),
          check_release_surface),
         (".github/workflows/release-evidence.yml",
          lambda text: text.replace(
@@ -1308,7 +1300,7 @@ def selftest() -> int:
          lambda text: text.replace("release_evidence:", "release_evidence_disabled:", 1),
          check_release_surface),
         (".github/workflows/ci.yml",
-         lambda text: text.replace("vars.TC_RELEASE_MACOS_RUNNER", "macos-15", 1),
+         lambda text: text.replace("vars.TC_RELEASE_MACOS_RUNNER", "macos-15"),
          check_release_surface),
         (".github/workflows/ci.yml",
          lambda text: text.replace("inputs.release_evidence", "false"),

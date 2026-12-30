@@ -275,7 +275,7 @@ def validate_phase_spec(payload: object) -> dict:
             enums["unique_values"] is True and enums["default_start"] == 0 and
             enums["scoped_variants"] is True, "enum value contract drifted")
     require(enums["representation"] == "all_underlying_bit_patterns" and
-            enums["explicit_value_visibility"] == "previous_variants_and_defined_consts" and
+            enums["explicit_value_visibility"] == "previous_same_enum_variants_and_imported_public_consts" and
             enums["explicit_value_evaluation"] == "ct_source_order" and
             enums["explicit_value_literal_typing"] == "underlying_type_category_and_sign_then_ct_range_check" and
             enums["explicit_value_evaluation_failure"] == "TC_CE_CONST_*" and

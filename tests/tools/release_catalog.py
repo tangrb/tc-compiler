@@ -197,16 +197,23 @@ def validate_catalog(payload: object, *, root: Path = ROOT) -> dict:
                         f"{gate_label}.id is invalid")
                 require(gate_id not in gate_ids, f"duplicate gate {gate_id}")
                 gate_ids.add(gate_id)
-                gate_status = status_value(gate["status"], {"planned", "active", "passed"},
-                                           f"{gate_label}.status")
-                gate_tag = validate_gate_tag(gate["tag"], phase_version, gate_id, gate_label)
-                if gate_status != "passed":
-                    base_tag = f"gate-v{phase_version}" if gate_id == "G15" else \
-                        f"gate-v{phase_version}-{gate_id.lower()}"
-                    require(gate_tag == base_tag,
-                            f"{gate_label} cannot use a revision tag before passing")
-                require(gate_tag not in gate_tags, f"duplicate gate tag {gate_tag}")
-                gate_tags.add(gate_tag)
+                gate_status = status_value(
+                    gate["status"], {"planned", "active", "passed", "not_applicable"},
+                    f"{gate_label}.status")
+                if gate_status == "not_applicable":
+                    require(gate["tag"] is None and gate["commit"] is None and
+                            gate["evidence"] is None,
+                            f"{gate_label} N/A gate cannot have a tag, commit or evidence")
+                else:
+                    gate_tag = validate_gate_tag(gate["tag"], phase_version, gate_id,
+                                                 gate_label)
+                    if gate_status != "passed":
+                        base_tag = f"gate-v{phase_version}" if gate_id == "G15" else \
+                            f"gate-v{phase_version}-{gate_id.lower()}"
+                        require(gate_tag == base_tag,
+                                f"{gate_label} cannot use a revision tag before passing")
+                    require(gate_tag not in gate_tags, f"duplicate gate tag {gate_tag}")
+                    gate_tags.add(gate_tag)
                 gate_commit = commit_value(gate["commit"], f"{gate_label}.commit",
                                            nullable=True)
                 if gate_status == "passed":
@@ -218,19 +225,20 @@ def validate_catalog(payload: object, *, root: Path = ROOT) -> dict:
                 else:
                     require(gate_commit is None, f"{gate_label}.commit must be null")
                     require(gate["evidence"] is None,
-                            f"{gate_label} cannot have evidence before passing")
+                            f"{gate_label} cannot have evidence before passing or N/A")
                 validate_evidence_ref(gate["evidence"], f"{gate_label}.evidence",
                                       nullable=True)
                 if phase_status == "passed":
-                    require(gate_status == "passed",
-                            f"{gate_label} must pass when its phase passes")
+                    require(gate_status in {"passed", "not_applicable"},
+                            f"{gate_label} must pass or be N/A when its phase passes")
                 if phase_status == "planned":
                     require(gate_status == "planned",
                             f"{gate_label} must be planned when its phase is planned")
                 if train_status == "released":
-                    require(phase_status == "passed" and gate_status == "passed" and
-                            gate_commit is not None,
-                            f"{gate_label} must pass in a released train")
+                    require(phase_status == "passed" and
+                            gate_status in {"passed", "not_applicable"} and
+                            (gate_status == "not_applicable" or gate_commit is not None),
+                            f"{gate_label} must pass or be N/A in a released train")
         require(phases[-1]["version"] == release_version,
                 f"{train_label} release version must match its final phase")
     return catalog
@@ -429,6 +437,21 @@ def selftest() -> int:
                 "sha256": "c" * 64,
             }})
         validate_catalog(value, root=root)
+        value = copy.deepcopy(base)
+        value["trains"][1]["phases"][0]["gates"][0].update({
+            "status": "not_applicable", "tag": None, "commit": None,
+            "evidence": None,
+        })
+        validate_catalog(value, root=root)
+        value = copy.deepcopy(base)
+        value["trains"][1]["phases"][0]["gates"][0]["tag"] = "gate-v0.0.54"
+        mutants.append(("modern-bare-gate-tag", value))
+        value = copy.deepcopy(base)
+        value["trains"][1]["phases"][0]["gates"][0].update({
+            "status": "not_applicable", "tag": "gate-v0.0.54-g17a",
+            "commit": None, "evidence": None,
+        })
+        mutants.append(("na-gate-with-tag", value))
         for name, mutant in mutants:
             try:
                 validate_catalog(mutant, root=root)

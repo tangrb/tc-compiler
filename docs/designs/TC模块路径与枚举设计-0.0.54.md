@@ -385,5 +385,5 @@ G17b 新增：
 - G17b 通过后生成 `gate-v0.0.54-g17b`。
 - G17c 依赖 G17a，完成动态内存与 `std.mem` 后生成 `gate-v0.0.54-g17c`。
 - 每个 gate 独立 evidence bundle、独立回滚；不得移动旧 tag。
-- 0.0.54 只生成 Gate/Phase Evidence；R2 最终候选的 Release Evidence 绑定列车全部 gate，并继续以 `v0.0.56` 发布。
+- 0.0.54 只生成 Gate Evidence；Phase Evidence 仅在 schema/verifier 冻结后可选生成。R2 最终候选的 Release Evidence 绑定列车全部 passed gate 与 `not_applicable` gate 的 N/A record，并继续以 `v0.0.56` 发布。
 - 标准 §14.4 第 10、11 项是本设计的强制验收基线；Gate/Phase/Release Evidence 的目录与 tag 规则以 [TC 发布目录与证据模型 0.0.54](TC发布目录与证据模型-0.0.54.md) 和 release catalog 为准。

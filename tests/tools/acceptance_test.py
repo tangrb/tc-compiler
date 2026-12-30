@@ -33,6 +33,16 @@ def main() -> int:
         return 2
     build_dir = Path(sys.argv[1]).resolve()
     test_jobs = acceptance.cache_value(build_dir, "TC_TEST_JOBS") or "1"
+    check(acceptance.relative_path_parts("evidence/ctest/log") ==
+          ("evidence", "ctest", "log"),
+          "canonical POSIX evidence paths must be accepted")
+    for invalid_path in (r"..\escape.json", r"foo\bar.json", r"C:\outside.json"):
+        try:
+            acceptance.relative_path_parts(invalid_path)
+        except acceptance.AcceptanceError:
+            check(True, "non-portable evidence path must be rejected")
+        else:
+            check(False, "non-portable evidence path must be rejected")
 
     items = [acceptance.Item(id=f"item-{index}", kind="ctest",
                              weight=weight)

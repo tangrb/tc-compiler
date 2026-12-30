@@ -112,14 +112,15 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 176 项（fast 94），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c rollback tag 为 `gate-v0.0.53-g16c`。
+默认构建注册 176 项（fast 94），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c active rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
+0.0.54/G17 仍为 M0 v2 设计草案；`toolchain.g17_contract`、`g17_evidence.py` 与 `gate_evidence.py` 校验设计契约和证据语义，产品实现尚未开始。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics
 构建上运行完整 core/gates/closeout，push 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的
 `frontend.memory_reproducible` 与 `frontend.performance_time`；
 macOS build、host 与 G16 准备合并为单个 job，避免多次获取 hosted runner；`frontend.memory_time` 在 macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后组装、签名和上传最终 bundle；
 `conformance.s10_long_branch` 日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。发布工作流变更必须保持自动/手动 tag 的
-commit/tag、candidate/ASan bundle 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止
+commit/tag、catalog gate evidence 引用、candidate/ASan bundle、measurement host report 与签名 G11 证据门禁、action SHA 固定、默认只读权限、禁止
 `pull_request_target` 和失败开放步骤，并通过 `adversarial.release_workflow` 与 `release.s10_audit`。
 AOT 差分/工具链测试需要
 `clang`、`llvm-ar`、`llvm-nm`、`ld.lld`、`qemu-system-aarch64`、`qemu-system-arm` 与

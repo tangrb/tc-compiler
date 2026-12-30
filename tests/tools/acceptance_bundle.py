@@ -297,6 +297,16 @@ def create_bundle(args: argparse.Namespace) -> dict:
             "summary": discovered[phase]["summary"],
             "records": records,
         }
+    host_reports = getattr(args, "measurement_host_reports", None) or []
+    for index, source in enumerate(host_reports):
+        source = Path(source).resolve()
+        target_relative = Path(f"host-report-{index}.json")
+        target = output / target_relative
+        try:
+            acceptance.copy_evidence_file(source.parent, source.name,
+                                          acceptance.file_digest(source)[0], target)
+        except acceptance.AcceptanceError as exc:
+            raise BundleError(str(exc)) from exc
     files = []
     for path in sorted(output.rglob("*")):
         if path.is_file() and not path.is_symlink() and path.name != "manifest.json":
@@ -673,6 +683,8 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--gates-report-dir", type=Path, required=True)
     create.add_argument("--closeout-report-dir", type=Path)
     create.add_argument("--host-ctest-report-dir", dest="host_ctest_report_dirs",
+                        action="append", type=Path, default=[])
+    create.add_argument("--measurement-host-report", dest="measurement_host_reports",
                         action="append", type=Path, default=[])
     create.add_argument("--output", type=Path, required=True)
     create.add_argument("--repository", required=True)

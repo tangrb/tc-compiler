@@ -36,7 +36,6 @@ jobs:
       TRAIN: ${{ inputs.train }}
       CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
       CANDIDATE_REF: ${{ inputs.ref }}
-      HOST_RUNNER: ${{ vars.TC_RELEASE_MACOS_RUNNER || 'macos-15' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout candidate
@@ -128,7 +127,7 @@ jobs:
       - name: Build candidate binary
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=clang -DTC_ENABLE_AOT_TESTS=OFF
+            -DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON
           cmake --build build --target tc -j "$(nproc)"
 
       - name: Collect and generate release evidence
@@ -143,8 +142,7 @@ jobs:
             --ci-run-id "${{ steps.runs.outputs.ci }}" \
             --asan-run-id "${{ steps.runs.outputs.asan }}" \
             --g11-run-id "${{ steps.runs.outputs.g11 }}" \
-            --ref "$CANDIDATE_REF" \
-            --host-os macos-15 --host-arch arm64 --host-runner "$HOST_RUNNER"
+            --ref "$CANDIDATE_REF"
 
       - name: Verify release evidence
         run: |
@@ -155,6 +153,7 @@ jobs:
             --candidate-commit "$CANDIDATE_COMMIT" \
             --workflow .github/workflows/ci.yml \
             --ref "$CANDIDATE_REF" \
+            --build-dir build \
             --fetch --no-attestation
 
       - name: Verify signed G11 evidence
@@ -175,5 +174,5 @@ jobs:
           name: release-evidence-bundle
           path: .tmp/release-evidence/
           include-hidden-files: true
-          retention-days: 30
+          retention-days: 90
           if-no-files-found: error

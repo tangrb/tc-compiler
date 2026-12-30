@@ -4,7 +4,7 @@
 
 本文规定 TC 编译器从 0.0.51 到 0.0.61 的产品结果、工程阶段、依赖顺序、门禁与发布列车。它是开发规划，不改变当前语言契约；任一版本涉及语法、opcode、诊断、ABI 或可观察语义变化时，必须先冻结对应版本的标准与设计，再进入实现。
 
-当前已发布基线为 0.0.52 工具链，语言与契约为 0.0.50/2，G0–G16c 全部通过，v0.0.52 已正式发布。0.0.53/G16c 已 PASS，evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；0.0.54/G17 M0 v2 规划草案已同步，尚未进入产品实现；0.0.48–0.0.51 已交付范围、标准、设计与门禁结论不变。
+当前已发布基线为 0.0.52 工具链，语言与契约为 0.0.50/2，G0–G16c 全部通过，v0.0.52 已正式发布。0.0.53/G16c 已 PASS，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；0.0.54/G17 M0 v2 规划草案已同步，尚未进入产品实现；0.0.48–0.0.51 已交付范围、标准、设计与门禁结论不变。
 
 目标架构以 [TC 原生编译器设计说明书 0.0.46](../designs/TC原生编译器设计说明书-0.0.46.md) 为准，验证要求以 [TC 开发测试计划 0.0.46](TC开发测试计划-0.0.46.md) 为准。各阶段共同接口、状态模型、不变量、失败语义和验收设计以 [TC 阶段共同契约 0.0.51–0.0.61](../designs/TC阶段共同契约-0.0.51-0.0.61.md) 为准。
 
@@ -104,7 +104,7 @@
 
 ## 3. 版本与 gate 治理
 
-- 单 gate 使用不可变 `gate-vX.Y.Z` tag；子 gate 使用 `gate-vX.Y.Z-g<gate>`，例如 `gate-v0.0.52-g16a`。
+- R0/G15 的历史单 gate 使用 `gate-vX.Y.Z`；0.0.54 起所有 gate（包括单 gate）统一使用 `gate-vX.Y.Z-g<gate>`，例如 `gate-v0.0.52-g16a`、`gate-v0.0.55-g18`。
 - gate tag 绑定该 gate 的通过提交并作为实现回滚点；Release tag 绑定列车最终候选提交。
 - 正式 Release 使用 `vX.Y.Z` tag，只在交付列车终点创建。
 - 工具链版本随 gate 版本递增；同版子 gate 共享版本号；语言/契约版本只在源可见契约变化时递增。
@@ -136,27 +136,26 @@
 | R1 | G16a、G16b | v0.0.52 |
 | R2 | G16c、G17、G18、G19a、G19b | v0.0.56 |
 | R3 | G20、G21、G22 | v0.0.59 |
-| R4 | G23a、G23b、G24 | v0.0.61 |
+| R4 | G23a、G23b（条件）、G24 | v0.0.61 |
 
 每个必需 gate 仍执行完整验收、对抗和 closeout；发布列车只合并正式 Release 的构建、签名证据和发布 ceremony。任何 gate 失败只回滚该 gate，不阻塞已通过且无依赖的 gate。
 
-列车成员、正式 Release、phase/gate tag 与 commit 由 [release catalog](../releases/trains.json) 统一登记。阶段版本不是正式 Release；Gate tag 指向 gate 通过提交，最终候选通过 [Release Evidence](../designs/TC发布目录与证据模型-0.0.54.md) 绑定所有 gate、CI/ASan/G11 与 host matrix。0.0.54/G17 起不再创建 milestone tag 或 corrective tag。
+列车成员、正式 Release、phase/gate tag 与 commit 由 [release catalog](../releases/trains.json) 统一登记。阶段版本不是正式 Release；Gate tag 指向 gate 通过提交，最终候选通过 [Release Evidence](../designs/TC发布目录与证据模型-0.0.54.md) 绑定所有 passed gate、`not_applicable` gate 的 N/A record、CI/ASan/G11 与 host matrix。0.0.54/G17 起不再创建 milestone tag 或 corrective tag。
 
 ## 4. 依赖与并行
 
 ### 4.1 必须串行
 
 ```text
-G15 → G16a → G16b → G16c → G17 → {G18, G19a} → G19b
-G20 → G21 → G22
+G15 → G16a → G16b → G16c → G17 → {G18, G19a} → G19b → G20 → G21 → G22
 G17–G22 期间可并行开展 G23a V0/A0 原型
 G22 → G23a → G24
-G23a → G23b（G23b 不阻塞 G24）
+G23a → G23b（独立 go/no-go；G23b 不阻塞 G24）
 ```
 
 - 前端内存 G16a 和固定规模 G16b 必须在标准库大规模扩展前完成；G16c 是算法复杂度与编译性能架构门禁，也是 G17 的强制前置。
 - G17 建立 SLI、标准库身份、私有类型描述符和 metadata 区；G18 复用这些基础。
-- G19a 只依赖 G17 的 I/O intrinsic 和调用方缓冲契约，不依赖 Region。
+- G19a 依赖 G17a/G17b/G17c 建立的 SLI、标准库身份和模块基础，并复用 0.0.50 的 I/O intrinsic 与调用方缓冲契约；不依赖 G18/Region。
 - G20 必须先于 G21；G21 的上下文切换 ABI 必须先于 G22 冻结。
 - G23a 产品化必须先于 G24；G23b 是独立 VM 运行态优化。
 
@@ -199,9 +198,9 @@ G23a → G23b（G23b 不阻塞 G24）
 
 - G17a：以 source root 相对路径建立规范包身份，支持 `import a.b`、共享前缀、旧单组件 import 兼容和 `std.*` 私有 source root，解除 `std.mem`/`std.io` 的包组织阻塞。
 - G17b：提供最小核心枚举；SEM 保持名义类型，冻结 IR 降低为底层整数，不新增源码或内部 opcode。
-- G17c：建立版本化私有类型描述符 side table、保留 metadata 区、代际对象句柄和显式 typed allocator。
+- G17c：建立版本化私有类型描述符 side table、保留 metadata 区、内部槽位代际和显式 typed allocator。
 - 首版公共 API 只暴露具体函数；工具链生成具体包装，不引入泛型语法、`void*` 或公共 C ABI。
-- 分配、释放、OOM、double-free、悬垂、越界和 checked 行为在 VM/AOT 同档案一致。
+- 分配、释放、OOM、可检测 double-free、地址未复用时的悬垂、越界和 checked 行为在 VM/AOT 同档案一致；地址复用后不承诺 provenance。
 - 0.0.52 的前端内存预算能够吸收标准库模块增长。
 - 三个子 gate 独立证据、独立回滚；R2 正式 Release 仍为 `v0.0.56`。
 
@@ -278,7 +277,7 @@ G23a → G23b（G23b 不阻塞 G24）
 | G16a | frontend lifecycle、DI、IR 所有权 | 直接 API 探针、诊断对拍、OOM 注入 | arena/copied bytes/分配次数/尺寸 |
 | G16b | 1 MiB/4 MiB 规模 | 固定 fixture、跨工具链基线 | 独立规模预算、条件项结论 |
 | G16c | 前端算法复杂度、索引所有权、AOT source-file 边界 | 操作计数、查找对拍、规模拟合、负向变异 | 热路径复杂度、内存/分配、255/256/257、零回归 |
-| G17 | 类型描述符、metadata 区、代际对象、typed API | 分配器状态机、指针模型、schema 校验 | 四 profile 行为、OOM、checked、确定性 |
+| G17 | 类型描述符、metadata 区、内部槽位代际、typed API | 分配器状态机、指针模型、schema 校验 | 四 profile 行为、OOM、checked、确定性 |
 | G18 | Region、LIFO、固定 mark 深度、SLI 逃逸 | Region 状态机、模板静态审计 | 栈/metadata 预算、耗尽、逃逸、递归 |
 | G19a | 字节缓冲、格式化、提交 | 标准格式/Token 表、I/O 故障注入 | 新旧输出、短缓冲、提交、profile |
 | G19b | Region scratch 格式化 | Region 与 I/O 联合 Oracle | 无指针逃逸、无隐式持有、输出一致 |
@@ -291,8 +290,8 @@ G23a → G23b（G23b 不阻塞 G24）
 
 ## 7. 发布与回滚
 
-- 每个必需 gate 结束时生成对应 gate tag、证据 bundle 和回滚说明；条件子 gate 未启动时生成显式 N/A 决策记录。tag 命名和绑定提交按 §3 与 release catalog 执行。
-- 正式 Release 在列车终点执行；Release gate 验证 catalogue 中所有必需 gate tag 都是最终候选提交的祖先，并验证最终候选的签名 Release Evidence；条件子 gate 未启动时以显式 N/A 决策记录替代，不计入交付能力。R0 只含 G15，gate tag 与 Release tag 可指向同一提交。
+- 每个必需 gate 结束时生成对应 gate tag、证据 bundle 和回滚说明；条件子 gate 未启动时 catalog 记为 `not_applicable`，tag/commit/evidence 为 `null`，并生成显式 N/A 决策记录。tag 命名和绑定提交按 §3 与 release catalog 执行。
+- 正式 Release 在列车终点执行；Release gate 验证 catalog 中所有 `passed` gate tag 都是最终候选提交的祖先，并验证最终候选的签名 Release Evidence；`not_applicable` gate 以 N/A decision record 替代，不计入交付能力。R0 只含 G15，gate tag 与 Release tag 可指向同一提交。
 - 列车内任一 gate 失败，只回滚该 gate；已通过且无依赖的 gate 保留。
 - 子阶段条件项未启动时记录“不适用”，不得计入已交付能力。
 - 已发布 tag 不可移动；修复使用新 gate revision tag 或新 patch Release。
@@ -304,7 +303,7 @@ G23a → G23b（G23b 不阻塞 G24）
 | 标准库私有 lowering 被伪造 | 保留模块身份、内容哈希、SLI manifest 和负向身份测试 |
 | 类型描述符与冻结 IR 漂移 | 私有 side table 由冻结 `TcType` 生成，schema 版本化并独立校验 |
 | metadata 区隐藏占用语言堆 | 保留独立 runtime metadata 区，统一 RAM manifest 静态记账 |
-| 代际句柄回绕 | 显式耗尽、禁止静默回绕，Oracle 覆盖 ID/generation 边界 |
+| 槽位代际回绕 | 显式耗尽、禁止静默回绕，Oracle 覆盖 ID/slot generation 边界 |
 | Region 悬垂保证过强 | 公共 API 不逃逸；checked 保证收窄为地址未重用场景 |
 | I/O 与 Region 强耦合 | G19a/G19b 拆分，调用方缓冲路径先交付 |
 | 中断异步抢占破坏确定性 | 硬件 ISR 只入队，TC handler 在安全点分发 |
@@ -339,7 +338,7 @@ G23a → G23b（G23b 不阻塞 G24）
 
 1. 每版开始前从阶段 schema 生成 M0 checklist，并冻结对应设计、计划和验收命令。
 2. G16c 先冻结性能架构、操作计数和语义密集型 fixture，再实现索引与 AOT source-file 动态化。
-3. G16c 通过后，G17 才能建立 SLI、私有类型描述符、metadata 区和代际对象句柄，再实现 allocator。
+3. G16c 通过后，G17 才能建立 SLI、私有类型描述符、metadata 区和内部槽位代际，再实现 allocator。
 4. G18 与 G19a 可并行；G19b 在两者稳定后实现 Region 格式化。
 5. G20 前建立目标 manifest 基线；G21 使用机器可读 TaskDesc 和 schedule table。
 6. G23a 原型从 G17 期间开始观测，G22 后产品化；G23b 独立 go/no-go。
@@ -347,7 +346,7 @@ G23a → G23b（G23b 不阻塞 G24）
 
 ## 10. 边界声明
 
-- 本路线不改变 0.0.50 语言标准、87 码诊断集合、51 个基础源码 opcode 或四 profile 既有 ABI。
+- 本路线在 0.0.54 明确增量冻结语言 0.0.54/契约 3 与 91 码诊断集合；52 个源码 opcode（51 个基础 opcode 加 AOT-only `asm`）和四 profile 既有 ABI 保持不变。
 - 本路线不提供 C 宿主公共库、嵌入 API、源码级 C FFI 或公共运行时符号。
 - 本路线不把“能解析”“能链接”“VM 通过”或“文档声明”当作实现证据。
 - 0.0.61 结束时仍处于确定性系统编程基础设施阶段；字符串、数组、固定缓冲区标准库和更广泛语言可用性另行规划。

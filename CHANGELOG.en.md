@@ -9,6 +9,7 @@
 - Upgraded the release model to separated Gate/Phase/Release Evidence: the catalog records immutable gate evidence references, generic semantic verification and measurement-host-report derivation are available, and single-gate/subgate revision tags are supported. Version 0.0.54 M4 does not create formal Release Evidence; the R2 endpoint does.
 - Added `tests/tools/g17_evidence.py` and `tests/tools/gate_evidence.py`, which fail closed on failed evidence, missing items, dirty worktrees, wrong tags, artifact drift and forged host identity.
 - Fixed the 0.0.54 G17 machine contracts: evidence accepts revision tags and distinguishes failed evidence, release catalog/evidence reject corrective tags from 0.0.54 onward, private contract schemas cover module paths, SLI, metadata and allocator constraints, and validators bind contract/provenance/closeout/tag identity.
+- Closed the language 0.0.54 standard for line continuation, BOM, instruction suffixes, enum CT, diagnostic priority and EBNF/Token shape, moved internal implementation contracts to `src/CONTRACTS.md`, and aligned 0.0.54–0.0.61 gate tags, conditional N/A, release evidence, host identity, safe paths and workflow ordering.
 - G16c is PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied.
 
 ## [0.0.52]

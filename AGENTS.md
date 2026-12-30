@@ -10,7 +10,7 @@
   结构化结果、报告与退出映射；空 `tests/` 目录安全报告 `0 tests`。
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 后续 0.0.51–0.0.61 开发顺序见 `docs/plans/TC开发目标规划-0.0.51-0.0.61.md`；
-每个必需 gate 生成不可变回滚 tag：单 gate 使用 `gate-vX.Y.Z`，子 gate 使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时记录显式 N/A。正式 Release 按 R0–R4 列车批量执行，列车成员与 tag/commit 由 `docs/releases/trains.json` 统一登记，并验证所有 gate tag 为最终候选提交的祖先及最终候选的签名 Release Evidence。0.0.52 分为
+每个必需 gate 生成不可变回滚 tag：R0/G15 历史单 gate 使用 `gate-vX.Y.Z`，0.0.54 起所有 gate 统一使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时 catalog 记为 `not_applicable` 并记录显式 N/A。正式 Release 按 R0–R4 列车批量执行，列车成员与 tag/commit 由 `docs/releases/trains.json` 统一登记，并验证所有 passed gate tag 为最终候选提交的祖先、N/A record 已绑定及最终候选的签名 Release Evidence。0.0.52 分为
 G16a/G16b；0.0.53 新增 G16c 编译性能架构与算法复杂度门禁，并作为 G17 的强制前置；0.0.54 分为 G17a source root/package 模型与点号模块路径、G17b 最小枚举与 G17c SLI/类型描述符/metadata/内部槽位代际；0.0.55 建设固定深度 Region；
 0.0.56 分为 G19a 调用方缓冲 I/O 与 G19b Region 格式化；0.0.57–0.0.58 仅保留确定性中断与静态任务；
 0.0.59 冻结私有目标边界；0.0.60 分为 G23a 执行事实层与 G23b VM 运行态，0.0.61 交付 G24，且 G24 只依赖 G23a。
@@ -137,7 +137,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 G16a/G16b 已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、W32 DI 自动化与证据 bundle v2；G16a/G16b PASS，v0.0.52 已正式发布。
 - 当前门禁契约：G16 passing evidence 要求 annotated rollback tag 精确指向 evidence commit；
   长分支日志/JUnit 纳入签名 G16a/G16b bundle，G16c bundle 绑定 B0–Bfc 报告、host acceptance、正式变异与 ASan；
-  最终候选另生成签名 Release Evidence，绑定所有 gate、CI/ASan/G11、host matrix 与 artifact 哈希；
+  最终候选另生成签名 Release Evidence，绑定所有 passed gate、`not_applicable` gate 的 N/A record、CI/ASan/G11、host matrix 与 artifact 哈希；
   Release tag 必须登记在 release catalog，本地 tag 不得作为事实源。
   CI 顶层默认 `contents: read`；AOT 工作区清理记录父目录
   fd、叶子名和目录身份，替换时返回 70 并保留替换项。
@@ -165,7 +165,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
 - 0.0.53 G16c 已 PASS：M0–M4 全部完成，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`e621cff2`/`gate-v0.0.53-g16c` 保留为历史证据。
 - 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
-- 0.0.54/G17 M0 v2 规划草案已同步：语言 0.0.54、G17a/G17b/G17c、source root/package 模型、模块路径、枚举、91 诊断码、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py` 提供语义校验；待新 M0 提交冻结，尚未实现产品行为。
+- 0.0.54/G17 M0 v2 规划草案已同步：语言 0.0.54、G17a/G17b/G17c、source root/package 模型、模块路径、枚举、91 诊断码、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact；待新 M0 提交冻结，尚未实现产品行为。
 
 ### 实现边界与门禁
 
@@ -336,7 +336,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.52 前端内存优化详细设计 | `docs/designs/TC前端内存优化设计-0.0.52.md` |
 | 0.0.52 开发测试计划 / G16 门禁 | `docs/plans/TC开发计划-0.0.52.md`、`docs/gates/TC-G16门禁报告-0.0.52.md` |
 | 0.0.53 编译性能架构 / G16c 门禁 | `docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md`、`docs/plans/TC开发计划-0.0.53.md`、`docs/plans/TC-PhaseSpec-0.0.53.json`、`docs/plans/TC-G16c验收方案-0.0.53.md`、`docs/gates/TC-G16c门禁报告-0.0.53.md`、`docs/gates/schemas/frontend-performance-*.schema.json`、`docs/gates/schemas/g16c-evidence.schema.json` |
-| 0.0.54 发布目录 / Release Evidence | `docs/designs/TC发布目录与证据模型-0.0.54.md`、`docs/releases/trains.json`、`docs/gates/schemas/release-catalog.schema.json`、`docs/gates/schemas/release-evidence.schema.json`、`tests/tools/release_catalog.py`、`tests/tools/release_evidence.py` |
+| 0.0.54 发布目录 / Release Evidence | `docs/designs/TC发布目录与证据模型-0.0.54.md`、`docs/releases/trains.json`、`docs/gates/schemas/release-catalog.schema.json`、`docs/gates/schemas/release-evidence.schema.json`、`docs/gates/schemas/gate-na.schema.json`、`docs/gates/schemas/gate-conditional.schema.json`、`tests/tools/release_catalog.py`、`tests/tools/release_evidence.py`、`tests/tools/release_gate_evidence.py` |
 | 0.0.54 语言 / G17a–G17c | `docs/standards/TC语言及编译器标准-0.0.54.md`、`docs/designs/TC模块路径与枚举设计-0.0.54.md`、`docs/designs/TC动态内存与宿主对象详细设计-0.0.54.md`、`docs/plans/TC开发计划-0.0.54.md`、`docs/plans/TC-PhaseSpec-0.0.54.json`、`docs/gates/TC-G17门禁报告-0.0.54.md`、`docs/gates/schemas/g17-*.schema.json` |
 | 0.0.54–0.0.61 详细设计 / 开发测试计划 | `docs/designs/` 与 `docs/plans/` 中对应版本文件；统一索引见路线图 §0 |
 | 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |

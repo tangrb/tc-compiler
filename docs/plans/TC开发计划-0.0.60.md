@@ -66,7 +66,7 @@ G23a 让 VM/AOT 和优化器共享稳定执行事实；G23b 在证明收益后�
 ### M2：G23a 验证
 
 - 完成 schema、查找对拍、四 profile、ABI fuzz、确定性和零回归。
-- 生成 G23a gate 证据；G24 可据此启动。
+- 生成 G23a gate 证据和 `gate-v0.0.60-g23a`；G24 可据此启动。
 
 ### M3：G23b 原型与产品化
 
@@ -77,7 +77,7 @@ G23a 让 VM/AOT 和优化器共享稳定执行事实；G23b 在证明收益后�
 ### M4：G23b 验证与 gate
 
 - 完成深递归、大对象、OOM、ASan/LSan、性能和确定性对抗。
-- 生成 `gate-v0.0.60-g23a`；G23b 产品化时生成 `gate-v0.0.60-g23b`，未证明收益时生成显式 N/A 决策记录。
+- G23b 产品化时生成 `gate-v0.0.60-g23b`；未证明收益时 catalog 记为 `not_applicable`，tag/commit/evidence 为 `null`，并生成 `docs/gates/TC-0.0.60-G23b-NA.json`。G23a tag 已在 M2 创建，不得移动或重建。
 
 ## 4. 测试体系
 
@@ -119,12 +119,12 @@ G23b 通过必须同时满足：
 4. 单主执行循环和慢路径外联不改变 trap、stats、trace、GDB 和 reset。
 5. 深递归、大对象、OOM、ASan/LSan、性能和确定性对抗通过。
 6. 原型未证明收益时明确不适用，不计入交付。
-7. 产品化时 `gate-v0.0.60-g23b`、证据和回滚说明完整；未产品化时 N/A 决策记录完整且不计入交付能力。
+7. 产品化时 `gate-v0.0.60-g23b`、证据和回滚说明完整；未产品化时 catalog 状态为 `not_applicable`，tag/commit/evidence 为 `null`，`TC-0.0.60-G23b-NA.json` 决策记录完整且不计入交付能力。
 
 共同出口：
 
 1. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
-2. 无 SKIP；`gate-v0.0.60-g23a`、证据和回滚说明完整；G23b 具有 gate tag 或显式 N/A 决策记录。
+2. 无 SKIP；`gate-v0.0.60-g23a`、证据和回滚说明完整；G23b 具有 gate tag，或 catalog `not_applicable` 状态与显式 N/A 决策记录。
 3. G23b 失败不阻塞 G24。
 
 ## 7. 复现入口
@@ -134,7 +134,7 @@ ctest --test-dir .tmp/build --output-on-failure -R '^(vm\.|backend\.|conformance
 python3 tests/closeout.py --build-dir .tmp/build
 ```
 
-新增套件在 M0b 注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
+新增套件在 M0 冻结并完成测试注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
 
 ## 8. 交付
 

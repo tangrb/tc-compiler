@@ -1,7 +1,8 @@
 # TC 发布流程
 
-本文规定 TC 工具链从候选分支到 GitHub Release 的标准流程。语言语义、诊断、ABI 与平台契约以
-[TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) 为准；发布流程不改变这些契约。
+本文规定 TC 工具链从候选分支到 GitHub Release 的标准流程。当前已发布语言基线为
+[TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md)；R2 候选语言语义、诊断、ABI 与平台契约以
+[TC 语言及编译器标准 0.0.54](../standards/TC语言及编译器标准-0.0.54.md) 为准。发布流程不改变这些契约。
 
 发布目录与证据模型以 [TC 发布目录与证据模型 0.0.54](../designs/TC发布目录与证据模型-0.0.54.md) 为准。
 
@@ -11,8 +12,8 @@
    [trains.json](../releases/trains.json) 统一登记；workflow、PhaseSpec 和审计工具不得另建清单。
 2. **阶段版本不是 Release**：R2 包含 0.0.53–0.0.56，但正式 Release 只为 `v0.0.56`。
 3. **Gate tag 不可变**：gate tag 精确指向该 gate 的通过提交，不随最终候选移动。
-4. **最终候选单独签署**：Release Evidence 在最终候选提交上生成，绑定所有 gate、CI、ASan、G11、host matrix 和 artifact 哈希。
-5. **先证据后 tag**：先完成候选 CI/ASan/G11 和 Release Evidence，再创建正式 Release tag。
+4. **最终候选单独签署**：Release Evidence 在最终候选提交上生成，绑定所有 passed gate、`not_applicable` gate 的 N/A record、CI、ASan、G11、host matrix 和 artifact 哈希。
+5. **先证据后 tag**：先完成列车全部 passed gate 与 `not_applicable` gate 的 N/A record、候选 CI/ASan/G11 和 Release Evidence，再创建正式 Release tag。
 6. **失败关闭**：未登记 tag、缺失证据、身份漂移、SKIP、审计失败或资产校验失败均不得发布。
 7. **已发布 tag 不可移动**：发布后修复必须使用新版本或 patch 版本。
 8. **本地 tag 不是事实源**：本地 tag 只是远程 ref 的缓存；正式验证从 `origin` fetch 或直接使用 commit SHA。
@@ -25,7 +26,7 @@
 | R1 | G16a、G16b | `v0.0.52` |
 | R2 | G16c、G17a、G17b、G17c、G18、G19a、G19b | `v0.0.56` |
 | R3 | G20、G21、G22 | `v0.0.59` |
-| R4 | G23a、G23b、G24 | `v0.0.61` |
+| R4 | G23a、G23b（条件）、G24 | `v0.0.61` |
 
 R2 当前状态：G16c 已 PASS；0.0.54/G17a/G17b/G17c 起使用新目录与证据模型。
 
@@ -51,10 +52,11 @@ CANDIDATE="$(git rev-parse HEAD)"
 
 - 工作区干净，候选分支为 `tc-X.Y.Z`；
 - 工具链版本、语言版本、契约版本、CHANGELOG、README、文档地图和测试计数已同步；
-- Release catalog 有效，所有必需 gate 均为 `passed` 且 commit 非空；
-- 所有 gate tag 为 annotated，并精确指向 catalog commit；
-- 条件子 gate 具有显式 N/A 记录；
-- 候选提交是所有 gate commit 的后代；
+- Release catalog 有效，所有必需 gate 均为 `passed` 或 `not_applicable`；`passed` gate 的 commit 非空，`not_applicable` gate 的 tag/commit/evidence 均为 `null`；
+- 所有 `passed` gate tag 为 annotated，并精确指向 catalog commit；
+- 每个 passed gate 的 evidence 引用已回填，并可通过通用 gate evidence verifier 验证；
+- 每个 `not_applicable` gate 具有 `tc-gate-na-v1` 记录，且可被 Release Evidence 绑定；
+- 候选提交是所有 passed gate commit 的后代；
 - Release Evidence workflow 与 Release workflow 已位于默认分支 `master`；
 - 发布审计、对抗测试和 `docs.cleanup` 通过。
 
@@ -92,7 +94,7 @@ git fetch origin master
 test "$(git rev-parse origin/master)" = "$CANDIDATE"
 ```
 
-不要创建 merge commit。master 必须包含最终的 GDB Evidence、Release Evidence 与 Release workflow。
+不要创建 merge commit。master 必须包含候选代码、Release Evidence/Release workflow 和门禁记录；签名的 GDB Evidence 与 Release Evidence 在 §7/§8 于候选提交上生成，不要求预先写入 master。
 
 ## 7. 生成签名 G11 证据
 
@@ -118,19 +120,19 @@ gh workflow run release-evidence.yml --ref "$BRANCH" \
 
 该工作流：
 
-1. 校验 Release catalog 与所有 gate tag；
+1. 校验 Release catalog、所有 passed gate tag 与 `not_applicable` gate 的 N/A record；
 2. 在候选分支上 dispatch CI（`release_evidence=true`）与 ASan，并等待两者成功；
 3. 定位同一候选分支的成功 G11 run；
-4. 下载 candidate、ASan、G11 与 gate evidence bundle；
-5. 从 candidate bundle 派生 content identity 与 host test 集合；
-6. 生成并验证 `release-evidence.json`；
+4. 下载 candidate、ASan、G11，以及 catalog 指定 run/artifact 的 gate evidence bundle 和 `not_applicable` gate 的 N/A record；
+5. 从 candidate bundle 的 measurement host report 派生 host matrix，并核对其 `test_ids` 与 host acceptance 记录一致；
+6. 配置保留完整 CTest 注册的 Release statistics build，生成并验证 `release-evidence.json`；G16a/G16b 验证绑定该 build；
 7. 对 manifest 做 GitHub attestation；
 8. 上传 `release-evidence-bundle`。
 
-macOS host job 默认使用 `macos-15`；设置仓库变量 `TC_RELEASE_MACOS_RUNNER` 后，Release Evidence 模式的 CI 会使用该专用 runner。变量未设置时保持兼容行为。
+ macOS host job 默认使用 `macos-15`；设置仓库变量 `TC_RELEASE_MACOS_RUNNER` 后，Release Evidence 模式的 CI 会使用该专用 runner。变量未设置时保持兼容行为；实际测量身份以 host report 为准，组装端不得推断。
 
-Release Evidence 必须绑定最终候选 commit、train、Release tag、所有 gate tag/commit、CI/ASan/G11 run、host matrix 和逐文件哈希。
-生成与校验入口为 `tests/tools/release_evidence.py`，目录校验入口为 `tests/tools/release_catalog.py`。
+Release Evidence 必须绑定最终候选 commit、train、Release tag、所有 passed gate tag/commit、`not_applicable` gate 的 N/A record、CI/ASan/G11 run、host matrix 和逐文件哈希。
+生成与校验入口为 `tests/tools/release_evidence.py`，目录校验入口为 `tests/tools/release_catalog.py`，gate tag 与条件记录入口为 `tests/tools/release_gate_evidence.py`。
 
 ## 9. 创建并推送发布 tag
 
@@ -148,10 +150,10 @@ Release Evidence 成功后 Release workflow 自动执行。门禁依次验证：
 
 - tag 指向已证据化候选提交；
 - catalog 与 PhaseSpec gate 身份一致；
-- 所有 gate tag 为候选提交祖先；
-- 条件项 N/A 记录完整；
+- 所有 passed gate tag 为候选提交祖先；
+- catalog/PhaseSpec 的 passed 与 `not_applicable` gate 集合一致，N/A record 完整且已绑定；
 - Release Evidence manifest 及其 attestation 有效；
-- candidate、ASan、G16a/G16b/G16c bundle 有效；
+- candidate、ASan、G11、列车全部 passed gate evidence bundle 与 `not_applicable` gate 的 N/A record 有效；
 - Release-only 长分支与发布审计通过；
 - Linux/macOS 构建、重定位布局和 Publish 成功。
 
@@ -172,7 +174,7 @@ gh run list --workflow "Release Evidence" --limit 5
 - Linux 与 macOS 资产均为 `uploaded`；
 - Release tag 指向最终候选提交；
 - Release Evidence 绑定同一候选提交；
-- 所有 gate tag 为候选提交祖先且证据完整；
+- 所有 passed gate tag 为候选提交祖先且证据完整；`not_applicable` gate 的 N/A record 已绑定；
 - Release workflow 的 Gate、双平台构建与 Publish 全部成功。
 
 ## 12. 发布后同步
@@ -188,8 +190,10 @@ master 可以包含 tag 之后的文档/元数据提交，但不得包含未发�
 
 ## 13. 失败分类
 
-- **确定性失败**：manifest 路径错误、权限不足、签名分支不匹配、digest/identity 不匹配、资产布局失败。必须修复后生成新候选与证据。
-- **证据失败**：commit/tag/集合/attestation 不匹配，失败关闭。
+- **schema failure**：未知字段、非法枚举/状态、类型错误、集合不完整、不安全相对路径（包括反斜杠和 Windows drive 前缀）失败关闭，不重试为成功。
+- **identity failure**：仓库、commit、ref、workflow/run、attestation、measurement host 或 host `test_ids` 不一致，失败关闭。
+- **确定性失败**：权限不足、签名分支不匹配、digest/identity 不匹配、资产布局失败。必须修复后生成新候选与证据。
+- **证据失败**：commit/tag/集合/attestation 不匹配、跨引用类别重复 path 或 N/A record 缺失，失败关闭。
 - **基础设施失败**：网络、artifact 传播或 runner 容量问题，允许有界重试。
 - **未启动取消**：未执行任何 step 的 cancelled job，允许有界重试。
 - **发布后失败**：已发布 tag 不得移动；使用新 patch 版本重新执行完整流程。

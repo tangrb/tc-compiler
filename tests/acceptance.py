@@ -134,9 +134,10 @@ def _open_regular_file(path: Path) -> int:
 
 def relative_path_parts(relative: str) -> tuple[str, ...]:
     if not isinstance(relative, str) or not relative or "\0" in relative or \
-            Path(relative).is_absolute():
+            "\\" in relative or Path(relative).is_absolute() or \
+            re.match(r"^[A-Za-z]:", relative):
         raise AcceptanceError(f"invalid evidence path {relative!r}")
-    parts = tuple(relative.split(os.sep))
+    parts = tuple(relative.split("/"))
     if any(part in ("", ".", "..") for part in parts):
         raise AcceptanceError(f"non-canonical evidence path {relative!r}")
     return parts

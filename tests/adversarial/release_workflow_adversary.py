@@ -289,7 +289,9 @@ def ci_matrix_failures(text: str) -> list[str]:
             "tests/tools/frontend_memory_gate_reports.py", "tests/tools/frontend_memory_stress.py",
             "tests/tools/frontend_memory_reproducible.py", "cmake -S . -B build-asan",
             "name: g16-prepared-reports", "name: g16-prepared-stress",
-            "name: g16-prepared-asan"),
+            "name: g16-prepared-asan", "name: measurement-host-report",
+            "tc-measurement-host-v1", '"test_ids": sorted(test_ids)',
+            'state.get("identity", {}).get("head")'),
         "g16-evidence": (
             "needs: [test-core, test-gates, test-closeout, test-host]",
             "runs-on: ubuntu-26.04",
@@ -341,6 +343,18 @@ def ci_matrix_failures(text: str) -> list[str]:
         failures.append("CI macOS time acceptance must run before packing the build artifact")
     if host_section.count("--include '^frontend\\.memory_time$'") != 1:
         failures.append("CI macOS time acceptance is not an isolated single-test run")
+    host_acceptance = host_section.find("- name: Record macOS G16c host acceptance")
+    host_report = host_section.find("- name: Record measurement host identity")
+    host_upload = host_section.find("- name: Upload measurement host report")
+    if not 0 <= host_acceptance < host_report < host_upload:
+        failures.append("CI measurement host report must follow host acceptance")
+    if '"test_ids": [' in host_section:
+        failures.append("CI measurement host test_ids must be derived from acceptance")
+    expected_label = (
+        "HOST_RUNNER_LABEL: ${{ github.event_name == 'workflow_dispatch' && "
+        "inputs.release_evidence && vars.TC_RELEASE_MACOS_RUNNER || 'macos-15' }}")
+    if expected_label not in host_section:
+        failures.append("CI measurement runner label must match the scheduling expression")
     if text.count("vars.TC_RELEASE_MACOS_RUNNER") != 2:
         failures.append("CI must bind the release macOS runner for scheduling and measurement identity")
     if re.search(r"(?m)^\s*runs-on:\s*macos-15\s*$", text):
@@ -473,6 +487,8 @@ def release_evidence_structure_failures(text: str) -> list[str]:
             '--commit "$CANDIDATE_COMMIT" --event workflow_dispatch --status success',
             "release_evidence.py collect",
             "release_evidence.py verify",
+            "--build-dir build",
+            "TC_FRONTEND_MEMORY_STATS=ON",
             "g11_evidence.py --check",
             "actions: write",
             "--fetch --no-attestation",
@@ -482,6 +498,8 @@ def release_evidence_structure_failures(text: str) -> list[str]:
             failures.append(f"release evidence workflow lacks {needle!r}")
     if "pull_request:" in text or "push:" in text:
         failures.append("release evidence workflow must be manual-only")
+    if "TC_ENABLE_AOT_TESTS=OFF" in text:
+        failures.append("release evidence build must retain full CTest registration")
     for inferred in ("--host-os", "--host-arch", "--host-runner"):
         if inferred in text:
             failures.append(f"release evidence must not infer {inferred}")
@@ -847,6 +865,9 @@ def main() -> int:
             "release-evidence-bundle", "forged-bundle", 1)),
         ("generic-gate-build-dir", release.replace(
             "--build-dir build", "--build-dir forged")),
+        ("release-build-order", release.replace(
+            "- name: Configure and build audited commit",
+            "- name: Configure and build audited commit disabled", 1)),
         ("generic-gate-verifier-bypass", release.replace(
             "release_gate_evidence.py", "true", 1)),
         ("generic-gate-commit", release.replace(
@@ -1018,6 +1039,16 @@ def main() -> int:
                 "true \\\n", 1)),
             ("macos-host-time-selection-broad", ci.replace(
                 "--include '^frontend\\.memory_time$'", "--include '.*'", 1)),
+            ("macos-host-report-order", ci.replace(
+                "- name: Record measurement host identity",
+                "- name: Disabled measurement host identity", 1)),
+            ("macos-host-test-ids-hardcoded", ci.replace(
+                '"test_ids": sorted(test_ids)',
+                '"test_ids": ["frontend.memory_time"]', 1)),
+            ("macos-host-runner-label", ci.replace(
+                "HOST_RUNNER_LABEL: ${{ github.event_name == 'workflow_dispatch' && "
+                "inputs.release_evidence && vars.TC_RELEASE_MACOS_RUNNER || 'macos-15' }}",
+                "HOST_RUNNER_LABEL: ${{ vars.TC_RELEASE_MACOS_RUNNER || 'macos-15' }}", 1)),
             ("macos-host-time-artifact-missing", ci.replace(
                 "name: g16-host-ctest", "name: forged-g16-host-ctest", 1)),
             ("macos-host-time-download-missing", ci.replace(
@@ -1161,6 +1192,14 @@ def main() -> int:
                 "release_evidence.py collect", "true", 1)),
             ("release-evidence-verify-bypass", release_evidence.replace(
                 "release_evidence.py verify", "true", 1)),
+            ("release-evidence-build-dir", release_evidence.replace(
+                "--build-dir build", "--build-dir forged", 1)),
+            ("release-evidence-aot-off", release_evidence.replace(
+                "-DCMAKE_C_COMPILER=clang -DTC_FRONTEND_MEMORY_STATS=ON\n",
+                "-DCMAKE_C_COMPILER=clang -DTC_ENABLE_AOT_TESTS=OFF "
+                "-DTC_FRONTEND_MEMORY_STATS=ON\n", 1)),
+            ("release-evidence-stats-off", release_evidence.replace(
+                " -DTC_FRONTEND_MEMORY_STATS=ON", "", 1)),
             ("release-evidence-attestation-missing", release_evidence.replace(
                 "subject-path: .tmp/release-evidence/release-evidence.json", "", 1)),
             ("release-evidence-artifact-drift", release_evidence.replace(

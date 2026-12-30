@@ -58,7 +58,7 @@
 ### M2：G19a 验证
 
 - 完成新旧输出逐字节对拍、I/O 故障注入、四 profile 和确定性回归。
-- 生成 G19a gate 证据。
+- 生成 G19a gate 证据和 `gate-v0.0.56-g19a`，关闭 G19a。
 
 ### M3：G19b Region 格式化
 
@@ -69,7 +69,7 @@
 ### M4：G19b 验证与 gate
 
 - 完成 Region/I/O 联合 Oracle、对抗和全量回归。
-- 生成 `gate-v0.0.56-g19a` 和 `gate-v0.0.56-g19b`，关闭 G19a/G19b。
+- 生成 `gate-v0.0.56-g19b`，关闭 G19b；G19a tag 已在 M2 创建，不得移动或重建。
 
 ## 4. 测试体系
 
@@ -121,7 +121,7 @@ ctest --test-dir .tmp/build --output-on-failure -R '^(runtime\.|conformance\.|de
 python3 tests/closeout.py --build-dir .tmp/build
 ```
 
-新增套件在 M0b 注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
+新增套件在 M0 冻结并完成测试注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
 
 ## 8. 交付
 

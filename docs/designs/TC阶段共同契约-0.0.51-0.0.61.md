@@ -2,7 +2,7 @@
 
 ## 0. 文档定位与权威层级
 
-- 文档状态：已冻结；后续版本按 M0 增量冻结本版范围、能力矩阵、schema、验收命令和回滚点后进入实现。
+- 文档状态：基础契约已冻结；0.0.54 证据模型与 G17c 增量随本版 M0 重新冻结后进入实现。
 - 当前已发布基线：0.0.52 工具链，语言/契约为 0.0.50/2，G0–G16c 已通过，v0.0.52 已发布。
 - 当前已发布语言语义、诊断、opcode、ABI 和可观察行为以 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) 为准；0.0.54 目标契约以 [TC 语言及编译器标准 0.0.54](../standards/TC语言及编译器标准-0.0.54.md) 为准。
 - 目标架构以 [TC 原生编译器设计说明书 0.0.46](TC原生编译器设计说明书-0.0.46.md) 为准。
@@ -49,9 +49,9 @@
 
 ### 1.4 错误与资源模型
 
-- 源级错误继续使用 87 个封闭诊断码；本路线不新增语言诊断码。
+- 源级错误使用按版本冻结的封闭诊断码：0.0.50 为 87 码；0.0.54 起为 91 码。后续版本新增诊断必须先修订对应标准与 PhaseSpec。
 - 库级可预期失败使用显式结果值或既有 `TC_RE_TRAP`，具体 API 在对应版本 M0 冻结。
-- 实际 OOM 保持实现级 `TC_IMPL_OOM`/退出 70；非法 ID、签名、状态或分发保持 `TC_IMPL_INTERNAL`/退出 71。
+- 实际 OOM 保持实现级 `TC_IMPL_OOM`（0.0.54 诊断打印 `TC_ERR_OUT_OF_MEMORY`）/退出 70；非法 ID、签名、状态或分发保持 `TC_IMPL_INTERNAL`/退出 71。
 - 源/输出 I/O、工具不可用和能力不支持保持退出 70；用法错误保持退出 2。
 - 资源上限必须静态或显式有界；动态结构不得通过隐式堆分配绕过上限。
 - RSS 和墙钟时间默认只作观测；0.0.52 采用双阈值性能规则，时间不进入确定性字段。
@@ -103,17 +103,28 @@ PhaseSpec {
 }
 ```
 
-路线图、详细设计、开发测试计划和门禁记录均从同一 PhaseSpec 生成或由其校验。自然语言文档不得与 schema 冲突；冲突时以冻结 schema 为准，并先修正文档。
+路线图、详细设计、开发测试计划和门禁记录均从同一 PhaseSpec 生成或由其校验。自然语言文档不得与 schema 冲突；在标准未规定的实现/过程事项上以冻结 schema 为准，语言语义始终以对应版本标准为准。任何冲突都必须先修正文档或 schema，不得据冲突产物执行。
 
 ### 2.3 Gate tag 与 Release 列车
 
-- 单 gate 生成不可变 `gate-vX.Y.Z` tag；子 gate 生成 `gate-vX.Y.Z-g<gate>` tag。
+- R0/G15 的历史单 gate 使用 `gate-vX.Y.Z`；0.0.54 起所有 gate（包括单 gate）统一使用 `gate-vX.Y.Z-g<gate>`，例如 `gate-v0.0.55-g18`。
+- R0/G15 reopen 使用 `gate-vX.Y.Z-r<N>`；现代 gate reopen 使用 `gate-vX.Y.Z-g<gate>-r<N>`；历史 `-corrective-<N>` 只用于旧证据迁移。
 - gate tag 绑定该 gate 的通过提交；同版子 gate 共享版本号，但 tag 必须唯一。
 - G16 passing evidence 的 annotated rollback tag 必须精确指向 evidence commit；仅祖先关系不足，旧 tag 不得移动或重写以适配新候选。
-- 条件子 gate 未启动时不生成能力 gate tag，只生成显式 N/A 决策记录。
+- 条件子 gate 在 PhaseSpec 中标记 `conditional: true`；未启动时 `tag: null`，catalog 状态为 `not_applicable`，且 `tag`、`commit`、`evidence` 均为 `null`。此时只生成 `docs/gates/TC-<version>-<gate>-NA.json`，schema 为 `tc-gate-na-v1`，不生成能力 gate tag。
+- 条件子 gate 完成并产品化时使用正常 gate tag 和 Gate Evidence；普通 `conditional_items[]` 完成时生成 `TC-<version>-<item>-COMPLETED.json`，schema 为 `tc-gate-conditional-v1`，evidence 项必须绑定路径与 SHA-256。
 - 正式 Release 在列车终点生成 `vX.Y.Z` tag。
-- Release gate 验证列车内所有必需 gate tag 均为最终候选提交的祖先且证据链完整；条件子 gate 未启动时以显式 N/A 决策记录替代。R0 单 gate 可与 Release tag 同提交。
+- Release gate 验证列车内所有必需 passed gate tag 均为最终候选提交的祖先且证据链完整；`not_applicable` gate 以显式 N/A 决策记录替代，并作为 Release Evidence artifact 绑定。R0 单 gate 可与 Release tag 同提交。
 - gate tag 用于回滚；Release tag 用于正式发布。
+
+### 2.4 Gate、Phase 与 Release Evidence
+
+- Gate Evidence 在单个 gate 通过提交上生成，只绑定该 gate 的测试、Oracle、mutation、profile、closeout 与 artifact。
+- Phase Evidence 只在 schema 和 verifier 冻结后生成，只绑定该 phase 的 gate evidence，不用于正式发布；当前 0.0.54–0.0.61 未冻结 Phase Evidence 机器契约，因此为可选保留项，不得声称已生成或已验证。
+- Release Evidence 在列车最终候选上生成，绑定列车全部必需 passed gate、`not_applicable` gate 的 N/A record、candidate CI/ASan/G11、host matrix 与 artifact，是正式 Release 的唯一总证据。
+- release catalog 的 passed gate 记录不可变 evidence 引用：workflow、run、event、ref、artifact、path 与预期 SHA-256；新 gate 不得用候选 CI run 重新生成的 evidence 替代。
+- host matrix 必须从实际测量 host 生成的 `tc-measurement-host-v1` 报告派生；组装端不得推断或改写测量 OS、arch、runner 和工具链身份。报告中的 `test_ids` 必须从该 host 的 acceptance state 派生，并与 candidate bundle 的 host 记录集合完全一致。
+- 0.0.54 M4 只生成 G17c Gate Evidence；Phase Evidence 仅在 schema 和 verifier 冻结后可选生成。R2 正式 Release Evidence 在 G19b 通过后生成。
 
 ## 3. 标准库私有 lowering 契约（SLI）
 
@@ -157,12 +168,12 @@ SLI manifest 是私有实现契约，不进入语言标准，也不构成公共 
 - VM 可以使用宿主分配实现 metadata 区，但逻辑容量、耗尽行为和确定性计数必须与 AOT 一致。
 - metadata 区不得隐式借用语言堆、普通帧或设备区。
 
-## 5. 对象身份与代际句柄
+## 5. 对象身份与槽位代际
 
-- 堆对象记录稳定 `object_id`、`generation`、类型描述符 ID、区间、生命期和状态。
-- `object_id` 不在一次运行内静默回绕；`generation` 与 `object_id` 共同构成逻辑句柄。
-- 释放后不立即复用逻辑句柄；地址复用不等于身份复用。
-- ID/generation 耗尽时返回冻结的 trap 或实现级失败，不得继续产生可能混淆的对象。
+- 堆对象记录稳定 `object_id`、对象表 `slot_id`/`generation`、类型描述符 ID、区间、生命期和状态。
+- `object_id` 不在一次运行内静默回绕；槽位复用时 `generation` 递增，用于运行时元数据完整性。
+- 公共指针仍是裸 `ptr<T>`；地址复用后旧指针与新指针不可区分，checked 不承诺 provenance，释放按当前地址 occupant 处理。
+- 0.0.54 的 object_id/slot_id/generation 耗尽触发库级 `TC_RE_TRAP`；其它版本未冻结前不得猜测结果，且任何版本都不得继续产生可能混淆的对象。
 - checked 访问使用地址、对象状态、类型和 shadow；release build 保持标准 UB 规则。
 - 0.0.60a/60b 的索引必须复现现有 containment、one-past、type match、start 最大和 size 最小 tie-break。
 
@@ -284,7 +295,7 @@ SLI manifest 是私有实现契约，不进入语言标准，也不构成公共 
 | G16a | frontend lifecycle、DI、IR 所有权 | API 探针、诊断对拍、OOM | arena/copied/分配/尺寸 | 前端与 IR 冻结边界 |
 | G16b | 规模扩展 | 固定 fixture、跨工具链基线 | 1 MiB/4 MiB 预算 | fixture 与测量 schema |
 | G16c | 编译性能架构、算法复杂度、AOT source-file 边界 | 操作计数、查找对拍、规模拟合、变异 | 热路径复杂度、内存/分配、255/256/257 | 前端索引与 AOT 定位表 |
-| G17 | 类型描述符、metadata、代际对象、typed API | 分配器状态机、指针模型 | 四 profile、OOM、checked | registry、stdlib、side table |
+| G17 | 类型描述符、metadata、内部槽位代际、typed API | 分配器状态机、指针模型 | 四 profile、OOM、checked | registry、stdlib、side table |
 | G18 | Region、LIFO、固定 mark、SLI 逃逸 | Region 状态机、模板审计 | 栈/metadata、耗尽、递归 | 帧布局与 SLI |
 | G19a | 缓冲 I/O、格式化、提交 | 标准表、I/O 故障注入 | 输出、短缓冲、提交 | stdlib API 与 SLI |
 | G19b | Region 格式化 | Region/I/O 联合 Oracle | 无逃逸、无隐式持有 | SLI 与 Region schema |

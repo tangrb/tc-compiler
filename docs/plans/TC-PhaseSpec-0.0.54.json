@@ -42,7 +42,7 @@
   "scope": [
     "import a.b 多组件模块路径、共享前缀和 std.* 保留根",
     "枚举声明、名义类型、限定枚举器、CT 和底层整数 lowering",
-    "SLI manifest、标准库保留身份和私有 include root",
+    "SLI manifest、标准库保留身份和私有只读 source root",
     "版本化私有类型描述符 side table",
     "保留 runtime metadata 区及统一资源账单",
     "内部槽位代际、堆对象描述符、checked shadow 和地址有序 free-list allocator",
@@ -204,7 +204,7 @@
     "default_start": 0,
     "scoped_variants": true,
     "representation": "all_underlying_bit_patterns",
-    "explicit_value_visibility": "previous_variants_and_defined_consts",
+    "explicit_value_visibility": "previous_same_enum_variants_and_imported_public_consts",
     "explicit_value_evaluation": "ct_source_order",
     "explicit_value_literal_typing": "underlying_type_category_and_sign_then_ct_range_check",
     "explicit_value_evaluation_failure": "TC_CE_CONST_*",

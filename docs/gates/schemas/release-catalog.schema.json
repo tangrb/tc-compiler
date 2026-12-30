@@ -29,7 +29,7 @@
     },
     "modernGateTag": {
       "type": "string",
-      "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-g[a-z0-9]+)?(?:-r[1-9][0-9]*)?$"
+      "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+-g[a-z0-9]+(?:-r[1-9][0-9]*)?$"
     },
     "phaseSpec": {
       "type": "string",
@@ -62,9 +62,24 @@
                     "gates": {
                       "items": {
                         "properties": {
-                          "status": { "const": "passed" },
-                          "commit": { "$ref": "#/$defs/commit" }
-                        }
+                          "status": { "enum": ["passed", "not_applicable"] },
+                          "commit": {
+                            "anyOf": [
+                              { "$ref": "#/$defs/commit" },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "allOf": [
+                          {
+                            "if": { "properties": { "status": { "const": "passed" } } },
+                            "then": { "properties": { "commit": { "$ref": "#/$defs/commit" } } }
+                          },
+                          {
+                            "if": { "properties": { "status": { "const": "not_applicable" } } },
+                            "then": { "properties": { "commit": { "type": "null" } } }
+                          }
+                        ]
                       }
                     }
                   }
@@ -110,8 +125,36 @@
       "allOf": [
         {
           "if": { "properties": { "version": { "pattern": "^0\\.0\\.(?:51|52|53)$" } } },
-          "then": { "properties": { "gates": { "items": { "properties": { "tag": { "$ref": "#/$defs/legacyGateTag" } } } } } },
-          "else": { "properties": { "gates": { "items": { "properties": { "tag": { "$ref": "#/$defs/modernGateTag" } } } } } }
+          "then": {
+            "properties": {
+              "gates": {
+                "items": {
+                  "allOf": [
+                    {
+                      "if": { "properties": { "status": { "const": "not_applicable" } } },
+                      "then": { "properties": { "tag": { "type": "null" } } },
+                      "else": { "properties": { "tag": { "$ref": "#/$defs/legacyGateTag" } } }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "gates": {
+                "items": {
+                  "allOf": [
+                    {
+                      "if": { "properties": { "status": { "const": "not_applicable" } } },
+                      "then": { "properties": { "tag": { "type": "null" } } },
+                      "else": { "properties": { "tag": { "$ref": "#/$defs/modernGateTag" } } }
+                    }
+                  ]
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -121,11 +164,42 @@
       "required": ["id", "status", "tag", "commit", "evidence"],
       "properties": {
         "id": { "type": "string", "pattern": "^G[0-9]+[a-z]?$" },
-        "status": { "enum": ["planned", "active", "passed"] },
-        "tag": { "$ref": "#/$defs/gateTag" },
+        "status": { "enum": ["planned", "active", "passed", "not_applicable"] },
+        "tag": { "anyOf": [{ "$ref": "#/$defs/gateTag" }, { "type": "null" }] },
         "commit": { "anyOf": [{ "$ref": "#/$defs/commit" }, { "type": "null" }] },
         "evidence": { "anyOf": [{ "$ref": "#/$defs/gateEvidenceRef" }, { "type": "null" }] }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "not_applicable" } } },
+          "then": {
+            "properties": {
+              "tag": { "type": "null" },
+              "commit": { "type": "null" },
+              "evidence": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["planned", "active"] } } },
+          "then": {
+            "properties": {
+              "tag": { "$ref": "#/$defs/gateTag" },
+              "commit": { "type": "null" },
+              "evidence": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "passed" } } },
+          "then": {
+            "properties": {
+              "tag": { "$ref": "#/$defs/gateTag" },
+              "commit": { "$ref": "#/$defs/commit" }
+            }
+          }
+        }
+      ]
     },
     "gateEvidenceRef": {
       "type": "object",

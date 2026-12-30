@@ -25,7 +25,7 @@
 
 - G15 结束时生成不可变 `gate-v0.0.51` tag。
 - R0 列车只包含 G15；正式发布使用 `v0.0.51` tag。
-- 后续列车内每个必需 gate 生成自己的 tag：单 gate 使用 `gate-vX.Y.Z`，子 gate 使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时生成显式 N/A 决策记录；正式 Release 在列车终点生成 `vX.Y.Z` tag。
+- R0/G15 使用历史单 gate tag `gate-vX.Y.Z`；0.0.54 起后续列车内每个必需 gate（包括单 gate）统一使用 `gate-vX.Y.Z-g<gate>`。条件子 gate 未启动时生成显式 N/A 决策记录；正式 Release 在列车终点生成 `vX.Y.Z` tag。
 - gate tag 绑定该 gate 的通过提交；Release gate 验证所有必需 gate tag 均为最终候选提交的祖先且证据链完整，条件子 gate 未启动时具有显式 N/A 决策记录。R0 只含 G15，可同提交。
 - gate tag 用于回滚，Release tag 用于正式发布；已发布 tag 不可移动。
 

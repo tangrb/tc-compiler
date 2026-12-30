@@ -57,6 +57,11 @@ jobs:
       - name: Verify required tools
         run: bash .github/scripts/required-tools.sh
 
+      - name: Configure and build audited commit
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON
+          cmake --build build -j "$(nproc)"
+
       - name: Download final release evidence
         id: evidence
         timeout-minutes: 10
@@ -98,6 +103,7 @@ jobs:
             --candidate-commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/ci.yml \
             --ref "$candidate_ref" \
+            --build-dir build \
             --attestation-workflow .github/workflows/release-evidence.yml \
             --attestation-ref "refs/heads/$evidence_branch" \
             --fetch
@@ -176,6 +182,7 @@ jobs:
             --candidate-commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/ci.yml \
             --ref "$CANDIDATE_REF" \
+            --build-dir build \
             --attestation-workflow .github/workflows/release-evidence.yml \
             --attestation-ref "refs/heads/$EVIDENCE_BRANCH" \
             --fetch --require-release-tag
@@ -210,11 +217,6 @@ jobs:
             >> "$GITHUB_OUTPUT"
           printf 'base_commit=%s\n' "$base_commit" >> "$GITHUB_OUTPUT"
 
-      - name: Configure and build audited commit
-        run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON
-          cmake --build build -j "$(nproc)"
-
       - name: Verify candidate acceptance bundles
         timeout-minutes: 15
         env:
@@ -233,12 +235,6 @@ jobs:
             --dir .tmp/candidate-bundle
           gh run download "$ASAN_RUN_ID" --name asan-acceptance-bundle \
             --dir .tmp/asan-bundle
-          gh run download "$CI_RUN_ID" --name g16a-evidence-bundle \
-            --dir .tmp/g16a-evidence
-          gh run download "$CI_RUN_ID" --name g16b-evidence-bundle \
-            --dir .tmp/g16b-evidence
-          gh run download "$CI_RUN_ID" --name g16c-evidence-bundle \
-            --dir .tmp/g16c-evidence
           python3 tests/tools/acceptance_bundle.py verify \
             --bundle .tmp/candidate-bundle \
             --build-dir build \
@@ -256,27 +252,6 @@ jobs:
             --commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/asan.yml \
             --event "$ASAN_EVENT" --ref "$CANDIDATE_REF"
-          python3 tests/tools/frontend_memory_attestation.py \
-            --gate G16a --check .tmp/g16a-evidence \
-            --build-dir build \
-            --repo "$GITHUB_REPOSITORY" \
-            --workflow .github/workflows/ci.yml \
-            --ref "$CANDIDATE_REF" \
-            --commit "$RELEASE_COMMIT"
-          python3 tests/tools/frontend_memory_attestation.py \
-            --gate G16b --check .tmp/g16b-evidence \
-            --build-dir build \
-            --repo "$GITHUB_REPOSITORY" \
-            --workflow .github/workflows/ci.yml \
-            --ref "$CANDIDATE_REF" \
-            --commit "$RELEASE_COMMIT"
-          python3 tests/tools/frontend_performance_evidence.py verify \
-            --bundle .tmp/g16c-evidence \
-            --repo "$GITHUB_REPOSITORY" \
-            --workflow .github/workflows/ci.yml \
-            --ref "$CANDIDATE_REF" \
-            --commit "$RELEASE_COMMIT" --require-attestation
-
       - name: Run release-only verification
         timeout-minutes: 30
         env:

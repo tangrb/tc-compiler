@@ -66,7 +66,7 @@
 
 - 实现 task-aware trace/GDB、通道 Oracle 和竞态对抗。
 - 完成 VM/AOT 时间线对拍、QEMU 和全量回归。
-- 生成 `gate-v0.0.58`，关闭 G21。
+- 生成 `gate-v0.0.58-g21`，关闭 G21。
 
 ## 4. 测试体系
 
@@ -102,7 +102,7 @@ G21 通过必须同时满足：
 8. 任务内 trap 终止整个程序；输出顺序由调度时间线确定。
 9. 独立调度/通道/RAM Oracle、QEMU、对抗和全量回归通过。
 10. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
-11. 无 SKIP；`gate-v0.0.58`、证据和回滚说明完整。
+11. 无 SKIP；`gate-v0.0.58-g21`、证据和回滚说明完整。
 
 ## 7. 复现入口
 
@@ -111,11 +111,11 @@ ctest --test-dir .tmp/build --output-on-failure -R '^(conformance\.s9_|toolchain
 python3 tests/closeout.py --build-dir .tmp/build
 ```
 
-新增套件在 M0b 注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
+新增套件在 M0 冻结并完成测试注册后使用本计划 §4 的命名；未实现前不计入当前测试计数。
 
 ## 8. 交付
 
 - 0.0.58 工具链版本、TaskDesc/schedule schema 和 G21 记录。
-- `gate-v0.0.58` 与 R3 证据。
+- `gate-v0.0.58-g21` 与 R3 证据。
 - 静态调度器、上下文切换、通道、RAM manifest 和 linker 断言。
 - README、AGENTS、CHANGELOG、文档地图和测试 README 同步。

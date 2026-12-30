@@ -156,7 +156,7 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.51 | Release orchestration, annotated gate-tag identity/ancestry, signed candidate/ASan bundles, bounded tag-CI/ASan waits and duplicate-release rejection | `adversarial.release_workflow`, `release.s10_audit` |
 | 0.0.52 | Frontend-memory optimization: chunked tokens, SmallVec, tagged parse unions, exact freezes, name interning, DI sparsification, lifecycle arena partitions, retained indexes, stable CT results, deep IR freeze, deterministic reports, reproducible builds, W32/W64 DI and evidence bundle v2 | `frontend.memory_*`, `toolchain.frontend_memory_*`, `adversarial.frontend_memory*`, `adversarial.release_workflow` |
 | 0.0.53 | Frozen M0–M3 compile-performance architecture plus M4 tooling: deterministic fixtures/reports, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry, shared dynamic AOT source-file tables, Bfc scale/fit reports, formal mutations and fail-closed evidence bundle validation | `frontend.performance_*`, `toolchain.frontend_performance_*`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_source_file`, `adversarial.frontend_performance`, `adversarial.frontend_performance_mutations` |
-| 0.0.54 | Planning draft: language 0.0.54/contract 3, source-root/package identity, dotted module paths with legacy import compatibility, minimal enums, G17a/G17b/G17c PhaseSpec and schemas; product implementation not started | `toolchain.g17_contract` |
+| 0.0.54 | Planning draft: language 0.0.54/contract 3, source-root/package identity, dotted module paths, minimal enums, bare-pointer no-provenance limits, explicit heap/metadata budgets, per-profile type descriptors, internal slot generations, G17a/G17b/G17c PhaseSpec and schemas; product implementation not started | `toolchain.g17_contract`, `toolchain.release_catalog`, `toolchain.release_evidence` |
 
 The 0.0.52 frontend-memory gate conclusion is in
 [TC-G16门禁报告-0.0.52.md](../docs/gates/TC-G16门禁报告-0.0.52.md). G16a/G16b PASS and v0.0.52 is released.
@@ -176,8 +176,8 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16c are PASS; versions 0.0.48 through 0.0.52 are released.
-- G16c is PASS with evidence commit `e621cff2` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied.
-- G17 M0 v2 is a planning draft with language 0.0.54, G17a/G17b/G17c PhaseSpec/private-contract schemas and `toolchain.g17_contract`; product implementation has not started.
+- G16c is PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied.
+- G17 M0 v2 is a planning draft with language 0.0.54, G17a/G17b/G17c PhaseSpec/private-contract schemas, `toolchain.g17_contract`, `g17_evidence.py` and `gate_evidence.py`; product implementation has not started.
 - Wall-clock time remains observational; no universal compile-time improvement is claimed.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and
@@ -190,12 +190,13 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 | --- | --- |
 | Core units | `contract.unit`, `frontend.unit`, `frontend.memory_unit`, `sem.unit`, `ct.unit`, `ir.unit`, `runtime.unit`, `runtime.allocator`, `vm.unit`, `aot.unit`, `oom.unit` |
 | Observation/debugging | `t1.observe`, `t2.debug`, `t2.gdb`, `t2.gdb.arm32`, `t2.gdb.riscv32`, `gdb_journal.unit`, `gdb_rsp.unit`, `vm.gdb.protocol`, `vm.gdb.semantics`, `vm.gdb.e2e`, `toolchain.debug_elf` |
-| Toolchain/release | `toolchain.presets`, `toolchain.reduce`, `toolchain.g11_evidence`, `toolchain.diag_json`, `release.t6_repro`, `release.s10_audit` |
+| Toolchain/release | `toolchain.presets`, `toolchain.reduce`, `toolchain.g11_evidence`, `toolchain.diag_json`, `toolchain.release_catalog`, `toolchain.release_evidence`, `toolchain.g17_contract`, `release.t6_repro`, `release.s10_audit` |
 | Runtime size/layout | `toolchain.runtime_size_fixtures`, `toolchain.size_baseline`, `toolchain.runtime_layout`, `toolchain.arena_prototype`, `conformance.s11_artifact`, `conformance.s11_runtime_alloc`, `determinism.s11` |
 | Backend efficiency | `toolchain.backend_efficiency_*`, `backend.opt_facts`, `backend.frame_analysis`, `backend.report`, `backend.execution`, `backend.asm_shape`, `backend.frame_abi`, `backend.float_fuzz`, `backend.report_cli`, `backend.perf` |
 | Inline asm/intrinsics | `toolchain.inline_asm_fd`, `toolchain.inline_asm_m0a`, `toolchain.inline_asm_b0`, `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`, `backend.asm_execution`, `runtime.intrinsics`, `conformance.s12_inline_asm`, `determinism.s12`, `adversarial.inline_asm` |
 | Frontend memory/G16 | `toolchain.frontend_memory_contract`, `toolchain.frontend_memory_fixtures`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `frontend.memory_unit`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `adversarial.frontend_memory`, `adversarial.frontend_memory_lifecycle` |
 | Frontend performance/G16c | `toolchain.frontend_performance_contract`, `toolchain.frontend_performance_fixtures`, `toolchain.frontend_performance_evidence`, `frontend.performance_unit`, `frontend.performance_scale`, `frontend.performance_time`, `frontend.performance_reproducible`, `frontend.performance_source_files`, `frontend.performance_final`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_source_file`, `adversarial.frontend_performance`, `adversarial.frontend_performance_mutations` |
+| G17 design/evidence draft | `toolchain.g17_contract`, `toolchain.release_catalog`, `toolchain.release_evidence`, `tests/tools/g17_evidence.py`, `tests/tools/gate_evidence.py` |
 
 ### Harness, determinism and performance
 

@@ -9,6 +9,7 @@
 - 发布模型升级为 Gate/Phase/Release Evidence 分层：release catalog 记录不可变 gate evidence 引用，新增通用 gate evidence 语义校验和 measurement host report 派生，支持单 gate/子 gate revision tag；0.0.54 M4 不生成正式 Release Evidence，R2 终点才生成。
 - 新增 `tests/tools/g17_evidence.py` 与 `tests/tools/gate_evidence.py`，对失败证据、缺项、脏工作树、错误 tag、artifact 漂移和伪造宿主身份失败关闭。
 - 修复 0.0.54 G17 机器契约：evidence 支持 revision tag 并区分失败证据，release catalog/evidence 拒绝 0.0.54 起的 corrective tag，私有契约 schema 补齐模块路径、SLI、metadata 与 allocator 约束，校验器绑定 contract/provenance/closeout/tag 身份。
+- 闭合语言 0.0.54 标准的续行、BOM、指令后缀、枚举 CT、诊断优先级与 EBNF/Token 形态语义，并将内部实现契约迁至 `src/CONTRACTS.md`；同步修复 0.0.54–0.0.61 的 gate tag、条件 N/A、发布证据、宿主身份、安全路径和工作流顺序一致性。
 - G16c 已 PASS，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；G17 前置条件已满足。
 
 ## [0.0.52]

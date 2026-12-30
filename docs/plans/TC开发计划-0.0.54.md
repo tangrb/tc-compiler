@@ -103,7 +103,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 
 ### M2：G17c 基础（依赖 M1a，不依赖 M1b）
 
-- 实现保留 `std` 身份、私有 include root 和 SLI manifest 校验；
+- 实现保留 `std` 身份、私有只读 source root 和 SLI manifest 校验；
 - 实现由冻结 `TcType`/`TcStructDef` 和当前 profile 生成 per-profile side table；
 - 实现 metadata 区初始化、预算、耗尽和重置；
 - 实现对象描述符、内部槽位代际、对象表和 checked shadow；
@@ -112,7 +112,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 ### M3：G17c 分配器与 intrinsics
 
 - 实现地址有序边界标签 first-fit allocator；
-- 实现对齐、拆分、合并和确定性 OOM；
+- 实现对齐、拆分、合并；普通 allocator OOM 返回 `nullptr`，资源耗尽触发 `TC_RE_TRAP`；
 - 追加 typed alloc intrinsic，保留 raw heap ID；
 - VM/AOT 接入堆区对象查询，移除“堆区一律拒绝”旧路径；
 - 保持设备区、代码区和堆区策略分离。
@@ -122,8 +122,8 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - 发布 `std.mem` 具体 API 和独立 stdlib 版本；
 - 完成分配器、指针、schema、枚举、模块路径和诊断顺序 Oracle；
 - 完成四 profile、W32/W64、差分、确定性和对抗；
-- 生成 G17c evidence、`gate-v0.0.54-g17c` 和可选 G17 Phase Evidence；
-- 不生成正式 Release Evidence；R2 正式 Release Evidence 在 G19b 通过后绑定列车全部 gate。
+- 生成 G17c evidence 和 `gate-v0.0.54-g17c`；Phase Evidence 仅在 schema/verifier 冻结后可选生成；
+- 不生成正式 Release Evidence；R2 正式 Release Evidence 在 G19b 通过后绑定列车全部 passed gate 与 `not_applicable` gate 的 N/A record。
 
 ## 5. 测试体系
 
@@ -168,12 +168,12 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 3. source root、规范包身份、点号 import、旧单组件 import、共享前缀、std 保留根和模块身份在 VM/AOT/项目工具中一致；
 4. 枚举名义类型、可见性、CT、ABI 和 lowering 在 W32/W64 与四 AOT profile 一致；
 5. `std.mem` 仅使用具体函数，无源码泛型、`void*`、公共 C ABI 或公共运行时符号；
-6. 分配零初始化；`n=0`、溢出、OOM、double-free 和 ID 耗尽行为确定；
+6. 分配零初始化；普通 allocator OOM 返回 `nullptr`，`n=0`、大小溢出、资源耗尽、double-free 和 ID/generation 耗尽按库契约触发 `TC_RE_TRAP`；
 7. checked 覆盖悬垂、越界、one-past、类型不匹配和未初始化/已释放 shadow；
 8. metadata 区独立记账，不借用语言堆、帧或设备区；
 9. 独立 Oracle、正式变异、完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过；
 10. 三个 annotated gate tag 精确指向各自 evidence commit，并均为最终候选祖先；
-11. 0.0.54 只生成 Gate/Phase Evidence；R2 最终 Release Evidence 绑定列车全部 gate、CI/ASan/G11、host matrix 和 artifact 哈希；
+11. 0.0.54 只生成 Gate Evidence；R2 最终 Release Evidence 绑定列车全部 passed gate、`not_applicable` gate 的 N/A record、CI/ASan/G11、host matrix 和 artifact 哈希；
 12. 无 SKIP；R2/`v0.0.56` 目录和发布流程保持一致。
 
 ## 8. 复现入口

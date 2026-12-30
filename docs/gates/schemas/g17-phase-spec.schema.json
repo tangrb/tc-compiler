@@ -187,7 +187,7 @@
         "unique_values": { "const": true }, "default_start": { "const": 0 },
         "scoped_variants": { "const": true }, "implicit_conversion": { "const": false },
         "representation": { "const": "all_underlying_bit_patterns" },
-        "explicit_value_visibility": { "const": "previous_variants_and_defined_consts" },
+        "explicit_value_visibility": { "const": "previous_same_enum_variants_and_imported_public_consts" },
         "explicit_value_evaluation": { "const": "ct_source_order" },
         "explicit_value_literal_typing": { "const": "underlying_type_category_and_sign_then_ct_range_check" },
         "explicit_value_evaluation_failure": { "const": "TC_CE_CONST_*" },

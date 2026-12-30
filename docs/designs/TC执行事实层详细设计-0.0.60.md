@@ -15,7 +15,7 @@
 - **G23a：执行事实层。** 建设 VM/AOT 共享的 `TcPreparedCore`/`TcPreparedTarget`、稳定 ID、分析事实和缓存身份。
 - **G23b：VM 运行态。** 在原型证明收益后产品化帧池、对象索引、call/memmove scratch 和热冷路径。
 
-G23b 不阻塞 G24；G24 只依赖 G23a。G23b 产品化必须生成 `gate-v0.0.60-g23b`；未证明收益时生成显式 N/A 决策记录，不生成能力 gate tag，也不计入交付。G23a 未证明收益时不得关闭 G23a，也不得启动 G24。
+G23b 不阻塞 G24；G24 只依赖 G23a。G23b 产品化必须生成 `gate-v0.0.60-g23b`；未证明收益时 PhaseSpec 标记 `conditional: true` 且 `tag: null`，release catalog 状态为 `not_applicable`，tag/commit/evidence 均为 `null`，并生成 `docs/gates/TC-0.0.60-G23b-NA.json`。该 N/A record 不生成能力 gate tag，不计入交付，但必须由 Release Evidence 绑定。G23a 未证明收益时不得关闭 G23a，也不得启动 G24。
 
 ## 2. 规范管线
 
@@ -77,7 +77,7 @@ frozen TcIR
 - 静态对象、帧内对象和全局帧地址建立索引。
 - call 参数 scratch 和 memmove scratch 池化，消除每次调用的临时分配。
 - 索引查询必须复现 containment、one-past、type match、start 最大和 size 最小 tie-break。
-- 代际对象句柄和 metadata 区规则不得因索引优化而改变。
+- 内部槽位代际、裸指针无 provenance 的限制和 metadata 区规则不得因索引优化而改变。
 
 ## 8. G23b：热冷路径
 

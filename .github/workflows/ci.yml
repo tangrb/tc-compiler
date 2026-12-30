@@ -666,6 +666,7 @@ jobs:
     timeout-minutes: 60
     env:
       TC_TEST_JOBS: 2
+      HOST_RUNNER_LABEL: ${{ github.event_name == 'workflow_dispatch' && inputs.release_evidence && vars.TC_RELEASE_MACOS_RUNNER || 'macos-15' }}
 
     steps:
       - name: Checkout repository
@@ -760,6 +761,66 @@ jobs:
           path: .tmp/acceptance/ci-g16c-host/
           include-hidden-files: true
           retention-days: 7
+          if-no-files-found: error
+
+      - name: Record measurement host identity
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          expected = {
+              "frontend.memory_time",
+              "frontend.performance_scale",
+              "frontend.performance_time",
+              "frontend.performance_final",
+              "frontend.performance_source_files",
+          }
+          test_ids = []
+          for report_dir in (Path(".tmp/acceptance/ci-host"),
+                             Path(".tmp/acceptance/ci-g16c-host")):
+              states = sorted(report_dir.glob("*/ctest/shard-*-of-*.json"))
+              if not states:
+                  raise SystemExit(f"missing acceptance state in {report_dir}")
+              for state_path in states:
+                  state = json.loads(state_path.read_text(encoding="utf-8"))
+                  if state.get("status") != "passed":
+                      raise SystemExit(f"host acceptance did not pass: {state_path}")
+                  if state.get("identity", {}).get("head") != os.environ["GITHUB_SHA"]:
+                      raise SystemExit(f"host acceptance commit drifted: {state_path}")
+                  test_ids.extend(item["id"] for item in state.get("items", [])
+                                  if item.get("status") == "passed")
+          if len(test_ids) != len(set(test_ids)) or set(test_ids) != expected:
+              raise SystemExit("measurement host test set does not match acceptance records")
+          report = {
+              "schema": "tc-measurement-host-v1",
+              "source_commit": os.environ["GITHUB_SHA"],
+              "workflow": ".github/workflows/ci.yml",
+              "run_id": int(os.environ["GITHUB_RUN_ID"]),
+              "event": os.environ["GITHUB_EVENT_NAME"],
+              "ref": os.environ["GITHUB_REF"],
+              "measurement_host": {
+                  "os": os.environ["RUNNER_OS"],
+                  "arch": os.environ["RUNNER_ARCH"],
+                  "runner_label": os.environ["HOST_RUNNER_LABEL"],
+                  "runner_name": os.environ["RUNNER_NAME"],
+                  "toolchain_manifest_sha256": hashlib.sha256(
+                      Path("build/tc-toolchain.json").read_bytes()).hexdigest(),
+              },
+              "test_ids": sorted(test_ids),
+          }
+          Path(".tmp").mkdir(exist_ok=True)
+          Path(".tmp/host-report.json").write_text(
+              json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+          PY
+
+      - name: Upload measurement host report
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: measurement-host-report
+          path: .tmp/host-report.json
+          retention-days: 90
           if-no-files-found: error
 
       - name: Pack macOS statistics build
@@ -1287,7 +1348,7 @@ jobs:
           name: g16c-evidence-bundle
           path: .tmp/g16c-evidence/
           include-hidden-files: true
-          retention-days: 30
+          retention-days: 90
           if-no-files-found: error
 
   candidate-bundle:
@@ -1336,6 +1397,12 @@ jobs:
           name: g16c-host-ctest
           path: .tmp/acceptance/ci-g16c-host
 
+      - name: Download measurement host report
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: measurement-host-report
+          path: .tmp/measurement-host
+
       - name: Create candidate acceptance bundle
         run: |
           python3 tests/tools/acceptance_bundle.py create \
@@ -1344,6 +1411,7 @@ jobs:
             --closeout-report-dir .tmp/acceptance/ci-closeout \
             --host-ctest-report-dir .tmp/acceptance/ci-host \
             --host-ctest-report-dir .tmp/acceptance/ci-g16c-host \
+            --measurement-host-report .tmp/measurement-host/host-report.json \
             --output .tmp/candidate-bundle \
             --repository "$GITHUB_REPOSITORY" \
             --workflow .github/workflows/ci.yml \

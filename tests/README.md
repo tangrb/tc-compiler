@@ -84,17 +84,17 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 观测与诊断 | `t1.observe`、`t4.diag`、`toolchain.diag_json` |
 | 行表与源级调试 | `linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` |
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
-| 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.release_catalog`、`toolchain.release_evidence`、`toolchain.g17_contract`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
+| 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.release_catalog`、`toolchain.release_evidence`、`toolchain.g17_contract`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit`；直接入口 `tests/tools/release_gate_evidence.py` |
 | 前端内存与 G16a/G16b 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_attestation`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_di_w32`、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`frontend.memory_time`、`frontend.memory_reproducible`、`frontend.memory_stress`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation`、`conformance.s10_long_branch` |
-| 0.0.54 规划契约 | `toolchain.g17_contract`、`toolchain.release_catalog`、`toolchain.release_evidence`；直接校验入口 `tests/tools/g17_evidence.py`、`tests/tools/gate_evidence.py` |
+| 0.0.54 规划契约 | `toolchain.g17_contract`、`toolchain.release_catalog`、`toolchain.release_evidence`；直接校验入口 `tests/tools/g17_evidence.py`、`tests/tools/gate_evidence.py`、`tests/tools/release_gate_evidence.py` |
 
 - 0.0.54 目标套件 `frontend.module_path`、`project.module_path`、`conformance.module_path`、
   `adversarial.module_path`、`frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、
   `conformance.enum`、`adversarial.enum`、`runtime.heap`、`vm.heap`、`conformance.std_mem` 和
   `adversarial.g17` 已在 PhaseSpec 中规划，覆盖 source root、规范包身份和旧 import 兼容；M0 冻结后注册，当前不计入 CTest 数量。
 - 0.0.54 设计契约可通过 `python3 tests/tools/g17_contract.py --selftest`、
-  `python3 tests/tools/g17_evidence.py --selftest` 与 `python3 tests/tools/gate_evidence.py --selftest`
-  验证；后两者覆盖失败证据、缺项、脏工作树、错误 rollback tag、contract 文件集/schema、provenance 产物哈希、artifact 漂移和未知 gate 拒绝；G17 直接校验还验证 annotated tag 精确指向 evidence commit。
+  `python3 tests/tools/g17_evidence.py --selftest`、`python3 tests/tools/gate_evidence.py --selftest`
+  与 `python3 tests/tools/release_gate_evidence.py --selftest` 验证；它们覆盖失败证据、缺项、脏工作树、错误 rollback tag、contract 文件集/schema、provenance 产物哈希、artifact 漂移、未知 gate 拒绝、条件项 completed/N/A 与条件 gate N/A。G17 直接校验还验证 annotated tag 精确指向 evidence commit。
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
 - 调试回归包括共享 JSON v3 行表、`.loc`/源注释/DWARF v4、VM 合成地址、真实 qemu/gdb
@@ -331,7 +331,8 @@ python3 tests/tools/s10_release_audit.py --check
 
 `frontend_memory_evidence.py --gate G16b` 生成 G16b bundle，`--m4-decision` 校验流式 Lexer
 条件项；`frontend_memory_attestation.py --gate G16b` 验证 bundle 与 CI attestation。Release
-同时下载并验证 G16a/G16b 两个 bundle，任一缺失、身份漂移或签名失败均失败关闭。完整结论见
+通过 catalog 的不可变 gate evidence 引用和 `gate_evidence.py` 分发验证 G16a/G16b/G16c，
+不再直接下载旧 G16 bundle；任一缺失、身份漂移或签名失败均失败关闭。完整结论见
 [G16 门禁报告](../docs/gates/TC-G16门禁报告-0.0.52.md)。
 
 ### 编译性能架构与算法复杂度（0.0.53/G16c）
@@ -639,7 +640,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - 默认构建注册 176 项 CTest（fast 94）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 规划草案已同步：`toolchain.g17_contract` 校验语言 0.0.54、G17a/G17b/G17c PhaseSpec 与私有契约 schema；`g17_evidence.py`/`gate_evidence.py` 校验证据语义；M1a/M1b/M2–M4 产品实现尚未开始。
+- 0.0.54/G17 M0 v2 规划草案已同步：`toolchain.g17_contract` 校验语言 0.0.54、G17a/G17b/G17c PhaseSpec 与私有契约 schema；`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 校验证据语义、条件项 completed/N/A 与条件 gate N/A；M1a/M1b/M2–M4 产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
