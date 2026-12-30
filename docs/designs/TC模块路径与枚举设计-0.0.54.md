@@ -203,9 +203,9 @@ name, module, visibility, underlying TcType*, variants[], value→variant index
 - 枚举器名唯一。
 - 枚举值唯一。
 - 首个默认值为 0，后续默认值为前值加 1。
-- 显式值必须是底层整数类型的 `const_expr` 且在范围内；形态非法报告 `TC_CE_CONST_FORM`，类型不符报告 `TC_CE_TYPE_MISMATCH`。
-- 显式值按枚举器源序在 CT 求值，只能引用此前已求值的枚举器；自引用或前向引用报告 `TC_CE_UNDEFINED_NAME`。
-- 重复值、自动递增溢出或越界在 CT 报告 `TC_CE_ENUM_VALUE_RANGE`。
+- 显式值使用整数 `const_expr`。整数字面量按枚举底层类型检查类别与符号性，SEM 不检查数值范围；非字面量表达式的结果类型必须严格等于底层类型，否则报告 `TC_CE_TYPE_MISMATCH`。
+- 显式值按枚举器源序在 CT 求值，可使用标准允许的 `const` 引用；枚举器之间只能引用此前已求值的枚举器，自引用或前向引用报告 `TC_CE_UNDEFINED_NAME`。
+- CT 求值过程中的溢出、除零或 `cast` 失败按标准 §3.10 报告相应 `TC_CE_CONST_*`；求值成功后的越界、重复值或自动递增溢出在 CT 报告 `TC_CE_ENUM_VALUE_RANGE`。
 
 ### 4.4  lowering
 

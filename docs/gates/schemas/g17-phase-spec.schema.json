@@ -179,7 +179,7 @@
     },
     "enums": {
       "type": "object", "additionalProperties": false,
-      "required": ["syntax", "underlying_types", "min_variants", "unique_variant_names", "unique_values", "default_start", "scoped_variants", "representation", "explicit_value_visibility", "explicit_value_evaluation", "implicit_conversion", "integer_to_enum", "enum_to_integer_cast", "arithmetic", "bit_operations", "trunc", "bitcast", "core_io", "switch", "switch_semantics", "exhaustive_switch_required", "lowering", "abi"],
+      "required": ["syntax", "underlying_types", "min_variants", "unique_variant_names", "unique_values", "default_start", "scoped_variants", "representation", "explicit_value_visibility", "explicit_value_evaluation", "explicit_value_literal_typing", "explicit_value_evaluation_failure", "explicit_value_range_failure", "implicit_conversion", "integer_to_enum", "enum_to_integer_cast", "arithmetic", "bit_operations", "trunc", "bitcast", "core_io", "switch", "switch_semantics", "exhaustive_switch_required", "lowering", "abi"],
       "properties": {
         "syntax": { "const": "enum Name : integer_type then Variant [ = const_expr ] ... end" },
         "underlying_types": { "const": ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"] },
@@ -187,8 +187,11 @@
         "unique_values": { "const": true }, "default_start": { "const": 0 },
         "scoped_variants": { "const": true }, "implicit_conversion": { "const": false },
         "representation": { "const": "all_underlying_bit_patterns" },
-        "explicit_value_visibility": { "const": "previous_variants_only" },
+        "explicit_value_visibility": { "const": "previous_variants_and_defined_consts" },
         "explicit_value_evaluation": { "const": "ct_source_order" },
+        "explicit_value_literal_typing": { "const": "underlying_type_category_and_sign_then_ct_range_check" },
+        "explicit_value_evaluation_failure": { "const": "TC_CE_CONST_*" },
+        "explicit_value_range_failure": { "const": "TC_CE_ENUM_VALUE_RANGE" },
         "integer_to_enum": { "const": false }, "enum_to_integer_cast": { "const": true },
         "arithmetic": { "const": false }, "bit_operations": { "const": false },
         "trunc": { "const": false }, "bitcast": { "const": false }, "core_io": { "const": false },

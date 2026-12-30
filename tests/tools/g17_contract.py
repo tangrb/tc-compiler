@@ -261,6 +261,8 @@ def validate_phase_spec(payload: object) -> dict:
         "syntax", "underlying_types", "min_variants", "unique_variant_names",
         "unique_values", "default_start", "scoped_variants", "implicit_conversion",
         "representation", "explicit_value_visibility", "explicit_value_evaluation",
+        "explicit_value_literal_typing", "explicit_value_evaluation_failure",
+        "explicit_value_range_failure",
         "integer_to_enum", "enum_to_integer_cast", "arithmetic", "bit_operations",
         "trunc", "bitcast", "core_io", "switch", "switch_semantics",
         "exhaustive_switch_required",
@@ -273,8 +275,11 @@ def validate_phase_spec(payload: object) -> dict:
             enums["unique_values"] is True and enums["default_start"] == 0 and
             enums["scoped_variants"] is True, "enum value contract drifted")
     require(enums["representation"] == "all_underlying_bit_patterns" and
-            enums["explicit_value_visibility"] == "previous_variants_only" and
-            enums["explicit_value_evaluation"] == "ct_source_order",
+            enums["explicit_value_visibility"] == "previous_variants_and_defined_consts" and
+            enums["explicit_value_evaluation"] == "ct_source_order" and
+            enums["explicit_value_literal_typing"] == "underlying_type_category_and_sign_then_ct_range_check" and
+            enums["explicit_value_evaluation_failure"] == "TC_CE_CONST_*" and
+            enums["explicit_value_range_failure"] == "TC_CE_ENUM_VALUE_RANGE",
             "enum representation or explicit-value contract drifted")
     for key in ("implicit_conversion", "integer_to_enum", "arithmetic",
                 "bit_operations", "trunc", "bitcast", "core_io",
@@ -514,6 +519,15 @@ def selftest() -> int:
     value = copy.deepcopy(base)
     value["enums"]["explicit_value_visibility"] = "all_variants"
     mutants.append(("enum-explicit-value-visibility", value))
+    value = copy.deepcopy(base)
+    value["enums"]["explicit_value_literal_typing"] = "underlying_type_sem_range"
+    mutants.append(("enum-explicit-value-literal-typing", value))
+    value = copy.deepcopy(base)
+    value["enums"]["explicit_value_evaluation_failure"] = "TC_CE_ENUM_VALUE_RANGE"
+    mutants.append(("enum-explicit-value-evaluation-failure", value))
+    value = copy.deepcopy(base)
+    value["enums"]["explicit_value_range_failure"] = "TC_CE_CONST_*"
+    mutants.append(("enum-explicit-value-range-failure", value))
     value = copy.deepcopy(base)
     value["diagnostics"]["total"] = 87
     mutants.append(("diagnostic-count", value))
