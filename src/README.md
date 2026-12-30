@@ -176,6 +176,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   and three independent audits run in parallel.
 - G0–G16c are PASS; versions 0.0.48 through 0.0.52 are released.
 - G16c is PASS with evidence commit `e621cff2` and annotated rollback tag `gate-v0.0.53-g16c`; the G17 prerequisite is satisfied.
+- G17 M0 is frozen with PhaseSpec/private-contract schemas and `toolchain.g17_contract`; M1 product implementation has not started.
 - Wall-clock time remains observational; no universal compile-time improvement is claimed.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and

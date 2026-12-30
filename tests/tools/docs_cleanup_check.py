@@ -5,19 +5,23 @@ Wrap-up must leave no process/historical narrative in the user-facing docs:
 round-by-round audits, errata logs, commit/environment pins, iterative changelog
 entries and similar material belong to git history, not to the branch.  This
 check is deliberately small and deterministic; normative documents (the
-standard, design and test plan) are not scanned.  AGENTS.md defines the policy
-and therefore names the forbidden categories, so it is not scanned itself.
-Project-level StepCode resources are checked for valid skill metadata and links.
+standard, design and test plan) are not scanned for process/historical wording.
+AGENTS.md defines the policy and therefore names the forbidden categories, so it
+is not scanned itself. Project-level StepCode resources are checked for valid
+skill metadata and links. All Markdown links, JSON documents/schema references
+and release-catalog bindings are checked for repository-wide consistency.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote
 
 REPO = Path(__file__).resolve().parents[2]
 STATS_ONLY_TESTS = {
@@ -313,8 +317,202 @@ def check_gate_document_counts(failures: list[str], repo: Path = REPO) -> None:
                 f"keep exactly one: {names}")
 
 
+def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def load_json_document(path: Path) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"),
+                          object_pairs_hook=reject_duplicate_keys)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"cannot read JSON {path}: {exc}") from exc
+
+
+def iter_markdown_files(repo: Path):
+    ignored = {".git", ".tmp", "build", "node_modules", ".venv", "venv"}
+    for root, directories, files in os.walk(repo):
+        directories[:] = sorted(name for name in directories if name not in ignored)
+        for name in sorted(files):
+            if name.endswith(".md"):
+                yield Path(root) / name
+
+
+def check_all_document_links(failures: list[str], repo: Path = REPO) -> None:
+    for path in iter_markdown_files(repo):
+        relative = path.relative_to(repo).as_posix()
+        text = path.read_text(encoding="utf-8")
+        targets: list[tuple[str, int]] = []
+        for match in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", text):
+            targets.append((match.group(1).strip(),
+                            text.count("\n", 0, match.start()) + 1))
+        for match in re.finditer(r"(?m)^\s*\[[^\]]+\]:\s*(\S+)", text):
+            targets.append((match.group(1).strip(),
+                            text.count("\n", 0, match.start()) + 1))
+        for raw, line in targets:
+            target = raw
+            if target.startswith("<") and ">" in target:
+                target = target[1:target.index(">")]
+            else:
+                target = target.split()[0] if target.split() else ""
+            target = unquote(target)
+            if not target or target.startswith("#"):
+                continue
+            if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target):
+                continue
+            target = target.split("#", 1)[0]
+            if target.startswith("/"):
+                failures.append(f"{relative}:{line}: absolute documentation link: {raw}")
+                continue
+            resolved = (path.parent / target).resolve()
+            try:
+                resolved.relative_to(repo.resolve())
+            except ValueError:
+                failures.append(f"{relative}:{line}: link escapes repository: {raw}")
+                continue
+            if not resolved.exists():
+                failures.append(f"{relative}:{line}: broken link: {raw}")
+
+
+def iter_json_refs(value: object):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "$ref" and isinstance(item, str):
+                yield item
+            else:
+                yield from iter_json_refs(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from iter_json_refs(item)
+
+
+def resolve_json_pointer(document: object, pointer: str) -> object:
+    if pointer == "#":
+        return document
+    if not pointer.startswith("#/"):
+        raise ValueError(f"unsupported non-local JSON reference {pointer!r}")
+    current = document
+    for raw in pointer[2:].split("/"):
+        token = raw.replace("~1", "/").replace("~0", "~")
+        if isinstance(current, dict) and token in current:
+            current = current[token]
+        elif isinstance(current, list) and token.isdigit() and int(token) < len(current):
+            current = current[int(token)]
+        else:
+            raise ValueError(f"unresolved JSON reference {pointer!r}")
+    return current
+
+
+def check_json_documents(failures: list[str], repo: Path = REPO) -> None:
+    for path in sorted((repo / "docs").rglob("*.json")):
+        relative = path.relative_to(repo).as_posix()
+        try:
+            payload = load_json_document(path)
+        except ValueError as exc:
+            failures.append(f"{relative}: {exc}")
+            continue
+        if not path.name.endswith(".schema.json"):
+            continue
+        if not isinstance(payload, dict):
+            failures.append(f"{relative}: schema root must be an object")
+            continue
+        if payload.get("$schema") != "https://json-schema.org/draft/2020-12/schema":
+            failures.append(f"{relative}: missing or unsupported $schema")
+        if not isinstance(payload.get("$id"), str) or not payload.get("$id"):
+            failures.append(f"{relative}: missing $id")
+        for reference in iter_json_refs(payload):
+            try:
+                resolve_json_pointer(payload, reference)
+            except ValueError as exc:
+                failures.append(f"{relative}: {exc}")
+
+
+def check_release_catalog_consistency(failures: list[str], repo: Path = REPO) -> None:
+    catalog_path = repo / "docs" / "releases" / "trains.json"
+    try:
+        catalog = load_json_document(catalog_path)
+    except ValueError as exc:
+        failures.append(str(exc))
+        return
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("trains"), list):
+        failures.append("docs/releases/trains.json: trains must be an array")
+        return
+    for train in catalog["trains"]:
+        if not isinstance(train, dict):
+            failures.append("docs/releases/trains.json: train must be an object")
+            continue
+        release = train.get("release", {})
+        if release.get("tag") != f"v{release.get('version')}":
+            failures.append(f"docs/releases/trains.json: {train.get('id')} release tag/version mismatch")
+        for phase in train.get("phases", []):
+            relative = phase.get("phase_spec")
+            if relative is None:
+                continue
+            path = repo / relative
+            if not path.is_file():
+                failures.append(f"docs/releases/trains.json: missing PhaseSpec {relative}")
+                continue
+            try:
+                spec = load_json_document(path)
+            except ValueError as exc:
+                failures.append(f"{relative}: {exc}")
+                continue
+            if not isinstance(spec, dict) or spec.get("version") != phase.get("version"):
+                failures.append(f"{relative}: PhaseSpec version does not match release catalog")
+                continue
+            if train.get("status") != "released":
+                expected = {(gate.get("id"), gate.get("tag"))
+                            for gate in phase.get("gates", [])}
+                actual = {(gate.get("id"), gate.get("tag"))
+                          for gate in spec.get("gates", [])}
+                if actual != expected:
+                    failures.append(f"{relative}: gate identity does not match release catalog")
+
+
+def check_current_document_state(failures: list[str], repo: Path = REPO) -> None:
+    required = {
+        "AGENTS.md": ["当前开发分支为 `tc-0.0.54`", "0.0.54/G17 M0 已冻结"],
+        "CONTRIBUTING.md": ["当前开发分支为 **`tc-0.0.54`**", "G17 M0 已冻结"],
+        "CONTRIBUTING.en.md": ["development branch is **`tc-0.0.54`**", "G17 M0 is frozen"],
+        "README.md": ["G17 M0 已冻结"],
+        "README.en.md": ["G17 M0 is frozen"],
+        "src/CONTRACTS.md": ["0.0.54 G17 M0 contracts"],
+        "docs/plans/TC开发计划-0.0.54.md": ["gate-v0.0.54-g17"],
+    }
+    for relative, needles in required.items():
+        path = repo / relative
+        if not path.is_file():
+            failures.append(f"missing current-state document: {relative}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        for needle in needles:
+            if needle not in text:
+                failures.append(f"{relative}: missing current-state text {needle!r}")
+    forbidden = {
+        "CONTRIBUTING.md": ["当前开发分支为 **`tc-0.0.53`**"],
+        "CONTRIBUTING.en.md": ["development branch is **`tc-0.0.53`**"],
+        "docs/gates/README.md": ["push/tag/"],
+        "docs/gates/README.en.md": ["Pushes/tags/"],
+        "docs/plans/TC开发计划-0.0.54.md": ["`gate-v0.0.54`"],
+    }
+    for relative, needles in forbidden.items():
+        path = repo / relative
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for needle in needles:
+            if needle in text:
+                failures.append(f"{relative}: stale current-state text {needle!r}")
+
+
 def selftest() -> int:
-    with tempfile.TemporaryDirectory() as temporary:
+    (REPO / ".tmp").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=REPO / ".tmp") as temporary:
         repo = Path(temporary).resolve()
         directories = [repo / "docs" / name for name in ("standards", "designs", "plans", "gates")]
         for directory in directories:
@@ -345,6 +543,47 @@ def selftest() -> int:
         if not any("has 2 gate documents" in item for item in failures):
             print("FAIL: gate-document count selftest missed duplicate version",
                   file=sys.stderr)
+            return 1
+        failures.clear()
+        (repo / "README.md").write_text(
+            "[ok](docs/standards/standard.md)\n[bad](missing.md)\n",
+            encoding="utf-8")
+        check_all_document_links(failures, repo)
+        if not any("broken link: missing.md" in item for item in failures):
+            print("FAIL: documentation link selftest missed broken link", file=sys.stderr)
+            return 1
+        failures.clear()
+        (repo / "docs" / "bad.json").write_text('{"a":1,"a":2}', encoding="utf-8")
+        check_json_documents(failures, repo)
+        if not any("duplicate JSON key" in item for item in failures):
+            print("FAIL: JSON selftest missed duplicate key", file=sys.stderr)
+            return 1
+        failures.clear()
+        (repo / "docs" / "sample.schema.json").write_text(
+            '{"$schema":"https://json-schema.org/draft/2020-12/schema",'
+            '"$id":"urn:test","$ref":"#/$defs/missing"}', encoding="utf-8")
+        check_json_documents(failures, repo)
+        if not any("unresolved JSON reference" in item for item in failures):
+            print("FAIL: schema selftest missed unresolved reference", file=sys.stderr)
+            return 1
+        failures.clear()
+        (repo / "docs" / "releases").mkdir()
+        (repo / "docs" / "releases" / "trains.json").write_text(json.dumps({
+            "trains": [{
+                "id": "R1", "release": {"version": "1.2.3", "tag": "v1.2.3"},
+                "phases": [{"version": "1.2.3", "phase_spec":
+                            "docs/plans/TC-PhaseSpec-1.2.3.json",
+                            "gates": [{"id": "G1", "tag": "gate-v1.2.3-g1"}]}],
+            }],
+        }), encoding="utf-8")
+        (repo / "docs" / "plans" / "TC-PhaseSpec-1.2.3.json").write_text(json.dumps({
+            "version": "1.2.3",
+            "gates": [{"id": "G1", "tag": "gate-v1.2.3"}],
+        }), encoding="utf-8")
+        check_release_catalog_consistency(failures, repo)
+        if not any("gate identity does not match release catalog" in item
+                   for item in failures):
+            print("FAIL: release catalog selftest missed PhaseSpec drift", file=sys.stderr)
             return 1
     print("documentation independence selftest: OK")
     return 0
@@ -378,6 +617,10 @@ def main() -> int:
     check_stepcode_resources(failures)
     check_external_evidence(failures)
     check_gate_document_counts(failures)
+    check_all_document_links(failures)
+    check_json_documents(failures)
+    check_release_catalog_consistency(failures)
+    check_current_document_state(failures)
     for gate in sorted((REPO / "docs" / "gates").glob("TC-G*门禁报告-*.md")):
         lines = len(gate.read_text(encoding="utf-8").splitlines())
         if lines > MAX_GATE_LINES:

@@ -74,7 +74,7 @@ TC 程序可以显式分配、释放具体类型堆对象，并获得确定的�
 
 - 发布 `std.mem` 具体 API 和独立 stdlib 版本。
 - 完成分配器 Oracle、指针模型、四 profile、差分、确定性和对抗。
-- 生成 `gate-v0.0.54`，关闭 G17。
+- 生成 `gate-v0.0.54-g17`，关闭 G17。
 
 ## 4. 测试体系
 
@@ -108,7 +108,7 @@ G17 通过必须同时满足：
 7. 独立分配器 Oracle、指针 Oracle、schema 解码和负向变异通过。
 8. 0.0.52 前端内存预算能够吸收标准库模块增长。
 9. 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过。
-10. 无 SKIP；`gate-v0.0.54`、证据和回滚说明完整。
+10. 无 SKIP；`gate-v0.0.54-g17`、证据和回滚说明完整。
 
 ## 7. 复现入口
 
@@ -122,6 +122,6 @@ python3 tests/closeout.py --build-dir .tmp/build
 ## 8. 交付
 
 - 0.0.54 工具链版本、SLI/stdlib API 版本和 G17 记录。
-- `gate-v0.0.54` 与 R2 证据。
+- `gate-v0.0.54-g17` 与 R2 证据。
 - `std.mem`、类型描述符 side table、metadata manifest 和具体 API 生成器。
 - README、AGENTS、CHANGELOG、文档地图和测试 README 同步。

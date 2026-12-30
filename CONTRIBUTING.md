@@ -8,7 +8,7 @@
 [TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)，已交付范围与契约见
 [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md) 与
 [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md)。
-最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS。当前开发分支为 **`tc-0.0.53`**，G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c`。
+最新正式发布分支为 **`tc-0.0.52`**，v0.0.52 已正式发布，G16a/G16b PASS。当前开发分支为 **`tc-0.0.54`**，G16c 已 PASS，G17 M0 已冻结，rollback tag 为 `gate-v0.0.53-g16c`。
 
 English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
@@ -41,7 +41,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 
 ## 分支与提交
 
-- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；当前开发分支：`tc-0.0.53`，G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c`。
+- 最新正式发布分支：`tc-0.0.52`，G16a/G16b PASS；当前开发分支：`tc-0.0.54`，G16c 已 PASS，G17 M0 已冻结，rollback tag 为 `gate-v0.0.53-g16c`。
 - 提交信息前缀遵循 [AGENTS.md](AGENTS.md) 的当前版本约定。
 - 不要提交 `build/`、`.tmp/` 或生成物。
 

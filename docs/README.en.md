@@ -11,6 +11,7 @@ Chinese: [README.md](README.md)。
 | [`standards/`](standards/) | Language and compiler specifications |
 | [`designs/`](designs/) | Compiler, runtime, toolchain, project model and version designs |
 | [`plans/`](plans/) | Development roadmap and versioned development/test plans |
+| [`releases/`](releases/) | Release trains, formal versions and gate identity catalog |
 | [`process/`](process/) | Release process, adversarial testing and review policy |
 | [`gates/`](gates/) | Gate status, version-consolidated gate reports and review-evidence schema |
 
@@ -44,6 +45,7 @@ Chinese: [README.md](README.md)。
 | [TC Inline Assembly and Runtime Intrinsics Design 0.0.50](designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md) | Raw asm, diagnostics, IR, backends, line maps and private intrinsics |
 | [TC Front-end Memory Optimization Design 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | Front-end lifetimes, containers, parse layout, DI, retained index, IR ownership and telemetry |
 | [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | Front-end hot paths, field/CT/label indexes, deterministic direct mappings, telemetry and AOT source-file locations |
+| [TC Release Catalog and Evidence Model 0.0.54](designs/TC发布目录与证据模型-0.0.54.md) | Release catalog, gate tags, Release Evidence, CI layering and cross-host identity |
 | [TC Shared Stage Contracts 0.0.51–0.0.61](designs/TC阶段共同契约-0.0.51-0.0.61.md) | Cross-stage invariants, SLI, capability matrices, deterministic events, resource accounting, acceptance matrix and M0 freeze checklist |
 
 #### Detailed designs for 0.0.51–0.0.61
@@ -77,6 +79,7 @@ Chinese: [README.md](README.md)。
 | [TC Development Test Plan 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixtures, metrics, sampling, CTests, 16 mutations, stage exits and rollback |
 | [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
 | [TC G16c Acceptance Plan 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
+| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | Frozen G17 M0 scope, capability matrix, API, registry, metadata, objects, allocator, Oracles and rollback |
 | [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | SLI, type descriptors, metadata region, generational objects, typed allocator and G17 |
 | [TC Development Test Plan 0.0.55](plans/TC开发计划-0.0.55.md) | Region, fixed mark depth, SLI escape checks, budgets and G18 |
 | [TC Development Test Plan 0.0.56](plans/TC开发计划-0.0.56.md) | G19a caller-buffer I/O, G19b Region formatting and compatibility |
@@ -91,6 +94,7 @@ Chinese: [README.md](README.md)。
 | Document | Purpose |
 | --- | --- |
 | [TC release process](process/TC发布流程.md) | Candidate commit, signed evidence, master fast-forward, tag, Release and gate closure |
+| [Release catalog](releases/trains.json) | Single machine-readable catalog for R0–R4 trains, formal releases, phase/gate tags and commits |
 | [Adversarial testing and review plan](process/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, review evidence and release gates |
 
 ## Gates and evidence
@@ -105,6 +109,11 @@ Chinese: [README.md](README.md)。
 | [0.0.53 G16c record](gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS conclusion, evidence commit, rollback tag, evidence entry points and limits |
 | [0.0.52 G16 record](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b core frontend-memory and scale-expansion gates, Bfa/Bfb, M4 N/A, evidence bundles and release status |
 | [Adversarial review evidence schema](gates/schemas/adversarial-review-evidence.schema.json) | Commit, toolchain, results, artifact digests and findings structure |
+| [Release catalog schema](gates/schemas/release-catalog.schema.json) | Machine-readable shape for release trains, formal versions, phase/gate tags and commits |
+| [Release evidence schema](gates/schemas/release-evidence.schema.json) | Final-candidate evidence binding gates, CI/ASan/G11, host matrix and artifact hashes |
+| [G17 PhaseSpec schema](gates/schemas/g17-phase-spec.schema.json) | Machine-readable G17 M0 contract shape |
+| [G17 private contracts schema](gates/schemas/g17-contracts.schema.json) | SLI, type-descriptor, metadata, object-handle and allocator-report shapes |
+| [G17 evidence schema](gates/schemas/g17-evidence.schema.json) | G17 profile, Oracle, mutation and artifact evidence shape |
 | [Acceptance bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | Candidate/ASan content identity, phase summaries, evidence and file hashes |
 | [Acceptance bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | Repository, workflow, run, event, ref, timestamp and runner identity for a bundle |
 | [Frontend memory report schema](gates/schemas/frontend-memory-report.schema.json) | Field, type and RSS boundaries for 0.0.52 deterministic-core and full observational reports |

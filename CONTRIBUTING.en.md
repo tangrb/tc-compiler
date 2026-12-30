@@ -11,7 +11,7 @@ Later version order is defined in the
 scope and contracts remain in [TC开发调试工具链-0.0.47.md](docs/designs/TC开发调试工具链-0.0.47.md)
 and [TC工程模型-0.0.47.md](docs/designs/TC工程模型-0.0.47.md).
 The latest released branch is **`tc-0.0.52`**, with G16a/G16b PASS. The current
-development branch is **`tc-0.0.53`**; G16c is PASS with rollback tag `gate-v0.0.53-g16c`.
+development branch is **`tc-0.0.54`**; G16c is PASS and G17 M0 is frozen with rollback tag `gate-v0.0.53-g16c`.
 
 Chinese: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -45,7 +45,7 @@ Design acceptance clauses are not evidence of current implementation.
 
 ## Branch and commits
 
-- Latest released branch: `tc-0.0.52` with G16a/G16b PASS; current development branch: `tc-0.0.53`, with G16c PASS and rollback tag `gate-v0.0.53-g16c`.
+- Latest released branch: `tc-0.0.52` with G16a/G16b PASS; current development branch: `tc-0.0.54`, with G16c PASS, G17 M0 frozen and rollback tag `gate-v0.0.53-g16c`.
 - Follow the current commit-subject convention in [AGENTS.md](AGENTS.md).
 - Do not commit `build/`, `.tmp/` or generated files.
 
