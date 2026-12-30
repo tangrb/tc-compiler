@@ -81,7 +81,7 @@
         {
           "version": "0.0.54",
           "status": "active",
-          "phase_spec": null,
+          "phase_spec": "docs/plans/TC-PhaseSpec-0.0.54.json",
           "gates": [
             {
               "id": "G17",

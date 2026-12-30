@@ -163,6 +163,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
 - 0.0.53 G16c 已 PASS：M0–M4 全部完成，evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c`。
 - 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
+- 0.0.54/G17 M0 已冻结：PhaseSpec、SLI/类型描述符/metadata/对象句柄/分配器 schema 与 `toolchain.g17_contract` 已落地；当前可进入 M1，尚未实现产品行为。
 
 ### 实现边界与门禁
 
@@ -172,7 +173,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G15 PASS；G16a/G16b/G16c PASS；
   0.0.48、0.0.49、0.0.50、0.0.51、0.0.52 均已正式发布。
-   默认构建注册 CTest 总数 175（fast 93）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 191 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+   默认构建注册 CTest 总数 176（fast 94）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
    PR 运行 fast/受影响测试；push/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟、隔离长分支与 G16c host-bound 性能证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑；Release tag 不重复完整矩阵。对抗套件注册 27 项（19 fast、8 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 28 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。

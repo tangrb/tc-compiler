@@ -84,7 +84,7 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 观测与诊断 | `t1.observe`、`t4.diag`、`toolchain.diag_json` |
 | 行表与源级调试 | `linemap.unit`、`p4a.debug`、`t2.debug`、`t2.gdb`、`t2.gdb.arm32`、`t2.gdb.riscv32` |
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
-| 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.release_catalog`、`toolchain.release_evidence`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
+| 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.release_catalog`、`toolchain.release_evidence`、`toolchain.g17_contract`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
 | 前端内存与 G16a/G16b 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_attestation`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_di_w32`、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`frontend.memory_time`、`frontend.memory_reproducible`、`frontend.memory_stress`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation`、`conformance.s10_long_branch` |
 
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
@@ -628,9 +628,10 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 175 项 CTest（fast 93）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 191 项。
+- 默认构建注册 176 项 CTest（fast 94）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c`。
+- 0.0.54/G17 M0 已冻结：`toolchain.g17_contract` 校验 PhaseSpec 与私有契约 schema；M1–M4 产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。

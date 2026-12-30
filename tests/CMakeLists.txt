@@ -318,6 +318,12 @@ add_test(NAME toolchain.release_evidence
                  selftest)
 set_tests_properties(toolchain.release_evidence PROPERTIES
                      LABELS "toolchain;fast" TIMEOUT 120)
+add_test(NAME toolchain.g17_contract
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/g17_contract.py
+                 --selftest)
+set_tests_properties(toolchain.g17_contract PROPERTIES
+                     LABELS "toolchain;fast" TIMEOUT 120)
 add_test(NAME toolchain.g11_evidence
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/g11_evidence.py

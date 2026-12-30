@@ -76,6 +76,7 @@ English: [README.en.md](README.en.md)。
 | [TC 开发计划 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
+| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17 M0 冻结的范围、能力矩阵、API、registry、metadata、对象、分配器、Oracle 与回滚契约 |
 | [TC 开发计划 0.0.54](plans/TC开发计划-0.0.54.md) | SLI、类型描述符、metadata 区、代际对象、typed allocator 与 G17 验收 |
 | [TC 开发计划 0.0.55](plans/TC开发计划-0.0.55.md) | Region、固定 mark 深度、SLI 逃逸、预算与 G18 验收 |
 | [TC 开发计划 0.0.56](plans/TC开发计划-0.0.56.md) | G19a 调用方缓冲 I/O、G19b Region 格式化与兼容性验收 |
@@ -111,6 +112,9 @@ English: [README.en.md](README.en.md)。
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
 | [Release catalog schema](gates/schemas/release-catalog.schema.json) | 发布列车、正式版本、phase/gate tag 与 commit 目录的机器可读形状 |
 | [Release evidence schema](gates/schemas/release-evidence.schema.json) | 最终候选、gate、CI/ASan/G11、host matrix 与 artifact 哈希的总证据形状 |
+| [G17 PhaseSpec schema](gates/schemas/g17-phase-spec.schema.json) | G17 M0 机器可读契约形状 |
+| [G17 private contracts schema](gates/schemas/g17-contracts.schema.json) | SLI、类型描述符、metadata、对象句柄与分配器报告形状 |
+| [G17 evidence schema](gates/schemas/g17-evidence.schema.json) | G17 gate evidence 的 profile、Oracle、变异与 artifact 形状 |
 | [候选验收 bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | candidate/ASan bundle 的内容身份、阶段汇总、证据与文件哈希 |
 | [候选验收 bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | bundle 的仓库、工作流、run、event、ref、时间与 runner 身份 |
 | [前端内存报告 schema](gates/schemas/frontend-memory-report.schema.json) | 0.0.52 确定性核心报告与完整观测报告的字段、类型和 RSS 边界 |

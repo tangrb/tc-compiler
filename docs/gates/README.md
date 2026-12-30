@@ -36,7 +36,8 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - G0–G16c 全部通过，v0.0.52 已正式发布，当前语言/契约为 0.0.50/2。
 - G16a/G16b 已通过并随 v0.0.52 正式发布；签名 evidence、CI/ASan 与 Release 验收已完成。
 - G16c 已 PASS：evidence commit 为 `e621cff205be8a2de8d06ea7168119e97de58d0d`，annotated rollback tag 为 `gate-v0.0.53-g16c`。G16c 是 G17 的强制前置，R1/`v0.0.52` 范围不变，G16c 纳入 R2。
-- 默认构建注册 175 项 CTest（fast 93）；统计构建注册 191 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
+- 0.0.54/G17 M0 已冻结：PhaseSpec、SLI/类型描述符/metadata/对象句柄/分配器 schema 与 `toolchain.g17_contract` 已落地；尚未实现 G17 产品行为。
+- 默认构建注册 176 项 CTest（fast 94）；统计构建注册 192 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
 - 证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策。
 - 当前门禁契约：rollback tag 必须精确指向 evidence commit；最终候选另生成签名 Release Evidence，绑定所有 gate、CI/ASan/G11、host matrix 与 artifact 哈希；Release tag 必须登记在 release catalog；CI 默认 token 权限为只读；AOT 工作区替换失败关闭，symlinked TMPDIR 路径脱敏由 `release.layout` 覆盖。
 - PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 提供并行 fast、AOT 冒烟与隔离长分支证据。CI 分层、分片、平台证据边界与 bundle 组装细节见 [tests/README.md](../../tests/README.md)。

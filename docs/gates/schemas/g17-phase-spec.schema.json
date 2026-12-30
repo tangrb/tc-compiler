@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:g17-phase-spec:1",
+  "title": "TC G17 PhaseSpec",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "version", "status", "freeze", "gates", "product_outcome",
+    "minimal_vertical_slice", "scope", "non_goals", "capability_matrix",
+    "inputs", "outputs", "evidence_schemas", "acceptance_commands", "milestones",
+    "api", "registry", "metadata", "objects", "allocator", "compatibility",
+    "rollback", "conditional_items", "oracles", "adversarial_mutations"
+  ],
+  "properties": {
+    "schema": { "const": "tc-g17-phase-spec-v1" },
+    "version": { "const": "0.0.54" },
+    "status": { "enum": ["draft", "frozen"] },
+    "freeze": { "$ref": "#/$defs/freeze" },
+    "gates": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/gate"}},
+    "product_outcome": {"type": "string", "minLength": 1},
+    "minimal_vertical_slice": {"type": "string", "minLength": 1},
+    "scope": {"$ref": "#/$defs/stringArray"},
+    "non_goals": {"$ref": "#/$defs/stringArray"},
+    "capability_matrix": {"$ref": "#/$defs/capabilityMatrix"},
+    "inputs": {"$ref": "#/$defs/stringArray"},
+    "outputs": {"$ref": "#/$defs/stringArray"},
+    "evidence_schemas": {"$ref": "#/$defs/evidenceSchemas"},
+    "acceptance_commands": {"$ref": "#/$defs/acceptanceCommands"},
+    "milestones": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"$ref": "#/$defs/milestone"}},
+    "api": {"$ref": "#/$defs/api"},
+    "registry": {"$ref": "#/$defs/registry"},
+    "metadata": {"$ref": "#/$defs/metadata"},
+    "objects": {"$ref": "#/$defs/objects"},
+    "allocator": {"$ref": "#/$defs/allocator"},
+    "compatibility": {"$ref": "#/$defs/compatibility"},
+    "rollback": {"$ref": "#/$defs/rollback"},
+    "conditional_items": {"type": "array", "maxItems": 0},
+    "oracles": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/oracle"}},
+    "adversarial_mutations": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/$defs/mutation"}}
+  },
+  "$defs": {
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "stringArray": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "freeze": {
+      "type": "object", "additionalProperties": false,
+      "required": ["frozen", "required_before_implementation", "commit", "note"],
+      "properties": {
+        "frozen": {"type": "boolean"},
+        "required_before_implementation": {"const": true},
+        "commit": {"anyOf": [{"$ref": "#/$defs/commit"}, {"type": "null"}]},
+        "note": {"type": "string", "minLength": 1}
+      }
+    },
+    "gate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "tag", "title", "depends_on", "product_outcome"],
+      "properties": {
+        "id": {"const": "G17"},
+        "tag": {"const": "gate-v0.0.54-g17"},
+        "title": {"type": "string", "minLength": 1},
+        "depends_on": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"const": "G16c"}},
+        "product_outcome": {"type": "string", "minLength": 1}
+      }
+    },
+    "capabilityMatrix": {
+      "type": "object", "additionalProperties": false,
+      "required": ["VM W32", "VM W64", "aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal", "user_struct_generation", "realloc"],
+      "properties": {
+        "VM W32": {"const": "required"}, "VM W64": {"const": "required"},
+        "aarch64-linux-user": {"const": "required"}, "aarch64-baremetal": {"const": "required"},
+        "arm32-baremetal": {"const": "required"}, "riscv32-baremetal": {"const": "required"},
+        "user_struct_generation": {"const": "unsupported"}, "realloc": {"const": "unsupported"}
+      }
+    },
+    "evidenceSchemas": {
+      "type": "object", "additionalProperties": false,
+      "required": ["phase_spec", "contracts", "gate_evidence"],
+      "properties": {
+        "phase_spec": {"const": "docs/gates/schemas/g17-phase-spec.schema.json"},
+        "contracts": {"const": "docs/gates/schemas/g17-contracts.schema.json"},
+        "gate_evidence": {"const": "docs/gates/schemas/g17-evidence.schema.json"}
+      }
+    },
+    "acceptanceCommands": {
+      "type": "object", "additionalProperties": false,
+      "required": ["contract", "full_regression", "adversarial", "closeout", "docs_cleanup"],
+      "properties": {
+        "contract": {"type": "string", "minLength": 1},
+        "full_regression": {"type": "string", "minLength": 1},
+        "adversarial": {"type": "string", "minLength": 1},
+        "closeout": {"type": "string", "minLength": 1},
+        "docs_cleanup": {"type": "string", "minLength": 1}
+      }
+    },
+    "milestone": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "depends_on", "product_behavior_change", "outputs"],
+      "properties": {
+        "id": {"enum": ["M0", "M1", "M2", "M3", "M4"]},
+        "title": {"type": "string", "minLength": 1},
+        "depends_on": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "product_behavior_change": {"type": "boolean"},
+        "outputs": {"$ref": "#/$defs/stringArray"}
+      }
+    },
+    "api": {
+      "type": "object", "additionalProperties": false,
+      "required": ["module", "api_version", "supported_scalar_types", "function_template", "user_structs", "zero_initialize", "oom_result", "free_nullptr", "invalid_free", "double_free", "zero_count", "size_overflow"],
+      "properties": {
+        "module": {"const": "std.mem"}, "api_version": {"const": 1},
+        "supported_scalar_types": {"type": "array", "minItems": 13, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "function_template": {
+          "type": "object", "additionalProperties": false, "required": ["alloc", "free"],
+          "properties": {"alloc": {"type": "string", "minLength": 1}, "free": {"type": "string", "minLength": 1}}
+        },
+        "user_structs": {"const": "unsupported"}, "zero_initialize": {"const": true},
+        "oom_result": {"const": "nullptr"}, "free_nullptr": {"const": "no-op"},
+        "invalid_free": {"const": "TC_RE_TRAP"}, "double_free": {"const": "TC_RE_TRAP"},
+        "zero_count": {"const": "TC_RE_TRAP"}, "size_overflow": {"const": "TC_RE_TRAP"}
+      }
+    },
+    "registry": {
+      "type": "object", "additionalProperties": false,
+      "required": ["revision", "typed_intrinsic", "reserved"],
+      "properties": {
+        "revision": {"const": 1},
+        "typed_intrinsic": {
+          "type": "object", "additionalProperties": false, "required": ["name", "params", "result"],
+          "properties": {
+            "name": {"const": "TC_INTR_RT_HEAP_ALLOC_TYPED"},
+            "params": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string", "minLength": 1}},
+            "result": {"const": "usize"}
+          }
+        },
+        "reserved": {"type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "metadata": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "alignment", "shadow_bits_per_byte", "profiles", "reset"],
+      "properties": {
+        "schema_version": {"const": 1}, "alignment": {"const": 16}, "shadow_bits_per_byte": {"const": 2},
+        "profiles": {
+          "type": "object", "maxProperties": 6,
+          "required": ["aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal", "vm-w32", "vm-w64"],
+          "additionalProperties": {"$ref": "#/$defs/profileBudget"}
+        },
+        "reset": {"type": "string", "minLength": 1}
+      }
+    },
+    "profileBudget": {
+      "type": "object", "additionalProperties": false,
+      "required": ["capacity_bytes", "max_objects", "max_free_blocks"],
+      "properties": {
+        "capacity_bytes": {"type": "integer", "minimum": 1},
+        "max_objects": {"type": "integer", "minimum": 1},
+        "max_free_blocks": {"type": "integer", "minimum": 3}
+      }
+    },
+    "objects": {
+      "type": "object", "additionalProperties": false,
+      "required": ["object_id_bits", "generation_bits", "initial_id", "initial_generation", "exhaustion", "lookup", "field_subobjects"],
+      "properties": {
+        "object_id_bits": {"const": 32}, "generation_bits": {"const": 16},
+        "initial_id": {"const": 1}, "initial_generation": {"const": 1},
+        "exhaustion": {"const": "TC_RE_TRAP"},
+        "lookup": {"type": "string", "minLength": 1}, "field_subobjects": {"type": "string", "minLength": 1}
+      }
+    },
+    "allocator": {
+      "type": "object", "additionalProperties": false,
+      "required": ["policy", "split", "coalesce", "alignment", "address_observability"],
+      "properties": {
+        "policy": {"const": "address-ordered boundary-tag first-fit"}, "split": {"const": true},
+        "coalesce": {"type": "string", "minLength": 1}, "alignment": {"const": 16},
+        "address_observability": {"type": "string", "minLength": 1}
+      }
+    },
+    "compatibility": {
+      "type": "object", "additionalProperties": false,
+      "required": ["language_version", "contract_version", "core_syntax", "source_opcodes", "diagnostics", "public_abi"],
+      "properties": {
+        "language_version": {"const": "0.0.50"}, "contract_version": {"const": 2},
+        "core_syntax": {"const": false}, "source_opcodes": {"const": false},
+        "diagnostics": {"const": false}, "public_abi": {"const": false}
+      }
+    },
+    "rollback": {
+      "type": "object", "additionalProperties": false,
+      "required": ["unit", "g17", "release_train", "release_tag"],
+      "properties": {
+        "unit": {"type": "string", "minLength": 1}, "g17": {"type": "string", "minLength": 1},
+        "release_train": {"const": "R2"}, "release_tag": {"const": "v0.0.56"}
+      }
+    },
+    "oracle": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "description"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^G17-OR-[0-9]{2}$"},
+        "kind": {"type": "string", "minLength": 1}, "description": {"type": "string", "minLength": 1}
+      }
+    },
+    "mutation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "target", "expected_failure"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^G17-MUT-[0-9]{2}$"},
+        "target": {"type": "string", "minLength": 1}, "expected_failure": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

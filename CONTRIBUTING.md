@@ -112,9 +112,9 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 175 项（fast 93），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 191 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c rollback tag 为 `gate-v0.0.53-g16c`。
-PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics
-构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
+默认构建注册 176 项（fast 94），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c rollback tag 为 `gate-v0.0.53-g16c`。
+PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics
+构建上运行完整 core/gates/closeout，push 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的
 `frontend.memory_reproducible` 与 `frontend.performance_time`；
 macOS build、host 与 G16 准备合并为单个 job，避免多次获取 hosted runner；`frontend.memory_time` 在 macOS 生成隔离 acceptance 证据，Linux 按 macOS build artifact 身份校验后组装、签名和上传最终 bundle；
@@ -133,8 +133,8 @@ AOT 差分/工具链测试需要
 - 分支 CI、ASan、签名 G11 证据、tag 与 Release 绑定同一个最终候选提交；
 - 自动 Release 的 `workflow_run` 使用 `master` 上的工作流，因此必须先将 `master` 快进到最终候选提交；
 - 独立 `GDB Evidence` 工作流生成的签名证据必须绑定最终提交和发布分支；
-- candidate bundle 必须依赖 macOS `test-host`；Release gate 必须有界等待 tag CI/ASan 均成功，并拒绝重复发布；
-- tag CI/ASan、Release Gate、双平台构建、布局验证与 Publish 全部成功后才能关闭门禁；
+- candidate bundle 必须依赖 macOS `test-host`；Release Evidence 主动调度候选 CI/ASan，Release gate 验证签名 Release Evidence 并拒绝重复发布；
+- Release Evidence、Release Gate、双平台构建、布局验证与 Publish 全部成功后才能关闭门禁；Release tag 不重复完整 CI/ASan；
 - 已发布 tag 不得移动；未发布 tag 的移动必须取得明确确认。
 
 ## 提 Issue

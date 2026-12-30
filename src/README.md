@@ -170,8 +170,8 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 175 CTests, including 93 fast tests. The optional
-  frontend-memory statistics build registers 191 CTests.
+- The default build registers 176 CTests, including 94 fast tests. The optional
+  frontend-memory statistics build registers 192 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16c are PASS; versions 0.0.48 through 0.0.52 are released.

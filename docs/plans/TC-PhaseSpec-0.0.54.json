@@ -1,0 +1,199 @@
+{
+  "schema": "tc-g17-phase-spec-v1",
+  "version": "0.0.54",
+  "status": "frozen",
+  "freeze": {
+    "frozen": true,
+    "required_before_implementation": true,
+    "commit": "c9dbde2a2b551861ece6fa630ae3f1dd653da7a4",
+    "note": "G17 M0 baseline is the release-infrastructure commit; the commit containing this PhaseSpec records the completed freeze."
+  },
+  "gates": [
+    {
+      "id": "G17",
+      "tag": "gate-v0.0.54-g17",
+      "title": "动态内存与宿主对象",
+      "depends_on": ["G16c"],
+      "product_outcome": "TC 程序可以显式分配、释放具体类型堆对象，并获得确定的对象身份、边界、生命期和 checked 行为。"
+    }
+  ],
+  "product_outcome": "建立 SLI、私有类型描述符、metadata 区、代际对象句柄和 typed allocator，为 Region 与标准库 I/O 提供可复用基础。",
+  "minimal_vertical_slice": "std.mem.alloc_i32/free_i32 在 VM W64 与 aarch64-linux-user 上完成零初始化分配、store/load、free 和 checked dangling 拒绝。",
+  "scope": [
+    "SLI manifest、标准库保留身份和私有 include root",
+    "版本化私有类型描述符 side table",
+    "保留 runtime metadata 区及统一资源账单",
+    "代际对象句柄、堆对象描述符、checked shadow 和地址有序 free-list allocator",
+    "typed allocation/free intrinsic 与具体 API 生成器",
+    "std.mem 标量和标准库结构体具体 API"
+  ],
+  "non_goals": [
+    "GC、引用计数、finalizer、自动回收或 realloc",
+    "源码泛型、void*、ptr<void>、方法或运算符重载",
+    "公共 C ABI、公共运行时符号或源码级 C FFI",
+    "首版开放任意用户结构体分配",
+    "无界 size-class 缓存或隐式堆元数据"
+  ],
+  "capability_matrix": {
+    "VM W32": "required",
+    "VM W64": "required",
+    "aarch64-linux-user": "required",
+    "aarch64-baremetal": "required",
+    "arm32-baremetal": "required",
+    "riscv32-baremetal": "required",
+    "user_struct_generation": "unsupported",
+    "realloc": "unsupported"
+  },
+  "inputs": [
+    "冻结 TcType、TcStructDef 与 profile 布局",
+    "现有五区对象模型、指针状态和 checked shadow",
+    "0.0.50 私有 intrinsics registry 与目标运行时 ABI",
+    "G16a/G16b/G16c 前端内存与复杂度预算",
+    "独立分配器状态机、指针模型和 schema 解码 Oracle"
+  ],
+  "outputs": [
+    "std.mem 具体 alloc/free API 与 SLI manifest",
+    "私有类型描述符 side table",
+    "runtime metadata manifest 与统一 RAM 账单",
+    "代际对象句柄、对象表和 checked shadow",
+    "地址有序边界标签 free-list allocator",
+    "typed alloc intrinsic 与 VM/AOT 运行时接入",
+    "G17 evidence bundle 与 gate-v0.0.54-g17"
+  ],
+  "evidence_schemas": {
+    "phase_spec": "docs/gates/schemas/g17-phase-spec.schema.json",
+    "contracts": "docs/gates/schemas/g17-contracts.schema.json",
+    "gate_evidence": "docs/gates/schemas/g17-evidence.schema.json"
+  },
+  "acceptance_commands": {
+    "contract": "ctest --test-dir .tmp/build --output-on-failure -R '^toolchain\\.g17_contract$'",
+    "full_regression": "ctest --test-dir .tmp/build --output-on-failure",
+    "adversarial": "ctest --test-dir .tmp/build --output-on-failure -R '^adversarial\\.'",
+    "closeout": "python3 tests/closeout.py --build-dir .tmp/build",
+    "docs_cleanup": "python3 tests/tools/docs_cleanup_check.py"
+  },
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "契约与 schema 冻结",
+      "depends_on": [],
+      "product_behavior_change": false,
+      "outputs": ["PhaseSpec", "能力矩阵", "SLI/side-table/metadata/object/allocator schema", "验收命令", "回滚计划"]
+    },
+    {
+      "id": "M1",
+      "title": "标准库基础与类型描述符",
+      "depends_on": ["M0"],
+      "product_behavior_change": false,
+      "outputs": ["保留 std 身份", "私有 include root", "SLI manifest 校验", "类型描述符 side table", "具体 API 生成器"]
+    },
+    {
+      "id": "M2",
+      "title": "metadata 区与对象模型",
+      "depends_on": ["M1"],
+      "product_behavior_change": true,
+      "outputs": ["metadata 区初始化/预算/重置", "对象描述符", "代际句柄", "对象表", "checked shadow"]
+    },
+    {
+      "id": "M3",
+      "title": "分配器与 intrinsics",
+      "depends_on": ["M2"],
+      "product_behavior_change": true,
+      "outputs": ["first-fit allocator", "typed alloc intrinsic", "VM/AOT 堆对象查询", "raw heap ID 保留"]
+    },
+    {
+      "id": "M4",
+      "title": "标准库与验证",
+      "depends_on": ["M3"],
+      "product_behavior_change": true,
+      "outputs": ["std.mem v1", "分配器/指针/schema Oracle", "四 profile 差分与确定性", "G17 evidence", "gate-v0.0.54-g17"]
+    }
+  ],
+  "api": {
+    "module": "std.mem",
+    "api_version": 1,
+    "supported_scalar_types": ["bool", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize", "isize", "f32", "f64"],
+    "function_template": {
+      "alloc": "alloc_<type>(n: usize) -> ptr<type>",
+      "free": "free_<type>(p: ptr<type>)"
+    },
+    "user_structs": "unsupported",
+    "zero_initialize": true,
+    "oom_result": "nullptr",
+    "free_nullptr": "no-op",
+    "invalid_free": "TC_RE_TRAP",
+    "double_free": "TC_RE_TRAP",
+    "zero_count": "TC_RE_TRAP",
+    "size_overflow": "TC_RE_TRAP"
+  },
+  "registry": {
+    "revision": 1,
+    "typed_intrinsic": {
+      "name": "TC_INTR_RT_HEAP_ALLOC_TYPED",
+      "params": ["usize", "usize", "uint32"],
+      "result": "usize"
+    },
+    "reserved": ["TC_INTR_RT_HEAP_ALLOC", "TC_INTR_RT_HEAP_FREE"]
+  },
+  "metadata": {
+    "schema_version": 1,
+    "alignment": 16,
+    "shadow_bits_per_byte": 2,
+    "profiles": {
+      "aarch64-linux-user": {"capacity_bytes": 8388608, "max_objects": 4096, "max_free_blocks": 8193},
+      "aarch64-baremetal": {"capacity_bytes": 8388608, "max_objects": 4096, "max_free_blocks": 8193},
+      "arm32-baremetal": {"capacity_bytes": 524288, "max_objects": 1024, "max_free_blocks": 2049},
+      "riscv32-baremetal": {"capacity_bytes": 524288, "max_objects": 1024, "max_free_blocks": 2049},
+      "vm-w32": {"capacity_bytes": 524288, "max_objects": 1024, "max_free_blocks": 2049},
+      "vm-w64": {"capacity_bytes": 8388608, "max_objects": 4096, "max_free_blocks": 8193}
+    },
+    "reset": "metadata zeroed; object_id and generation restart at 1"
+  },
+  "objects": {
+    "object_id_bits": 32,
+    "generation_bits": 16,
+    "initial_id": 1,
+    "initial_generation": 1,
+    "exhaustion": "TC_RE_TRAP",
+    "lookup": "stable hash with deterministic probing",
+    "field_subobjects": "derived from frozen struct layout"
+  },
+  "allocator": {
+    "policy": "address-ordered boundary-tag first-fit",
+    "split": true,
+    "coalesce": "deterministic adjacent free-block merge",
+    "alignment": 16,
+    "address_observability": "environment-defined; excluded from cross-run comparison"
+  },
+  "compatibility": {
+    "language_version": "0.0.50",
+    "contract_version": 2,
+    "core_syntax": false,
+    "source_opcodes": false,
+    "diagnostics": false,
+    "public_abi": false
+  },
+  "rollback": {
+    "unit": "gate commit and immutable annotated tag",
+    "g17": "on failure revert 0.0.54 SLI/side-table/metadata/object/allocator changes while preserving G16c",
+    "release_train": "R2",
+    "release_tag": "v0.0.56"
+  },
+  "conditional_items": [],
+  "oracles": [
+    {"id": "G17-OR-01", "kind": "allocator_state_machine", "description": "独立推导 first-fit、拆分、合并、对齐和 OOM。"},
+    {"id": "G17-OR-02", "kind": "pointer_model", "description": "独立推导 live/one-past/dangling、字段边界和类型匹配。"},
+    {"id": "G17-OR-03", "kind": "schema_decoder", "description": "独立解码 SLI、side table、metadata 和对象句柄 schema。"},
+    {"id": "G17-OR-04", "kind": "deterministic_profile_diff", "description": "比较 VM/AOT 在同 profile 的分配序列、trap 和输出。"}
+  ],
+  "adversarial_mutations": [
+    {"id": "G17-MUT-01", "target": "object_id wrap", "expected_failure": "ID 耗尽必须 TC_RE_TRAP，不得静默复用。"},
+    {"id": "G17-MUT-02", "target": "generation reuse", "expected_failure": "地址复用不得恢复旧对象身份。"},
+    {"id": "G17-MUT-03", "target": "metadata borrows language heap", "expected_failure": "metadata 区不得借用语言堆、帧或设备区。"},
+    {"id": "G17-MUT-04", "target": "SLI identity forgery", "expected_failure": "用户同名模块/路径不得启用 SLI。"},
+    {"id": "G17-MUT-05", "target": "checked shadow omission", "expected_failure": "freed/undefined 访问必须在 checked build 失败关闭。"},
+    {"id": "G17-MUT-06", "target": "allocator split/coalesce drift", "expected_failure": "块序列必须与独立 Oracle 一致。"},
+    {"id": "G17-MUT-07", "target": "double-free acceptance", "expected_failure": "double-free 在所有构建中必须 TC_RE_TRAP。"},
+    {"id": "G17-MUT-08", "target": "type descriptor drift", "expected_failure": "type_id/布局漂移必须在编译前失败关闭。"}
+  ]
+}
