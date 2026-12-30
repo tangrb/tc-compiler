@@ -130,7 +130,7 @@
     },
     "modulePaths": {
       "type": "object", "additionalProperties": false,
-      "required": ["grammar", "file_mapping", "package_identity", "source_roots", "dotted_import_search", "legacy_single_import_search", "single_component_std", "namespace", "shared_prefix", "max_components", "reserved_roots", "stdlib_root", "root_filename_policy", "same_file_multiple_packages", "duplicate_package_path", "aliases", "selective_import", "wildcard_import", "reexport", "transitive_visibility"],
+      "required": ["grammar", "file_mapping", "package_identity", "source_roots", "dotted_import_search", "legacy_single_import_search", "single_component_std", "module_instance_identity", "prefix_resolution", "cli_relative_to", "observed_candidate_failure", "stdlib_root_failure", "namespace", "shared_prefix", "max_components", "reserved_roots", "stdlib_root", "root_filename_policy", "same_module_multiple_packages", "duplicate_package_path", "aliases", "selective_import", "wildcard_import", "reexport", "transitive_visibility"],
       "properties": {
         "grammar": { "const": "import IDENT { . IDENT }" },
         "file_mapping": { "const": "a.b -> <source-root>/a/b.tc" },
@@ -139,13 +139,18 @@
         "dotted_import_search": { "const": "source_roots_only" },
         "legacy_single_import_search": { "const": ["importer_directory", "include_roots_in_order", "first_match"] },
         "single_component_std": { "const": "private_stdlib_root_only" },
+        "module_instance_identity": { "const": "canonical_parent_fd_plus_final_dirent" },
+        "prefix_resolution": { "const": "longest_import_prefix" },
+        "cli_relative_to": { "const": "caller_cwd_at_root_binding" },
+        "observed_candidate_failure": { "const": "fail_closed_no_fallback" },
+        "stdlib_root_failure": { "const": "toolchain_error" },
         "namespace": { "const": "full_dotted_path" },
         "shared_prefix": { "const": true },
         "max_components": { "const": 256 },
         "reserved_roots": { "const": ["std"] },
         "stdlib_root": { "const": "private_read_only" },
         "root_filename_policy": { "const": "non_ident_root_allowed_without_package_path" },
-        "same_file_multiple_packages": { "const": "usage_error" },
+        "same_module_multiple_packages": { "const": "usage_error" },
         "duplicate_package_path": { "const": "first_source_root_wins" },
         "aliases": { "const": false }, "selective_import": { "const": false },
         "wildcard_import": { "const": false }, "reexport": { "const": false },
@@ -174,13 +179,16 @@
     },
     "enums": {
       "type": "object", "additionalProperties": false,
-      "required": ["syntax", "underlying_types", "min_variants", "unique_variant_names", "unique_values", "default_start", "scoped_variants", "implicit_conversion", "integer_to_enum", "enum_to_integer_cast", "arithmetic", "bit_operations", "trunc", "bitcast", "core_io", "switch", "switch_semantics", "exhaustive_switch_required", "lowering", "abi"],
+      "required": ["syntax", "underlying_types", "min_variants", "unique_variant_names", "unique_values", "default_start", "scoped_variants", "representation", "explicit_value_visibility", "explicit_value_evaluation", "implicit_conversion", "integer_to_enum", "enum_to_integer_cast", "arithmetic", "bit_operations", "trunc", "bitcast", "core_io", "switch", "switch_semantics", "exhaustive_switch_required", "lowering", "abi"],
       "properties": {
         "syntax": { "const": "enum Name : integer_type then Variant [ = const_expr ] ... end" },
         "underlying_types": { "const": ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"] },
         "min_variants": { "const": 1 }, "unique_variant_names": { "const": true },
         "unique_values": { "const": true }, "default_start": { "const": 0 },
         "scoped_variants": { "const": true }, "implicit_conversion": { "const": false },
+        "representation": { "const": "all_underlying_bit_patterns" },
+        "explicit_value_visibility": { "const": "previous_variants_only" },
+        "explicit_value_evaluation": { "const": "ct_source_order" },
         "integer_to_enum": { "const": false }, "enum_to_integer_cast": { "const": true },
         "arithmetic": { "const": false }, "bit_operations": { "const": false },
         "trunc": { "const": false }, "bitcast": { "const": false }, "core_io": { "const": false },
@@ -192,16 +200,17 @@
     },
     "diagnostics": {
       "type": "object", "additionalProperties": false,
-      "required": ["previous_total", "added", "ce_count", "re_count", "total"],
+      "required": ["previous_total", "added", "ce_count", "re_count", "total", "enum_value_range_stage"],
       "properties": {
         "previous_total": { "const": 87 },
         "added": { "const": ["TC_CE_EMPTY_ENUM", "TC_CE_DUPLICATE_ENUMERATOR", "TC_CE_ENUM_UNDERLYING_TYPE", "TC_CE_ENUM_VALUE_RANGE"] },
-        "ce_count": { "const": 76 }, "re_count": { "const": 15 }, "total": { "const": 91 }
+        "ce_count": { "const": 76 }, "re_count": { "const": 15 }, "total": { "const": 91 },
+        "enum_value_range_stage": { "const": "CT" }
       }
     },
     "api": {
       "type": "object", "additionalProperties": false,
-      "required": ["module", "api_version", "supported_scalar_types", "api_suffixes", "function_template", "stdlib_structs", "user_structs", "zero_initialize", "oom_result", "free_nullptr", "invalid_free", "double_free", "zero_count", "size_overflow"],
+      "required": ["module", "api_version", "supported_scalar_types", "api_suffixes", "function_template", "stdlib_structs", "user_structs", "zero_initialize", "oom_result", "free_nullptr", "invalid_free", "double_free", "zero_count", "size_overflow", "trap_source_location"],
       "properties": {
         "module": { "const": "std.mem" }, "api_version": { "const": 1 },
         "supported_scalar_types": { "const": ["bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "usize", "isize", "float32", "float64"] },
@@ -211,7 +220,8 @@
         "user_structs": { "const": "unsupported" }, "zero_initialize": { "const": true },
         "oom_result": { "const": "nullptr" }, "free_nullptr": { "const": "no-op" },
         "invalid_free": { "const": "TC_RE_TRAP" }, "double_free": { "$ref": "#/$defs/doubleFreePolicy" },
-        "zero_count": { "const": "TC_RE_TRAP" }, "size_overflow": { "const": "TC_RE_TRAP" }
+        "zero_count": { "const": "TC_RE_TRAP" }, "size_overflow": { "const": "TC_RE_TRAP" },
+        "trap_source_location": { "const": "library_call_site" }
       }
     },
     "stdlibStructApi": {
@@ -277,13 +287,16 @@
     },
     "objects": {
       "type": "object", "additionalProperties": false,
-      "required": ["object_id_bits", "slot_id_bits", "generation_bits", "initial_id", "initial_slot_id", "initial_generation", "slot_allocation", "slot_reset", "exhaustion", "lookup", "field_subobjects", "public_pointer_provenance"],
+      "required": ["object_id_bits", "slot_id_bits", "generation_bits", "initial_id", "initial_slot_id", "initial_generation", "slot_allocation", "slot_reset", "exhaustion", "lookup", "field_subobjects", "access_type_match", "type_matched_operations", "checked_access_failure", "public_pointer_provenance"],
       "properties": {
         "object_id_bits": { "const": 32 }, "slot_id_bits": { "const": 16 }, "generation_bits": { "const": 16 },
         "initial_id": { "const": 1 }, "initial_slot_id": { "const": 1 }, "initial_generation": { "const": 1 },
         "slot_allocation": { "const": "lowest_free_slot" }, "slot_reset": { "const": "restart_at_1" },
         "exhaustion": { "const": "TC_RE_TRAP" }, "lookup": { "type": "string", "minLength": 1 },
         "field_subobjects": { "type": "string", "minLength": 1 },
+        "access_type_match": { "const": true },
+        "type_matched_operations": { "const": ["load", "store", "memmove", "ptradd", "ptrsub"] },
+        "checked_access_failure": { "const": "TC_RE_ADDR_UNAVAILABLE" },
         "public_pointer_provenance": { "const": false }
       }
     },

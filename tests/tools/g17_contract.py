@@ -201,9 +201,11 @@ def validate_phase_spec(payload: object) -> dict:
     module_paths = exact_fields(spec["module_paths"], {
         "grammar", "file_mapping", "package_identity", "source_roots",
         "dotted_import_search", "legacy_single_import_search", "single_component_std", "namespace",
+        "module_instance_identity", "prefix_resolution", "cli_relative_to",
+        "observed_candidate_failure", "stdlib_root_failure",
         "shared_prefix", "max_components", "reserved_roots", "stdlib_root",
         "root_filename_policy",
-        "same_file_multiple_packages", "duplicate_package_path", "aliases",
+        "same_module_multiple_packages", "duplicate_package_path", "aliases",
         "selective_import", "wildcard_import", "reexport", "transitive_visibility",
     }, "module_paths")
     require(module_paths["grammar"] == "import IDENT { . IDENT }" and
@@ -216,6 +218,13 @@ def validate_phase_spec(payload: object) -> dict:
             "module search order drifted")
     require(module_paths["single_component_std"] == "private_stdlib_root_only",
             "single-component std import drifted")
+    require(module_paths["module_instance_identity"] ==
+            "canonical_parent_fd_plus_final_dirent" and
+            module_paths["prefix_resolution"] == "longest_import_prefix" and
+            module_paths["cli_relative_to"] == "caller_cwd_at_root_binding" and
+            module_paths["observed_candidate_failure"] == "fail_closed_no_fallback" and
+            module_paths["stdlib_root_failure"] == "toolchain_error",
+            "module identity or resolution contract drifted")
     source_roots = exact_fields(module_paths["source_roots"], {
         "manifest_version", "manifest_field", "repeatable", "ordered", "default",
         "max_roots", "shared_budget_with_include", "cli_option", "missing_root",
@@ -241,7 +250,7 @@ def validate_phase_spec(payload: object) -> dict:
             module_paths["root_filename_policy"] ==
             "non_ident_root_allowed_without_package_path",
             "module namespace contract drifted")
-    require(module_paths["same_file_multiple_packages"] == "usage_error" and
+    require(module_paths["same_module_multiple_packages"] == "usage_error" and
             module_paths["duplicate_package_path"] == "first_source_root_wins",
             "package identity contract drifted")
     for key in ("aliases", "selective_import", "wildcard_import", "reexport",
@@ -251,6 +260,7 @@ def validate_phase_spec(payload: object) -> dict:
     enums = exact_fields(spec["enums"], {
         "syntax", "underlying_types", "min_variants", "unique_variant_names",
         "unique_values", "default_start", "scoped_variants", "implicit_conversion",
+        "representation", "explicit_value_visibility", "explicit_value_evaluation",
         "integer_to_enum", "enum_to_integer_cast", "arithmetic", "bit_operations",
         "trunc", "bitcast", "core_io", "switch", "switch_semantics",
         "exhaustive_switch_required",
@@ -262,6 +272,10 @@ def validate_phase_spec(payload: object) -> dict:
     require(enums["min_variants"] == 1 and enums["unique_variant_names"] is True and
             enums["unique_values"] is True and enums["default_start"] == 0 and
             enums["scoped_variants"] is True, "enum value contract drifted")
+    require(enums["representation"] == "all_underlying_bit_patterns" and
+            enums["explicit_value_visibility"] == "previous_variants_only" and
+            enums["explicit_value_evaluation"] == "ct_source_order",
+            "enum representation or explicit-value contract drifted")
     for key in ("implicit_conversion", "integer_to_enum", "arithmetic",
                 "bit_operations", "trunc", "bitcast", "core_io",
                 "exhaustive_switch_required"):
@@ -275,12 +289,14 @@ def validate_phase_spec(payload: object) -> dict:
 
     diagnostics = exact_fields(spec["diagnostics"], {
         "previous_total", "added", "ce_count", "re_count", "total",
+        "enum_value_range_stage",
     }, "diagnostics")
     require(diagnostics == {
         "previous_total": 87,
         "added": ["TC_CE_EMPTY_ENUM", "TC_CE_DUPLICATE_ENUMERATOR",
                   "TC_CE_ENUM_UNDERLYING_TYPE", "TC_CE_ENUM_VALUE_RANGE"],
         "ce_count": 76, "re_count": 15, "total": 91,
+        "enum_value_range_stage": "CT",
     }, "diagnostic set drifted")
 
     api = exact_fields(spec["api"], {
@@ -288,6 +304,7 @@ def validate_phase_spec(payload: object) -> dict:
         "stdlib_structs",
         "user_structs", "zero_initialize", "oom_result", "free_nullptr",
         "invalid_free", "double_free", "zero_count", "size_overflow",
+        "trap_source_location",
     }, "api")
     require(api["module"] == "std.mem" and api["api_version"] == 1,
             "stdlib API identity drifted")
@@ -305,6 +322,8 @@ def validate_phase_spec(payload: object) -> dict:
             "API result policy drifted")
     for key in ("invalid_free", "zero_count", "size_overflow"):
         require(api[key] == "TC_RE_TRAP", f"API {key} policy drifted")
+    require(api["trap_source_location"] == "library_call_site",
+            "API trap source location drifted")
     require(api["double_free"] == {
         "address_not_reused": "TC_RE_TRAP",
         "address_reused": "current_occupant",
@@ -373,6 +392,7 @@ def validate_phase_spec(payload: object) -> dict:
         "object_id_bits", "slot_id_bits", "generation_bits", "initial_id",
         "initial_slot_id", "initial_generation", "slot_allocation", "slot_reset",
         "exhaustion", "lookup", "field_subobjects",
+        "access_type_match", "type_matched_operations", "checked_access_failure",
         "public_pointer_provenance",
     }, "objects")
     require(objects["object_id_bits"] == 32 and objects["slot_id_bits"] == 16 and
@@ -383,6 +403,11 @@ def validate_phase_spec(payload: object) -> dict:
             objects["slot_reset"] == "restart_at_1",
             "object handle constants drifted")
     require(objects["exhaustion"] == "TC_RE_TRAP", "object exhaustion policy drifted")
+    require(objects["access_type_match"] is True and
+            objects["type_matched_operations"] ==
+            ["load", "store", "memmove", "ptradd", "ptrsub"] and
+            objects["checked_access_failure"] == "TC_RE_ADDR_UNAVAILABLE",
+            "pointer access type-match contract drifted")
     require(objects["public_pointer_provenance"] is False,
             "public pointer provenance must remain disabled")
 
@@ -460,6 +485,15 @@ def selftest() -> int:
     value["module_paths"]["max_components"] = 128
     mutants.append(("module-path-limit", value))
     value = copy.deepcopy(base)
+    value["module_paths"]["module_instance_identity"] = "device_inode"
+    mutants.append(("module-instance-identity", value))
+    value = copy.deepcopy(base)
+    value["module_paths"]["prefix_resolution"] = "first_import_prefix"
+    mutants.append(("import-prefix-resolution", value))
+    value = copy.deepcopy(base)
+    value["module_paths"]["observed_candidate_failure"] = "fallback_to_next_root"
+    mutants.append(("module-candidate-fallback", value))
+    value = copy.deepcopy(base)
     value["module_paths"]["source_roots"]["manifest_version"] = 1
     mutants.append(("source-root-version", value))
     value = copy.deepcopy(base)
@@ -475,8 +509,17 @@ def selftest() -> int:
     value["enums"]["integer_to_enum"] = True
     mutants.append(("enum-conversion", value))
     value = copy.deepcopy(base)
+    value["enums"]["representation"] = "declared_variants_only"
+    mutants.append(("enum-representation", value))
+    value = copy.deepcopy(base)
+    value["enums"]["explicit_value_visibility"] = "all_variants"
+    mutants.append(("enum-explicit-value-visibility", value))
+    value = copy.deepcopy(base)
     value["diagnostics"]["total"] = 87
     mutants.append(("diagnostic-count", value))
+    value = copy.deepcopy(base)
+    value["diagnostics"]["enum_value_range_stage"] = "SEM"
+    mutants.append(("enum-value-range-stage", value))
     value = copy.deepcopy(base)
     value["metadata"]["profiles"]["vm-w64"]["max_free_blocks"] = 1
     mutants.append(("metadata-bound", value))
@@ -492,6 +535,12 @@ def selftest() -> int:
     value = copy.deepcopy(base)
     value["objects"]["slot_allocation"] = "highest_free_slot"
     mutants.append(("slot-allocation", value))
+    value = copy.deepcopy(base)
+    value["objects"]["access_type_match"] = False
+    mutants.append(("pointer-type-match", value))
+    value = copy.deepcopy(base)
+    value["api"]["trap_source_location"] = "internal_trap"
+    mutants.append(("api-trap-location", value))
     value = copy.deepcopy(base)
     value["compatibility"]["public_abi_changed"] = True
     mutants.append(("public-abi", value))

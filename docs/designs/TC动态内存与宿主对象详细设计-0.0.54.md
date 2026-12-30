@@ -18,6 +18,7 @@
 - 每个支持类型提供具体 `alloc/free` 函数，不使用 `void*`、`ptr<void>` 或公共 C ABI。
 - 分配结果零初始化；首版不提供未初始化分配和 `realloc`。
 - allocator 无连续块时返回 `nullptr`；`n == 0`、大小算术溢出、对象槽/metadata/ID 耗尽和非法释放触发 `TC_RE_TRAP`。
+- 标准库 `TC_RE_TRAP` 的源码位置定位到库调用点，库内实际 `trap` 指令作为关联位置。
 - `free(nullptr)` 为 no-op；地址未复用时 immediate double-free 在所有构建中触发 `TC_RE_TRAP`。地址复用后，旧指针与新指针不可区分，`free` 按当前地址 occupant 处理，不承诺检测 stale-free。
 - 悬垂指针的 copy/返回/比较仍按标准定义。checked 只保证地址未复用时的悬垂/已释放访问检测；地址复用后按当前 LIVE 对象处理，不承诺 provenance。
 
@@ -110,7 +111,7 @@ writable=1, state=LIVE|FREE, shadow_id
 - 分配后所有字节零初始化并标记 defined。
 - `store`/`memmove` 更新 defined shadow；`load` 在 checked build 检查 defined。
 - free 将所有字节标记为 freed/undefined，并使对象状态变为 FREE。
-- checked build 对地址未复用时的悬垂/已释放访问，以及越界、one-past 和类型不匹配访问触发 `TC_RE_ADDR_UNAVAILABLE`。
+- checked build 对地址未复用时的悬垂/已释放访问，以及越界、one-past、类型不匹配和未初始化/已释放读取触发 `TC_RE_ADDR_UNAVAILABLE`；类型匹配检查覆盖 `load/store/memmove/ptradd/ptrsub`，`ptrdiff` 保持 safe 地址差语义，不做类型匹配检查。
 - release build 保持标准 UB 规则；不得把 checked 检测变成所有构建的隐式语言诊断。
 - 代际槽位用于运行时元数据完整性；公共指针仍是标准 `ptr<T>`，不引入 fat pointer ABI。地址复用后旧指针与新指针不可区分，checked 按当前对象处理。
 

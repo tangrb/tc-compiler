@@ -51,7 +51,8 @@ TC 是带类型的三地址码/伪汇编：一行一条指令，声明与指令�
 
 - **必须 / 禁止 / 仅可 / 不得**：一致性要求；**应当 / 建议**：实现或风格建议；**可以**：实现自由，但不得改变可观察行为。
 - **规范效力**：本文的语言规则与编译器实现要求均为规范性要求，且本文自包含。任何其它材料不得增加、放宽、替代或优先于本文；冲突时以本文为准。
-- **阶段**：LEX（词法）→ SYN（语法）→ IMPORT（导入解析，SEM 子阶段）→ SEM（静态语义）→ CT（常量求值）→ RT（运行时）。
+- **专题单一规范源**：指令形态以 §6.2 为准；对象、指针状态与访问规则以 §3.12 为准；枚举以 §3.7.1 为准；模块解析与命名空间以 §4.5 为准；诊断位置以 §13.5.1 为准。其它章节的重复说明仅作摘要，不得另行规定不同规则。
+- **阶段**：LEX/SYN 闭包 → IMPORT（导入解析，SEM 子阶段）→ SEM（静态语义）→ CT（常量求值）→ RT（运行时）。LEX/SYN 闭包按 §4.11.1 逐模块融合执行，不表示所有模块先全局 LEX 再全局 SYN。
 - **首个诊断**：按 §13.2 的阶段顺序优先、模块遍历顺序次之、再源序/专用码选取；报告后停止。运行时按执行顺序取首个 trap。
 - **已定义程序**：不存在 UB 的程序。安全代码不得产生 UB；unsafe 代码可以产生 UB。
 - **字长 `W`**：平台档案的字长，取值 32 或 64。`usize` 是 W 位无符号字长类型，`isize` 是 W 位有符号字长类型；`ptr<T>`/`fnptr` 宽度为 W，`sizeof` 返回 W 位 `usize`。`isize`/`usize` 是独立类型，不与任何固定宽度类型等价，也不是 `int32`/`int64`/`uint32`/`uint64` 的别名。
@@ -80,7 +81,7 @@ TC 是**带类型的三地址码（TAC）/ 伪汇编**，面向教学、AI 生�
 - 每次 `call` 创建新帧；`return` 销毁当前帧并把结果写入调用点的 LHS。
 - 抽象机维护调用深度 `depth`；环境定义上限 `D`（≥1）。每次 `call`/`call_indirect` 先检查：`depth == D` → `TC_RE_STACK_OVERFLOW`；否则 `depth++`。`return` 递减。
 - `D` 是环境定义；同一实现的所有优化级别使用同一 `D`；实现必须保证 `D` 个抽象帧可执行（物理栈不足属实现错误）。尾调用优化不得改变抽象深度计数或该 trap。
-- raw asm 内出现的目标调用不属于 TC `call`/`call_indirect`，不进入 TC 调用图，也不检查 `D`；raw asm 必须自行保存/恢复返回地址寄存器并满足目标 ABI。调用期间所有 output/inout operand 寄存器必须由 raw asm 自行保存并恢复；input operand 若在调用后仍需使用，也由 raw asm 自行保存并恢复。仅满足目标 ABI 不足，违反为 UB（§10.4）。返回地址寄存器为 AArch64 `x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32 `ra`；返回值寄存器按 §14.2.4 的 clobber 矩阵处理。
+- raw asm 内目标调用不属于 TC `call`/`call_indirect`，不进入 TC 调用图，也不检查 `D`；其保存/恢复、ABI 与保留寄存器契约以 §7.5 为准，违反为 UB（§10.4）。
 - 发生 trap 时，当前指令不提交目标对象；程序立即终止；不执行清理代码。
 
 ### 1.3 可观察行为
@@ -88,11 +89,13 @@ TC 是**带类型的三地址码（TAC）/ 伪汇编**，面向教学、AI 生�
 可观察行为包括：
 
 1. 是否通过静态检查，以及**首个规范诊断及其错误码**（静态结果可随档案字长 W 不同，§14.2.2）；
-2. 正常运行时的标准输出字节、正常终止，或首个运行时 trap 的错误码；
+2. 正常运行时的标准输出字节、标准输入消耗/读取位置、正常终止，或首个运行时 trap 的错误码（`@fast_math` 的浮点因果例外见 §11.3）；
 3. 经 `bitcast` 指针→整数观察到的地址值（仅 unsafe），以及跨对象/悬垂指针比较、`ptrdiff` 的地址相关结果（safe 或 unsafe）；它们**环境定义，且不保证跨优化级别稳定**；
 4. 终止/非终止：程序在无 trap、无进一步 I/O 时是否终止；默认模式必须保持该选择（`@fast` 承诺违反的 UB，或仅由 §11.3 许可变换引起的浮点相关控制流/终止除外）。
 
 依赖地址相关结果（§11.5）的控制流、输出、trap 或终止不属于跨优化确定。
+
+`read` 的输入消耗/读取位置是可观察效果；即使 LHS 为 `_` 或结果未使用，也不得删除或重排会改变读取位置或后续读取结果的 `read`。
 
 **不是可观察行为**：帧内布局、寄存器分配、指令选择、栈帧大小、宿主→目标的翻译方式、优化前后的中间表示。实现可以改变这些，只要保持上述可观察行为（§1.5）。
 
@@ -103,7 +106,7 @@ raw asm 的目标指令效果除 §7 的编译器契约外由目标平台定义�
 | 类别 | 内容 |
 |---|---|
 | **规范确定** | 同一档案内，除下列类别外的全部行为：trap 条件、值结果、I/O 字节、终止/非终止、诊断码/顺序（跨字长档案差异见 §14.2.2） |
-| **环境定义** | 字长 W（§14.1）、地址空间布局与基址、装载地址、端序、设备内存内容、经 `bitcast` 指针→整数观察到的地址值、跨对象/悬垂指针比较与 `ptrdiff` 结果、抽象调用深度上限 `D`、include 根目录、进程退出状态 |
+| **环境定义** | 字长 W（§14.1）、地址空间布局与基址、装载地址、端序、设备内存内容、经 `bitcast` 指针→整数观察到的地址值、跨对象/悬垂指针比较与 `ptrdiff` 结果、抽象调用深度上限 `D`、source root/include root 目录与绑定、进程退出状态；完整清单见 §14.1 |
 | **实现定义** | 帧内布局、栈帧大小、寄存器分配、指令选择、优化级别；同一实现的不同运行可以不同，但不得改变规范确定行为 |
 | **目标定义（仅 unsafe asm）** | raw asm 指令在 §7 约束之外的目标效果；不进入安全代码的规范确定保证 |
 | **UB（穷尽）** | 见 §10.4 的穷尽列表 |
@@ -122,7 +125,7 @@ raw asm 的目标指令效果除 §7 的编译器契约外由目标平台定义�
 
 - 一个 `.tc` 文件 = 一个编译单元 = 一个模块。
 - 0.0.54 引入 source root/package 模型：模块在 source root 下的相对路径决定规范包路径，例如 `src/a/b.tc` 的包路径为 `a.b`。
-- 模块实例身份仍按解析后的文件身份确定；包路径是模块在当前编译中的规范名字，不是文件身份。
+- 模块实例身份由完成 root 绑定后的 canonical 父目录身份与最终目录项身份共同确定；包路径是模块在当前编译中的规范名字，不是模块实例身份。source root 的 symlink 在 root 绑定阶段 canonical 化；硬链接的不同目录项仍是不同模块实例。
 - 源文件必须是有效 UTF-8；不接受 BOM；U+0000 非法；注释外仅 ASCII。
 - `#program`/`#lib` 模式声明与层序规则见 §4.1/§4.2。
 
@@ -143,7 +146,7 @@ raw asm 的目标指令效果除 §7 的编译器契约外由目标平台定义�
 | 9 | SEM CFG：控制流图构建、可达性、确定初始化固定点 | SEM |
 | 10 | SEM 返回与调用：返回路径、调用形参/结果类型、函数末尾检查 | SEM |
 | 11 | SEM 调用图：调用图与效果摘要，仅用于分析与优化，不作为静态拒绝 | SEM |
-| 12 | CT：`const` 与 `static var` 初始化器的按需求值 | CT |
+| 12 | CT：`const`/`static var` 初始化器与枚举显式值的按需求值 | CT |
 | 13 | 代码生成：生成 VM 指令流或 AOT 目标汇编/机器码；AOT 内联汇编在此阶段由集成汇编器校验 | — |
 
 步骤 1–4 是前端（读取、LEX/SYN、模块发现）的内部工作；步骤 5 是 IMPORT 类；步骤 6–11 是 SEM 类；步骤 12 是 CT 类。步骤 11 的调用图分析不得产生本文之外的递归拒绝或可达性诊断。
@@ -155,7 +158,7 @@ raw asm 的目标指令效果除 §7 的编译器契约外由目标平台定义�
 1. **LEX/SYN 闭包**：从根模块开始，按 `import` 源序深度优先发现模块；每个模块执行 LEX→SYN，成功后加入 `module_order` 并标记已访问。LEX/SYN 错误立即报告并停止；导入目标缺失、循环、重复等记录到 IMPORT 缓冲，不阻止继续发现其它模块。具体算法见 §4.11.1。
 2. **IMPORT 阶段**：全部可达模块 LEX/SYN 成功后，按 `module_order` 与模块内源序解析导入、校验模式、检查名称冲突并收集签名。记录的错误在此阶段统一报告。IMPORT 码在码表中标为 SEM 子阶段，但报告时机早于 SEM。
 3. **SEM 阶段**：对全部可达模块执行步骤 6–11。所有 SEM 诊断必须缓冲；最终按 `module_order`、模块内源位置、同位置专用码优先的规则选择首个诊断。不得按步骤 6→7→8→9→10→11 的实现顺序抢先报告。
-4. **CT 阶段**：按 §4.11.4 与 §4.10 对 `const`/`static var` 初始化器按需求值。只有全部 SEM 诊断无触发后才进入；CT 的首个失败按求值过程中遇到的第一个失败报告，位置为目标声明。
+4. **CT 阶段**：按 §4.11.4 与 §4.10 对 `const`/`static var` 初始化器与枚举显式值按需求值。只有全部 SEM 诊断无触发后才进入；CT 的首个失败按求值过程中遇到的第一个失败报告，位置为目标声明或枚举器。
 5. **代码生成**：只有 LEX/SYN、IMPORT、SEM、CT 全部成功后执行。
 
 模块的静态布局、签名注册与依赖分析需要“依赖先于使用者”的顺序；该顺序由导入 DAG 的逆向拓扑序确定，同层并列时按 `module_order` 打破平局。诊断顺序仍使用 `module_order`，不使用依赖拓扑序。两者不得混用。
@@ -177,7 +180,7 @@ raw asm 的目标指令效果除 §7 的编译器契约外由目标平台定义�
 - 普通 Token 区域只允许 ASCII：字母、数字、空白（空格/Tab/LF/CR）、`_`、`+ - # = : , ( ) < > . @ \ /`。
 - `%` 在普通 Token 区域出现即 `TC_CE_SYNTAX`；raw asm body 中的 `%` 按 §7.4 扫描，合法形式仅为 `%N`/`%%`，其它形式报告 `TC_CE_ASM_OPERAND`。
 - `"`、`{`、`}` 不属于普通 Token 字符集；普通 Token 区域出现即 `TC_CE_SYNTAX`。raw body 内
-  这些字符按目标汇编器解释。0.0.50 不引入字符串字面量。
+  这些字符按目标汇编器解释。本标准不引入字符串字面量。
 - `#` 在普通 Token 区域仅作为 `#program`/`#lib` 的首字符；未构成模式记号的 `#` → `TC_CE_SYNTAX`。
 - `/` 在普通 Token 区域只允许作为 `///` 注释的起始；`;` 以及注释起始之外的 `/`、`//` 均 → `TC_CE_SYNTAX`。
 - raw asm body 允许可打印 ASCII（`0x20`–`0x7E`）与 Tab；LF/CRLF/CR 为行终止符。body 内不执行 TC 注释、关键字或 `#` 规则；`/` 与 `;` 仍按 §7.2 的 asm 词法边界检查，目标汇编器只解释未被编译器拒绝的内容。
@@ -196,7 +199,7 @@ raw asm 的目标指令效果除 §7 的编译器契约外由目标平台定义�
 - `\` 只能出现在逻辑行末；其它位置的 `\`、`\` 后跟空白再换行、以及文件末尾的孤立续行，→ `TC_CE_SYNTAX`。
 - 注释中的 `\` 只是注释内容，不产生续行；续行只作用于代码行尾。
 - 空白行、仅注释行合法；不产生指令。
-- raw asm body 内的 `///`、`//` 不构成 TC 注释，原样交给目标汇编器；`;` 不构成 TC 注释，且按 §7.2 一律拒绝。TC 注释只出现在 asm header 和 body 外的普通 Token 区域。
+- raw asm body 内的 `///`、`//` 不构成 TC 注释，原样交给目标汇编器；`;` 不构成 TC 注释，且按 §7.2 一律拒绝。TC 注释只出现在 asm header 和 body 外的普通 Token 区域。raw block 的结束行必须是去掉行首尾空格/Tab 后恰为 `end` 的独立行；`end /// comment` 不是结束行。
 
 ### 2.3 标识符与关键字
 
@@ -281,14 +284,15 @@ raw asm 的目标指令效果除 §7 的编译器契约外由目标平台定义�
 5. 数字记号按 §2.4 的整数/浮点产生式最长匹配；进制前缀、`u`/`U`、`f`/`F` 后缀参与匹配。
 6. `-` 紧邻数字或 `inf` 时属于字面量记号；`-nan` 不是合法字面量，按 `TC_CE_SYNTAX` 拒绝。`+` 只允许出现在浮点指数中。
 7. 单独的 `_` 是 `DISCARD`；`_x`、`x_`、`_1`、`__` 是合法标识符。只接受 `IDENT` 的位置出现 `DISCARD` 时报告 `TC_CE_SYNTAX`。
-8. 在指令或 `var` 初始化器位置识别到 `asm` 后跟 `.` 目标选择器时，头部按普通 Token 扫描；
-   首行 `then` 后切换到 raw line 扫描，直到去掉行首和行尾空格/Tab 并移除可选 TC 行注释后整行
-   恰为 `end` 的行。`end` 后出现其它 Token 报告 `TC_CE_SYNTAX`。raw body 不进入普通 Token 流；
+8. 在指令、`var` 初始化器或任何 `const_expr` 上下文（包括 `const`/`static var` 初始化器与枚举显式值）
+   中识别到 `asm` 后跟 `.` 目标选择器时，头部按普通 Token 扫描；首行 `then` 后切换到 raw line 扫描，
+   直到去掉行首和行尾空格/Tab 后整行恰为 `end` 的行。`end` 后出现其它 Token 报告 `TC_CE_SYNTAX`。
+   raw body 不进入普通 Token 流；
    directive 按 §7.2 扫描物理行首和合法标签后的语句前缀，`;`/块注释 Token 一律报告 `TC_CE_SYNTAX`。
 
 #### 2.7.2 逻辑行与缩进
 
-一条指令或声明一行；逻辑行由 LF、CRLF 或 CR 结束。Token 之间可用空格或 Tab。行首缩进仅是风格，不参与语法，不产生 `INDENT`/`DEDENT` 记号，也不产生缩进诊断。块由 `then … end` 界定（`func`/`struct`/`unsafe`/`asm`）；`end` 与块头在逻辑上对齐，但缩进错误不产生诊断。空行、纯注释行和续行不改变块结构。asm raw block 按 §7 扫描：头部逻辑行以 `then` 结束，body 的每个物理行保留为 raw line，独立 `end` 行结束 block；body 内不执行续行或 TC 注释规则。
+一条指令或声明一行；逻辑行由 LF、CRLF 或 CR 结束。Token 之间可用空格或 Tab。行首缩进仅是风格，不参与语法，不产生 `INDENT`/`DEDENT` 记号，也不产生缩进诊断。块由 `then … end` 界定（`func`/`struct`/`enum`/`unsafe`/`asm`）；`end` 与块头在逻辑上对齐，但缩进错误不产生诊断。空行、纯注释行和续行不改变块结构。asm raw block 按 §7 扫描：头部逻辑行以 `then` 结束，body 的每个物理行保留为 raw line，独立 `end` 行结束 block；body 内不执行续行或 TC 注释规则。
 
 #### 2.7.3 字面量阶段分工
 
@@ -296,7 +300,7 @@ LEX 只做 Token 自身的整数上限与浮点源类型舍入检查，超出报
 
 #### 2.7.4 词法与块结构诊断位置
 
-词法与块结构诊断位置见 §13.5.1。`TC_CE_MISSING_END` 属 SYN；其位置规则与 `func`/`struct`/`unsafe`/`asm` 块开启关键字的扫描/配对相关，列在 §13.5.1，不改变其 SYN 阶段归属。词法阶段不得报告 `TC_CE_LITERAL_TYPE`、`TC_CE_LITERAL_RANGE`、`TC_CE_TYPE_MISMATCH` 或其他 SEM 码。词法阶段失败的记号不得进入语法或语义分析。
+词法与块结构诊断位置见 §13.5.1。`TC_CE_MISSING_END` 属 SYN；其位置规则与 `func`/`struct`/`enum`/`unsafe`/`asm` 块开启关键字的扫描/配对相关，列在 §13.5.1，不改变其 SYN 阶段归属。词法阶段不得报告 `TC_CE_LITERAL_TYPE`、`TC_CE_LITERAL_RANGE`、`TC_CE_TYPE_MISMATCH` 或其他 SEM 码。词法阶段失败的记号不得进入语法或语义分析。
 
 ---
 
@@ -312,7 +316,7 @@ LEX 只做 Token 自身的整数上限与浮点源类型舍入检查，超出报
 | 指针 | `ptr<T>` | 字节地址；宽度 `usize` = W；`T` 是非 `void` 值类型 |
 | 函数指针 | `fnptr<ret, params…>` | 函数入口地址；宽度 `usize` = W |
 | 结构体 | `S` | 具名值类型；字段 `readonly`/`var` |
-| 枚举 | `E` | 具名标量类型；取值集合由枚举器定义；宽度和 ABI 复用底层整数 |
+| 枚举 | `E` | 具名标量类型；枚举器是具名常量，所有底层整数位模式均为有效表示；宽度和 ABI 复用底层整数 |
 | 无值 | `void` | 仅返回类型 |
 
 **值类型**：所有标量、枚举、`ptr<T>`、`fnptr<…>`、结构体。`void` 不是值类型。核心没有数组/字符串/联合/泛型/闭包/引用/GC 类型。
@@ -355,7 +359,7 @@ ptr<T>   T 是非 void 值类型；宽度 = usize = W；地址单位 = 字节
 - 不同 `T` 的指针禁止隐式转换；`bitcast ptr<T>, ptr<U>` 是等宽重标记（safe）；`cast` 不做指针转换。
 - `ptr<T>` 与整数：`bitcast` 等宽，**unsafe**；指针与浮点：禁止 `bitcast`。
 - 解引用、指针算术、比较、`addr` 与无效指针状态的规则见 §6.7/§6.8/§3.12。
-- **自引用例外**：在定义 `S` 的字段类型中，`ptr<S>`/`ptr<ptr<S>>` 以及 `fnptr<…>` 签名中的 `S` 允许 `S` 尚未完成；其它位置仍要求 `T` 是完整值类型（§3.7）。
+- **自引用例外**：在定义 `S` 的字段类型中，任意有限层 `ptr` 嵌套（最终元素为 `S`）以及 `fnptr<…>` 签名中的 `S` 允许 `S` 尚未完成；其它位置仍要求 `T` 是完整值类型（§3.7）。
 
 ### 3.6 函数指针
 
@@ -365,8 +369,7 @@ fnptr<ret, p1, p2, …>   ret 可为 void；参数必须是值类型；宽度 = 
 
 - 签名逐项等价；参数名不参与。
 - `nullptr` 兼容；`bitcast` 类别规则见 §3.11；`funcaddr`/`call_indirect` 语义见 §9.5。
-- 函数指针不携带 `@unsafe` 信息；所有间接调用都在 unsafe 上下文中进行。
-- 函数指针类型也不携带参数前置条件（`@nonnull`/`@align`/`@range`）；经 `call_indirect` 调用时，调用方必须满足实际被调函数的这些前置条件，类型系统不提供检查；违反即 UB（§9.5/§9.6）。
+- 函数指针的安全上下文与前置条件规则以 §9.5/§9.6 为准。
 
 ### 3.7 结构体
 
@@ -380,7 +383,7 @@ end
 - 具名、名义类型；字段按声明顺序；字段名在同一结构体内唯一 → `TC_CE_DUPLICATE_FIELD`。
 - 至少 1 个字段；空结构体 → `TC_CE_EMPTY_STRUCT`。
 - 字段修饰符：`readonly`（构造后其结构体值子树在安全代码中不可字段赋值）或 `var`（外层可写且路径无 `readonly` 时可字段赋值）。
-- **自引用**：字段类型可以是 `ptr<S>`/`ptr<ptr<S>>`，以及 `fnptr<…>` 签名中的 `S`（`fnptr` 宽度为 `usize` = W，签名不内联 `S`），因为指针/函数指针宽度固定；只有结构体值字段直接/间接出现 `S` 才会造成无限布局 → `TC_CE_STRUCT_SELF_VALUE`。
+- **自引用**：字段类型可以是任意有限层 `ptr` 嵌套（最终元素为 `S`），以及 `fnptr<…>` 签名中的 `S`（`fnptr` 宽度为 `usize` = W，签名不内联 `S`），因为指针/函数指针宽度固定；只有结构体值字段直接/间接出现 `S` 才会造成无限布局 → `TC_CE_STRUCT_SELF_VALUE`。
 - **前向引用**：字段类型不得引用尚未定义完毕的其它结构体（即使是 `ptr<其它>`）→ `TC_CE_UNDEFINED_NAME`；`S` 自身的指针/`fnptr` 签名自引用是例外。
 - 布局：字节单位，字段紧排；`@padding(N)` 在该字段后插入 N 个 0x00 字节；无隐式对齐/尾部填充。
 - `sizeof S` 返回字节数 = Σ(字段大小 + padding)；布局在 `struct` 声明处确定，求和在 W 位 `usize` 中溢出 → `TC_CE_LAYOUT_OVERFLOW`（SEM）。
@@ -406,10 +409,12 @@ end
 - 底层类型必须是固定宽度整数 `int8`/`uint8`/`int16`/`uint16`/`int32`/`uint32`/`int64`/`uint64`；`bool`、浮点、指针、`fnptr`、结构体、`void`、`isize`/`usize` 均非法 → `TC_CE_ENUM_UNDERLYING_TYPE`。
 - 至少一个枚举器；空枚举 → `TC_CE_EMPTY_ENUM`。枚举器名在枚举内唯一 → `TC_CE_DUPLICATE_ENUMERATOR`。
 - 枚举值在枚举内唯一；重复值 → `TC_CE_ENUM_VALUE_RANGE`。首个枚举器未写值时取 0，后续枚举器未写值时取前一枚举器值加 1。
-- 显式值必须是底层整数类型的 `const_expr`，且在底层类型范围内；形态非法 → `TC_CE_CONST_FORM`，值越界 → `TC_CE_ENUM_VALUE_RANGE`。
+- 显式值必须是底层整数类型的 `const_expr`，且在底层类型范围内；形态非法 → `TC_CE_CONST_FORM`，类型不符 → `TC_CE_TYPE_MISMATCH`，值越界、自动递增溢出或重复值 → `TC_CE_ENUM_VALUE_RANGE`（CT）。
+- 枚举显式值按枚举器源序在 CT 求值，只能引用此前已求值的枚举器；自引用或前向引用 → `TC_CE_UNDEFINED_NAME`。跨模块枚举器引用沿导入 DAG 单向求值，不形成环。
 - 枚举器限定访问：本模块为 `E.V`，导入模块为 `m.E.V` 或 `a.b.E.V`；裸枚举器名 → `TC_CE_UNDEFINED_NAME`。枚举器不进入模块成员命名空间。
 - `public enum` 同时公开类型和全部枚举器；`private enum` 的类型和枚举器都只能在本模块访问。公开签名或公开字段使用私有枚举 → `TC_CE_PRIVATE_TYPE`；其它私有访问 → `TC_CE_PRIVATE_ACCESS`。
 - 枚举宽度、`sizeof`、布局和 ABI 分类完全复用底层整数。`ptr<E>` 的宽度仍为 `usize`。
+- 枚举的表示就是底层整数的位模式；所有底层位模式都是有效枚举值，枚举器只是其中具名常量。unsafe `load`/`store`/`memmove` 可以产生未对应枚举器的位模式；比较、`switch` 和 `cast` 按该底层值处理，不因此产生 UB 或 trap。
 - 枚举支持 `copy`、`eq`/`ne`、`lt`/`le`/`gt`/`ge`、`switch` 和 `sizeof`；比较按底层整数值进行。`switch` 接受枚举，并按底层整数值复用整数 `switch` 的映射：`0 ≤ v < d` 进入 `Lv`，其它值进入最后的默认标签 `Ld`；不按枚举器声明序号映射。`switch` 仍要求默认标签，不要求穷尽。
 - 允许 `cast` 枚举 → 底层整数；首版禁止整数 → 枚举、算术、位运算、`trunc`、`bitcast` 和核心 `read`/`write`/`writeln`。非法类别 → `TC_CE_TYPE_MISMATCH`。
 - 枚举器是编译期常量，可用于 `const`/`static var` 初始化器和跨模块 CT。
@@ -434,7 +439,7 @@ end
 
 ### 3.10 常量表达式
 
-`const` 初始化器使用 `const_expr`（可含 `sizeof`）；`@padding(N)` 的 `N` 按 §2.6 单独约束：
+`const`/`static var` 初始化器与枚举显式值使用 `const_expr`（可含 `sizeof`）；`@padding(N)` 的 `N` 按 §2.6 单独约束：
 
 - 字面量（整数/浮点/bool/`nullptr`）；
 - 枚举器路径 `E.V`、`m.E.V` 或 `a.b.E.V`；
@@ -442,7 +447,7 @@ end
 - `const` 结构体字段读取 `<const>.<field>`（逐层；每层中间结果是 const 结构体值）；
 - 纯运算：`add/sub/mul/div/mod/neg/abs/and/or/xor/not/shl/shr/eq/ne/lt/le/gt/ge`；
 - `cast`/`trunc`/`bitcast`；
-- `make S, …`（每个字段值必须是本节的 const 值形式：字面量、const 路径或
+- `make S, …`（每个字段值必须是本节的 const 值形式：字面量、const 路径、枚举器路径或
   `nullptr`；字段位置不得写成 op_form 或嵌套 `make`，否则按 §15.4 的 value
   语法在 SYN 阶段报 `TC_CE_SYNTAX`）；
 - `sizeof T`。
@@ -469,7 +474,7 @@ end
 
 | 形式 | 作用 | 规则 |
 |---|---|---|
-| `cast T, x` | 数值/bool 转换 | 范围检查；失败 trap `TC_RE_CAST_OVERFLOW`；浮点按 §6.6 |
+| `cast T, x` | 数值/bool 转换；枚举→底层整数 | 范围检查；失败 trap `TC_RE_CAST_OVERFLOW`；浮点按 §6.6；枚举按 §3.7.1 |
 | `trunc T, x` | 整数窄化 | 仅整数，目标位宽 < 源；保留低位；不检查；目标/源位宽按 W（`isize`/`usize` 为 W）；目标位宽 ≥ 源 → `TC_CE_TRUNC_WIDTH` |
 | `bitcast T, x` | 等宽位重解释 | 类别矩阵见下；等宽按 W（`ptr`/`fnptr` 宽度为 W）；类别禁止 → `TC_CE_TYPE_MISMATCH`；类别允许但位宽不等 → `TC_CE_BITCAST_WIDTH` |
 
@@ -501,7 +506,7 @@ end
 
 - 每个 `var`/参数/程序变量/`static var` 是一个对象；
 - 结构体值是对象，其每个字段是对应的子对象；
-- 宿主分配库创建的块是 `n` 个 `T` 元素组成的对象（`n>=1`；§12.4）；
+- 宿主分配库创建的块是 `n` 个 `T` 元素组成的对象，每个元素是对应子对象（`n>=1`；§12.4）；
 - 代码区/设备区不是语言对象，访问按 §6.7 的 trap/UB 规则处理；宿主对象位于宿主（堆）区，属于地址空间内的语言对象。
 
 **生命期**：帧内对象从调用进入到返回；程序变量/`static var` 从程序开始到结束；宿主对象由运行时库创建/释放。生命期结束后，指向该对象的指针为**悬垂指针**。
@@ -517,10 +522,10 @@ end
 
 - **悬垂指针是地址值，不是立即 UB**：只有解引用、指针算术、`memmove` 或对原对象的访问才产生 UB；`copy`/返回/比较/`ptrdiff`/`bitcast ptr↔ptr` 定义。
 - 地址、指针、`usize`/`isize` 的宽度均为 W；`ptrdiff` 返回 W 位 `isize`；`memmove` 的 `n` 为 W 位 `usize`。
-- **对象边界**：`load/store T` 访问的 `[p, p+sizeof T)` 必须完全位于一个 live 对象/子对象内；否则 UB。
+- **对象边界与类型匹配**：`load/store T` 访问的 `[p, p+sizeof T)` 必须完全位于一个 live 对象/子对象内，且该对象/子对象的类型必须严格为 `T`；`memmove T` 的 dst/src 必须分别指向类型为 `T` 的 live 对象/子对象中的至少 `n` 个连续元素；`ptradd`/`ptrsub` 的 `T` 必须与指针关联的对象/子对象类型匹配。`bitcast ptr<T>, ptr<U>` 只安全地重标记地址；经类型不匹配的指针执行 `load`/`store`/`memmove`/`ptradd`/`ptrsub` 属于 UB。`ptrdiff` 是 safe 地址差运算，不要求类型匹配，仍按同一对象、悬垂和跨对象规则确定结果。空指针仍按状态表先触发 trap 或保持定义行为，不做对象类型匹配。checked build 对类型不匹配的 `load`/`store`/`memmove`/`ptradd`/`ptrsub` 报告 `TC_RE_ADDR_UNAVAILABLE`。
 - `ptradd`/`ptrsub T`：以 `sizeof T` 为步长；`n` 是 W 位 `usize`；`n × sizeof T` 按数学值计算，结果必须在同一对象的 `[start, one-past]` 内；否则 UB。`ptradd` 的输入为 one-past 时只允许 `n=0`；`ptrsub` 可从 one-past 回到对象内，`ptrsub` 的 `n=0` 也允许并保持 one-past；输入为 dangling 时任何算术都 UB。
 - **字段子对象**：字段各自是独立子对象；不能通过一个字段的指针 `ptradd` 进入相邻字段。
-- `memmove T, dst, src, n`：dst/src 必须分别指向至少 `n` 个 `T` 元素的 live 对象；重叠按临时缓冲；越界/悬垂/未初始化读取 UB；`n` 是 W 位 `usize`，`n × sizeof T` 按数学值计算。`n=0` 不绕过指针状态检查：null → `TC_RE_NULL_POINTER`；one-past → 按状态表禁止 `memmove`；dangling → UB；只有 live 对象的指针可作为零长度 no-op。
+- `memmove T, dst, src, n`：dst/src 必须分别指向类型为 `T` 的 live 对象/子对象中至少 `n` 个连续元素；重叠按临时缓冲；越界/悬垂/类型不匹配/未初始化读取 UB；`n` 是 W 位 `usize`，`n × sizeof T` 按数学值计算。`n=0` 不绕过指针状态检查：null → `TC_RE_NULL_POINTER`；one-past → 按状态表禁止 `memmove`；dangling → UB；只有 live 对象的指针可作为零长度 no-op。
 - `ptrdiff T, p, q`：同一对象（含 one-past）内为精确字节差；悬垂指针按原地址差（原本同对象则为原字节差，否则环境定义）；跨对象为环境定义；null 视为地址 0；结果不可由 W 位 `isize` 表示 → `TC_RE_PTRDIFF_OVERFLOW`。
 - `ptreq/ptrne/ptrlt/le/gt/ge`：比较地址值；dangling 可比较；跨对象序为环境定义。
 - `addr T, target`：产生指向 live 对象/子对象的指针（宽度 W）；生命期结束后变为 dangling；`const` 不可取址。
@@ -534,27 +539,27 @@ end
 
 编译器必须维护单一类型事实源：完整类型由类型对象（种类 + 参数）表示；符号、绑定、值与分析期期望类型持有稳定、共享的类型指针，不得另存裸标签充当完整类型。类型种类标签只是投影，用于判别、宽度与语义内核分派；不得用投影降级写回绑定或值。指针元素类型、函数指针签名、结构体标识等复合参数只存在于类型对象的参数中。
 
-Analyze 入口创建类型表；Pass1 对声明类型做 intern；Pass2 对 `cast`/`trunc`/`bitcast` 目标做 intern；Analyze 完成后类型表对执行器/AOT 只读。`cast`/`trunc`/`bitcast` 的目标类型必须按完整类型语法解析，包括 `ptr<T>`、`fnptr<…>`、结构体名与枚举名；执行器/AOT 不得重新解析或改写类型表。类型表可跨 W 共享，但不得在类型对象中缓存 W 相关的 `sizeof`/布局/地址属性；这些由平台档案计算。枚举可在 IR 冻结前降低为底层整数，但 SEM 必须保留名义枚举事实供诊断、可见性和 CT 使用。
+SEM 名称阶段创建类型表并对声明类型做 intern；SEM 类型与指令阶段对 `cast`/`trunc`/`bitcast` 目标做 intern；SEM 完成后类型表对执行器/AOT 只读。`cast`/`trunc`/`bitcast` 的目标类型必须按完整类型语法解析，包括 `ptr<T>`、`fnptr<…>`、结构体名与枚举名；执行器/AOT 不得重新解析或改写类型表。类型表可跨 W 共享，但不得在类型对象中缓存 W 相关的 `sizeof`/布局/地址属性；这些由平台档案计算。枚举可在 IR 冻结前降低为底层整数，但 SEM 必须保留名义枚举事实供诊断、可见性和 CT 使用。
 
 #### 3.13.2 类型验证
 
 类型等价与转换规则见 §3.9/§3.11；编译器只增加以下验证顺序：
 
 - 模式不适用于该类型/运算报告 `TC_CE_MODE`；`ptr<T>` 进入算术/位运算报告 `TC_CE_TYPE_MISMATCH`。
-- 在 `const`/`static var` 初始化器中，除数为常量 0 → `TC_CE_CONST_DIV_ZERO`（CT）。普通指令中除数为 0 → `TC_RE_DIV_ZERO`（RT），即使操作数是字面量 0，也不做静态折叠。
+- 在 `const`/`static var` 初始化器与枚举显式值中，除数为常量 0 → `TC_CE_CONST_DIV_ZERO`（CT）。普通指令中除数为 0 → `TC_RE_DIV_ZERO`（RT），即使操作数是字面量 0，也不做静态折叠。
 - `.nsw`/`.nuw` 的静态接受与诊断按 §6.15.1；它们不改变默认语义，只是优化承诺，精确定义见 §11.2.1。
 - 常量求值与运行时使用同一精度、舍入与异常规则；不得依赖宿主浮点环境。
 
 #### 3.13.3 指针、结构体与转换
 
-- `addr T, target` 只接受 `var`/`static var`/程序 `var`/参数/字段路径；`const` 不可取址报告 `TC_CE_ADDR_OF_CONST`；参数地址只读，写穿由运行期报告 `TC_RE_WRITE_PROTECTED`。
+- `addr` 的目标形式与 `const` 限制见 §5.5；参数地址只读，写穿报告 `TC_RE_WRITE_PROTECTED`。
 - 空指针分类固定：`load`/`store`/`memmove`/`ptradd`/`ptrsub` 使用 `TC_RE_NULL_POINTER`；`call_indirect` 使用 `TC_RE_NULL_FUNCTION_POINTER`。不得混用。
-- 越界、悬垂、one-past 访问与未初始化读取属于 UB，不要求静态或运行期检出；checked build 可选，见 §14。该可选检查只覆盖这些 UB 访问；§6.7 的空指针/只读区/代码区/设备拒绝等定义好的 trap 在所有构建中必须执行。
+- 指针访问、类型匹配、UB 与 checked 覆盖范围以 §3.12/§14.3 为准；空指针、只读区、代码区与设备拒绝等定义好的 trap 在所有构建中必须执行。
 - 不同函数的入口地址必须互不相同；实现必须禁用 ICF 或等价合并。
-- 结构体布局在 SEM 阶段按声明顺序计算：字段紧凑排列，`@padding(N)` 插入 `N` 个 `0x00` 字节，无隐式对齐或尾部填充；`sizeof S` 为字段大小与 padding 之和，求和中溢出 `usize` 报告 `TC_CE_LAYOUT_OVERFLOW`。
+- 结构体布局、padding 与 `TC_CE_LAYOUT_OVERFLOW` 规则以 §3.7 为准；编译器在 SEM 阶段完成布局计算。
 - 字段类型引用尚未定义完毕的其它结构体：在 SEM 名称阶段报告 `TC_CE_UNDEFINED_NAME`，位置见 §13.5.1；不按 `TC_CE_LAYOUT_OVERFLOW` 的 `struct` 声明位置处理。
 
-转换验证按固定顺序：先查类别矩阵（禁止 → `TC_CE_TYPE_MISMATCH`），再查位宽（允许但不等宽 → `TC_CE_BITCAST_WIDTH`）。位宽按档案 W 计算：`ptr`/`fnptr`/`isize`/`usize` 为 W 位，`int32` 等固定宽度不变。`nullptr`、`bool`、结构体、指针↔浮点、`fnptr`↔浮点、指针↔`fnptr`、跨签名 `fnptr` 一律禁止；`cast` 不作用于指针；`trunc` 只窄化（目标位宽 ≥ 源 → `TC_CE_TRUNC_WIDTH`）。字面量在转换操作数位置按源类型规则定型；普通指令、`copy`、`make`、`call`、`return`、`write` 的字面量以期望类型检查。整数字面量的符号性按 §2.4：无后缀非负值可用于有符号/无符号 `T`，无后缀负值只允许有符号 `T`，`u`/`U` 只允许无符号 `T`。值超出源类型或期望类型范围报告 `TC_CE_LITERAL_RANGE`；类别/后缀/符号性不符报告 `TC_CE_LITERAL_TYPE`。
+转换验证顺序、类别矩阵、位宽与字面量源类型分别以 §3.11/§6.6.3 为准；普通字面量规则以 §2.4 为准。
 
 ---
 
@@ -564,7 +569,7 @@ Analyze 入口创建类型表；Pass1 对声明类型做 intern；Pass2 对 `cas
 
 - 一个 `.tc` 文件 = 一个模块。只有通过 source-root package 映射获得规范包路径的模块，才要求其根内相对路径的所有组件和最终文件名均为合法标识符，例如 `src/a/b.tc` 的规范包路径为 `a.b`。根模块保留旧行为：文件名可以不是合法标识符，只是不具有规范包路径；旧单组件 `import m` 的目标仍恒为 `m.tc`。
 - source root 是工程模型定义的有序根目录；`tc.project` 的 `source` 字段、CLI `--source` 和隐式测试根共同确定本轮编译的 source root 序列。
-- 同一模块实例在一轮编译中只能拥有一个规范包路径；同一文件身份经不同包路径可达属工程/用法错误，不产生语言诊断。
+- 同一模块实例在一轮编译中只能拥有一个规范包路径；同一模块实例身份经不同包路径可达属工程/用法错误，不产生语言诊断。
 - 首条有效行必须是 `#program` 或 `#lib`；恰好一个；未声明模式、重复模式、模式后出现另一模式 → `TC_CE_SYNTAX`（SYN）。
 - `#program` 是入口模块；`#lib` 是库模块，不直接执行。
 - 一个程序由一个 `#program` 及其可达 `#lib` 导入组成。根模块必须是 `#program`；以 `#lib` 作为根无法形成程序，按实现/API 错误处理，不产生语言诊断。
@@ -588,9 +593,9 @@ Analyze 入口创建类型表；Pass1 对声明类型做 intern；Pass2 对 `cas
 | 1 | `#program` | 恰好一个 |
 | 2 | `import` | 连续 |
 | 3 | `struct` / `enum` | 类型定义；同层顺序不限 |
-| 4 | 指令/声明体 | `var`/`const` 声明与指令；`var` 是程序变量；无 `func`/`static`/可见性/`Self` |
+| 4 | 指令/声明体 | `var`/`const` 声明、`label` 声明、指令与 `unsafe` 块；`var` 是程序变量；无 `func`/`static`/可见性/`Self` |
 
-跨层交错 → `TC_CE_MODULE_LAYER`（SYN）。`#lib` 成员缺 `public`/`private` → `TC_CE_MISSING_VISIBILITY`。`#program` 使用 `func`/`static`/`public`/`private`/`Self`，或 `#lib` 使用顶层 `var`/指令 → `TC_CE_PROGRAM_MODE_MISUSE`。
+跨层交错 → `TC_CE_MODULE_LAYER`（SYN）。`#lib` 成员缺 `public`/`private` → `TC_CE_MISSING_VISIBILITY`。`#program` 使用 `func`/`static`/`public`/`private`/`Self`，或 `#lib` 使用顶层 `var`/`label`/指令/`unsafe` 块 → `TC_CE_PROGRAM_MODE_MISUSE`。
 
 ### 4.3 `#program` 语义
 
@@ -615,23 +620,27 @@ import std.mem
 ```
 
 - 导入路径由一个或多个 `IDENT` 组件组成。单组件 `import m` 保持旧规则：导入文件所在目录 → include 根目录（按顺序）→ 首个匹配的 `m.tc`。
-- 单组件 `import std` 是保留根特例：只搜索工具链私有标准库 source root；私有根不存在 `std.tc` 时报告 `TC_CE_IMPORT_NOT_FOUND`，不得回退到用户 source root、include root 或当前目录。
-- 点号 `import a.b` 只从 source roots 解析：`a.b` 映射为 `<source-root>/a/b.tc`，`std.mem` 映射为工具链私有标准库 source root 下的 `std/mem.tc`。点号 import 不使用导入文件所在目录或 include roots。
+- 单组件 `import std` 是保留根特例：只搜索工具链私有标准库 source root。私有根本身缺失、不可读或版本不符属工具链能力/实现错误；私有根有效但其中不存在 `std.tc` 时报告 `TC_CE_IMPORT_NOT_FOUND`，不得回退到用户 source root、include root 或当前目录。
+- 点号 `import a.b` 只从 source roots 解析：`a.b` 映射为 `<source-root>/a/b.tc`，`std.mem` 映射为工具链私有标准库 source root 下的 `std/mem.tc`。点号 import 不使用导入文件所在目录或 include roots。`std.*` 的私有根本身缺失、不可读或版本不符属工具链能力/实现错误；私有根有效但目标模块缺失时报告 `TC_CE_IMPORT_NOT_FOUND`。
 - source roots 按 manifest `source`、CLI `--source`、隐式测试根的顺序排列；首个匹配胜出。同一包路径在多个 source roots 出现时，后续根不参与该包路径解析。
+- source 与 include 根合计最多 32 个；按字段解析后、canonical 化前计数，重复根按独立逻辑根计数。超限属工程/用法错误，不产生语言诊断。
 - `tc-project = 1` manifest 未声明 `source` 时，单组件 import 不补入隐式 source root；只有使用点号 import 时才加入缺省 `src` source root 并计入 source/include 共享根预算。重复的缺省根按两个逻辑根计数，不静默去重。
 - 无 manifest 且未提供 CLI `--source` 时，root 模块父目录作为隐式 source root；提供 CLI source roots 时不加入该隐式根。`tc --test` 把当前测试目录作为最后一个隐式 source root。
+- 不存在的 source root 是合法空候选根；已存在但最终不是目录的 source root 属工程/用法错误。点号解析一旦观察候选，候选缺失、身份变化、目录替换或非法候选必须失败关闭，不得改选后续 root。
+- CLI `--source` 的相对路径只在 root 绑定阶段相对调用者 cwd 解析；绑定后模块解析只使用已绑定的 fd/canonical 路径，不再依赖 cwd。
 - 路径中的中间组件必须是目录；不得出现空组件、`.`、`..` 或非标识符组件。
 - 路径组件总数固定为 256；超限属实现资源错误，不产生语言诊断。
-- source root 与 include root 均属环境定义；实现必须文档化。解析是确定的：首个匹配胜出，不产生 `AMBIGUOUS`。
+- source root 与 include root 的实际目录与绑定属环境定义，实现必须文档化；规范包身份与解析规则以本节为准。解析是确定的：首个匹配胜出，不产生 `AMBIGUOUS`。
 - 找不到目标文件 → `TC_CE_IMPORT_NOT_FOUND`。
 - 目标文件必须是 `#lib`；导入 `#program` → `TC_CE_IMPORT_NOT_LIB`。
 - 目标在当前递归栈上 → `TC_CE_CIRCULAR_IMPORT`（循环优先于重复）；同一导入者的导入列表重复引用同一解析目标 → `TC_CE_DUPLICATE_IMPORT`（位置为后一个 `import`）；不同导入者共享同一已解析目标 → 正常复用，不诊断。
   “循环优先于重复”只描述同一条 `import` 边上的目标分类顺序（先在递归栈上判循环，
   再判导入者重复引用），不是跨 `import` 边的全局首诊优先级；跨边首诊仍按 §13.2 的
   `module_order`/模块内源序。
-- 模块身份按解析后的文件身份确定，不以导入路径或包路径唯一确定；同名但不同路径的 `m.tc` 是不同模块实例。每个 `import` 绑定到其规则解析到的文件；`m.x`/`a.b.x` 只访问该绑定实例。不同导入者可以绑定不同实例，但同一文件实例的规范包路径必须唯一。
+- 模块实例身份按 §1.6 的 canonical 父目录身份与最终目录项身份确定，不以导入路径或包路径唯一确定；同名但不同模块实例的 `m.tc` 各自独立。每个 `import` 绑定到其规则解析到的模块实例；`m.x`/`a.b.x` 只访问该绑定实例。不同导入者可以绑定不同实例，但同一模块实例的规范包路径必须唯一。
 - 同一模块实例只有一份模块静态存储（§4.7）。
 - 导入路径占用**模块命名空间**。路径首组件不得与本文件模块成员或局部值名冲突 → `TC_CE_IMPORT_NAME_CONFLICT`；共享首组件的多个导入合法，例如 `import a.b` 与 `import a.c`。
+- 导入前缀按最长已绑定导入路径解析。`import a.b` 与 `import a.b.c` 可以共存：`a.b.c.f` 绑定后者，`a.b.f` 绑定前者；模块路径可以同时作为包前缀。
 - 访问导入成员必须限定：`m.f`、`m.K`、`m.S`、`a.b.f`、`a.b.K`、`a.b.S`；且成员必须是 `public`。模块前缀本身不是值。
 - `std` 是工具链保留的顶层包命名空间。`std.*` 只能从私有只读标准库 source root 解析；用户 source root、include root、当前目录和用户文件不得覆盖或伪造该命名空间。
 - 不支持别名/选择性导入/通配导入/重导出；传递依赖不会自动可见；`public` 签名使用导入类型时，客户端必须同样导入该模块。
@@ -656,10 +665,10 @@ public static var counter: int32 = 0
 ```
 
 - `const`：编译期常量；无运行时存储、无地址；使用处内联。
-- `static var`：模块静态存储；初始化器必须是 `const_expr`；在程序准备阶段一次性写入；**同一模块实例的所有导入者**共享同一个存储对象，同名但不同路径的模块实例各自独立；可写。已解析模块实例的跨分支复用不会创建第二份静态存储。模块实例身份见 §4.5。
+- `static var`：模块静态存储；初始化器必须是 `const_expr`；在程序准备阶段一次性写入；**同一模块实例的所有导入者**共享同一个存储对象，同名但不同模块实例各自独立；可写。已解析模块实例的跨分支复用不会创建第二份静态存储。模块实例身份见 §4.5。
 - `static var` 不参与运行时初始化顺序问题：初始化器是常量，不需要执行代码。
 - `static var` 的 `addr` 在程序生命期内有效。
-- 模块 `const`/`static var` 的初始化器**按源序**求值；只可引用更早的 `const`。前向引用/自引用 → `TC_CE_UNDEFINED_NAME`。跨模块求值顺序见 §4.10。
+- 模块 `const`/`static var` 的初始化器**按源序**求值；只可引用更早的 `const` 或枚举器。前向引用/自引用 → `TC_CE_UNDEFINED_NAME`。跨模块求值顺序见 §4.10。
 
 ### 4.8 函数命名空间与 `Self`
 
@@ -678,12 +687,12 @@ public static var counter: int32 = 0
 
 ### 4.10 跨模块常量求值（CT）
 
-- `const` 与 `static var` 的初始化器在编译期求值；同一常量在一个模块或钻石依赖中只求值一次，成功与失败都只产生一次结果。
-- 求值一个初始化器时，遇到 `Self.K`/`m.K` 先求值目标声明；初始化器内的常量引用按源文法从左到右依次求值，`make` 的命名字段按书写顺序。
-- CT 以 `module_order`/模块内源序为启动顺序，对每个初始化器按源文法递归求值依赖；同一常量只求值一次，成功与失败都缓存。
-- 首个失败是上述求值序列中的第一个失败；失败归属于目标声明，引用处不产生级联诊断；报告后停止，不再求值其它常量。
+- `const`/`static var` 初始化器与枚举显式值在编译期求值；同一常量或枚举器在一个模块或钻石依赖中只求值一次，成功与失败都只产生一次结果。
+- 求值一个初始化器或枚举显式值时，遇到 `Self.K`/`m.K` 或枚举器路径先求值目标声明；初始化器内的常量引用按源文法从左到右依次求值，`make` 的命名字段按书写顺序。
+- CT 以 `module_order`/模块内源序为启动顺序，对每个初始化器和枚举显式值按源文法递归求值依赖；同一常量或枚举器只求值一次，成功与失败都缓存。
+- 首个失败是上述求值序列中的第一个失败；失败归属于目标声明或枚举器，引用处不产生级联诊断；报告后停止，不再求值其它常量。
 - 未被任何依赖触达的独立错误按启动顺序（`module_order`、模块内源序）处理。
-- 常量依赖无环：同模块只能引用更早的 `const`，跨模块只能沿导入 DAG 单向引用。
+- 常量依赖无环：同模块只能引用更早的 `const` 或枚举器，跨模块只能沿导入 DAG 单向引用。
 
 ### 4.11 编译器实现要求
 
@@ -693,16 +702,16 @@ public static var counter: int32 = 0
 2. 按该模块 `import` 的源序逐条处理：目标文件不存在记录 `TC_CE_IMPORT_NOT_FOUND`；目标在当前递归栈上记录 `TC_CE_CIRCULAR_IMPORT`（循环优先于重复；该优先仅针对同一条边，跨边首诊按 §13.2）；当前导入者已引用同一解析目标记录 `TC_CE_DUPLICATE_IMPORT`；目标已解析且不在当前栈上正常复用，不重复 LEX/SYN 解析，不重复加入 `module_order`；新目标递归执行本算法。
 3. 目标存在但模式为 `#program`：仍执行 LEX→SYN；不继续发现该目标的 `import`；在 IMPORT 阶段记录 `TC_CE_IMPORT_NOT_LIB`。
 4. 任何 LEX/SYN 错误立即报告并停止。第 2 步记录的导入错误延迟到 IMPORT 阶段，不阻止继续发现其它导入。
-5. 每个成功发现的模块只做一次 LEX/SYN 解析。`module_order` 记录模块实例（解析后的文件路径）；同名但不同路径的实例分别记录。所有可达模块 LEX/SYN 成功后，`module_order` 固定；后续阶段不得因依赖拓扑或哈希遍历改变它。
+5. 每个成功发现的模块只做一次 LEX/SYN 解析。`module_order` 记录模块实例（§1.6 的 canonical 父目录身份与最终目录项身份）；同名但不同模块实例分别记录。所有可达模块 LEX/SYN 成功后，`module_order` 固定；后续阶段不得因依赖拓扑或哈希遍历改变它。
 
 #### 4.11.2 IMPORT 阶段
 
-1. 按 `module_order` 与模块内 `import` 源序定位每个导入路径的目标文件。单组件 import 使用导入文件所在目录 → include roots → 首个匹配；点号 `a.b` 使用 `<source-root>/a/b.tc`，只搜索 source roots，`std.*` 只使用私有标准库 source root。source roots 与 include roots 均属环境定义，实现必须文档化。
+1. 按 `module_order` 与模块内 `import` 源序定位每个导入路径的目标文件；搜索顺序、保留根与失败语义以 §4.5 为准。
 2. 目标必须是 `#lib`；导入 `#program` 报告 `TC_CE_IMPORT_NOT_LIB`。
 3. 同一导入者重复引用同一解析目标报告 `TC_CE_DUPLICATE_IMPORT`；不同导入者共享同一目标属于正常复用。
 4. 目标在当前递归栈上报告 `TC_CE_CIRCULAR_IMPORT`；循环优先于重复，该优先仅
    适用于同一条 `import` 边的分类，跨边首诊仍按 §13.2。
-5. 导入路径首组件占用模块命名空间；首组件与本模块的模块成员名或局部名冲突报告 `TC_CE_IMPORT_NAME_CONFLICT`。共享首组件的多个导入合法。检查与 `import` 的文本位置无关。每个 `import` 的成员访问绑定到该导入者解析到的模块实例；签名、静态存储和成员表以模块实例（文件）为键，不以导入路径为键。
+5. 导入路径首组件占用模块命名空间；首组件与本模块的模块成员名或局部名冲突报告 `TC_CE_IMPORT_NAME_CONFLICT`。共享首组件的多个导入合法。检查与 `import` 的文本位置无关。每个 `import` 的成员访问绑定到该导入者解析到的模块实例；签名、静态存储和成员表以模块实例身份为键，不以导入路径为键。
 6. 导入成功后，按依赖 DAG 的逆向拓扑序收集全部可达模块实例的函数签名、结构体定义与模块成员；同层并列时按 `module_order` 打破平局。签名收集不得依赖函数表遍历顺序。
 7. IMPORT 阶段不报告名称解析、类型或 CFG 诊断；这些属于 SEM。
 
@@ -711,16 +720,16 @@ public static var counter: int32 = 0
 - 导入方访问 `private` 成员报告 `TC_CE_PRIVATE_ACCESS`，不得改报 `TC_CE_UNDEFINED_NAME`/`TC_CE_UNDEFINED_FUNCTION`。
 - `private` 类型出现在公开位置报告 `TC_CE_PRIVATE_TYPE`；模块成员重名报告 `TC_CE_DUPLICATE_MEMBER`。
 - 函数体中的裸名解析顺序见 §5.6；函数体内裸名在值位置命中本模块值成员报告 `TC_CE_FUNCTION_SCOPE_ACCESS`；命中本模块 struct 名报告 `TC_CE_TYPE_MISMATCH`。
-- `Self` 只在 `#lib` 中合法；`#program` 使用报告 `TC_CE_PROGRAM_MODE_MISUSE`。不支持别名、选择性导入、通配导入或重导出；传递依赖不会自动可见。
+- `Self` 与导入功能限制以 §4.5/§4.8 为准。
 - `var` 缺 `=` 或初始化器报告 `TC_CE_VAR_MISSING_INIT`（SYN）；初始化器必须是一个 op，不能是裸值。结构体声明、函数声明、导入声明与块结构必须符合本文 EBNF；不符合的形态使用 `TC_CE_SYNTAX` 或对应的专用 SYN 码，不得为产生后续语义诊断而放宽语法。
 
 #### 4.11.4 跨模块常量求值（CT）实现
 
-跨模块 CT 按需求值：每个常量声明有未求值/求值中/成功/失败状态；遇到 `Self.K`/`m.K` 时先递归求值目标；成功使用缓存值，失败归属目标声明，引用处不产生级联诊断。首个引用失败后停止，后续引用不再求值。
+跨模块 CT 按需求值：每个常量声明和枚举显式值有未求值/求值中/成功/失败状态；遇到 `Self.K`/`m.K` 或枚举器路径时先递归求值目标；成功使用缓存值，失败归属目标声明或枚举器，引用处不产生级联诊断。首个引用失败后停止，后续引用不再求值。
 
-CT 以 `module_order`/模块内源序为启动顺序，对 `const` 与 `static var` 初始化器按需求值；初始化器内的常量引用按源文法从左到右递归求值，`make` 的命名字段按书写顺序；该顺序只决定 CT 的依赖求值与诊断，不改变 §3.10 的名称/类型检查阶段，是 §13.2 模块顺序在 CT 子阶段的例外。
+CT 以 `module_order`/模块内源序为启动顺序，对 `const`/`static var` 初始化器与枚举显式值按需求值；初始化器内的常量引用按源文法从左到右递归求值，`make` 的命名字段按书写顺序；该顺序只决定 CT 的依赖求值与诊断，不改变 §3.10 的名称/类型检查阶段，是 §13.2 模块顺序在 CT 子阶段的例外。
 
-同一常量在模块内或菱形依赖中只求值一次；成功与失败都缓存。常量依赖无环：同模块只能引用更早的 `const`，跨模块只能沿导入 DAG 单向引用。CT 失败按 §3.10 映射为 `TC_CE_CONST_*`；`const` 中的指针/`fnptr` 位重解释报告 `TC_CE_CONST_FORM`。
+同一常量或枚举器在模块内或菱形依赖中只求值一次；成功与失败都缓存。常量依赖无环：同模块只能引用更早的 `const` 或枚举器，跨模块只能沿导入 DAG 单向引用。CT 失败按 §3.10 映射为 `TC_CE_CONST_*`；枚举值重复、自动递增溢出或越界映射为 `TC_CE_ENUM_VALUE_RANGE`；`const` 中的指针/`fnptr` 位重解释报告 `TC_CE_CONST_FORM`。
 
 结构体布局与 `sizeof` 在 SEM 阶段计算并缓存；普通指令中的 `sizeof` 不参与 CT；`TC_CE_LAYOUT_OVERFLOW` 在 SEM 报告。`static var` 初始化失败是编译期错误；`#lib` 不自动执行代码，需要运行时初始化的库提供显式 `public func init()`，由 `#program` 调用。
 
@@ -800,9 +809,9 @@ const K: int32 = 42
 2. 若未命中，检查是否为本模块**值成员**（函数/`const`/`static var`）：是 → `TC_CE_FUNCTION_SCOPE_ACCESS`（必须 `Self.`）；若为本模块 struct 或 enum 名 → `TC_CE_TYPE_MISMATCH`（类型不能作值）；
 3. 否则 → `TC_CE_UNDEFINED_NAME`。
 
-作为赋值目标时同样按本节解析：裸本模块函数名 → `TC_CE_FUNCTION_SCOPE_ACCESS`；裸本模块 struct 或 enum 名 → `TC_CE_TYPE_MISMATCH`；`Self.f`/`m.f` 已解析为函数 → `TC_CE_TYPE_MISMATCH`；未解析 → `TC_CE_UNDEFINED_NAME`。
+作为赋值目标时同样按本节解析：裸本模块函数名 → `TC_CE_FUNCTION_SCOPE_ACCESS`；裸本模块 struct 或 enum 名 → `TC_CE_TYPE_MISMATCH`；`Self.f`/`m.f`/`a.b.f` 已解析为函数 → `TC_CE_TYPE_MISMATCH`；未解析 → `TC_CE_UNDEFINED_NAME`。
 
-`Self.x` 只解析本模块成员；`m.x` 与 `a.b.x` 只解析对应导入成员；字段访问 `x.f` 先解析 `x`，再按结构体字段解析。枚举器路径 `E.V`/`m.E.V`/`a.b.E.V` 在值位置解析为枚举常量，在类型位置不构成类型。
+`Self.x` 只解析本模块成员；`m.x` 与 `a.b.x` 按 §4.5 的最长导入前缀解析对应导入成员；字段访问 `x.f` 先解析 `x`，再按结构体字段解析。枚举器路径 `E.V`/`m.E.V`/`a.b.E.V` 在值位置解析为枚举常量，在类型位置不构成类型。
 
 ### 5.7 编译器实现要求
 
@@ -827,8 +836,7 @@ OUT[其他指令] = IN[n]
 - 没有任何可达前驱的非入口节点不定义 `IN`；它们已由可达性排除，不参与固定点。
 - `br_if` 的常量条件不裁剪任何边；两条后继都参与可达性与 DI。不得实现静态条件折叠或三态判定。
 - `switch` 的所有目标标签（含默认标签）都是可达后继；不得因常量选择器删除边。
-- `call` 在调用者 CFG 中是单个原子节点，不展开被调函数 CFG；被调函数发生 trap 时程序终止，不形成返回调用者的 CFG 边。
-- `return` 只连接当前函数的正常返回终止节点；函数末尾节点若从入口可达，触发 `TC_CE_MISSING_RETURN`。
+- CFG 构建、调用原子节点与缺失返回判定以 §8.7.1/§8.7.3 为准。
 
 #### 5.7.2 初始化诊断分层
 
@@ -845,11 +853,9 @@ OUT[其他指令] = IN[n]
 名字解析见 §5.6。赋值目标验证按以下顺序：
 
 1. 解析基址与目标种类：简单变量、`Self.x`/`m.x`、字段路径。
-2. 检查目标可写性：`const`/`Self.K`/`m.K` → `TC_CE_CONST_ASSIGNMENT`；参数 → `TC_CE_PARAMETER_ASSIGNMENT`；函数名按 §5.6 规则处理。
-3. 字段目标：字段必须存在（`TC_CE_UNKNOWN_FIELD`）；中间层必须是结构体（`TC_CE_TYPE_MISMATCH`）。
-4. 字段路径自左向右检查每个字段；任一字段为 `readonly` 报告 `TC_CE_IMMUTABLE_FIELD`；位置见 §13.5.1。
-5. 右侧结果类型必须严格等于字段类型（字段目标）或声明类型（简单变量）；整块赋值 `x = make S, …`/`x = copy S, y` 可替换整个值，包括 `readonly` 字段。
-6. DI 检查：外层对象必须已初始化；字段赋值不改变外层对象的“已初始化”状态。`var` 声明自身的初始化器不要求目标先前已初始化。
+2. 目标可写性、字段存在性与路径规则以 §6.14 为准。
+3. 右侧结果类型与整块赋值例外以 §6.14 为准。
+4. DI 检查以 §5.4 为准；`var` 声明自身的初始化器不要求目标先前已初始化。
 
 ---
 
@@ -865,15 +871,15 @@ OUT[其他指令] = IN[n]
 2. **一条指令一个 op**；操作数是值，不得嵌套 op/call。
 3. 类型是**参数列表中的一种**，由 opcode 表决定它出现在哪个位置；有的 op 无类型（`br`/`return`/`trap`），有的首项是函数名/标签/结构体名/类型（由 opcode 表定义）。语法层不强制“类型永远第一”，但 §6.2 的表中类型参数写作第一个参数。
 4. `copy T, x` 是复制指令；赋值/初始化必须写 `copy` 或其它 op。
-5. `var x: T = op …` 的初始化器必须是一个 op（`copy`/计算/`call`/`read`/`make` 等）或具有
-   单一隐式输出的 asm（§7）；`var` 是声明，不是指令。
+5. `var` 初始化器的合法形态以 §5.2 为准；`var` 是声明，不是指令。
 6. 不允许 `x = add T, y, mul T, a, b` 这类嵌套；先落到临时变量。
 7. `_` 是独立的丢弃记号 `DISCARD`，不能作为读取操作数，也不能作变量/参数/字段/标签/结构体/函数等声明名；在只接受 `IDENT` 的位置出现 → `TC_CE_SYNTAX`（SYN）。
 8. `call` 的实参可以按位置或按名字写；名字必须匹配形参且保持声明顺序（§9.4）。
 9. `make` 的字段可以按位置或按名字写；名字必须匹配字段且保持声明顺序（§3.7、§9.4）。
 10. `switch`/`br` 的目标是同一函数/程序内的标签。
-11. asm 是 §7 的多行 raw block 例外：头部仍是指令或 `var` 初始化器形态，body 不是 TC
-    操作数或嵌套 op；具有单一隐式输出的 asm 可作为 `var` 初始化器，但不得进入 `const_expr`。
+11. asm 是 §7 的多行 raw block 例外：头部可出现在指令、`var` 初始化器或为诊断而按 `const_expr`
+    语法解析的上下文中，body 不是 TC 操作数或嵌套 op；具有单一隐式输出的 asm 可作为 `var`
+    初始化器。asm 在 `const_expr` 中仅由 SEM 按 `TC_CE_CONST_FORM` 拒绝，不作为可求值形式。
 
 ### 6.2 opcode 表（规范性）
 
@@ -918,7 +924,7 @@ OUT[其他指令] = IN[n]
 | `eq` / `ne` / `lt` / `le` / `gt` / `ge` | `d = eq T, a, b` | 整数/浮点/枚举；`eq`/`ne` 也接受 `bool` | `bool` | pure | 无 | safe |
 
 - 浮点 NaN 语义：`eq/lt/le/gt/ge` 对 NaN 返回 false，`ne` 返回 true。
-- 整数按数学值；无符号按非负值；`bool` 只支持 `eq`/`ne`；枚举按底层整数值比较，且两个操作数必须同为该枚举类型。
+- 整数按数学值；无符号按非负值；`bool` 只支持 `eq`/`ne`；枚举比较规则见 §3.7.1。
 - 指针/`fnptr` 不使用本组；用 §6.2.5/§6.2.6。
 
 #### 6.2.4 转换
@@ -946,11 +952,9 @@ OUT[其他指令] = IN[n]
 | `ptrlt` / `ptrle` / `ptrgt` / `ptrge` | 同上 | `ptr<T>`/`nullptr` | `bool` | pure | 无 | safe |
 | `sizeof` | `d = sizeof T` | 类型 | `usize`（W 位，字节） | pure | 无 | safe |
 
-- `addr` 的 target 是存储对象/字段路径；`const` 不可取址。`addr` 产生指向 live 对象/子对象的指针；对象生命期结束后指针悬垂（§3.12）。
-- `load/store` 的 `T` 可为标量/枚举/指针/`fnptr`/结构体；对齐不要求；端序环境定义。访问范围必须完全位于一个 live 对象/子对象内；one-past/悬垂/越界访问 UB；未初始化存储的读取 UB。
-- `memmove` 按 `T` 元素复制，重叠等价于先临时缓冲；`n` 是元素数；dst/src 必须指向至少 `n` 个 `T` 元素的 live 对象；越界/悬垂 UB。
-- 指针算术按字节：`p ± n × sizeof T`；`n` 是 W 位 `usize`，乘法按数学值计算；结果必须位于同一对象的 `[start, one-past]` 内；`ptradd` 从 one-past 只允许 `n=0`，`ptrsub` 可从 one-past 回到对象内，`ptrsub` 的 `n=0` 也保持 one-past；dangling/越界算术 UB。
-- `usize`/`isize`/`ptr`/`fnptr` 的宽度为 W；`ptrdiff`/`sizeof` 的结果类型宽度随 W；`ptradd`/`ptrsub`/`memmove` 的 `n × sizeof T` 超出地址空间即 UB。
+- `addr` 的目标形式、指针状态、访问边界、类型匹配与 UB 以 §3.12/§3.13.3 为准；`load/store` 支持的值类型见 §3.1。
+- `memmove` 的元素、重叠与 `n=0` 规则以 §3.12 为准；`n` 是元素数。
+- 各指针运算的结果宽度与 `sizeof` 规则见 §3.12/§14.2.1。
 - 设备区策略按 §6.7/§14.1 的当前实例决定访问是否允许；表中的“设备策略不允许”指该访问形式不被当前策略允许。`ptradd`/`ptrsub` 是纯指针算术，不读取/写入设备内容：代码区始终 trap；设备区仅在 `TC_DEV_REJECT` 或结果越出设备窗口时 trap，其它策略且结果仍在设备窗口内时允许算术，结果指针的后续访问仍按设备策略检查。
 
 #### 6.2.6 函数
@@ -962,10 +966,7 @@ OUT[其他指令] = IN[n]
 | `call_indirect` | `d = call_indirect fp, args` | `fnptr<sig>` | 返回类型 | call | 空指针；深度；签名不符/伪造 UB | unsafe |
 | `funceq` / `funcne` | `d = funceq T, f1, f2` | `fnptr<…>`/`nullptr` | `bool` | pure | 无 | safe |
 
-- `call` 的 args 可按位置或名字写；名字必须匹配形参且保持声明顺序；`call_indirect` 只按位置，出现命名实参 → `TC_CE_UNKNOWN_ARGUMENT`。
-- `funcaddr` 的目标是 `Self.f`/`m.f`/`a.b.f`；未解析 → `TC_CE_UNDEFINED_FUNCTION`。
-- 函数指针宽度 = `usize` = W；`nullptr` 兼容；`ptr` ↔ `fnptr` 禁止。
-- `funceq`/`funcne` 的 `T` 是函数签名 `fnptr<sig>`（宽度 W）；两个操作数必须同为 `fnptr<sig>` 或 `nullptr`，不同签名 → `TC_CE_TYPE_MISMATCH`。`nullptr` 与 `nullptr` 相等；`nullptr` 与非空不等；两个非空 `fnptr` 比较其入口地址。`funcne` 是 `funceq` 的逻辑取反。
+- 调用实参、`funcaddr` 目标与函数指针语义以 §9.4/§9.5 为准；函数指针宽度与类型等价以 §3.6/§3.9 为准。
 
 #### 6.2.7 结构体与复制
 
@@ -988,7 +989,7 @@ OUT[其他指令] = IN[n]
 | `return` | `_ = return [x]` | — | control | 无 | safe |
 | `trap` | `_ = trap` | — | control | `TC_RE_TRAP` | safe |
 
-- `switch`：`x` 必须为整数或枚举（否则 `TC_CE_SWITCH_TYPE`）；标签为 `L0, …, Ld`，`0→L0, 1→L1, …, d−1→Ld−1`；其它（含负数、`x ≥ d`）→ `Ld`（最后一个标签，必须有）。枚举按底层整数值解释，稀疏值和负值与整数规则一致进入默认标签。零标签违反 opcode 形状 → `TC_CE_OPERAND_COUNT`，不是 `TC_CE_SWITCH_TYPE`。
+- `switch`：`x` 必须为整数或枚举（否则 `TC_CE_SWITCH_TYPE`）；标签为 `L0, …, Ld`，`0→L0, 1→L1, …, d−1→Ld−1`；其它（含负数、`x ≥ d`）→ `Ld`（最后一个标签，必须有）。枚举映射规则见 §3.7.1。零标签违反 opcode 形状 → `TC_CE_OPERAND_COUNT`，不是 `TC_CE_SWITCH_TYPE`。
 - `return`：`void` 函数无操作数；非 `void` 必须有操作数，类型严格等于返回类型。
 - `trap`：立即以 `TC_RE_TRAP` 终止。
 - 标签是声明 `label L:`，不是指令；同一函数/程序的标签命名空间内唯一。
@@ -997,13 +998,11 @@ OUT[其他指令] = IN[n]
 
 | op | 语法 | 类型 | 结果 | 效果 | trap | 安全 |
 |---|---|---|---|---|---|---|
-| `read` | `d = read T` | `T` 标量 | T | input | 非法输入/范围/EOF/读失败 → `TC_RE_IO` | safe |
-| `write` | `_ = write T, x` | `T` 标量 | — | output | 写失败 → `TC_RE_IO` | safe |
-| `writeln` | `_ = writeln T, x` | `T` 标量 | — | output | 写失败 → `TC_RE_IO` | safe |
+| `read` | `d = read T` | `T` 内置标量（不含枚举） | T | input | 非法输入/范围/EOF/读失败 → `TC_RE_IO` | safe |
+| `write` | `_ = write T, x` | `T` 内置标量（不含枚举） | — | output | 写失败 → `TC_RE_IO` | safe |
+| `writeln` | `_ = writeln T, x` | `T` 内置标量（不含枚举） | — | output | 写失败 → `TC_RE_IO` | safe |
 
-- `read` 的 LHS 可为 `_`：`_ = read T` 读取并丢弃一个 `T` Token；失败仍 `TC_RE_IO`，不提交目标；`_` 不参与 DI。
-- 只支持标量；无格式说明符/字符串/字段整块 I/O；格式化由运行时库提供。
-- 输出格式见 §12。
+- `read`/`write`/`writeln` 的语义、静态接受规则与格式以 §12.1–§12.6 为准。
 
 ### 6.3 算术语义
 
@@ -1023,7 +1022,7 @@ OUT[其他指令] = IN[n]
 - `shl`/`shr` 的被移位数 `a` 与计数 `k` 必须同为 `T`；不同位宽先 `cast`。计数按 `T` 的数学值；负数 → `TC_RE_NEGATIVE_SHIFT`。
 - `shl` 的数学结果是 `a × 2^k`（`a` 按其有符号/无符号数学值解释）；strict 时若结果不能在 `T` 中表示 → `TC_RE_INTEGER_OVERFLOW`；`.wrap` 取低 n 位。
 - 有符号 strict 溢出 → `TC_RE_INTEGER_OVERFLOW`；`div(INT_MIN,−1)`/`abs(INT_MIN)`/`neg(INT_MIN)` 同。
-- 无符号回绕；`shl` 默认 strict，`.wrap` 截断。
+- 无符号 `add/sub/mul/neg` 固定回绕；`shl` 默认 strict，`.wrap` 截断。
 - 整数 `div` 向零；`mod` 余数随被除数；除零 → `TC_RE_DIV_ZERO`。
 - 整数 `mod(INT_MIN, −1) = 0`，不 trap；`div(INT_MIN, −1)` 仍按上款 trap。`@no_overflow` 不覆盖 `mod` 的除零检查。
 - `shr` 在 `k<n` 时：signed 为算术右移（补符号），unsigned 为逻辑右移（补 0）。
@@ -1069,7 +1068,7 @@ OUT[其他指令] = IN[n]
 
 - 整数按数学值；无符号非负；`bool` 的 `eq`/`ne` 按真值。
 - 浮点按 IEEE 普通比较谓词；NaN unordered；不触发 strict trap。
-- `eq/ne/lt/le/gt/ge` 的结果是 `bool`；`T` 必须是整数/浮点/枚举；`eq/ne` 也接受 `bool`。枚举比较要求两个操作数严格同一枚举类型，并按底层整数值比较。
+- `eq/ne/lt/le/gt/ge` 的结果是 `bool`；`T` 必须是整数/浮点/枚举；`eq/ne` 也接受 `bool`。枚举比较规则见 §3.7.1。
 - 指针/`fnptr` 用专用 op（§6.2.5/§6.2.6）。
 
 ### 6.6 转换与字面量
@@ -1101,40 +1100,28 @@ OUT[其他指令] = IN[n]
 | `trunc` | 无后缀整数 | `int64`；必须在 int64 范围 |
 | `trunc` | `u` 整数 | `uint64` |
 | `trunc` | 浮点/`inf`/`nan`/`nullptr` | 非法（`trunc` 仅整数） |
-| `bitcast` | 整数 | 源位宽 = 目标位宽；无后缀 = signed；`u`/`U` = unsigned |
+| `bitcast` | 整数 | 源位宽 = 目标位宽；浮点目标使用对应 `int32`/`int64` 或 `uint32`/`uint64`，固定整数目标使用对应 `intN`/`uintN`，`isize`/`usize`/`ptr`/`fnptr` 目标使用 `isize`/`usize`；无后缀 = signed，`u`/`U` = unsigned |
 | `bitcast` | 浮点 | `f`/`F` → float32；否则 float64 |
 | `bitcast` | `inf`/`-inf`/`nan` | 目标 32 位→float32；64 位→float64 |
 | `bitcast` | `nullptr` | 非法 |
 
-- 普通指令/`copy`/`make`/`call`/`return`/`write` 的字面量以期望类型检查。
-- `bitcast` 的整数源类型是上下文例外：不受 §2.4 普通期望类型的符号性宽松规则影响；无后缀按 signed 定型。目标为 `ptr`/`fnptr` 时源位宽为 W；32 位档案中只能与 32 位整数等宽，64 位只能与 64 位整数等宽。
+- 普通指令/`copy`/`make`/`call`/`return`/`write` 的字面量以 §2.4 的期望类型规则检查。
+- `bitcast` 的整数源类型是上下文例外：不受 §2.4 普通期望类型的符号性宽松规则影响。目标为 `float32`/`float64` 时，无后缀源类型为 `int32`/`int64`，`u`/`U` 源类型为 `uint32`/`uint64`；目标为固定 `intN`/`uintN` 时，无后缀源类型为 `intN`，`u`/`U` 源类型为 `uintN`；目标为 `isize`/`usize`/`ptr`/`fnptr` 时，无后缀源类型为 `isize`，`u`/`U` 源类型为 `usize`。32 位档案中只能与 32 位整数等宽，64 位只能与 64 位整数等宽。
 - `trunc` 的源类型按上表；目标位宽必须小于源位宽；`isize`/`usize` 的源/目标宽度为 W。
-- 整数字面量在普通期望整数类型 `T` 下：无后缀非负值按 `T` 定型（`T` 可 signed/unsigned）；无后缀负值只允许 signed `T`；`u`/`U` 只允许 unsigned `T`；负值/符号性不符 → `TC_CE_LITERAL_TYPE`；超出 `T` 范围 → `TC_CE_LITERAL_RANGE`。
-- 字面量值超出其源类型或上下文期望类型可表示范围 → `TC_CE_LITERAL_RANGE`（SEM）。
-- 非零有限浮点字面量舍入为零/有限值舍入为 inf → `TC_CE_LITERAL_LEX_RANGE`（LEX）。
-- 类别/后缀/符号性不符 → `TC_CE_LITERAL_TYPE`（SEM）。
+- 普通字面量的符号性、范围与诊断以 §2.4 为准；本节只规定转换操作数位置的源类型例外。
 
 ### 6.7 内存语义
 
 - 地址空间字节寻址；地址宽度 `usize` = W；端序环境定义。对象、生命期、指针状态与 one-past 规则见 §3.12。
 - `load T, p` 从 `p` 起读 `sizeof T` 字节；`store` 写。
-- `bool` 的读取一律规范化（0x00→false，非 0→true）；bool 值写存储一律写 0x00/0x01。结构体整块 `copy`/`memmove` 按字节复制，可保留非规范字节；其后的 bool 读取仍按此规则规范化。
+- `bool` 的读取规范化、写入编码与结构体复制规则以 §3.4 为准。
 - 未对齐访问合法。
 - `load.volatile`/`store.volatile`：不得合并/删除/重排相对其它 volatile 访问；用于设备内存。
-- 空指针 → `TC_RE_NULL_POINTER`。
-- 代码区/区外/设备拒绝 → `TC_RE_ADDR_UNAVAILABLE`。
-- 只读区写 → `TC_RE_WRITE_PROTECTED`。
-- 越界/悬垂/one-past 访问/未初始化读取 → UB（§10.4）。
-- `memmove` 重叠等价于先临时缓冲；`n` 是 W 位 `usize` 元素数；`n × sizeof T` 按数学值计算；空指针 trap；`n=0` 仍按 §3.12 检查 null/one-past/dangling，不做绕过；其余规则见 §3.12/§10.4。
+- 空指针、区拒绝、写保护、越界/悬垂/one-past、类型匹配、未初始化读取与 `memmove` 规则以 §3.12/§6.2.5 为准；`ptrdiff` 不做类型匹配检查。
 
 ### 6.8 指针语义
 
-- `addr T, x`：目标类型必须等于 `T`；结果 `ptr<T>`；`const` 不可取址。
-- `ptradd`/`ptrsub` 按数学字节偏移 `p ± n*sizeof T`；`n` 是 W 位 `usize`；空指针 trap；结果必须位于同一对象的 `[start, one-past]` 内。
-- `ptrdiff` 返回 W 位 `isize`；溢出 → `TC_RE_PTRDIFF_OVERFLOW`。
-- 指针比较按地址整数比较；`nullptr` = 0；不 trap。
-- `bitcast ptr↔int`：unsafe；只允许 W 位整数；地址值环境定义。
-- 悬垂/跨对象/one-past 的完整指针状态与 UB 见 §3.12/§10.4；地址相关结果不保证跨优化级别稳定（§11.5）。
+- 指针运算、比较、`bitcast`、地址相关结果与 UB 的完整规则以 §3.12/§10.4/§11.5 为准；opcode 形状见 §6.2.5。
 - `ptr` 不参与通用算术/位运算/标量 I/O。
 
 ### 6.9 调用语义
@@ -1143,12 +1130,7 @@ OUT[其他指令] = IN[n]
 
 ### 6.10 控制语义
 
-- 标签在函数/程序内建立**独立的标签命名空间**（与值名分离）；`label L:` 声明；分支位置 `br L` 解析标签。
-- `br_if c, L`：`c` 为 `bool`；true 跳转。
-- `switch x, L0,…,Ld`：整数或枚举；枚举按底层整数值映射，越界→`Ld`。
-- `return`：见 §9.3。
-- `trap`：立即 `TC_RE_TRAP`。
-- 函数末尾与缺失返回规则见 §8.7.3；`void` 函数可隐式返回，`#program` 可正常终止。
+- 标签、分支、`switch`、`return` 与 `trap` 的语义以 §6.2.8/§8/§9.3 为准；枚举 `switch` 映射见 §3.7.1。
 
 ### 6.11 标准 I/O 语义
 
@@ -1162,7 +1144,7 @@ OUT[其他指令] = IN[n]
 ### 6.13 `sizeof` 与常量
 
 - `sizeof T`：字节数；`usize`；编译期常量；可用于 `const_expr` 和指令。
-- 结构体大小 = Σ(字段大小 + `@padding`)；无隐式对齐/尾部填充；布局在 `struct` 声明处确定，求和中溢出 `usize` → `TC_CE_LAYOUT_OVERFLOW`（SEM）。
+- 结构体布局、padding 与溢出规则以 §3.7 为准；`sizeof` 的字节表如下。
 - `sizeof void` → `TC_CE_VOID`；`sizeof` 的类型参数按类型命名空间解析，不适用 §5.6 的值名解析。解析到合法类型 → 正常；解析到已知函数/标签/模块/值名而非类型 → `TC_CE_TYPE_MISMATCH`；完全未解析 → `TC_CE_UNDEFINED_NAME`。
 
 | 类型 | `sizeof`（字节） |
@@ -1222,7 +1204,7 @@ OUT[其他指令] = IN[n]
 | 结构体 / 枚举 | 类型名 | 已定义、可见；结构体字段完整；枚举底层类型和枚举器有效 |
 | 命名实参 | `name: value` | 名字匹配、唯一、顺序、全部必填 |
 
-- 未知助记符或未知后缀不属于 §6.2 表；在 SYN 阶段报告 `TC_CE_SYNTAX`；位置见 §13.5.1。`TC_CE_OPERAND_COUNT` 只用于“opcode 已识别、但操作数数量/形状不符合该 opcode 表”的情形。
+- 未知助记符、未知后缀或语法上不符合 EBNF 的形态在 SYN 阶段报告 `TC_CE_SYNTAX`；`TC_CE_OPERAND_COUNT` 只用于“opcode 已识别、但操作数数量/形状不符合该 opcode 表”的情形。
 - `(base, suffix)` 组合的归类：若组合在 §6.2/§6.3/§11.2.1 的定义或表中出现，操作数类型族正确但后缀/模式不适用（如 `add.wrap` 用于无符号、`add.ieee` 用于整数）→ `TC_CE_MODE`；若操作数本身不是该指令允许的值类型（如指针进入算术）→ `TC_CE_TYPE_MISMATCH`；若组合从未定义（如 `div.wrap`、`load.wrap`、`br.wrap`）→ `TC_CE_SYNTAX`；未知 base 或未知 suffix 同样 → `TC_CE_SYNTAX`。
 - `.nsw`/`.nuw` 是已定义后缀，只允许在 `@fast` 函数内的 `add`/`sub`/`mul`/`shl` 上：类型/符号与后缀不匹配 → `TC_CE_MODE`；合法 base 但不在 `@fast` 内 → `TC_CE_ANNOTATION`；其它 base → `TC_CE_SYNTAX`。承诺语义见 §11.2.1。
 - 操作数数量/形状不符合 opcode 表报告 `TC_CE_OPERAND_COUNT`；未知的命名实参报告 `TC_CE_UNKNOWN_ARGUMENT`，重复报告 `TC_CE_DUPLICATE_ARGUMENT`，缺失报告 `TC_CE_MISSING_ARGUMENT`，顺序不符报告 `TC_CE_ARGUMENT_ORDER`。
@@ -1230,22 +1212,21 @@ OUT[其他指令] = IN[n]
 - 无结果指令（`br`/`br_if`/`switch`/`return`/`trap`/`store`/`memmove`/`write`/`writeln`）的
   LHS 必须是 `_`；否则 `TC_CE_OPERAND_COUNT`。asm 可以有单一隐式输出，不受本款限制。
 - asm 的构造内检查顺序与同位置首诊规则见 §13.2 第 11 项；容量检查使用已验证的 clobber 集合。
-- 语法上不符合 EBNF 的形态属于 SYN，不得用 `TC_CE_OPERAND_COUNT` 代替；`TC_CE_OPERAND_COUNT` 只用于“opcode 已识别、但操作数数量/形状不符合该 opcode 表”的情形。
 - 所有类型参数与操作数类型必须严格一致；不做隐式转换。字面量以期望类型检查；`nullptr` 以期望的 `ptr<T>`/`fnptr<…>` 定型。
 
 #### 6.15.2 指令级验证
 
-- 算术/位运算：操作数类型必须等于指令类型参数 `T`；`ptr<T>` 进入算术/位运算报告 `TC_CE_TYPE_MISMATCH`。模式不适用报告 `TC_CE_MODE`；`.wrap`/`.ieee` 只允许在 §6.3 模式矩阵允许的位置。在 `const`/`static var` 初始化器中，除数为常量 0 报告 `TC_CE_CONST_DIV_ZERO`（CT）；普通指令中除数为 0 报告 `TC_RE_DIV_ZERO`（RT），即使操作数是字面量 0，也不做静态折叠。`.nsw`/`.nuw` 按 §6.15.1 验证。
+- 算术/位运算：操作数类型必须等于指令类型参数 `T`；`ptr<T>` 进入算术/位运算报告 `TC_CE_TYPE_MISMATCH`。模式不适用报告 `TC_CE_MODE`；`.wrap`/`.ieee` 只允许在 §6.3 模式矩阵允许的位置。常量除零与普通指令除零的区别以 §3.13.2 为准；`.nsw`/`.nuw` 按 §6.15.1 验证。
 - 比较/逻辑：类型、NaN 语义与 `and`/`or` 严格求值按 §6.4/§6.5；编译器不得把 `and`/`or` 改写为条件分支而不保持严格求值语义。`br_if`/`switch` 的操作数类型验证见本节控制指令部分。
 - 转换/`sizeof`：`cast`/`trunc`/`bitcast` 的静态验证、运行时行为与字面量诊断见 §3.13；`sizeof T` 的属性、布局求和与诊断按 §6.13；编译器在 SEM 阶段按已确定的布局返回编译期常量。
-- 内存/指针：`load`/`store` 的类型参数 `T` 必须是值类型；`load` 的指针必须是 `ptr<T>`，`store` 的值必须严格等于 `T`；`memmove` 的 `dst`/`src` 必须是 `ptr<T>`，`n` 必须是 `usize`。`addr`、空指针诊断分类与 UB 检出边界见 §3.13.3。`load.volatile`/`store.volatile` 不得合并、删除或重排相对其它 volatile 访问。
-- 函数/结构体/枚举：直接调用目标必须是 `Self.f`/`m.f`/`a.b.f`；跨模块 `private` 报告 `TC_CE_PRIVATE_ACCESS`。调用结果 LHS 必须严格等于返回类型；`void` 调用只能写 `_`，否则报告 `TC_CE_VOID`；任何有结果的指令都可以用 `_` 丢弃。调用 `@unsafe` 函数在 unsafe 上下文外报告 `TC_CE_UNSAFE_CALL`；调用 `@fast`/`@fast_math` 函数在 unsafe 上下文外报告 `TC_CE_FAST_CALL`。`make`/`copy` 的字段、类型与 `@padding` 验证见 §3.7/§3.13.3；枚举按 §3.7.1 验证并在冻结 IR 前降低。
+- 内存/指针：操作数形状按 §6.2.5；访问、类型匹配、空指针分类与 UB 检出边界以 §3.12/§3.13.3 为准。`load.volatile`/`store.volatile` 不得合并、删除或重排相对其它 volatile 访问。
+- 函数/结构体/枚举：直接调用、返回值与安全诊断以 §9.4/§9.8.2 为准；`make`/`copy` 以 §3.7/§6.2.7 为准；枚举验证与 lowering 以 §3.7.1 为准。
 - 内联汇编：按 §7 验证目标、VM 能力、安全、CT、operand 内部诊断、LHS/输出形态、空 clause、
   输出重叠、`reg`/`imm`、clobber、placeholder、托管/非托管标签、点号符号候选、保留符号、效果与
   raw line span。
   asm 不是 terminator，不改变 TC CFG、调用图或不可达代码规则；`out`/`inout` 不改变 DI，作为
   `var` 初始化器时按 §5.2/§5.4 参与 DI。
-- 控制指令：标签重名 `TC_CE_DUPLICATE_LABEL`；目标不存在 `TC_CE_LABEL_NOT_FOUND`；标签与值名分属不同命名空间。`br_if` 条件必须是 `bool`，否则 `TC_CE_CONDITION_TYPE`；`switch` 操作数必须是整数或枚举，否则 `TC_CE_SWITCH_TYPE`；枚举按底层整数值映射，`switch` 的 default 标签必须存在。`return` 只在函数体内；`#program` 顶层报告 `TC_CE_RETURN_OUTSIDE_FUNCTION`；形态不符 `TC_CE_RETURN_FORM`；类型不符 `TC_CE_RETURN_TYPE`。非 `void` 函数的到达 `end` 路径报告 `TC_CE_MISSING_RETURN`；判定见 §8.7.3。
+- 控制指令：标签、条件、`switch`、`return` 与缺失返回的验证以 §6.2.8/§8.7.3/§9.3 为准；枚举 `switch` 映射见 §3.7.1。
 
 ---
 
@@ -1255,37 +1236,37 @@ OUT[其他指令] = IN[n]
 |---|---|---|---|---|---|---|
 | `asm` | `lhs = asm.<target>[.volatile][.memory] [clauses] then raw end` | 目标相关 operand | LHS 或 `out`/`inout` | opaque；后缀与 clause 按本节 | 不产生新的 TC trap | unsafe；AOT-only |
 
-`asm` 是编译器托管的 AOT-only、unsafe 目标指令块，不是完整汇编程序；不得进入 `const_expr`。
-0.0.50 源码 opcode 共 52 个，内部 IR opcode 共 53 个（52 个源码 opcode 加私有 `intrinsic`）；
+`asm` 是编译器托管的 AOT-only、unsafe 目标指令块，不是完整汇编程序；语义上不得作为 `const_expr`
+的求值形式。EBNF 保留 `asm_form` 在 `const_expr` 中的语法位置，仅用于在 SEM 报告 `TC_CE_CONST_FORM`。
+本标准源码 opcode 共 52 个，内部 IR opcode 共 53 个（52 个源码 opcode 加私有 `intrinsic`）；
 私有运行时 intrinsics 不是源码 opcode。
 
 ### 7.1 形式与能力
 
-- asm 可作为指令或具有单一隐式输出的 `var` 初始化器。可赋值 LHS 是编号 0 的隐式纯输出，此时不得
-  出现 `out`/`inout`；LHS 为 `_` 时没有隐式输出。`var` 初始化器中的 asm 正常返回后提交并标记
-  初始化，不返回时不提交。
+- asm 可作为指令或具有单一隐式输出的 `var` 初始化器。可赋值 LHS 是编号 0 的隐式纯输出，类别恒为
+  `reg`，宽度由 LHS 类型确定，只接受 §7.3 允许的整数/`ptr<T>`/`fnptr` 类型；此时不得出现
+  `out`/`inout`。LHS 为 `_` 时没有隐式输出。`var` 初始化器中的 asm 正常返回后提交并标记初始化，
+  不返回时不提交。
 - 源码层的结果或输出统一由 asm operand 表达。IR 中 `TC_ASM` 始终无 `dst` 结果：`type` 为 `void`，
   `dst` 为 `TC_OP_DISCARD`，`tc_instr_has_result()` 为假；隐式 LHS 与显式 `out`/`inout` 均按 operand
   顺序保存在 aux 中，由后端在正常返回后写回。`TC_ASM` 不是 terminator。
 - selector 与 profile 的对应关系见 §14.2；未知或不匹配 → `TC_CE_ASM_TARGET`，VM → `TC_CE_ASM_VM`。
-- raw body 词法/结构检查通过后，按 VM 能力 → 目标 → 安全 → CT 的顺序检查；safe/`@safe`/CT
-  分别复用 `TC_CE_UNSAFE_OPERATION`/`TC_CE_SAFE_VIOLATION`/`TC_CE_CONST_FORM`。模块级
-  `const`/`static var` 初始化器不属于可执行安全上下文：VM/目标检查通过后直接检查 CT 形态；
-  函数体或 `#program` 顶层中的 asm 先检查安全上下文，再检查 CT 形态。这四类构造级诊断均以
-  `asm` 助记符为主位置，按上述顺序选择同位置首诊；不同 asm 构造仍按 §13.2 的模块序与源序排序。
+- raw body 词法/结构检查通过后，构造级检查顺序与同位置首诊规则以 §13.2 第 11 项为准；safe/`@safe`/CT
+  分别复用 `TC_CE_UNSAFE_OPERATION`/`TC_CE_SAFE_VIOLATION`/`TC_CE_CONST_FORM`。
 
 ### 7.2 raw block
 
-- 头部最后一个非注释 Token 必须是 `then`；body 可为空。去掉行首尾空格/Tab 并移除可选 TC 行注释后
-  恰为 `end` 的行结束 block；其它 Token → `TC_CE_SYNTAX`，缺 `end` → `TC_CE_MISSING_END`。
+- 头部最后一个非注释 Token 必须是 `then`；body 可为空。去掉行首尾空格/Tab 后恰为 `end` 的独立行结束
+  block；行尾注释使该行成为 raw line，而不是结束行。其它 Token → `TC_CE_SYNTAX`，缺 `end` →
+  `TC_CE_MISSING_END`。
 - body 仅允许可打印 ASCII 与 Tab，LF/CRLF/CR 规范化为 LF；不执行 TC 注释、续行、关键字或大小写
   规则。NUL、非 ASCII 和非法字符 → `TC_CE_SYNTAX`。
-- raw body 只允许目标指令、目标汇编器行注释和 `@@IDENT:` 托管标签。0.0.50 不接受十进制数值局部
+- raw body 只允许目标指令、目标汇编器行注释和 `@@IDENT:` 托管标签。本标准不接受十进制数值局部
   标签或其它非托管标签。对每个物理行，先跳过空格/Tab，再重复跳过 `@@IDENT:` 或 `[0-9]+[ \t]*:`
   标签定义及随后空格/Tab，以检查后续语句前缀；若下一个字符为 `.`，报告 `TC_CE_SYNTAX`，位置见
   §13.5.1。该规则覆盖 `1: .incbin`、`1 : .incbin`、`1\t: .section`、`@@L: .section` 和多个标签后的
   directive。数值标签冒号前允许空格/Tab 仅用于继续扫描，不代表接受数值标签；数值标签定义本身仍在
-  SEM 按 §7.4 拒绝。`;`、`/*`、`*/` 在 raw body 中一律报告 `TC_CE_SYNTAX`；0.0.50 不接受目标
+   SEM 按 §7.4 拒绝。`;`、`/*`、`*/` 在 raw body 中一律报告 `TC_CE_SYNTAX`；本标准不接受目标
   语句分隔符和块注释。
 - `%N`、`%%`、`@@IDENT`、点号符号候选、保留符号、数值标签引用以及 `;`/块注释 Token 扫描对 raw
   body 全文盲目执行，不解析目标注释、字符串或指令边界。placeholder、托管标签、点号符号候选和
@@ -1321,7 +1302,7 @@ OUT[其他指令] = IN[n]
   `required_reg_operands <= |operand_pool - clobbers|`；没有 `reg` operand 时，即使分配池全部被
   clobber 也不构成容量错误。
 - `.volatile`/`.memory` 顺序固定，各最多一次；重复或乱序 → `TC_CE_ASM_EFFECT`。`.volatile` 保持
-  源序且不得删除；`.memory` 是未知内存读写屏障，二者互不隐含。0.0.50 零 pass 不删除任何 asm。
+  源序且不得删除；`.memory` 是未知内存读写屏障，二者互不隐含。本标准零 pass 不删除任何 asm。
 
 ### 7.4 placeholder、标签与符号
 
@@ -1366,7 +1347,7 @@ OUT[其他指令] = IN[n]
   `a0`/`a1` 按 §14.2.4 的 clobber 矩阵处理。临时使用浮点控制/状态寄存器时，raw asm 必须自行保存并在
   返回前恢复；后端不为其增加自动保存/恢复。FP/SIMD 数据寄存器（AArch64 `v`/`q`、ARM32 `s`/`d`、
   RISC-V32 `f`）在 asm 入口/出口必须保持原值；临时使用（包括 raw asm 内目标调用造成的破坏）必须由
-  raw asm 自行保存并恢复。它们不属于 0.0.50 的 clobber 集合，后端不为其增加自动保存/恢复。raw asm
+  raw asm 自行保存并恢复。它们不属于本标准的 clobber 集合，后端不为其增加自动保存/恢复。raw asm
   内调用必须自行保存/恢复返回地址寄存器以及所有 output/inout operand 寄存器，并满足目标 ABI；
   input operand 若在调用后仍需使用，也由 raw asm 自行保存并恢复。clobber 列表描述 asm 块入口/出口
   的寄存器差异，不用于声明与 operand 重叠的块内临时破坏。此类调用不进入 TC 调用图，也不检查 `D`；
@@ -1375,10 +1356,10 @@ OUT[其他指令] = IN[n]
   恢复 clobber，必须证明所有输出地址均不依赖任何被 clobber 的寄存器。
 - raw asm 不产生新的 `TC_RE_*`；checked build 不在 raw body 内插入 TC 检查。
 - raw body 只能引用平台档案 `asm_external_symbols` 中的外部符号，不得定义非托管符号、点号符号
-  候选或保留符号。四个正式 profile 在 0.0.50 中默认该集合为空。平台档案可由实现定义的私有输入
+  候选或保留符号。四个正式 profile 默认该集合为空。平台档案可由实现定义的私有输入
   显式扩展该有序集合；扩展项 `name` 匹配 `[A-Za-z_][A-Za-z0-9_.$]*`，因此不得以 `.` 或 `$` 开头。
   每个名称作为完整符号，从首字符开始应用 §7.4 的保留前缀规则：`my_tc_x`、`foo.tc_bar` 不命中，
-  `tc_foo`、`__tc_foo` 必须拒绝。section symbol 与 mapping symbol 名称不得进入 `A`。0.0.50 不提供
+  `tc_foo`、`__tc_foo` 必须拒绝。section symbol 与 mapping symbol 名称不得进入 `A`。本标准不提供
   `weak` 标记或未定义 weak 引用路径。数组顺序即平台档案中的有序集合顺序；名称不得重复，重复项
   使该输入非法。该输入不是源码语法或 C ABI，正式 profile 不得被源码或公开入口修改。未解析符号由
   链接器失败关闭。
@@ -1397,7 +1378,7 @@ OUT[其他指令] = IN[n]
   按 `INTERNAL`（71）失败关闭。任何内部状态若不能满足上述集合约束，必须失败关闭，不得进入合法
   平台档案。raw asm 不得借用编译器运行时符号绕过 `A`。
 - 源码中的 `.weak`/`.comm` 按 §7.2 报告 `TC_CE_SYNTAX`；非源码注入的 raw weak/common 定义按
-  `UNAVAILABLE`（70）拒绝，来源映射失败按 `INTERNAL`（71）失败关闭。0.0.50 不保留未定义 weak
+  `UNAVAILABLE`（70）拒绝，来源映射失败按 `INTERNAL`（71）失败关闭。本标准不保留未定义 weak
   引用。对象符号审计不承担 directive 检测。具体实体分类、literal pool/relaxation 处理和来源映射
   机制由实现确定，且不得放宽上述不变式。
 - 编译器独占 asm 行表和来源信息；raw body 不得发射 `.loc`/`.file`/`.cfi_*`。每个 raw line 均保留
@@ -1416,7 +1397,7 @@ OUT[其他指令] = IN[n]
 
 ### 8.1 唯一控制流形式
 
-TC 的控制流**只有**：
+TC 的函数内/程序内显式控制流**只有**；调用与自然落入分别按 §9.4 与 §8.7.1 处理：
 
 ```text
 label L:              /// 标签声明
@@ -1457,7 +1438,7 @@ label L_end:
 ```
 
 - `br_if c, L`：`c` 是 `bool`；true 跳转，false 落到下一条；false 分支用 `br` 和标签显式写出。
-- `c` 不是 `bool` → `TC_CE_CONDITION_TYPE`；条件必须是值操作数（标识符、`Self.x`/`m.x`、字段路径或 `bool` 字面量），不得嵌套 op；`call`/`load`/`read`/计算必须先落临时变量。
+- `c` 不是 `bool` → `TC_CE_CONDITION_TYPE`；条件必须是值操作数（标识符、`Self.x`/`m.x`/`a.b.x`、字段路径或 `bool` 字面量），不得嵌套 op；`call`/`load`/`read`/计算必须先落临时变量。
 
 ### 8.4 循环模式
 
@@ -1508,7 +1489,7 @@ _ = return
 
 编译器必须为 `#program` 顶层与每个函数分别建立封闭 CFG：
 
-1. 程序入口是 `#program` 第一条可执行指令；函数入口是函数体第一条指令。每个函数入口都是独立分析根，不因函数未被调用而把函数体判为不可达。函数体为空时没有入口节点；空体的缺失返回规则见 §8.7.3。
+1. 程序入口是 `#program` 第一条可执行指令；函数入口是函数体第一条可执行指令。每个函数入口都是独立分析根，不因函数未被调用而把函数体判为不可达。函数体为空或只含 `const`/`label` 时没有入口节点；缺失返回规则见 §8.7.3。
 2. 普通指令连接源序后继；`var`/`const`/`label` 建立相应节点。`const` 是无运行时效果的身份节点；`label` 是基本块入口。
 3. `br L` 只连接目标标签；`br_if c, L` 连接目标标签与源序后继两条边；`switch x, L0, …, Ld` 连接全部标签（含默认标签）。不得因常量条件或常量选择器裁剪任何边。
 4. `return` 只连接当前函数的正常返回终止节点；`trap` 只连接终止节点；两者都没有函数内后继。
@@ -1527,7 +1508,7 @@ _ = return
 #### 8.7.3 函数末尾与缺失返回
 
 - 非 `void` 函数：从入口可达的函数末尾节点报告 `TC_CE_MISSING_RETURN`；所有可达路径必须被 `return`、`trap` 或无出口 `br` 阻止。
-- 函数体为空（无语句）时没有入口节点；非 `void` 空函数体直接报 `TC_CE_MISSING_RETURN`；`void` 空函数体合法（隐式返回）；空 `#program` 正常终止。
+- 函数体为空或只含 `const`/`label` 时没有入口节点；非 `void` 此类函数体直接报 `TC_CE_MISSING_RETURN`；`void` 此类函数体合法（隐式返回）；空 `#program` 或只含 `const`/`label` 的 `#program` 正常终止。
 - `void` 函数可以自然落到 `end`，视为隐式返回。
 - `#program` 可以自然落到文件末尾，视为正常终止。
 - 无出口循环、永久 `br` 循环与 `trap` 路径不产生缺少返回错误；`br_if` 的 false 边仍存在，因此常量真条件不能证明函数必返回。
@@ -1593,19 +1574,19 @@ end
 
 | 注解 | 位置 | 含义 |
 |---|---|---|
-| `@unsafe` | 函数 | 函数体是 unsafe 上下文；调用者需要 unsafe 上下文 |
-| `@safe` | 函数 | 断言函数体不含 unsafe 指令/调用；与 `@unsafe`/`@fast` 互斥 |
-| `@fast` | 函数 | unsafe 上下文 + 优化契约；调用者需要 unsafe 上下文；允许承诺注解 |
-| `@fast_math` | `@fast` 函数 | 仅 §11.3 的浮点因果例外：浮点值、浮点 trap、由这些值决定的控制流/终止可能不同；调用者需要 unsafe 上下文 |
-| `@pure` | `@fast` 函数 | 无内存效果（普通局部变量/参数值操作除外）；不 `addr`/`load`/`store`/I/O；不调用非 `@pure`；结果只依赖参数值；违反 UB |
-| `@readonly` | `@fast` 函数 | 无内存写入（普通局部变量写除外）；可读普通内存，不 I/O、不读 volatile/设备；只调用 `@pure`/`@readonly`；违反 UB |
-| `@nounwind` | `@fast` 函数 | 函数体及动态调用范围内无 trap（含栈溢出）；违反 UB |
-| `@willreturn` | `@fast` 函数 | 有限步内返回或执行终止 trap；不会无限执行；违反 UB |
-| `@no_overflow` | `@fast` 函数 | 函数内 strict 有符号 `add/sub/mul/neg/abs`、`div` 的溢出与全部 strict `shl` 不溢出（不覆盖除零、负移位计数）；违反 UB |
+| `@unsafe` | 函数 | 安全上下文与调用规则见 §10.1/§10.3 |
+| `@safe` | 函数 | 安全断言与互斥规则见 §10.1/§10.3 |
+| `@fast` | 函数 | 优化契约与调用规则见 §10.6/§11.2 |
+| `@fast_math` | `@fast` 函数 | 浮点因果例外见 §11.3；调用者需要 unsafe 上下文 |
+| `@pure` | `@fast` 函数 | 精确契约见 §11.2.1；违反 UB |
+| `@readonly` | `@fast` 函数 | 精确契约见 §11.2.1；违反 UB |
+| `@nounwind` | `@fast` 函数 | 精确契约见 §11.2.1；违反 UB |
+| `@willreturn` | `@fast` 函数 | 精确契约见 §11.2.1；违反 UB |
+| `@no_overflow` | `@fast` 函数 | 精确契约见 §11.2.1；违反 UB |
 | `@nonnull` | `@fast` 指针形参 | 非空；违反 UB |
-| `@no_alias` | `@fast` 指针形参 | 对可达对象的内存访问必须经该参数或其合法派生指针；非派生访问违反 |
+| `@no_alias` | `@fast` 指针形参 | 精确契约见 §11.2.1；违反 UB |
 | `@align(N)` | `@fast` 指针形参 | 地址按 N 对齐；违反 UB |
-| `@range(lo,hi)` | `@fast` 整数形参 | 调用时值在 `[lo,hi]`；`lo/hi` 为同类型常量；违反 UB |
+| `@range(lo,hi)` | `@fast` 整数形参 | 精确契约见 §11.2.1；违反 UB |
 | `@inline`/`@noinline` | 任意函数 | 优化提示；不改变语义 |
 
 - 未标注函数 = safe-checked：不得含 unsafe 指令/调用，除非在 `unsafe` 块中。
@@ -1615,7 +1596,7 @@ end
 - `@no_overflow`/`@pure`/`@readonly`/`@nounwind`/`@willreturn` 只在 `@fast` 函数上合法；`@nonnull`/`@no_alias`/`@align` 只在 `@fast` 指针形参上合法；`@range` 只在 `@fast` 整数形参上合法；否则 `TC_CE_ANNOTATION`。
 - `@align(N)` 的 `N` 与 `@range(lo,hi)` 的 `lo`/`hi` 按各自目标类型检查：`@align` 的 `N` 按 W 位地址宽度；`@range` 的 `lo`/`hi` 按形参类型（`isize`/`usize` 为 W，固定宽度类型保持其宽度）。超出目标类型可表示范围 → `TC_CE_ANNOTATION`；若字面量本身在期望类型中不可表示，仍按 §6.6.3 的 `TC_CE_LITERAL_RANGE` 优先。
 - `@align(N)` 的 `N` 必须是正的 2 的幂；`@range(lo,hi)` 必须 `lo <= hi`；否则 `TC_CE_ANNOTATION`。`@range` 的 `lo`/`hi` 必须是同型整数常量；整数字面量按 §2.4 与形参类型定型，无后缀非负值可用于有符号/无符号形参。字面量无法定型为形参类型 → `TC_CE_LITERAL_TYPE`；不同型、非整数常量或其它注解参数违规 → `TC_CE_ANNOTATION`。
-- `@nonnull`/`@align`/`@range` 是调用方前置条件；`fnptr` 不携带这些信息，间接调用必须满足实际被调函数的前置条件（§9.5）。
+- `@nonnull`/`@align`/`@range` 的调用方前置条件与 `fnptr` 规则以 §9.5 为准。
 - 注解顺序不限；重复/冲突 → `TC_CE_ANNOTATION`。
 
 ### 9.7 不支持的函数形态
@@ -1682,31 +1663,21 @@ end
 
 ### 10.4 UB（穷尽）
 
-1. 悬垂指针的解引用、指针算术、`memmove` 或对原对象的访问（copy/返回/比较/`ptrdiff`/`bitcast ptr↔ptr` 定义，不是 UB）。
-2. 越出所属对象边界的访问或指针算术（`load`/`store`/`memmove`/`ptradd`/`ptrsub`）。
-3. 经指针/`memmove` 读取未初始化存储。
-4. 伪造或签名不符的 `fnptr` 调用。
-5. `@fast` 承诺被违反（`@no_overflow`/`@no_alias`/`@pure`/`@readonly`/`@nounwind`/`@willreturn`/`@nonnull`/`@align`/`@range`/`.nsw`/`.nuw`）。
-6. raw asm 违反 §7 的 unsafe 契约：未声明 `.memory` 却访问 TC 内存、净修改保留寄存器、栈对齐
-   或浮点控制/状态寄存器、净修改 FP/SIMD 数据寄存器、跳转到块外、raw asm 内调用未自行保存/恢复
-   返回地址寄存器或 output/inout operand 寄存器、未满足目标 ABI、以未声明 clobber 的方式破坏
-   编译器状态。前端可静态检出的形态错误（包括 directive、非托管标签、点号符号候选、输出重叠和
-   保留符号引用）不是 UB，而是 §13.3 的诊断。
+1. §3.12 规定的悬垂、越界、类型不匹配访问或指针运算，以及经指针/`memmove` 读取未初始化存储。
+2. 伪造或签名不符的 `fnptr` 调用。
+3. `@fast` 承诺被违反（`@no_overflow`/`@no_alias`/`@pure`/`@readonly`/`@nounwind`/`@willreturn`/`@nonnull`/`@align`/`@range`/`.nsw`/`.nuw`）。
+4. raw asm 违反 §7.3/§7.5 的 unsafe 契约，包括未声明 `.memory` 却访问 TC 内存、净修改保留寄存器、栈对齐或浮点控制/状态寄存器、净修改 FP/SIMD 数据寄存器、跳转到块外、raw asm 内调用未自行保存/恢复返回地址寄存器或 output/inout operand 寄存器、未满足目标 ABI、以未声明 clobber 的方式破坏编译器状态。前端可静态检出的形态错误（包括 directive、非托管标签、点号符号候选、输出重叠和保留符号引用）不是 UB，而是 §13.3 的诊断。
 
-**不是 UB**：空指针解引用（trap）、整数溢出（trap）、除零（trap）、cast 溢出（trap）、未初始化变量的直接读取（静态错误）、`ptrdiff` 溢出（`TC_RE_PTRDIFF_OVERFLOW`）、`trap`（定义好的 trap）。经指针读取未初始化存储是 UB（§3.12）。`@fast_math` 之外的浮点重关联是实现错误；数据竞争不存在（无并发）。
+**不是 UB**：空指针解引用（trap）、有符号 strict 整数溢出或 strict `shl` 溢出（trap）、无符号整数回绕（定义好的回绕）、除零（trap）、cast 溢出（trap）、未初始化变量的直接读取（静态错误）、`ptrdiff` 溢出（`TC_RE_PTRDIFF_OVERFLOW`）、`trap`（定义好的 trap）。经指针读取未初始化存储是 UB（§3.12）。`@fast_math` 之外的浮点重关联是实现错误；数据竞争不存在（无并发）。
 
 ### 10.5 写保护与 `const`
 
-- `const` 无存储/无地址；`addr` 报 `TC_CE_ADDR_OF_CONST`。
-- 参数只读；`addr` 参数合法；经该地址 `store` → `TC_RE_WRITE_PROTECTED`。
-- `static var`/程序 `var` 可写；`addr` 可写。
+- `const`、参数、`static var` 与程序 `var` 的地址和写保护规则以 §5.3–§5.5 为准。
 - 不存在运行时“常量区”；`const` 已内联。
 
 ### 10.6 `@fast` 的安全含义
 
-- `@fast` 是**显式 unsafe 优化上下文**：调用者必须处于 unsafe 上下文；函数内可以包含 unsafe 指令。
-- 承诺违反是 UB；因此 `@fast` 调用不能出现在安全代码中。
-- `@fast` 不改变类型/ABI；只改变优化假设。
+- `@fast` 的安全上下文、调用限制与承诺违反规则以 §9.6/§10.1/§11.2 为准；它不改变类型/ABI，只改变优化假设。
 
 ### 10.7 安全总结
 
@@ -1714,13 +1685,12 @@ end
 
 ### 10.8 编译器实现要求
 
-- 编译器在 SEM 阶段按词法上下文判定：`@unsafe`/`@fast` 函数体与 `unsafe` 块内为 unsafe 上下文，其余按 safe 检查。安全代码中的 unsafe 指令/调用报告 `TC_CE_UNSAFE_OPERATION`/`TC_CE_UNSAFE_CALL`；`@safe` 函数内的 unsafe 指令/调用或任何 `unsafe` 块（含空块）一律报告 `TC_CE_SAFE_VIOLATION`，优先于 `UNSAFE_*`/`FAST_CALL`。
+- 编译器在 SEM 阶段按 §10.1–§10.6 判定安全上下文并选择 `TC_CE_UNSAFE_OPERATION`/`TC_CE_UNSAFE_CALL`/`TC_CE_FAST_CALL`/`TC_CE_SAFE_VIOLATION`。
 - 不得以警告或运行时 trap 代替静态拒绝；安全诊断属于 SEM，与类型/名称诊断一起按 `module_order` 与源序选择首诊。
 - asm 的安全、目标、VM、CT、operand、输出重叠、clobber、标签、点号符号候选、保留符号与效果检查属于 SEM；
   directive 与 raw block 结构错误属于 LEX/SYN；VM 能力例外按 §7/§13.2。
 - 编译器不承诺编译期检出悬垂/越界；检出不改变合法程序集合，也不改变 UB 语义。checked build 可选，见 §14。
-- 实现不设运行时“常量区”；只读区由只读参数对象构成，写只读参数对象报告 `TC_RE_WRITE_PROTECTED`；代码区/区外/设备访问报告 `TC_RE_ADDR_UNAVAILABLE`。
-- `@fast` 是显式 unsafe 优化上下文，调用者必须处于 unsafe 上下文；承诺违反是 UB；`@fast` 不改变类型/ABI，只改变优化假设；`@fast_math` 只放宽 §11.3 许可的浮点变换。
+- 写保护、区拒绝与 `@fast`/`@fast_math` 规则分别以 §10.5/§6.7/§11.2–§11.3 为准。
 
 ---
 
@@ -1734,20 +1704,18 @@ end
 
 ### 11.2 `@fast`：显式 UB 优化契约
 
-`@fast` 函数是唯一的“承诺/UB”区域。调用者必须处于 unsafe 上下文（§10.6）。承诺注解的位置、含义与允许范围见 §9.6 的注解表；精确契约见 §11.2.1。
+`@fast` 函数是唯一的承诺注解/优化假设区域；调用安全以 §10.6 为准，静态位置以 §9.6 为准，精确契约见 §11.2.1。
 
 - `.nsw`/`.nuw` 的静态接受与诊断按 §6.15.1；承诺语义见 §11.2.1。
 - 承诺是“优化器可以假设”的契约；不检查，违反即 UB。
-- `@fast` 函数可以包含 unsafe 指令；不需要 `unsafe` 块。
-
 #### 11.2.1 承诺的精确定义
 
-- `@pure`：函数体无**显式内存效果**。普通局部变量和参数的值读写（`var`、`copy`、算术、`make`、`call` 参数等）不构成内存效果；`load`/`store`/`memmove`、全局/静态/程序/宿主/设备/volatile 访问构成内存效果。不得使用 `addr`；不执行 I/O；不调用非 `@pure`；结果只依赖各值参数的**值**（标量、`fnptr`、结构体按值；指针本身的值）。结构体字段读取属于按值读取；指针所指内容不可读；经 `fnptr` 间接调用时，被调函数也必须满足 `@pure` 的动态契约。违反 UB。
+- `@pure`：函数体无**显式内存效果**。普通局部变量和参数的值读写（`var`、`copy`、算术、`make`、`call` 参数等）不构成内存效果；`load`/`store`/`memmove`、全局/静态/程序/宿主/设备/volatile 访问构成内存效果。不得使用 `addr`；不执行 I/O；不调用非 `@pure`；结果只依赖各值参数的**值**（标量、`fnptr`、结构体按值；指针本身的值）、编译期常量和确定的函数身份，不依赖其他运行时状态。结构体字段读取属于按值读取；指针所指内容不可读；经 `fnptr` 间接调用时，被调函数也必须满足 `@pure` 的动态契约。违反 UB。
 - `@readonly`：函数体无**显式内存写入**；普通局部变量的写入不构成内存写入。可读取普通内存（通过局部变量/参数、指针参数、全局/静态区），但不得 `store`/`memmove`/写全局/静态/程序/宿主/设备/volatile，不得 I/O，不得 `load.volatile`/设备访问；只能调用 `@pure`/`@readonly`。经 `addr` 取得指针后的 `load` 算读取、`store` 算写入。违反 UB。
 - `@no_alias`：在调用期间，对标注指针参数可达对象的内存访问，必须通过该参数或其合法派生指针完成；通过其它参数、全局/静态/设备/宿主对象取得的非派生指针访问同一对象，属于违反。合法派生沿 `copy`、`bitcast ptr↔ptr`、`ptradd/ptrsub`，以及经派生指针 `load` 取得的嵌套指针传递；仅创建、复制、比较、`bitcast`、`ptradd/ptrsub` 派生指针不构成违反。违反 UB。
 - `@nounwind`：函数体及其动态调用范围内不发生任何 trap，包括 `trap`、算术/转换/内存 trap、`call_indirect` 空指针和 `TC_RE_STACK_OVERFLOW`。违反 UB。
 - `@range(lo,hi)`：调用时实参的数学值在 `[lo,hi]` 内；`lo/hi` 必须是与形参同类型的常量；不做运行时检查。违反 UB。
-- `.nsw`/`.nuw`：指令级承诺。`.nsw` 只用于有符号整数 `add`/`sub`/`mul`/`shl`，承诺数学结果可表示为 `T`（`shl` 的数学结果为 `a × 2^k`）；`.nuw` 只用于无符号整数 `add`/`sub`/`mul`/`shl`，承诺数学结果在 `0..2^n−1` 内（减法下溢、`shl` 超出位宽均属违反）。类型/符号与后缀不匹配报告 `TC_CE_MODE`；静态接受规则见 §6.15.1。与 `@no_overflow` 同时出现时两者都生效，任一违反即 UB；没有优先级。
+- `.nsw`/`.nuw`：指令级承诺。`.nsw` 只用于有符号整数 `add`/`sub`/`mul`/`shl`，承诺数学结果可表示为 `T`（`shl` 的数学结果为 `a × 2^k`）；`.nuw` 只用于无符号整数 `add`/`sub`/`mul`/`shl`，承诺数学结果在 `0..2^n−1` 内（减法下溢、`shl` 超出位宽均属违反）。负移位计数不属于这两个承诺，仍按 §6.3 报告 `TC_RE_NEGATIVE_SHIFT`。类型/符号与后缀不匹配报告 `TC_CE_MODE`；静态接受规则见 §6.15.1。与 `@no_overflow` 同时出现时两者都生效，任一违反即 UB；没有优先级。
 - `@no_overflow`：函数内直接出现的 strict 有符号 `add/sub/mul/neg/abs`、`div` 溢出与全部 strict `shl` 不溢出；不覆盖除零、负移位计数、内存、转换或浮点 trap。违反 UB。
 - `@willreturn`：函数在有限步内返回，或执行一个已定义的终止 trap；不得无限执行。`@willreturn` 不承诺无 trap（仍需 `@nounwind`），也不承诺有限时间内的具体步数。违反 UB。
 - `@fast_math`：不是承诺，而是浮点语义放宽的许可，见 §11.3。
@@ -1771,7 +1739,7 @@ end
 | `@fast` | 在 `@fast` 函数内使用承诺/UB 优化；其它区域仍 O2 |
 | `@fast_math` | 仅 §11.3 的浮点因果例外：允许浮点重关联；由被放宽浮点计算传递依赖得到的值/trap/内存/I-O/控制流可与默认模式不同 |
 
-- 优化级别是实现/工具链选择，不是语言语义；同一程序在 O0/O2 下的已定义行为必须相同（使用同一 `D` 与同一抽象深度/trap 规则）；但 §11.5 的地址相关结果除外，同一对象内的地址结果仍相同。
+- 优化级别是实现/工具链选择，不是语言语义；同一程序在 O0/O2 下的已定义行为必须相同（使用同一 `D` 与同一抽象深度/trap 规则），但 §11.3 的 `@fast_math` 浮点因果例外、`@fast` 承诺违反产生的 UB，以及 §11.5 的地址相关结果除外。同一对象内的指针比较与 `ptrdiff` 仍须确定；`bitcast ptr→int` 不属于该保证。
 - `@fast`/`@fast_math` 是源级 opt-in；不是全局 `-O3` 开关。
 
 ### 11.5 地址可观察性
@@ -1795,7 +1763,7 @@ end
 - 默认保守：不得跨 `store`/`call`/volatile 访问重排可能观察内存的 `load`。
 - asm 是 opaque 效果边界：带 `.volatile` 的 asm 不得删除或相对其它 volatile asm、volatile
   内存访问和 I/O 重排；带 `.memory` 的 asm 是未知内存读写屏障；clobber 按 §7 参与寄存器与
-  效果分析。0.0.50 保持零 pass，不删除任何 asm；未来优化器只有在证明无 trap、无输出且无内存/
+  效果分析。本标准保持零 pass，不删除任何 asm；未来优化器只有在证明无 trap、无输出且无内存/
   平台效果时，才可删除非 volatile asm。
 - raw asm 内目标调用不进入 TC 调用图，不获得 `@pure`/`@readonly`/`@nounwind` 等 TC 函数
   效果摘要；编译器不得仅因 raw body 未见 `call` 而假设其无调用或副作用。
@@ -1803,12 +1771,13 @@ end
   不得仅因 raw body 未见副作用而假设承诺成立。asm 的内存访问纳入 `@no_alias` 判断；实际
   效果违反承诺即 UB。
 - `@no_alias` 允许优化器假设不存在经非派生指针的访问；`@pure`/`@readonly` 允许在无潜在别名写的情况下移动读取/调用；删除一个结果未使用的调用还需 `@nounwind`，并且要么函数带 `@willreturn`，要么优化器能证明该调用终止。`@nounwind` 本身不构成终止证明。
-- `@nounwind` 允许删除异常边。
+- `@nounwind` 允许删除已证明不可能 trap 的边。
 
 ### 11.8 优化不得改变什么
 
 - 静态诊断/首个错误码；
 - 已执行路径上的 trap 存在性/顺序（默认模式；仅 §11.3 许可变换引起的浮点因果例外；不包含依赖 §11.5 地址相关结果的部分）；
+- 标准输入消耗/读取位置（默认模式；仅 §11.3 许可变换引起的浮点因果例外；不包含依赖 §11.5 地址相关结果的部分）；
 - 标准输出字节/顺序（默认模式；仅 §11.3 许可变换引起的浮点因果例外；不包含依赖 §11.5 地址相关结果的部分）；
 - 已定义程序的值结果（仅 §11.3 许可变换引起的浮点因果例外；不包含 §11.5 地址相关结果）；
 - 终止/非终止行为（默认模式；`@fast` 承诺违反的 UB，或仅由 §11.3 许可变换引起的浮点因果例外除外；不包含依赖 §11.5 地址相关结果的部分）；
@@ -1819,7 +1788,7 @@ end
 默认模式约束见 §11.1；`@fast` 承诺处理见 §11.2；`@fast_math` 的许可边界见 §11.3。`.nsw`/`.nuw` 的静态接受与诊断按 §6.15.1，承诺语义按 §11.2.1。编译器/后端必须验证：
 
 - 优化前后静态诊断与首个错误码一致；优化不得把非法程序变成合法程序，也不得把合法程序变成非法程序。
-- 默认模式下 trap 的存在性/顺序、标准输出字节/顺序、已定义程序的值结果与终止行为不变。
+- 默认模式下 trap 的存在性/顺序、标准输出字节/顺序、标准输入消耗/读取位置、已定义程序的值结果与终止行为不变。
 - 浮点常量求值与运行时使用同一精度/舍入/异常规则；不得依赖宿主 `fenv`、扩展精度、FMA、FTZ/DAZ。
 - 地址相关结果只在 §11.5 允许的范围内变化；不得把环境定义结果当作跨优化常量。
 - 优化不得在安全代码中引入 UB；不得把安全代码的越界/悬垂检查省略成未定义行为。
@@ -1834,6 +1803,7 @@ end
 - 无格式说明符、字符串、字段整块 I/O、文件/参数/环境 API。
 - `write`/`writeln` 按条缓冲：整条字节全部成功后才追加到标准输出；失败时报告 `TC_RE_IO`，该条贡献 0 字节。此前其它 I/O 指令已提交的字节保留，不回滚。
 - `read` 失败不修改目标（因为 `read` 以 LHS 为目标，失败时 LHS 不提交）。
+- `read` 的输入可观察性与优化约束以 §1.3/§11.8 为准。
 - trap 终止不撤销此前已提交的 I/O 字节；若 trap 来自 `write`/`writeln` 的 `TC_RE_IO`，该条尚未提交的缓冲字节丢弃。
 
 ### 12.2 输出格式（确定性）
@@ -1867,6 +1837,7 @@ end
 - 格式化输出、字符串、数组/切片、分配、容器、错误处理属于运行时库；它们可以调用核心指令，但不得改变核心语义。
 - 运行时库的 API 不在本标准中定义；本标准只保证核心 I/O 的确定性；宿主对象遵循 §3.12 的对象/边界/生命期规则。
 - 使用裸 `ptr<T>` 的手动堆分配不承诺指针 provenance。对象释放后若地址尚未复用，checked build 可检测悬垂/已释放访问；若地址已被新对象复用，旧指针与新指针在地址层不可区分，访问按当前对象处理。库的 `free` 只能校验并释放当前地址 occupant，不能识别地址复用前的旧指针代际。
+- 标准库规定的 `TC_RE_TRAP`（例如 `n==0`、大小算术溢出、非法释放、对象槽/metadata/ID 耗尽）属于运行时终止 trap；源码位置按 §13.5.1 定位到库调用点。
 - 需要文本标签/格式化时，由库提供；核心不引入字符串字面量。
 
 ### 12.5 无文件/参数/环境
@@ -1880,7 +1851,7 @@ end
 - `read` 的 LHS 必须是可写 `var`/`static var`/程序 `var`、字段路径或 `_`；`_` 表示读取后丢弃，失败不提交目标且不参与 DI；`const` → `TC_CE_CONST_ASSIGNMENT`；参数 → `TC_CE_PARAMETER_ASSIGNMENT`；未解析 → `TC_CE_UNDEFINED_NAME`。
 - `var x: T = read T` 是初始化；`x = read T` 要求 `x` 已确定初始化；字段目标要求基址已初始化。
 - `write T, x` 的 `x` 类型必须严格等于 `T`；`T` 必须是内置标量；枚举报告 `TC_CE_TYPE_MISMATCH`。字面量以 `T` 为期望类型检查。`writeln` 的 LF 与提交规则见 §12.1。
-- 编译器不得把 I/O 重排到可能改变可观察字节顺序的位置。
+- 编译器不得把 I/O 重排到可能改变可观察字节顺序或输入读取位置的位置；约束以 §1.3/§11.8/§12.1 为准。
 
 ### 12.7 私有运行时 intrinsics
 
@@ -1889,8 +1860,8 @@ end
   私有运行时 helper 的函数签名、符号名和寄存器传参方式属于实现细节，不构成语言或 IR 契约。
 - 私有 intrinsics 必须复用 §12.1–§12.6 的核心语义：read 失败不提交目标，write/writeln
   all-or-nothing，Token、格式、trap span 与平台出口不得分叉。
-- 0.0.50 只冻结私有 intrinsics 的 IR 接口边界；动态内存 intrinsics 的 typed 语义由后续标准库
-  版本定义，不因私有 ID 存在而成为已实现语言能力。
+- 本标准冻结私有 intrinsics 的 IR 接口边界；动态内存的具体 typed API 属于运行时库，不因私有 ID
+  存在而成为核心源码能力。宿主对象与库 trap 的语义见 §3.12/§12.4。
 - intrinsics 不得增加 `TC_CE_*` 或 `TC_RE_*`；内部 ID、签名或分发错误属于实现级内部错误。
 - 私有 IR intrinsics 的签名只能使用 §3 的 TC 核心类型。文件字节串使用 `ptr<uint8>`，大小、
   对齐和原始地址使用 `usize`，位模式使用固定宽度整数。C ABI 类型名不属于 TC 类型系统，不得
@@ -1904,7 +1875,7 @@ end
   非零状态统一映射为 `TC_RE_IO`。
 - intrinsic 的 `bits`/read 结果使用类型宽度的低位位模式，并零扩展至 `uint64`；有符号负数使用
   低宽度二进制补码，`bool` 只能为 0/1，F32 只使用低 32 位且高 32 位为零。VM 与 AOT 不得采用
-  不同的扩展规则。`TC_INTR_RT_PLATFORM_EXIT` 在 0.0.50 只接受 code 0；其它值为内部错误 71。
+  不同的扩展规则。`TC_INTR_RT_PLATFORM_EXIT` 只接受 code 0；其它值为内部错误 71。
 
 ---
 
@@ -1912,7 +1883,7 @@ end
 
 ### 13.1 诊断模型
 
-- 静态阶段：LEX → SYN → IMPORT → SEM → CT；前序阶段有诊断即停止（CT 内部见 §4.10）。LEX/SYN 闭包按 §4.11.1 逐模块融合执行：某模块 LEX+SYN 通过后才递归导入；本条的“LEX → SYN”是阶段标签，不表示所有模块先全局 LEX 再全局 SYN。
+- 静态阶段：LEX/SYN 闭包 → IMPORT → SEM → CT。LEX/SYN 闭包按 §4.11.1 逐模块融合执行：某模块 LEX+SYN 通过后才递归导入，首个 LEX/SYN 错误立即报告；不要求所有模块先全局 LEX 再全局 SYN。IMPORT、SEM、CT 之间前序阶段有诊断即停止（CT 内部见 §4.10）。
 - 运行时：遇到首个 trap 即终止；trap 有确定的错误码。
 - **fail-fast**：静态只报告首个规范诊断，运行只报告首个 trap。
 - **无编译警告**：本标准不定义警告；所有规范诊断都是错误。
@@ -1921,7 +1892,7 @@ end
 
 一个程序同时存在多个错误时，唯一首个诊断按以下顺序确定：
 
-1. **阶段优先**：LEX → SYN → IMPORT → SEM → CT。前一阶段有诊断即停止，不进入后一阶段；全部静态阶段通过后才进入 RT，运行时报告首个 trap。
+1. **阶段优先**：LEX/SYN 闭包内部按 §4.11.1 的逐模块发现顺序，首个 LEX/SYN 错误立即报告；闭包成功后进入 IMPORT，再进入 SEM、CT。IMPORT/SEM/CT 之间前一阶段有诊断即停止，不进入后一阶段；全部静态阶段通过后才进入 RT，运行时报告首个 trap。
 2. **模块遍历顺序**：每个阶段内，从根模块开始，按 `import` 源序深度优先遍历，首次访问为准；CT 的依赖求值例外见 §4.10。`module_order` 在 LEX/SYN 闭包完成后固定，后续阶段不得改变。
 3. **同模块源序**：行号升序；同行列号升序。
 4. **同位置专用码优先**：同一位置存在多个候选码时，语义更专用的码优先于通用码。例如 `TC_CE_MISSING_END` 优先于 `TC_CE_SYNTAX`；字面量的 `TC_CE_LITERAL_TYPE`/`TC_CE_LITERAL_RANGE` 优先于笼统的 `TC_CE_TYPE_MISMATCH`；`TC_CE_CONDITION_TYPE` 只用于条件值本身不是 `bool`，不抢先于条件操作数内部的字面量/类型专用码。
@@ -1936,9 +1907,9 @@ end
     “字面量先检查”只适用于构造形态本身已合法、仅操作数内部类型有误的情形。
 10. **call/make 参数顺序**：重复 → 未知 → 缺失 → 数量/多余 → 顺序 → 类型；位置/命名不得混用（`call` → `TC_CE_ARGUMENT_ORDER`，`make` → `TC_CE_FIELD_ORDER`）；`make` 多余位置字段 → `TC_CE_OPERAND_COUNT`。
 11. **asm 构造内顺序**：VM/目标能力 → 安全上下文 → CT 形态 → operand 内部名称/可见性/字段/
-    DI/字面量/类型 → clobber → LHS/输出形态、空 clause、输出重叠与容量 → placeholder/标签/
-    符号 → 效果。模块级 `const`/`static var` 初始化器跳过安全上下文检查，直接检查 CT 形态；函数体
-    和 `#program` 顶层中的 asm 先检查安全上下文。VM/目标、安全与 CT 形态诊断均以 `asm` 助记符为
+   DI/字面量/类型 → clobber → LHS/输出形态、空 clause、输出重叠与容量 → placeholder/标签/
+   符号 → 效果。模块级 `const`/`static var` 初始化器与枚举显式值跳过安全上下文检查，直接检查 CT
+   形态；函数体和 `#program` 顶层中的 asm 先检查安全上下文。VM/目标、安全与 CT 形态诊断均以 `asm` 助记符为
     主位置，按上述顺序选择同位置首诊；前项失败时不再生成依赖它的后续候选。placeholder/标签/符号
     阶段同一位置的优先级为 `TC_CE_ASM_LABEL` → `TC_CE_ASM_SYMBOL` → `TC_CE_ASM_OPERAND`。
     其它 asm 诊断保留各自 Token 位置，容量定位 `asm` 助记符且使用已验证的 clobber 集合。不同 asm
@@ -1963,7 +1934,7 @@ end
 | `TC_CE_MISSING_END` | `MissingEnd` | SYN | `func`/`struct`/`enum`/`unsafe`/`asm` 缺 `end` |
 | `TC_CE_MODULE_LAYER` | `ModuleLayerError` | SYN | 模块层序交错 |
 | `TC_CE_MISSING_VISIBILITY` | `MissingVisibility` | SYN | `#lib` 成员缺 `public`/`private` |
-| `TC_CE_PROGRAM_MODE_MISUSE` | `ProgramModeMisuse` | SYN | `#program` 使用 `func`/`static`/`public`/`private`/`Self`，或 `#lib` 使用顶层 `var`/指令 |
+| `TC_CE_PROGRAM_MODE_MISUSE` | `ProgramModeMisuse` | SYN | `#program` 使用 `func`/`static`/`public`/`private`/`Self`，或 `#lib` 使用顶层 `var`/`label`/指令/`unsafe` 块 |
 | `TC_CE_VAR_MISSING_INIT` | `VarMissingInitializer` | SYN | `var`（含 `static var`）缺 `=` 或初始化器 |
 | `TC_CE_LITERAL_LEX_RANGE` | `LiteralLexRange` | LEX | 整数字面量 > 2^64−1；浮点字面量舍入 0/±inf |
 
@@ -2003,7 +1974,7 @@ end
 | `TC_CE_RETURN_TYPE` | `ReturnType` | SEM | `return` 类型不符 |
 | `TC_CE_RETURN_FORM` | `ReturnForm` | SEM | `void`/非 `void` 的 `return` 形态不符 |
 | `TC_CE_RETURN_OUTSIDE_FUNCTION` | `ReturnOutsideFunction` | SEM | 函数外 `return` |
-| `TC_CE_MISSING_RETURN` | `MissingReturn` | SEM | 非 `void` 函数有路径到 `end`，或非 `void` 函数体为空 |
+| `TC_CE_MISSING_RETURN` | `MissingReturn` | SEM | 非 `void` 函数有路径到 `end`，或非 `void` 函数体为空/只含 `const`/`label` |
 | `TC_CE_ARGUMENT_COUNT` | `ArgumentCount` | SEM | 位置实参数量不符 |
 | `TC_CE_ARGUMENT_ORDER` | `ArgumentOrder` | SEM | 命名实参顺序不符；位置与命名实参混用 |
 | `TC_CE_UNKNOWN_ARGUMENT` | `UnknownArgument` | SEM | 命名实参未知 |
@@ -2017,7 +1988,7 @@ end
 | `TC_CE_EMPTY_ENUM` | `EmptyEnum` | SEM | 枚举没有枚举器 |
 | `TC_CE_DUPLICATE_ENUMERATOR` | `DuplicateEnumerator` | SEM | 同一枚举内枚举器名重复 |
 | `TC_CE_ENUM_UNDERLYING_TYPE` | `EnumUnderlyingType` | SEM | 枚举底层类型不是允许的固定宽度整数 |
-| `TC_CE_ENUM_VALUE_RANGE` | `EnumValueRange` | SEM | 枚举值重复或超出底层整数类型范围 |
+| `TC_CE_ENUM_VALUE_RANGE` | `EnumValueRange` | CT | 枚举值重复、自动递增溢出或超出底层整数类型范围 |
 | `TC_CE_LAYOUT_OVERFLOW` | `LayoutOverflow` | SEM | 结构体布局求和溢出 `usize` |
 | `TC_CE_FIELD_ORDER` | `FieldOrder` | SEM | `make` 字段顺序不符；位置与命名字段混用 |
 | `TC_CE_IMMUTABLE_FIELD` | `ImmutableField` | SEM | 对 `readonly` 字段赋值，或字段赋值路径经过 `readonly` 字段 |
@@ -2038,13 +2009,13 @@ end
 | `TC_CE_UNSAFE_CALL` | `UnsafeCall` | SEM | 调 `@unsafe` 不在 unsafe 上下文 |
 | `TC_CE_FAST_CALL` | `FastCall` | SEM | 调 `@fast`/`@fast_math` 不在 unsafe 上下文 |
 | `TC_CE_SAFE_VIOLATION` | `SafeViolation` | SEM | `@safe` 函数含 unsafe 指令/调用或任何 `unsafe` 块（含空块；优先于 `UNSAFE_*`/`FAST_CALL`） |
-| `TC_CE_CONST_FORM` | `ConstForm` | SEM | `const`/`static var` 初始化器含非法形态（`var`/`call`/`addr`/`load`/`asm` 等），或 op 带非法后缀，或 `@padding(N)` 的 `N` 不合 §2.6 |
-| `TC_CE_CONST_OVERFLOW` | `ConstOverflow` | CT | 常量 strict 整数/浮点溢出或 strict `shl` 溢出 |
-| `TC_CE_CONST_DIV_ZERO` | `ConstDivZero` | CT | `const`/`static var` 初始化器的整数除零、strict 浮点除零（含 `mod` 零除数） |
-| `TC_CE_CONST_SHIFT` | `ConstShift` | CT | 常量 `shl`/`shr` 计数为负 |
-| `TC_CE_CONST_FLOAT_INVALID` | `ConstFloatInvalid` | CT | 常量 strict 浮点无效操作/NaN 输入 |
-| `TC_CE_CONST_FLOAT_UNDERFLOW` | `ConstFloatUnderflow` | CT | 常量 strict 浮点下溢 |
-| `TC_CE_CONST_CAST` | `ConstCast` | CT | 常量 `cast` 溢出 |
+| `TC_CE_CONST_FORM` | `ConstForm` | SEM | `const`/`static var` 初始化器或枚举显式值含非法形态（`var`/`call`/`addr`/`load`/`asm` 等），或 op 带非法后缀，或 `@padding(N)` 的 `N` 不合 §2.6 |
+| `TC_CE_CONST_OVERFLOW` | `ConstOverflow` | CT | `const_expr`（含枚举显式值）strict 整数/浮点溢出或 strict `shl` 溢出 |
+| `TC_CE_CONST_DIV_ZERO` | `ConstDivZero` | CT | `const`/`static var` 初始化器或枚举显式值的整数除零、strict 浮点除零（含 `mod` 零除数） |
+| `TC_CE_CONST_SHIFT` | `ConstShift` | CT | `const_expr`（含枚举显式值）`shl`/`shr` 计数为负 |
+| `TC_CE_CONST_FLOAT_INVALID` | `ConstFloatInvalid` | CT | `const_expr`（含枚举显式值）strict 浮点无效操作/NaN 输入 |
+| `TC_CE_CONST_FLOAT_UNDERFLOW` | `ConstFloatUnderflow` | CT | `const_expr`（含枚举显式值）strict 浮点下溢 |
+| `TC_CE_CONST_CAST` | `ConstCast` | CT | `const_expr`（含枚举显式值）`cast` 溢出 |
 
 #### 内联汇编
 
@@ -2062,7 +2033,7 @@ end
 
 | 码 | 打印名 | 触发 |
 |---|---|---|
-| `TC_RE_INTEGER_OVERFLOW` | `IntegerOverflow` | 有符号 strict 溢出；`div(INT_MIN,−1)`/`abs`/`neg`/strict `shl` |
+| `TC_RE_INTEGER_OVERFLOW` | `IntegerOverflow` | 有符号 strict 溢出；`div(INT_MIN,−1)`/`abs`/`neg`；任意整数 strict `shl` 溢出 |
 | `TC_RE_DIV_ZERO` | `DivisionByZero` | 整数除零或取模零；strict 浮点除零 |
 | `TC_RE_NEGATIVE_SHIFT` | `NegativeShift` | 移位计数为负 |
 | `TC_RE_FLOAT_OVERFLOW` | `FloatOverflow` | strict 浮点上溢 |
@@ -2072,16 +2043,16 @@ end
 | `TC_RE_NULL_POINTER` | `NullPointer` | `load`/`store`/`memmove`/`ptradd`/`ptrsub` 空指针 |
 | `TC_RE_PTRDIFF_OVERFLOW` | `PtrdiffOverflow` | `ptrdiff` 结果不可由 `isize` 表示 |
 | `TC_RE_WRITE_PROTECTED` | `WriteProtected` | 只读参数对象写穿 |
-| `TC_RE_ADDR_UNAVAILABLE` | `AddrUnavailable` | 代码区/区外/设备拒绝 |
+| `TC_RE_ADDR_UNAVAILABLE` | `AddrUnavailable` | 代码区/区外/设备拒绝；checked build 检出的悬垂、越界、one-past、类型不匹配或未初始化/已释放访问 |
 | `TC_RE_STACK_OVERFLOW` | `StackOverflow` | 抽象调用深度达到环境定义上限 `D` |
 | `TC_RE_NULL_FUNCTION_POINTER` | `NullFunctionPointer` | `call_indirect` 空指针 |
 | `TC_RE_IO` | `IOError` | `read`/`write`/`writeln` 失败 |
-| `TC_RE_TRAP` | `Trap` | `trap` 指令 |
+| `TC_RE_TRAP` | `Trap` | `trap` 指令；标准库或宿主运行时按本标准规定触发的终止 trap |
 
 ### 13.4 不可达代码
 
 - 本标准**不把不可达代码当错误**。
-- 不可达代码仍必须通过词法/语法/名称/类型检查；不参与 DI。
+- 不可达代码的检查要求以 §8.7.2 为准；不参与 DI。
 - `MISSING_RETURN` 按 §8.7.3 的可达路径判定，不可达路径忽略。
 - 没有静态条件折叠；`br_if` 的常量条件在控制流中仍视为可达；类型/DI 仍检查。
 
@@ -2089,7 +2060,7 @@ end
 
 #### 13.5.1 诊断位置
 
-本节是全部诊断位置的唯一权威；各语言章节不再重复设置位置索引。主位置使用 1 基行号与 1 基列号；列号按解码后的 Unicode 标量值计数，ASCII 空格计一个标量，行终止符不属于下一行的列。非法 UTF-8 的行列按首个非法字节之前的最长有效前缀计算；首个非法字节占据下一列，并以 0 基字节偏移作为附加位置，主错误码仍为 `TC_CE_SYNTAX`。诊断跨度默认覆盖触发构造的首个 Token 到该构造结束。
+本节是全部诊断位置的唯一权威；其它章节只能引用本节，不得设置不同位置。主位置使用 1 基行号与 1 基列号；列号按解码后的 Unicode 标量值计数，ASCII 空格计一个标量，行终止符不属于下一行的列。非法 UTF-8 的行列按首个非法字节之前的最长有效前缀计算；首个非法字节占据下一列，并以 0 基字节偏移作为附加位置，主错误码仍为 `TC_CE_SYNTAX`。诊断跨度默认覆盖触发构造的首个 Token 到该构造结束。
 
 跨文件诊断分三类：
 
@@ -2106,7 +2077,7 @@ end
 | `TC_CE_MISSING_END` | 未配对的 `func`/`struct`/`enum`/`unsafe`/`asm` 开启关键字；多个候选时取源位置最早者 |
 | `TC_CE_MODULE_LAYER` | 破坏层序的最早构造首 Token |
 | `TC_CE_MISSING_VISIBILITY` | 缺少 `public`/`private` 的成员关键字 |
-| `TC_CE_PROGRAM_MODE_MISUSE` | 误用的 `func`/`static`/`public`/`private`/`Self` 关键字 |
+| `TC_CE_PROGRAM_MODE_MISUSE` | 误用的 `func`/`static`/`public`/`private`/`Self` 关键字；`#lib` 顶层 `var`/`label`/`unsafe` 定位到对应关键字，顶层指令定位到助记符 |
 | `TC_CE_VAR_MISSING_INIT` | `var` 的标识符 |
 | `TC_CE_UNDEFINED_NAME` | 未解析的标识符（含 `var` 初始化器自引用名） |
 | `TC_CE_DUPLICATE_NAME` | 第二次及后续的重名声明；关联首次声明 |
@@ -2118,7 +2089,7 @@ end
 | `TC_CE_PRIVATE_TYPE` | 出现在公开位置的私有类型名；关联类型声明 |
 | `TC_CE_IMPORT_NOT_FOUND` / `TC_CE_IMPORT_NOT_LIB` | `import` 路径的最终组件名 |
 | `TC_CE_DUPLICATE_IMPORT` | 第二次及后续 `import` 路径的最终组件名；关联首次导入 |
-| `TC_CE_CIRCULAR_IMPORT` | 环中源位置最早的 `import` 边；关联位置为该回边指向的环内目标模块的模块头 Token（`#program`/`#lib`） |
+| `TC_CE_CIRCULAR_IMPORT` | DFS 模块发现过程中关闭当前递归环的回边 `import`；关联位置为该回边指向的环内目标模块的模块头 Token（`#program`/`#lib`） |
 | `TC_CE_IMPORT_NAME_CONFLICT` | `import` 路径的首组件名；关联冲突的本模块成员 |
 | `TC_CE_DUPLICATE_LABEL` | 第二次及后续标签名；关联首次声明 |
 | `TC_CE_LABEL_NOT_FOUND` | 分支指令的标签名 |
@@ -2142,7 +2113,7 @@ end
 | `TC_CE_DUPLICATE_ENUMERATOR` | 第二次及后续的枚举器名；关联首次声明 |
 | `TC_CE_ENUM_UNDERLYING_TYPE` | 枚举底层类型 Token |
 | `TC_CE_ENUM_VALUE_RANGE` | 触发重复或越界的枚举值/枚举器 Token |
-| `TC_CE_LAYOUT_OVERFLOW` | 触发溢出的字段或结构体声明 |
+| `TC_CE_LAYOUT_OVERFLOW` | 结构体声明名；关联位置可为触发溢出的字段 |
 | `TC_CE_IMMUTABLE_FIELD` | 字段路径上首个 `readonly` 字段 |
 | `TC_CE_CONST_ASSIGNMENT` | 赋值目标的名称 |
 | `TC_CE_PARAMETER_ASSIGNMENT` | 赋值/`read` 目标的参数名 |
@@ -2156,8 +2127,8 @@ end
 | `TC_CE_UNSAFE_CALL` / `TC_CE_FAST_CALL` | 调用助记符 |
 | `TC_CE_SAFE_VIOLATION` | `@safe` 函数内的违规指令/调用；任何 `unsafe` 块定位到 `unsafe` 关键字（关联位置可指向块内首个违规指令） |
 | `TC_CE_ANNOTATION` | 未知/位置非法的注解 Token；重复或冲突的第二个/冲突注解 Token；参数不合法时对应参数 Token（`@align` 的 `N`、`@range` 的 `lo`/`hi`） |
-| `TC_CE_CONST_FORM` | `const`/`static var` 初始化器中首个非法子表达式的操作码或目标 Token；初始化器中的 asm 定位到 `asm` 助记符；带后缀时定位到后缀 Token；`@padding(N)` 的 `N` 形式不合法时定位到 `N` |
-| `TC_CE_CONST_OVERFLOW` / `TC_CE_CONST_DIV_ZERO` / `TC_CE_CONST_SHIFT` / `TC_CE_CONST_FLOAT_INVALID` / `TC_CE_CONST_FLOAT_UNDERFLOW` / `TC_CE_CONST_CAST` | 常量声明的目标声明 |
+| `TC_CE_CONST_FORM` | `const`/`static var` 初始化器或枚举显式值中首个非法子表达式的操作码或目标 Token；初始化器/显式值中的 asm 定位到 `asm` 助记符；带后缀时定位到后缀 Token；`@padding(N)` 的 `N` 形式不合法时定位到 `N` |
+| `TC_CE_CONST_OVERFLOW` / `TC_CE_CONST_DIV_ZERO` / `TC_CE_CONST_SHIFT` / `TC_CE_CONST_FLOAT_INVALID` / `TC_CE_CONST_FLOAT_UNDERFLOW` / `TC_CE_CONST_CAST` | 常量/静态变量声明的目标声明，或枚举显式值所在的枚举器 Token |
 | `TC_CE_OPERAND_COUNT` | 指令助记符 |
 | `TC_CE_ASM_TARGET` | `asm` 助记符 |
 | `TC_CE_ASM_OPERAND` | LHS/输出目标、clause 关键字、operand、`reg`/`imm` 类别、raw line 中首个非法 `%`、第二个重叠输出目标；寄存器容量定位 `asm` 助记符 |
@@ -2168,7 +2139,7 @@ end
 | `TC_CE_ASM_EFFECT` | 重复或乱序的 `.volatile`/`.memory` 后缀 Token |
 | `TC_RE_INTEGER_OVERFLOW` / `TC_RE_DIV_ZERO` / `TC_RE_NEGATIVE_SHIFT` / `TC_RE_FLOAT_OVERFLOW` / `TC_RE_FLOAT_UNDERFLOW` / `TC_RE_FLOAT_INVALID` / `TC_RE_CAST_OVERFLOW` / `TC_RE_NULL_POINTER` / `TC_RE_PTRDIFF_OVERFLOW` / `TC_RE_WRITE_PROTECTED` / `TC_RE_ADDR_UNAVAILABLE` / `TC_RE_STACK_OVERFLOW` / `TC_RE_NULL_FUNCTION_POINTER` | 当前触发指令首 Token；`STACK_OVERFLOW` 用于 `call`/`call_indirect`，`NULL_FUNCTION_POINTER` 用于 `call_indirect`，`WRITE_PROTECTED` 用于写指令，`ADDR_UNAVAILABLE` 用于访问指令 |
 | `TC_RE_IO` | 当前 I/O 指令 |
-| `TC_RE_TRAP` | `trap` 指令 |
+| `TC_RE_TRAP` | `trap` 指令；标准库或宿主运行时规定的 `TC_RE_TRAP` 定位到源码库调用点（直接或间接调用指令），库内实际 `trap` 指令作为关联位置 |
 
 #### 13.5.2 运行时提交与终止
 
@@ -2191,7 +2162,7 @@ end
 
 #### 13.5.4 打印名
 
-§13.3 表中的打印名是实现约定，错误码才是规范标识；不同实现的打印文本可以本地化，但错误码、阶段与触发条件必须一致。`TC_ERR_OUT_OF_MEMORY` 的打印名与消息固定见 §13.5.3。
+打印名规则以 §13.3 为准；`TC_ERR_OUT_OF_MEMORY` 的固定打印名与消息见 §13.5.3。
 
 ---
 
@@ -2206,8 +2177,8 @@ end
 - 地址宽度/字长 W 与端序（W 为 32 或 64）；
 - 地址空间布局与基址、栈大小；
 - 抽象调用深度上限 `D`；
-- source root 目录、规范包身份规则及点号 import 搜索顺序；
-- include 根目录及搜索顺序；
+- source root 目录与有序绑定；
+- include 根目录与有序绑定；规范包身份与解析规则见 §4.5；
 - 进程退出状态；
 - 设备内存内容与设备拒绝行为；
 - AOT 目标架构、集成汇编器方言、目标 ABI、asm 栈对齐、保留状态与 raw asm 指令效果（仅 unsafe asm；§7）；
@@ -2235,12 +2206,12 @@ end
 | asm ABI | AAPCS64/AAPCS32（ARM ABI 2024Q3，含 2021Q1 Rule C.4 澄清）或 RISC-V ELF psABI v1.0 的 ILP32 soft-float；raw asm 调用必须遵循对应 ABI |
 | asm 栈对齐 | AArch64 16 字节、ARM32 8 字节、RISC-V32 16 字节 |
 | asm 保留状态 | SP、frame/static base、返回地址寄存器（AArch64 `x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32 `ra`）、调用深度、帧表、checked shadow、浮点控制/状态寄存器、FP/SIMD 数据寄存器及平台保留寄存器 |
-| asm 外部符号 | `asm_external_symbols` 有序名称集合；四个正式 profile 在 0.0.50 中默认空集，平台档案可由实现定义的私有输入按 §7.5 显式扩展；名称不得以 `.` 或 `$` 开头，点号符号候选、section symbol、mapping symbol 与编译器保留命名空间始终禁止引用，0.0.50 不提供 weak 标记 |
+| asm 外部符号 | `asm_external_symbols` 有序名称集合；四个正式 profile 默认空集，平台档案可由实现定义的私有输入按 §7.5 显式扩展；名称不得以 `.` 或 `$` 开头，点号符号候选、section symbol、mapping symbol 与编译器保留命名空间始终禁止引用，本标准不提供 weak 标记 |
 
 selector 与 profile 的对应关系固定为：`aarch64` 匹配 `aarch64-linux-user` 与
 `aarch64-baremetal`，`arm32` 匹配 `arm32-baremetal`，`riscv32` 匹配 `riscv32-baremetal`。
 
-同一档案下，VM 与 AOT 必须生成相同的区内部偏移。0.0.50 同时定义 32 位与 64 位档案；不同档案的字长、布局和静态结果可以不同，但同一档案内必须确定。
+同一档案下，VM 与 AOT 必须生成相同的区内部偏移。本标准同时定义 32 位与 64 位档案；不同档案的字长、布局和静态结果可以不同，但同一档案内必须确定。
 
 #### 14.2.1 字长与类型
 
@@ -2251,7 +2222,7 @@ selector 与 profile 的对应关系固定为：`aarch64` 匹配 `aarch64-linux-
 
 #### 14.2.2 字长相关静态结果
 
-下表是 0.0.50 中由 W 决定的代表性静态结果（非穷尽；完整规则见 §6.3/§6.6.1/§6.13）。同一档案内必须确定；不同 W 的档案可以不同。
+下表是本标准由 W 决定的代表性静态结果（非穷尽；完整规则见 §6.3/§6.6.1/§6.13）。同一档案内必须确定；不同 W 的档案可以不同。
 
 | 项 | 32 位档案 | 64 位档案 |
 | ---- | ---- | ---- |
@@ -2309,18 +2280,14 @@ selector 与 profile 的对应关系固定为：`aarch64` 匹配 `aarch64-linux-
 `cc` 不占用 GPR operand 池，不产生 operand 或结果。容量必须满足
 `required_reg_operands <= |operand_pool - clobbers|`；没有 `reg` operand 时，全池被 clobber 不构成
 容量错误。后端分配后必须验证 `clobber ∩ allocated_operand_registers = ∅`，否则属于内部错误 71。
-raw asm 不得净修改 SP、frame/static base、返回地址寄存器或浮点控制/状态寄存器，也不得净修改
-FP/SIMD 数据寄存器；临时使用必须由 raw asm 自行保存并恢复。返回地址寄存器为 AArch64
-`x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32 `ra`；返回值寄存器 `x0`/`x1`、`r0`/`r1`、`a0`/`a1`
-按本表额外允许 clobber 集合处理。输出写回前必须恢复计算输出地址所需的编译器状态；允许先写回后
-恢复 clobber 仅限已证明输出地址不依赖任何被 clobber 寄存器的情形。
+raw asm 的保留状态、返回地址/返回值寄存器与输出写回约束以 §7.5 为准；本表只规定 clobber 集合与分配。
 
 ### 14.3 布局与地址
 
 - 静态存储按依赖 DAG 的逆向拓扑序、模块内声明源序排列；每个静态元素按 W 位地址宽度对齐（32 位档案 4 字节，64 位档案 8 字节）；同一档案下布局确定。`#program` 顶层 `var` 与 `static var` 同属静态区，按同一规则排列；其地址在程序生命期内有效。
-- 结构体布局按字段声明顺序紧凑排列，`@padding` 插入 0 字节；不做隐式对齐或尾部填充。`sizeof S` 的求和按 W 位 `usize`，溢出 → `TC_CE_LAYOUT_OVERFLOW`。
+- 结构体布局、padding 与溢出规则以 §3.7 为准。
 - 地址翻译是宿主到目标的映射，属实现定义且不可观察；实现可选择恒等映射或维护偏置。翻译不得改变 `bitcast` 观察到的目标地址值（W 位）。
-- 诊断构建（checked build）可选：函数返回造成的悬垂可用栈水位检查，块退出造成的悬垂可用毒化/ASan 式检查。checked build 只覆盖 §3.13.3 的 UB 访问；§6.7 的空指针/只读区/代码区/设备拒绝等定义好的 trap 在所有构建中必须执行。检查只在会产生 UB 的访问上触发（解引用、指针算术、`memmove`、对原对象的访问）；当该访问使用落在 `[stack_base, 当前帧基址)` 的悬垂栈地址时报告 `TC_RE_ADDR_UNAVAILABLE`。对悬垂指针的 `copy`/返回/比较/`ptrdiff`/`bitcast ptr↔ptr` 不得触发。诊断构建不得放宽本文规范，也不得改变合法程序集合与已定义语义。
+- 诊断构建（checked build）可选：函数返回造成的悬垂可用栈水位检查，块退出造成的悬垂可用毒化/ASan 式检查。checked build 的覆盖范围以 §3.13.3 为准；§6.7 的空指针/只读区/代码区/设备拒绝等定义好的 trap 在所有构建中必须执行。当访问使用落在 `[stack_base, 当前帧基址)` 的悬垂栈地址，或对象表/类型/影子状态命中 checked 失败条件时报告 `TC_RE_ADDR_UNAVAILABLE`。对悬垂指针的 `copy`/返回/比较/`ptrdiff`/`bitcast ptr↔ptr` 不得触发。诊断构建不得放宽本文规范，也不得改变合法程序集合与已定义语义。
 - 静态分析与外部工具不属于语言承诺；其结果不得改变语言定义的合法程序集合与已定义语义。
 
 ### 14.4 验证要求
@@ -2338,9 +2305,9 @@ FP/SIMD 数据寄存器；临时使用必须由 raw asm 自行保存并恢复。
 9. 内联汇编：safe/CT/VM/目标不匹配、directive、非托管标签、点号符号候选、保留符号和输出重叠按 §7
    拒绝；适用 AOT profile 的 operand、`imm`、clobber、标签、ABI、栈对齐、浮点状态自恢复、外部符号
    允许集合、链接前对象符号审计、汇编器失败关闭、raw line 行表与确定性通过；非 asm 程序零回归。
-10. 模块路径：source root 顺序、规范包路径、共享前缀、旧单组件 import 兼容、`std.*` 保留根、
-     symlink/硬链接身份、同一文件多包路径拒绝、循环/重复、缺失与非库目标在 VM/AOT、`tc --test`
-     和 AOT 预扫描中一致；路径解析不得依赖 cwd 或裸路径。
+10. 模块路径：source root 顺序、32 根共享预算、规范包路径、共享前缀、最长导入前缀、旧单组件 import
+     兼容、`std.*` 保留根、symlink/硬链接身份、同一模块实例多包路径拒绝、循环/重复、缺失与非库目标在
+     VM/AOT、`tc --test` 和 AOT 预扫描中一致；CLI root 绑定后，模块解析不得依赖 cwd 或裸路径。
 11. 枚举：空枚举、重复枚举器/值、底层类型、显式值范围、可见性、const/CT、函数/结构体/指针、比较、
     `cast`、`switch`、W32/W64 与四 AOT profile 覆盖；冻结 IR 降低不得改变 SEM 诊断和 CT 结果。
 
@@ -2353,7 +2320,7 @@ FP/SIMD 数据寄存器；临时使用必须由 raw asm 自行保存并恢复。
 - 空行、纯注释行、续行由词法层处理；语法层的 `NL` 只表示语句/声明结束。
 - `IDENT`/`INT`/`FLOAT`/`DISCARD`/`ANNOTATION`/`MNEMONIC` 是 §2 的 Token；`MNEMONIC` 是按最长匹配识别的指令助记符，可带 `.wrap`/`.ieee`/`.volatile`/`.nsw`/`.nuw`；未知 opcode/后缀 → `TC_CE_SYNTAX`。字长 W 不改变 EBNF；W 相关限制在 SEM/平台档案中处理。
 - `op_arg` 的类别（type/value/label/function/struct/named_arg）由 opcode 表决定；EBNF 只描述 Token 形状。
-- `#program` 中的 `func`/`static`/`public`/`private`，以及 `#lib` 顶层 `var`/指令，是模式专用误用形态：parser 以 `TC_CE_PROGRAM_MODE_MISUSE`（SYN）报告，不扩大合法 EBNF。
+- 模式专用误用形态以 §4.2/§13.3 为准；parser 报告 `TC_CE_PROGRAM_MODE_MISUSE`（SYN），不扩大合法 EBNF。
 - `const` 缺 `=` 或初始化器 → `TC_CE_SYNTAX`（SYN）；`static var` 缺 `=` 或初始化器 → `TC_CE_VAR_MISSING_INIT`。
 - `op_form` 是通用形态；opcode 表决定字段是 type/value/label/function/struct。字段不匹配 → `TC_CE_OPERAND_COUNT`/`TC_CE_TYPE_MISMATCH`。
 - `asm_form` 是 §7 的多行 raw block 例外，不属于 `op_form`；具有单一隐式输出的 asm 可用于
@@ -2364,6 +2331,7 @@ FP/SIMD 数据寄存器；临时使用必须由 raw asm 自行保存并恢复。
   特殊含义。
 - raw body 在 EBNF 中保持 opaque；`%N`/`%%`、`@@IDENT`、点号符号候选、保留前缀、数值标签引用、
   directive、语句分隔符和块注释的 Token 边界与诊断优先级由 §7.2/§7.4 定义，EBNF 不重复展开。
+- 通用 `annotation` 的空参数列表按语法接受，由 SEM 按具体注解参数规则报告 `TC_CE_ANNOTATION`；非空参数的 Token 形状不符仍为 `TC_CE_SYNTAX`。`@padding` 的 `field_padding` 仍要求 `INT`。
 
 ### 15.2 词法（摘要）
 
@@ -2392,7 +2360,7 @@ hex_digit = digit | "A"…"F" | "a"…"f" ;
 ### 15.3 程序/声明
 
 ```ebnf
-program        = ( program_module | library_module ) , EOF ;
+program        = program_module , EOF ;
 program_module = "#program" , NL , import_region , program_type_region , program_body ;
 library_module = "#lib" , NL , import_region , library_type_region ,
                  library_value_region , function_region ;
@@ -2426,7 +2394,7 @@ param          = { annotation } , IDENT , ":" , type ;
 ret_type       = type ;
 visibility     = "public" | "private" ;
 annotation     = ANNOTATION , [ "(" , annotation_args , ")" ] ;
-annotation_args = annotation_arg , { "," , annotation_arg } ;
+annotation_args = [ annotation_arg , { "," , annotation_arg } ] ;
 annotation_arg = INT | const_path ;
 const_path     = qualified_name | "Self" , "." , IDENT ;
 qualified_name = IDENT , { "." , IDENT } ;

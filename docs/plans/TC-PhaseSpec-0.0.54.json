@@ -176,13 +176,18 @@
     "dotted_import_search": "source_roots_only",
     "legacy_single_import_search": ["importer_directory", "include_roots_in_order", "first_match"],
     "single_component_std": "private_stdlib_root_only",
+    "module_instance_identity": "canonical_parent_fd_plus_final_dirent",
+    "prefix_resolution": "longest_import_prefix",
+    "cli_relative_to": "caller_cwd_at_root_binding",
+    "observed_candidate_failure": "fail_closed_no_fallback",
+    "stdlib_root_failure": "toolchain_error",
     "namespace": "full_dotted_path",
     "shared_prefix": true,
     "max_components": 256,
     "reserved_roots": ["std"],
     "stdlib_root": "private_read_only",
     "root_filename_policy": "non_ident_root_allowed_without_package_path",
-    "same_file_multiple_packages": "usage_error",
+    "same_module_multiple_packages": "usage_error",
     "duplicate_package_path": "first_source_root_wins",
     "aliases": false,
     "selective_import": false,
@@ -198,6 +203,9 @@
     "unique_values": true,
     "default_start": 0,
     "scoped_variants": true,
+    "representation": "all_underlying_bit_patterns",
+    "explicit_value_visibility": "previous_variants_only",
+    "explicit_value_evaluation": "ct_source_order",
     "implicit_conversion": false,
     "integer_to_enum": false,
     "enum_to_integer_cast": true,
@@ -217,7 +225,8 @@
     "added": ["TC_CE_EMPTY_ENUM", "TC_CE_DUPLICATE_ENUMERATOR", "TC_CE_ENUM_UNDERLYING_TYPE", "TC_CE_ENUM_VALUE_RANGE"],
     "ce_count": 76,
     "re_count": 15,
-    "total": 91
+    "total": 91,
+    "enum_value_range_stage": "CT"
   },
   "api": {
     "module": "std.mem",
@@ -258,7 +267,8 @@
       "address_reused": "current_occupant"
     },
     "zero_count": "TC_RE_TRAP",
-    "size_overflow": "TC_RE_TRAP"
+    "size_overflow": "TC_RE_TRAP",
+    "trap_source_location": "library_call_site"
   },
   "registry": {
     "revision": 1,
@@ -310,6 +320,9 @@
     "exhaustion": "TC_RE_TRAP",
     "lookup": "stable hash with deterministic probing",
     "field_subobjects": "derived from frozen struct layout",
+    "access_type_match": true,
+    "type_matched_operations": ["load", "store", "memmove", "ptradd", "ptrsub"],
+    "checked_access_failure": "TC_RE_ADDR_UNAVAILABLE",
     "public_pointer_provenance": false
   },
   "allocator": {

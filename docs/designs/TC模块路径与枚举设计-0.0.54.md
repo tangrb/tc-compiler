@@ -58,7 +58,7 @@ include = vendor
 
 - `source` 可重复、有序，路径相对工程根；缺省为 `src`。
 - `source` 与 `include` 合计仍受 32 个根上限约束；字段解析后、canonical 化前计数。
-- manifest `source` 按工程根解析；CLI `--source=<dir>` 按调用者 cwd 解析并排在 manifest source 之后。
+- manifest `source` 按工程根解析；CLI `--source=<dir>` 按调用者 cwd 解析并排在 manifest source 之后。CLI root 绑定后，模块解析只使用已绑定 fd/canonical 路径，不再依赖 cwd。
 - 存在的 source root 必须最终为目录；不存在根是合法空候选根，全部无匹配才报告 `TC_CE_IMPORT_NOT_FOUND`。
 - source root 的 canonical 化、symlink、权限、`ENAMETOOLONG` 和宿主错误映射复用现有 include root 规则。
 - `tc-project = 1` 继续可读；点号 import 使用缺省 `src` source root，单组件 import 保持旧规则。
@@ -71,10 +71,10 @@ include = vendor
 - 包路径组件必须是 `IDENT`，最终文件名去 `.tc` 后也必须是 `IDENT`。
 - 包路径上限为 256 个组件；超限属实现资源错误。
 - 包身份由“选中的 source root + 根内相对路径”确定，不由 import 的临时拼写确定。
-- 模块实例身份仍由现有父目录 fd 和最终目录项身份确定。
-- 同一模块实例只能在本轮编译中拥有一个规范包路径；若同一文件身份经不同包路径可达，按工程/用法错误退出 2，不产生语言诊断。
+- 模块实例身份由完成 root 绑定后的 canonical 父目录身份与最终目录项身份共同确定。
+- 同一模块实例只能在本轮编译中拥有一个规范包路径；若同一模块实例身份经不同包路径可达，按工程/用法错误退出 2，不产生语言诊断。
 - 同一包路径在多个 source roots 出现时，按 source root 顺序首个匹配胜出；后续根不参与该包路径解析。
-- symlink 别名按文件身份归并；硬链接不同目录项仍按现有规则视为不同模块实例。
+- source root 的 symlink 在 root 绑定阶段 canonical 化后可归并；硬链接的不同目录项仍是不同模块实例。
 
 ### 3.4 语法与文件映射
 
@@ -98,7 +98,7 @@ import std.mem
 4. 对最终 `<ident>.tc` 执行现有 nofollow、非阻塞、普通文件和身份复核；
 5. 首个存在且可解析的候选胜出，并记录其规范包路径；
 6. 已观察但缺失、身份变化、目录替换或非法候选失败关闭，不改选后续根；
-7. 若同一文件身份已以不同规范包路径登记，按用法错误退出 2。
+7. 若同一模块实例身份已以不同规范包路径登记，按用法错误退出 2。
 
 单组件 `import m` 保持旧规则：
 
@@ -112,6 +112,7 @@ import std.mem
 
 - `import a.b` 绑定完整前缀 `a.b`。
 - `import a.b` 与 `import a.c` 共享首组件 `a`，合法。
++ `import a.b` 与 `import a.b.c` 可共存；成员访问按最长已绑定导入前缀解析，模块路径可同时作为包前缀。
 - 首组件 `a` 不得与本地模块成员或局部值名冲突 → `TC_CE_IMPORT_NAME_CONFLICT`。
 - 模块前缀本身不是值；`a` 或 `a.b` 不能单独作为值操作数。
 - 访问形式为 `a.b.f`、`a.b.K`、`a.b.S`、`a.b.E.V`。
@@ -188,6 +189,7 @@ SEM 维护私有枚举事实：
 name, module, visibility, underlying TcType*, variants[], value→variant index
 ```
 
++ 枚举表示就是底层整数位模式；所有底层位模式有效，枚举器只是具名常量。
 - 枚举是名义类型，与底层整数不同型。
 - 枚举名进入模块成员命名空间。
 - 枚举器不进入模块成员命名空间，只通过 `E.V` 访问。
@@ -201,8 +203,9 @@ name, module, visibility, underlying TcType*, variants[], value→variant index
 - 枚举器名唯一。
 - 枚举值唯一。
 - 首个默认值为 0，后续默认值为前值加 1。
-- 显式值必须是底层整数类型的 `const_expr` 且在范围内。
-- 自动递增溢出按 `TC_CE_ENUM_VALUE_RANGE` 处理。
+- 显式值必须是底层整数类型的 `const_expr` 且在范围内；形态非法报告 `TC_CE_CONST_FORM`，类型不符报告 `TC_CE_TYPE_MISMATCH`。
+- 显式值按枚举器源序在 CT 求值，只能引用此前已求值的枚举器；自引用或前向引用报告 `TC_CE_UNDEFINED_NAME`。
+- 重复值、自动递增溢出或越界在 CT 报告 `TC_CE_ENUM_VALUE_RANGE`。
 
 ### 4.4  lowering
 
