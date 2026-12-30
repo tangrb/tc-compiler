@@ -111,7 +111,7 @@ writable=1, state=LIVE|FREE, shadow_id
 - 分配后所有字节零初始化并标记 defined。
 - `store`/`memmove` 更新 defined shadow；`load` 在 checked build 检查 defined。
 - free 将所有字节标记为 freed/undefined，并使对象状态变为 FREE。
-- checked build 对地址未复用时的悬垂/已释放访问，以及越界、one-past、类型不匹配和未初始化/已释放读取触发 `TC_RE_ADDR_UNAVAILABLE`；类型匹配检查覆盖 `load/store/memmove/ptradd/ptrsub`，`ptrdiff` 保持 safe 地址差语义，不做类型匹配检查。
+- checked build 对地址未复用时的悬垂/已释放访问，以及越界、对 one-past 的 `load`/`store`/`memmove`、类型不匹配和未初始化/已释放读取触发 `TC_RE_ADDR_UNAVAILABLE`；类型匹配检查覆盖 `load/store/memmove/ptradd/ptrsub`，`ptrdiff` 保持 safe 地址差语义，不做类型匹配检查。
 - release build 保持标准 UB 规则；不得把 checked 检测变成所有构建的隐式语言诊断。
 - 代际槽位用于运行时元数据完整性；公共指针仍是标准 `ptr<T>`，不引入 fat pointer ABI。地址复用后旧指针与新指针不可区分，checked 按当前对象处理。
 
