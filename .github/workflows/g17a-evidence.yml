@@ -1,0 +1,79 @@
+name: G17a evidence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  g17a-evidence:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TC_TEST_JOBS: 4
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies (Ubuntu)
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Verify required tools
+        run: bash .github/scripts/required-tools.sh
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DTC_TEST_JOBS="$TC_TEST_JOBS" -DTC_FRONTEND_MEMORY_STATS=ON -DCMAKE_C_FLAGS="-Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Werror=int-conversion"
+
+      - name: Build
+        run: cmake --build build -j "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+
+      - name: Run closeout
+        run: python3 tests/closeout.py --build-dir build --acceptance-report-dir .tmp/acceptance/g17a
+
+      - name: Locate closeout state
+        run: |
+          mapfile -t states < <(find .tmp/acceptance/g17a -type f -path '*/closeout/shard-0-of-1.json' | sort)
+          if [[ "${#states[@]}" -ne 1 ]]; then
+            echo "expected exactly one closeout state, found ${#states[@]}" >&2
+            exit 1
+          fi
+          printf '%s\n' "${states[0]}" > .tmp/g17a-closeout-state.txt
+
+      - name: Generate G17a evidence
+        run: |
+          python3 tests/tools/g17a_evidence.py \
+            --build-dir build \
+            --output-dir .tmp/g17a-evidence \
+            --mutations-dir .tmp/g17a-mutations \
+            --closeout-state "$(cat .tmp/g17a-closeout-state.txt)" \
+            --repository "$GITHUB_REPOSITORY" \
+            --workflow .github/workflows/g17a-evidence.yml \
+            --run-id "$GITHUB_RUN_ID" \
+            --event "$GITHUB_EVENT_NAME" \
+            --ref "$GITHUB_REF" \
+            --rollback-tag gate-v0.0.54-g17a
+
+      - name: Attest G17a evidence
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: .tmp/g17a-evidence/evidence.json
+
+      - name: Upload G17a evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: g17a-evidence
+          path: .tmp/g17a-evidence/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: error

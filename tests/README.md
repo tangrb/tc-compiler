@@ -88,10 +88,10 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 前端内存与 G16a/G16b 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_attestation`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_di_w32`、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`frontend.memory_time`、`frontend.memory_reproducible`、`frontend.memory_stress`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation`、`conformance.s10_long_branch` |
 | 0.0.54 冻结契约 | `toolchain.g17_contract`、`toolchain.release_catalog`、`toolchain.release_evidence`；直接校验入口 `tests/tools/g17_evidence.py`、`tests/tools/gate_evidence.py`、`tests/tools/release_gate_evidence.py` |
 
-- 0.0.54 目标套件 `frontend.module_path`、`project.module_path`、`conformance.module_path`、
-  `adversarial.module_path`、`frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、
+- 0.0.54 已注册 G17a 套件 `frontend.module_path`、`project.module_path`、`conformance.module_path`、
+  `adversarial.module_path`；G17b/G17c 目标套件 `frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、
   `conformance.enum`、`adversarial.enum`、`runtime.heap`、`vm.heap`、`conformance.std_mem` 和
-  `adversarial.g17` 已在 PhaseSpec 中冻结，覆盖 source root、规范包身份和旧 import 兼容；产品实现后注册，当前不计入 CTest 数量。
+  `adversarial.g17` 已在 PhaseSpec 中冻结，尚未实现。
 - 0.0.54 冻结契约可通过 `python3 tests/tools/g17_contract.py --selftest`、
   `python3 tests/tools/g17_evidence.py --selftest`、`python3 tests/tools/gate_evidence.py --selftest`
   与 `python3 tests/tools/release_gate_evidence.py --selftest` 验证；它们覆盖失败证据、缺项、脏工作树、错误 rollback tag、contract 文件集/schema、provenance 产物哈希、artifact 漂移、未知 gate 拒绝、条件项 completed/N/A 与条件 gate N/A。G17 直接校验还验证 annotated tag 精确指向 evidence commit。
@@ -231,11 +231,11 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 
 ### 对抗测试
 
-对抗套件注册 27 个入口：19 个 fast；`adversarial.backend_efficiency_m2`、
+对抗套件注册 28 个入口：19 个 fast；`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm`、
 `adversarial.runtime_layout`、`adversarial.frontend_performance`、
-`adversarial.frontend_performance_mutations` 与 `adversarial.frontend_source_file`
-为 slow。按 `adversarial.*` 选择执行时另包含 1 个 fixture setup，因此完整运行为 28 项。
+`adversarial.frontend_performance_mutations`、`adversarial.frontend_source_file`
+与 `adversarial.module_path` 为 slow。按 `adversarial.*` 选择执行时另包含 1 个 fixture setup，因此完整运行为 29 项。
 
 `adversarial.frontend_memory` 覆盖 PhaseSpec、fixture manifest、确定性报告与 G16 证据的缺失、
 重复、路径逃逸、弱证据集合、profile/冻结 commit 漂移、分配次数与结构体尺寸门槛失败、
@@ -637,10 +637,10 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 176 项 CTest（fast 94）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项。
+- 默认构建注册 180 项 CTest（fast 97）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 196 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 已冻结：`toolchain.g17_contract` 校验语言 0.0.54/契约 3、G17a/G17b/G17c PhaseSpec 与私有契约 schema；`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 校验证据语义、条件项 completed/N/A 与条件 gate N/A；M1a/M1b/M2–M4 产品实现尚未开始。
+- 0.0.54/G17 M0 v2 已冻结，M1a 已实现 source root/package、点号 import、共享前缀、旧 import 兼容、`std.*` 保留根和驱动同步；G17a 四项验收与七项正式变异、本地全量 CTest 与 closeout 已通过，annotated gate tag `gate-v0.0.54-g17a` 已创建；签名 CI evidence 待生成，catalog 保持 planned。M1b/M2–M4 产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。

@@ -10,6 +10,7 @@
 #include "base/fd.h"
 #include "frontend/lex.h"
 #include "frontend/module.h"
+#include "project/manifest.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -37,6 +38,16 @@ typedef struct {
     const char *const *roots;
     const int *root_fds;
     size_t nroots;
+    const char *const *source_roots;
+    const int *source_fds;
+    size_t nsource_roots;
+    const char *implicit_source_root;
+    int implicit_source_fd;
+    int implicit_source_first;
+    const char *stdlib_root;
+    int stdlib_fd;
+    int implicit_source_active;
+    int stdlib_active;
     uint32_t *stack;
     TcSpan *stack_via; /* import edge that entered this stack entry */
     size_t nstack;
@@ -67,6 +78,69 @@ static char *join_import_path(const char *dir, const char *name) {
     joined = tc_path_join(dir, named);
     free(named);
     return joined;
+}
+
+static char *package_path_text(TcArena *arena,
+                               const char *const *components,
+                               size_t ncomponents) {
+    size_t length = 0u;
+    size_t i;
+    char *text;
+    if (ncomponents == 0u || ncomponents > TC_FRONTEND_MAX_MODULE_COMPONENTS) {
+        return NULL;
+    }
+    for (i = 0u; i < ncomponents; i++) {
+        size_t part = strlen(components[i]);
+        if (part > SIZE_MAX - length - (i == 0u ? 1u : 2u)) {
+            return NULL;
+        }
+        length += part + (i == 0u ? 1u : 2u);
+    }
+    text = (char *)tc_arena_alloc(arena, length);
+    if (text == NULL) {
+        return NULL;
+    }
+    text[0] = '\0';
+    for (i = 0u; i < ncomponents; i++) {
+        if (i != 0u) {
+            strcat(text, ".");
+        }
+        strcat(text, components[i]);
+    }
+    return text;
+}
+
+static char *dotted_candidate_path(const char *root,
+                                   const char *const *components,
+                                   size_t ncomponents) {
+    char *relative = strdup(components[0]);
+    size_t i;
+    if (relative == NULL) {
+        return NULL;
+    }
+    for (i = 1u; i < ncomponents; i++) {
+        char *next = tc_path_join(relative, components[i]);
+        free(relative);
+        if (next == NULL) {
+            return NULL;
+        }
+        relative = next;
+    }
+    {
+        size_t length = strlen(relative);
+        char *named = (char *)malloc(length + 4u);
+        char *candidate;
+        if (named == NULL) {
+            free(relative);
+            return NULL;
+        }
+        memcpy(named, relative, length);
+        memcpy(named + length, ".tc", 4u);
+        candidate = tc_path_join(root, named);
+        free(named);
+        free(relative);
+        return candidate;
+    }
 }
 
 static int same_identity(const struct stat *a, const struct stat *b) {
@@ -430,6 +504,19 @@ int tc_module_bound_identity(int fd, const char *canonical_path, char **out) {
     return candidate_identity(fd, canonical_path, out, NULL);
 }
 
+int tc_module_bound_identity_parent(int fd, const char *canonical_path,
+                                    char **out_identity, int *out_parent_fd) {
+    if (out_identity == NULL || out_parent_fd == NULL) {
+        return TC_IMPORT_IO;
+    }
+    *out_identity = NULL;
+    *out_parent_fd = -1;
+    if (fd < 0 || canonical_path == NULL) {
+        return TC_IMPORT_IO;
+    }
+    return candidate_identity(fd, canonical_path, out_identity, out_parent_fd);
+}
+
 int tc_module_bound_parent(int fd, const char *canonical_path, int *out_parent_fd) {
     char *identity = NULL;
     int parent_fd = -1;
@@ -555,6 +642,174 @@ static int try_candidate_fd(const char *candidate, int *out_fd,
                               out_identity, out_failed_path, NULL);
     (void)close(dir_fd);
     return status;
+}
+
+static int dotted_try_root(TcArena *arena, int root_fd, const char *root_path,
+                           const char *const *components, size_t ncomponents,
+                           int *out_fd, const char **out_path,
+                           const char **out_identity,
+                           const char **out_failed_path, int *out_parent_fd) {
+    int dir_fd;
+    size_t i;
+    char *leaf;
+    char *candidate;
+    int status;
+    if (root_fd < 0) {
+        return 0;
+    }
+    if (root_path == NULL || root_path[0] != '/') {
+        return TC_IMPORT_IO;
+    }
+    dir_fd = tc_fd_relocate(dup(root_fd));
+    if (dir_fd < 0) {
+        return errno == ENOMEM ? -1 : TC_IMPORT_IO;
+    }
+    for (i = 0u; i + 1u < ncomponents; i++) {
+        struct stat st;
+        int next_fd;
+        if (fstatat(dir_fd, components[i], &st, AT_SYMLINK_NOFOLLOW) != 0) {
+            int error_number = errno;
+            (void)close(dir_fd);
+            if (error_number == ENOENT || error_number == ENOTDIR) {
+                return 0;
+            }
+            return error_number == ENOMEM ? -1 : TC_IMPORT_IO;
+        }
+        if (S_ISLNK(st.st_mode) || !S_ISDIR(st.st_mode)) {
+            (void)close(dir_fd);
+            return TC_IMPORT_IO;
+        }
+        next_fd = tc_fd_openat(dir_fd, components[i],
+                               O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+        if (next_fd < 0) {
+            int error_number = errno;
+            (void)close(dir_fd);
+            return error_number == ENOMEM ? -1 : TC_IMPORT_IO;
+        }
+        (void)close(dir_fd);
+        dir_fd = next_fd;
+    }
+    leaf = (char *)malloc(strlen(components[ncomponents - 1u]) + 4u);
+    if (leaf == NULL) {
+        (void)close(dir_fd);
+        return -1;
+    }
+    strcpy(leaf, components[ncomponents - 1u]);
+    strcat(leaf, ".tc");
+    candidate = dotted_candidate_path(root_path, components, ncomponents);
+    if (candidate == NULL) {
+        free(leaf);
+        (void)close(dir_fd);
+        return -1;
+    }
+    status = try_candidate_at(arena, dir_fd, leaf, candidate, out_fd, out_path,
+                              out_identity, out_failed_path, out_parent_fd);
+    free(candidate);
+    free(leaf);
+    (void)close(dir_fd);
+    return status;
+}
+
+int tc_module_resolve_dotted_at_fd(
+    TcArena *arena, int importer_parent_fd, const char *importer_path,
+    const char *const *components, size_t ncomponents,
+    const char *const *source_roots, const int *source_fds,
+    size_t nsource_roots, const char *implicit_source_root,
+    int implicit_source_fd, int implicit_source_first,
+    const char *stdlib_root, int stdlib_fd, int *out_fd,
+    const char **out_path, const char **out_identity,
+    const char **out_failed_path, int *out_parent_fd,
+    const char **out_package_path) {
+    size_t root_count;
+    size_t index;
+    int is_std;
+    (void)importer_parent_fd;
+    (void)importer_path;
+    if (arena == NULL || components == NULL || ncomponents == 0u ||
+        ncomponents > TC_FRONTEND_MAX_MODULE_COMPONENTS || out_fd == NULL ||
+        out_path == NULL || out_identity == NULL || out_failed_path == NULL ||
+        out_parent_fd == NULL || out_package_path == NULL ||
+        (nsource_roots != 0u && (source_roots == NULL || source_fds == NULL))) {
+        return -1;
+    }
+    *out_fd = -1;
+    *out_path = NULL;
+    *out_identity = NULL;
+    *out_failed_path = NULL;
+    *out_parent_fd = -1;
+    *out_package_path = NULL;
+    is_std = strcmp(components[0], "std") == 0;
+    if (is_std) {
+        int status;
+        if (stdlib_fd < 0) {
+            return TC_IMPORT_IO;
+        }
+        status = dotted_try_root(arena, stdlib_fd, stdlib_root, components,
+                                 ncomponents, out_fd, out_path, out_identity,
+                                 out_failed_path, out_parent_fd);
+        if (status != 1) {
+            return status;
+        }
+        *out_package_path = package_path_text(arena, components, ncomponents);
+        if (*out_package_path != NULL) {
+            return 1;
+        }
+        if (*out_fd >= 0) {
+            (void)close(*out_fd);
+            *out_fd = -1;
+        }
+        if (*out_parent_fd >= 0) {
+            (void)close(*out_parent_fd);
+            *out_parent_fd = -1;
+        }
+        return -1;
+    }
+    root_count = nsource_roots + (implicit_source_root != NULL ? 1u : 0u);
+    for (index = 0u; index < root_count; index++) {
+        size_t explicit_index;
+        const char *root_path;
+        int root_fd;
+        int status;
+        if (implicit_source_root != NULL && implicit_source_first &&
+            index == 0u) {
+            root_path = implicit_source_root;
+            root_fd = implicit_source_fd;
+            explicit_index = 0u;
+        } else {
+            explicit_index = index - (implicit_source_root != NULL &&
+                                      implicit_source_first ? 1u : 0u);
+            if (explicit_index >= nsource_roots) {
+                root_path = implicit_source_root;
+                root_fd = implicit_source_fd;
+            } else {
+                root_path = source_roots[explicit_index];
+                root_fd = source_fds[explicit_index];
+            }
+        }
+        status = dotted_try_root(arena, root_fd, root_path, components,
+                                 ncomponents, out_fd, out_path, out_identity,
+                                 out_failed_path, out_parent_fd);
+        if (status != 0) {
+            if (status != 1) {
+                return status;
+            }
+            *out_package_path = package_path_text(arena, components,
+                                                  ncomponents);
+            if (*out_package_path != NULL) {
+                return 1;
+            }
+            if (*out_fd >= 0) {
+                (void)close(*out_fd);
+                *out_fd = -1;
+            }
+            if (*out_parent_fd >= 0) {
+                (void)close(*out_parent_fd);
+                *out_parent_fd = -1;
+            }
+            return -1;
+        }
+    }
+    return 0;
 }
 
 int tc_module_resolve_import_at_fd(
@@ -825,6 +1080,64 @@ static void loader_internal(TcLoader *loader) {
     loader->failed = 1;
 }
 
+static int activate_implicit_source(TcLoader *loader) {
+    size_t count;
+    if (loader->implicit_source_root == NULL || loader->implicit_source_active) {
+        return 1;
+    }
+    count = loader->nsource_roots + loader->nroots + 1u +
+            (loader->stdlib_active ? 1u : 0u);
+    if (count > TC_PROJECT_MAX_ROOTS) {
+        loader->graph->impl = TC_IMPL_USAGE;
+        loader->failed = 1;
+        return 0;
+    }
+    loader->implicit_source_active = 1;
+    return 1;
+}
+
+static int activate_stdlib(TcLoader *loader) {
+    size_t count;
+    if (loader->stdlib_active) {
+        return 1;
+    }
+    if (loader->stdlib_root == NULL || loader->stdlib_fd < 0) {
+        loader->graph->impl = TC_IMPL_UNAVAILABLE;
+        loader->failed = 1;
+        return 0;
+    }
+    count = loader->nsource_roots + loader->nroots +
+            (loader->implicit_source_active ? 1u : 0u) + 1u;
+    if (count > TC_PROJECT_MAX_ROOTS) {
+        loader->graph->impl = TC_IMPL_USAGE;
+        loader->failed = 1;
+        return 0;
+    }
+    loader->stdlib_active = 1;
+    return 1;
+}
+
+static int assign_package_path(TcLoader *loader, uint32_t id,
+                               const char *package_path) {
+    TcModuleInfo *module = &loader->graph->modules[id];
+    if (id == 0u) {
+        return 1;
+    }
+    if (package_path == NULL) {
+        return 1;
+    }
+    if (module->package_path == NULL) {
+        module->package_path = package_path;
+        return 1;
+    }
+    if (strcmp(module->package_path, package_path) == 0) {
+        return 1;
+    }
+    loader->graph->impl = TC_IMPL_USAGE;
+    loader->failed = 1;
+    return 0;
+}
+
 static int stack_push(TcLoader *loader, uint32_t id, TcSpan via) {
     const TcAllocator *alloc = module_alloc();
     if (loader->nstack >= TC_FRONTEND_MAX_IMPORT_DEPTH) {
@@ -1093,7 +1406,7 @@ static void cycle_diag(TcLoader *loader, uint32_t importer,
     size_t start = 0;
     size_t i;
     uint32_t best_module = importer;
-    TcSpan best = edge->name_span;
+    TcSpan best = edge->final_span;
     TcSpan related;
     if (!stack_index_of(loader, target, &start)) {
         start = 0;
@@ -1313,8 +1626,8 @@ static void record_duplicate(TcLoader *loader, TcLoadFrame *frame,
         uint32_t previous = frame->seen_imports[slot] - 1u;
         if (module->import_targets[previous] == target) {
             import_diag(loader, frame->id, TC_CE_DUPLICATE_IMPORT,
-                        edge->name_span, 1,
-                        module->parse->imports[previous].name_span);
+                        edge->final_span, 1,
+                         module->parse->imports[previous].final_span);
             return;
         }
         slot = (slot + 1u) & (frame->seen_cap - 1u);
@@ -1350,6 +1663,7 @@ static int load_module_graph(TcLoader *loader, const char *path,
         const TcParseImport *edge;
         const char *resolved = NULL;
         const char *resolved_identity = NULL;
+        const char *resolved_package = NULL;
         const char *failed_candidate = NULL;
         int resolved_fd = -1;
         int resolved_parent_fd = -1;
@@ -1362,11 +1676,31 @@ static int load_module_graph(TcLoader *loader, const char *path,
         }
         i = frame->next_import++;
         edge = &module->parse->imports[i];
-        status = tc_module_resolve_import_at_fd(
-            &graph->arena, frame->parent_fd, module->path, edge->name,
-            loader->roots, loader->root_fds, loader->nroots, &resolved_fd,
-            &resolved, &resolved_identity, &failed_candidate,
-            &resolved_parent_fd);
+        if (edge->ncomponents > 1u || strcmp(edge->name, "std") == 0) {
+            int is_std = strcmp(edge->name, "std") == 0;
+            if (is_std) {
+                if (!activate_stdlib(loader)) {
+                    break;
+                }
+            } else if (!activate_implicit_source(loader)) {
+                break;
+            }
+            status = tc_module_resolve_dotted_at_fd(
+                &graph->arena, frame->parent_fd, module->path,
+                edge->components, edge->ncomponents, loader->source_roots,
+                loader->source_fds, loader->nsource_roots,
+                loader->implicit_source_root, loader->implicit_source_fd,
+                loader->implicit_source_first, loader->stdlib_root,
+                loader->stdlib_fd, &resolved_fd, &resolved,
+                &resolved_identity, &failed_candidate, &resolved_parent_fd,
+                &resolved_package);
+        } else {
+            status = tc_module_resolve_import_at_fd(
+                &graph->arena, frame->parent_fd, module->path, edge->name,
+                loader->roots, loader->root_fds, loader->nroots, &resolved_fd,
+                &resolved, &resolved_identity, &failed_candidate,
+                &resolved_parent_fd);
+        }
         if (status == -2) {
             const char *failure = failed_candidate != NULL
                                       ? failed_candidate
@@ -1401,12 +1735,16 @@ static int load_module_graph(TcLoader *loader, const char *path,
         }
         if (status == 0) {
             import_diag(loader, importer_id, TC_CE_IMPORT_NOT_FOUND,
-                        edge->name_span, 0, edge->name_span);
+                        edge->final_span, 0, edge->final_span);
             continue;
         }
         if (find_module_identity(loader, resolved_identity, &target)) {
             size_t stack_pos = 0;
             (void)close(resolved_fd);
+            if (!assign_package_path(loader, target, resolved_package)) {
+                (void)close(resolved_parent_fd);
+                break;
+            }
             if (stack_index_of(loader, target, &stack_pos)) {
                 (void)close(resolved_parent_fd);
                 cycle_diag(loader, importer_id, edge, target);
@@ -1419,10 +1757,14 @@ static int load_module_graph(TcLoader *loader, const char *path,
                 (void)close(resolved_parent_fd);
                 break;
             }
+            if (!assign_package_path(loader, target, resolved_package)) {
+                (void)close(resolved_parent_fd);
+                break;
+            }
             if (graph_module(graph, target)->parse->is_program) {
                 (void)close(resolved_parent_fd);
             } else {
-                if (!stack_push(loader, target, edge->name_span)) {
+                if (!stack_push(loader, target, edge->final_span)) {
                     (void)close(resolved_parent_fd);
                     break;
                 }
@@ -1439,7 +1781,7 @@ static int load_module_graph(TcLoader *loader, const char *path,
         record_duplicate(loader, &loader->frames[frame_index], i, target, edge);
         if (graph_module(graph, target)->parse->is_program) {
             import_diag(loader, importer_id, TC_CE_IMPORT_NOT_LIB,
-                        edge->name_span, 0, edge->name_span);
+                        edge->final_span, 0, edge->final_span);
         }
     }
     while (loader->nframes != 0) {
@@ -1470,7 +1812,10 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
                             source->path == NULL || source->identity == NULL ||
                             source->ninclude_fds != ninclude_roots ||
                             (source->ninclude_fds != 0u &&
-                             source->include_fds == NULL)))) {
+                              source->include_fds == NULL) ||
+                             (source->nsource_roots != 0u &&
+                              (source->source_roots == NULL ||
+                               source->source_fds == NULL))))) {
         alloc->free(alloc->ctx, graph);
         return NULL;
     }
@@ -1486,6 +1831,8 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
     loader.graph = graph;
     loader.roots = include_roots;
     loader.nroots = ninclude_roots;
+    loader.implicit_source_fd = -1;
+    loader.stdlib_fd = -1;
     graph->paths = paths;
     if (source != NULL) {
         root_fd = tc_fd_relocate(dup(source->fd));
@@ -1494,6 +1841,14 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
         root_identity = strdup(source->identity);
         loader.root_fds = source->include_fds;
         loader.nroots = source->ninclude_fds;
+        loader.source_roots = source->source_roots;
+        loader.source_fds = source->source_fds;
+        loader.nsource_roots = source->nsource_roots;
+        loader.implicit_source_root = source->implicit_source_root;
+        loader.implicit_source_fd = source->implicit_source_fd;
+        loader.implicit_source_first = source->implicit_source_first;
+        loader.stdlib_root = source->stdlib_root;
+        loader.stdlib_fd = source->stdlib_fd;
         owns_root_fd = 1;
         if (root_fd < 0 || root_bound == NULL || root_identity == NULL) {
             graph->impl = TC_IMPL_OOM;
@@ -1516,6 +1871,10 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
                 owns_parent_fd = 1;
             }
         }
+    }
+    if (ninclude_roots > TC_PROJECT_MAX_ROOTS ||
+        loader.nroots + loader.nsource_roots > TC_PROJECT_MAX_ROOTS) {
+        graph->impl = TC_IMPL_USAGE;
     }
     if (graph->impl == TC_IMPL_OK) {
         load_fd = tc_fd_relocate(dup(root_fd));

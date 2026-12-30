@@ -19,6 +19,7 @@ TcImplError tc_path_absolute(const char *path, char **out);
 TcImplError tc_path_resolve(const char *path, int missing_is_usage,
                             char **out, int *out_missing);
 TcImplError tc_path_directory(const char *path, char **out);
+TcImplError tc_path_executable(char **out);
 TcImplError tc_path_context_create(const char *canonical_root,
                                    TcPathContext **out);
 void tc_path_context_destroy(TcPathContext *context);

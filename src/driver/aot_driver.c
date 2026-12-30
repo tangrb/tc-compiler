@@ -46,6 +46,7 @@
 #include "frontend/mem_stats.h"
 #include "frontend/input.h"
 #include "frontend/lex.h"
+#include "frontend/module.h"
 #include "ir/linemap.h"
 #include "driver/observe.h"
 
@@ -414,10 +415,25 @@ static const char *input_path(const TcAnalysis *analysis,
 void tc_aot_stdio_capture(TcAotStdio *stdio) {
     size_t i;
     memset(stdio, 0, sizeof(*stdio));
+    stdio->roots.implicit_source_fd = -1;
+    stdio->roots.stdlib_fd = -1;
     for (i = 0u; i < 3u; i++) {
         stdio->descriptors[i].open =
             fstat((int)i, &stdio->descriptors[i].identity) == 0;
     }
+}
+
+void tc_aot_stdio_set_roots(TcAotStdio *stdio, const TcAotRoots *roots) {
+    if (stdio == NULL) {
+        return;
+    }
+    if (roots == NULL) {
+        memset(&stdio->roots, 0, sizeof(stdio->roots));
+        stdio->roots.implicit_source_fd = -1;
+        stdio->roots.stdlib_fd = -1;
+        return;
+    }
+    stdio->roots = *roots;
 }
 
 static TcImplError check_descriptor_inputs(const TcAotStdio *stdio,
@@ -632,9 +648,9 @@ static TcImplError input_queue_add_checked(TcInputQueue *queue, const char *path
 
 static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
                                     const char *display, TcArena *arena,
-                                    const char *directory,
-                                    const char *const *include_roots,
-                                    size_t ninclude_roots,
+                                     int importer_parent_fd,
+                                     const char *importer_path,
+                                     const TcAotRoots *roots,
                                     const struct stat *identity,
                                     const char *output_path,
                                     TcInputQueue *queue,
@@ -651,34 +667,81 @@ static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
     }
     if (lexed.count >= 2u && tc_lex_token_at(&lexed, 0)->kind == TC_TOK_IMPORT &&
         tc_lex_token_at(&lexed, 1)->kind == TC_TOK_IDENT) {
-        const char *name = tc_lex_token_at(&lexed, 1)->text;
-        size_t length = strlen(name);
-        char *named = (char *)malloc(length + 4u);
-        if (named == NULL) {
-            return TC_IMPL_OOM;
+        const char *components[TC_FRONTEND_MAX_MODULE_COMPONENTS];
+        size_t ncomponents = 0u;
+        size_t token_index = 1u;
+        int valid = 1;
+        while (token_index < lexed.count) {
+            const TcToken *component = tc_lex_token_at(&lexed, token_index);
+            if (component->kind != TC_TOK_IDENT ||
+                ncomponents >= TC_FRONTEND_MAX_MODULE_COMPONENTS) {
+                valid = 0;
+                break;
+            }
+            components[ncomponents++] = component->text;
+            token_index++;
+            if (token_index < lexed.count &&
+                tc_lex_token_at(&lexed, token_index)->kind == TC_TOK_DOT) {
+                token_index++;
+                continue;
+            }
+            break;
         }
-        memcpy(named, name, length);
-        memcpy(named + length, ".tc", 4u);
-        for (i = 0u; i <= ninclude_roots; i++) {
-            char *candidate = tc_path_join(i == 0u ? directory
-                                                   : include_roots[i - 1u],
-                                           named);
-            int found = 0;
-            if (candidate == NULL) {
-                impl = TC_IMPL_OOM;
-                break;
+        if (valid && ncomponents != 0u) {
+            int resolved_fd = -1;
+            int resolved_parent_fd = -1;
+            const char *resolved = NULL;
+            const char *resolved_identity = NULL;
+            const char *failed_candidate = NULL;
+            const char *package_path = NULL;
+            int status;
+            if (ncomponents > 1u || strcmp(components[0], "std") == 0) {
+                status = tc_module_resolve_dotted_at_fd(
+                    arena, importer_parent_fd, importer_path, components,
+                    ncomponents, roots != NULL ? roots->source_roots : NULL,
+                    roots != NULL ? roots->source_fds : NULL,
+                    roots != NULL ? roots->nsource_roots : 0u,
+                    roots != NULL ? roots->implicit_source_root : NULL,
+                    roots != NULL ? roots->implicit_source_fd : -1,
+                    roots != NULL ? roots->implicit_source_first : 0,
+                    roots != NULL ? roots->stdlib_root : NULL,
+                    roots != NULL ? roots->stdlib_fd : -1, &resolved_fd,
+                    &resolved, &resolved_identity, &failed_candidate,
+                    &resolved_parent_fd, &package_path);
+            } else {
+                status = tc_module_resolve_import_at_fd(
+                    arena, importer_parent_fd, importer_path, components[0],
+                    roots != NULL ? roots->include_roots : NULL,
+                    roots != NULL ? roots->include_fds : NULL,
+                    roots != NULL ? roots->ninclude_roots : 0u, &resolved_fd,
+                    &resolved, &resolved_identity, &failed_candidate,
+                    &resolved_parent_fd);
             }
-            impl = input_queue_add_checked(queue, candidate, identity,
-                                           output_path, &found);
-            free(candidate);
-            if (impl != TC_IMPL_OK) {
-                break;
+            if (status < 0) {
+                if (status == -2 && failed_candidate != NULL) {
+                    int found = 0;
+                    impl = input_queue_add_checked(queue, failed_candidate,
+                                                   identity, output_path,
+                                                   &found);
+                    if (impl != TC_IMPL_OK) {
+                        return impl;
+                    }
+                } else {
+                    return status == -1 ? TC_IMPL_OOM : TC_IMPL_IO;
+                }
             }
-            if (found) {
-                break;
+            if (status == 1) {
+                int found = 0;
+                impl = input_queue_add_checked(queue, resolved, identity,
+                                               output_path, &found);
+            }
+            if (resolved_fd >= 0) {
+                (void)close(resolved_fd);
+            }
+            if (resolved_parent_fd >= 0) {
+                (void)close(resolved_parent_fd);
             }
         }
-        free(named);
     }
     if (!lexed.has_diag) {
         int candidate = 0;
@@ -724,31 +787,43 @@ static int raw_asm_line_ends(const uint8_t *bytes, size_t size) {
 }
 
 static TcImplError scan_imports_fd(int fd, const char *path,
-                                   const char *const *include_roots,
-                                   size_t ninclude_roots,
+                                   const TcAotRoots *roots,
                                    const struct stat *identity,
                                    const char *output_path,
                                    TcInputQueue *queue) {
     TcSourceBytes source;
     TcArena arena;
-    char *directory = NULL;
+    int parent_fd = -1;
     size_t start = 0u;
     int raw_asm = 0;
     TcImplError impl;
     memset(&source, 0, sizeof(source));
     tc_arena_init(&arena, NULL);
+    {
+        int status = tc_module_bound_parent(fd, path, &parent_fd);
+        if (status < 0) {
+            (void)close(fd);
+            tc_arena_destroy(&arena);
+            return TC_IMPL_OOM;
+        }
+        if (status != 1) {
+            (void)close(fd);
+            tc_arena_destroy(&arena);
+            return TC_IMPL_IO;
+        }
+    }
     impl = tc_source_read_fd(fd, &source);
     if (impl == TC_IMPL_INTERNAL) {
+        if (parent_fd >= 0) {
+            (void)close(parent_fd);
+        }
         tc_arena_destroy(&arena);
         return TC_IMPL_OK;
     }
     if (impl != TC_IMPL_OK) {
-        tc_arena_destroy(&arena);
-        return impl;
-    }
-    impl = tc_path_directory(path, &directory);
-    if (impl != TC_IMPL_OK) {
-        tc_source_free(&source);
+        if (parent_fd >= 0) {
+            (void)close(parent_fd);
+        }
         tc_arena_destroy(&arena);
         return impl;
     }
@@ -783,7 +858,7 @@ static TcImplError scan_imports_fd(int fd, const char *path,
             }
         } else if (length != 0u) {
             impl = scan_import_line(source.bytes + start, length, path, &arena,
-                                    directory, include_roots, ninclude_roots,
+                                    parent_fd, path, roots,
                                     identity, output_path, queue,
                                     &starts_raw_asm);
             raw_asm = starts_raw_asm;
@@ -802,7 +877,9 @@ static TcImplError scan_imports_fd(int fd, const char *path,
                          : 1u;
         }
     }
-    free(directory);
+    if (parent_fd >= 0) {
+        (void)close(parent_fd);
+    }
     tc_source_free(&source);
     tc_arena_destroy(&arena);
     return impl;
@@ -813,14 +890,26 @@ static TcImplError check_potential_inputs(const struct stat *identity,
                                           const TcAnalysis *analysis,
                                           const char *source,
                                           const char *const *include_roots,
-                                          size_t ninclude_roots) {
+                                          size_t ninclude_roots,
+                                          const TcAotRoots *roots) {
     TcInputQueue queue;
+    TcAotRoots effective_roots;
     size_t i;
     TcImplError impl = TC_IMPL_OK;
 #ifdef TC_FRONTEND_MEMORY_STATS
     TcMemStage previous_stage = tc_mem_stats_stage();
     tc_mem_stats_set_stage(TC_MEM_STAGE_DRIVER_PREFLIGHT);
 #endif
+    if (roots == NULL ||
+        (roots->nsource_roots == 0u && roots->ninclude_roots == 0u &&
+         roots->implicit_source_root == NULL && roots->stdlib_root == NULL)) {
+        memset(&effective_roots, 0, sizeof(effective_roots));
+        effective_roots.implicit_source_fd = -1;
+        effective_roots.stdlib_fd = -1;
+        effective_roots.include_roots = include_roots;
+        effective_roots.ninclude_roots = ninclude_roots;
+        roots = &effective_roots;
+    }
     memset(&queue, 0, sizeof(queue));
     impl = input_queue_add(&queue, source);
     if (impl == TC_IMPL_OK) {
@@ -851,8 +940,8 @@ static TcImplError check_potential_inputs(const struct stat *identity,
             impl = TC_IMPL_USAGE;
             break;
         }
-        impl = scan_imports_fd(input_fd, queue.paths[i], include_roots,
-                               ninclude_roots, identity, resolved_path, &queue);
+        impl = scan_imports_fd(input_fd, queue.paths[i], roots, identity,
+                               resolved_path, &queue);
     }
     input_queue_destroy(&queue);
 #ifdef TC_FRONTEND_MEMORY_STATS
@@ -871,7 +960,7 @@ TcImplError tc_aot_mem_probe_preflight(const char *source,
     }
     memset(&identity, 0, sizeof(identity));
     return check_potential_inputs(&identity, NULL, NULL, source, include_roots,
-                                  ninclude_roots);
+                                  ninclude_roots, NULL);
 }
 #endif
 
@@ -921,7 +1010,8 @@ static TcImplError check_output_identity(const TcAotStdio *stdio,
     }
     if (analysis_status != TC_ANALYSIS_OK) {
         impl = check_potential_inputs(identity, resolved_path, analysis, source,
-                                      include_roots, ninclude_roots);
+                                      include_roots, ninclude_roots,
+                                      &stdio->roots);
         if (impl != TC_IMPL_OK) {
             return impl;
         }
@@ -1232,7 +1322,7 @@ static TcImplError preflight_one_output(const TcAotStdio *stdio,
     if (analysis_status != TC_ANALYSIS_OK && stdio->descriptors[2].open) {
         impl = check_potential_inputs(&stdio->descriptors[2].identity, NULL,
                                       analysis, source, include_roots,
-                                      ninclude_roots);
+                                      ninclude_roots, &stdio->roots);
         if (impl != TC_IMPL_OK) {
             return impl;
         }
@@ -1375,7 +1465,8 @@ TcImplError tc_aot_driver_stderr_guard(const TcAotStdio *stdio,
         return impl;
     }
     return check_potential_inputs(&stdio->descriptors[2].identity, NULL, analysis,
-                                  source, include_roots, ninclude_roots);
+                                  source, include_roots, ninclude_roots,
+                                  &stdio->roots);
 }
 
 TcImplError tc_aot_driver_guard_source(const TcAotStdio *stdio,
@@ -1390,7 +1481,7 @@ TcImplError tc_aot_driver_guard_source(const TcAotStdio *stdio,
         if (stdio->descriptors[descriptor].open) {
             TcImplError impl = check_potential_inputs(
                 &stdio->descriptors[descriptor].identity, NULL, NULL, source,
-                include_roots, ninclude_roots);
+                include_roots, ninclude_roots, &stdio->roots);
             if (impl != TC_IMPL_OK) {
                 return impl;
             }
@@ -1421,7 +1512,7 @@ TcImplError tc_aot_driver_guard(const TcAotStdio *stdio,
             if (stdio->descriptors[descriptor].open) {
                 impl = check_potential_inputs(
                     &stdio->descriptors[descriptor].identity, NULL, analysis,
-                    source, include_roots, ninclude_roots);
+                    source, include_roots, ninclude_roots, &stdio->roots);
                 if (impl != TC_IMPL_OK) {
                     return impl;
                 }
@@ -1733,7 +1824,7 @@ TcImplError tc_aot_outputs_preflight(const TcAotStdio *stdio,
     if (analysis_status != TC_ANALYSIS_OK && stdio->descriptors[2].open) {
         impl = check_potential_inputs(&stdio->descriptors[2].identity, NULL,
                                       analysis, source, include_roots,
-                                      ninclude_roots);
+                                      ninclude_roots, &stdio->roots);
         if (impl != TC_IMPL_OK) {
             TcImplError cleanup = tc_aot_outputs_discard(outputs);
             return cleanup != TC_IMPL_OK ? cleanup : impl;

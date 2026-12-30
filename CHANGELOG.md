@@ -4,6 +4,7 @@
 
 ### 交付
 
+- 实现 0.0.54 M1a/G17a：`tc.project` v2 与 `--source`、有序 source root/fd 解析、规范包身份、点号 import、共享/最长前缀、旧单组件 import 兼容、`std.*` 私有保留根，以及 SEM/IRGen、AOT 预扫描、`tc --test`、诊断 JSON 和显示路径同步；新增四项 G17a CTest 与七项正式源码变异。
 - 冻结 0.0.54/G17 M0 v2 契约：语言 0.0.54/契约 3 新增 source root/规范包身份、点号模块路径和最小枚举；枚举 `switch` 按底层整数值映射，裸指针不承诺地址复用后的 provenance；G17c 增加显式堆/metadata 预算、per-profile 类型描述符、内部槽位代际和 `std.mem` 具体 API。
 - G17 拆为 G17a/G17b/G17c，M1 拆为可并行的 M1a/M1b，G17c 只依赖 M1a；PhaseSpec、schema、release catalog 与 `toolchain.g17_contract` 同步为三 gate 结构，91 码诊断表、版本常量与 traceability 已迁移。
 - 发布模型升级为 Gate/Phase/Release Evidence 分层：release catalog 记录不可变 gate evidence 引用，新增通用 gate evidence 语义校验和 measurement host report 派生，支持单 gate/子 gate revision tag；0.0.54 M4 不生成正式 Release Evidence，R2 终点才生成。

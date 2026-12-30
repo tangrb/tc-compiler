@@ -86,6 +86,13 @@ typedef struct {
     TcPlatformProfile profile;
     int root_fd;
     int tests_fd;
+    char **sources;
+    int *source_fds;
+    size_t nsources;
+    char *implicit_source;
+    int implicit_source_fd;
+    char *stdlib_root;
+    int stdlib_fd;
     char **includes;
     int *include_fds;
     size_t nincludes;
@@ -733,9 +740,97 @@ static TcImplError import_scan_parent(int fd, int search_fd, const char *name,
     return TC_IMPL_OK;
 }
 
+static int scan_add_module(TcTestRunner *runner, int fd, int parent_fd,
+                           int search_fd, const char *named,
+                           TcImportScan **queue, size_t *count,
+                           size_t *capacity, TcImportVisit **visited,
+                           size_t *nvisited, size_t *visited_capacity) {
+    struct stat st;
+    struct stat parent_stat;
+    size_t visited_index;
+    if (parent_fd < 0) {
+        TcImplError parent_error = import_scan_parent(fd, search_fd, named,
+                                                      &parent_fd, runner);
+        if (parent_error != TC_IMPL_OK) {
+            (void)close(fd);
+            return 0;
+        }
+    }
+    if (fstat(fd, &st) != 0) {
+        int error_number = errno;
+        (void)close(fd);
+        (void)close(parent_fd);
+        return runner_fail(runner, error_number == ENOMEM ? TC_IMPL_OOM
+                                                           : TC_IMPL_IO,
+                           "cannot inspect import candidate");
+    }
+    if (!add_identity(runner, &st)) {
+        (void)close(fd);
+        (void)close(parent_fd);
+        return 0;
+    }
+    if (!S_ISREG(st.st_mode) || st.st_size < 0 ||
+        (uint64_t)st.st_size > TC_TEST_MAX_MAIN) {
+        (void)close(fd);
+        (void)close(parent_fd);
+        return 1;
+    }
+    if (fstat(parent_fd, &parent_stat) != 0) {
+        int error_number = errno;
+        (void)close(fd);
+        (void)close(parent_fd);
+        return runner_fail(runner, error_number == ENOMEM ? TC_IMPL_OOM
+                                                           : TC_IMPL_IO,
+                           "cannot inspect import parent");
+    }
+    for (visited_index = 0u; visited_index < *nvisited; visited_index++) {
+        if (same_identity(&(*visited)[visited_index].stat, &st) &&
+            same_identity(&(*visited)[visited_index].parent_stat,
+                          &parent_stat)) {
+            (void)close(fd);
+            (void)close(parent_fd);
+            return 1;
+        }
+    }
+    if (*nvisited == *visited_capacity) {
+        size_t next = *visited_capacity == 0u ? 16u : *visited_capacity * 2u;
+        TcImportVisit *fresh = (TcImportVisit *)realloc(
+            *visited, next * sizeof(*fresh));
+        if (fresh == NULL) {
+            (void)close(fd);
+            (void)close(parent_fd);
+            return runner_fail(runner, TC_IMPL_OOM, "out of memory");
+        }
+        *visited = fresh;
+        *visited_capacity = next;
+    }
+    (*visited)[*nvisited].stat = st;
+    (*visited)[*nvisited].parent_stat = parent_stat;
+    (*nvisited)++;
+    if (*count == *capacity) {
+        size_t next = *capacity == 0u ? 16u : *capacity * 2u;
+        TcImportScan *fresh = (TcImportScan *)realloc(
+            *queue, next * sizeof(*fresh));
+        if (fresh == NULL) {
+            (void)close(fd);
+            (void)close(parent_fd);
+            return runner_fail(runner, TC_IMPL_OOM, "out of memory");
+        }
+        *queue = fresh;
+        *capacity = next;
+    }
+    (*queue)[*count].parent_fd = parent_fd;
+    (*queue)[*count].file_fd = fd;
+    (*count)++;
+    return 1;
+}
+
 static int scan_source_bytes(const unsigned char *bytes, size_t size,
-                             TcTestRunner *runner, int parent_fd,
+                             const char *path, TcTestRunner *runner,
+                             int parent_fd,
                              int *root_fds, size_t nroot_fds,
+                             const char *const *source_paths,
+                             const int *source_fds, size_t nsource_fds,
                              TcImportScan **queue,
                              size_t *count, size_t *capacity,
                              TcImportVisit **visited, size_t *nvisited,
@@ -782,127 +877,129 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
             goto done;
         }
         for (i = 0u; ok && i + 1u < lex.count; i++) {
-        const TcToken *keyword = tc_lex_token_at(&lex, i);
-        const TcToken *name = tc_lex_token_at(&lex, i + 1u);
-        char *named;
-        size_t root;
-        size_t visited_index;
-        int fd;
-        int candidate_parent_fd = -1;
-        struct stat st;
-        struct stat candidate_parent_stat;
-        if (keyword->kind != TC_TOK_IMPORT || name->kind != TC_TOK_IDENT) {
-            continue;
-        }
-        named = (char *)malloc(name->text_len + 4u);
-        if (named == NULL) {
-            ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
-            break;
-        }
-        memcpy(named, name->text, name->text_len);
-        memcpy(named + name->text_len, ".tc", 4u);
-        for (root = 0u; ok && root <= nroot_fds; root++) {
-            int search_fd = root == 0u ? parent_fd : root_fds[root - 1u];
-            if (search_fd < 0) {
+            const TcToken *keyword = tc_lex_token_at(&lex, i);
+            const TcToken *name = tc_lex_token_at(&lex, i + 1u);
+            const char *components[TC_FRONTEND_MAX_MODULE_COMPONENTS];
+            size_t ncomponents = 0u;
+            size_t token_index = i + 1u;
+            int valid = 1;
+            if (keyword->kind != TC_TOK_IMPORT || name->kind != TC_TOK_IDENT) {
                 continue;
             }
-            fd = tc_fd_openat(search_fd, named,
-                        O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-            if (fd < 0) {
-                int error_number = errno;
-                if (error_number != ENOENT && error_number != ENOTDIR) {
-                    ok = runner_fail(runner, error_number == ENOMEM
-                                                   ? TC_IMPL_OOM : TC_IMPL_IO,
-                                     "cannot inspect import candidate");
+            while (token_index < lex.count) {
+                const TcToken *component = tc_lex_token_at(&lex, token_index);
+                if (component->kind != TC_TOK_IDENT ||
+                    ncomponents >= TC_FRONTEND_MAX_MODULE_COMPONENTS) {
+                    valid = 0;
                     break;
                 }
-                continue;
-            }
-            if (fstat(fd, &st) != 0) {
-                int error_number = errno;
-                (void)close(fd);
-                ok = runner_fail(runner, error_number == ENOMEM
-                                               ? TC_IMPL_OOM : TC_IMPL_IO,
-                                 "cannot inspect import candidate");
-                break;
-            }
-            if (!add_identity(runner, &st)) {
-                (void)close(fd);
-                ok = 0;
-                break;
-            }
-            if (!S_ISREG(st.st_mode) || st.st_size < 0 ||
-                (uint64_t)st.st_size > TC_TEST_MAX_MAIN) {
-                (void)close(fd);
-                continue;
-            }
-            {
-                TcImplError parent_error = import_scan_parent(
-                    fd, search_fd, named, &candidate_parent_fd, runner);
-                if (parent_error != TC_IMPL_OK) {
-                    (void)close(fd);
-                    ok = 0;
-                    break;
+                components[ncomponents++] = component->text;
+                token_index++;
+                if (token_index < lex.count &&
+                    tc_lex_token_at(&lex, token_index)->kind == TC_TOK_DOT) {
+                    token_index++;
+                    continue;
                 }
-            }
-            if (fstat(candidate_parent_fd, &candidate_parent_stat) != 0) {
-                int error_number = errno;
-                (void)close(fd);
-                (void)close(candidate_parent_fd);
-                ok = runner_fail(runner, error_number == ENOMEM
-                                               ? TC_IMPL_OOM : TC_IMPL_IO,
-                                 "cannot inspect import parent");
                 break;
             }
-            for (visited_index = 0u; visited_index < *nvisited;
-                 visited_index++) {
-                if (same_identity(&(*visited)[visited_index].stat, &st) &&
-                    same_identity(&(*visited)[visited_index].parent_stat,
-                                  &candidate_parent_stat)) {
-                    break;
-                }
-            }
-            if (visited_index != *nvisited) {
-                (void)close(fd);
-                (void)close(candidate_parent_fd);
+            if (!valid || ncomponents == 0u) {
                 continue;
             }
-            if (*nvisited == *visited_capacity) {
-                size_t next = *visited_capacity == 0u
-                                  ? 16u : *visited_capacity * 2u;
-                TcImportVisit *fresh = (TcImportVisit *)realloc(
-                    *visited, next * sizeof(*fresh));
-                if (fresh == NULL) {
-                    (void)close(fd);
-                    (void)close(candidate_parent_fd);
+            if (ncomponents > 1u || strcmp(components[0], "std") == 0) {
+                int resolved_fd = -1;
+                int resolved_parent_fd = -1;
+                const char *resolved = NULL;
+                const char *resolved_identity = NULL;
+                const char *failed_candidate = NULL;
+                const char *package_path = NULL;
+                int status = tc_module_resolve_dotted_at_fd(
+                    &arena, parent_fd, path, components, ncomponents,
+                    source_paths, source_fds, nsource_fds,
+                    runner->implicit_source, runner->implicit_source_fd, 1,
+                    runner->stdlib_root, runner->stdlib_fd, &resolved_fd,
+                    &resolved, &resolved_identity, &failed_candidate,
+                    &resolved_parent_fd, &package_path);
+                if (status < 0) {
+                    if (status == -2 && failed_candidate != NULL) {
+                        int failed_fd = tc_fd_open(
+                            failed_candidate, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+                        if (failed_fd >= 0) {
+                            int failed_parent_fd = -1;
+                            int parent_status = tc_module_bound_parent(
+                                failed_fd, failed_candidate, &failed_parent_fd);
+                            if (parent_status == 1) {
+                                ok = scan_add_module(
+                                    runner, failed_fd, failed_parent_fd, -1, NULL,
+                                    queue, count, capacity, visited, nvisited,
+                                    visited_capacity);
+                            } else {
+                                (void)close(failed_fd);
+                                if (failed_parent_fd >= 0) {
+                                    (void)close(failed_parent_fd);
+                                }
+                                ok = runner_fail(
+                                    runner, parent_status == -1 ? TC_IMPL_OOM
+                                                                 : TC_IMPL_IO,
+                                    parent_status == -1 ? "out of memory"
+                                                         : "cannot inspect import candidate");
+                            }
+                        } else if (errno != ENOENT && errno != ENOTDIR) {
+                            ok = runner_fail(runner, errno == ENOMEM
+                                                           ? TC_IMPL_OOM
+                                                           : TC_IMPL_IO,
+                                             "cannot inspect import candidate");
+                        }
+                    } else {
+                        ok = runner_fail(runner, status == -1 ? TC_IMPL_OOM
+                                                               : TC_IMPL_IO,
+                                         status == -1 ? "out of memory"
+                                                      : "cannot resolve import");
+                    }
+                    if (!ok) {
+                        break;
+                    }
+                }
+                if (status == 1) {
+                    ok = scan_add_module(
+                        runner, resolved_fd, resolved_parent_fd, -1, NULL,
+                        queue, count, capacity, visited, nvisited,
+                        visited_capacity);
+                }
+            } else {
+                char *named = (char *)malloc(name->text_len + 4u);
+                size_t root;
+                if (named == NULL) {
                     ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
                     break;
                 }
-                *visited = fresh;
-                *visited_capacity = next;
-            }
-            (*visited)[*nvisited].stat = st;
-            (*visited)[*nvisited].parent_stat = candidate_parent_stat;
-            (*nvisited)++;
-            if (*count == *capacity) {
-                size_t next = *capacity == 0u ? 16u : *capacity * 2u;
-                TcImportScan *fresh = (TcImportScan *)realloc(
-                    *queue, next * sizeof(*fresh));
-                if (fresh == NULL) {
-                    (void)close(fd);
-                    (void)close(candidate_parent_fd);
-                    ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
-                    break;
+                memcpy(named, name->text, name->text_len);
+                memcpy(named + name->text_len, ".tc", 4u);
+                for (root = 0u; ok && root <= nroot_fds; root++) {
+                    int search_fd = root == 0u ? parent_fd : root_fds[root - 1u];
+                    int fd;
+                    if (search_fd < 0) {
+                        continue;
+                    }
+                    fd = tc_fd_openat(search_fd, named,
+                                      O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+                    if (fd < 0) {
+                        int error_number = errno;
+                        if (error_number != ENOENT && error_number != ENOTDIR) {
+                            ok = runner_fail(runner,
+                                             error_number == ENOMEM
+                                                 ? TC_IMPL_OOM : TC_IMPL_IO,
+                                             "cannot inspect import candidate");
+                            break;
+                        }
+                        continue;
+                    }
+                    ok = scan_add_module(runner, fd, -1, search_fd, named,
+                                         queue, count, capacity, visited,
+                                         nvisited, visited_capacity);
                 }
-                *queue = fresh;
-                *capacity = next;
+                free(named);
             }
-            (*queue)[*count].parent_fd = candidate_parent_fd;
-            (*queue)[*count].file_fd = fd;
-            (*count)++;
         }
-        free(named);
-    }
 done:
         tc_arena_destroy(&arena);
         offset = chunk_end;
@@ -943,10 +1040,39 @@ static int read_scan_source(int fd, unsigned char **out, size_t *out_size) {
     return 1;
 }
 
+static int preflight_add_source(int fd, char *path, char ***paths, int **fds,
+                                size_t *count, size_t *capacity,
+                                TcTestRunner *runner) {
+    if (*count == *capacity) {
+        size_t next = *capacity == 0u ? 16u : *capacity * 2u;
+        char **fresh_paths = (char **)realloc(
+            *paths, next * sizeof(*fresh_paths));
+        int *fresh_fds;
+        if (fresh_paths == NULL) {
+            return runner_fail(runner, TC_IMPL_OOM, "out of memory");
+        }
+        *paths = fresh_paths;
+        fresh_fds = (int *)realloc(*fds, next * sizeof(*fresh_fds));
+        if (fresh_fds == NULL) {
+            return runner_fail(runner, TC_IMPL_OOM, "out of memory");
+        }
+        *fds = fresh_fds;
+        *capacity = next;
+    }
+    (*paths)[*count] = path;
+    (*fds)[*count] = fd;
+    (*count)++;
+    return 1;
+}
+
 static int preflight_output_aliases(TcTestRunner *runner) {
     int *root_fds = NULL;
     size_t nroot_fds = 0u;
     size_t root_capacity = 0u;
+    char **source_paths = NULL;
+    int *source_fds = NULL;
+    size_t nsource_fds = 0u;
+    size_t source_capacity = 0u;
     TcImportScan *queue = NULL;
     size_t count = 0u;
     size_t capacity = 0u;
@@ -956,6 +1082,33 @@ static int preflight_output_aliases(TcTestRunner *runner) {
     size_t visited_capacity = 0u;
     size_t i;
     int ok = 1;
+    for (i = 0u; i < runner->nsources; i++) {
+        int fd = -1;
+        char *path = strdup(runner->sources[i]);
+        if (path == NULL) {
+            ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
+            goto done;
+        }
+        if (runner->source_fds[i] >= 0) {
+            fd = tc_fd_relocate(dup(runner->source_fds[i]));
+            if (fd < 0) {
+                free(path);
+                ok = runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
+                                                           : TC_IMPL_IO,
+                                 "cannot duplicate source root");
+                goto done;
+            }
+        }
+        if (!preflight_add_source(fd, path, &source_paths, &source_fds,
+                                  &nsource_fds, &source_capacity, runner)) {
+            if (fd >= 0) {
+                (void)close(fd);
+            }
+            free(path);
+            ok = 0;
+            goto done;
+        }
+    }
     for (i = 0u; i < runner->ntests; i++) {
         int dir_fd = -1;
         int main_fd = -1;
@@ -995,6 +1148,41 @@ static int preflight_output_aliases(TcTestRunner *runner) {
             goto done;
         }
         nroot_fds++;
+        {
+            struct stat source_stat;
+            char *source_path;
+            int source_fd;
+            if (fstat(dir_fd, &source_stat) != 0) {
+                (void)close(dir_fd);
+                ok = runner_fail(runner, TC_IMPL_IO,
+                                 "cannot inspect test source root");
+                goto done;
+            }
+            source_path = fd_path(dir_fd, &source_stat);
+            source_fd = tc_fd_relocate(dup(dir_fd));
+            if (source_path == NULL || source_fd < 0) {
+                free(source_path);
+                if (source_fd >= 0) {
+                    (void)close(source_fd);
+                }
+                (void)close(dir_fd);
+                ok = runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
+                                                           : TC_IMPL_IO,
+                                 "cannot duplicate test source root");
+                goto done;
+            }
+            if (!preflight_add_source(source_fd, source_path, &source_paths,
+                                      &source_fds, &nsource_fds,
+                                      &source_capacity, runner)) {
+                if (source_fd >= 0) {
+                    (void)close(source_fd);
+                }
+                free(source_path);
+                (void)close(dir_fd);
+                ok = 0;
+                goto done;
+            }
+        }
         {
             unsigned sidecar;
             for (sidecar = 0u; sidecar < 4u; sidecar++) {
@@ -1137,11 +1325,11 @@ static int preflight_output_aliases(TcTestRunner *runner) {
         if (status < 0) {
             ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
         } else if (status > 0) {
-            ok = scan_source_bytes(bytes, size, runner,
-                                   queue[cursor].parent_fd, root_fds,
-                                   nroot_fds, &queue, &count, &capacity,
-                                   &visited,
-                                   &nvisited, &visited_capacity);
+            ok = scan_source_bytes(
+                bytes, size, "", runner, queue[cursor].parent_fd, root_fds,
+                nroot_fds, (const char *const *)source_paths, source_fds,
+                nsource_fds, &queue, &count, &capacity, &visited, &nvisited,
+                &visited_capacity);
         } else {
             ok = runner_fail(runner, TC_IMPL_INTERNAL,
                              "cannot read source for alias preflight");
@@ -1167,6 +1355,14 @@ done:
         (void)close(root_fds[i]);
     }
     free(root_fds);
+    for (i = 0u; i < nsource_fds; i++) {
+        free(source_paths[i]);
+        if (source_fds[i] >= 0) {
+            (void)close(source_fds[i]);
+        }
+    }
+    free(source_paths);
+    free(source_fds);
     return ok;
 }
 
@@ -1884,7 +2080,7 @@ static int discover_project(TcTestRunner *runner) {
     }
 }
 
-static int bind_include(TcTestRunner *runner, const char *include,
+static int bind_root(TcTestRunner *runner, const char *include,
                         char **out_path, int *out_fd) {
     int fd = -1;
     int missing = 0;
@@ -1937,6 +2133,38 @@ static int bind_include(TcTestRunner *runner, const char *include,
         }
     }
     *out_fd = fd;
+    return 1;
+}
+
+static int bind_stdlib(TcTestRunner *runner) {
+    char *executable = NULL;
+    char *directory = NULL;
+    char *root = NULL;
+    TcImplError impl = tc_path_executable(&executable);
+    if (impl != TC_IMPL_OK) {
+        if (impl == TC_IMPL_OOM) {
+            return runner_fail(runner, TC_IMPL_OOM, "out of memory");
+        }
+        return 1;
+    }
+    impl = tc_path_directory(executable, &directory);
+    free(executable);
+    if (impl != TC_IMPL_OK) {
+        return runner_fail(runner, impl == TC_IMPL_OOM ? TC_IMPL_OOM
+                                                        : TC_IMPL_IO,
+                           impl == TC_IMPL_OOM ? "out of memory"
+                                               : "cannot locate stdlib");
+    }
+    root = tc_path_join(directory, "resources/stdlib");
+    free(directory);
+    if (root == NULL) {
+        return runner_fail(runner, TC_IMPL_OOM, "out of memory");
+    }
+    if (!bind_root(runner, root, &runner->stdlib_root, &runner->stdlib_fd)) {
+        free(root);
+        return 0;
+    }
+    free(root);
     return 1;
 }
 
@@ -1995,6 +2223,17 @@ static int prepare_runner(TcTestRunner *runner, const char *const *filters,
         return runner_fail(runner, TC_IMPL_USAGE,
                            "project profile is not executable");
     }
+    if (runner->manifest->nsource_roots + runner->manifest->ninclude_roots +
+            1u > TC_PROJECT_MAX_ROOTS) {
+        return runner_fail(runner, TC_IMPL_USAGE, "too many roots");
+    }
+    runner->sources = (char **)calloc(
+        runner->manifest->nsource_roots == 0u
+            ? 1u : runner->manifest->nsource_roots,
+        sizeof(*runner->sources));
+    runner->source_fds = (int *)malloc(
+        (runner->manifest->nsource_roots == 0u
+             ? 1u : runner->manifest->nsource_roots) * sizeof(int));
     runner->includes = (char **)calloc(
         runner->manifest->ninclude_roots == 0u
             ? 1u : runner->manifest->ninclude_roots,
@@ -2002,16 +2241,33 @@ static int prepare_runner(TcTestRunner *runner, const char *const *filters,
     runner->include_fds = (int *)malloc(
         (runner->manifest->ninclude_roots == 0u
              ? 1u : runner->manifest->ninclude_roots) * sizeof(int));
-    if (runner->includes == NULL || runner->include_fds == NULL) {
+    if (runner->sources == NULL || runner->source_fds == NULL ||
+        runner->includes == NULL || runner->include_fds == NULL) {
         return runner_fail(runner, TC_IMPL_OOM, "out of memory");
     }
+    for (i = 0u; i < runner->manifest->nsource_roots; i++) {
+        if (!bind_root(runner, runner->manifest->sources[i],
+                       &runner->sources[runner->nsources],
+                       &runner->source_fds[runner->nsources])) {
+            return 0;
+        }
+        runner->nsources++;
+    }
     for (i = 0u; i < runner->manifest->ninclude_roots; i++) {
-        if (!bind_include(runner, runner->manifest->includes[i],
+        if (!bind_root(runner, runner->manifest->includes[i],
                           &runner->includes[runner->nincludes],
                           &runner->include_fds[runner->nincludes])) {
             return 0;
         }
         runner->nincludes++;
+    }
+    if (runner->manifest->version == 1 &&
+        !bind_root(runner, "src", &runner->implicit_source,
+                   &runner->implicit_source_fd)) {
+        return 0;
+    }
+    if (!bind_stdlib(runner)) {
+        return 0;
     }
     {
         int discovered = 1;
@@ -2037,6 +2293,22 @@ static void destroy_runner(TcTestRunner *runner) {
     }
     free(runner->tests);
     free_names(runner->selected_names, runner->nselected_names);
+    for (i = 0u; i < runner->nsources; i++) {
+        free(runner->sources[i]);
+        if (runner->source_fds[i] >= 0) {
+            (void)close(runner->source_fds[i]);
+        }
+    }
+    free(runner->sources);
+    free(runner->source_fds);
+    free(runner->implicit_source);
+    if (runner->implicit_source_fd >= 0) {
+        (void)close(runner->implicit_source_fd);
+    }
+    free(runner->stdlib_root);
+    if (runner->stdlib_fd >= 0) {
+        (void)close(runner->stdlib_fd);
+    }
     for (i = 0u; i < runner->nincludes; i++) {
         free(runner->includes[i]);
         if (runner->include_fds[i] >= 0) {
@@ -2228,7 +2500,11 @@ static void worker_main(TcTestRunner *runner, const TcTestCase *test,
                         int main_fd, int parent_fd, int test_dir_fd, int stdin_fd,
                         int stdout_fd, int stderr_fd, int result_fd,
                         const char *const *include_paths,
-                        const int *include_fds, size_t ninclude_roots) {
+                         const int *include_fds, size_t ninclude_roots,
+                         const char *const *source_paths,
+                         const int *source_fds, size_t nsource_roots,
+                         const char *implicit_source, int implicit_source_fd,
+                         const char *stdlib_root, int stdlib_fd) {
     TcModuleRootSource source;
     TcAnalysis *analysis;
     TcAnalysisStatus status;
@@ -2271,6 +2547,17 @@ static void worker_main(TcTestRunner *runner, const TcTestCase *test,
             keep[nkeep++] = include_fds[i];
         }
     }
+    for (i = 0u; i < nsource_roots; i++) {
+        if (source_fds[i] >= 0) {
+            keep[nkeep++] = source_fds[i];
+        }
+    }
+    if (implicit_source_fd >= 0) {
+        keep[nkeep++] = implicit_source_fd;
+    }
+    if (stdlib_fd >= 0) {
+        keep[nkeep++] = stdlib_fd;
+    }
     if (!close_except(keep, nkeep)) {
         result.status = 2u;
         result.impl = TC_IMPL_IO;
@@ -2284,10 +2571,17 @@ static void worker_main(TcTestRunner *runner, const TcTestCase *test,
     source.identity = test->identity;
     source.include_fds = include_fds;
     source.ninclude_fds = ninclude_roots;
-    analysis = tc_analyze_source(&source, &runner->profile,
-                                 runner->profile.addr_width, include_paths,
-                                 ninclude_roots, runner->paths, &status, &diag,
-                                 &impl);
+    source.source_roots = source_paths;
+    source.source_fds = source_fds;
+    source.nsource_roots = nsource_roots;
+    source.implicit_source_root = implicit_source;
+    source.implicit_source_fd = implicit_source_fd;
+    source.implicit_source_first = 1;
+    source.stdlib_root = stdlib_root;
+    source.stdlib_fd = stdlib_fd;
+    analysis = tc_analyze_source_mode(
+        &source, &runner->profile, runner->profile.addr_width, include_paths,
+        ninclude_roots, runner->paths, 0, &status, &diag, &impl);
     if (analysis == NULL) {
         result.status = 2u;
         result.impl = impl != TC_IMPL_OK ? impl : TC_IMPL_INTERNAL;
@@ -3172,6 +3466,9 @@ static int execute_test(TcTestRunner *runner, TcTestCase *test,
     char **include_paths = NULL;
     int *include_fds = NULL;
     size_t ninclude_roots = 0u;
+    char **source_paths = NULL;
+    int *source_fds = NULL;
+    size_t nsource_roots = 0u;
     int test_dir_fd = -1;
     int main_fd = -1;
     int parent_fd = -1;
@@ -3256,6 +3553,19 @@ static int execute_test(TcTestRunner *runner, TcTestCase *test,
             include_fds[(size_t)i + 1u] = runner->include_fds[i];
         }
     }
+    nsource_roots = runner->nsources + 1u;
+    source_paths = (char **)calloc(nsource_roots, sizeof(*source_paths));
+    source_fds = (int *)calloc(nsource_roots, sizeof(*source_fds));
+    if (source_paths == NULL || source_fds == NULL) {
+        runner_fail(runner, TC_IMPL_OOM, "out of memory");
+        goto cleanup;
+    }
+    for (i = 0; (size_t)i < runner->nsources; i++) {
+        source_paths[i] = runner->sources[i];
+        source_fds[i] = runner->source_fds[i];
+    }
+    source_paths[runner->nsources] = include_paths[0];
+    source_fds[runner->nsources] = test_dir_fd;
     if (runner->timeout_seconds != 0u) {
         started = monotonic_ns();
         if (started == 0u) {
@@ -3289,7 +3599,11 @@ static int execute_test(TcTestRunner *runner, TcTestCase *test,
         worker_main(runner, test, main_snapshot.fd, parent_fd, test_dir_fd,
                     snapshots[1].fd, stdout_pipe[1], stderr_pipe[1],
                     result_pipe[1], (const char *const *)include_paths,
-                    include_fds, ninclude_roots);
+                    include_fds, ninclude_roots,
+                    (const char *const *)source_paths, source_fds,
+                    nsource_roots, runner->implicit_source,
+                    runner->implicit_source_fd, runner->stdlib_root,
+                    runner->stdlib_fd);
     }
     (void)close(stdout_pipe[1]);
     stdout_pipe[1] = -1;
@@ -3608,6 +3922,8 @@ cleanup:
     }
     free(include_paths);
     free(include_fds);
+    free(source_paths);
+    free(source_fds);
     free(timeout_reason);
     return runner->error == TC_IMPL_OK;
 }
@@ -3643,6 +3959,8 @@ int tc_test_runner_run(const char *const *test_names, size_t ntest_names,
     memset(&runner, 0, sizeof(runner));
     runner.root_fd = -1;
     runner.tests_fd = -1;
+    runner.implicit_source_fd = -1;
+    runner.stdlib_fd = -1;
     ok = ensure_standard_fds(&runner);
     if (ok) {
         ok = prepare_runner(&runner, test_names, ntest_names, timeout_seconds,

@@ -34,6 +34,7 @@ typedef struct {
     const char *path;         /* canonical referent path */
     const char *identity;     /* bound parent directories and actual entry names */
     const char *display_path; /* project-root-relative output path */
+    const char *package_path; /* unique source-root-relative package path */
     TcParseModule *parse;
     uint32_t *import_targets; /* per import; TC_MODULE_NO_TARGET if unresolved */
     size_t nimports;
@@ -46,6 +47,14 @@ typedef struct {
     const char *identity;    /* original bound entry identity */
     const int *include_fds;  /* borrowed, parallel to include_roots */
     size_t ninclude_fds;
+    const char *const *source_roots;
+    const int *source_fds;
+    size_t nsource_roots;
+    const char *implicit_source_root;
+    int implicit_source_fd;
+    int implicit_source_first;
+    const char *stdlib_root;
+    int stdlib_fd;
 } TcModuleRootSource;
 
 typedef struct {
@@ -91,6 +100,8 @@ TcImplError tc_module_detect_root_mode(const uint8_t *bytes, size_t size,
 int tc_module_bind_root(const char *path, int *out_fd, char **out_path);
 int tc_module_bound_identity(int fd, const char *canonical_path, char **out);
 int tc_module_bound_parent(int fd, const char *canonical_path, int *out_parent_fd);
+int tc_module_bound_identity_parent(int fd, const char *canonical_path,
+                                    char **out_identity, int *out_parent_fd);
 
 /* Resolve `import name`, returning a bound regular-file fd, its canonical
  * referent path, its actual entry identity, and the lexical failing candidate
@@ -109,6 +120,16 @@ int tc_module_resolve_import_at_fd(
     const int *include_fds, size_t ninclude_roots, int *out_fd,
     const char **out_path, const char **out_identity,
     const char **out_failed_path, int *out_parent_fd);
+int tc_module_resolve_dotted_at_fd(
+    TcArena *arena, int importer_parent_fd, const char *importer_path,
+    const char *const *components, size_t ncomponents,
+    const char *const *source_roots, const int *source_fds,
+    size_t nsource_roots, const char *implicit_source_root,
+    int implicit_source_fd, int implicit_source_first,
+    const char *stdlib_root, int stdlib_fd, int *out_fd,
+    const char **out_path, const char **out_identity,
+    const char **out_failed_path, int *out_parent_fd,
+    const char **out_package_path);
 int tc_module_resolve_import(TcArena *arena, const char *importer_path,
                              const char *name,
                              const char *const *include_roots,

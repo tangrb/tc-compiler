@@ -8,6 +8,8 @@
 
 #define TC_PROJECT_MAX_MANIFEST_BYTES (4u * 1024u * 1024u)
 #define TC_PROJECT_MAX_INCLUDE_ROOTS 32u
+#define TC_PROJECT_MAX_SOURCE_ROOTS 32u
+#define TC_PROJECT_MAX_ROOTS 32u
 
 typedef struct {
     TcImplError impl;       /* map exits through tc_impl_error_exit */
@@ -23,6 +25,9 @@ typedef struct {
     char *name;
     char *entry;
     char *profile;
+    int version;
+    char *sources[TC_PROJECT_MAX_SOURCE_ROOTS];
+    size_t nsource_roots;
     char *includes[TC_PROJECT_MAX_INCLUDE_ROOTS];
     size_t ninclude_roots;  /* manifest roots, or the manifest's default src */
 } TcProjectManifest;

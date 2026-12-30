@@ -8,7 +8,8 @@ governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46
 [0.0.50 inline assembly/runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md).
 
 The 0.0.54 M0 contract is frozen. Version constants and the 91-code diagnostic
-tables are migrated; G17 product behavior is not implemented. The released
+tables are migrated; G17a module-path product behavior is implemented, while
+G17b/G17c product behavior is not implemented. The released
 0.0.50 raw-asm/intrinsic interfaces, four-profile B0 baseline and product suites
 remain implemented. Private intrinsic helper signatures and calling conventions
 are implementation details, not a public ABI.
@@ -337,17 +338,25 @@ contract check.
 
 ### Project model conventions (implemented)
 
-- `project/` owns private project-name validation, `tc.project` v1 parsing and
+- `project/` owns private project-name validation, `tc.project` v1/v2 parsing and
   nearest-ancestor discovery. Discovery canonicalizes the start directory and
   stops at the first existing `tc.project` entry; a manifest symlink supplies
   content but does not move the project root. With no manifest, the start
   directory is the root and no include root is added.
 - `project/paths.c` binds the canonical root source, manifest include roots and
-  caller-cwd-relative CLI include roots in that order, plus the manifest default
-  profile. At most 32 roots are accepted before host canonicalization. Missing
-  include roots remain empty candidates; non-directory/dangling/loop failures are
-  usage errors, while source and host I/O failures map to 70. An existing regular
-  source does not mask a bad manifest; a missing/non-regular source does.
+  caller-cwd-relative CLI source/include roots in that order, plus the manifest
+  default profile. v2 manifests own ordered `source` roots with default `src`;
+  v1 adds that root lazily only for dotted imports. Source and include roots share
+  the 32-root pre-canonicalization budget. Missing roots remain empty candidates;
+  non-directory/dangling/loop failures are usage errors, while source and host I/O
+  failures map to 70. An existing regular source does not mask a bad manifest; a
+  missing/non-regular source does.
+- Dotted imports resolve only through bound source-root fds, with nofollow
+  intermediate directories and first-match ordering. `std`/`std.*` resolve only
+  through the executable-relative private read-only stdlib root. Module identity
+  remains canonical parent plus final dirent; a module instance may have only one
+  source-root-relative package path. IMPORT diagnostics anchor the final path
+  component, while import-name conflicts anchor the first component.
 - `base/path.c` owns canonical/display separation. Display paths are relative to
   the canonical project root, use `../` externally and deterministic
   `./<basename>#<n>` fallback names. Display text is valid UTF-8 without Unicode
@@ -1255,7 +1264,7 @@ Current implementation status:
 | 0.0.52 frontend-memory tooling and optimization | default-off host statistics, deterministic fixtures/reports, stdio/TTY preflight, parse/DI/lifecycle optimization, retained indexes, stable CT results, deep IR freeze, reproducible builds, W32/W64 DI and evidence bundle v2 implemented; G16a/G16b PASS and released in v0.0.52 |
 | 0.0.53 compile-performance architecture | deterministic fixtures/reports, private operation/resource counters, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry, shared dynamic AOT source-file tables, Bfc/fit reports, formal mutations and evidence-bundle tooling implemented; G16c PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied |
 | 0.0.54 release catalog and evidence | tooling for the frozen M0 v2 contract is implemented: the release-train catalog records immutable gate evidence references; Gate/Phase/Release Evidence are separated; G17 verification checks typed contract files, provenance artifact hashes, closeout state and annotated tag-to-commit binding; measurement-host report derivation is available; Release Evidence dispatches candidate CI/ASan and release tags do not rerun the full CI/ASan matrix |
-| 0.0.54 language/G17 M0 v2 | language 0.0.54/contract 3, source-root/package identity, dotted module paths with legacy single-import compatibility, minimal enums, 91-code diagnostic table, G17a/G17b/G17c PhaseSpec and schemas frozen; `toolchain.g17_contract` validates the frozen contract; product implementation not started |
+| 0.0.54 language/G17 M0 v2 | language 0.0.54/contract 3, source-root/package identity, dotted module paths with legacy single-import compatibility, deterministic ordered import-prefix indexes shared by SEM/IRGen, minimal enums, 91-code diagnostic table, G17a/G17b/G17c PhaseSpec and schemas frozen; G17a product behavior, focused tests, full local CTest and closeout pass, and annotated gate tag `gate-v0.0.54-g17a` is created; signed CI evidence and catalog promotion remain pending; G17b/G17c product implementation not started |
 | 0.0.54 G17c contracts | SLI/type-descriptor/metadata/object-handle/allocator schemas define typed alloc/free, per-profile type layouts, internal slot generations, bare-pointer no-provenance limits, checked shadow and explicit heap/metadata budgets; product implementation not started |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 

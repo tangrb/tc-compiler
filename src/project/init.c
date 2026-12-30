@@ -587,10 +587,10 @@ static int report_error(InitContext *ctx) {
 
 static char *make_manifest(InitContext *ctx) {
     const char *format =
-        "tc-project 1\n"
+        "tc-project 2\n"
         "name = \"%s\"\n"
         "entry = \"src/main.tc\"\n"
-        "include = \"src\"\n"
+        "source = \"src\"\n"
         "profile = \"aarch64-linux-user\"\n";
     int length = snprintf(NULL, 0, format, ctx->name);
     char *manifest;

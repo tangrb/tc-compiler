@@ -519,8 +519,8 @@ CASES = [
         "SYN", "TC_CE_SYNTAX"),
     make_case(
         "TC-SYN-GRAM-0005", "import_qualified.tc",
-        "§14.3 import_decl = import IDENT NL；§12.3 TC_CE_SYNTAX；§12.5.1 @convention 首个不可消费 Token",
-        "#lib\nimport m@HERE@.n\n",
+        "§14.3 import_decl = import IDENT { . IDENT } NL；§12.3 TC_CE_SYNTAX；§12.5.1 @convention 首个不可消费 Token",
+        "#lib\nimport m.@HERE@.n\n",
         "SYN", "TC_CE_SYNTAX"),
     make_case(
         "TC-SYN-GRAM-0006", "top_level_end.tc",

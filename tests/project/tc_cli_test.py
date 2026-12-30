@@ -74,10 +74,10 @@ def check_full_generation(tool: str, root: Path) -> None:
     check(result.stdout == expected_success(name), "full generation exact report")
     expected = {
         "tc.project": ("file", (
-            "tc-project 1\n"
+            "tc-project 2\n"
             f'name = "{name}"\n'
             'entry = "src/main.tc"\n'
-            'include = "src"\n'
+            'source = "src"\n'
             'profile = "aarch64-linux-user"\n'
         ).encode()),
         "src": ("dir", b""),

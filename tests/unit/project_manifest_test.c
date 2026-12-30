@@ -213,6 +213,31 @@ static void test_values_and_defaults(void) {
         tc_project_manifest_destroy(manifest);
     }
 
+    CHECK(write_text(path, "tc-project 2\n"));
+    manifest = load_ok(path, temp_root);
+    if (manifest != NULL) {
+        CHECK(manifest->version == 2);
+        CHECK(manifest->nsource_roots == 1u);
+        CHECK(strcmp(manifest->sources[0], "src") == 0);
+        CHECK(manifest->ninclude_roots == 0u);
+        tc_project_manifest_destroy(manifest);
+    }
+
+    CHECK(write_text(path,
+                     "tc-project 2\n"
+                     "source = \"src\"\n"
+                     "source = \"generated\"\n"
+                     "include = \"vendor\"\n"));
+    manifest = load_ok(path, temp_root);
+    if (manifest != NULL) {
+        CHECK(manifest->nsource_roots == 2u);
+        CHECK(strcmp(manifest->sources[0], "src") == 0);
+        CHECK(strcmp(manifest->sources[1], "generated") == 0);
+        CHECK(manifest->ninclude_roots == 1u);
+        CHECK(strcmp(manifest->includes[0], "vendor") == 0);
+        tc_project_manifest_destroy(manifest);
+    }
+
     CHECK(write_text(path,
             "\xef\xbb\xbf# BOM and CRLF\r\n"
             "\t\r\n"
@@ -266,7 +291,7 @@ static void test_syntax_errors(void) {
         { "name = \"x\"\ntc-project 1\n", "tc-project" },
         { "tc-project 01\n", "tc-project" },
         { "tc-project +1\n", "tc-project" },
-        { "tc-project 2\n", "tc-project" },
+        { "tc-project 3\n", "tc-project" },
         { "tc-project 1 extra\n", "tc-project" },
         { "tc-project = \"1\"\n", "tc-project" },
         { "tc-project 1\nname \"x\"\n", NULL },
@@ -276,6 +301,7 @@ static void test_syntax_errors(void) {
         { "tc-project 1\nname = \"x\\\"\n", "name" },
         { "tc-project 1\nname = \"x\" junk\n", "name" },
         { "tc-project 1\nunknown = \"x\"\n", "unknown" },
+        { "tc-project 1\nsource = \"src\"\n", "source" },
         { "tc-project 1\nname = \"x\"\nname = \"y\"\n", "name" },
         { "tc-project 1\nentry = \"a\"\nentry = \"b\"\n", "entry" },
         { "tc-project 1\nprofile = \"w32\"\nprofile = \"w32\"\n", "profile" },
@@ -322,6 +348,8 @@ static void test_paths_and_names(void) {
     expect_load_error(path, temp_root, TC_IMPL_USAGE, "entry");
     CHECK(write_text(path, "tc-project 1\ninclude = \"/absolute\"\n"));
     expect_load_error(path, temp_root, TC_IMPL_USAGE, "include");
+    CHECK(write_text(path, "tc-project 2\nsource = \"/absolute\"\n"));
+    expect_load_error(path, temp_root, TC_IMPL_USAGE, "source");
     CHECK(write_text(path, "tc-project 1\ninclude = \"a//b/\"\n"));
     {
         TcProjectManifest *manifest = load_ok(path, temp_root);

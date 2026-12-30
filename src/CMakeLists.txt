@@ -254,6 +254,7 @@ set(TC_RISCV32_LINKER_RESOURCE
 add_custom_target(tc_aot_resources ALL
     COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/runtimes
     COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/linker-scripts
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${TC_AOT_RESOURCE_DIR}/stdlib
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${TC_AARCH64_RUNTIME_LIB} ${TC_AARCH64_RUNTIME_RESOURCE}
     COMMAND ${CMAKE_COMMAND} -E copy_if_different

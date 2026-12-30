@@ -517,6 +517,11 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
     int json = options->diag_format != NULL &&
                strcmp(options->diag_format, "json") == 0;
     int result = TC_EXIT_OK;
+    TcModuleRootSource root_source;
+    int root_fd = -1;
+    int root_parent_fd = -1;
+    char *root_bound = NULL;
+    char *root_identity = NULL;
 #ifdef SIGPIPE
     /* A closed pipe is an I/O failure, not a process-terminating signal; the
      * VM's per-record sink then reports TC_RE_IO at the failed instruction. */
@@ -568,16 +573,53 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
         result = run_syntax_only(tool_name, options, paths);
         goto done;
     }
+    {
+        int status = tc_module_bind_root(paths->source, &root_fd,
+                                         &root_bound);
+        if (status < 0) {
+            result = print_impl_error(tool_name, TC_IMPL_OOM, display);
+            goto done;
+        }
+        if (status != 1) {
+            result = print_impl_error(tool_name, TC_IMPL_IO, display);
+            goto done;
+        }
+        status = tc_module_bound_identity_parent(
+            root_fd, root_bound, &root_identity, &root_parent_fd);
+        if (status < 0) {
+            result = print_impl_error(tool_name, TC_IMPL_OOM, display);
+            goto done;
+        }
+        if (status != 1) {
+            result = print_impl_error(tool_name, TC_IMPL_IO, display);
+            goto done;
+        }
+    }
+    memset(&root_source, 0, sizeof(root_source));
+    root_source.fd = root_fd;
+    root_source.parent_fd = root_parent_fd;
+    root_source.path = root_bound;
+    root_source.identity = root_identity;
+    root_source.include_fds = paths->include_fds;
+    root_source.ninclude_fds = paths->ninclude_roots;
+    root_source.source_roots = (const char *const *)paths->sources;
+    root_source.source_fds = paths->source_fds;
+    root_source.nsource_roots = paths->nsource_roots;
+    root_source.implicit_source_root = paths->implicit_source;
+    root_source.implicit_source_fd = paths->implicit_source_fd;
+    root_source.implicit_source_first = 1;
+    root_source.stdlib_root = paths->stdlib_root;
+    root_source.stdlib_fd = paths->stdlib_fd;
     if (options->sem_only) {
-        analysis = tc_analyze_sem_only_with_paths_mode(
-            paths->source, &profile, profile.addr_width,
-            (const char *const *)paths->includes,
-            paths->ninclude_roots, paths->context, aot, &status, &diag, &impl);
+        analysis = tc_analyze_sem_only_source_mode(
+            &root_source, &profile, profile.addr_width,
+            (const char *const *)paths->includes, paths->ninclude_roots,
+            paths->context, aot, &status, &diag, &impl);
     } else {
-        analysis = tc_analyze_with_paths_mode(
-            paths->source, &profile, profile.addr_width,
-            (const char *const *)paths->includes,
-            paths->ninclude_roots, paths->context, aot, &status, &diag, &impl);
+        analysis = tc_analyze_source_mode(
+            &root_source, &profile, profile.addr_width,
+            (const char *const *)paths->includes, paths->ninclude_roots,
+            paths->context, aot, &status, &diag, &impl);
     }
     if (analysis == NULL) {
         result = guard_stderr(stdio, NULL, status, paths);
@@ -843,6 +885,14 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
                                         extra_inputs, nextra_inputs, &outputs);
 done:
     tc_analysis_destroy(analysis);
+    if (root_fd >= 0) {
+        (void)close(root_fd);
+    }
+    if (root_parent_fd >= 0) {
+        (void)close(root_parent_fd);
+    }
+    free(root_bound);
+    free(root_identity);
     impl = result == TC_EXIT_OK ? tc_aot_outputs_release(&outputs)
                                 : tc_aot_outputs_discard(&outputs);
     if (impl != TC_IMPL_OK) {
@@ -874,9 +924,10 @@ int tc_driver_frontend(const char *tool_name, const TcCliOptions *options) {
     if (options == NULL || options->source == NULL) {
         return print_impl_error(tool_name, TC_IMPL_USAGE, NULL);
     }
-    if (!tc_project_paths_prepare(options->source, options->include_roots,
-                                  options->ninclude_roots, &paths,
-                                  &path_error)) {
+    if (!tc_project_paths_prepare_with_sources(
+            options->source, options->source_roots, options->nsource_roots,
+            options->include_roots, options->ninclude_roots, &paths,
+            &path_error)) {
         char *directory = NULL;
         char *manifest_path = NULL;
         TcProjectError locate_error;
@@ -905,6 +956,22 @@ int tc_driver_frontend(const char *tool_name, const TcCliOptions *options) {
                      : preflight_result;
         tc_project_path_error_destroy(&path_error);
         return result;
+    }
+    {
+        TcAotRoots roots;
+        memset(&roots, 0, sizeof(roots));
+        roots.source_roots = (const char *const *)paths->sources;
+        roots.source_fds = paths->source_fds;
+        roots.nsource_roots = paths->nsource_roots;
+        roots.implicit_source_root = paths->implicit_source;
+        roots.implicit_source_fd = paths->implicit_source_fd;
+        roots.implicit_source_first = 1;
+        roots.stdlib_root = paths->stdlib_root;
+        roots.stdlib_fd = paths->stdlib_fd;
+        roots.include_roots = (const char *const *)paths->includes;
+        roots.include_fds = paths->include_fds;
+        roots.ninclude_roots = paths->ninclude_roots;
+        tc_aot_stdio_set_roots(&stdio, &roots);
     }
     result = run_prepared(tool_name, options, paths, &stdio);
     tc_project_paths_destroy(paths);

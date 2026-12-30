@@ -20,6 +20,7 @@
 #define TC_EXIT_INTERNAL 71
 
 #define TC_CLI_MAX_INCLUDE_ROOTS 32
+#define TC_CLI_MAX_SOURCE_ROOTS 32
 
 #define TC_CLI_TRACE_IR (1u << 0)
 #define TC_CLI_TRACE_CALL (1u << 1)
@@ -65,6 +66,8 @@ typedef struct {
     int gdb_elf_out_seen;
     const char *diag_format;
     int diag_format_seen;
+    const char *source_roots[TC_CLI_MAX_SOURCE_ROOTS];
+    size_t nsource_roots;
     const char *include_roots[TC_CLI_MAX_INCLUDE_ROOTS];
     size_t ninclude_roots;
     TcOptLevel opt;

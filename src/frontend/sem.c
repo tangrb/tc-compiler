@@ -532,6 +532,256 @@ TcMember *tc_sem_find_member_in(TcAnalysis *an, uint32_t module,
     return find_member_in(an, module, name);
 }
 
+static int compare_import_paths(const TcParseImport *left,
+                                const TcParseImport *right) {
+    size_t common = left->ncomponents < right->ncomponents
+                        ? left->ncomponents
+                        : right->ncomponents;
+    size_t i;
+    for (i = 0u; i < common; i++) {
+        int order = strcmp(left->components[i], right->components[i]);
+        if (order != 0) {
+            return order;
+        }
+    }
+    if (left->ncomponents < right->ncomponents) {
+        return -1;
+    }
+    if (left->ncomponents > right->ncomponents) {
+        return 1;
+    }
+    return 0;
+}
+
+static void merge_import_order(const TcParseModule *parse, size_t *order,
+                               size_t *scratch, size_t begin, size_t end) {
+    size_t middle;
+    size_t left;
+    size_t right;
+    size_t out;
+    if (end - begin < 2u) {
+        return;
+    }
+    middle = begin + (end - begin) / 2u;
+    merge_import_order(parse, order, scratch, begin, middle);
+    merge_import_order(parse, order, scratch, middle, end);
+    left = begin;
+    right = middle;
+    out = begin;
+    while (left < middle && right < end) {
+        const TcParseImport *left_import = &parse->imports[order[left]];
+        const TcParseImport *right_import = &parse->imports[order[right]];
+        if (compare_import_paths(left_import, right_import) <= 0) {
+            scratch[out++] = order[left++];
+        } else {
+            scratch[out++] = order[right++];
+        }
+    }
+    while (left < middle) {
+        scratch[out++] = order[left++];
+    }
+    while (right < end) {
+        scratch[out++] = order[right++];
+    }
+    {
+        size_t copied = (end - begin) * sizeof(*order);
+        memcpy(order + begin, scratch + begin, copied);
+        tc_perf_stats_index_copy(TC_PERF_INDEX_SEM_MEMBER, copied);
+    }
+}
+
+static void build_import_order(TcAnalysis *an, TcModuleSem *module) {
+    TcParseModule *parse = module->info->parse;
+    size_t bytes;
+    size_t *scratch;
+    size_t i;
+    if (parse->nimports == 0u) {
+        return;
+    }
+    if (parse->nimports > SIZE_MAX / sizeof(size_t)) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    bytes = parse->nimports * sizeof(size_t);
+    module->import_order = (size_t *)an_alloc(an, bytes);
+    scratch = (size_t *)sem_alloc(an, bytes);
+    for (i = 0u; i < parse->nimports; i++) {
+        module->import_order[i] = i;
+    }
+    merge_import_order(parse, module->import_order, scratch, 0u,
+                       parse->nimports);
+    for (i = 0u; i < parse->nimports; i++) {
+        tc_perf_stats_index_insert(TC_PERF_INDEX_SEM_MEMBER);
+    }
+    tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_MEMBER, bytes);
+    tc_perf_stats_index_alloc(TC_PERF_INDEX_SEM_MEMBER, bytes);
+    tc_perf_stats_index_zero_slots(TC_PERF_INDEX_SEM_MEMBER, parse->nimports);
+    tc_perf_stats_index_zero_slots(TC_PERF_INDEX_SEM_MEMBER, parse->nimports);
+}
+
+static int compare_import_query(const TcParseImport *edge, const char *base,
+                                const char *const *fields,
+                                size_t ncomponents) {
+    size_t common = edge->ncomponents < ncomponents ? edge->ncomponents
+                                                   : ncomponents;
+    size_t i;
+    for (i = 0u; i < common; i++) {
+        const char *query = i == 0u ? base : fields[i - 1u];
+        int order = strcmp(edge->components[i], query);
+        if (order != 0) {
+            return order;
+        }
+    }
+    if (edge->ncomponents < ncomponents) {
+        return -1;
+    }
+    if (edge->ncomponents > ncomponents) {
+        return 1;
+    }
+    return 0;
+}
+
+static size_t import_order_lower_bound(TcModuleSem *module, const char *base,
+                                       const char *const *fields,
+                                       size_t ncomponents) {
+    size_t low = 0u;
+    size_t high = module->nimports;
+    while (low < high) {
+        size_t middle = low + (high - low) / 2u;
+        size_t index = module->import_order[middle];
+        const TcParseImport *edge = &module->info->parse->imports[index];
+        tc_perf_stats_probe(TC_PERF_MEMBER);
+        tc_perf_stats_comparison(TC_PERF_MEMBER);
+        if (compare_import_query(edge, base, fields, ncomponents) < 0) {
+            low = middle + 1u;
+        } else {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+TcMember *tc_sem_find_import_prefix(TcModuleSem *module, const char *base,
+                                     const char *const *fields,
+                                     size_t nfields, size_t *consumed) {
+    size_t ncomponents;
+    size_t length;
+    if (consumed != NULL) {
+        *consumed = 0u;
+    }
+    if (module == NULL || base == NULL || module->nimports == 0u ||
+        module->import_order == NULL || nfields == SIZE_MAX) {
+        return NULL;
+    }
+    tc_perf_stats_lookup_call(TC_PERF_MEMBER);
+    ncomponents = nfields + 1u;
+    length = ncomponents > TC_FRONTEND_MAX_MODULE_COMPONENTS
+                 ? TC_FRONTEND_MAX_MODULE_COMPONENTS
+                 : ncomponents;
+    for (; length != 0u; length--) {
+        size_t position = import_order_lower_bound(module, base, fields, length);
+        if (position < module->nimports) {
+            size_t index = module->import_order[position];
+            const TcParseImport *edge = &module->info->parse->imports[index];
+            if (edge->ncomponents == length) {
+                tc_perf_stats_probe(TC_PERF_MEMBER);
+                tc_perf_stats_comparison(TC_PERF_MEMBER);
+                if (compare_import_query(edge, base, fields, length) == 0) {
+                    if (consumed != NULL) {
+                        *consumed = length - 1u;
+                    }
+                    return &module->imports[index];
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
+static int compare_retained_import_query(const TcMemberRetained *edge,
+                                         const char *base,
+                                         const char *const *fields,
+                                         size_t ncomponents) {
+    size_t common = edge->ncomponents < ncomponents ? edge->ncomponents
+                                                   : ncomponents;
+    size_t i;
+    for (i = 0u; i < common; i++) {
+        const char *query = i == 0u ? base : fields[i - 1u];
+        int order = strcmp(edge->components[i], query);
+        if (order != 0) {
+            return order;
+        }
+    }
+    if (edge->ncomponents < ncomponents) {
+        return -1;
+    }
+    if (edge->ncomponents > ncomponents) {
+        return 1;
+    }
+    return 0;
+}
+
+static size_t retained_import_order_lower_bound(TcModuleSem *module,
+                                                const char *base,
+                                                const char *const *fields,
+                                                size_t ncomponents) {
+    size_t low = 0u;
+    size_t high = module->nimports;
+    while (low < high) {
+        size_t middle = low + (high - low) / 2u;
+        size_t index = module->import_order[middle];
+        const TcMemberRetained *edge = &module->retained_imports[index];
+        tc_perf_stats_probe(TC_PERF_MEMBER);
+        tc_perf_stats_comparison(TC_PERF_MEMBER);
+        if (compare_retained_import_query(edge, base, fields, ncomponents) < 0) {
+            low = middle + 1u;
+        } else {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+TcMemberRetained *tc_sem_find_retained_import_prefix(
+    TcModuleSem *module, const char *base, const char *const *fields,
+    size_t nfields, size_t *consumed) {
+    size_t ncomponents;
+    size_t length;
+    if (consumed != NULL) {
+        *consumed = 0u;
+    }
+    if (module == NULL || base == NULL || module->nimports == 0u ||
+        module->retained_imports == NULL || module->import_order == NULL ||
+        nfields == SIZE_MAX) {
+        return NULL;
+    }
+    tc_perf_stats_lookup_call(TC_PERF_MEMBER);
+    ncomponents = nfields + 1u;
+    length = ncomponents > TC_FRONTEND_MAX_MODULE_COMPONENTS
+                 ? TC_FRONTEND_MAX_MODULE_COMPONENTS
+                 : ncomponents;
+    for (; length != 0u; length--) {
+        size_t position = retained_import_order_lower_bound(
+            module, base, fields, length);
+        if (position < module->nimports) {
+            size_t index = module->import_order[position];
+            TcMemberRetained *candidate = &module->retained_imports[index];
+            if (candidate->ncomponents == length) {
+                tc_perf_stats_probe(TC_PERF_MEMBER);
+                tc_perf_stats_comparison(TC_PERF_MEMBER);
+                if (compare_retained_import_query(
+                        candidate, base, fields, length) == 0) {
+                    if (consumed != NULL) {
+                        *consumed = length - 1u;
+                    }
+                    return candidate;
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
 typedef struct {
     TcMember *members;
     size_t count;
@@ -767,6 +1017,10 @@ static void build_members(TcAnalysis *an) {
         size_t i;
         size_t map_bytes;
         memset(&vec, 0, sizeof(vec));
+        module->nimports = parse->nimports;
+        module->imports = (TcMember *)an_alloc(
+            an, (parse->nimports == 0 ? 1u : parse->nimports) *
+                    sizeof(TcMember));
         if (parse->nconsts > SIZE_MAX / sizeof(size_t)) {
             an->impl = TC_IMPL_INTERNAL;
             longjmp(an->env, 1);
@@ -790,8 +1044,9 @@ static void build_members(TcAnalysis *an) {
             m.kind = TC_MEM_IMPORT;
             m.as.import_target = module->info->import_targets[i];
             m.parse_index = i;
-            member_push(an, &vec, &m);
+            module->imports[i] = m;
         }
+        build_import_order(an, module);
         for (i = 0; i < parse->nstructs; i++) {
             TcMember m;
             TcStructDef *def;
@@ -954,6 +1209,36 @@ int tc_sem_publish_retained(TcAnalysis *an) {
             an, (module->nmembers == 0 ? 1u : module->nmembers) *
                     sizeof(TcMemberRetained));
         module->nretained = module->nmembers;
+        module->retained_imports = (TcMemberRetained *)an_alloc(
+            an, (module->nimports == 0 ? 1u : module->nimports) *
+                    sizeof(TcMemberRetained));
+        for (i = 0u; i < module->nimports; i++) {
+            const TcMember *src = &module->imports[i];
+            const TcParseImport *edge = &parse->imports[i];
+            TcMemberRetained *dst = &module->retained_imports[i];
+            size_t j;
+            memset(dst, 0, sizeof(*dst));
+            dst->name = an_strdup(an, src->name);
+            dst->span = retained_span(an, src->span);
+            dst->is_public = 1;
+            dst->kind = TC_MEM_IMPORT;
+            dst->import_target = src->as.import_target;
+            dst->parse_index = src->parse_index;
+            dst->ncomponents = edge->ncomponents;
+            dst->components = (const char **)an_alloc(
+                an, edge->ncomponents * sizeof(*dst->components));
+            if (dst->name == NULL || dst->components == NULL) {
+                an->impl = TC_IMPL_OOM;
+                longjmp(an->env, 1);
+            }
+            for (j = 0u; j < edge->ncomponents; j++) {
+                dst->components[j] = an_strdup(an, edge->components[j]);
+                if (dst->components[j] == NULL) {
+                    an->impl = TC_IMPL_OOM;
+                    longjmp(an->env, 1);
+                }
+            }
+        }
         module->name_count = 0;
         {
             size_t unique_names = module->member_index.count;
@@ -1026,6 +1311,7 @@ int tc_sem_publish_retained(TcAnalysis *an) {
         }
         module->members = NULL;
         module->nmembers = 0;
+        module->imports = NULL;
         module->member_index.slots = NULL;
         module->member_index.cap = 0;
         module->member_index.count = 0;
@@ -1044,6 +1330,7 @@ void tc_sem_release_scratch(TcAnalysis *an) {
     for (mi = 0; mi < an->nmodules; mi++) {
         an->modules[mi].members = NULL;
         an->modules[mi].nmembers = 0;
+        an->modules[mi].imports = NULL;
     }
  #ifdef TC_FRONTEND_MEMORY_STATS
     tc_mem_stats_lifecycle_release(TC_MEM_LIFECYCLE_SEM_SCRATCH,
@@ -1365,20 +1652,19 @@ static void check_import_name_conflicts(TcAnalysis *an) {
         }
         import_index_build(an, parse, &indexes);
         for (i = 0; i < parse->nimports; i++) {
-            const char *name = parse->imports[i].name;
-            TcSpan span = parse->imports[i].name_span;
-            size_t prior = 0;
-            int found = tc_name_index_find_counted(
-                TC_PERF_MEMBER, &indexes.imports, import_name_key, parse,
-                parse->nimports, name, &prior);
-            sem_find_status(an, found);
-            if (found && prior < i) {
-                emit_import_conflict(an, (uint32_t)mi, span,
-                                     parse->imports[prior].name_span);
-                continue;
-            }
+            const char *name = parse->imports[i].components[0];
+            TcSpan span = parse->imports[i].component_spans[0];
             {
-                TcMember *member = find_member(module, name);
+                size_t member_index = 0u;
+                int member_found = tc_name_index_find_counted(
+                    TC_PERF_MEMBER, &module->member_index, sem_member_key,
+                    module, module->nmembers, name, &member_index);
+                TcMember *member;
+                if (member_found < 0) {
+                    an->impl = TC_IMPL_INTERNAL;
+                    longjmp(an->env, 1);
+                }
+                member = member_found ? &module->members[member_index] : NULL;
                 if (member != NULL && member->kind != TC_MEM_IMPORT) {
                     emit_import_conflict(an, (uint32_t)mi, span, member->span);
                     continue;
@@ -1561,9 +1847,11 @@ static Ref resolve_value(Sem *s, const TcParseValue *value) {
         return ref;
     }
     {
-        TcMember *import = find_member(s->module, value->base);
+        size_t consumed = 0u;
+        TcMember *import = tc_sem_find_import_prefix(
+            s->module, value->base, value->fields, value->nfields, &consumed);
         if (import != NULL && import->kind == TC_MEM_IMPORT) {
-            if (value->nfields == 0) {
+            if (consumed == value->nfields) {
                 sem_diag_simple(s, TC_CE_TYPE_MISMATCH, value->base_span);
                 return ref;
             }
@@ -1571,13 +1859,16 @@ static Ref resolve_value(Sem *s, const TcParseValue *value) {
                 ref.ok = 0;
                 return ref;
             }
-            lookup_module_member(s, tc_member_import_target(import), value->fields[0],
-                                 value->field_spans[0], 0, 1,
-                                 value->field_spans + 1, value->nfields - 1,
+            lookup_module_member(s, tc_member_import_target(import),
+                                 value->fields[consumed],
+                                 value->field_spans[consumed], 0, 1,
+                                 value->field_spans + consumed + 1,
+                                 value->nfields - consumed - 1,
                                  NULL, &ref);
             if (ref.ok) {
-                resolve_fields(s, &ref, value->fields + 1,
-                               value->field_spans + 1, value->nfields - 1, 0);
+                resolve_fields(s, &ref, value->fields + consumed + 1,
+                               value->field_spans + consumed + 1,
+                               value->nfields - consumed - 1, 0);
             }
             return ref;
         }
@@ -1650,19 +1941,22 @@ static Ref resolve_target(Sem *s, const TcParseInstr *instr) {
                              1, field_spans + 1, nfields - 1, NULL, &ref);
         first_field = 1;
     } else {
-        TcMember *import = find_member(s->module, instr->dst_base);
+        size_t consumed = 0u;
+        TcMember *import = tc_sem_find_import_prefix(
+            s->module, instr->dst_base, fields, nfields, &consumed);
         if (import != NULL && import->kind == TC_MEM_IMPORT) {
-            if (nfields == 0) {
+            if (consumed == nfields) {
                 sem_diag_simple(s, TC_CE_TYPE_MISMATCH, instr->dst_base_span);
                 return ref;
             }
             if (tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
                 return ref;
             }
-            lookup_module_member(s, tc_member_import_target(import), fields[0],
-                                 field_spans[0], 1, 1, field_spans + 1,
-                                 nfields - 1, NULL, &ref);
-            first_field = 1;
+            lookup_module_member(s, tc_member_import_target(import),
+                                 fields[consumed], field_spans[consumed], 1, 1,
+                                 field_spans + consumed + 1,
+                                 nfields - consumed - 1, NULL, &ref);
+            first_field = consumed + 1;
         } else {
             TcLocal *local = lookup_local(s, instr->dst_base);
             if (local != NULL) {
@@ -1739,25 +2033,54 @@ static void check_annotations(TcAnalysis *an);
 
 static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
                                         TypeCtx ctx) {
-    const char *member_name = type->member;
-    TcSpan name_span = type->member != NULL ? type->member_span : type->span;
-    TcSpan base_span = type->span;
+    const char *fallback_components[2];
+    TcSpan fallback_spans[2];
+    const char **components = type->components;
+    TcSpan *component_spans = type->component_spans;
+    size_t ncomponents = type->ncomponents;
+    const char *member_name;
+    TcSpan name_span;
+    TcSpan base_span;
     TcMember *member = NULL;
-    TcMember *import = NULL;
     int same_module = 1;
     int qualified = 0;
+    if (ncomponents == 0u) {
+        fallback_components[0] = type->base;
+        fallback_spans[0] = type->span;
+        if (type->member == NULL) {
+            ncomponents = 1u;
+        } else {
+            fallback_components[1] = type->member;
+            fallback_spans[1] = type->member_span;
+            ncomponents = 2u;
+        }
+        components = fallback_components;
+        component_spans = fallback_spans;
+    }
+    base_span = component_spans[0];
+    name_span = component_spans[ncomponents - 1u];
     if (strcmp(type->base, "Self") == 0) {
-        if (member_name == NULL) {
+        if (ncomponents != 2u) {
             sem_diag_simple(s, TC_CE_SYNTAX, base_span);
             return NULL;
         }
         qualified = 1;
+        member_name = components[1];
         member = find_member(s->module, member_name);
     } else {
-        import = find_member(s->module, type->base);
-        if (import != NULL && import->kind == TC_MEM_IMPORT) {
-            if (member_name == NULL) {
+        size_t consumed = 0u;
+        TcMember *import = tc_sem_find_import_prefix(
+            s->module, components[0], components + 1, ncomponents - 1u,
+            &consumed);
+        if (import != NULL) {
+            size_t remaining = ncomponents - consumed - 1u;
+            if (remaining == 0u) {
                 sem_diag_simple(s, TC_CE_TYPE_MISMATCH, base_span);
+                return NULL;
+            }
+            if (remaining != 1u) {
+                sem_diag_simple(s, TC_CE_UNDEFINED_NAME,
+                                component_spans[consumed + 2u]);
                 return NULL;
             }
             if (tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
@@ -1765,12 +2088,15 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
             }
             same_module = 0;
             qualified = 1;
-            member = find_member_in(s->an, tc_member_import_target(import), member_name);
-        } else if (member_name != NULL) {
+            member_name = components[consumed + 1u];
+            name_span = component_spans[consumed + 1u];
+            member = find_member_in(s->an, tc_member_import_target(import),
+                                    member_name);
+        } else if (ncomponents > 1u) {
             /* `x.T`: the first name is not an imported module.  A known value
              * or module name in a type position is a type mismatch. */
-            TcLocal *local = lookup_local(s, type->base);
-            TcMember *value = find_member(s->module, type->base);
+            TcLocal *local = lookup_local(s, components[0]);
+            TcMember *value = find_member(s->module, components[0]);
             if (local != NULL || value != NULL) {
                 sem_diag_simple(s, TC_CE_TYPE_MISMATCH, base_span);
             } else {
@@ -1778,7 +2104,8 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
             }
             return NULL;
         } else {
-            member = find_member(s->module, type->base);
+            member_name = components[0];
+            member = find_member(s->module, member_name);
         }
     }
     if (member == NULL) {
@@ -1790,12 +2117,11 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
         }
         /* A known value/label name in a type position is a type mismatch; an
          * unresolved bare name is UNDEFINED_NAME. */
-        TcLocal *local = lookup_local(s, type->base);
-        TcMember *value = find_member(s->module, type->base);
-        int is_label = find_label_index(s, type->base) >= 0;
+        TcLocal *local = lookup_local(s, components[0]);
+        TcMember *value = find_member(s->module, components[0]);
+        int is_label = find_label_index(s, components[0]) >= 0;
         if (local != NULL || is_label ||
-            (value != NULL && value->kind != TC_MEM_STRUCT) ||
-            (import != NULL && import->kind == TC_MEM_IMPORT)) {
+            (value != NULL && value->kind != TC_MEM_STRUCT)) {
             sem_diag_simple(s, TC_CE_TYPE_MISMATCH, base_span);
         } else {
             sem_diag_simple(s, TC_CE_UNDEFINED_NAME, base_span);
@@ -2300,9 +2626,11 @@ static TcSpan const_ref_span(Sem *s, const TcParseValue *v) {
             return v->field_spans[0];
         }
         {
-            TcMember *m = find_member(s->module, v->base);
-            if (m != NULL && m->kind == TC_MEM_IMPORT) {
-                return v->field_spans[0];
+            size_t consumed = 0u;
+            TcMember *import = tc_sem_find_import_prefix(
+                s->module, v->base, v->fields, v->nfields, &consumed);
+            if (import != NULL && consumed < v->nfields) {
+                return v->field_spans[consumed];
             }
         }
     }
@@ -2375,6 +2703,31 @@ static int type_arg_value(const TcParseArg *arg) {
     return arg->kind == TC_PARG_VALUE && tc_parse_arg_value_const(arg)->kind == TC_PVAL_NAME;
 }
 
+static void type_from_value(Sem *s, const TcParseValue *value,
+                            TcParseType *type) {
+    size_t ncomponents = value->nfields + 1u;
+    size_t i;
+    memset(type, 0, sizeof(*type));
+    type->kind = TC_PTYPE_NAME;
+    type->components = (const char **)sem_alloc(
+        s->an, ncomponents * sizeof(*type->components));
+    type->component_spans = (TcSpan *)sem_alloc(
+        s->an, ncomponents * sizeof(*type->component_spans));
+    type->components[0] = value->base;
+    type->component_spans[0] = value->base_span;
+    for (i = 0u; i < value->nfields; i++) {
+        type->components[i + 1u] = value->fields[i];
+        type->component_spans[i + 1u] = value->field_spans[i];
+    }
+    type->ncomponents = ncomponents;
+    type->base = type->components[0];
+    type->span = type->component_spans[0];
+    if (ncomponents > 1u) {
+        type->member = type->components[ncomponents - 1u];
+        type->member_span = type->component_spans[ncomponents - 1u];
+    }
+}
+
 static const TcType *check_type_arg(Sem *s, const TcParseArg *arg) {
     TcParseType type;
     if (arg->kind == TC_PARG_TYPE) {
@@ -2385,21 +2738,14 @@ static const TcType *check_type_arg(Sem *s, const TcParseArg *arg) {
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
         return NULL;
     }
-    if (tc_parse_arg_value_const(arg)->nfields > 1 ||
-        (tc_parse_arg_value_const(arg)->nfields == 1 && strcmp(tc_parse_arg_value_const(arg)->base, "Self") == 0)) {
-        /* Type syntax has struct_name = IDENT | IDENT "." IDENT; Self is a
-         * keyword, not an IDENT, so Self.S is not a type argument spelling. */
+    if (tc_parse_arg_value_const(arg)->nfields != 0u &&
+        strcmp(tc_parse_arg_value_const(arg)->base, "Self") == 0) {
+        /* Self is a keyword, not an IDENT, so Self.S is not a type argument
+         * spelling. */
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
         return NULL;
     }
-    memset(&type, 0, sizeof(type));
-    type.kind = TC_PTYPE_NAME;
-    type.base = tc_parse_arg_value_const(arg)->base;
-    type.span = tc_parse_arg_value_const(arg)->base_span;
-    if (tc_parse_arg_value_const(arg)->nfields == 1) {
-        type.member = tc_parse_arg_value_const(arg)->fields[0];
-        type.member_span = tc_parse_arg_value_const(arg)->field_spans[0];
-    }
+    type_from_value(s, tc_parse_arg_value_const(arg), &type);
     {
         TypeCtx ctx = {s->public_position, 0, 0, UINT32_MAX};
         return resolve_type(s, &type, ctx);
@@ -2443,25 +2789,46 @@ static const TcType *resolve_retained_type(TcAnalysis *an, uint32_t module_index
         return tc_type_fnptr_find(an->types, ret, params, type->nparams);
     }
     case TC_PTYPE_NAME: {
+        const char *fallback_components[2];
+        const char **components = type->components;
+        size_t ncomponents = type->ncomponents;
         TcMemberRetained *member = NULL;
-        if (type->member != NULL) {
-            if (strcmp(type->base, "Self") == 0) {
-                member = tc_sem_find_retained_member_in(an, module_index,
-                                                        type->member);
+        if (ncomponents == 0u) {
+            fallback_components[0] = type->base;
+            if (type->member == NULL) {
+                ncomponents = 1u;
             } else {
-                TcMemberRetained *import = tc_sem_find_retained_member_in(
-                    an, module_index, type->base);
-                if (import == NULL || import->kind != TC_MEM_IMPORT ||
+                fallback_components[1] = type->member;
+                ncomponents = 2u;
+            }
+            components = fallback_components;
+        }
+        if (strcmp(components[0], "Self") == 0) {
+            if (ncomponents != 2u) {
+                return NULL;
+            }
+            member = tc_sem_find_retained_member_in(an, module_index,
+                                                    components[1]);
+        } else {
+            size_t consumed = 0u;
+            TcMemberRetained *import = tc_sem_find_retained_import_prefix(
+                &an->modules[module_index], components[0], components + 1u,
+                ncomponents - 1u, &consumed);
+            if (import != NULL) {
+                if (ncomponents - consumed - 1u != 1u ||
                     tc_member_retained_import_target(import) ==
                         TC_MODULE_NO_TARGET) {
                     return NULL;
                 }
                 member = tc_sem_find_retained_member_in(
-                    an, tc_member_retained_import_target(import), type->member);
+                    an, tc_member_retained_import_target(import),
+                    components[consumed + 1u]);
+            } else if (ncomponents == 1u) {
+                member = tc_sem_find_retained_member_in(an, module_index,
+                                                        components[0]);
+            } else {
+                return NULL;
             }
-        } else {
-            member = tc_sem_find_retained_member_in(an, module_index,
-                                                    type->base);
         }
         if (member == NULL || member->kind != TC_MEM_STRUCT) {
             return NULL;
@@ -2471,6 +2838,31 @@ static const TcType *resolve_retained_type(TcAnalysis *an, uint32_t module_index
     }
     default:
         return NULL;
+    }
+}
+
+static void retained_type_from_value(TcAnalysis *an, const TcParseValue *value,
+                                     TcParseType *type) {
+    size_t ncomponents = value->nfields + 1u;
+    size_t i;
+    memset(type, 0, sizeof(*type));
+    type->kind = TC_PTYPE_NAME;
+    type->components = (const char **)an_alloc(
+        an, ncomponents * sizeof(*type->components));
+    type->component_spans = (TcSpan *)an_alloc(
+        an, ncomponents * sizeof(*type->component_spans));
+    type->components[0] = value->base;
+    type->component_spans[0] = value->base_span;
+    for (i = 0u; i < value->nfields; i++) {
+        type->components[i + 1u] = value->fields[i];
+        type->component_spans[i + 1u] = value->field_spans[i];
+    }
+    type->ncomponents = ncomponents;
+    type->base = type->components[0];
+    type->span = type->component_spans[0];
+    if (ncomponents > 1u) {
+        type->member = type->components[ncomponents - 1u];
+        type->member_span = type->component_spans[ncomponents - 1u];
     }
 }
 
@@ -2490,18 +2882,10 @@ const TcType *tc_sem_resolve_type_arg(TcAnalysis *an, uint32_t module_index,
     {
         const TcParseValue *value = tc_parse_arg_value_const(arg);
         TcParseType type;
-        if (value->nfields > 1u ||
-            (value->nfields == 1u && strcmp(value->base, "Self") == 0)) {
+        if (value->nfields != 0u && strcmp(value->base, "Self") == 0) {
             return NULL;
         }
-        memset(&type, 0, sizeof(type));
-        type.kind = TC_PTYPE_NAME;
-        type.base = value->base;
-        type.span = value->base_span;
-        if (value->nfields == 1u) {
-            type.member = value->fields[0];
-            type.member_span = value->field_spans[0];
-        }
+        retained_type_from_value(an, value, &type);
         return resolve_retained_type(an, module_index, &type);
     }
 }
@@ -2527,28 +2911,35 @@ static const TcType *function_pointer_type(TcAnalysis *an, const TcFuncSig *sig)
 static TcMember *resolve_function_arg(Sem *s, const TcParseArg *arg,
                                       TcSpan *name_span) {
     const TcParseValue *v;
-    TcMember *import;
     TcMember *target;
+    int imported = 0;
     if (arg->kind != TC_PARG_VALUE || tc_parse_arg_value_const(arg)->kind != TC_PVAL_NAME) {
         sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
         return NULL;
     }
     v = tc_parse_arg_value_const(arg);
-    if (v->nfields != 1) {
-        sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
-        return NULL;
-    }
-    *name_span = v->field_spans[0];
+    *name_span = v->nfields == 0u ? v->base_span
+                                 : v->field_spans[v->nfields - 1u];
     if (strcmp(v->base, "Self") == 0) {
+        if (v->nfields != 1u) {
+            sem_diag_simple(s, TC_CE_OPERAND_COUNT, s->mnemonic_span);
+            return NULL;
+        }
+        *name_span = v->field_spans[0];
         target = find_member(s->module, v->fields[0]);
     } else {
-        import = find_member(s->module, v->base);
-        if (import == NULL || import->kind != TC_MEM_IMPORT ||
+        size_t consumed = 0u;
+        TcMember *import = tc_sem_find_import_prefix(
+            s->module, v->base, v->fields, v->nfields, &consumed);
+        if (import == NULL || v->nfields - consumed != 1u ||
             tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
             sem_diag_simple(s, TC_CE_UNDEFINED_FUNCTION, *name_span);
             return NULL;
         }
-        target = find_member_in(s->an, tc_member_import_target(import), v->fields[0]);
+        imported = 1;
+        *name_span = v->field_spans[consumed];
+        target = find_member_in(s->an, tc_member_import_target(import),
+                                v->fields[consumed]);
     }
     if (target == NULL) {
         sem_diag_simple(s, TC_CE_UNDEFINED_FUNCTION, *name_span);
@@ -2556,7 +2947,7 @@ static TcMember *resolve_function_arg(Sem *s, const TcParseArg *arg,
     }
     /* A private imported member is PRIVATE_ACCESS even if its kind is not a
      * function; §4.11.3 forbids downgrading it to UNDEFINED_FUNCTION. */
-    if (strcmp(v->base, "Self") != 0 && !target->is_public) {
+    if (imported && !target->is_public) {
         sem_diag_related(s, TC_CE_PRIVATE_ACCESS, *name_span, target->span);
         return NULL;
     }
@@ -6544,6 +6935,26 @@ TcAnalysis *tc_analyze_source(const TcModuleRootSource *source,
                         out_impl);
 }
 
+TcAnalysis *tc_analyze_source_mode(const TcModuleRootSource *source,
+                                   const TcPlatformProfile *profile,
+                                   unsigned addr_width,
+                                   const char *const *include_roots,
+                                   size_t ninclude_roots,
+                                   TcPathContext *paths, int aot_mode,
+                                   TcAnalysisStatus *out_status,
+                                   TcAnalysisDiag *out_diag,
+                                   TcImplError *out_impl) {
+    if (source == NULL) {
+        if (out_impl != NULL) {
+            *out_impl = TC_IMPL_USAGE;
+        }
+        return NULL;
+    }
+    return analyze_impl(source->path, profile, addr_width, include_roots,
+                        ninclude_roots, 0, paths, source, aot_mode, out_status,
+                        out_diag, out_impl);
+}
+
 TcAnalysis *tc_analyze(const char *root_path, unsigned addr_width,
                        const char *const *include_roots,
                        size_t ninclude_roots, TcAnalysisStatus *out_status,
@@ -6582,6 +6993,23 @@ TcAnalysis *tc_analyze_sem_only_with_paths_mode(
     TcImplError *out_impl) {
     return analyze_impl(root_path, profile, addr_width, include_roots,
                         ninclude_roots, 1, paths, NULL, aot_mode, out_status,
+                        out_diag, out_impl);
+}
+
+TcAnalysis *tc_analyze_sem_only_source_mode(
+    const TcModuleRootSource *source, const TcPlatformProfile *profile,
+    unsigned addr_width, const char *const *include_roots,
+    size_t ninclude_roots, TcPathContext *paths, int aot_mode,
+    TcAnalysisStatus *out_status, TcAnalysisDiag *out_diag,
+    TcImplError *out_impl) {
+    if (source == NULL) {
+        if (out_impl != NULL) {
+            *out_impl = TC_IMPL_USAGE;
+        }
+        return NULL;
+    }
+    return analyze_impl(source->path, profile, addr_width, include_roots,
+                        ninclude_roots, 1, paths, source, aot_mode, out_status,
                         out_diag, out_impl);
 }
 
@@ -6788,32 +7216,32 @@ static const TcType *check_annotation_const(Sem *s, const TcParseValue *v,
     }
     if (v->nfields == 0) {
         member = find_member(s->module, v->base);
-    } else if (v->nfields == 1) {
-        name_span = v->field_spans[0];
-        if (strcmp(v->base, "Self") == 0) {
-            member = find_member(s->module, v->fields[0]);
-        } else {
-            TcMember *import = find_member(s->module, v->base);
-            if (import == NULL || import->kind != TC_MEM_IMPORT) {
-                sem_diag_simple(s, TC_CE_UNDEFINED_NAME, v->base_span);
-                return NULL;
-            }
-            if (tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
-                sem_diag_simple(s, TC_CE_UNDEFINED_NAME, v->base_span);
-                return NULL;
-            }
-            member_module = tc_member_import_target(import);
-            member = find_member_in(s->an, tc_member_import_target(import),
-                                    v->fields[0]);
-            if (member != NULL && !member->is_public) {
-                sem_diag_related(s, TC_CE_PRIVATE_ACCESS, name_span,
-                                 member->span);
-                return NULL;
-            }
+    } else if (strcmp(v->base, "Self") == 0) {
+        if (v->nfields != 1u) {
+            sem_diag_simple(s, TC_CE_ANNOTATION, v->span);
+            return NULL;
         }
+        name_span = v->field_spans[0];
+        member = find_member(s->module, v->fields[0]);
     } else {
-        sem_diag_simple(s, TC_CE_ANNOTATION, v->span);
-        return NULL;
+        size_t consumed = 0u;
+        TcMember *import = tc_sem_find_import_prefix(
+            s->module, v->base, v->fields, v->nfields, &consumed);
+        if (import == NULL || v->nfields - consumed != 1u) {
+            sem_diag_simple(s, TC_CE_UNDEFINED_NAME, v->base_span);
+            return NULL;
+        }
+        name_span = v->field_spans[consumed];
+        if (tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
+            sem_diag_simple(s, TC_CE_UNDEFINED_NAME, v->base_span);
+            return NULL;
+        }
+        member_module = tc_member_import_target(import);
+        member = find_member_in(s->an, member_module, v->fields[consumed]);
+        if (member != NULL && !member->is_public) {
+            sem_diag_related(s, TC_CE_PRIVATE_ACCESS, name_span, member->span);
+            return NULL;
+        }
     }
     if (member == NULL) {
         sem_diag_simple(s, TC_CE_UNDEFINED_NAME, name_span);
@@ -6975,12 +7403,14 @@ static int resolve_const_path(Sem *s, const TcParseValue *v,
         member = find_member(s->module, v->fields[0]);
         consumed = 1;
     } else {
-        TcMember *import = find_member(s->module, v->base);
-        if (import != NULL && import->kind == TC_MEM_IMPORT &&
+        size_t imported_fields = 0u;
+        TcMember *import = tc_sem_find_import_prefix(
+            s->module, v->base, v->fields, v->nfields, &imported_fields);
+        if (import != NULL && imported_fields < v->nfields &&
             tc_member_import_target(import) != TC_MODULE_NO_TARGET) {
             module = tc_member_import_target(import);
-            member = find_member_in(s->an, module, v->fields[0]);
-            consumed = 1;
+            member = find_member_in(s->an, module, v->fields[imported_fields]);
+            consumed = imported_fields + 1u;
         } else {
             member = find_member(s->module, v->base);
         }
@@ -7024,13 +7454,16 @@ int tc_sem_resolve_const_path(TcAnalysis *an, uint32_t module_index,
         member = tc_sem_find_retained_member_in(an, module, v->fields[0]);
         consumed = 1;
     } else {
-        TcMemberRetained *import = tc_sem_find_retained_member_in(
-            an, module, v->base);
-        if (import != NULL && import->kind == TC_MEM_IMPORT &&
+        size_t imported_fields = 0u;
+        TcMemberRetained *import = tc_sem_find_retained_import_prefix(
+            &an->modules[module], v->base, v->fields, v->nfields,
+            &imported_fields);
+        if (import != NULL && imported_fields < v->nfields &&
             tc_member_retained_import_target(import) != TC_MODULE_NO_TARGET) {
             module = tc_member_retained_import_target(import);
-            member = tc_sem_find_retained_member_in(an, module, v->fields[0]);
-            consumed = 1;
+            member = tc_sem_find_retained_member_in(
+                an, module, v->fields[imported_fields]);
+            consumed = imported_fields + 1u;
         } else {
             member = tc_sem_find_retained_member_in(an, module, v->base);
         }

@@ -438,17 +438,45 @@ static TcParseType *parse_type_depth(TcParser *p, unsigned depth) {
     }
     if (token->kind == TC_TOK_IDENT) {
         TcParseType *type = new_type(p, TC_PTYPE_NAME, token->span);
-        type->base = token->text;
+        const char *components[TC_FRONTEND_MAX_MODULE_COMPONENTS];
+        TcSpan component_spans[TC_FRONTEND_MAX_MODULE_COMPONENTS];
+        size_t ncomponents = 0u;
+        components[ncomponents] = token->text;
+        component_spans[ncomponents] = token->span;
+        ncomponents++;
         advance(p);
         if (peek(p)->kind == TC_TOK_DOT) {
-            const TcToken *member;
-            advance(p);
-            member = expect_ident(p);
-            type->member = member->text;
-            type->member_span = member->span;
-            if (peek(p)->kind == TC_TOK_DOT) {
-                parse_fail(p, TC_CE_SYNTAX, peek(p));
+            for (;;) {
+                const TcToken *component;
+                advance(p);
+                component = expect_ident(p);
+                if (ncomponents >= TC_FRONTEND_MAX_MODULE_COMPONENTS) {
+                    parse_impl_limit(p);
+                }
+                components[ncomponents] = component->text;
+                component_spans[ncomponents] = component->span;
+                ncomponents++;
+                if (peek(p)->kind != TC_TOK_DOT) {
+                    break;
+                }
             }
+        }
+        type->components = (const char **)tc_arena_alloc(
+            p->arena, ncomponents * sizeof(*type->components));
+        type->component_spans = (TcSpan *)tc_arena_alloc(
+            p->arena, ncomponents * sizeof(*type->component_spans));
+        if (type->components == NULL || type->component_spans == NULL) {
+            parse_oom(p);
+        }
+        memcpy(type->components, components,
+               ncomponents * sizeof(*type->components));
+        memcpy(type->component_spans, component_spans,
+               ncomponents * sizeof(*type->component_spans));
+        type->ncomponents = ncomponents;
+        type->base = type->components[0];
+        if (ncomponents > 1u) {
+            type->member = type->components[ncomponents - 1u];
+            type->member_span = type->component_spans[ncomponents - 1u];
         }
         return type;
     }
@@ -1156,10 +1184,39 @@ static void parse_annotations(TcParser *p, TcVec *out) {
 static TcParseImport parse_import(TcParser *p) {
     const TcToken *keyword = expect(p, TC_TOK_IMPORT);
     const TcToken *name = expect_ident(p);
+    const char *components[TC_FRONTEND_MAX_MODULE_COMPONENTS];
+    TcSpan component_spans[TC_FRONTEND_MAX_MODULE_COMPONENTS];
+    size_t ncomponents = 1u;
     TcParseImport import_decl;
+    components[0] = name->text;
+    component_spans[0] = name->span;
+    while (peek(p)->kind == TC_TOK_DOT) {
+        const TcToken *component;
+        advance(p);
+        component = expect_ident(p);
+        if (ncomponents >= TC_FRONTEND_MAX_MODULE_COMPONENTS) {
+            parse_impl_limit(p);
+        }
+        components[ncomponents] = component->text;
+        component_spans[ncomponents] = component->span;
+        ncomponents++;
+    }
+    import_decl.components = (const char **)tc_arena_alloc(
+        p->arena, ncomponents * sizeof(*import_decl.components));
+    import_decl.component_spans = (TcSpan *)tc_arena_alloc(
+        p->arena, ncomponents * sizeof(*import_decl.component_spans));
+    if (import_decl.components == NULL || import_decl.component_spans == NULL) {
+        parse_oom(p);
+    }
+    memcpy(import_decl.components, components,
+           ncomponents * sizeof(*import_decl.components));
+    memcpy(import_decl.component_spans, component_spans,
+           ncomponents * sizeof(*import_decl.component_spans));
+    import_decl.ncomponents = ncomponents;
     import_decl.name = name->text;
     import_decl.name_span = name->span;
     import_decl.span = keyword->span;
+    import_decl.final_span = component_spans[ncomponents - 1u];
     expect_nl(p);
     return import_decl;
 }

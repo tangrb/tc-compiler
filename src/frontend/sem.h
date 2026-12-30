@@ -88,6 +88,15 @@ TcAnalysis *tc_analyze_source(const TcModuleRootSource *source,
                               TcAnalysisStatus *out_status,
                               TcAnalysisDiag *out_diag,
                               TcImplError *out_impl);
+TcAnalysis *tc_analyze_source_mode(const TcModuleRootSource *source,
+                                   const TcPlatformProfile *profile,
+                                   unsigned addr_width,
+                                   const char *const *include_roots,
+                                   size_t ninclude_roots,
+                                   TcPathContext *paths, int aot_mode,
+                                   TcAnalysisStatus *out_status,
+                                   TcAnalysisDiag *out_diag,
+                                   TcImplError *out_impl);
 
 /* Partial static check through SEM: type table frozen, CT/IR/codegen not run.
  * Exit status OK never claims the program is valid (CT diagnostics are not
@@ -107,6 +116,12 @@ TcAnalysis *tc_analyze_sem_only_with_paths(
 
 TcAnalysis *tc_analyze_sem_only_with_paths_mode(
     const char *root_path, const TcPlatformProfile *profile,
+    unsigned addr_width, const char *const *include_roots,
+    size_t ninclude_roots, TcPathContext *paths, int aot_mode,
+    TcAnalysisStatus *out_status, TcAnalysisDiag *out_diag,
+    TcImplError *out_impl);
+TcAnalysis *tc_analyze_sem_only_source_mode(
+    const TcModuleRootSource *source, const TcPlatformProfile *profile,
     unsigned addr_width, const char *const *include_roots,
     size_t ninclude_roots, TcPathContext *paths, int aot_mode,
     TcAnalysisStatus *out_status, TcAnalysisDiag *out_diag,

@@ -159,6 +159,7 @@ int tc_cli_print_usage(FILE *stream, const char *tool_name) {
             "\n"
             "options:\n"
             "  --profile=<name>    platform profile (default aarch64-linux-user)\n"
+            "  --source=<dir>      dotted-import source root (repeatable, order significant)\n"
             "  --include=<dir>     import search root (repeatable, order significant)\n"
             "  --opt=O0|O2         optimization level (zero-pass baseline; default O0)\n"
             "  --checked           enable checked-build UB access checks\n"
@@ -335,6 +336,20 @@ TcCliParseResult tc_cli_parse(int argc, char **argv, TcCliOptions *options,
                                    tool_name);
             }
             options->device_name = arg + 9;
+            continue;
+        }
+        if (!only_positional && strncmp(arg, "--source=", 9) == 0) {
+            if (arg[9] == '\0') {
+                parse_error(options, "%s: missing value for --source\n",
+                            tool_name);
+                continue;
+            }
+            if (options->nsource_roots >= TC_CLI_MAX_SOURCE_ROOTS) {
+                parse_error(options, "%s: too many source roots (max %d)\n",
+                            tool_name, TC_CLI_MAX_SOURCE_ROOTS);
+                continue;
+            }
+            options->source_roots[options->nsource_roots++] = arg + 9;
             continue;
         }
         if (!only_positional && strncmp(arg, "--include=", 10) == 0) {

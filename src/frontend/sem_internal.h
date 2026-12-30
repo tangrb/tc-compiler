@@ -73,6 +73,8 @@ typedef struct TcMemberRetained {
     TcMemberKind kind;
     size_t decl_index;
     uint32_t import_target;
+    const char **components;
+    size_t ncomponents;
     union {
         struct {
             TcStructDef *sdef;
@@ -164,6 +166,10 @@ typedef struct {
     uint32_t *name_slots; /* retained index + 1; zero is empty */
     size_t name_cap;
     size_t name_count;
+    TcMember *imports;
+    size_t nimports;
+    size_t *import_order;
+    TcMemberRetained *retained_imports;
     size_t *retained_decl_to_member;
     uint32_t *parse_to_retained_func;
 } TcModuleSem;
@@ -220,6 +226,12 @@ struct TcAnalysis {
 TcMember *tc_sem_find_member(TcModuleSem *module, const char *name);
 TcMember *tc_sem_find_member_in(TcAnalysis *an, uint32_t module,
                                 const char *name);
+TcMember *tc_sem_find_import_prefix(TcModuleSem *module, const char *base,
+                                    const char *const *fields,
+                                    size_t nfields, size_t *consumed);
+TcMemberRetained *tc_sem_find_retained_import_prefix(
+    TcModuleSem *module, const char *base, const char *const *fields,
+    size_t nfields, size_t *consumed);
 TcMemberRetained *tc_sem_find_retained_member(TcModuleSem *module,
                                               const char *name);
 TcMemberRetained *tc_sem_find_retained_member_in(TcAnalysis *an,

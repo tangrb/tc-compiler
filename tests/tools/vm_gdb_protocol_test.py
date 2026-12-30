@@ -172,13 +172,13 @@ def open_descriptors(pid: int) -> dict[int, str]:
     executable = shutil.which("lsof")
     check(executable is not None, "neither /proc nor lsof can inspect stub descriptors")
     result = subprocess.run(
-        [executable, "-a", "-p", str(pid), "-d", "0,1,2,3,4,5,6,7", "-F", "ft"],
+        [executable, "-a", "-p", str(pid), "-F", "ft"],
         capture_output=True, text=True, timeout=10)
     check(result.returncode == 0, f"lsof failed: {result.stderr!r}")
     descriptors = {}
     current = None
     for line in result.stdout.splitlines():
-        if line.startswith("f"):
+        if line.startswith("f") and line[1:].isdigit():
             current = int(line[1:])
         elif line.startswith("t") and current is not None:
             descriptors[current] = line[1:]

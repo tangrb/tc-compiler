@@ -77,8 +77,23 @@ typedef struct {
     struct stat identity;
 } TcAotStdioDescriptor;
 
+typedef struct {
+    const char *const *source_roots;
+    const int *source_fds;
+    size_t nsource_roots;
+    const char *implicit_source_root;
+    int implicit_source_fd;
+    int implicit_source_first;
+    const char *stdlib_root;
+    int stdlib_fd;
+    const char *const *include_roots;
+    const int *include_fds;
+    size_t ninclude_roots;
+} TcAotRoots;
+
 struct TcAotStdio {
     TcAotStdioDescriptor descriptors[3];
+    TcAotRoots roots;
 };
 
 int tc_aot_driver_run_with_stdio(const TcAotStdio *stdio,
@@ -95,6 +110,7 @@ int tc_aot_driver_run_prepared(const TcAotStdio *stdio,
                                size_t nextra_inputs,
                                TcAotOutputs *outputs);
 void tc_aot_stdio_capture(TcAotStdio *stdio);
+void tc_aot_stdio_set_roots(TcAotStdio *stdio, const TcAotRoots *roots);
 TcImplError tc_aot_driver_stderr_guard(const TcAotStdio *stdio,
                                        const TcAnalysis *analysis,
                                        TcAnalysisStatus analysis_status,

@@ -1005,16 +1005,14 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
         member = tc_sem_find_retained_member(&u->an->modules[member_module], fields[0]);
         consumed = 1;
     } else {
-        TcMemberRetained *import = tc_sem_find_retained_member(&u->an->modules[u->module],
-                                              v->base);
-        if (import != NULL && import->kind == TC_MEM_IMPORT) {
-            if (nfields == 0 ||
-                tc_member_retained_import_target(import) == TC_MODULE_NO_TARGET) {
-                return 0;
-            }
+        TcMemberRetained *import = tc_sem_find_retained_import_prefix(
+            &u->an->modules[u->module], v->base, fields, nfields, &consumed);
+        if (import != NULL && consumed < nfields &&
+            tc_member_retained_import_target(import) != TC_MODULE_NO_TARGET) {
             member_module = tc_member_retained_import_target(import);
-            member = tc_sem_find_retained_member_in(u->an, member_module, fields[0]);
-            consumed = 1;
+            member = tc_sem_find_retained_member_in(u->an, member_module,
+                                                    fields[consumed]);
+            consumed++;
         }
     }
     if (member != NULL) {

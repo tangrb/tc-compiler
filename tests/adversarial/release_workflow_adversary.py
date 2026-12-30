@@ -24,6 +24,7 @@ WORKFLOWS = (
     ".github/workflows/gdb-evidence.yml",
     ".github/workflows/nightly.yml",
     ".github/workflows/release-evidence.yml",
+    ".github/workflows/g17a-evidence.yml",
 )
 
 
@@ -505,6 +506,38 @@ def release_evidence_structure_failures(text: str) -> list[str]:
             failures.append(f"release evidence must not infer {inferred}")
     if text.count("select(.headBranch") != 5:
         failures.append("release evidence must bind dispatched CI/ASan and G11 runs to the candidate branch")
+    return failures
+
+
+def g17a_structure_failures(text: str) -> list[str]:
+    failures: list[str] = []
+    for needle in (
+            "workflow_dispatch:",
+            "permissions:\n  contents: read",
+            "id-token: write", "attestations: write",
+            "fetch-depth: 0",
+            ".github/scripts/required-tools.sh",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DTC_FRONTEND_MEMORY_STATS=ON",
+            "tests/closeout.py",
+            "--closeout-state",
+            "tests/tools/g17a_evidence.py",
+            '--repository "$GITHUB_REPOSITORY"',
+            "--workflow .github/workflows/g17a-evidence.yml",
+            '--run-id "$GITHUB_RUN_ID"',
+            '--event "$GITHUB_EVENT_NAME"',
+            '--ref "$GITHUB_REF"',
+            "--rollback-tag gate-v0.0.54-g17a",
+            "subject-path: .tmp/g17a-evidence/evidence.json",
+            "name: g17a-evidence"):
+        if needle not in text:
+            failures.append(f"G17a evidence workflow lacks {needle!r}")
+    if "pull_request:" in text or "push:" in text:
+        failures.append("G17a evidence workflow must be manual-only")
+    if "TC_ENABLE_AOT_TESTS=OFF" in text:
+        failures.append("G17a evidence build must retain full CTest registration")
+    if "continue-on-error" in text:
+        failures.append("G17a evidence workflow must not fail open")
     return failures
 
 
@@ -1207,6 +1240,29 @@ def main() -> int:
         check(mutated != release_evidence and
               bool(release_evidence_structure_failures(mutated)),
               f"release evidence mutation was not rejected: {name}")
+
+    g17a = (ROOT / WORKFLOWS[6]).read_text(encoding="utf-8")
+    check(not g17a_structure_failures(g17a),
+          f"G17a evidence baseline rejected: {g17a_structure_failures(g17a)}")
+    for name, mutated in (
+            ("g17a-manual-only", g17a.replace(
+                "  workflow_dispatch:\n", "  workflow_dispatch:\n  push:\n", 1)),
+            ("g17a-attestation-missing", g17a.replace(
+                "subject-path: .tmp/g17a-evidence/evidence.json", "", 1)),
+            ("g17a-artifact-drift", g17a.replace(
+                "name: g17a-evidence", "name: forged-g17a-evidence", 1)),
+            ("g17a-closeout-missing", g17a.replace(
+                "tests/closeout.py", "true", 1)),
+            ("g17a-generator-bypass", g17a.replace(
+                "tests/tools/g17a_evidence.py", "true", 1)),
+            ("g17a-aot-off", g17a.replace(
+                "-DTC_FRONTEND_MEMORY_STATS=ON",
+                "-DTC_ENABLE_AOT_TESTS=OFF -DTC_FRONTEND_MEMORY_STATS=ON", 1)),
+            ("g17a-default-write", g17a.replace(
+                "permissions:\n  contents: read\n",
+                "permissions:\n  contents: write\n", 1))):
+        check(mutated != g17a and bool(g17a_structure_failures(mutated)),
+              f"G17a evidence mutation was not rejected: {name}")
 
     catalog = release_catalog.load_catalog()
     check(release_catalog.find_release(catalog, "v0.0.56")["id"] == "R2",

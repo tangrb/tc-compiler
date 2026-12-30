@@ -27,6 +27,8 @@
 #include "ir/asm.h"
 #include "ir/type.h"
 
+#define TC_FRONTEND_MAX_MODULE_COMPONENTS 256u
+
 typedef enum {
     TC_PTYPE_SCALAR = 0,
     TC_PTYPE_VOID,
@@ -44,6 +46,9 @@ typedef struct TcParseType {
     size_t nparams;
     const char *base;
     const char *member;
+    const char **components;
+    TcSpan *component_spans;
+    size_t ncomponents;
     TcSpan span;        /* base token */
     TcSpan member_span; /* qualified member token, if member != NULL */
 } TcParseType;
@@ -217,7 +222,11 @@ typedef struct {
 typedef struct {
     const char *name;
     TcSpan name_span;
+    const char **components;
+    TcSpan *component_spans;
+    size_t ncomponents;
     TcSpan span; /* import keyword */
+    TcSpan final_span; /* final component, used by IMPORT diagnostics */
 } TcParseImport;
 
 typedef struct {

@@ -1,5 +1,9 @@
 #define _XOPEN_SOURCE 700
 #define _POSIX_C_SOURCE 200809L
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE
+#include <mach-o/dyld.h>
+#endif
 
 #include "base/path.h"
 
@@ -383,6 +387,74 @@ TcImplError tc_path_directory(const char *path, char **out) {
     memcpy(*out, path, length);
     (*out)[length] = '\0';
     return TC_IMPL_OK;
+}
+
+TcImplError tc_path_executable(char **out) {
+    if (out == NULL) {
+        return TC_IMPL_INTERNAL;
+    }
+    *out = NULL;
+#ifdef __APPLE__
+    {
+        uint32_t capacity = 0u;
+        char *path;
+        char *resolved;
+        if (_NSGetExecutablePath(NULL, &capacity) == 0 || capacity == 0u) {
+            return TC_IMPL_UNAVAILABLE;
+        }
+        path = (char *)malloc((size_t)capacity);
+        if (path == NULL) {
+            return TC_IMPL_OOM;
+        }
+        if (_NSGetExecutablePath(path, &capacity) != 0) {
+            free(path);
+            return TC_IMPL_UNAVAILABLE;
+        }
+        resolved = realpath(path, NULL);
+        free(path);
+        if (resolved == NULL) {
+            return errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+        }
+        *out = resolved;
+        return TC_IMPL_OK;
+    }
+#elif defined(__linux__)
+    {
+        size_t capacity = 256u;
+        for (;;) {
+            char *path = (char *)malloc(capacity);
+            ssize_t length;
+            if (path == NULL) {
+                return TC_IMPL_OOM;
+            }
+            length = readlink("/proc/self/exe", path, capacity - 1u);
+            if (length < 0) {
+                int error_number = errno;
+                free(path);
+                return error_number == ENOMEM ? TC_IMPL_OOM
+                                              : TC_IMPL_UNAVAILABLE;
+            }
+            if ((size_t)length < capacity - 1u) {
+                char *resolved;
+                path[length] = '\0';
+                resolved = realpath(path, NULL);
+                free(path);
+                if (resolved == NULL) {
+                    return errno == ENOMEM ? TC_IMPL_OOM : TC_IMPL_IO;
+                }
+                *out = resolved;
+                return TC_IMPL_OK;
+            }
+            free(path);
+            if (capacity > SIZE_MAX / 2u) {
+                return TC_IMPL_INTERNAL;
+            }
+            capacity *= 2u;
+        }
+    }
+#else
+    return TC_IMPL_UNAVAILABLE;
+#endif
 }
 
 static const char *path_basename(const char *path) {

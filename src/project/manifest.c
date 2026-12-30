@@ -30,7 +30,7 @@ static void clear_error(TcProjectError *error) {
 
 static const char *stable_key(const char *key) {
     static const char *const names[] = {
-        "tc-project", "name", "entry", "include", "profile"
+        "tc-project", "name", "entry", "source", "include", "profile"
     };
     size_t i;
     if (key == NULL) {
@@ -390,28 +390,43 @@ static int store_field(TcProjectManifest *manifest, const char *key, char *value
         manifest->name = value;
         return 1;
     }
-    if (strcmp(key, "entry") == 0 || strcmp(key, "include") == 0) {
+    if (strcmp(key, "entry") == 0 || strcmp(key, "include") == 0 ||
+        strcmp(key, "source") == 0) {
         char **slot;
+        int repeatable = strcmp(key, "include") == 0 ||
+                         strcmp(key, "source") == 0;
         if (strcmp(key, "entry") == 0) {
             if (manifest->entry != NULL) {
                 return set_error(error, TC_IMPL_USAGE, "duplicate key", key,
                                  line);
             }
             slot = &manifest->entry;
-        } else {
+        } else if (strcmp(key, "include") == 0) {
             if (manifest->ninclude_roots >= TC_PROJECT_MAX_INCLUDE_ROOTS) {
                 return set_error(error, TC_IMPL_USAGE,
                                  "more than 32 include roots", key, line);
             }
             slot = &manifest->includes[manifest->ninclude_roots];
+        } else {
+            if (manifest->version != 2) {
+                return set_error(error, TC_IMPL_USAGE,
+                                 "source requires tc-project 2", key, line);
+            }
+            if (manifest->nsource_roots >= TC_PROJECT_MAX_SOURCE_ROOTS) {
+                return set_error(error, TC_IMPL_USAGE,
+                                 "more than 32 source roots", key, line);
+            }
+            slot = &manifest->sources[manifest->nsource_roots];
         }
         if (!valid_path_text(value)) {
             return set_error(error, TC_IMPL_USAGE,
                              "path must be relative, valid UTF-8 text", key, line);
         }
         *slot = value;
-        if (strcmp(key, "include") == 0) {
+        if (repeatable && strcmp(key, "include") == 0) {
             manifest->ninclude_roots++;
+        } else if (repeatable) {
+            manifest->nsource_roots++;
         }
         return 1;
     }
@@ -517,11 +532,14 @@ static int parse_manifest(const unsigned char *bytes, size_t size,
             }
             key_size = (size_t)(cursor.bytes + cursor.pos - key);
             skip_space(&cursor);
-            if (!span_equals(key, key_size, "1") || cursor.pos != cursor.size) {
+            if ((!span_equals(key, key_size, "1") &&
+                 !span_equals(key, key_size, "2")) ||
+                cursor.pos != cursor.size) {
                 return set_error(error, TC_IMPL_USAGE,
-                                 "tc-project version must be exactly 1",
+                                  "tc-project version must be exactly 1 or 2",
                                  "tc-project", line);
             }
+            manifest->version = span_equals(key, key_size, "2") ? 2 : 1;
             header_seen = 1;
             line++;
             continue;
@@ -598,7 +616,16 @@ static int apply_defaults(TcProjectManifest *manifest, int include_default,
             return set_error(error, TC_IMPL_OOM, "out of memory", "profile", 0u);
         }
     }
-    if (include_default && manifest->ninclude_roots == 0u) {
+    if (manifest->version == 2 && manifest->manifest_present &&
+        manifest->nsource_roots == 0u) {
+        manifest->sources[0] = duplicate_string("src");
+        if (manifest->sources[0] == NULL) {
+            return set_error(error, TC_IMPL_OOM, "out of memory", "source", 0u);
+        }
+        manifest->nsource_roots = 1u;
+    }
+    if (include_default && manifest->version == 1 &&
+        manifest->ninclude_roots == 0u) {
         manifest->includes[0] = duplicate_string("src");
         if (manifest->includes[0] == NULL) {
             return set_error(error, TC_IMPL_OOM, "out of memory", "include", 0u);
@@ -645,7 +672,7 @@ int tc_project_manifest_load_fd(int fd, const char *project_root,
         return 0;
     }
     free(bytes);
-    if (!apply_defaults(manifest, 1, error)) {
+    if (!apply_defaults(manifest, manifest->version == 1, error)) {
         tc_project_manifest_destroy(manifest);
         return 0;
     }
@@ -859,6 +886,7 @@ int tc_project_discover(const char *start_directory, TcProjectManifest **out,
             }
             manifest->root = start;
             free(current);
+            manifest->version = 2;
             if (!apply_defaults(manifest, 0, error)) {
                 tc_project_manifest_destroy(manifest);
                 return 0;
@@ -894,6 +922,9 @@ void tc_project_manifest_destroy(TcProjectManifest *manifest) {
     free(manifest->profile);
     for (i = 0u; i < manifest->ninclude_roots; i++) {
         free(manifest->includes[i]);
+    }
+    for (i = 0u; i < manifest->nsource_roots; i++) {
+        free(manifest->sources[i]);
     }
     free(manifest);
 }
