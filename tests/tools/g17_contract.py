@@ -23,8 +23,13 @@ SCHEMAS = {
     "gate_evidence": ROOT / "docs" / "gates" / "schemas" / "g17-evidence.schema.json",
 }
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
-SCALAR_TYPES = {"bool", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
-                "usize", "isize", "f32", "f64"}
+SCALAR_TYPES = {"bool", "int8", "int16", "int32", "int64", "uint8", "uint16",
+                "uint32", "uint64", "usize", "isize", "float32", "float64"}
+API_SUFFIXES = {
+    "bool": "bool", "int8": "i8", "int16": "i16", "int32": "i32", "int64": "i64",
+    "uint8": "u8", "uint16": "u16", "uint32": "u32", "uint64": "u64",
+    "usize": "usize", "isize": "isize", "float32": "f32", "float64": "f64",
+}
 PROFILES = {"vm-w32", "vm-w64", "aarch64-linux-user", "aarch64-baremetal",
             "arm32-baremetal", "riscv32-baremetal"}
 
@@ -84,7 +89,7 @@ def validate_phase_spec(payload: object) -> dict:
         "schema", "version", "status", "freeze", "gates", "product_outcome",
         "minimal_vertical_slice", "scope", "non_goals", "capability_matrix",
         "inputs", "outputs", "evidence_schemas", "acceptance_commands", "milestones",
-        "module_paths", "enums", "diagnostics", "api", "registry", "metadata",
+        "module_paths", "enums", "diagnostics", "api", "registry", "metadata", "heap",
         "objects", "allocator", "compatibility",
         "rollback", "conditional_items", "oracles", "adversarial_mutations",
     }, "G17 PhaseSpec")
@@ -113,15 +118,21 @@ def validate_phase_spec(payload: object) -> dict:
     require([gate.get("id") for gate in gates] == ["G17a", "G17b", "G17c"],
             "G17 gate order drifted")
     for gate in gates:
-        exact_fields(gate, {"id", "tag", "title", "depends_on", "product_outcome"},
+        exact_fields(gate, {"id", "tag", "title", "depends_on", "product_outcome",
+                            "required_test_ids", "closeout_required"},
                      f"G17 gate {gate.get('id')}")
         tag, dependencies = expected_gates[gate["id"]]
-        require(gate["tag"] == tag and gate["depends_on"] == dependencies,
+        require((gate["tag"] == tag or
+                 re.fullmatch(re.escape(tag) + r"-r[1-9][0-9]*", gate["tag"])) and
+                gate["depends_on"] == dependencies,
                 f"G17 gate {gate['id']} identity drifted")
         require(isinstance(gate["title"], str) and gate["title"],
                 f"G17 gate {gate['id']} title is empty")
         require(isinstance(gate["product_outcome"], str) and gate["product_outcome"],
                 f"G17 gate {gate['id']} outcome is empty")
+        string_array(gate["required_test_ids"], f"G17 gate {gate['id']} tests")
+        require(gate["closeout_required"] == 51,
+                f"G17 gate {gate['id']} closeout count drifted")
 
     for key in ("scope", "non_goals", "inputs", "outputs"):
         string_array(spec[key], key)
@@ -167,9 +178,10 @@ def validate_phase_spec(payload: object) -> dict:
             "contract command does not select toolchain.g17_contract")
 
     milestones = spec["milestones"]
-    require(isinstance(milestones, list) and len(milestones) == 5,
-            "G17 must declare M0-M4")
-    require([item.get("id") for item in milestones] == ["M0", "M1", "M2", "M3", "M4"],
+    require(isinstance(milestones, list) and len(milestones) == 6,
+            "G17 must declare M0, M1a, M1b and M2-M4")
+    require([item.get("id") for item in milestones] ==
+            ["M0", "M1a", "M1b", "M2", "M3", "M4"],
             "G17 milestone order drifted")
     for item in milestones:
         exact_fields(item, {"id", "title", "depends_on", "product_behavior_change", "outputs"},
@@ -181,11 +193,16 @@ def validate_phase_spec(payload: object) -> dict:
         string_array(item["outputs"], f"milestone {item['id']} outputs")
         require(type(item["product_behavior_change"]) is bool,
                 f"milestone {item['id']} behavior flag is invalid")
+    dependencies = {item["id"]: item["depends_on"] for item in milestones}
+    require(dependencies["M1a"] == ["M0"] and dependencies["M1b"] == ["M0"] and
+            dependencies["M2"] == ["M1a"],
+            "G17 milestone dependencies drifted")
 
     module_paths = exact_fields(spec["module_paths"], {
         "grammar", "file_mapping", "package_identity", "source_roots",
-        "dotted_import_search", "legacy_single_import_search", "namespace",
+        "dotted_import_search", "legacy_single_import_search", "single_component_std", "namespace",
         "shared_prefix", "max_components", "reserved_roots", "stdlib_root",
+        "root_filename_policy",
         "same_file_multiple_packages", "duplicate_package_path", "aliases",
         "selective_import", "wildcard_import", "reexport", "transitive_visibility",
     }, "module_paths")
@@ -197,10 +214,13 @@ def validate_phase_spec(payload: object) -> dict:
             module_paths["legacy_single_import_search"] ==
             ["importer_directory", "include_roots_in_order", "first_match"],
             "module search order drifted")
+    require(module_paths["single_component_std"] == "private_stdlib_root_only",
+            "single-component std import drifted")
     source_roots = exact_fields(module_paths["source_roots"], {
         "manifest_version", "manifest_field", "repeatable", "ordered", "default",
         "max_roots", "shared_budget_with_include", "cli_option", "missing_root",
         "non_directory", "no_manifest", "test_runner",
+        "v1_manifest_default_source", "duplicate_default_roots",
     }, "source_roots")
     require(source_roots == {
         "manifest_version": 2, "manifest_field": "source", "repeatable": True,
@@ -210,12 +230,16 @@ def validate_phase_spec(payload: object) -> dict:
         "non_directory": "usage_error",
         "no_manifest": "root_parent_unless_cli_sources",
         "test_runner": "test_directory_last",
+        "v1_manifest_default_source": "only_when_dotted_import",
+        "duplicate_default_roots": "counted_separately",
     }, "source root contract drifted")
     require(module_paths["namespace"] == "full_dotted_path" and
             module_paths["shared_prefix"] is True and
             module_paths["max_components"] == 256 and
             module_paths["reserved_roots"] == ["std"] and
-            module_paths["stdlib_root"] == "private_read_only",
+            module_paths["stdlib_root"] == "private_read_only" and
+            module_paths["root_filename_policy"] ==
+            "non_ident_root_allowed_without_package_path",
             "module namespace contract drifted")
     require(module_paths["same_file_multiple_packages"] == "usage_error" and
             module_paths["duplicate_package_path"] == "first_source_root_wins",
@@ -228,7 +252,8 @@ def validate_phase_spec(payload: object) -> dict:
         "syntax", "underlying_types", "min_variants", "unique_variant_names",
         "unique_values", "default_start", "scoped_variants", "implicit_conversion",
         "integer_to_enum", "enum_to_integer_cast", "arithmetic", "bit_operations",
-        "trunc", "bitcast", "core_io", "switch", "exhaustive_switch_required",
+        "trunc", "bitcast", "core_io", "switch", "switch_semantics",
+        "exhaustive_switch_required",
         "lowering", "abi",
     }, "enums")
     require(enums["underlying_types"] ==
@@ -243,6 +268,8 @@ def validate_phase_spec(payload: object) -> dict:
         require(enums[key] is False, f"enum {key} must be false")
     require(enums["enum_to_integer_cast"] is True and enums["switch"] is True,
             "enum supported operations drifted")
+    require(enums["switch_semantics"] == "underlying_integer_value",
+            "enum switch semantics drifted")
     require(enums["lowering"] == "semantic_nominal_ir_underlying_integer" and
             enums["abi"] == "underlying_integer", "enum lowering drifted")
 
@@ -257,7 +284,8 @@ def validate_phase_spec(payload: object) -> dict:
     }, "diagnostic set drifted")
 
     api = exact_fields(spec["api"], {
-        "module", "api_version", "supported_scalar_types", "function_template",
+        "module", "api_version", "supported_scalar_types", "api_suffixes", "function_template",
+        "stdlib_structs",
         "user_structs", "zero_initialize", "oom_result", "free_nullptr",
         "invalid_free", "double_free", "zero_count", "size_overflow",
     }, "api")
@@ -267,12 +295,20 @@ def validate_phase_spec(payload: object) -> dict:
             set(api["supported_scalar_types"]) == SCALAR_TYPES and
             len(api["supported_scalar_types"]) == len(SCALAR_TYPES),
             "supported scalar types drifted")
+    require(api["api_suffixes"] == API_SUFFIXES, "stdlib API suffix mapping drifted")
+    require(api["stdlib_structs"] == {
+        "stdlib_node": {"alloc": "alloc_stdlib_node", "free": "free_stdlib_node"},
+    }, "stdlib struct API drifted")
     require(api["user_structs"] == "unsupported" and api["zero_initialize"] is True,
             "API allocation policy drifted")
     require(api["oom_result"] == "nullptr" and api["free_nullptr"] == "no-op",
             "API result policy drifted")
-    for key in ("invalid_free", "double_free", "zero_count", "size_overflow"):
+    for key in ("invalid_free", "zero_count", "size_overflow"):
         require(api[key] == "TC_RE_TRAP", f"API {key} policy drifted")
+    require(api["double_free"] == {
+        "address_not_reused": "TC_RE_TRAP",
+        "address_reused": "current_occupant",
+    }, "double-free policy drifted")
 
     registry = exact_fields(spec["registry"], {"revision", "typed_intrinsic", "reserved"},
                             "registry")
@@ -302,30 +338,72 @@ def validate_phase_spec(payload: object) -> dict:
     require(isinstance(metadata["reset"], str) and metadata["reset"],
             "metadata reset policy is empty")
 
+    heap = exact_fields(spec["heap"], {
+        "alignment", "min_block_bytes", "boundary_tag_location", "profiles",
+        "oom_result", "resource_exhaustion",
+    }, "heap")
+    require(heap["alignment"] == 16 and heap["min_block_bytes"] == 16 and
+            heap["boundary_tag_location"] == "metadata" and
+            heap["oom_result"] == "nullptr" and
+            heap["resource_exhaustion"] == "TC_RE_TRAP",
+            "heap policy drifted")
+    require(set(heap["profiles"]) == PROFILES, "heap profile set drifted")
+    for profile, budget in heap["profiles"].items():
+        exact_fields(budget, {"capacity_bytes", "metadata_capacity_bytes",
+                              "max_objects", "max_free_blocks",
+                              "object_table_hash_slots", "shadow_bytes"},
+                     f"heap budget {profile}")
+        require(all(type(budget[key]) is int and budget[key] > 0
+                    for key in budget), f"heap budget {profile} is invalid")
+        require(budget["capacity_bytes"] % 16 == 0 and
+                budget["shadow_bytes"] == (budget["capacity_bytes"] + 3) // 4,
+                f"heap geometry {profile} is inconsistent")
+        require(budget["max_free_blocks"] == 2 * budget["max_objects"] + 1 and
+                budget["object_table_hash_slots"] >= 2 * budget["max_objects"],
+                f"heap table bounds {profile} are inconsistent")
+        require(budget["metadata_capacity_bytes"] ==
+                metadata["profiles"][profile]["capacity_bytes"],
+                f"heap/metadata capacity {profile} drifted")
+        require(budget["max_objects"] == metadata["profiles"][profile]["max_objects"] and
+                budget["max_free_blocks"] ==
+                metadata["profiles"][profile]["max_free_blocks"],
+                f"heap/metadata object bounds {profile} drifted")
+
     objects = exact_fields(spec["objects"], {
-        "object_id_bits", "generation_bits", "initial_id", "initial_generation",
+        "object_id_bits", "slot_id_bits", "generation_bits", "initial_id",
+        "initial_slot_id", "initial_generation", "slot_allocation", "slot_reset",
         "exhaustion", "lookup", "field_subobjects",
+        "public_pointer_provenance",
     }, "objects")
-    require(objects["object_id_bits"] == 32 and objects["generation_bits"] == 16 and
-            objects["initial_id"] == 1 and objects["initial_generation"] == 1,
+    require(objects["object_id_bits"] == 32 and objects["slot_id_bits"] == 16 and
+            objects["generation_bits"] == 16 and
+            objects["initial_id"] == 1 and objects["initial_slot_id"] == 1 and
+            objects["initial_generation"] == 1 and
+            objects["slot_allocation"] == "lowest_free_slot" and
+            objects["slot_reset"] == "restart_at_1",
             "object handle constants drifted")
     require(objects["exhaustion"] == "TC_RE_TRAP", "object exhaustion policy drifted")
+    require(objects["public_pointer_provenance"] is False,
+            "public pointer provenance must remain disabled")
 
     allocator = exact_fields(spec["allocator"], {
-        "policy", "split", "coalesce", "alignment", "address_observability",
+        "policy", "split", "coalesce", "alignment", "min_block_bytes",
+        "boundary_tag_location", "address_observability",
     }, "allocator")
     require(allocator["policy"] == "address-ordered boundary-tag first-fit" and
-            allocator["split"] is True and allocator["alignment"] == 16,
+            allocator["split"] is True and allocator["alignment"] == 16 and
+            allocator["min_block_bytes"] == 16 and
+            allocator["boundary_tag_location"] == "metadata",
             "allocator policy drifted")
 
     compatibility = exact_fields(spec["compatibility"], {
-        "language_version", "contract_version", "core_syntax", "source_opcodes",
-        "diagnostics", "public_abi", "frozen_ir_shape",
+        "language_version", "contract_version", "core_syntax_changed", "source_opcodes_changed",
+        "diagnostics_changed", "public_abi_changed", "frozen_ir_shape_changed",
     }, "compatibility")
     require(compatibility == {"language_version": "0.0.54", "contract_version": 3,
-                              "core_syntax": True, "source_opcodes": False,
-                              "diagnostics": True, "public_abi": False,
-                              "frozen_ir_shape": False},
+                              "core_syntax_changed": True, "source_opcodes_changed": False,
+                              "diagnostics_changed": True, "public_abi_changed": False,
+                              "frozen_ir_shape_changed": False},
             "G17 compatibility boundary drifted")
 
     rollback = exact_fields(spec["rollback"], {
@@ -342,12 +420,21 @@ def validate_phase_spec(payload: object) -> dict:
     require([item.get("id") for item in oracles] ==
             [f"G17-OR-{index:02d}" for index in range(1, 13)],
             "G17 Oracle set drifted")
+    for item in oracles:
+        exact_fields(item, {"id", "kind", "description", "gates"}, f"Oracle {item['id']}")
+        require(set(item["gates"]) <= {"G17a", "G17b", "G17c"} and item["gates"],
+                f"Oracle {item['id']} gate applicability is invalid")
     mutations = spec["adversarial_mutations"]
     require(isinstance(mutations, list) and len(mutations) == 18,
             "G17 must declare eighteen mutations")
     require([item.get("id") for item in mutations] ==
             [f"G17-MUT-{index:02d}" for index in range(1, 19)],
             "G17 mutation set drifted")
+    for item in mutations:
+        exact_fields(item, {"id", "target", "expected_failure", "gates"},
+                     f"mutation {item['id']}")
+        require(set(item["gates"]) <= {"G17a", "G17b", "G17c"} and item["gates"],
+                f"mutation {item['id']} gate applicability is invalid")
     return spec
 
 
@@ -379,6 +466,12 @@ def selftest() -> int:
     value["module_paths"]["dotted_import_search"] = "importer_directory_first"
     mutants.append(("dotted-import-search", value))
     value = copy.deepcopy(base)
+    value["module_paths"]["single_component_std"] = "legacy_search"
+    mutants.append(("single-component-std", value))
+    value = copy.deepcopy(base)
+    value["module_paths"]["source_roots"]["v1_manifest_default_source"] = "always"
+    mutants.append(("v1-manifest-source-root", value))
+    value = copy.deepcopy(base)
     value["enums"]["integer_to_enum"] = True
     mutants.append(("enum-conversion", value))
     value = copy.deepcopy(base)
@@ -391,7 +484,16 @@ def selftest() -> int:
     value["registry"]["typed_intrinsic"]["params"] = ["usize", "usize"]
     mutants.append(("intrinsic-signature", value))
     value = copy.deepcopy(base)
-    value["compatibility"]["public_abi"] = True
+    value["api"]["stdlib_structs"]["stdlib_node"]["alloc"] = "alloc_node"
+    mutants.append(("stdlib-struct-api", value))
+    value = copy.deepcopy(base)
+    value["api"]["double_free"]["address_reused"] = "TC_RE_TRAP"
+    mutants.append(("double-free-reuse", value))
+    value = copy.deepcopy(base)
+    value["objects"]["slot_allocation"] = "highest_free_slot"
+    mutants.append(("slot-allocation", value))
+    value = copy.deepcopy(base)
+    value["compatibility"]["public_abi_changed"] = True
     mutants.append(("public-abi", value))
     value = copy.deepcopy(base)
     value["compatibility"]["language_version"] = "0.0.50"
@@ -399,6 +501,12 @@ def selftest() -> int:
     value = copy.deepcopy(base)
     value["adversarial_mutations"] = value["adversarial_mutations"][:-1]
     mutants.append(("mutation-set", value))
+    value = copy.deepcopy(base)
+    value["gates"][0]["tag"] = "gate-v0.0.54-g17a-r1"
+    validate_phase_spec(value)
+    value = copy.deepcopy(base)
+    value["gates"][0]["tag"] = "gate-v0.0.54-g17a-r0"
+    mutants.append(("invalid-revision-tag", value))
     for name, mutant in mutants:
         try:
             validate_phase_spec(mutant)

@@ -1,15 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:tc-compiler:release-evidence:1",
+  "$id": "urn:tc-compiler:release-evidence:2",
   "title": "TC release evidence manifest",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schema", "train", "release", "repository", "candidate", "gates",
-    "runs", "host_matrix", "artifacts", "created_at"
+    "runs", "host_matrix", "assembly_host", "artifacts", "created_at"
   ],
   "properties": {
-    "schema": { "const": "tc-release-evidence-v1" },
+    "schema": { "const": "tc-release-evidence-v2" },
     "train": { "type": "string", "pattern": "^R[0-9]+$" },
     "release": { "$ref": "#/$defs/release" },
     "repository": { "type": "string", "pattern": "^[^/\\s]+/[^/\\s]+$" },
@@ -25,6 +25,7 @@
       "minItems": 1,
       "items": { "$ref": "#/$defs/host" }
     },
+    "assembly_host": { "$ref": "#/$defs/hostIdentity" },
     "artifacts": {
       "type": "array",
       "minItems": 1,
@@ -64,17 +65,29 @@
     "gate": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["phase", "gate", "tag", "commit", "evidence_path", "evidence_sha256"],
+      "required": ["phase", "gate", "tag", "commit", "evidence"],
       "properties": {
         "phase": { "$ref": "#/$defs/version" },
         "gate": { "type": "string", "pattern": "^G[0-9]+[a-z]?$" },
         "tag": {
           "type": "string",
-          "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-g[a-z0-9]+(?:-corrective-[1-9][0-9]*|-r[1-9][0-9]*)?)?$"
+          "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-g[a-z0-9]+)?(?:-r[1-9][0-9]*)?$"
         },
         "commit": { "$ref": "#/$defs/commit" },
-        "evidence_path": { "type": "string", "minLength": 1 },
-        "evidence_sha256": { "$ref": "#/$defs/sha256" }
+        "evidence": { "$ref": "#/$defs/gateEvidenceRef" }
+      }
+    },
+    "gateEvidenceRef": {
+      "type": "object", "additionalProperties": false,
+      "required": ["workflow", "run_id", "event", "ref", "artifact", "path", "sha256"],
+      "properties": {
+        "workflow": { "type": "string", "minLength": 1 },
+        "run_id": { "type": "integer", "minimum": 1 },
+        "event": { "enum": ["push", "workflow_dispatch"] },
+        "ref": { "type": "string", "minLength": 1 },
+        "artifact": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
       }
     },
     "runs": {
@@ -103,11 +116,17 @@
     "host": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["os", "arch", "runner_label", "report_path", "report_sha256", "test_ids"],
+      "required": ["os", "arch", "runner_label", "runner_name", "workflow", "run_id", "event", "ref", "toolchain_manifest_sha256", "report_path", "report_sha256", "test_ids"],
       "properties": {
         "os": { "type": "string", "minLength": 1 },
         "arch": { "type": "string", "minLength": 1 },
         "runner_label": { "type": "string", "minLength": 1 },
+        "runner_name": { "type": "string", "minLength": 1 },
+        "workflow": { "type": "string", "minLength": 1 },
+        "run_id": { "type": "integer", "minimum": 1 },
+        "event": { "enum": ["push", "workflow_dispatch"] },
+        "ref": { "type": "string", "minLength": 1 },
+        "toolchain_manifest_sha256": { "$ref": "#/$defs/sha256" },
         "report_path": { "type": "string", "minLength": 1 },
         "report_sha256": { "$ref": "#/$defs/sha256" },
         "test_ids": {
@@ -116,6 +135,15 @@
           "uniqueItems": true,
           "items": { "type": "string", "minLength": 1 }
         }
+      }
+    },
+    "hostIdentity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["os", "arch", "runner_label"],
+      "properties": {
+        "os": { "type": "string", "minLength": 1 },
+        "arch": { "type": "string", "minLength": 1 },
+        "runner_label": { "type": "string", "minLength": 1 }
       }
     },
     "artifact": {

@@ -16,9 +16,9 @@
 
 ### 1.1 范围
 
-- G17a：source root、规范包身份、`import a.b`、共享前缀、旧单组件 import 兼容、`std.*` 保留根和驱动预扫描。
+- G17a：source root、规范包身份、`import a.b`、共享前缀、旧单组件 import 兼容、v1 manifest 条件默认 `src`、`std.*` 保留根和驱动预扫描。
 - G17b：最小核心枚举、名义类型、限定枚举器、CT、诊断和底层整数 lowering。
-- G17c：SLI manifest、类型描述符 side table、metadata 区、代际对象、checked shadow、typed allocator 和 `std.mem`。
+- G17c：SLI manifest、per-profile 类型描述符 side table、metadata 区、内部槽位代际、checked shadow、typed allocator 和 `std.mem`；v1 标准库结构体固定为 `stdlib_node`。
 
 ### 1.2 产品结果
 
@@ -30,7 +30,7 @@ import std.mem
 var p: ptr<int32> = call std.mem.alloc_i32, 4
 ```
 
-并在 VM/AOT 上获得一致的零初始化、store/load、free、对象身份和 checked 行为；标准库获得后续 Region 和 I/O 可复用的模块路径、枚举、SLI、类型描述符和 metadata 基础。
+并在 VM/AOT 上获得一致的零初始化、store/load、free、当前 LIVE 对象身份和 checked 行为；裸指针不承诺地址复用后的 provenance。标准库获得后续 Region 和 I/O 可复用的模块路径、枚举、SLI、类型描述符和 metadata 基础。
 
 ### 1.3 非目标
 
@@ -51,7 +51,7 @@ var p: ptr<int32> = call std.mem.alloc_i32, 4
 | G17b | 最小核心枚举 | G16c | `gate-v0.0.54-g17b` |
 | G17c | 动态内存与 `std.mem` | G17a | `gate-v0.0.54-g17c` |
 
-G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必须先成为可解析模块。三个 gate 全部通过，0.0.54 阶段才能关闭。
+G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必须先成为可解析模块，但不依赖 G17b。三个 gate 全部通过，0.0.54 阶段才能关闭。
 
 ## 3. 能力矩阵
 
@@ -60,7 +60,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 | Package 模型与点号模块路径 | 必选 | 必选 | 必选 | source root、规范包身份、旧 import 兼容、`std.*` 和驱动预扫描 |
 | 枚举 | 必选 | 必选 | 必选 | SEM 名义类型，IR 底层整数 |
 | typed alloc/free | 必选 | 必选 | 必选 | 标量和标准库结构体 |
-| 代际对象句柄 | 必选 | 必选 | 必选 | 不静默回绕 |
+| 内部槽位代际 | 必选 | 必选 | 必选 | 槽位 generation 不静默回绕；不构成裸指针 provenance |
 | metadata 区 | 必选 | 必选 | 必选 | 独立于语言堆 |
 | checked shadow | 必选 | 必选 | 必选 | checked 只增加 UB 检测 |
 | 用户结构体生成 | 不支持 | 不支持 | 不支持 | 后续独立冻结 |
@@ -78,9 +78,9 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 
 出口：`toolchain.g17_contract`、`toolchain.release_catalog`、`docs.cleanup` 通过；PhaseSpec 状态变为 `frozen` 并绑定 M0 提交。
 
-### M1：并行实现 G17a 与 G17b
+### M1a：实现 G17a
 
-#### M1a / G17a
+#### 范围与交付
 
 - `tc-project = 2`、`source` 字段和 CLI `--source`；
 - SYN 保留点号 import 路径；
@@ -92,7 +92,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - AOT driver、`tc --test`、诊断 JSON 和显示路径同步；
 - 生成 G17a evidence 和 `gate-v0.0.54-g17a`。
 
-#### M1b / G17b
+### M1b：实现 G17b
 
 - SYN 解析枚举声明和枚举器；
 - SEM 建立名义枚举事实、可见性和诊断；
@@ -101,12 +101,12 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - 增加 4 个诊断码并更新生成表；
 - 生成 G17b evidence 和 `gate-v0.0.54-g17b`。
 
-### M2：G17c 基础
+### M2：G17c 基础（依赖 M1a，不依赖 M1b）
 
 - 实现保留 `std` 身份、私有 include root 和 SLI manifest 校验；
-- 实现由冻结 `TcType`/`TcStructDef` 生成 side table；
+- 实现由冻结 `TcType`/`TcStructDef` 和当前 profile 生成 per-profile side table；
 - 实现 metadata 区初始化、预算、耗尽和重置；
-- 实现对象描述符、代际句柄、对象表和 checked shadow；
+- 实现对象描述符、内部槽位代际、对象表和 checked shadow；
 - 实现字段子对象派生。
 
 ### M3：G17c 分配器与 intrinsics
@@ -122,8 +122,8 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - 发布 `std.mem` 具体 API 和独立 stdlib 版本；
 - 完成分配器、指针、schema、枚举、模块路径和诊断顺序 Oracle；
 - 完成四 profile、W32/W64、差分、确定性和对抗；
-- 生成 G17c evidence 和 `gate-v0.0.54-g17c`；
-- 最终候选生成 Release Evidence，绑定三个 gate。
+- 生成 G17c evidence、`gate-v0.0.54-g17c` 和可选 G17 Phase Evidence；
+- 不生成正式 Release Evidence；R2 正式 Release Evidence 在 G19b 通过后绑定列车全部 gate。
 
 ## 5. 测试体系
 
@@ -173,7 +173,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 8. metadata 区独立记账，不借用语言堆、帧或设备区；
 9. 独立 Oracle、正式变异、完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过；
 10. 三个 annotated gate tag 精确指向各自 evidence commit，并均为最终候选祖先；
-11. Release Evidence 绑定三个 gate、CI/ASan/G11、host matrix 和 artifact 哈希；
+11. 0.0.54 只生成 Gate/Phase Evidence；R2 最终 Release Evidence 绑定列车全部 gate、CI/ASan/G11、host matrix 和 artifact 哈希；
 12. 无 SKIP；R2/`v0.0.56` 目录和发布流程保持一致。
 
 ## 8. 复现入口

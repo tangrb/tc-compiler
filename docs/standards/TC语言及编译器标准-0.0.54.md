@@ -2,7 +2,7 @@
 
 > **版本**：0.0.54
 > **契约版本**：3
-> **文档状态**：草案；G17a/G17b 的 M0 冻结后适用于工具链 0.0.54。
+> **文档状态**：草案（工具链 0.0.54）。
 > **目标字长**：32 位与 64 位均为正式平台字长（`W ∈ {32, 64}`）。
 > **规范性引用**：IEEE 754-2019（二进制浮点）、AAPCS64/AAPCS32（ARM ABI 2024Q3，含 2021Q1 Rule C.4 澄清）、RISC-V ELF psABI v1.0。
 > **诊断集**：**91** 码 = 76 个 `TC_CE_*` + 15 个 `TC_RE_*`（完整表见 §13.3）。
@@ -50,7 +50,7 @@ TC 是带类型的三地址码/伪汇编：一行一条指令，声明与指令�
 ### 0.3 规范约定
 
 - **必须 / 禁止 / 仅可 / 不得**：一致性要求；**应当 / 建议**：实现或风格建议；**可以**：实现自由，但不得改变可观察行为。
-- **规范效力**：本文的语言规则与编译器实现要求均为规范性要求。设计文档、实现约定和测试计划不得增加、放宽、替代或优先于本文；冲突时以本文为准。
+- **规范效力**：本文的语言规则与编译器实现要求均为规范性要求，且本文自包含。任何其它材料不得增加、放宽、替代或优先于本文；冲突时以本文为准。
 - **阶段**：LEX（词法）→ SYN（语法）→ IMPORT（导入解析，SEM 子阶段）→ SEM（静态语义）→ CT（常量求值）→ RT（运行时）。
 - **首个诊断**：按 §13.2 的阶段顺序优先、模块遍历顺序次之、再源序/专用码选取；报告后停止。运行时按执行顺序取首个 trap。
 - **已定义程序**：不存在 UB 的程序。安全代码不得产生 UB；unsafe 代码可以产生 UB。
@@ -410,7 +410,7 @@ end
 - 枚举器限定访问：本模块为 `E.V`，导入模块为 `m.E.V` 或 `a.b.E.V`；裸枚举器名 → `TC_CE_UNDEFINED_NAME`。枚举器不进入模块成员命名空间。
 - `public enum` 同时公开类型和全部枚举器；`private enum` 的类型和枚举器都只能在本模块访问。公开签名或公开字段使用私有枚举 → `TC_CE_PRIVATE_TYPE`；其它私有访问 → `TC_CE_PRIVATE_ACCESS`。
 - 枚举宽度、`sizeof`、布局和 ABI 分类完全复用底层整数。`ptr<E>` 的宽度仍为 `usize`。
-- 枚举支持 `copy`、`eq`/`ne`、`lt`/`le`/`gt`/`ge`、`switch` 和 `sizeof`；比较按底层整数值进行。`switch` 仍要求默认标签，不要求穷尽。
+- 枚举支持 `copy`、`eq`/`ne`、`lt`/`le`/`gt`/`ge`、`switch` 和 `sizeof`；比较按底层整数值进行。`switch` 接受枚举，并按底层整数值复用整数 `switch` 的映射：`0 ≤ v < d` 进入 `Lv`，其它值进入最后的默认标签 `Ld`；不按枚举器声明序号映射。`switch` 仍要求默认标签，不要求穷尽。
 - 允许 `cast` 枚举 → 底层整数；首版禁止整数 → 枚举、算术、位运算、`trunc`、`bitcast` 和核心 `read`/`write`/`writeln`。非法类别 → `TC_CE_TYPE_MISMATCH`。
 - 枚举器是编译期常量，可用于 `const`/`static var` 初始化器和跨模块 CT。
 - 实现可以在冻结 IR 前将枚举降低为底层整数，但不得改变 SEM 阶段的名义类型、可见性、诊断或 CT 结果。
@@ -562,7 +562,7 @@ Analyze 入口创建类型表；Pass1 对声明类型做 intern；Pass2 对 `cas
 
 ### 4.1 文件、模块、模式
 
-- 一个 `.tc` 文件 = 一个模块；文件名（去 `.tc`）必须是合法标识符。模块在 source root 下的相对路径由目录组件与最终文件名组成，例如 `src/a/b.tc` 的规范包路径为 `a.b`。
+- 一个 `.tc` 文件 = 一个模块。只有通过 source-root package 映射获得规范包路径的模块，才要求其根内相对路径的所有组件和最终文件名均为合法标识符，例如 `src/a/b.tc` 的规范包路径为 `a.b`。根模块保留旧行为：文件名可以不是合法标识符，只是不具有规范包路径；旧单组件 `import m` 的目标仍恒为 `m.tc`。
 - source root 是工程模型定义的有序根目录；`tc.project` 的 `source` 字段、CLI `--source` 和隐式测试根共同确定本轮编译的 source root 序列。
 - 同一模块实例在一轮编译中只能拥有一个规范包路径；同一文件身份经不同包路径可达属工程/用法错误，不产生语言诊断。
 - 首条有效行必须是 `#program` 或 `#lib`；恰好一个；未声明模式、重复模式、模式后出现另一模式 → `TC_CE_SYNTAX`（SYN）。
@@ -615,11 +615,13 @@ import std.mem
 ```
 
 - 导入路径由一个或多个 `IDENT` 组件组成。单组件 `import m` 保持旧规则：导入文件所在目录 → include 根目录（按顺序）→ 首个匹配的 `m.tc`。
+- 单组件 `import std` 是保留根特例：只搜索工具链私有标准库 source root；私有根不存在 `std.tc` 时报告 `TC_CE_IMPORT_NOT_FOUND`，不得回退到用户 source root、include root 或当前目录。
 - 点号 `import a.b` 只从 source roots 解析：`a.b` 映射为 `<source-root>/a/b.tc`，`std.mem` 映射为工具链私有标准库 source root 下的 `std/mem.tc`。点号 import 不使用导入文件所在目录或 include roots。
 - source roots 按 manifest `source`、CLI `--source`、隐式测试根的顺序排列；首个匹配胜出。同一包路径在多个 source roots 出现时，后续根不参与该包路径解析。
+- `tc-project = 1` manifest 未声明 `source` 时，单组件 import 不补入隐式 source root；只有使用点号 import 时才加入缺省 `src` source root 并计入 source/include 共享根预算。重复的缺省根按两个逻辑根计数，不静默去重。
 - 无 manifest 且未提供 CLI `--source` 时，root 模块父目录作为隐式 source root；提供 CLI source roots 时不加入该隐式根。`tc --test` 把当前测试目录作为最后一个隐式 source root。
 - 路径中的中间组件必须是目录；不得出现空组件、`.`、`..` 或非标识符组件。
-- 路径组件总数不得超过实现文档规定的上限；0.0.54 固定为 256。超限属实现资源错误，不产生语言诊断。
+- 路径组件总数固定为 256；超限属实现资源错误，不产生语言诊断。
 - source root 与 include root 均属环境定义；实现必须文档化。解析是确定的：首个匹配胜出，不产生 `AMBIGUOUS`。
 - 找不到目标文件 → `TC_CE_IMPORT_NOT_FOUND`。
 - 目标文件必须是 `#lib`；导入 `#program` → `TC_CE_IMPORT_NOT_LIB`。
@@ -986,7 +988,7 @@ OUT[其他指令] = IN[n]
 | `return` | `_ = return [x]` | — | control | 无 | safe |
 | `trap` | `_ = trap` | — | control | `TC_RE_TRAP` | safe |
 
-- `switch`：`x` 必须为整数（否则 `TC_CE_SWITCH_TYPE`）；标签为 `L0, …, Ld`，`0→L0, 1→L1, …, d−1→Ld−1`；其它（含负数、`x ≥ d`）→ `Ld`（最后一个标签，必须有）。零标签违反 opcode 形状 → `TC_CE_OPERAND_COUNT`，不是 `TC_CE_SWITCH_TYPE`。
+- `switch`：`x` 必须为整数或枚举（否则 `TC_CE_SWITCH_TYPE`）；标签为 `L0, …, Ld`，`0→L0, 1→L1, …, d−1→Ld−1`；其它（含负数、`x ≥ d`）→ `Ld`（最后一个标签，必须有）。枚举按底层整数值解释，稀疏值和负值与整数规则一致进入默认标签。零标签违反 opcode 形状 → `TC_CE_OPERAND_COUNT`，不是 `TC_CE_SWITCH_TYPE`。
 - `return`：`void` 函数无操作数；非 `void` 必须有操作数，类型严格等于返回类型。
 - `trap`：立即以 `TC_RE_TRAP` 终止。
 - 标签是声明 `label L:`，不是指令；同一函数/程序的标签命名空间内唯一。
@@ -1067,7 +1069,7 @@ OUT[其他指令] = IN[n]
 
 - 整数按数学值；无符号非负；`bool` 的 `eq`/`ne` 按真值。
 - 浮点按 IEEE 普通比较谓词；NaN unordered；不触发 strict trap。
-- `eq/ne/lt/le/gt/ge` 的结果是 `bool`；`T` 必须是整数/浮点；`eq/ne` 也接受 `bool`。
+- `eq/ne/lt/le/gt/ge` 的结果是 `bool`；`T` 必须是整数/浮点/枚举；`eq/ne` 也接受 `bool`。枚举比较要求两个操作数严格同一枚举类型，并按底层整数值比较。
 - 指针/`fnptr` 用专用 op（§6.2.5/§6.2.6）。
 
 ### 6.6 转换与字面量
@@ -1143,7 +1145,7 @@ OUT[其他指令] = IN[n]
 
 - 标签在函数/程序内建立**独立的标签命名空间**（与值名分离）；`label L:` 声明；分支位置 `br L` 解析标签。
 - `br_if c, L`：`c` 为 `bool`；true 跳转。
-- `switch x, L0,…,Ld`：整数；越界→`Ld`。
+- `switch x, L0,…,Ld`：整数或枚举；枚举按底层整数值映射，越界→`Ld`。
 - `return`：见 §9.3。
 - `trap`：立即 `TC_RE_TRAP`。
 - 函数末尾与缺失返回规则见 §8.7.3；`void` 函数可隐式返回，`#program` 可正常终止。
@@ -1243,7 +1245,7 @@ OUT[其他指令] = IN[n]
   raw line span。
   asm 不是 terminator，不改变 TC CFG、调用图或不可达代码规则；`out`/`inout` 不改变 DI，作为
   `var` 初始化器时按 §5.2/§5.4 参与 DI。
-- 控制指令：标签重名 `TC_CE_DUPLICATE_LABEL`；目标不存在 `TC_CE_LABEL_NOT_FOUND`；标签与值名分属不同命名空间。`br_if` 条件必须是 `bool`，否则 `TC_CE_CONDITION_TYPE`；`switch` 操作数必须是整数，否则 `TC_CE_SWITCH_TYPE`；`switch` 的 default 标签必须存在。`return` 只在函数体内；`#program` 顶层报告 `TC_CE_RETURN_OUTSIDE_FUNCTION`；形态不符 `TC_CE_RETURN_FORM`；类型不符 `TC_CE_RETURN_TYPE`。非 `void` 函数的到达 `end` 路径报告 `TC_CE_MISSING_RETURN`；判定见 §8.7.3。
+- 控制指令：标签重名 `TC_CE_DUPLICATE_LABEL`；目标不存在 `TC_CE_LABEL_NOT_FOUND`；标签与值名分属不同命名空间。`br_if` 条件必须是 `bool`，否则 `TC_CE_CONDITION_TYPE`；`switch` 操作数必须是整数或枚举，否则 `TC_CE_SWITCH_TYPE`；枚举按底层整数值映射，`switch` 的 default 标签必须存在。`return` 只在函数体内；`#program` 顶层报告 `TC_CE_RETURN_OUTSIDE_FUNCTION`；形态不符 `TC_CE_RETURN_FORM`；类型不符 `TC_CE_RETURN_TYPE`。非 `void` 函数的到达 `end` 路径报告 `TC_CE_MISSING_RETURN`；判定见 §8.7.3。
 
 ---
 
@@ -1373,14 +1375,13 @@ OUT[其他指令] = IN[n]
   恢复 clobber，必须证明所有输出地址均不依赖任何被 clobber 的寄存器。
 - raw asm 不产生新的 `TC_RE_*`；checked build 不在 raw body 内插入 TC 检查。
 - raw body 只能引用平台档案 `asm_external_symbols` 中的外部符号，不得定义非托管符号、点号符号
-  候选或保留符号。四个正式 profile 在 0.0.50 中默认该集合为空。测试Descriptor 是 fixture
-  manifest 子用例记录中的可选 `asm_external_symbols` 名称数组；`name` 匹配
-  `[A-Za-z_][A-Za-z0-9_.$]*`，因此不得以 `.` 或 `$` 开头。每个名称作为完整符号，从首字符开始应用
-  §7.4 的保留前缀规则：`my_tc_x`、`foo.tc_bar` 不命中，`tc_foo`、`__tc_foo` 必须拒绝。section
-  symbol 与 mapping symbol 名称不得进入 `A`。0.0.50 不提供 `weak` 标记或未定义 weak 引用路径。
-  数组顺序即平台档案中的有序集合顺序；名称不得重复，重复项属于非法 descriptor。测试 harness
-  通过私有测试接口注入该描述符；它不是公开 CLI、源码语法或 C ABI，正式 profile 不得被源码或公开
-  入口修改。未解析符号由链接器失败关闭。
+  候选或保留符号。四个正式 profile 在 0.0.50 中默认该集合为空。平台档案可由实现定义的私有输入
+  显式扩展该有序集合；扩展项 `name` 匹配 `[A-Za-z_][A-Za-z0-9_.$]*`，因此不得以 `.` 或 `$` 开头。
+  每个名称作为完整符号，从首字符开始应用 §7.4 的保留前缀规则：`my_tc_x`、`foo.tc_bar` 不命中，
+  `tc_foo`、`__tc_foo` 必须拒绝。section symbol 与 mapping symbol 名称不得进入 `A`。0.0.50 不提供
+  `weak` 标记或未定义 weak 引用路径。数组顺序即平台档案中的有序集合顺序；名称不得重复，重复项
+  使该输入非法。该输入不是源码语法或 C ABI，正式 profile 不得被源码或公开入口修改。未解析符号由
+  链接器失败关闭。
 - 汇编后、链接前执行按来源区分的对象符号审计。令 `U_asm` 为 raw asm 引入的未定义符号，
   `U_compiler` 为编译器生成代码引入的未定义符号，`D_compiler` 为编译器输出定义集，
   `D_runtime` 为链接前可确定的运行时归档符号表与链接脚本定义集合，`A` 为 `asm_external_symbols`，
@@ -1393,12 +1394,12 @@ OUT[其他指令] = IN[n]
   集合反推；本地重定位符号不进入 `U_asm`。
 - mapping symbol 的排除仅适用于汇编器生成的 LOCAL mapping symbol；raw asm 引入的同名 GLOBAL
   UND `$d` 等必须进入 `U_asm`。实体无法按绑定、类型、section、relocation 符号索引和来源映射区分时
-  按 `INTERNAL`（71）失败关闭。私有测试可构造非法内部 `A` 状态验证失败关闭，但该状态不得进入合法
-  descriptor。raw asm 不得借用编译器运行时符号绕过 `A`。
+  按 `INTERNAL`（71）失败关闭。任何内部状态若不能满足上述集合约束，必须失败关闭，不得进入合法
+  平台档案。raw asm 不得借用编译器运行时符号绕过 `A`。
 - 源码中的 `.weak`/`.comm` 按 §7.2 报告 `TC_CE_SYNTAX`；非源码注入的 raw weak/common 定义按
   `UNAVAILABLE`（70）拒绝，来源映射失败按 `INTERNAL`（71）失败关闭。0.0.50 不保留未定义 weak
   引用。对象符号审计不承担 directive 检测。具体实体分类、literal pool/relaxation 处理和来源映射
-  机制见设计 §8.5；该机制不得放宽上述不变式。
+  机制由实现确定，且不得放宽上述不变式。
 - 编译器独占 asm 行表和来源信息；raw body 不得发射 `.loc`/`.file`/`.cfi_*`。每个 raw line 均保留
   独立源码 span；`--debug` 为产生目标地址的 raw line（指令行、托管标签行）发射 `.loc` 与 DWARF
   行记录。空行和纯注释行保留 span，但不要求独立机器码行记录。`--debug` 不得改变非 debug 代码
@@ -1489,7 +1490,7 @@ label L2:
 label L_end:
 ```
 
-- `x` 必须是整数（否则 `TC_CE_SWITCH_TYPE`）；`0→L0, 1→L1, …, n−1→Ln−1`；其它（含负数）→最后一个标签 `Ld`。
+- `x` 必须是整数或枚举（否则 `TC_CE_SWITCH_TYPE`）；`0→L0, 1→L1, …, n−1→Ln−1`；其它（含负数）→最后一个标签 `Ld`。枚举按底层整数值映射，不按枚举器序号映射。
 - 最后一个标签是默认分支，必须有。
 
 ### 8.6 函数返回
@@ -1865,6 +1866,7 @@ end
 
 - 格式化输出、字符串、数组/切片、分配、容器、错误处理属于运行时库；它们可以调用核心指令，但不得改变核心语义。
 - 运行时库的 API 不在本标准中定义；本标准只保证核心 I/O 的确定性；宿主对象遵循 §3.12 的对象/边界/生命期规则。
+- 使用裸 `ptr<T>` 的手动堆分配不承诺指针 provenance。对象释放后若地址尚未复用，checked build 可检测悬垂/已释放访问；若地址已被新对象复用，旧指针与新指针在地址层不可区分，访问按当前对象处理。库的 `free` 只能校验并释放当前地址 occupant，不能识别地址复用前的旧指针代际。
 - 需要文本标签/格式化时，由库提供；核心不引入字符串字面量。
 
 ### 12.5 无文件/参数/环境
@@ -2233,7 +2235,7 @@ end
 | asm ABI | AAPCS64/AAPCS32（ARM ABI 2024Q3，含 2021Q1 Rule C.4 澄清）或 RISC-V ELF psABI v1.0 的 ILP32 soft-float；raw asm 调用必须遵循对应 ABI |
 | asm 栈对齐 | AArch64 16 字节、ARM32 8 字节、RISC-V32 16 字节 |
 | asm 保留状态 | SP、frame/static base、返回地址寄存器（AArch64 `x30`/`lr`、ARM32 `r14`/`lr`、RISC-V32 `ra`）、调用深度、帧表、checked shadow、浮点控制/状态寄存器、FP/SIMD 数据寄存器及平台保留寄存器 |
-| asm 外部符号 | `asm_external_symbols` 有序名称集合；四个正式 profile 在 0.0.50 中默认空集，测试Descriptor 按 §7.5 的 manifest 字段显式扩展；名称不得以 `.` 或 `$` 开头，点号符号候选、section symbol、mapping symbol 与编译器保留命名空间始终禁止引用，0.0.50 不提供 weak 标记 |
+| asm 外部符号 | `asm_external_symbols` 有序名称集合；四个正式 profile 在 0.0.50 中默认空集，平台档案可由实现定义的私有输入按 §7.5 显式扩展；名称不得以 `.` 或 `$` 开头，点号符号候选、section symbol、mapping symbol 与编译器保留命名空间始终禁止引用，0.0.50 不提供 weak 标记 |
 
 selector 与 profile 的对应关系固定为：`aarch64` 匹配 `aarch64-linux-user` 与
 `aarch64-baremetal`，`arm32` 匹配 `arm32-baremetal`，`riscv32` 匹配 `riscv32-baremetal`。

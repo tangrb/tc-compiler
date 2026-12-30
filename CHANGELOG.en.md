@@ -4,12 +4,12 @@
 
 ### Delivery
 
-- Refined the 0.0.54 planning draft: language 0.0.54/contract 3 adds source roots, canonical package identity, dotted module paths and minimal enums; G17 is split into G17a/G17b/G17c, with PhaseSpec, schemas, release catalog and `toolchain.g17_contract` synchronized to the three-gate structure and a 91-code diagnostic target.
-- Added the release catalog, Release Evidence manifest and independent `release-evidence.yml`: formal release tags are restricted to registered train endpoints, and the final candidate binds all gates, CI/ASan/G11, host matrix and artifact hashes. Release Evidence dispatches candidate CI/ASan and can select a dedicated macOS runner through `TC_RELEASE_MACOS_RUNNER`. It creates the tag and publishes without rerunning full CI/ASan for the tag. Starting with 0.0.54, milestone and corrective tags are no longer created.
-- Added 0.0.53/G16c for compile-performance architecture and algorithmic complexity, and made it a mandatory prerequisite for G17 standard-library implementation. R1/`v0.0.52` remains unchanged.
-- Froze G16c M0–M3 with rollback point `m3-v0.0.53`: delivered the compile-performance architecture, deterministic fixtures/reports and frontend indexes; all three backends now share a dynamic ordered source-file table and deterministic hash, the fixed 256-file limit is removed, and 255/256/257 artifact boundaries, trap/location references, OOM/cleanup and product adversaries are covered.
-- Implemented M4 Bfc scale/fit and paired reports, formal `G16c-MUT-01`–`G16c-MUT-16` evidence, and fail-closed G16c evidence-bundle generation/validation. G16c is PASS on clean candidate `e621cff2`, with annotated rollback tag `gate-v0.0.53-g16c`; the G17 prerequisite is satisfied.
-- Extended CI/Release with G16c host-bound performance evidence, B1–Bfc reports, formal mutations and ASan bundle assembly, plus R2 cross-version gate-tag/N/A validation.
+- Refined the 0.0.54/G17 M0 v2 design draft: language 0.0.54/contract 3 adds source roots, canonical package identity, dotted module paths and minimal enums. Enum `switch` uses underlying integer values, bare pointers do not promise provenance after address reuse, and G17c defines explicit heap/metadata budgets, per-profile type descriptors, internal slot generations and concrete `std.mem` APIs.
+- Split G17 into G17a/G17b/G17c and M1 into parallel M1a/M1b; G17c depends only on M1a. PhaseSpec, schemas, the release catalog and `toolchain.g17_contract` now use the three-gate structure with a 91-code diagnostic target.
+- Upgraded the release model to separated Gate/Phase/Release Evidence: the catalog records immutable gate evidence references, generic semantic verification and measurement-host-report derivation are available, and single-gate/subgate revision tags are supported. Version 0.0.54 M4 does not create formal Release Evidence; the R2 endpoint does.
+- Added `tests/tools/g17_evidence.py` and `tests/tools/gate_evidence.py`, which fail closed on failed evidence, missing items, dirty worktrees, wrong tags, artifact drift and forged host identity.
+- Fixed the 0.0.54 G17 machine contracts: evidence accepts revision tags and distinguishes failed evidence, release catalog/evidence reject corrective tags from 0.0.54 onward, private contract schemas cover module paths, SLI, metadata and allocator constraints, and validators bind contract/provenance/closeout/tag identity.
+- G16c is PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied.
 
 ## [0.0.52]
 

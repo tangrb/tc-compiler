@@ -56,7 +56,8 @@ SUPPORTED_SCHEMA_KEYWORDS = frozenset({
     "$schema", "$id", "$ref", "$defs", "title", "description", "type",
     "const", "enum", "pattern", "minLength", "maxLength", "minimum",
     "maximum", "format", "required", "properties", "items", "minItems",
-    "maxItems", "additionalProperties", "allOf", "anyOf", "contains", "if", "then",
+    "maxItems", "uniqueItems", "additionalProperties", "allOf", "anyOf", "oneOf",
+    "contains", "if", "then", "else",
 })
 
 
@@ -172,6 +173,10 @@ def validate(value, schema: dict, root: dict | None = None, path: str = "$") -> 
             raise EvidenceError(f"{path}: too few items")
         if "maxItems" in schema and len(value) > schema["maxItems"]:
             raise EvidenceError(f"{path}: too many items")
+        if schema.get("uniqueItems") is True:
+            for index, child in enumerate(value):
+                if any(_json_equal(child, previous) for previous in value[:index]):
+                    raise EvidenceError(f"{path}: duplicate array item")
         if "contains" in schema and not any(
                 _schema_matches(child, schema["contains"], root, f"{path}[{index}]")
                 for index, child in enumerate(value)):
@@ -181,9 +186,14 @@ def validate(value, schema: dict, root: dict | None = None, path: str = "$") -> 
     if "anyOf" in schema and not any(
             _schema_matches(value, child, root, path) for child in schema["anyOf"]):
         raise EvidenceError(f"{path}: no anyOf alternative matched")
+    if "oneOf" in schema and sum(
+            _schema_matches(value, child, root, path) for child in schema["oneOf"]) != 1:
+        raise EvidenceError(f"{path}: expected exactly one oneOf alternative to match")
     if "if" in schema and _schema_matches(value, schema["if"], root, path):
         if "then" in schema:
             validate(value, schema["then"], root, path)
+    elif "if" in schema and "else" in schema:
+        validate(value, schema["else"], root, path)
 
 
 def load_json(path: Path):

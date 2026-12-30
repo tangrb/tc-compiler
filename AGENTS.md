@@ -11,7 +11,7 @@
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 后续 0.0.51–0.0.61 开发顺序见 `docs/plans/TC开发目标规划-0.0.51-0.0.61.md`；
 每个必需 gate 生成不可变回滚 tag：单 gate 使用 `gate-vX.Y.Z`，子 gate 使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时记录显式 N/A。正式 Release 按 R0–R4 列车批量执行，列车成员与 tag/commit 由 `docs/releases/trains.json` 统一登记，并验证所有 gate tag 为最终候选提交的祖先及最终候选的签名 Release Evidence。0.0.52 分为
-G16a/G16b；0.0.53 新增 G16c 编译性能架构与算法复杂度门禁，并作为 G17 的强制前置；0.0.54 分为 G17a source root/package 模型与点号模块路径、G17b 最小枚举与 G17c SLI/类型描述符/metadata/代际对象；0.0.55 建设固定深度 Region；
+G16a/G16b；0.0.53 新增 G16c 编译性能架构与算法复杂度门禁，并作为 G17 的强制前置；0.0.54 分为 G17a source root/package 模型与点号模块路径、G17b 最小枚举与 G17c SLI/类型描述符/metadata/内部槽位代际；0.0.55 建设固定深度 Region；
 0.0.56 分为 G19a 调用方缓冲 I/O 与 G19b Region 格式化；0.0.57–0.0.58 仅保留确定性中断与静态任务；
 0.0.59 冻结私有目标边界；0.0.60 分为 G23a 执行事实层与 G23b VM 运行态，0.0.61 交付 G24，且 G24 只依赖 G23a。
 固定缓冲区标准库、字符串标准库、核心数组、核心字符串/字面量、源码级 C FFI、通用并发及
@@ -30,8 +30,9 @@ G15 PASS，v0.0.51 已正式发布。
 0.0.52 G16a/G16b PASS，v0.0.52 已正式发布；active rollback tag 记录在 PhaseSpec 中。
 当前开发分支为 `tc-0.0.54`；
 G16c M0–M4 已完成并 PASS：SEM/IRGen 局部、成员/字段、CT/IR/标签索引、动态 AOT source-file 表、
-性能遥测、Bfc 规模/拟合、正式变异与 evidence bundle 均已交付。evidence commit 为 `e621cff2`，
-annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；G17 的前置条件已满足。0.0.54 起使用 release catalog、
+性能遥测、Bfc 规模/拟合、正式变异与 evidence bundle 均已交付。active evidence commit 为
+`9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为
+`gate-v0.0.53-g16c-corrective-4`；G17 的前置条件已满足。0.0.54 起使用 release catalog、
 Release Evidence 和远程 tag 校验，不再创建 milestone/corrective tag。
 相关入口为 `toolchain.frontend_performance_*`、`frontend.performance_*`、
 `adversarial.frontend_performance`、`adversarial.frontend_performance_mutations`、`adversarial.frontend_local_index`、
@@ -162,9 +163,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.50 实现安全边界：布局/帧/临时区/参数拷贝不回绕，VM 字段访问检查对象区间；导入闭包、诊断数量、成员/字段/标签查重和二进制测试侧车均有显式预算；`tc --test` 拒绝非目录 `tests` 根与 socket 命名项并失败关闭；GDB 仅接受同 UID/GID 对端，跨用户拒绝由 CI 特权作业强制执行。
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
-- 0.0.53 G16c 已 PASS：M0–M4 全部完成，evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c`。
+- 0.0.53 G16c 已 PASS：M0–M4 全部完成，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`e621cff2`/`gate-v0.0.53-g16c` 保留为历史证据。
 - 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
-- 0.0.54/G17 M0 v2 规划草案已同步：语言 0.0.54、G17a/G17b/G17c、source root/package 模型、模块路径、枚举、91 诊断码、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；待新 M0 提交冻结，尚未实现产品行为。
+- 0.0.54/G17 M0 v2 规划草案已同步：语言 0.0.54、G17a/G17b/G17c、source root/package 模型、模块路径、枚举、91 诊断码、PhaseSpec/schema 与 `toolchain.g17_contract` 已落地；枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py` 提供语义校验；待新 M0 提交冻结，尚未实现产品行为。
 
 ### 实现边界与门禁
 
@@ -197,11 +198,14 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    可执行 harness、独立探针或产品测试锚定，并注明证据等级。完整判定、停止条件与审查清单见
    [.stepcode/constraints/implementation-evidence.md](.stepcode/constraints/implementation-evidence.md)。
 2. **不要恢复旧实现**：不得从 git 历史或旧分支复制旧实现；0.0.46 按设计重写。
-3. **文档改动最小化**：只改相关章节；不要凭旧实现行为反推语义。
-4. **每版本单一 gate 文档**：`docs/gates/` 下每个版本只能保留一份 gate 文档；子 gate、子阶段和条件项必须作为该文档内的章节，不得另建独立文档。多 gate 版本使用父 gate 名称命名，例如 `TC-G0-G10门禁报告-0.0.46.md` 与 `TC-G16门禁报告-0.0.52.md`。
-5. **32/64 同时考虑**：`usize`/`isize`、`sizeof`、`bitcast`/`trunc`、布局与诊断的字长差异
+3. **标准规范不得反向依赖过程性文档或产物**：语言标准规范必须自包含，不得引用开发计划、
+   门禁报告、测试计划、审计记录、CI、Release、Evidence 或具体源码、二进制、报告作为语义、
+   诊断或合规依据；这些过程材料只能引用标准，不能反向定义或约束标准。
+4. **文档改动最小化**：只改相关章节；不要凭旧实现行为反推语义。
+5. **每版本单一 gate 文档**：`docs/gates/` 下每个版本只能保留一份 gate 文档；子 gate、子阶段和条件项必须作为该文档内的章节，不得另建独立文档。多 gate 版本使用父 gate 名称命名，例如 `TC-G0-G10门禁报告-0.0.46.md` 与 `TC-G16门禁报告-0.0.52.md`。
+6. **32/64 同时考虑**：`usize`/`isize`、`sizeof`、`bitcast`/`trunc`、布局与诊断的字长差异
    必须显式处理。
-6. **构建与测试**：`cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`。
+7. **构建与测试**：`cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`。
    CTest 将 `TMPDIR` 固定为项目 `.tmp/`；临时测试脚本、fixture 与编译产物均置于 `.tmp/`，
    版本控制测试源仍位于 `tests/`。不得提交 `build/`、`.tmp/` 或生成物。
    `--syntax-only`/`--sem-only`/`--static-only` 都是部分检查，退出 0 不表示程序有效；
@@ -223,19 +227,19 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `adversarial.mutation`、`adversarial.inline_asm`、`adversarial.runtime_layout` 与
    `adversarial.frontend_performance` 为 slow，其余 19 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
-7. **临时文件隔离**：所有临时测试脚本、数据、fixture、日志与编译产物必须保存在项目根目录下的
+8. **临时文件隔离**：所有临时测试脚本、数据、fixture、日志与编译产物必须保存在项目根目录下的
    `.tmp/` 中；不得使用系统临时目录或其它项目外位置，避免污染系统目录。
-8. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
+9. **对抗与审查默认强制**：每次实现都必须评估是否新增或更新 `tests/adversarial/` 覆盖；
    语义、运行时、后端、工具链、文件身份或发布门禁变更不得以 N/A 跳过。PR 运行 fast/受影响对抗，
    候选与分支收尾运行 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`，并按
    `/skill:review-tc-code` 审查本次 diff。候选/收尾自动执行全套对抗、自审与
    `tests/closeout.py` 的 `git diff --check`，无需用户再次输入 `/closeout` 或其它提醒。
-9. **提交信息**：`docs(0.0.54): ...` 或 `chore(0.0.54): ...`。
-10. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
+10. **提交信息**：`docs(0.0.54): ...` 或 `chore(0.0.54): ...`。
+11. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
-11. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
+12. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
    不是可选的整理工作。
-12. **正式发布**：必须遵循 `docs/process/TC发布流程.md`；最终候选提交、签名 Release Evidence、master、tag 与
+13. **正式发布**：必须遵循 `docs/process/TC发布流程.md`；最终候选提交、签名 Release Evidence、master、tag 与
     Release 必须一致。未关闭当前 gate 不得启动其依赖的下一 gate；未完成当前列车不得启动下一列车。
 
 ## 收尾工作
@@ -330,7 +334,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.52 开发测试计划 / G16 门禁 | `docs/plans/TC开发计划-0.0.52.md`、`docs/gates/TC-G16门禁报告-0.0.52.md` |
 | 0.0.53 编译性能架构 / G16c 门禁 | `docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md`、`docs/plans/TC开发计划-0.0.53.md`、`docs/plans/TC-PhaseSpec-0.0.53.json`、`docs/plans/TC-G16c验收方案-0.0.53.md`、`docs/gates/TC-G16c门禁报告-0.0.53.md`、`docs/gates/schemas/frontend-performance-*.schema.json`、`docs/gates/schemas/g16c-evidence.schema.json` |
 | 0.0.54 发布目录 / Release Evidence | `docs/designs/TC发布目录与证据模型-0.0.54.md`、`docs/releases/trains.json`、`docs/gates/schemas/release-catalog.schema.json`、`docs/gates/schemas/release-evidence.schema.json`、`tests/tools/release_catalog.py`、`tests/tools/release_evidence.py` |
-| 0.0.54 语言 / G17a–G17c | `docs/standards/TC语言及编译器标准-0.0.54.md`、`docs/designs/TC模块路径与枚举设计-0.0.54.md`、`docs/plans/TC开发计划-0.0.54.md`、`docs/plans/TC-PhaseSpec-0.0.54.json`、`docs/gates/TC-G17门禁报告-0.0.54.md` |
+| 0.0.54 语言 / G17a–G17c | `docs/standards/TC语言及编译器标准-0.0.54.md`、`docs/designs/TC模块路径与枚举设计-0.0.54.md`、`docs/designs/TC动态内存与宿主对象详细设计-0.0.54.md`、`docs/plans/TC开发计划-0.0.54.md`、`docs/plans/TC-PhaseSpec-0.0.54.json`、`docs/gates/TC-G17门禁报告-0.0.54.md`、`docs/gates/schemas/g17-*.schema.json` |
 | 0.0.54–0.0.61 详细设计 / 开发测试计划 | `docs/designs/` 与 `docs/plans/` 中对应版本文件；统一索引见路线图 §0 |
 | 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
 | 正式发布 / master 快进 / tag / Release | `docs/process/TC发布流程.md` |

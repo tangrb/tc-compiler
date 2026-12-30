@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": [
     "schema", "gate", "generated_at", "commit", "phase_spec_sha256",
-    "contracts_sha256", "provenance", "profiles", "tests", "oracles",
+    "contracts", "provenance", "profiles", "tests", "oracles",
     "adversarial_mutations", "closeout", "conditional_items", "artifacts",
     "rollback_tag", "decision"
   ],
@@ -16,7 +16,7 @@
     "generated_at": {"type": "string", "format": "date-time"},
     "commit": {"$ref": "#/$defs/commit"},
     "phase_spec_sha256": {"$ref": "#/$defs/sha256"},
-    "contracts_sha256": {"$ref": "#/$defs/sha256"},
+    "contracts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/contractRef"}},
     "provenance": {
       "type": "object", "additionalProperties": false,
       "required": ["repository", "workflow", "run_id", "event", "ref", "toolchain_manifest_sha256", "source_tree_sha256", "candidate_binary_sha256", "validator_sha256", "worktree_dirty"],
@@ -37,12 +37,27 @@
     "closeout": {"$ref": "#/$defs/closeout"},
     "conditional_items": {"type": "array", "maxItems": 0},
     "artifacts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/artifact"}},
-    "rollback_tag": {"enum": ["gate-v0.0.54-g17a", "gate-v0.0.54-g17b", "gate-v0.0.54-g17c"]},
+    "rollback_tag": {
+      "anyOf": [
+        {"type": "string", "pattern": "^gate-v0\\.0\\.54-g17[abc](?:-r[1-9][0-9]*)?$"},
+        {"type": "null"}
+      ]
+    },
     "decision": {
       "type": "object", "additionalProperties": false, "required": ["result", "reason"],
       "properties": {"result": {"enum": ["pass", "fail"]}, "reason": {"type": "string", "minLength": 1}}
     }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "decision": { "properties": { "result": { "const": "pass" } } } } },
+      "then": { "properties": { "rollback_tag": { "type": "string", "pattern": "^gate-v0\\.0\\.54-g17[abc](?:-r[1-9][0-9]*)?$" } } }
+    },
+    {
+      "if": { "properties": { "decision": { "properties": { "result": { "const": "fail" } } } } },
+      "then": { "properties": { "rollback_tag": { "type": "null" } } }
+    }
+  ],
   "$defs": {
     "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
@@ -85,7 +100,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["passed", "failed", "evidence"],
       "properties": {
-        "passed": {"type": "integer", "minimum": 0}, "failed": {"const": 0},
+        "passed": {"type": "integer", "minimum": 51}, "failed": {"const": 0},
         "evidence": {"$ref": "#/$defs/artifactRef"}
       }
     },
@@ -93,6 +108,15 @@
       "type": "object", "additionalProperties": false,
       "required": ["path", "sha256"],
       "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "contractRef": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "path", "sha256"],
+      "properties": {
+        "kind": {"enum": ["module_paths", "enum", "sli", "type_descriptors", "metadata", "object_handle", "allocator"]},
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
     },
     "artifact": {
       "type": "object", "additionalProperties": false,

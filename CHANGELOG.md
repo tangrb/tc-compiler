@@ -4,13 +4,12 @@
 
 ### 交付
 
-- 完善 0.0.54 规划草案：语言标准升级为 0.0.54/契约 3，新增 source root/规范包身份、点号模块路径与最小枚举设计；G17 拆为 G17a/G17b/G17c，PhaseSpec、schema、release catalog 与 `toolchain.g17_contract` 同步为三 gate 结构，诊断目标集调整为 91 码。
-- 新增 release catalog、Release Evidence manifest 与独立 `release-evidence.yml`：正式 Release tag 只允许列车目录登记版本，最终候选绑定所有 gate、CI/ASan/G11、host matrix 与 artifact 哈希；Release Evidence 主动调度候选 CI/ASan，并可通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner；Release 由证据成功后自动创建 tag 并发布，tag 不再重复完整 CI/ASan；0.0.54 起不再创建 milestone/corrective tag。
-- 新增 0.0.53/G16c 编译性能架构与算法复杂度门禁，并将其设为 G17 标准库实现的强制前置；R1/`v0.0.52` 范围不变。
-- G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`：交付编译性能架构、确定性 fixture/报告与前端索引；三后端共享动态有序 source-file 表与确定性 hash，移除固定 256 文件上限，并覆盖 255/256/257 产物边界、trap/location 引用、OOM/清理与产品对抗。
-- M4 已实现 Bfc 规模/拟合与 B0/Bfc 配对报告、`G16c-MUT-01`–`G16c-MUT-16` 正式变异证据，以及绑定完整测量矩阵、严格 JUnit、closeout 与 annotated tag 的 G16c evidence bundle 生成/校验工具。
-- G16c 已 PASS：干净候选提交 `e621cff2` 上的完整回归、正式变异、ASan/UBSan 与 evidence bundle 均通过；annotated rollback tag 为 `gate-v0.0.53-g16c`，G17 前置条件已满足。
-- CI/Release 已扩展 G16c host-bound 性能证据、B1–Bfc 报告、正式变异与 ASan 装配链路，并增加 R2 跨版本 gate tag/N/A 校验。
+- 完善 0.0.54/G17 M0 v2 设计草案：语言 0.0.54/契约 3 新增 source root/规范包身份、点号模块路径和最小枚举；枚举 `switch` 按底层整数值映射，裸指针不承诺地址复用后的 provenance；G17c 增加显式堆/metadata 预算、per-profile 类型描述符、内部槽位代际和 `std.mem` 具体 API。
+- G17 拆为 G17a/G17b/G17c，M1 拆为可并行的 M1a/M1b，G17c 只依赖 M1a；PhaseSpec、schema、release catalog 与 `toolchain.g17_contract` 同步为三 gate 结构，诊断目标集为 91 码。
+- 发布模型升级为 Gate/Phase/Release Evidence 分层：release catalog 记录不可变 gate evidence 引用，新增通用 gate evidence 语义校验和 measurement host report 派生，支持单 gate/子 gate revision tag；0.0.54 M4 不生成正式 Release Evidence，R2 终点才生成。
+- 新增 `tests/tools/g17_evidence.py` 与 `tests/tools/gate_evidence.py`，对失败证据、缺项、脏工作树、错误 tag、artifact 漂移和伪造宿主身份失败关闭。
+- 修复 0.0.54 G17 机器契约：evidence 支持 revision tag 并区分失败证据，release catalog/evidence 拒绝 0.0.54 起的 corrective tag，私有契约 schema 补齐模块路径、SLI、metadata 与 allocator 约束，校验器绑定 contract/provenance/closeout/tag 身份。
+- G16c 已 PASS，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；G17 前置条件已满足。
 
 ## [0.0.52]
 

@@ -258,11 +258,12 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16c PASS；v0.0.52 已正式发布**。当前语言/契约为 0.0.50/2。
-- 0.0.53/G16c 已关闭：前端局部/成员/字段/CT/IR/标签索引、动态 AOT source-file 表、性能遥测、Bfc 规模/拟合、16 项正式变异与 evidence bundle 均已交付；evidence commit 为 `e621cff2`，rollback tag 为 `gate-v0.0.53-g16c`。
+- 0.0.53/G16c 已关闭：前端局部/成员/字段/CT/IR/标签索引、动态 AOT source-file 表、性能遥测、Bfc 规模/拟合、16 项正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
+- 0.0.54/G17 M0 v2 设计草案已同步：枚举 `switch` 按底层整数映射；裸指针不承诺地址复用后的 provenance；G17c 增加显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际；Gate/Phase/Release Evidence 已分层，release catalog 记录不可变 gate evidence 引用，host matrix 从 measurement host report 派生。`toolchain.g17_contract`、`g17_evidence.py` 与 `gate_evidence.py` 校验草案和负向证据；产品实现尚未开始。
 - 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布；active rollback tag 记录在 PhaseSpec 中。
-- 当前门禁契约：rollback tag 精确绑定 evidence commit；最终候选另生成签名 Release Evidence，绑定所有 gate、CI/ASan/G11、host matrix 与 artifact 哈希；Release tag 必须登记在 release catalog；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
+- 当前门禁契约：rollback tag 精确绑定 evidence commit；Gate/Phase/Release Evidence 分层，catalog 记录不可变 gate evidence 引用，host matrix 从 measurement host report 派生；R2 最终候选生成签名 Release Evidence，绑定列车全部 gate、CI/ASan/G11、host matrix 与 artifact 哈希；Release tag 必须登记在 release catalog；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
-- CI/ASan 为 push 生成签名的 candidate/ASan acceptance bundle；CI 的 macOS `test-host` job 在同一 runner 上完成构建、host 冒烟、隔离的 `frontend.memory_time` acceptance、长分支证据与 G16 reports、stress/reproducible、ASan 准备，避免多次获取 hosted macOS arm64 runner；Linux `g16-evidence` job 校验 macOS acceptance 的 commit/worktree/toolchain/cache/build-artifact 身份后组 bundle、签名和上传。stress、可复现构建和 ASan/UBSan 为类型化补充证据，`time_sampling` 绑定冻结迭代数、warmup 数与候选/基线观测报告哈希。Release 使用 Release Evidence 记录的候选分支 ref 与 run ID 验证四类 bundle，再复跑长分支、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
+- CI/ASan 为 push 生成签名的 candidate/ASan acceptance bundle；CI 的 macOS `test-host` job 在同一 runner 上完成构建、host 冒烟、隔离的 `frontend.memory_time` acceptance、长分支证据与 G16 reports、stress/reproducible、ASan 准备，并生成 measurement host report，避免多次获取 hosted macOS arm64 runner；Linux `g16-evidence` job 校验 macOS acceptance 的 commit/worktree/toolchain/cache/build-artifact 身份后组 bundle、签名和上传。stress、可复现构建和 ASan/UBSan 为类型化补充证据，`time_sampling` 绑定冻结迭代数、warmup 数与候选/基线观测报告哈希。Release 使用 Release Evidence 记录的候选分支 ref 与 run ID 验证 candidate/ASan/G11，并按 catalog 不可变引用验证列车全部 gate evidence，再复跑长分支、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
   [0.0.53 G16c 记录](docs/gates/TC-G16c门禁报告-0.0.53.md)、
   [0.0.52 G16 记录](docs/gates/TC-G16门禁报告-0.0.52.md)、
@@ -281,7 +282,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | 0.0.51 | 发布编排、gate tag 与发布安全加固 | G15 |
 | 0.0.52 | 编译器前端内存与编译性能优化 | G16a/G16b |
 | 0.0.53 | 前端算法复杂度、编译性能架构与 AOT 源文件定位 | G16c |
-| 0.0.54 | Package 模型、点号模块路径、枚举、SLI、类型描述符、metadata、代际对象与 typed allocator | G17a/G17b/G17c |
+| 0.0.54 | Package 模型、点号模块路径、枚举、SLI、per-profile 类型描述符、metadata、内部槽位代际与 typed allocator | G17a/G17b/G17c |
 | 0.0.55 | 帧内 scratch 与固定深度 Region Allocator | G18 |
 | 0.0.56 | G19a 调用方缓冲 I/O 与 G19b Region 格式化 | G19a/G19b |
 | 0.0.57 | ISR 事件队列、安全点分发与确定性中断 | G20 |
@@ -341,6 +342,9 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC 发布目录与证据模型 0.0.54](docs/designs/TC发布目录与证据模型-0.0.54.md) | Release catalog、gate tag、Release Evidence、CI 分层与跨宿主身份 |
 | [TC 语言及编译器标准 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 草案：source root/package 模型、点号模块路径、最小枚举、91 诊断与契约 3 |
 | [TC 模块路径与枚举详细设计 0.0.54](docs/designs/TC模块路径与枚举设计-0.0.54.md) | G17a source root、规范包身份、点号 import、旧 import 兼容、命名空间与 G17b 枚举 lowering |
+| [TC 动态内存与宿主对象详细设计 0.0.54](docs/designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17c typed allocator、内部槽位代际、metadata 预算与 `std.mem` |
+| [TC 开发计划 0.0.54](docs/plans/TC开发计划-0.0.54.md) | G17a/G17b/G17c 范围、里程碑、Oracle 与验收 |
+| [TC PhaseSpec 0.0.54](docs/plans/TC-PhaseSpec-0.0.54.json) | G17 机器可读范围、API、预算、依赖与回滚契约 |
 | [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |

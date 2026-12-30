@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:tc-compiler:release-catalog:1",
+  "$id": "urn:tc-compiler:release-catalog:2",
   "title": "TC release catalog",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "catalog_revision", "trains"],
   "properties": {
-    "schema": { "const": "tc-release-catalog-v1" },
+    "schema": { "const": "tc-release-catalog-v2" },
     "catalog_revision": { "type": "integer", "minimum": 1 },
     "trains": {
       "type": "array",
@@ -17,10 +17,19 @@
   "$defs": {
     "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "releaseTag": { "type": "string", "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "gateTag": {
       "type": "string",
-      "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-g[a-z0-9]+(?:-corrective-[1-9][0-9]*|-r[1-9][0-9]*)?)?$"
+      "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-g[a-z0-9]+)?(?:-(?:corrective-[1-9][0-9]*|r[1-9][0-9]*))?$"
+    },
+    "legacyGateTag": {
+      "type": "string",
+      "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-g[a-z0-9]+)?(?:-(?:corrective-[1-9][0-9]*|r[1-9][0-9]*))?$"
+    },
+    "modernGateTag": {
+      "type": "string",
+      "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-g[a-z0-9]+)?(?:-r[1-9][0-9]*)?$"
     },
     "phaseSpec": {
       "type": "string",
@@ -97,17 +106,40 @@
           "minItems": 1,
           "items": { "$ref": "#/$defs/gate" }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "version": { "pattern": "^0\\.0\\.(?:51|52|53)$" } } },
+          "then": { "properties": { "gates": { "items": { "properties": { "tag": { "$ref": "#/$defs/legacyGateTag" } } } } } },
+          "else": { "properties": { "gates": { "items": { "properties": { "tag": { "$ref": "#/$defs/modernGateTag" } } } } } }
+        }
+      ]
     },
     "gate": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "status", "tag", "commit"],
+      "required": ["id", "status", "tag", "commit", "evidence"],
       "properties": {
         "id": { "type": "string", "pattern": "^G[0-9]+[a-z]?$" },
         "status": { "enum": ["planned", "active", "passed"] },
         "tag": { "$ref": "#/$defs/gateTag" },
-        "commit": { "anyOf": [{ "$ref": "#/$defs/commit" }, { "type": "null" }] }
+        "commit": { "anyOf": [{ "$ref": "#/$defs/commit" }, { "type": "null" }] },
+        "evidence": { "anyOf": [{ "$ref": "#/$defs/gateEvidenceRef" }, { "type": "null" }] }
+      }
+    },
+    "gateEvidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "workflow", "run_id", "event", "ref", "artifact", "path", "sha256"],
+      "properties": {
+        "schema": { "const": "tc-gate-evidence-ref-v1" },
+        "workflow": { "type": "string", "minLength": 1 },
+        "run_id": { "type": "integer", "minimum": 1 },
+        "event": { "enum": ["push", "workflow_dispatch"] },
+        "ref": { "type": "string", "minLength": 1 },
+        "artifact": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
       }
     }
   }

@@ -341,8 +341,8 @@ def ci_matrix_failures(text: str) -> list[str]:
         failures.append("CI macOS time acceptance must run before packing the build artifact")
     if host_section.count("--include '^frontend\\.memory_time$'") != 1:
         failures.append("CI macOS time acceptance is not an isolated single-test run")
-    if text.count("vars.TC_RELEASE_MACOS_RUNNER") != 1:
-        failures.append("CI must bind the release macOS runner variable exactly once")
+    if text.count("vars.TC_RELEASE_MACOS_RUNNER") != 2:
+        failures.append("CI must bind the release macOS runner for scheduling and measurement identity")
     if re.search(r"(?m)^\s*runs-on:\s*macos-15\s*$", text):
         failures.append("CI must not add a second literal macOS host job")
     for script in ("frontend_memory_stage_reports.py",
@@ -474,7 +474,6 @@ def release_evidence_structure_failures(text: str) -> list[str]:
             "release_evidence.py collect",
             "release_evidence.py verify",
             "g11_evidence.py --check",
-            "HOST_RUNNER:", "vars.TC_RELEASE_MACOS_RUNNER", '--host-runner "$HOST_RUNNER"',
             "actions: write",
             "--fetch --no-attestation",
             "subject-path: .tmp/release-evidence/release-evidence.json",
@@ -483,6 +482,9 @@ def release_evidence_structure_failures(text: str) -> list[str]:
             failures.append(f"release evidence workflow lacks {needle!r}")
     if "pull_request:" in text or "push:" in text:
         failures.append("release evidence workflow must be manual-only")
+    for inferred in ("--host-os", "--host-arch", "--host-runner"):
+        if inferred in text:
+            failures.append(f"release evidence must not infer {inferred}")
     if text.count("select(.headBranch") != 5:
         failures.append("release evidence must bind dispatched CI/ASan and G11 runs to the candidate branch")
     return failures
@@ -841,19 +843,15 @@ def main() -> int:
                 "            --ctest-exclude '^frontend\\.memory_reproducible$' \\\n", "", 1)),
         ("asan-bundle-performance-time-included", release.replace(
             '            --ctest-exclude "$G16C_HOST_EXCLUDE" \\\n', "", 1)),
-        ("g16-bundle-artifact", release.replace(
-            "g16a-evidence-bundle", "forged-g16a-evidence-bundle", 1)),
-        ("g16b-bundle-artifact", release.replace(
-            "g16b-evidence-bundle", "forged-g16b-evidence-bundle", 1)),
-        ("g16-attestation-bypass", release.replace(
-            "tests/tools/frontend_memory_attestation.py", "true", 1)),
-        ("g16-attestation-commit", release.replace(
-            '--workflow .github/workflows/ci.yml \\\n'
-            '            --ref "$CANDIDATE_REF" \\\n'
-            '            --commit "$RELEASE_COMMIT"',
-            '--workflow .github/workflows/ci.yml \\\n'
-            '            --ref "$CANDIDATE_REF" \\\n'
-            '            --commit "0000000000000000000000000000000000000000"', 1)),
+        ("generic-gate-artifact", release.replace(
+            "release-evidence-bundle", "forged-bundle", 1)),
+        ("generic-gate-build-dir", release.replace(
+            "--build-dir build", "--build-dir forged")),
+        ("generic-gate-verifier-bypass", release.replace(
+            "release_gate_evidence.py", "true", 1)),
+        ("generic-gate-commit", release.replace(
+            '--release-commit "$RELEASE_COMMIT"',
+            '--release-commit "0000000000000000000000000000000000000000"', 1)),
         ("g16-release-build-type", release.replace(
             "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang",
             "cmake -S . -B build -DCMAKE_C_COMPILER=clang", 1)),
@@ -1002,7 +1000,7 @@ def main() -> int:
             ("candidate-not-push-only", ci.replace("inputs.release_evidence", "false")),
             ("gdb-peer-not-push-only", ci.replace("inputs.release_evidence", "false")),
             ("macos-host-missing", ci.replace(
-                "vars.TC_RELEASE_MACOS_RUNNER", "ubuntu-26.04", 1)),
+                "vars.TC_RELEASE_MACOS_RUNNER", "ubuntu-26.04")),
             ("macos-host-serial", ci.replace('-j "$TC_TEST_JOBS"', "", 1)),
             ("macos-g16-split-job", ci.replace(
                 "  g16-evidence:\n",
@@ -1148,7 +1146,8 @@ def main() -> int:
             ("release-evidence-branch-selector", release_evidence.replace(
                 "select(.headBranch", "select(.databaseId")),
             ("release-evidence-host-runner", release_evidence.replace(
-                '--host-runner "$HOST_RUNNER"', "--host-runner forged", 1)),
+                "release_evidence.py collect",
+                "release_evidence.py collect --host-os forged", 1)),
             ("release-evidence-query-commit", release_evidence.replace(
                 '--commit "$CANDIDATE_COMMIT" --event workflow_dispatch',
                 "--event workflow_dispatch")),
@@ -1180,6 +1179,31 @@ def main() -> int:
     else:
         check(False, "phase version was accepted as a release tag")
 
+    modern = copy.deepcopy(catalog)
+    phase = next(item for train in modern["trains"] if train["id"] == "R2"
+                 for item in train["phases"] if item["version"] == "0.0.54")
+    gate = next(item for item in phase["gates"] if item["id"] == "G17a")
+    gate.update({
+        "status": "passed", "commit": "a" * 40,
+        "tag": "gate-v0.0.54-g17a-corrective-1",
+        "evidence": {
+            "schema": "tc-gate-evidence-ref-v1",
+            "workflow": ".github/workflows/ci.yml", "run_id": 1,
+            "event": "workflow_dispatch", "ref": "refs/heads/tc-0.0.54",
+            "artifact": "g17a-evidence", "path": "evidence.json",
+            "sha256": "b" * 64,
+        },
+    })
+    try:
+        release_catalog.validate_catalog(modern)
+    except release_catalog.ReleaseCatalogError:
+        check(True, "0.0.54 corrective gate tag was rejected")
+    else:
+        check(False, "0.0.54 corrective gate tag was accepted")
+    gate["tag"] = "gate-v0.0.54-g17a-r1"
+    release_catalog.validate_catalog(modern)
+    check(True, "0.0.54 revision gate tag was accepted")
+
     with tempfile.TemporaryDirectory(prefix="release-catalog-adv-", dir=ROOT / ".tmp") as temporary:
         root = Path(temporary)
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
@@ -1202,7 +1226,7 @@ def main() -> int:
         subprocess.run(["git", "clone", "--no-tags", "-q", str(remote), str(clone)],
                        check=True)
         mini = {
-            "schema": "tc-release-catalog-v1", "catalog_revision": 1,
+            "schema": "tc-release-catalog-v2", "catalog_revision": 1,
             "trains": [{
                 "id": "R0", "status": "released",
                 "release": {"version": "0.0.51", "tag": "v0.0.51", "commit": commit},

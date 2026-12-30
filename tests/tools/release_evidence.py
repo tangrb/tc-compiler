@@ -19,6 +19,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "tests" / "tools"))
 import acceptance  # noqa: E402
 import acceptance_bundle  # noqa: E402
+import gate_evidence  # noqa: E402
+import g17_evidence  # noqa: E402
 import release_catalog  # noqa: E402
 
 CASE_ID = "TC-RELEASE-EVIDENCE-0001"
@@ -100,9 +102,9 @@ def file_identity(path: Path) -> tuple[str, int]:
 def validate_manifest(payload: object) -> dict:
     manifest = exact_fields(payload, {
         "schema", "train", "release", "repository", "candidate", "gates",
-        "runs", "host_matrix", "artifacts", "created_at",
+        "runs", "host_matrix", "assembly_host", "artifacts", "created_at",
     }, "release evidence")
-    require(manifest["schema"] == "tc-release-evidence-v1",
+    require(manifest["schema"] == "tc-release-evidence-v2",
             "unsupported release evidence schema")
     train = string_value(manifest["train"], "train")
     require(TRAIN_RE.fullmatch(train) is not None, "train is invalid")
@@ -132,8 +134,8 @@ def validate_manifest(payload: object) -> dict:
     gate_paths: set[str] = set()
     for index, value in enumerate(gates):
         label = f"gates[{index}]"
-        gate = exact_fields(value, {"phase", "gate", "tag", "commit",
-                                    "evidence_path", "evidence_sha256"}, label)
+        gate = exact_fields(value, {"phase", "gate", "tag", "commit", "evidence"},
+                            label)
         phase = string_value(gate["phase"], f"{label}.phase")
         require(VERSION_RE.fullmatch(phase) is not None, f"{label}.phase is invalid")
         gate_id = string_value(gate["gate"], f"{label}.gate")
@@ -145,10 +147,20 @@ def validate_manifest(payload: object) -> dict:
         require(gate_tag not in gate_tags, f"duplicate gate tag {gate_tag}")
         gate_tags.add(gate_tag)
         commit_value(gate["commit"], f"{label}.commit")
-        path = relative_path(gate["evidence_path"], f"{label}.evidence_path")
+        evidence = exact_fields(gate["evidence"], {
+            "workflow", "run_id", "event", "ref", "artifact", "path", "sha256",
+        }, f"{label}.evidence")
+        string_value(evidence["workflow"], f"{label}.evidence.workflow")
+        require(type(evidence["run_id"]) is int and evidence["run_id"] >= 1,
+                f"{label}.evidence.run_id must be positive")
+        require(evidence["event"] in {"push", "workflow_dispatch"},
+                f"{label}.evidence.event is invalid")
+        string_value(evidence["ref"], f"{label}.evidence.ref")
+        string_value(evidence["artifact"], f"{label}.evidence.artifact")
+        path = relative_path(evidence["path"], f"{label}.evidence.path")
         require(path not in gate_paths, f"duplicate gate evidence path {path}")
         gate_paths.add(path)
-        sha256_value(gate["evidence_sha256"], f"{label}.evidence_sha256")
+        sha256_value(evidence["sha256"], f"{label}.evidence.sha256")
 
     runs = exact_fields(manifest["runs"], {"ci", "asan", "g11"}, "runs")
     for kind in ("ci", "asan", "g11"):
@@ -173,10 +185,18 @@ def validate_manifest(payload: object) -> dict:
     host_paths: set[str] = set()
     for index, value in enumerate(hosts):
         label = f"host_matrix[{index}]"
-        host = exact_fields(value, {"os", "arch", "runner_label", "report_path",
+        host = exact_fields(value, {"os", "arch", "runner_label", "runner_name",
+                                    "workflow", "run_id", "event", "ref",
+                                    "toolchain_manifest_sha256", "report_path",
                                     "report_sha256", "test_ids"}, label)
-        for key in ("os", "arch", "runner_label"):
+        for key in ("os", "arch", "runner_label", "runner_name", "workflow", "ref"):
             string_value(host[key], f"{label}.{key}")
+        require(type(host["run_id"]) is int and host["run_id"] >= 1,
+                f"{label}.run_id must be positive")
+        require(host["event"] in {"push", "workflow_dispatch"},
+                f"{label}.event is invalid")
+        sha256_value(host["toolchain_manifest_sha256"],
+                     f"{label}.toolchain_manifest_sha256")
         path = relative_path(host["report_path"], f"{label}.report_path")
         require(path not in host_paths, f"duplicate host report path {path}")
         host_paths.add(path)
@@ -187,6 +207,11 @@ def validate_manifest(payload: object) -> dict:
         require(all(isinstance(item, str) and item for item in test_ids) and
                 len(set(test_ids)) == len(test_ids),
                 f"{label}.test_ids must be unique nonempty strings")
+
+    assembly = exact_fields(manifest["assembly_host"], {"os", "arch", "runner_label"},
+                            "assembly_host")
+    for key in ("os", "arch", "runner_label"):
+        string_value(assembly[key], f"assembly_host.{key}")
 
     artifacts = manifest["artifacts"]
     require(isinstance(artifacts, list) and bool(artifacts),
@@ -212,7 +237,8 @@ def validate_manifest(payload: object) -> dict:
                 f"{label} digest does not match its artifact")
 
     for gate in gates:
-        referenced(gate["evidence_path"], gate["evidence_sha256"], "gate evidence")
+        referenced(gate["evidence"]["path"], gate["evidence"]["sha256"],
+                   "gate evidence")
     for kind, run in runs.items():
         referenced(run["bundle_path"], run["bundle_sha256"], f"runs.{kind}")
     for host in hosts:
@@ -247,12 +273,19 @@ def verify_git_bindings(manifest: dict, catalog: dict, *, root: Path = ROOT,
     require(all(gate["status"] == "passed" and gate["commit"] is not None
                 for gate in expected.values()),
             "cannot bind release evidence while a train gate is not passed")
+    require(all(gate.get("evidence") is not None for gate in expected.values()),
+            "cannot bind release evidence while a train gate lacks evidence")
     actual = {(gate["phase"], gate["gate"]): gate for gate in manifest["gates"]}
     require(set(actual) == set(expected), "release evidence gate set differs from catalog")
     for key, gate in expected.items():
         observed = actual[key]
         require(observed["tag"] == gate["tag"] and observed["commit"] == gate["commit"],
                 f"release evidence identity drifted for {key[1]}")
+        expected_ref = gate["evidence"]
+        observed_ref = observed["evidence"]
+        for field in ("workflow", "run_id", "event", "ref", "artifact", "sha256"):
+            require(observed_ref[field] == expected_ref[field],
+                    f"release evidence reference drifted for {key[1]}")
         tag = gate["tag"]
         if fetch:
             git_output(root, "fetch", "--no-tags", "origin",
@@ -299,13 +332,32 @@ def parse_gate_evidence(value: str) -> tuple[str, str, str]:
     return parts[0], parts[1], parts[2]
 
 
-def parse_host_report(value: str) -> tuple[str, str, str, str, list[str]]:
-    parts = value.split(":", 4)
-    require(len(parts) == 5 and all(parts),
-            "host report must be os:arch:runner:path:test1,test2")
-    test_ids = parts[4].split(",")
-    require(all(test_ids), "host report test ids must be nonempty")
-    return parts[0], parts[1], parts[2], parts[3], test_ids
+def load_host_report(path: Path, *, candidate_commit: str,
+                     workflow: str, run_id: int, event: str,
+                     ref: str) -> dict:
+    report = exact_fields(load_json(path), {
+        "schema", "source_commit", "workflow", "run_id", "event", "ref",
+        "measurement_host", "test_ids",
+    }, "measurement host report")
+    require(report["schema"] == "tc-measurement-host-v1",
+            "unsupported measurement host report schema")
+    require(report["source_commit"] == candidate_commit and
+            report["workflow"] == workflow and report["run_id"] == run_id and
+            report["event"] == event and report["ref"] == ref,
+            "measurement host report provenance drifted")
+    host = exact_fields(report["measurement_host"], {
+        "os", "arch", "runner_label", "runner_name", "toolchain_manifest_sha256",
+    }, "measurement_host")
+    for key in ("os", "arch", "runner_label", "runner_name"):
+        string_value(host[key], f"measurement_host.{key}")
+    sha256_value(host["toolchain_manifest_sha256"],
+                 "measurement_host.toolchain_manifest_sha256")
+    test_ids = report["test_ids"]
+    require(isinstance(test_ids, list) and test_ids and
+            all(isinstance(item, str) and item for item in test_ids) and
+            len(set(test_ids)) == len(test_ids),
+            "measurement host test_ids must be unique and nonempty")
+    return report
 
 
 def write_json_atomic(path: Path, payload: object) -> None:
@@ -360,13 +412,18 @@ def generate_manifest(args: argparse.Namespace) -> dict:
         gate = expected[key]
         require(gate["status"] == "passed" and gate["commit"] is not None,
                 f"gate {gate_id} is not passed")
+        require(gate.get("evidence") is not None,
+                f"gate {gate_id} lacks an immutable evidence reference")
         path, relative = resolve_bundle_path(bundle_root, evidence,
                                              f"gate evidence {gate_id}")
         artifact = artifact_record(f"gate-evidence-{gate_id.lower()}", path, relative)
+        require(artifact["sha256"] == gate["evidence"]["sha256"],
+                f"gate evidence digest drifted for {gate_id}")
         artifacts.append(artifact)
         gates.append({"phase": phase, "gate": gate_id, "tag": gate["tag"],
-                      "commit": gate["commit"], "evidence_path": relative,
-                      "evidence_sha256": artifact["sha256"]})
+                      "commit": gate["commit"],
+                      "evidence": {key: value for key, value in gate["evidence"].items()
+                                   if key != "schema"} | {"path": relative}})
     require(seen == set(expected), "gate evidence set does not cover the catalog train")
 
     runs: dict[str, dict] = {}
@@ -385,17 +442,25 @@ def generate_manifest(args: argparse.Namespace) -> dict:
 
     hosts: list[dict] = []
     for index, value in enumerate(args.host_report):
-        os_name, arch, runner, report, test_ids = parse_host_report(value)
-        path, relative = resolve_bundle_path(bundle_root, report,
+        path, relative = resolve_bundle_path(bundle_root, value,
                                              f"host report {index}")
         artifact = artifact_record(f"host-report-{index}", path, relative)
         artifacts.append(artifact)
-        hosts.append({"os": os_name, "arch": arch, "runner_label": runner,
+        report = load_host_report(
+            path, candidate_commit=candidate, workflow=args.ci_workflow,
+            run_id=args.ci_run_id, event=args.event, ref=args.ref)
+        host = report["measurement_host"]
+        hosts.append({"os": host["os"], "arch": host["arch"],
+                      "runner_label": host["runner_label"],
+                      "runner_name": host["runner_name"],
+                      "workflow": report["workflow"], "run_id": report["run_id"],
+                      "event": report["event"], "ref": report["ref"],
+                      "toolchain_manifest_sha256": host["toolchain_manifest_sha256"],
                       "report_path": relative, "report_sha256": artifact["sha256"],
-                      "test_ids": test_ids})
+                      "test_ids": report["test_ids"]})
 
     manifest = {
-        "schema": "tc-release-evidence-v1",
+        "schema": "tc-release-evidence-v2",
         "train": args.train,
         "release": {"version": train["release"]["version"],
                     "tag": train["release"]["tag"]},
@@ -414,6 +479,8 @@ def generate_manifest(args: argparse.Namespace) -> dict:
         "gates": gates,
         "runs": runs,
         "host_matrix": hosts,
+        "assembly_host": {"os": args.assembly_os, "arch": args.assembly_arch,
+                          "runner_label": args.assembly_runner},
         "artifacts": artifacts,
         "created_at": args.created_at or datetime.now(timezone.utc).isoformat(),
     }
@@ -469,6 +536,43 @@ def verify_manifest(args: argparse.Namespace) -> dict:
                         fetch=args.fetch, require_release_tag=args.require_release_tag)
     verify_artifacts(manifest, bundle_root)
     verify_bundle_references(manifest, bundle_root)
+    ci_run = manifest["runs"]["ci"]
+    for host in manifest["host_matrix"]:
+        report_path = bundle_root.joinpath(*acceptance.relative_path_parts(
+            host["report_path"]))
+        report = load_host_report(
+            report_path, candidate_commit=manifest["candidate"]["commit"],
+            workflow=ci_run["workflow"], run_id=ci_run["run_id"],
+            event=ci_run["event"], ref=ci_run["ref"])
+        measurement = report["measurement_host"]
+        for field in ("os", "arch", "runner_label", "runner_name",
+                      "toolchain_manifest_sha256"):
+            require(host[field] == measurement[field],
+                    f"host matrix field {field} does not match its report")
+        for field in ("workflow", "run_id", "event", "ref"):
+            require(host[field] == report[field],
+                    f"host matrix provenance {field} does not match its report")
+        require(host["test_ids"] == report["test_ids"],
+                "host matrix test_ids do not match its report")
+    expected_gates = {(phase["version"], gate["id"]): gate
+                      for phase in train["phases"] for gate in phase["gates"]}
+    for observed in manifest["gates"]:
+        key = (observed["phase"], observed["gate"])
+        expected = expected_gates[key]
+        evidence_path = bundle_root.joinpath(*acceptance.relative_path_parts(
+            observed["evidence"]["path"]))
+        gate_evidence.verify(
+            observed["gate"], evidence_path.parent,
+            expected_commit=expected["commit"], expected_tag=expected["tag"],
+            repository=manifest["repository"],
+            workflow=observed["evidence"]["workflow"],
+            run_id=observed["evidence"]["run_id"],
+            event=observed["evidence"]["event"], ref=observed["evidence"]["ref"],
+            require_attestation=not getattr(args, "no_gate_attestation", False),
+            build_dir=getattr(args, "build_dir", None),
+            evidence_name=evidence_path.name,
+                phase_spec=getattr(args, "gate_phase_spec", None),
+                git_root=getattr(args, "git_root", ROOT))
     ci = manifest["runs"]["ci"]
     if args.workflow is not None:
         require(ci["workflow"] == args.workflow,
@@ -506,6 +610,7 @@ def _expect_failure(call, message: str) -> None:
 
 
 def selftest() -> int:
+    gate_evidence.selftest()
     (ROOT / ".tmp").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="release-evidence-", dir=ROOT / ".tmp") as temporary:
         root = Path(temporary)
@@ -522,26 +627,57 @@ def selftest() -> int:
         _git(root, "commit", "-qm", "candidate")
         candidate_commit = _git(root, "rev-parse", "HEAD")
 
+        bundle = root / "bundle"
+        bundle.mkdir()
+        for name in ("candidate.bin", "g11.json", "host.json"):
+            _write(bundle / name, name + "\n")
+        _write(bundle / "proof.log", "passed\n")
+        spec = g17_evidence.g17_contract.validate_phase_spec(
+            g17_evidence.load_json(g17_evidence.PHASE_SPEC_PATH))
+        spec["status"] = "frozen"
+        spec["freeze"]["frozen"] = True
+        spec["freeze"]["commit"] = "a" * 40
+        sample = g17_evidence._sample(spec, "G17a", bundle)
+        sample["commit"] = gate_commit
+        sample["provenance"]["run_id"] = 21
+        sample["provenance"]["ref"] = "refs/heads/tc-0.0.56"
+        _write(bundle / "evidence.json", json.dumps(sample))
+        evidence_digest = file_identity(bundle / "evidence.json")[0]
+        host_report = {
+            "schema": "tc-measurement-host-v1", "source_commit": candidate_commit,
+            "workflow": ".github/workflows/ci.yml", "run_id": 11,
+            "event": "workflow_dispatch", "ref": "refs/heads/tc-0.0.56",
+            "measurement_host": {"os": "macOS", "arch": "arm64",
+                                 "runner_label": "macos-15",
+                                 "runner_name": "macos-release",
+                                 "toolchain_manifest_sha256": "b" * 64},
+            "test_ids": ["frontend.memory_time"],
+        }
+        _write(bundle / "host.json", json.dumps(host_report))
         catalog = {
-            "schema": "tc-release-catalog-v1", "catalog_revision": 1,
+            "schema": "tc-release-catalog-v2", "catalog_revision": 1,
             "trains": [{
                 "id": "R2", "status": "active",
                 "release": {"version": "0.0.54", "tag": "v0.0.54", "commit": None},
                 "phases": [{
                     "version": "0.0.54", "status": "passed", "phase_spec": None,
                     "gates": [{"id": "G17a", "status": "passed",
-                               "tag": "gate-v0.0.54-g17a", "commit": gate_commit}],
+                               "tag": "gate-v0.0.54-g17a", "commit": gate_commit,
+                               "evidence": {
+                                   "schema": "tc-gate-evidence-ref-v1",
+                                   "workflow": ".github/workflows/ci.yml",
+                                   "run_id": 21, "event": "workflow_dispatch",
+                                   "ref": "refs/heads/tc-0.0.56",
+                                   "artifact": "gate-g17a-evidence-bundle",
+                                   "path": "evidence.json",
+                                   "sha256": evidence_digest,
+                               }}],
                 }],
             }],
         }
         catalog_path = root / "catalog.json"
         _write(catalog_path, json.dumps(catalog))
         release_catalog.validate_catalog(catalog, root=root)
-
-        bundle = root / "bundle"
-        bundle.mkdir()
-        for name in ("candidate.bin", "gate.json", "g11.json", "host.json"):
-            _write(bundle / name, name + "\n")
         bundle_manifest = {
             "schema": 1, "kind": "tc-acceptance-bundle", "commit": candidate_commit,
             "content_identity": {"head": candidate_commit, "worktree": "a" * 64,
@@ -559,7 +695,7 @@ def selftest() -> int:
             bundle_root=bundle, output=output, catalog=catalog_path, train="R2",
             release_tag="v0.0.54", candidate_commit=candidate_commit,
             candidate_binary=str(bundle / "candidate.bin"),
-            gate_evidence=[f"0.0.54:G17a:{bundle / 'gate.json'}"],
+            gate_evidence=[f"0.0.54:G17a:{bundle / 'evidence.json'}"],
             ci_bundle=str(bundle / "ci-bundle" / "manifest.json"),
             asan_bundle=str(bundle / "asan-bundle" / "manifest.json"),
             g11_bundle=str(bundle / "g11.json"), ci_run_id=11, asan_run_id=12,
@@ -567,7 +703,9 @@ def selftest() -> int:
             asan_workflow=".github/workflows/asan.yml",
             g11_workflow=".github/workflows/gdb-evidence.yml",
             event="workflow_dispatch", ref="refs/heads/tc-0.0.56",
-            host_report=[f"macos-15:arm64:macos-release:{bundle / 'host.json'}:frontend.memory_time"],
+            host_report=[str(bundle / "host.json")],
+            assembly_os="Linux", assembly_arch="X64",
+            assembly_runner="ubuntu-26.04",
             repository="owner/repo", candidate_worktree="a" * 64,
             candidate_toolchain="b" * 64, candidate_cmake_cache="c" * 64,
             candidate_build_artifacts="d" * 64,
@@ -581,6 +719,8 @@ def selftest() -> int:
             ref="refs/heads/tc-0.0.56", fetch=False, git_root=root,
             attestation_workflow=None, attestation_ref=None,
             require_release_tag=False, no_attestation=True,
+            no_gate_attestation=True, build_dir=None,
+            gate_phase_spec=spec,
         )
         verify_manifest(verify_args)
 
@@ -629,14 +769,6 @@ def run_gh(arguments: list[str], *, cwd: Path) -> None:
         raise ReleaseEvidenceError(f"gh {' '.join(arguments)} failed: {detail}")
 
 
-def gate_artifact(gate_id: str) -> tuple[str, str]:
-    if gate_id in {"G16a", "G16b"}:
-        return f"{gate_id.lower()}-evidence-bundle", "g16-evidence.json"
-    if gate_id == "G16c":
-        return "g16c-evidence-bundle", "evidence.json"
-    return f"gate-{gate_id.lower()}-evidence-bundle", "evidence.json"
-
-
 def collect_manifest(args: argparse.Namespace) -> dict:
     output = args.output_dir.resolve()
     require(not output.exists() or not any(output.iterdir()),
@@ -661,12 +793,22 @@ def collect_manifest(args: argparse.Namespace) -> dict:
         for gate in phase["gates"]:
             require(gate["status"] == "passed" and gate["commit"] is not None,
                     f"gate {gate['id']} is not passed")
-            artifact_name, evidence_name = gate_artifact(gate["id"])
+            reference = gate.get("evidence")
+            require(isinstance(reference, dict),
+                    f"gate {gate['id']} lacks an immutable evidence reference")
             destination = output / f"gate-{gate['id'].lower()}"
-            run_gh(["run", "download", str(args.ci_run_id), "--name", artifact_name,
+            run_gh(["run", "download", str(reference["run_id"]),
+                    "--name", reference["artifact"],
                     "--dir", str(destination)], cwd=ROOT)
-            evidence = destination / evidence_name
+            try:
+                evidence = destination.joinpath(
+                    *acceptance.relative_path_parts(reference["path"]))
+            except acceptance.AcceptanceError as exc:
+                raise ReleaseEvidenceError(
+                    f"invalid gate evidence path for {gate['id']}: {exc}") from exc
             require(evidence.is_file(), f"gate evidence file missing for {gate['id']}")
+            require(file_identity(evidence)[0] == reference["sha256"],
+                    f"gate evidence digest drifted for {gate['id']}")
             gate_specs.append(f"{phase['version']}:{gate['id']}:{evidence}")
 
     candidate_manifest_path = output / "candidate-acceptance-bundle" / "manifest.json"
@@ -675,11 +817,8 @@ def collect_manifest(args: argparse.Namespace) -> dict:
     identity = candidate_bundle["content_identity"]
     require(identity["head"] == args.candidate_commit,
             "candidate bundle commit differs from release candidate")
-    host_test_ids = sorted({record["id"] for record in candidate_bundle["phases"]["ctest"]["records"]
-                            if "host-" in record.get("evidence", {}).get("log", "")})
-    require(host_test_ids, "candidate bundle contains no host test records")
-    host_report = output / "host-report.json"
-    write_json_atomic(host_report, {"test_ids": host_test_ids})
+    host_reports = sorted((output / "candidate-acceptance-bundle").glob("host-report-*.json"))
+    require(host_reports, "candidate bundle contains no measurement host reports")
 
     binary = output / "candidate.bin"
     candidate_binary = Path(args.candidate_binary).resolve()
@@ -708,8 +847,9 @@ def collect_manifest(args: argparse.Namespace) -> dict:
         g11_workflow=".github/workflows/gdb-evidence.yml",
         event="workflow_dispatch", ref=args.ref,
         g11_event="workflow_dispatch",
-        host_report=[f"{args.host_os}:{args.host_arch}:{args.host_runner}:{host_report}:"
-                     f"{','.join(host_test_ids)}"],
+        host_report=[str(path) for path in host_reports],
+        assembly_os=args.assembly_os, assembly_arch=args.assembly_arch,
+        assembly_runner=args.assembly_runner,
         created_at=args.created_at,
     )
     asan_manifest_path = output / "asan-acceptance-bundle" / "manifest.json"
@@ -781,6 +921,9 @@ def build_parser() -> argparse.ArgumentParser:
                           default="workflow_dispatch")
     generate.add_argument("--ref", required=True)
     generate.add_argument("--host-report", action="append", required=True)
+    generate.add_argument("--assembly-os", required=True)
+    generate.add_argument("--assembly-arch", required=True)
+    generate.add_argument("--assembly-runner", required=True)
     generate.add_argument("--created-at")
 
     verify = commands.add_parser("verify")
@@ -797,6 +940,8 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--fetch", action="store_true")
     verify.add_argument("--require-release-tag", action="store_true")
     verify.add_argument("--no-attestation", action="store_true")
+    verify.add_argument("--no-gate-attestation", action="store_true")
+    verify.add_argument("--build-dir", type=Path)
 
     collect = commands.add_parser("collect")
     collect.add_argument("--output-dir", type=Path, required=True)
@@ -810,9 +955,9 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--asan-run-id", type=int, required=True)
     collect.add_argument("--g11-run-id", type=int, required=True)
     collect.add_argument("--ref", required=True)
-    collect.add_argument("--host-os", default="macos-15")
-    collect.add_argument("--host-arch", default="arm64")
-    collect.add_argument("--host-runner", default="macos-15")
+    collect.add_argument("--assembly-os", default="Linux")
+    collect.add_argument("--assembly-arch", default="X64")
+    collect.add_argument("--assembly-runner", default="ubuntu-26.04")
     collect.add_argument("--created-at")
 
     commands.add_parser("selftest")

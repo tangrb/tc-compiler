@@ -15,6 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 import acceptance  # noqa: E402
+import review_evidence_check  # noqa: E402
 
 CASE_ID = "TC-RELEASE-CATALOG-0001"
 CATALOG_PATH = ROOT / "docs" / "releases" / "trains.json"
@@ -26,7 +27,7 @@ GATE_RE = re.compile(r"G[0-9]+[a-z]?\Z")
 RELEASE_TAG_RE = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+\Z")
 GATE_TAG_RE = re.compile(
     r"gate-v[0-9]+\.[0-9]+\.[0-9]+"
-    r"(?:-g[a-z0-9]+(?:-corrective-[1-9][0-9]*|-r[1-9][0-9]*)?)?\Z")
+    r"(?:-g[a-z0-9]+)?(?:-(?:corrective-[1-9][0-9]*|r[1-9][0-9]*))?\Z")
 PHASE_SPEC_RE = re.compile(
     r"docs/plans/TC-PhaseSpec-[0-9]+\.[0-9]+\.[0-9]+\.json\Z")
 
@@ -64,9 +65,16 @@ def status_value(value: object, allowed: set[str], label: str) -> str:
     return value
 
 
+def version_at_least(value: str, target: str) -> bool:
+    return tuple(int(part) for part in value.split(".")) >= tuple(
+        int(part) for part in target.split("."))
+
+
 def validate_gate_tag(tag: object, version: str, gate_id: str, label: str) -> str:
     require(isinstance(tag, str) and GATE_TAG_RE.fullmatch(tag) is not None,
             f"{label} has invalid gate tag")
+    require(not (version_at_least(version, "0.0.54") and "-corrective-" in tag),
+            f"{label} cannot use a corrective tag from 0.0.54 onward")
     if gate_id == "G15":
         prefixes = (f"gate-v{version}",)
     else:
@@ -75,6 +83,30 @@ def validate_gate_tag(tag: object, version: str, gate_id: str, label: str) -> st
                 tag.startswith(prefix + "-r") for prefix in prefixes),
             f"{label} does not match phase/gate identity")
     return tag
+
+
+def validate_evidence_ref(value: object, label: str, *, nullable: bool = False) -> dict | None:
+    if value is None and nullable:
+        return None
+    evidence = exact_fields(value, {"schema", "workflow", "run_id", "event", "ref",
+                                    "artifact", "path", "sha256"}, label)
+    require(evidence["schema"] == "tc-gate-evidence-ref-v1",
+            f"{label} has invalid schema")
+    string_value(evidence["workflow"], f"{label}.workflow")
+    require(type(evidence["run_id"]) is int and evidence["run_id"] >= 1,
+            f"{label}.run_id must be positive")
+    require(evidence["event"] in {"push", "workflow_dispatch"},
+            f"{label}.event is invalid")
+    string_value(evidence["ref"], f"{label}.ref")
+    string_value(evidence["artifact"], f"{label}.artifact")
+    try:
+        acceptance.relative_path_parts(evidence["path"])
+    except acceptance.AcceptanceError as exc:
+        raise ReleaseCatalogError(f"{label}.path is invalid: {exc}") from exc
+    require(isinstance(evidence["sha256"], str) and
+            re.fullmatch(r"[0-9a-f]{64}", evidence["sha256"]) is not None,
+            f"{label}.sha256 is invalid")
+    return evidence
 
 
 def validate_phase_spec(value: object, root: Path, label: str) -> str | None:
@@ -94,7 +126,7 @@ def validate_phase_spec(value: object, root: Path, label: str) -> str | None:
 def validate_catalog(payload: object, *, root: Path = ROOT) -> dict:
     catalog = exact_fields(payload, {"schema", "catalog_revision", "trains"},
                            "release catalog")
-    require(catalog["schema"] == "tc-release-catalog-v1",
+    require(catalog["schema"] == "tc-release-catalog-v2",
             "unsupported release catalog schema")
     require(type(catalog["catalog_revision"]) is int and catalog["catalog_revision"] >= 1,
             "catalog_revision must be a positive integer")
@@ -158,7 +190,8 @@ def validate_catalog(payload: object, *, root: Path = ROOT) -> dict:
                     f"{phase_label}.gates must be a nonempty array")
             for gate_index, gate_value in enumerate(gates):
                 gate_label = f"{phase_label}.gates[{gate_index}]"
-                gate = exact_fields(gate_value, {"id", "status", "tag", "commit"}, gate_label)
+                gate = exact_fields(gate_value, {"id", "status", "tag", "commit", "evidence"},
+                                    gate_label)
                 gate_id = string_value(gate["id"], f"{gate_label}.id")
                 require(GATE_RE.fullmatch(gate_id) is not None,
                         f"{gate_label}.id is invalid")
@@ -178,8 +211,16 @@ def validate_catalog(payload: object, *, root: Path = ROOT) -> dict:
                                            nullable=True)
                 if gate_status == "passed":
                     require(gate_commit is not None, f"{gate_label}.commit is required")
+                    if gate_id.startswith("G17") or version_at_least(phase_version,
+                                                                   "0.0.54"):
+                        require(gate["evidence"] is not None,
+                                f"{gate_label} requires an evidence reference")
                 else:
                     require(gate_commit is None, f"{gate_label}.commit must be null")
+                    require(gate["evidence"] is None,
+                            f"{gate_label} cannot have evidence before passing")
+                validate_evidence_ref(gate["evidence"], f"{gate_label}.evidence",
+                                      nullable=True)
                 if phase_status == "passed":
                     require(gate_status == "passed",
                             f"{gate_label} must pass when its phase passes")
@@ -198,8 +239,13 @@ def validate_catalog(payload: object, *, root: Path = ROOT) -> dict:
 def load_catalog(path: Path = CATALOG_PATH, *, root: Path = ROOT) -> dict:
     try:
         payload = acceptance.load_json_file(path)
+        schema = acceptance.load_json_file(SCHEMA_PATH)
     except acceptance.AcceptanceError as exc:
         raise ReleaseCatalogError(str(exc)) from exc
+    try:
+        review_evidence_check.validate(payload, schema)
+    except review_evidence_check.EvidenceError as exc:
+        raise ReleaseCatalogError(f"release catalog schema validation failed: {exc}") from exc
     return validate_catalog(payload, root=root)
 
 
@@ -292,7 +338,7 @@ def _git(root: Path, *arguments: str) -> str:
 
 def _base_catalog() -> dict:
     return {
-        "schema": "tc-release-catalog-v1",
+        "schema": "tc-release-catalog-v2",
         "catalog_revision": 1,
         "trains": [
             {
@@ -301,7 +347,8 @@ def _base_catalog() -> dict:
                 "phases": [{
                     "version": "0.0.51", "status": "passed", "phase_spec": None,
                     "gates": [{"id": "G15", "status": "passed",
-                               "tag": "gate-v0.0.51", "commit": "a" * 40}],
+                               "tag": "gate-v0.0.51", "commit": "a" * 40,
+                               "evidence": None}],
                 }],
             },
             {
@@ -310,7 +357,8 @@ def _base_catalog() -> dict:
                 "phases": [{
                     "version": "0.0.54", "status": "active", "phase_spec": None,
                     "gates": [{"id": "G17a", "status": "planned",
-                               "tag": "gate-v0.0.54-g17a", "commit": None}],
+                               "tag": "gate-v0.0.54-g17a", "commit": None,
+                               "evidence": None}],
                 }],
             },
         ],
@@ -350,6 +398,37 @@ def selftest() -> int:
         value = copy.deepcopy(base)
         value["trains"][1]["phases"][0]["gates"][0]["commit"] = "b" * 40
         mutants.append(("planned-gate-with-commit", value))
+        value = copy.deepcopy(base)
+        value["trains"][0]["phases"][0]["gates"][0]["tag"] = "gate-v0.0.51-r1"
+        validate_catalog(value, root=root)
+        value = copy.deepcopy(base)
+        value["trains"][1]["phases"][0]["gates"][0].update({
+            "status": "passed", "commit": "b" * 40, "evidence": None})
+        mutants.append(("new-passed-gate-without-evidence", value))
+        value = copy.deepcopy(base)
+        value["trains"][1]["phases"][0]["gates"][0].update({
+            "status": "passed", "commit": "b" * 40,
+            "tag": "gate-v0.0.54-g17a-corrective-1",
+            "evidence": {
+                "schema": "tc-gate-evidence-ref-v1",
+                "workflow": ".github/workflows/ci.yml", "run_id": 1,
+                "event": "workflow_dispatch", "ref": "refs/heads/tc-0.0.54",
+                "artifact": "g17a-evidence", "path": "evidence.json",
+                "sha256": "c" * 64,
+            }})
+        mutants.append(("modern-corrective-tag", value))
+        value = copy.deepcopy(base)
+        value["trains"][1]["phases"][0]["gates"][0].update({
+            "status": "passed", "commit": "b" * 40,
+            "tag": "gate-v0.0.54-g17a-r1",
+            "evidence": {
+                "schema": "tc-gate-evidence-ref-v1",
+                "workflow": ".github/workflows/ci.yml", "run_id": 1,
+                "event": "workflow_dispatch", "ref": "refs/heads/tc-0.0.54",
+                "artifact": "g17a-evidence", "path": "evidence.json",
+                "sha256": "c" * 64,
+            }})
+        validate_catalog(value, root=root)
         for name, mutant in mutants:
             try:
                 validate_catalog(mutant, root=root)

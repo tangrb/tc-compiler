@@ -59,7 +59,7 @@ CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
 | Contract/unit | `unit/` | L0/L1/L2 | 契约、前端、SEM、CT、IR、运行时、VM、AArch64 lowering、OOM 与 GDB 单元 |
 | Conformance | `conformance/` | L3/L4/L5/L6 | 静态一致性、VM 运行时、VM↔AOT 差分、ABI、checked、产物与平台套件 |
 | Harness | `harness/` | — | 元数据解析、7 判定器、失败关闭自测、并发压力与 adapter |
-| Traceability | `traceability/` | — | 87 码表、结构覆盖矩阵、生成器与 case id 交叉检查 |
+| Traceability | `traceability/` | — | 当前 87 码表、0.0.54 目标 91 码、结构覆盖矩阵、生成器与 case id 交叉检查 |
 | Golden | `golden/` | L3/L4 | 规范推导期望；`validate.py` 校验元数据/推导，`run.py` 执行 W32/W64 |
 | Fixtures | `fixtures/` | — | 0.0.48 运行时规模、0.0.49 后端效率、0.0.50 inline asm、0.0.52 前端内存、0.0.53 前端性能固定语料 |
 | Tools | `tools/` | L6 | CLI、观测、诊断、调试、发布审计、性能与规模工具 |
@@ -86,12 +86,15 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | GDBstub 与调试 ELF | `gdb_journal.unit`、`gdb_rsp.unit`、`vm.gdb.protocol`、`vm.gdb.semantics`、`vm.gdb.e2e`、`toolchain.debug_elf` |
 | 测试与发布工具 | `toolchain.presets`、`toolchain.reduce`、`toolchain.release_catalog`、`toolchain.release_evidence`、`toolchain.g17_contract`、`toolchain.g11_evidence`、`release.t6_repro`、`release.s10_audit` |
 | 前端内存与 G16a/G16b 验收框架 | `toolchain.frontend_memory_contract`、`toolchain.frontend_memory_evidence`、`toolchain.frontend_memory_attestation`、`toolchain.frontend_memory_fixtures`、`adversarial.frontend_memory`、`frontend.memory_unit`、`frontend.memory_di`、`frontend.memory_di_w32`、`frontend.memory_lifecycle`、`frontend.memory_baseline`、`frontend.memory_time`、`frontend.memory_reproducible`、`frontend.memory_stress`、`frontend.memory_preflight`、`frontend.memory_preflight_fd`、`frontend.memory_stats_isolation`、`conformance.s10_long_branch` |
-| 0.0.54 规划契约 | `toolchain.g17_contract`、`toolchain.release_catalog`、`toolchain.release_evidence` |
+| 0.0.54 规划契约 | `toolchain.g17_contract`、`toolchain.release_catalog`、`toolchain.release_evidence`；直接校验入口 `tests/tools/g17_evidence.py`、`tests/tools/gate_evidence.py` |
 
 - 0.0.54 目标套件 `frontend.module_path`、`project.module_path`、`conformance.module_path`、
   `adversarial.module_path`、`frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、
   `conformance.enum`、`adversarial.enum`、`runtime.heap`、`vm.heap`、`conformance.std_mem` 和
   `adversarial.g17` 已在 PhaseSpec 中规划，覆盖 source root、规范包身份和旧 import 兼容；M0 冻结后注册，当前不计入 CTest 数量。
+- 0.0.54 设计契约可通过 `python3 tests/tools/g17_contract.py --selftest`、
+  `python3 tests/tools/g17_evidence.py --selftest` 与 `python3 tests/tools/gate_evidence.py --selftest`
+  验证；后两者覆盖失败证据、缺项、脏工作树、错误 rollback tag、contract 文件集/schema、provenance 产物哈希、artifact 漂移和未知 gate 拒绝；G17 直接校验还验证 annotated tag 精确指向 evidence commit。
 - 工程模型回归包括 manifest/根发现、初始化模板与故障回滚、canonical/显示路径、模块身份、
   非阻塞有界读取、严格侧车、私有快照、fork worker、超时、流捕获、结构化结果与退出映射。
 - 调试回归包括共享 JSON v3 行表、`.loc`/源注释/DWARF v4、VM 合成地址、真实 qemu/gdb
@@ -338,7 +341,7 @@ G16c 的[详细设计](../docs/designs/TC编译性能架构与算法复杂度设
 [PhaseSpec](../docs/plans/TC-PhaseSpec-0.0.53.json)与
 [验收方案](../docs/plans/TC-G16c验收方案-0.0.53.md)已冻结。G16c M0–M3 已冻结，回滚点为 `m3-v0.0.53`：确定性 fixture/报告、
 前端局部/成员/字段/CT/IR/标签索引、直接映射、性能遥测，以及三后端动态有序 source-file 表与确定性 hash 已交付。
-M4 的 Bfc 规模/拟合、正式变异与 evidence bundle 已交付；G16c 已 PASS，evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c`。
+M4 的 Bfc 规模/拟合、正式变异与 evidence bundle 已交付；G16c 已 PASS，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 
 ```sh
 cmake -S . -B .tmp/build-0.0.53 -DCMAKE_BUILD_TYPE=Release \
@@ -625,7 +628,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
   不改变单项 CTest 的语义超时或验收阈值。
 - CI/ASan 为 push 生成签名的 candidate/ASan acceptance bundle。Release 使用 Release Evidence 记录的候选分支 ref 与 run ID，
   `tests/tools/acceptance_bundle.py verify --build-dir <build>` 校验同一提交的 workflow、ref、
-   内容身份、证据哈希、完整记录集合与 attestation；Release 同时验证 G16a/G16b/G16c evidence bundle，
+    内容身份、证据哈希、完整记录集合与 attestation；Release Evidence 按 catalog 的不可变引用验证列车全部 gate evidence，
     再复跑长分支、分支 diff 和发布审计；Release tag 不重复完整 CI/ASan。
 - 性能、longterm 和扩展 fuzz 由 `.github/workflows/nightly.yml` 运行；`conformance.s10_long_branch`
   在 macOS `test-host` 隔离运行，日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。
@@ -635,8 +638,8 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 - 默认构建注册 176 项 CTest（fast 94）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
-- 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 规划草案已同步：`toolchain.g17_contract` 校验语言 0.0.54、G17a/G17b/G17c PhaseSpec 与私有契约 schema；M1–M4 产品实现尚未开始。
+- 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
+- 0.0.54/G17 M0 v2 规划草案已同步：`toolchain.g17_contract` 校验语言 0.0.54、G17a/G17b/G17c PhaseSpec 与私有契约 schema；`g17_evidence.py`/`gate_evidence.py` 校验证据语义；M1a/M1b/M2–M4 产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
@@ -651,6 +654,10 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - [0.0.50 开发测试计划](../docs/plans/TC开发计划-0.0.50.md)
 - [0.0.53 开发测试计划](../docs/plans/TC开发计划-0.0.53.md)
 - [0.0.53 G16c 验收方案](../docs/plans/TC-G16c验收方案-0.0.53.md)
+- [0.0.54 开发计划](../docs/plans/TC开发计划-0.0.54.md)
+- [0.0.54 模块路径与枚举设计](../docs/designs/TC模块路径与枚举设计-0.0.54.md)
+- [0.0.54 动态内存设计](../docs/designs/TC动态内存与宿主对象详细设计-0.0.54.md)
 - [0.0.50 语言标准](../docs/standards/TC语言及编译器标准-0.0.50.md)
+- [0.0.54 语言标准](../docs/standards/TC语言及编译器标准-0.0.54.md)
 - [门禁状态](../docs/gates/README.md)
 - [发布流程](../docs/process/TC发布流程.md)
