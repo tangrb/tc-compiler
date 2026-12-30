@@ -140,6 +140,8 @@
 
 每个必需 gate 仍执行完整验收、对抗和 closeout；发布列车只合并正式 Release 的构建、签名证据和发布 ceremony。任何 gate 失败只回滚该 gate，不阻塞已通过且无依赖的 gate。
 
+列车成员、正式 Release、phase/gate tag 与 commit 由 [release catalog](../releases/trains.json) 统一登记。阶段版本不是正式 Release；Gate tag 指向 gate 通过提交，最终候选通过 [Release Evidence](../designs/TC发布目录与证据模型-0.0.54.md) 绑定所有 gate、CI/ASan/G11 与 host matrix。0.0.54/G17 起不再创建 milestone tag 或 corrective tag。
+
 ## 4. 依赖与并行
 
 ### 4.1 必须串行
@@ -286,11 +288,11 @@ G23a → G23b（G23b 不阻塞 G24）
 
 ## 7. 发布与回滚
 
-- 每个必需 gate 结束时生成对应 gate tag、证据 bundle 和回滚说明；条件子 gate 未启动时生成显式 N/A 决策记录。tag 命名和绑定提交按 §3 执行。
-- 正式 Release 在列车终点执行；Release gate 验证列车内所有必需 gate tag 都是最终候选提交的祖先且证据链完整；条件子 gate 未启动时以显式 N/A 决策记录替代，不计入交付能力。R0 只含 G15，gate tag 与 Release tag 可指向同一提交。
+- 每个必需 gate 结束时生成对应 gate tag、证据 bundle 和回滚说明；条件子 gate 未启动时生成显式 N/A 决策记录。tag 命名和绑定提交按 §3 与 release catalog 执行。
+- 正式 Release 在列车终点执行；Release gate 验证 catalogue 中所有必需 gate tag 都是最终候选提交的祖先，并验证最终候选的签名 Release Evidence；条件子 gate 未启动时以显式 N/A 决策记录替代，不计入交付能力。R0 只含 G15，gate tag 与 Release tag 可指向同一提交。
 - 列车内任一 gate 失败，只回滚该 gate；已通过且无依赖的 gate 保留。
 - 子阶段条件项未启动时记录“不适用”，不得计入已交付能力。
-- 已发布 tag 不可移动；修复使用新 gate tag 或新 patch Release。
+- 已发布 tag 不可移动；修复使用新 gate revision tag 或新 patch Release。
 
 ## 8. 风险与控制
 

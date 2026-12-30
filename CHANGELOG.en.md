@@ -4,6 +4,7 @@
 
 ### Delivery
 
+- Added the release catalog, Release Evidence manifest and independent `release-evidence.yml`: formal release tags are restricted to registered train endpoints, and the final candidate binds all gates, CI/ASan/G11, host matrix and artifact hashes. Release Evidence dispatches candidate CI/ASan and can select a dedicated macOS runner through `TC_RELEASE_MACOS_RUNNER`. It creates the tag and publishes without rerunning full CI/ASan for the tag. Starting with 0.0.54, milestone and corrective tags are no longer created.
 - Added 0.0.53/G16c for compile-performance architecture and algorithmic complexity, and made it a mandatory prerequisite for G17 standard-library implementation. R1/`v0.0.52` remains unchanged.
 - Froze G16c M0–M3 with rollback point `m3-v0.0.53`: delivered the compile-performance architecture, deterministic fixtures/reports and frontend indexes; all three backends now share a dynamic ordered source-file table and deterministic hash, the fixed 256-file limit is removed, and 255/256/257 artifact boundaries, trap/location references, OOM/cleanup and product adversaries are covered.
 - Implemented M4 Bfc scale/fit and paired reports, formal `G16c-MUT-01`–`G16c-MUT-16` evidence, and fail-closed G16c evidence-bundle generation/validation. G16c is PASS on clean candidate `e621cff2`, with annotated rollback tag `gate-v0.0.53-g16c`; the G17 prerequisite is satisfied.

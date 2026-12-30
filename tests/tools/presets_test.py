@@ -95,8 +95,8 @@ FIXED_LABELS = {
     "adversarial.frontend_performance": {"toolchain", "slow"},
     "adversarial.frontend_performance_mutations": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 173
-FAST_CTESTS = 91
+TOTAL_CTESTS = 175
+FAST_CTESTS = 93
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "adversarial.frontend_performance_mutations",

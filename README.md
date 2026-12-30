@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.52` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a/G16b 证据/安全加固 |
 | 门禁 | G0–G15 PASS；G16a/G16b/G16c PASS |
-| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；`tc-0.0.53` 的 G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c`，R2 发布冻结前准备完成 |
+| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；`tc-0.0.53` 的 G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c`；`tc-0.0.54` 正在落地 release catalog、Release Evidence 与 G17 M0 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -249,19 +249,20 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 自动/手动 tag 发布统一校验 commit/tag 与签名证据，并强制 action SHA 固定、默认只读权限、
   禁止 `pull_request_target` 与失败开放步骤。0.0.51 发布编排还要求 candidate bundle 依赖 macOS host、
   Release gate 有界等待 tag CI/ASan 均成功，并拒绝重复发布已正式发布的 Release。
+  0.0.54 起 Release 由签名 Release Evidence 触发并创建 tag，tag 不再重复完整 CI/ASan。
 
 ### 验证状态
 
-- 默认构建注册 173 项 CTest，其中 fast 91；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 189 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
-- PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 `frontend.performance_time`；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。
+- 默认构建注册 175 项 CTest，其中 fast 93；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 191 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 `frontend.performance_time`；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑；Release tag 不重复完整矩阵。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/665。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16c PASS；v0.0.52 已正式发布**。当前语言/契约为 0.0.50/2。
 - 0.0.53/G16c 已关闭：前端局部/成员/字段/CT/IR/标签索引、动态 AOT source-file 表、性能遥测、Bfc 规模/拟合、16 项正式变异与 evidence bundle 均已交付；evidence commit 为 `e621cff2`，rollback tag 为 `gate-v0.0.53-g16c`。
 - 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布；active rollback tag 记录在 PhaseSpec 中。
-- 当前门禁契约：rollback tag 精确绑定 evidence commit；长分支日志/JUnit 纳入签名 G16a/G16b bundle；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
+- 当前门禁契约：rollback tag 精确绑定 evidence commit；最终候选另生成签名 Release Evidence，绑定所有 gate、CI/ASan/G11、host matrix 与 artifact 哈希；Release tag 必须登记在 release catalog；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
-- CI/ASan 为 push/tag 生成签名的 candidate/ASan acceptance bundle；CI 的 macOS `test-host` job 在同一 runner 上完成构建、host 冒烟、隔离的 `frontend.memory_time` acceptance、长分支证据与 G16 reports、stress/reproducible、ASan 准备，避免多次获取 hosted macOS arm64 runner；Linux `g16-evidence` job 校验 macOS acceptance 的 commit/worktree/toolchain/cache/build-artifact 身份后组 bundle、签名和上传。stress、可复现构建和 ASan/UBSan 为类型化补充证据，`time_sampling` 绑定冻结迭代数、warmup 数与候选/基线观测报告哈希。Release 验证同一提交的四类 bundle 及其语义后复跑长分支、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
+- CI/ASan 为 push 生成签名的 candidate/ASan acceptance bundle；CI 的 macOS `test-host` job 在同一 runner 上完成构建、host 冒烟、隔离的 `frontend.memory_time` acceptance、长分支证据与 G16 reports、stress/reproducible、ASan 准备，避免多次获取 hosted macOS arm64 runner；Linux `g16-evidence` job 校验 macOS acceptance 的 commit/worktree/toolchain/cache/build-artifact 身份后组 bundle、签名和上传。stress、可复现构建和 ASan/UBSan 为类型化补充证据，`time_sampling` 绑定冻结迭代数、warmup 数与候选/基线观测报告哈希。Release 使用 Release Evidence 记录的候选分支 ref 与 run ID 验证四类 bundle，再复跑长分支、分支 diff 与发布审计。PR 模板记录影响分析与对抗覆盖，不再要求每次 PR 重复完整套件。
 - 当前证据入口与复现命令见 [门禁状态](docs/gates/README.md)、
   [0.0.53 G16c 记录](docs/gates/TC-G16c门禁报告-0.0.53.md)、
   [0.0.52 G16 记录](docs/gates/TC-G16门禁报告-0.0.52.md)、
@@ -289,7 +290,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | 0.0.60 | G23a 执行事实层与 G23b VM 运行态池化 | G23a/G23b |
 | 0.0.61 | 确定性 TAC 优化器 | G24 |
 
-每个必需 gate 生成不可变回滚 tag：单 gate 使用 `gate-vX.Y.Z`，子 gate 使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时记录显式 N/A。正式 Release 按 R0–R4 发布列车批量执行，并验证所有 gate tag 为最终候选提交的祖先。
+每个必需 gate 生成不可变回滚 tag：单 gate 使用 `gate-vX.Y.Z`，子 gate 使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时记录显式 N/A。正式 Release 按 R0–R4 发布列车批量执行，列车成员由 release catalog 统一登记，并验证所有 gate tag 为最终候选提交的祖先及最终候选的签名 Release Evidence。
 G16c 是 G17 标准库实现的强制前置；R1/`v0.0.52` 范围不变，G16c 纳入 R2。G19a 不依赖 G18，G24 只依赖 G23a，G23b 未证明收益时不进入产品路径。后续设计必须满足
 A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、核心数组、核心字符串/字面量、
 源码级 C FFI、通用并发和 SSA/regalloc/inline 不在主线。
@@ -337,6 +338,7 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC 前端内存优化设计 0.0.52](docs/designs/TC前端内存优化设计-0.0.52.md) | 前端生命周期、容器、parse、DI、retained index、IR 所有权与遥测 |
 | [TC 开发计划 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、专项测试、对抗与 G16a/G16b 门禁 |
 | [TC 编译性能架构与算法复杂度设计 0.0.53](docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、字段/CT/标签索引、确定性直接映射、遥测与 AOT 源文件定位 |
+| [TC 发布目录与证据模型 0.0.54](docs/designs/TC发布目录与证据模型-0.0.54.md) | Release catalog、gate tag、Release Evidence、CI 分层与跨宿主身份 |
 | [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |

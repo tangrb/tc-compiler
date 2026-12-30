@@ -1,4 +1,4 @@
-# Release — v* tag 的 CI 成功后，等待 ASan 并经发布审计与 G11 证据门禁构建发布
+# Release — Release Evidence 成功后验证最终候选、创建 tag 并构建发布
 #
 # 产物按平台前缀命名（tc-linux-x86_64 等），避免跨平台资产重名导致
 # release 资产元数据更新失败。resources/ 必须与三个入口保持相对布局。
@@ -7,7 +7,7 @@ name: Release
 
 on:
   workflow_run:
-    workflows: ["CI"]
+    workflows: ["Release Evidence"]
     types: [completed]
   workflow_dispatch:
 
@@ -23,13 +23,13 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       startsWith(github.event.workflow_run.head_branch, 'v'))
+        github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch != '')
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     permissions:
-      contents: read
+      contents: write
       actions: read
       attestations: read
     outputs:
@@ -37,7 +37,8 @@ jobs:
       release_tag: ${{ steps.release.outputs.tag }}
     env:
       RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
-      RELEASE_TAG: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+      EVIDENCE_RUN_ID: ${{ github.event.workflow_run.id || '' }}
+      MANUAL_RELEASE_TAG: ${{ github.ref_name }}
       TC_TEST_JOBS: 4
       G16C_HOST_EXCLUDE: '^frontend\.(memory_time|performance_(scale|time|final|source_files))$'
     steps:
@@ -56,41 +57,77 @@ jobs:
       - name: Verify required tools
         run: bash .github/scripts/required-tools.sh
 
-      - name: Verify tag and collect signed G11 evidence
+      - name: Download final release evidence
+        id: evidence
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            evidence_run_id="$EVIDENCE_RUN_ID"
+          else
+            evidence_run_id="$(gh run list --workflow release-evidence.yml \
+              --commit "$RELEASE_COMMIT" --event workflow_dispatch --status success \
+              --limit 20 --json databaseId --jq '.[0].databaseId')"
+          fi
+          if [[ -z "$evidence_run_id" ]]; then
+            echo "successful release evidence for $RELEASE_COMMIT is required" >&2
+            exit 1
+          fi
+          if [[ -d .tmp/release-evidence ]]; then
+            rm -r -- .tmp/release-evidence
+          fi
+          gh run download "$evidence_run_id" --name release-evidence-bundle \
+            --dir .tmp/release-evidence
+          manifest=.tmp/release-evidence/release-evidence.json
+          release_tag="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["release"]["tag"])' "$manifest")"
+          candidate_ref="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runs"]["ci"]["ref"])' "$manifest")"
+          ci_run_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runs"]["ci"]["run_id"])' "$manifest")"
+          asan_run_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runs"]["asan"]["run_id"])' "$manifest")"
+          ci_event="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runs"]["ci"]["event"])' "$manifest")"
+          asan_event="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runs"]["asan"]["event"])' "$manifest")"
+          evidence_branch="$(gh run view "$evidence_run_id" --json headBranch --jq '.headBranch')"
+          if [[ "$candidate_ref" != "refs/heads/$evidence_branch" ]]; then
+            echo "release evidence candidate ref does not match its workflow branch" >&2
+            exit 1
+          fi
+          python3 tests/tools/release_evidence.py verify \
+            --manifest "$manifest" \
+            --bundle-root .tmp/release-evidence \
+            --repository "$GITHUB_REPOSITORY" \
+            --candidate-commit "$RELEASE_COMMIT" \
+            --workflow .github/workflows/ci.yml \
+            --ref "$candidate_ref" \
+            --attestation-workflow .github/workflows/release-evidence.yml \
+            --attestation-ref "refs/heads/$evidence_branch" \
+            --fetch
+          printf 'tag=%s\nref=%s\nci=%s\nasan=%s\nci_event=%s\nasan_event=%s\nbranch=%s\n' \
+            "$release_tag" "$candidate_ref" "$ci_run_id" "$asan_run_id" \
+            "$ci_event" "$asan_event" "$evidence_branch" >> "$GITHUB_OUTPUT"
+
+      - name: Verify catalog, create tag and collect signed G11 evidence
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.evidence.outputs.tag }}
+          CANDIDATE_REF: ${{ steps.evidence.outputs.ref }}
+          EVIDENCE_BRANCH: ${{ steps.evidence.outputs.branch }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF_TYPE" != "tag" ]]; then
             echo "manual release must select a tag" >&2
             exit 1
           fi
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
-            echo "release requires a v* tag; manual dispatch must select a tag" >&2
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "release evidence contains an invalid release tag" >&2
             exit 1
           fi
           if [[ ! "$RELEASE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
             echo "release commit must be a full lowercase SHA" >&2
             exit 1
           fi
-          git fetch --no-tags origin \
-            "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
-          tag_commit="$(git rev-list -n 1 "${RELEASE_TAG}^{commit}")"
-          if [[ "$tag_commit" != "$RELEASE_COMMIT" ]]; then
-            echo "release tag does not point at the audited commit" >&2
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$MANUAL_RELEASE_TAG" != "$RELEASE_TAG" ]]; then
+            echo "manual release tag does not match release evidence" >&2
             exit 1
-          fi
-          release_version="${RELEASE_TAG#v}"
-          if [[ "$release_version" == "0.0.56" ]]; then
-            python3 tests/tools/release_gate_evidence.py \
-              --train R2 --release-tag "$RELEASE_TAG" \
-              --release-commit "$RELEASE_COMMIT" --fetch
-          else
-            phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"
-            python3 tests/tools/release_gate_evidence.py \
-              --phase-spec "$phase_spec" \
-              --release-tag "$RELEASE_TAG" \
-              --release-commit "$RELEASE_COMMIT" --fetch
           fi
           if release_state="$(gh release view "$RELEASE_TAG" \
               --json isDraft --jq '.isDraft' 2>&1)"; then
@@ -109,13 +146,49 @@ jobs:
             echo "draft Release $RELEASE_TAG requires manual recovery" >&2
             exit 1
           fi
+          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            git fetch --no-tags origin "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+            test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
+            tag_commit="$(git rev-list -n 1 "${RELEASE_TAG}^{commit}")"
+            if [[ "$tag_commit" != "$RELEASE_COMMIT" ]]; then
+              echo "release tag does not point at the audited commit" >&2
+              exit 1
+            fi
+          else
+            if [[ "$GITHUB_EVENT_NAME" != "workflow_run" ]]; then
+              echo "manual release tag does not exist" >&2
+              exit 1
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -a "$RELEASE_TAG" -m "TC ${RELEASE_TAG#v} release" "$RELEASE_COMMIT"
+            git push origin "$RELEASE_TAG"
+          fi
+          train_id="$(python3 tests/tools/release_catalog.py --query-train "$RELEASE_TAG")"
+          python3 tests/tools/release_catalog.py --check --verify-git --fetch
+          python3 tests/tools/release_gate_evidence.py \
+            --train "$train_id" --release-tag "$RELEASE_TAG" \
+            --release-commit "$RELEASE_COMMIT" --fetch
+          python3 tests/tools/release_evidence.py verify \
+            --manifest .tmp/release-evidence/release-evidence.json \
+            --bundle-root .tmp/release-evidence \
+            --repository "$GITHUB_REPOSITORY" \
+            --candidate-commit "$RELEASE_COMMIT" \
+            --workflow .github/workflows/ci.yml \
+            --ref "$CANDIDATE_REF" \
+            --attestation-workflow .github/workflows/release-evidence.yml \
+            --attestation-ref "refs/heads/$EVIDENCE_BRANCH" \
+            --fetch --require-release-tag
           previous_tag=""
           while read -r tag; do
+            if [[ "$tag" == "$RELEASE_TAG" ]]; then
+              continue
+            fi
             if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               previous_tag="$tag"
               break
             fi
-          done < <(git tag --sort=-v:refname --merged "$RELEASE_TAG^")
+          done < <(git tag --sort=-v:refname --merged "$RELEASE_COMMIT")
           if [[ -z "$previous_tag" ]]; then
             echo "a previous stable release tag is required for the branch-diff base" >&2
             exit 1
@@ -126,69 +199,16 @@ jobs:
             exit 1
           fi
           mkdir -p build
-          candidate="$(mktemp -d build/gdb-e2e-candidate.XXXXXX)"
-          found=0
-          while read -r run_id; do
-            rm -r -- "$candidate"
-            candidate="$(mktemp -d build/gdb-e2e-candidate.XXXXXX)"
-            if gh run download "$run_id" --name gdb-e2e-evidence \
-                 --dir "$candidate" && \
-                 [[ -s "$candidate/result.json" && -s "$candidate/transcript.log" ]]; then
-              found=1
-              break
-            fi
-          done < <(gh run list --workflow gdb-evidence.yml \
-            --commit "$RELEASE_COMMIT" --event workflow_dispatch \
-            --status success --limit 20 --json databaseId \
-            --jq '.[].databaseId')
-          if [[ "$found" != 1 ]]; then
-            rm -r -- "$candidate"
-            echo "signed G11 evidence for $RELEASE_COMMIT is required" >&2
-            exit 1
-          fi
           if [[ -e build/gdb-e2e ]]; then
-            rm -r -- "$candidate"
             echo "refusing to replace an existing evidence directory" >&2
             exit 1
           fi
-          mv -- "$candidate" build/gdb-e2e
+          cp -R .tmp/release-evidence/gdb-e2e-evidence build/gdb-e2e
+          test -s build/gdb-e2e/result.json
+          test -s build/gdb-e2e/transcript.log
           printf 'commit=%s\ntag=%s\n' "$RELEASE_COMMIT" "$RELEASE_TAG" \
             >> "$GITHUB_OUTPUT"
           printf 'base_commit=%s\n' "$base_commit" >> "$GITHUB_OUTPUT"
-
-      - name: Wait for tag CI and ASan
-        timeout-minutes: 125
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          deadline=$((SECONDS + 7200))
-          while true; do
-            ci_state="$(gh run list --workflow ci.yml \
-              --commit "$RELEASE_COMMIT" --event push --limit 20 \
-              --json headBranch,status,conclusion \
-              --jq '[.[] | select(.headBranch == "'"$RELEASE_TAG"'")][0] | if . == null then "" else (.status + ":" + (.conclusion // "")) end')"
-            asan_state="$(gh run list --workflow asan.yml \
-              --commit "$RELEASE_COMMIT" --event push --limit 20 \
-              --json headBranch,status,conclusion \
-              --jq '[.[] | select(.headBranch == "'"$RELEASE_TAG"'")][0] | if . == null then "" else (.status + ":" + (.conclusion // "")) end')"
-            if [[ "$ci_state" == "completed:success" && "$asan_state" == "completed:success" ]]; then
-              echo "tag CI and ASan succeeded"
-              exit 0
-            fi
-            if [[ "$ci_state" == completed:* && "$ci_state" != "completed:success" ]]; then
-              echo "tag CI concluded ${ci_state#completed:}" >&2
-              exit 1
-            fi
-            if [[ "$asan_state" == completed:* && "$asan_state" != "completed:success" ]]; then
-              echo "tag ASan concluded ${asan_state#completed:}" >&2
-              exit 1
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "timed out waiting for tag CI and ASan" >&2
-              exit 1
-            fi
-            sleep 30
-          done
 
       - name: Configure and build audited commit
         run: |
@@ -199,30 +219,25 @@ jobs:
         timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ steps.evidence.outputs.ci }}
+          ASAN_RUN_ID: ${{ steps.evidence.outputs.asan }}
+          CI_EVENT: ${{ steps.evidence.outputs.ci_event }}
+          ASAN_EVENT: ${{ steps.evidence.outputs.asan_event }}
+          CANDIDATE_REF: ${{ steps.evidence.outputs.ref }}
         run: |
-          ci_run_id="$(gh run list --workflow ci.yml \
-            --commit "$RELEASE_COMMIT" --event push --status success \
-            --limit 20 --json databaseId,headBranch \
-            --jq '.[] | select(.headBranch == "'"$RELEASE_TAG"'") | .databaseId' \
-            | head -n 1)"
-          asan_run_id="$(gh run list --workflow asan.yml \
-            --commit "$RELEASE_COMMIT" --event push --status success \
-            --limit 20 --json databaseId,headBranch \
-            --jq '.[] | select(.headBranch == "'"$RELEASE_TAG"'") | .databaseId' \
-            | head -n 1)"
-          if [[ -z "$ci_run_id" || -z "$asan_run_id" ]]; then
-            echo "successful tag CI and ASan runs are required" >&2
+          if [[ -z "$CI_RUN_ID" || -z "$ASAN_RUN_ID" || -z "$CANDIDATE_REF" ]]; then
+            echo "release evidence did not provide candidate CI/ASan run identity" >&2
             exit 1
           fi
-          gh run download "$ci_run_id" --name candidate-acceptance-bundle \
+          gh run download "$CI_RUN_ID" --name candidate-acceptance-bundle \
             --dir .tmp/candidate-bundle
-          gh run download "$asan_run_id" --name asan-acceptance-bundle \
+          gh run download "$ASAN_RUN_ID" --name asan-acceptance-bundle \
             --dir .tmp/asan-bundle
-          gh run download "$ci_run_id" --name g16a-evidence-bundle \
+          gh run download "$CI_RUN_ID" --name g16a-evidence-bundle \
             --dir .tmp/g16a-evidence
-          gh run download "$ci_run_id" --name g16b-evidence-bundle \
+          gh run download "$CI_RUN_ID" --name g16b-evidence-bundle \
             --dir .tmp/g16b-evidence
-          gh run download "$ci_run_id" --name g16c-evidence-bundle \
+          gh run download "$CI_RUN_ID" --name g16c-evidence-bundle \
             --dir .tmp/g16c-evidence
           python3 tests/tools/acceptance_bundle.py verify \
             --bundle .tmp/candidate-bundle \
@@ -230,7 +245,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/ci.yml \
-            --event push --ref "refs/tags/$RELEASE_TAG" \
+            --event "$CI_EVENT" --ref "$CANDIDATE_REF" \
             --require-closeout
           python3 tests/tools/acceptance_bundle.py verify \
             --bundle .tmp/asan-bundle \
@@ -240,26 +255,26 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --commit "$RELEASE_COMMIT" \
             --workflow .github/workflows/asan.yml \
-            --event push --ref "refs/tags/$RELEASE_TAG"
+            --event "$ASAN_EVENT" --ref "$CANDIDATE_REF"
           python3 tests/tools/frontend_memory_attestation.py \
             --gate G16a --check .tmp/g16a-evidence \
             --build-dir build \
             --repo "$GITHUB_REPOSITORY" \
             --workflow .github/workflows/ci.yml \
-            --ref "refs/tags/$RELEASE_TAG" \
+            --ref "$CANDIDATE_REF" \
             --commit "$RELEASE_COMMIT"
           python3 tests/tools/frontend_memory_attestation.py \
             --gate G16b --check .tmp/g16b-evidence \
             --build-dir build \
             --repo "$GITHUB_REPOSITORY" \
             --workflow .github/workflows/ci.yml \
-            --ref "refs/tags/$RELEASE_TAG" \
+            --ref "$CANDIDATE_REF" \
             --commit "$RELEASE_COMMIT"
           python3 tests/tools/frontend_performance_evidence.py verify \
             --bundle .tmp/g16c-evidence \
             --repo "$GITHUB_REPOSITORY" \
             --workflow .github/workflows/ci.yml \
-            --ref "refs/tags/$RELEASE_TAG" \
+            --ref "$CANDIDATE_REF" \
             --commit "$RELEASE_COMMIT" --require-attestation
 
       - name: Run release-only verification

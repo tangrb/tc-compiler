@@ -1,0 +1,222 @@
+{
+  "schema": "tc-release-catalog-v1",
+  "catalog_revision": 1,
+  "trains": [
+    {
+      "id": "R0",
+      "status": "released",
+      "release": {
+        "version": "0.0.51",
+        "tag": "v0.0.51",
+        "commit": "6cbba3657f644f358783c275ed32f52428be249a"
+      },
+      "phases": [
+        {
+          "version": "0.0.51",
+          "status": "passed",
+          "phase_spec": null,
+          "gates": [
+            {
+              "id": "G15",
+              "status": "passed",
+              "tag": "gate-v0.0.51",
+              "commit": "6cbba3657f644f358783c275ed32f52428be249a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1",
+      "status": "released",
+      "release": {
+        "version": "0.0.52",
+        "tag": "v0.0.52",
+        "commit": "d97a303bdcbf2b204a3c7cb7ce58a61fb0821faf"
+      },
+      "phases": [
+        {
+          "version": "0.0.52",
+          "status": "passed",
+          "phase_spec": "docs/plans/TC-PhaseSpec-0.0.52.json",
+          "gates": [
+            {
+              "id": "G16a",
+              "status": "passed",
+              "tag": "gate-v0.0.52-g16a-corrective-9",
+              "commit": "d97a303bdcbf2b204a3c7cb7ce58a61fb0821faf"
+            },
+            {
+              "id": "G16b",
+              "status": "passed",
+              "tag": "gate-v0.0.52-g16b-corrective-5",
+              "commit": "d97a303bdcbf2b204a3c7cb7ce58a61fb0821faf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "status": "active",
+      "release": {
+        "version": "0.0.56",
+        "tag": "v0.0.56",
+        "commit": null
+      },
+      "phases": [
+        {
+          "version": "0.0.53",
+          "status": "passed",
+          "phase_spec": "docs/plans/TC-PhaseSpec-0.0.53.json",
+          "gates": [
+            {
+              "id": "G16c",
+              "status": "passed",
+              "tag": "gate-v0.0.53-g16c-corrective-4",
+              "commit": "9849e3f56884e9772332f6a8f2d0571094b5acd4"
+            }
+          ]
+        },
+        {
+          "version": "0.0.54",
+          "status": "active",
+          "phase_spec": null,
+          "gates": [
+            {
+              "id": "G17",
+              "status": "planned",
+              "tag": "gate-v0.0.54-g17",
+              "commit": null
+            }
+          ]
+        },
+        {
+          "version": "0.0.55",
+          "status": "planned",
+          "phase_spec": null,
+          "gates": [
+            {
+              "id": "G18",
+              "status": "planned",
+              "tag": "gate-v0.0.55-g18",
+              "commit": null
+            }
+          ]
+        },
+        {
+          "version": "0.0.56",
+          "status": "planned",
+          "phase_spec": null,
+          "gates": [
+            {
+              "id": "G19a",
+              "status": "planned",
+              "tag": "gate-v0.0.56-g19a",
+              "commit": null
+            },
+            {
+              "id": "G19b",
+              "status": "planned",
+              "tag": "gate-v0.0.56-g19b",
+              "commit": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R3",
+      "status": "planned",
+      "release": {
+        "version": "0.0.59",
+        "tag": "v0.0.59",
+        "commit": null
+      },
+      "phases": [
+        {
+          "version": "0.0.57",
+          "status": "planned",
+          "phase_spec": null,
+          "gates": [
+            {
+              "id": "G20",
+              "status": "planned",
+              "tag": "gate-v0.0.57-g20",
+              "commit": null
+            }
+          ]
+        },
+        {
+          "version": "0.0.58",
+          "status": "planned",
+          "phase_spec": null,
+          "gates": [
+            {
+              "id": "G21",
+              "status": "planned",
+              "tag": "gate-v0.0.58-g21",
+              "commit": null
+            }
+          ]
+        },
+        {
+          "version": "0.0.59",
+          "status": "planned",
+          "phase_spec": null,
+          "gates": [
+            {
+              "id": "G22",
+              "status": "planned",
+              "tag": "gate-v0.0.59-g22",
+              "commit": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R4",
+      "status": "planned",
+      "release": {
+        "version": "0.0.61",
+        "tag": "v0.0.61",
+        "commit": null
+      },
+      "phases": [
+        {
+          "version": "0.0.60",
+          "status": "planned",
+          "phase_spec": null,
+          "gates": [
+            {
+              "id": "G23a",
+              "status": "planned",
+              "tag": "gate-v0.0.60-g23a",
+              "commit": null
+            },
+            {
+              "id": "G23b",
+              "status": "planned",
+              "tag": "gate-v0.0.60-g23b",
+              "commit": null
+            }
+          ]
+        },
+        {
+          "version": "0.0.61",
+          "status": "planned",
+          "phase_spec": null,
+          "gates": [
+            {
+              "id": "G24",
+              "status": "planned",
+              "tag": "gate-v0.0.61-g24",
+              "commit": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

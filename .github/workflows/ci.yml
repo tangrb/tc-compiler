@@ -1,6 +1,6 @@
 # CI — pull-request feedback and full candidate verification.
 #
-# PRs run impact-selected tests with fail-closed full fallback. Pushes/tags and
+# PRs run impact-selected tests with fail-closed full fallback. Pushes and
 # manual runs reuse one Linux statistics build across fixed correctness/evidence
 # lanes, aggregate the same eight-shard identity, reuse core evidence in closeout,
 # and overlap macOS G16 preparation with the Linux verification matrix.
@@ -10,10 +10,15 @@ name: CI
 on:
   push:
     branches: [master, "tc-0.0.*"]
-    tags: ["v*"]
   pull_request:
     branches: [master, "tc-0.0.*"]
   workflow_dispatch:
+    inputs:
+      release_evidence:
+        description: Run the full candidate bundle for Release Evidence
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -451,7 +456,9 @@ jobs:
           if-no-files-found: error
 
   test-gdb-peer:
-    if: github.event_name == 'push'
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_evidence)
     needs: build-linux-stats
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -655,7 +662,7 @@ jobs:
           if-no-files-found: warn
 
   test-host:
-    runs-on: macos-15
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.release_evidence && vars.TC_RELEASE_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 60
     env:
       TC_TEST_JOBS: 2
@@ -1284,7 +1291,9 @@ jobs:
           if-no-files-found: error
 
   candidate-bundle:
-    if: github.event_name == 'push'
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_evidence)
     needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]
     runs-on: ubuntu-26.04
     timeout-minutes: 15

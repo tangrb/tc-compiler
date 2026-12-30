@@ -23,6 +23,7 @@ WORKFLOWS = (
     ".github/workflows/asan.yml",
     ".github/workflows/gdb-evidence.yml",
     ".github/workflows/nightly.yml",
+    ".github/workflows/release-evidence.yml",
 )
 
 
@@ -47,6 +48,15 @@ def load_collector():
 def load_toolchain():
     path = ROOT / "tests/toolchain.py"
     spec = importlib.util.spec_from_file_location("tc_test_toolchain", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_release_catalog():
+    path = ROOT / "tests/tools/release_catalog.py"
+    spec = importlib.util.spec_from_file_location("release_catalog", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -146,11 +156,13 @@ def release_layout_failures(text: str) -> list[str]:
 def ci_structure_failures(text: str) -> list[str]:
     failures = dependency_failures(text)
     failures.extend(ci_matrix_failures(text))
+    if 'tags: ["v*"]' in text:
+        failures.append("CI release tags must not rerun the full matrix")
     for needle in (
             "test-pr:", "test-host:", "tests/tools/test_impact.py",
             "workflow_dispatch:",
             "if: github.event_name == 'pull_request'",
-            "runs-on: macos-15", "test-core:", "test-gates:",
+            "vars.TC_RELEASE_MACOS_RUNNER", "macos-15", "test-core:", "test-gates:",
             "test-closeout:", "test-gdb-peer:", "--require-cross-user",
             "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]",
             "candidate-bundle:",
@@ -182,13 +194,16 @@ def ci_structure_failures(text: str) -> list[str]:
             "subject-path: .tmp/g16a-evidence/g16-evidence.json",
             "name: g16b-evidence-bundle",
             "subject-path: .tmp/g16b-evidence/g16-evidence.json",
-            "test-gdb-peer:\n    if: github.event_name == 'push'",
-            "candidate-bundle:\n    if: github.event_name == 'push'"):
+            "inputs.release_evidence",
+            "test-gdb-peer:\n    if: >-",
+            "candidate-bundle:\n    if: >-"):
         if needle not in text:
             failures.append(f"CI workflow lacks {needle!r}")
     for job in ("candidate-bundle", "test-gdb-peer"):
-        if "if: github.event_name == 'push'" not in job_section(text, job):
-            failures.append(f"CI {job} is not push-only")
+        section = job_section(text, job)
+        if "github.event_name == 'push'" not in section or \
+                "inputs.release_evidence" not in section:
+            failures.append(f"CI {job} does not support push and release-evidence dispatch")
     if len(re.findall(r"(?m)^\s*--long-branch-log\s", text)) != 2 or \
             len(re.findall(r"(?m)^\s*--long-branch-junit\s", text)) != 2:
         failures.append("CI must bind long-branch evidence in both G16a and G16b bundles")
@@ -257,7 +272,7 @@ def ci_matrix_failures(text: str) -> list[str]:
             "needs: build-linux-stats", "name: build-linux-stats",
             "build-artifact.py unpack", '--exclude "$G16C_HOST_EXCLUDE"'),
         "test-host": (
-            "runs-on: macos-15", "name: build-macos-stats",
+            "vars.TC_RELEASE_MACOS_RUNNER", "name: build-macos-stats",
             "build-artifact.py pack", ".tmp/build-macos-stats.tar.gz",
             ".tmp/build-macos-stats.tar.gz.sha256", "name: acceptance-reports-host-macOS",
             "tests/acceptance.py --build-dir build --phase ctest",
@@ -326,8 +341,10 @@ def ci_matrix_failures(text: str) -> list[str]:
         failures.append("CI macOS time acceptance must run before packing the build artifact")
     if host_section.count("--include '^frontend\\.memory_time$'") != 1:
         failures.append("CI macOS time acceptance is not an isolated single-test run")
-    if text.count("runs-on: macos-15") != 1:
-        failures.append("CI must acquire exactly one hosted macOS runner")
+    if text.count("vars.TC_RELEASE_MACOS_RUNNER") != 1:
+        failures.append("CI must bind the release macOS runner variable exactly once")
+    if re.search(r"(?m)^\s*runs-on:\s*macos-15\s*$", text):
+        failures.append("CI must not add a second literal macOS host job")
     for script in ("frontend_memory_stage_reports.py",
                    "frontend_memory_gate_reports.py",
                    "frontend_memory_stress.py",
@@ -345,6 +362,8 @@ def ci_matrix_failures(text: str) -> list[str]:
 
 def asan_matrix_failures(text: str) -> list[str]:
     failures = []
+    if 'tags: ["v*"]' in text:
+        failures.append("ASan release tags must not rerun the full matrix")
     required = {
         "build-asan": (
             "name: build-linux-asan", "build-artifact.py pack",
@@ -435,11 +454,46 @@ def nightly_structure_failures(text: str) -> list[str]:
     return failures
 
 
+def release_evidence_structure_failures(text: str) -> list[str]:
+    failures = []
+    for needle in (
+            "workflow_dispatch:", "train:", "candidate_commit:", "ref:",
+            "permissions:\n  contents: read",
+            "id-token: write", "attestations: write",
+            "ref: ${{ inputs.candidate_commit }}", "fetch-depth: 0",
+            'test "$CANDIDATE_COMMIT" = "$GITHUB_SHA"',
+            "candidate_branch=", "select(.headBranch",
+            "release_catalog.py --check --verify-git --fetch",
+            "release_catalog.py --query-release-tag",
+            "gh run list --workflow ci.yml",
+            "gh run list --workflow asan.yml",
+            "gh run list --workflow gdb-evidence.yml",
+            "gh workflow run ci.yml", "-f release_evidence=true",
+            "gh workflow run asan.yml", "gh run watch",
+            '--commit "$CANDIDATE_COMMIT" --event workflow_dispatch --status success',
+            "release_evidence.py collect",
+            "release_evidence.py verify",
+            "g11_evidence.py --check",
+            "HOST_RUNNER:", "vars.TC_RELEASE_MACOS_RUNNER", '--host-runner "$HOST_RUNNER"',
+            "actions: write",
+            "--fetch --no-attestation",
+            "subject-path: .tmp/release-evidence/release-evidence.json",
+            "name: release-evidence-bundle"):
+        if needle not in text:
+            failures.append(f"release evidence workflow lacks {needle!r}")
+    if "pull_request:" in text or "push:" in text:
+        failures.append("release evidence workflow must be manual-only")
+    if text.count("select(.headBranch") != 5:
+        failures.append("release evidence must bind dispatched CI/ASan and G11 runs to the candidate branch")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
     audit = load_audit()
     collector = load_collector()
+    release_catalog = load_release_catalog()
     failures: list[str] = []
     checks = 0
 
@@ -754,9 +808,7 @@ def main() -> int:
             'if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && '
             '"$GITHUB_REF_TYPE" != "tag" ]]; then', "if false; then", 1)),
         ("transcript-required", release.replace(
-            ' && \\\n                 [[ -s "$candidate/result.json" && '
-            '-s "$candidate/transcript.log" ]]; then',
-            ' && \\\n                 [[ -s "$candidate/result.json" ]]; then', 1)),
+            "test -s build/gdb-e2e/transcript.log", "true", 1)),
         ("build-commit-output", release.replace(
             "ref: ${{ needs.gate.outputs.release_commit }}",
             "ref: ${{ github.sha }}", 1)),
@@ -778,7 +830,7 @@ def main() -> int:
             '--commit "$RELEASE_COMMIT" --event workflow_dispatch',
             "--event workflow_dispatch", 1)),
         ("evidence-workflow", release.replace(
-            "--workflow gdb-evidence.yml", "--workflow ci.yml", 1)),
+            "--workflow release-evidence.yml", "--workflow ci.yml", 1)),
         ("bundle-verify", release.replace(
             "tests/tools/acceptance_bundle.py verify", "true", 1)),
         ("bundle-build-dir", release.replace(
@@ -797,10 +849,10 @@ def main() -> int:
             "tests/tools/frontend_memory_attestation.py", "true", 1)),
         ("g16-attestation-commit", release.replace(
             '--workflow .github/workflows/ci.yml \\\n'
-            '            --ref "refs/tags/$RELEASE_TAG" \\\n'
+            '            --ref "$CANDIDATE_REF" \\\n'
             '            --commit "$RELEASE_COMMIT"',
             '--workflow .github/workflows/ci.yml \\\n'
-            '            --ref "refs/tags/$RELEASE_TAG" \\\n'
+            '            --ref "$CANDIDATE_REF" \\\n'
             '            --commit "0000000000000000000000000000000000000000"', 1)),
         ("g16-release-build-type", release.replace(
             "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang",
@@ -815,7 +867,7 @@ def main() -> int:
             "permissions:\n  contents: read\n",
             "permissions:\n  contents: write\n", 1)),
         ("unscoped-candidate-cleanup", release.replace(
-            'rm -r -- "$candidate"', "rm -r -- build")),
+            "rm -r -- .tmp/release-evidence", "rm -r -- build", 1)),
         ("evidence-status", release.replace(
             "--status success", "--status completed", 1)),
         ("evidence-event", release.replace(
@@ -829,21 +881,33 @@ def main() -> int:
         ("publish-without-build", release.replace(
             "    needs: [gate, build]\n",
             "    needs: [gate]\n", 1)),
-        ("asan-wait-removed", release.replace(
-            "      - name: Wait for tag CI and ASan\n", "", 1)),
-        ("asan-wait-timeout", release.replace(
-            "deadline=$((SECONDS + 7200))", "deadline=$((SECONDS + 0))", 1)),
-        ("asan-wait-fail-open", release.replace(
-            'if [[ "$asan_state" == completed:* && "$asan_state" != "completed:success" ]]; then',
-            "if false; then", 1)),
+        ("tag-create-bypass", release.replace(
+            'git tag -a "$RELEASE_TAG"', "true", 1)),
+        ("tag-push-bypass", release.replace(
+            'git push origin "$RELEASE_TAG"', "true", 1)),
+        ("tag-commit-mismatch", release.replace(
+            'if [[ "$tag_commit" != "$RELEASE_COMMIT" ]]; then', "if false; then", 1)),
+        ("auto-tag-creation-guard", release.replace(
+            'if [[ "$GITHUB_EVENT_NAME" != "workflow_run" ]]; then', "if false; then", 1)),
         ("duplicate-release-guard", release.replace(
             "Release $RELEASE_TAG is already published",
             "replacing existing release", 1)),
-        ("gate-phase-spec", release.replace(
-            'phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"',
-            'phase_spec="docs/plans/TC-PhaseSpec-0.0.50.json"', 1)),
+        ("gate-catalog-query", release.replace(
+            'train_id="$(python3 tests/tools/release_catalog.py --query-train "$RELEASE_TAG")"',
+            'train_id="R2"', 1)),
         ("gate-evidence-bypass", release.replace(
             "python3 tests/tools/release_gate_evidence.py", "true", 1)),
+        ("release-evidence-bypass", release.replace(
+            "python3 tests/tools/release_evidence.py verify", "true", 1)),
+        ("release-evidence-attestation-workflow", release.replace(
+            "--attestation-workflow .github/workflows/release-evidence.yml",
+            "--attestation-workflow .github/workflows/ci.yml", 1)),
+        ("candidate-ref-drift", release.replace(
+            '--ref "$CANDIDATE_REF"', '--ref "refs/tags/$RELEASE_TAG"', 1)),
+        ("release-evidence-tag-required", release.replace(
+            "--fetch --require-release-tag", "--fetch", 1)),
+        ("g11-evidence-copy-missing", release.replace(
+            "cp -R .tmp/release-evidence/gdb-e2e-evidence build/gdb-e2e", "true", 1)),
         ("gate-release-commit", release.replace(
             '--release-commit "$RELEASE_COMMIT"', "")),
         ("gate-fetch", release.replace("--fetch", "")),
@@ -935,13 +999,10 @@ def main() -> int:
             ("pr-impact-bypass", ci.replace("tests/tools/test_impact.py", "true", 1)),
             ("long-branch-evidence-bypass", ci.replace(
                 "--long-branch-log", "--long-branch-log-disabled", 1)),
-            ("candidate-not-push-only", ci.replace(
-                "candidate-bundle:\n    if: github.event_name == 'push'",
-                "candidate-bundle:\n    if: true", 1)),
-            ("gdb-peer-not-push-only", ci.replace(
-                "test-gdb-peer:\n    if: github.event_name == 'push'",
-                "test-gdb-peer:\n    if: true", 1)),
-            ("macos-host-missing", ci.replace("runs-on: macos-15", "runs-on: ubuntu-26.04")),
+            ("candidate-not-push-only", ci.replace("inputs.release_evidence", "false")),
+            ("gdb-peer-not-push-only", ci.replace("inputs.release_evidence", "false")),
+            ("macos-host-missing", ci.replace(
+                "vars.TC_RELEASE_MACOS_RUNNER", "ubuntu-26.04", 1)),
             ("macos-host-serial", ci.replace('-j "$TC_TEST_JOBS"', "", 1)),
             ("macos-g16-split-job", ci.replace(
                 "  g16-evidence:\n",
@@ -1038,6 +1099,9 @@ def main() -> int:
                 "test-pr:\n    if: github.event_name == 'pull_request'", 1)),
             ("g16-build-artifact-missing", ci.replace(
                 "name: build-macos-stats", "name: forged-build-macos-stats", 1)),
+            ("release-tag-matrix-rerun", ci.replace(
+                '  push:\n    branches: [master, "tc-0.0.*"]\n',
+                '  push:\n    branches: [master, "tc-0.0.*"]\n    tags: ["v*"]\n', 1)),
             ("arm-qemu-missing", ci.replace("qemu-system-arm", "")),
             ("invalid-aarch64-package", ci.replace(
                 "qemu-system-arm", "qemu-system-arm qemu-system-aarch64", 1))):
@@ -1073,6 +1137,90 @@ def main() -> int:
         mutated_gdb = gdb.replace(expected + "\n", "", 1)
         check(mutated_gdb != gdb and bool(evidence_audit_failures(mutated_gdb)),
               f"GDB evidence audit mutation was not rejected: {name}")
+    release_evidence = (ROOT / WORKFLOWS[5]).read_text(encoding="utf-8")
+    check(not release_evidence_structure_failures(release_evidence),
+          f"release evidence baseline rejected: {release_evidence_structure_failures(release_evidence)}")
+    for name, mutated in (
+            ("release-evidence-catalog-bypass", release_evidence.replace(
+                "release_catalog.py --check --verify-git --fetch", "true", 1)),
+            ("release-evidence-commit-guard", release_evidence.replace(
+                'test "$CANDIDATE_COMMIT" = "$GITHUB_SHA"', "true", 1)),
+            ("release-evidence-branch-selector", release_evidence.replace(
+                "select(.headBranch", "select(.databaseId")),
+            ("release-evidence-host-runner", release_evidence.replace(
+                '--host-runner "$HOST_RUNNER"', "--host-runner forged", 1)),
+            ("release-evidence-query-commit", release_evidence.replace(
+                '--commit "$CANDIDATE_COMMIT" --event workflow_dispatch',
+                "--event workflow_dispatch")),
+            ("release-evidence-dispatch-bypass", release_evidence.replace(
+                "gh workflow run ci.yml", "true", 1)),
+            ("release-evidence-actions-permission", release_evidence.replace(
+                "      actions: write\n", "", 1)),
+            ("release-evidence-watch-bypass", release_evidence.replace(
+                "gh run watch", "true")),
+            ("release-evidence-collect-bypass", release_evidence.replace(
+                "release_evidence.py collect", "true", 1)),
+            ("release-evidence-verify-bypass", release_evidence.replace(
+                "release_evidence.py verify", "true", 1)),
+            ("release-evidence-attestation-missing", release_evidence.replace(
+                "subject-path: .tmp/release-evidence/release-evidence.json", "", 1)),
+            ("release-evidence-artifact-drift", release_evidence.replace(
+                "name: release-evidence-bundle", "name: forged-release-evidence", 1))):
+        check(mutated != release_evidence and
+              bool(release_evidence_structure_failures(mutated)),
+              f"release evidence mutation was not rejected: {name}")
+
+    catalog = release_catalog.load_catalog()
+    check(release_catalog.find_release(catalog, "v0.0.56")["id"] == "R2",
+          "catalog does not resolve R2 release")
+    try:
+        release_catalog.find_release(catalog, "v0.0.53")
+    except release_catalog.ReleaseCatalogError:
+        check(True, "phase version was rejected as a release tag")
+    else:
+        check(False, "phase version was accepted as a release tag")
+
+    with tempfile.TemporaryDirectory(prefix="release-catalog-adv-", dir=ROOT / ".tmp") as temporary:
+        root = Path(temporary)
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        subprocess.run(["git", "config", "user.email", "adv@example.invalid"],
+                       cwd=root, check=True)
+        subprocess.run(["git", "config", "user.name", "TC adversarial"],
+                       cwd=root, check=True)
+        (root / "base").write_text("base\n", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=root, check=True)
+        subprocess.run(["git", "commit", "-qm", "base"], cwd=root, check=True)
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root,
+                                         text=True).strip()
+        subprocess.run(["git", "tag", "-a", "gate-v0.0.51", "-m", "G15", commit],
+                       cwd=root, check=True)
+        subprocess.run(["git", "tag", "-a", "v0.0.51", "-m", "release", commit],
+                       cwd=root, check=True)
+        remote = root / "remote.git"
+        clone = root / "clone"
+        subprocess.run(["git", "clone", "--bare", "-q", str(root), str(remote)], check=True)
+        subprocess.run(["git", "clone", "--no-tags", "-q", str(remote), str(clone)],
+                       check=True)
+        mini = {
+            "schema": "tc-release-catalog-v1", "catalog_revision": 1,
+            "trains": [{
+                "id": "R0", "status": "released",
+                "release": {"version": "0.0.51", "tag": "v0.0.51", "commit": commit},
+                "phases": [{
+                    "version": "0.0.51", "status": "passed", "phase_spec": None,
+                    "gates": [{"id": "G15", "status": "passed",
+                               "tag": "gate-v0.0.51", "commit": commit}],
+                }],
+            }],
+        }
+        try:
+            release_catalog.verify_git_bindings(mini, root=clone, fetch=False)
+        except release_catalog.ReleaseCatalogError:
+            check(True, "missing local tags failed closed")
+        else:
+            check(False, "missing local tags were accepted")
+        release_catalog.verify_git_bindings(mini, root=clone, fetch=True)
+        check(True, "remote tag fetch repaired a clean no-tags clone")
     asan = (ROOT / WORKFLOWS[2]).read_text(encoding="utf-8")
     asan_failures = asan_matrix_failures(asan)
     check(not asan_failures,
@@ -1110,10 +1258,13 @@ def main() -> int:
                 "Acquire::Retries=3", "Acquire::Retries=0", 1))):
         check(mutated != asan and bool(asan_matrix_failures(mutated)),
               f"ASan matrix mutation was not rejected: {name}")
+    check('tags: ["v*"]' not in asan,
+          "ASan release tags must not rerun the full matrix")
     for name, text in (("CI", ci), ("ASan", asan)):
         check('branches: [master, "tc-0.0.*"]' in text,
               f"{name}: branch trigger is missing")
-        check('tags: ["v*"]' in text, f"{name}: tag trigger is missing")
+        check('tags: ["v*"]' not in text,
+              f"{name}: release tags must not rerun the full matrix")
         check("pull_request:" in text, f"{name}: pull_request trigger is missing")
         check("--exclude '^conformance\\.s10_long_branch$'" in text,
               f"{name}: resource-heavy long-branch exclusion is missing")

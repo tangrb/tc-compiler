@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:release-catalog:1",
+  "title": "TC release catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "catalog_revision", "trains"],
+  "properties": {
+    "schema": { "const": "tc-release-catalog-v1" },
+    "catalog_revision": { "type": "integer", "minimum": 1 },
+    "trains": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/train" }
+    }
+  },
+  "$defs": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "releaseTag": { "type": "string", "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "gateTag": {
+      "type": "string",
+      "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-g[a-z0-9]+(?:-corrective-[1-9][0-9]*|-r[1-9][0-9]*)?)?$"
+    },
+    "phaseSpec": {
+      "type": "string",
+      "pattern": "^docs/plans/TC-PhaseSpec-[0-9]+\\.[0-9]+\\.[0-9]+\\.json$"
+    },
+    "train": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "release", "phases"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^R[0-9]+$" },
+        "status": { "enum": ["planned", "active", "released"] },
+        "release": { "$ref": "#/$defs/release" },
+        "phases": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/phase" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "released" } } },
+          "then": {
+            "properties": {
+              "release": { "properties": { "commit": { "$ref": "#/$defs/commit" } } },
+              "phases": {
+                "items": {
+                  "properties": {
+                    "status": { "const": "passed" },
+                    "gates": {
+                      "items": {
+                        "properties": {
+                          "status": { "const": "passed" },
+                          "commit": { "$ref": "#/$defs/commit" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["planned", "active"] } } },
+          "then": {
+            "properties": {
+              "release": { "properties": { "commit": { "type": "null" } } }
+            }
+          }
+        }
+      ]
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "tag", "commit"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "tag": { "$ref": "#/$defs/releaseTag" },
+        "commit": { "anyOf": [{ "$ref": "#/$defs/commit" }, { "type": "null" }] }
+      }
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "status", "phase_spec", "gates"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "status": { "enum": ["planned", "active", "passed"] },
+        "phase_spec": { "anyOf": [{ "$ref": "#/$defs/phaseSpec" }, { "type": "null" }] },
+        "gates": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/gate" }
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "tag", "commit"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^G[0-9]+[a-z]?$" },
+        "status": { "enum": ["planned", "active", "passed"] },
+        "tag": { "$ref": "#/$defs/gateTag" },
+        "commit": { "anyOf": [{ "$ref": "#/$defs/commit" }, { "type": "null" }] }
+      }
+    }
+  }
+}

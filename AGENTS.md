@@ -10,7 +10,7 @@
   结构化结果、报告与退出映射；空 `tests/` 目录安全报告 `0 tests`。
 编译器已消费 `tc.project`、canonical 根、有序 include 根与工程根相对显示路径。
 后续 0.0.51–0.0.61 开发顺序见 `docs/plans/TC开发目标规划-0.0.51-0.0.61.md`；
-每个必需 gate 生成不可变回滚 tag：单 gate 使用 `gate-vX.Y.Z`，子 gate 使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时记录显式 N/A。正式 Release 按 R0–R4 列车批量执行，并验证所有 gate tag 为最终候选提交的祖先。0.0.52 分为
+每个必需 gate 生成不可变回滚 tag：单 gate 使用 `gate-vX.Y.Z`，子 gate 使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时记录显式 N/A。正式 Release 按 R0–R4 列车批量执行，列车成员与 tag/commit 由 `docs/releases/trains.json` 统一登记，并验证所有 gate tag 为最终候选提交的祖先及最终候选的签名 Release Evidence。0.0.52 分为
 G16a/G16b；0.0.53 新增 G16c 编译性能架构与算法复杂度门禁，并作为 G17 的强制前置；0.0.54 建立 SLI、私有类型描述符、metadata 区和代际对象；0.0.55 建设固定深度 Region；
 0.0.56 分为 G19a 调用方缓冲 I/O 与 G19b Region 格式化；0.0.57–0.0.58 仅保留确定性中断与静态任务；
 0.0.59 冻结私有目标边界；0.0.60 分为 G23a 执行事实层与 G23b VM 运行态，0.0.61 交付 G24，且 G24 只依赖 G23a。
@@ -28,10 +28,11 @@ raw asm directive 边界覆盖标签、语句分隔符和块注释，对象符�
 仅允许手动恢复 draft、有界等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布；
 G15 PASS，v0.0.51 已正式发布。
 0.0.52 G16a/G16b PASS，v0.0.52 已正式发布；active rollback tag 记录在 PhaseSpec 中。
-当前开发分支为 `tc-0.0.53`；
+当前开发分支为 `tc-0.0.54`；
 G16c M0–M4 已完成并 PASS：SEM/IRGen 局部、成员/字段、CT/IR/标签索引、动态 AOT source-file 表、
 性能遥测、Bfc 规模/拟合、正式变异与 evidence bundle 均已交付。evidence commit 为 `e621cff2`，
-annotated rollback tag 为 `gate-v0.0.53-g16c`；G17 的前置条件已满足。
+annotated rollback tag 为 `gate-v0.0.53-g16c`；G17 的前置条件已满足。0.0.54 起使用 release catalog、
+Release Evidence 和远程 tag 校验，不再创建 milestone/corrective tag。
 相关入口为 `toolchain.frontend_performance_*`、`frontend.performance_*`、
 `adversarial.frontend_performance`、`adversarial.frontend_performance_mutations`、`adversarial.frontend_local_index`、
 `adversarial.frontend_member_index` 与 `adversarial.frontend_source_file`。
@@ -60,6 +61,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 当前已交付语言标准：`docs/standards/TC语言及编译器标准-0.0.50.md`（v0.0.50 已正式发布）。
 - clean-sheet 实现基线：`docs/standards/TC语言及编译器标准-0.0.46.md`；0.0.50 为其语言增量。
 - 原生编译器目标设计：`docs/designs/TC原生编译器设计说明书-0.0.46.md`。
+- 发布目录与证据模型：`docs/designs/TC发布目录与证据模型-0.0.54.md`；机器可读列车目录为 `docs/releases/trains.json`。
 
 ### 编译器与运行时
 
@@ -112,7 +114,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   构建与发布复用门禁结果，且强制校验 G11 签名证据。发布审计还强制 action SHA 固定、
   默认只读权限、禁止 `pull_request_target`/失败开放步骤、证据查询绑定 commit 与
   候选目录限定清理。`tests/adversarial/` 提供独立算术/诊断/指针 Oracle、文件身份攻击、
-    发布工作流负向变异与关键源码变异测试；push/tag/`workflow_dispatch` 的 macOS `g16-evidence`
+    发布工作流负向变异与关键源码变异测试；push/`workflow_dispatch` 的 macOS `g16-evidence`
    与 `g16c-evidence` job 生成并签名 G16a/G16b/G16c bundle，reports、stress/reproducible、G16c B1–Bfc
    与 ASan 准备 job 同 Linux matrix 并行，Release 强制验证。`UBScan` 不是仓库工作流；UBSan 已包含在
   `ASan` 工作流中。合成 `tc_ir_pc` 使用
@@ -133,6 +135,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 G16a/G16b 已交付核心前端内存优化、严格时间门禁、候选绑定可复现构建、W32 DI 自动化与证据 bundle v2；G16a/G16b PASS，v0.0.52 已正式发布。
 - 当前门禁契约：G16 passing evidence 要求 annotated rollback tag 精确指向 evidence commit；
   长分支日志/JUnit 纳入签名 G16a/G16b bundle，G16c bundle 绑定 B0–Bfc 报告、host acceptance、正式变异与 ASan；
+  最终候选另生成签名 Release Evidence，绑定所有 gate、CI/ASan/G11、host matrix 与 artifact 哈希；
+  Release tag 必须登记在 release catalog，本地 tag 不得作为事实源。
   CI 顶层默认 `contents: read`；AOT 工作区清理记录父目录
   fd、叶子名和目录身份，替换时返回 70 并保留替换项。
 
@@ -145,7 +149,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
   `TC_TEST_METRICS=1` 输出观测性耗时与子进程计数。CTest 通过 `TC_TEST_JOBS` 与默认资源规格
   避免嵌套并发；`tests/acceptance.py` 提供确定性分片、身份绑定续跑、JUnit/JSON 证据与聚合，
   `tests/tools/acceptance_report.py` 提供耗时分位数和基础设施超时校准建议，不改变语义 deadline 或性能阈值。
-- CI 分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量，且全量回退使用单批 CTest；push/tag/`workflow_dispatch` 复用校验过的 Linux Release statistics build，core 运行 4 个 correctness 与 4 个固定 evidence 分片，gates 运行 2 个分片；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time` 与 G16c host-bound 性能测试，macOS 生成隔离 acceptance、B1–Bfc 报告与 ASan 证据，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b/G16c bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 host-only 性能测试集合；macOS build、host、隔离长分支证据与 G16/G16c 准备合并为单个 job，避免多次获取 hosted runner，最终 bundle 在 Linux 组装、签名和上传；core/evidence/gates 使用 1500/1500/900 秒软预算并生成 `timing.json`。性能、longterm 和扩展 fuzz 由独立 nightly 工作流运行，长分支由 macOS 隔离证据与 Release 独立复跑覆盖。
+- CI 分层：PR 通过 `tests/tools/test_impact.py` 运行 fast 与受影响测试，共享契约、CMake、测试基建或工作流变更自动回退全量，且全量回退使用单批 CTest；push/`workflow_dispatch` 复用校验过的 Linux Release statistics build，core 运行 4 个 correctness 与 4 个固定 evidence 分片，gates 运行 2 个分片；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time` 与 G16c host-bound 性能测试，macOS 生成隔离 acceptance、B1–Bfc 报告与 ASan 证据，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b/G16c bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 host-only 性能测试集合；macOS build、host、隔离长分支证据与 G16/G16c 准备合并为单个 job，避免多次获取 hosted runner，最终 bundle 在 Linux 组装、签名和上传；core/evidence/gates 使用 1500/1500/900 秒软预算并生成 `timing.json`。性能、longterm 和扩展 fuzz 由独立 nightly 工作流运行，长分支由 macOS 隔离证据与 Release 独立复跑覆盖。
 - macOS 日常验证：`python3 tests/run.py --preset macos-dev --parallel` 运行 Release statistics fast 套件，构建与 CTest 最多 4 路并行；`python3 tests/run.py --preset macos-dev-full --parallel` 使用独立构建、内部 2 并发与 CTest 2 路并行，并自动构建 `<build-dir>-time` 的 Stats OFF 伴随构建供 G16c 观测报告使用。完整套件不盲目拉高 CTest 并发，避免 QEMU 资源争用。
 - 自动化流程：每次实现默认评估并补齐对抗覆盖；PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code`
   自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
@@ -158,6 +162,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.51 已正式发布：Release gate 校验 annotated gate tag、直接查询 Release、仅允许手动恢复 draft、等待 tag CI/ASan，candidate bundle 依赖 macOS host，并拒绝重复发布。
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
 - 0.0.53 G16c 已 PASS：M0–M4 全部完成，evidence commit 为 `e621cff2`，annotated rollback tag 为 `gate-v0.0.53-g16c`。
+- 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
 
 ### 实现边界与门禁
 
@@ -167,8 +172,8 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G15 PASS；G16a/G16b/G16c PASS；
   0.0.48、0.0.49、0.0.50、0.0.51、0.0.52 均已正式发布。
-   默认构建注册 CTest 总数 173（fast 91）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 189 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-   PR 运行 fast/受影响测试；push/tag/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟、隔离长分支与 G16c host-bound 性能证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑。对抗套件注册 27 项（19 fast、8 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 28 项，见 `docs/gates/README.md`。
+   默认构建注册 CTest 总数 175（fast 93）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 191 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+   PR 运行 fast/受影响测试；push/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟、隔离长分支与 G16c host-bound 性能证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑；Release tag 不重复完整矩阵。对抗套件注册 27 项（19 fast、8 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 28 项，见 `docs/gates/README.md`。
 - 诊断码：0.0.50 表已落地为 87 个（72 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断已实现。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
@@ -223,13 +228,13 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    候选与分支收尾运行 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`，并按
    `/skill:review-tc-code` 审查本次 diff。候选/收尾自动执行全套对抗、自审与
    `tests/closeout.py` 的 `git diff --check`，无需用户再次输入 `/closeout` 或其它提醒。
-9. **提交信息**：`docs(0.0.53): ...` 或 `chore(0.0.53): ...`。
+9. **提交信息**：`docs(0.0.54): ...` 或 `chore(0.0.54): ...`。
 10. **代码注释边界**：注释只解释代码本身、引用标准/设计条款或自包含事实；不得引用阶段编号、
    门禁报告、测试计划或审计结果。测试用例 id 只用于测试/覆盖追溯。
 11. **收尾即清理**：每个阶段或分支收尾必须执行下方“收尾工作”；文档清理是门禁的一部分，
    不是可选的整理工作。
-12. **正式发布**：必须遵循 `docs/process/TC发布流程.md`；最终候选提交、签名证据、master、tag 与
-    Release 必须一致，未完成发布门禁前不得启动下一版本。
+12. **正式发布**：必须遵循 `docs/process/TC发布流程.md`；最终候选提交、签名 Release Evidence、master、tag 与
+    Release 必须一致。未关闭当前 gate 不得启动其依赖的下一 gate；未完成当前列车不得启动下一列车。
 
 ## 收尾工作
 
@@ -295,7 +300,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    `tests/golden/validate.py`、
    `tests/golden/run.py .tmp/build/src/driver/tc-vm`、`tests/traceability/coverage.py --check`
    与 `tests/tools/docs_cleanup_check.py` 均通过。
-7. **提交与洁净**：以 `docs(0.0.53): ...` 提交清理结果；确认 `git status` 干净，
+7. **提交与洁净**：以 `docs(0.0.54): ...` 提交清理结果；确认 `git status` 干净，
    `build/`、`.tmp/` 与生成物未入库。
 
 `docs.cleanup`（`tests/tools/docs_cleanup_check.py`）是上述清理的固定门禁：
@@ -322,6 +327,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 | 0.0.52 前端内存优化详细设计 | `docs/designs/TC前端内存优化设计-0.0.52.md` |
 | 0.0.52 开发测试计划 / G16 门禁 | `docs/plans/TC开发计划-0.0.52.md`、`docs/gates/TC-G16门禁报告-0.0.52.md` |
 | 0.0.53 编译性能架构 / G16c 门禁 | `docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md`、`docs/plans/TC开发计划-0.0.53.md`、`docs/plans/TC-PhaseSpec-0.0.53.json`、`docs/plans/TC-G16c验收方案-0.0.53.md`、`docs/gates/TC-G16c门禁报告-0.0.53.md`、`docs/gates/schemas/frontend-performance-*.schema.json`、`docs/gates/schemas/g16c-evidence.schema.json` |
+| 0.0.54 发布目录 / Release Evidence | `docs/designs/TC发布目录与证据模型-0.0.54.md`、`docs/releases/trains.json`、`docs/gates/schemas/release-catalog.schema.json`、`docs/gates/schemas/release-evidence.schema.json`、`tests/tools/release_catalog.py`、`tests/tools/release_evidence.py` |
 | 0.0.54–0.0.61 详细设计 / 开发测试计划 | `docs/designs/` 与 `docs/plans/` 中对应版本文件；统一索引见路线图 §0 |
 | 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
 | 正式发布 / master 快进 / tag / Release | `docs/process/TC发布流程.md` |

@@ -173,12 +173,18 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "path: dist/tc-${{ matrix.platform }}.tar.gz"):
         require(needle, f"release workflow lacks {needle!r}")
     for needle in (
-            "workflow_run:", 'workflows: ["CI"]', "workflow_dispatch:",
-            "attestations: read", "actions: read",
+            "workflow_run:", 'workflows: ["Release Evidence"]', "workflow_dispatch:",
+            "contents: write", "actions: read", "attestations: read",
+            "    permissions:\n      contents: write\n      actions: read\n      attestations: read",
             "workflow_run.head_repository.full_name == github.repository",
-            "github.event.workflow_run.event == 'push'",
+            "github.event.workflow_run.event == 'workflow_dispatch'",
             "github.event.workflow_run.conclusion == 'success'",
-            "startsWith(github.event.workflow_run.head_branch, 'v')",
+            "      - name: Download final release evidence\n",
+            "release-evidence-bundle",
+            "git tag -a \"$RELEASE_TAG\"",
+            "git push origin \"$RELEASE_TAG\"",
+            "CANDIDATE_REF", "CI_RUN_ID", "ASAN_RUN_ID",
+            "CI_EVENT", "ASAN_EVENT", '--event "$CI_EVENT"', '--event "$ASAN_EVENT"',
             "tests/tools/acceptance_bundle.py verify",
             "--build-dir build",
             "candidate-acceptance-bundle",
@@ -193,44 +199,56 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "--bundle .tmp/g16c-evidence",
             "--require-attestation",
             "--workflow .github/workflows/ci.yml",
-            '--ref "refs/tags/$RELEASE_TAG"',
+            '--ref "$CANDIDATE_REF"',
             '--commit "$RELEASE_COMMIT"',
             "--require-closeout",
-             "--ctest-exclude '^frontend\\.memory_reproducible$'",
-             '--ctest-exclude "$G16C_HOST_EXCLUDE"',
+            "--ctest-exclude '^frontend\\.memory_reproducible$'",
+            '--ctest-exclude "$G16C_HOST_EXCLUDE"',
             "conformance\\.s10_long_branch",
             "git diff --check \"$RELEASE_BASE_COMMIT..HEAD\"",
-             "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang",
+            "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang",
             '-DTC_TEST_JOBS="$TC_TEST_JOBS"',
             "      - name: Run release audit\n"
             "        env:\n"
             "          GH_TOKEN: ${{ github.token }}",
-            "      - name: Wait for tag CI and ASan\n",
-            "deadline=$((SECONDS + 7200))",
-            "timed out waiting for tag CI and ASan",
-            'if [[ "$ci_state" == "completed:success" && "$asan_state" == "completed:success" ]]; then',
-            'if [[ "$asan_state" == completed:* && "$asan_state" != "completed:success" ]]; then',
             "Release $RELEASE_TAG is already published",
             'gh release view "$RELEASE_TAG"',
             "--json isDraft --jq '.isDraft'",
             'elif [[ "$release_state" == *"release not found"* ]]; then',
             'echo "$release_state" >&2',
-            'phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"',
+            'train_id="$(python3 tests/tools/release_catalog.py --query-train "$RELEASE_TAG")"',
+            "python3 tests/tools/release_catalog.py --check --verify-git --fetch",
             "python3 tests/tools/release_gate_evidence.py",
-            "--train R2",
-            '--phase-spec "$phase_spec"',
+            '--train "$train_id"',
             '--release-tag "$RELEASE_TAG"',
             '--release-commit "$RELEASE_COMMIT"',
             "--fetch",
+            "python3 tests/tools/release_evidence.py verify",
+            "--attestation-workflow .github/workflows/release-evidence.yml",
+            '--attestation-ref "refs/heads/$EVIDENCE_BRANCH"',
+            "--require-release-tag",
             'if [[ "$release_state" == "true" && "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then',
-            'gh run download "$run_id" --name gdb-e2e-evidence'):
+            "cp -R .tmp/release-evidence/gdb-e2e-evidence build/gdb-e2e",
+            "test -s build/gdb-e2e/result.json",
+            "test -s build/gdb-e2e/transcript.log"):
         require(needle, f"release workflow lacks gate {needle!r}")
+    for forbidden in (
+            "Wait for tag CI and ASan", "timed out waiting for tag CI and ASan",
+            "gh run list --workflow ci.yml", "gh run list --workflow asan.yml",
+            '--ref "refs/tags/$RELEASE_TAG"', "continue-on-error: true",
+            "pull_request_target:"):
+        if forbidden in workflow:
+            failures.append(f"{CASE_ID}: release workflow must not contain {forbidden!r}")
     if "gh release list --limit 100" in workflow:
         failures.append(f"{CASE_ID}: release lookup must bind the tag directly")
     if 'gate_tag="gate-v${release_version%%[-+]*}"' in workflow:
         failures.append(f"{CASE_ID}: release must not use the obsolete single-gate check")
-    if workflow.count("python3 tests/tools/release_gate_evidence.py") != 2:
-        failures.append(f"{CASE_ID}: release gate evidence must cover single-version and R2 trains")
+    if workflow.count("python3 tests/tools/release_gate_evidence.py") != 1:
+        failures.append(f"{CASE_ID}: release gate evidence must use the catalog train exactly once")
+    if workflow.count("python3 tests/tools/release_evidence.py verify") != 2:
+        failures.append(f"{CASE_ID}: release must verify final evidence before and after tag creation")
+    if workflow.count("--attestation-workflow .github/workflows/release-evidence.yml") != 2:
+        failures.append(f"{CASE_ID}: both Release Evidence checks must bind the evidence workflow")
     if "--phase ctest" in workflow or "--phase gates" in workflow:
         failures.append(f"{CASE_ID}: release must reuse candidate bundles, not rerun full phases")
     if workflow.count("tests/tools/acceptance_bundle.py verify") != 2:
@@ -243,29 +261,29 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
         "            --build-dir build \\\n"
         "            --repo \"$GITHUB_REPOSITORY\" \\\n"
         "            --workflow .github/workflows/ci.yml \\\n"
-        "            --ref \"refs/tags/$RELEASE_TAG\" \\\n"
+        "            --ref \"$CANDIDATE_REF\" \\\n"
         "            --commit \"$RELEASE_COMMIT\"",
-        "G16a attestation is not bound to the audited repository, workflow, tag and commit")
+        "G16a attestation is not bound to the audited repository, workflow, candidate ref and commit")
     require(
         "python3 tests/tools/frontend_memory_attestation.py \\\n"
         "            --gate G16b --check .tmp/g16b-evidence \\\n"
         "            --build-dir build \\\n"
         "            --repo \"$GITHUB_REPOSITORY\" \\\n"
         "            --workflow .github/workflows/ci.yml \\\n"
-        "            --ref \"refs/tags/$RELEASE_TAG\" \\\n"
+        "            --ref \"$CANDIDATE_REF\" \\\n"
         "            --commit \"$RELEASE_COMMIT\"",
-        "G16b attestation is not bound to the audited repository, workflow, tag and commit")
+        "G16b attestation is not bound to the audited repository, workflow, candidate ref and commit")
     require(
         "python3 tests/tools/frontend_performance_evidence.py verify \\\n"
         "            --bundle .tmp/g16c-evidence \\\n"
         "            --repo \"$GITHUB_REPOSITORY\" \\\n"
         "            --workflow .github/workflows/ci.yml \\\n"
-        "            --ref \"refs/tags/$RELEASE_TAG\" \\\n"
+        "            --ref \"$CANDIDATE_REF\" \\\n"
         "            --commit \"$RELEASE_COMMIT\" --require-attestation",
-        "G16c attestation is not bound to the audited repository, workflow, tag and commit")
-    g16a_download = workflow.find('gh run download "$ci_run_id" --name g16a-evidence-bundle')
-    g16b_download = workflow.find('gh run download "$ci_run_id" --name g16b-evidence-bundle')
-    g16c_download = workflow.find('gh run download "$ci_run_id" --name g16c-evidence-bundle')
+        "G16c attestation is not bound to the audited repository, workflow, candidate ref and commit")
+    g16a_download = workflow.find('gh run download "$CI_RUN_ID" --name g16a-evidence-bundle')
+    g16b_download = workflow.find('gh run download "$CI_RUN_ID" --name g16b-evidence-bundle')
+    g16c_download = workflow.find('gh run download "$CI_RUN_ID" --name g16c-evidence-bundle')
     g16a_verify = workflow.find("--gate G16a --check .tmp/g16a-evidence")
     g16b_verify = workflow.find("--gate G16b --check .tmp/g16b-evidence")
     g16c_verify = workflow.find("--bundle .tmp/g16c-evidence")
@@ -277,36 +295,34 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
         failures.append(f"{CASE_ID}: G16c evidence is verified before its signed artifact is downloaded")
     if workflow.count("--build-dir build") != 4:
         failures.append(f"{CASE_ID}: bundle verification must bind the audited build")
-    require_pattern(
-        r"gh run list --workflow gdb-evidence\.yml\s+\\\s*"
-        r"--commit \"\$RELEASE_COMMIT\" --event workflow_dispatch\s+\\\s*"
-        r"--status success",
-        "GDB evidence query is not bound to commit, event and success")
-    require_pattern(
-        r"gh run list --workflow ci\.yml\s+\\\s*"
-        r"--commit \"\$RELEASE_COMMIT\" --event push --status success",
-        "candidate bundle query is not bound to commit, event and success")
-    require_pattern(
-        r"gh run list --workflow asan\.yml\s+\\\s*"
-        r"--commit \"\$RELEASE_COMMIT\" --event push --status success",
-        "ASan bundle query is not bound to commit, event and success")
     require(
         "group: release-${{ github.event.workflow_run.head_branch || github.ref_name }}\n"
         "  cancel-in-progress: false",
-        "release workflow does not serialize the same tag")
+        "release workflow does not serialize the same candidate")
     require("release_commit: ${{ steps.release.outputs.commit }}",
             "gate does not export the validated commit")
     require("release_tag: ${{ steps.release.outputs.tag }}",
             "gate does not export the validated tag")
     require("RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}",
             "release commit is not bound to the triggering commit")
-    require("RELEASE_TAG: ${{ github.event.workflow_run.head_branch || github.ref_name }}",
-            "release tag is not bound to the triggering tag")
+    require("MANUAL_RELEASE_TAG: ${{ github.ref_name }}",
+            "manual release tag is not bound to the selected ref")
+    require("id: evidence", "release evidence download step has no stable id")
     require("id: release", "release validation step has no stable id")
+    require('if [[ "$GITHUB_EVENT_NAME" != "workflow_run" ]]; then',
+            "automatic tag creation is not restricted to workflow_run")
+    require("rm -r -- .tmp/release-evidence",
+            "release evidence cleanup is not scoped to its bundle directory")
+    require_pattern(
+        r"gh run list --workflow release-evidence\.yml.*?"
+        r"--commit \"\$RELEASE_COMMIT\" --event workflow_dispatch.*?"
+        r"--status success",
+        "manual release evidence query is not bound to commit, event and success",
+        re.S)
     require('[[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && '
             '"$GITHUB_REF_TYPE" != "tag" ]]',
             "manual release is not restricted to tag refs")
-    require("release requires a v* tag; manual dispatch must select a tag",
+    require("release evidence contains an invalid release tag",
             "release tag syntax is not validated")
     require("release commit must be a full lowercase SHA",
             "release commit shape is not validated")
@@ -314,12 +330,6 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "release tag is not resolved to its commit")
     require('[[ "$tag_commit" != "$RELEASE_COMMIT" ]]',
             "release tag/commit mismatch is not rejected")
-    require("mktemp -d build/gdb-e2e-candidate.XXXXXX",
-            "evidence download does not use an isolated candidate directory")
-    require('-s "$candidate/result.json" && -s "$candidate/transcript.log"',
-            "evidence download does not require both nonempty artifacts")
-    require('mv -- "$candidate" build/gdb-e2e',
-            "validated evidence is not published to the audit path")
     require("refusing to replace an existing evidence directory",
             "evidence publication can merge into an existing directory")
     require("printf 'commit=%s\\ntag=%s\\n'",
@@ -330,24 +340,16 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             "release gate does not check the committed branch diff")
     require("a previous stable release tag is required",
             "release branch-diff base is not bound to a previous stable tag")
-    evidence_check = workflow.find('-s "$candidate/result.json"')
-    evidence_publish = workflow.find('mv -- "$candidate" build/gdb-e2e')
-    output_write = workflow.find("printf 'commit=%s\\ntag=%s\\n'")
-    if not 0 <= evidence_check < evidence_publish < output_write:
-        failures.append(f"{CASE_ID}: gate outputs are written before evidence validation")
-    wait_step = workflow.find("- name: Wait for tag CI and ASan")
+    evidence_download = workflow.find("- name: Download final release evidence")
+    evidence_verify = workflow.find("python3 tests/tools/release_evidence.py verify")
+    tag_create = workflow.find('git tag -a "$RELEASE_TAG"')
+    gate_check = workflow.find('train_id="$(python3 tests/tools/release_catalog.py --query-train "$RELEASE_TAG")"')
     bundle_step = workflow.find("- name: Verify candidate acceptance bundles")
-    if not 0 <= wait_step < bundle_step:
-        failures.append(
-            f"{CASE_ID}: release does not wait for tag CI and ASan before bundle verification")
-    gate_check = workflow.find('phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"')
-    duplicate_check = workflow.find("Release $RELEASE_TAG is already published")
-    evidence_directory = workflow.find("mkdir -p build")
-    if not 0 <= gate_check < duplicate_check < evidence_directory:
-        failures.append(
-            f"{CASE_ID}: gate tag or duplicate Release is not rejected before evidence collection")
+    output_write = workflow.find("printf 'commit=%s\\ntag=%s\\n'")
+    if not 0 <= evidence_download < evidence_verify < tag_create < gate_check < output_write < bundle_step:
+        failures.append(f"{CASE_ID}: release evidence, tag, gate and bundle checks are out of order")
     require_pattern(
-        r"s10_release_audit\.py\s+--check\s*\\\s*\n\s*"
+        r"s10_release_audit\.py\s+--check\s+\\\s*\n\s*"
         r"--require-g11-evidence=build/gdb-e2e",
         "release audit has an evidence bypass")
     require('--g11-repo="$GITHUB_REPOSITORY"',
@@ -355,10 +357,6 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
     if workflow.count("s10_release_audit.py --check") != 1 or \
             workflow.count("--require-g11-evidence=build/gdb-e2e") != 1:
         failures.append(f"{CASE_ID}: release audit must run exactly once with evidence")
-    if "continue-on-error: true" in workflow:
-        failures.append(f"{CASE_ID}: release workflow contains a fail-open step")
-    if "pull_request_target:" in workflow:
-        failures.append(f"{CASE_ID}: release workflow uses pull_request_target")
     uses = re.findall(r"(?m)^\s*uses:\s*(\S+)", workflow)
     if not uses:
         failures.append(f"{CASE_ID}: release workflow has no pinned actions")
@@ -368,13 +366,6 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
             failures.append(f"{CASE_ID}: release action is not SHA-pinned: {action}")
     require_pattern(r"(?m)^permissions:\n  contents: read",
                     "release workflow does not default to read-only permissions")
-    for needle in ("--workflow gdb-evidence.yml",
-                   "--commit \"$RELEASE_COMMIT\"",
-                   "--event workflow_dispatch",
-                   "--status success"):
-        require(needle, f"evidence run query lacks {needle!r}")
-    require('rm -r -- "$candidate"',
-            "evidence candidate cleanup is not identity-scoped")
     require_pattern(r"  build:\n    needs: gate\n",
                     "release build does not depend on the gate")
     require("ref: ${{ needs.gate.outputs.release_commit }}",
@@ -387,10 +378,9 @@ def check_release_workflow(failures: list[str], workflow: str) -> None:
     require_pattern(r"  publish:\n(?:.*\n)*?    permissions:\n      contents: write",
                     "release publish lacks contents write permission", re.S)
     install = workflow.find("sudo apt-get install")
-    verify = workflow.find("- name: Verify tag and collect signed G11 evidence")
+    verify = workflow.find("- name: Download final release evidence")
     if install < 0 or verify < 0 or install > verify:
         failures.append(f"{CASE_ID}: gate dependencies are not installed before evidence collection")
-
 
 def check_gdb_workflow(failures: list[str]) -> None:
     workflow = read(".github/workflows/gdb-evidence.yml")
@@ -410,6 +400,39 @@ def check_gdb_workflow(failures: list[str]) -> None:
         if forbidden in workflow:
             failures.append(
                 f"{CASE_ID}: GDB evidence workflow must not contain {forbidden!r}")
+
+
+def check_release_evidence_workflow(failures: list[str]) -> None:
+    path = ROOT / ".github" / "workflows" / "release-evidence.yml"
+    if not path.is_file():
+        failures.append(f"{CASE_ID}: release evidence workflow is missing")
+        return
+    text = read(".github/workflows/release-evidence.yml")
+    for needle in (
+            "workflow_dispatch:", "candidate_commit:", "train:", "ref:",
+            "ref: ${{ inputs.candidate_commit }}", "fetch-depth: 0",
+            'test "$CANDIDATE_COMMIT" = "$GITHUB_SHA"',
+            "candidate_branch=", "select(.headBranch",
+            "release_catalog.py --check --verify-git --fetch",
+            "release_catalog.py --query-release-tag",
+            "gh run list --workflow ci.yml",
+            "gh run list --workflow asan.yml",
+            "gh run list --workflow gdb-evidence.yml",
+            "gh workflow run ci.yml", "-f release_evidence=true",
+            "gh workflow run asan.yml", "gh run watch",
+            "release_evidence.py collect", "release_evidence.py verify",
+            "g11_evidence.py --check",
+            "HOST_RUNNER:", "vars.TC_RELEASE_MACOS_RUNNER", '--host-runner "$HOST_RUNNER"',
+            "actions: write",
+            "--fetch --no-attestation",
+            "subject-path: .tmp/release-evidence/release-evidence.json",
+            "name: release-evidence-bundle"):
+        if needle not in text:
+            failures.append(f"{CASE_ID}: release evidence workflow lacks {needle!r}")
+    if "pull_request:" in text or "push:" in text:
+        failures.append(f"{CASE_ID}: release evidence workflow must be manual-only")
+    if text.count("select(.headBranch") != 5:
+        failures.append(f"{CASE_ID}: release evidence must bind CI, ASan and G11 runs to the candidate branch")
 
 
 def check_release_gate_surface(failures: list[str]) -> None:
@@ -544,7 +567,18 @@ def check_release_surface(failures: list[str]) -> None:
     check_release_workflow(failures, workflow)
     check_release_gate_surface(failures)
     check_gdb_workflow(failures)
+    check_release_evidence_workflow(failures)
     ci_workflow = read(".github/workflows/ci.yml")
+    asan_workflow = read(".github/workflows/asan.yml")
+    for name, text in (("CI", ci_workflow), ("ASan", asan_workflow)):
+        if 'tags: ["v*"]' in text:
+            failures.append(f"{CASE_ID}: {name} must not rerun the full matrix for release tags")
+    for needle in ("release_evidence:", "vars.TC_RELEASE_MACOS_RUNNER",
+                   "(github.event_name == 'workflow_dispatch' && inputs.release_evidence)"):
+        if needle not in ci_workflow:
+            failures.append(f"{CASE_ID}: CI lacks Release Evidence dispatch binding {needle!r}")
+    if "if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'" not in asan_workflow:
+        failures.append(f"{CASE_ID}: ASan bundle is not generated for manual release-evidence runs")
     if "needs: [test-core, test-gates, test-host, test-gdb-peer, test-closeout, g16-evidence, g16c-evidence]" not in ci_workflow:
         failures.append(
             f"{CASE_ID}: candidate bundle does not depend on the macOS host job")
@@ -762,20 +796,20 @@ def check_docs(failures: list[str]) -> None:
         failures.append(f"{CASE_ID}: release process does not cite the 0.0.50 standard")
     if "TC语言及编译器标准-0.0.46.md" in process:
         failures.append(f"{CASE_ID}: release process still cites the 0.0.46 standard")
-    for needle in ("g16-evidence", "g16c-evidence", "G16a/G16b/G16c attestation",
-                   "frontend_memory_attestation.py",
-                   "frontend_performance_evidence.py", "R2"):
+    for needle in ("release-evidence.yml", "release_catalog.py", "release_evidence.py",
+                   "Release Evidence", "G16a/G16b/G16c", "R2"):
         if needle not in process:
             failures.append(f"{CASE_ID}: release process does not require {needle}")
     release_steps = re.findall(
-        r"(?m)^## (\d+)\. (快进 master|生成签名 G11 证据|创建并推送发布 tag)$",
+        r"(?m)^## (\d+)\. (快进 master|生成签名 G11 证据|生成 Release Evidence|创建并推送发布 tag)$",
         process)
     if release_steps != [
-            ("4", "快进 master"),
-            ("5", "生成签名 G11 证据"),
-            ("6", "创建并推送发布 tag")]:
+            ("6", "快进 master"),
+            ("7", "生成签名 G11 证据"),
+            ("8", "生成 Release Evidence"),
+            ("9", "创建并推送发布 tag")]:
         failures.append(
-            f"{CASE_ID}: release process must fast-forward master before signed evidence and tag")
+            f"{CASE_ID}: release process must fast-forward master before signed evidence, Release Evidence and tag")
     frontend_docs = read("tests/README.md")
     for needle in ("冻结子用例", "扩展对抗样本"):
         if needle not in frontend_docs:
@@ -996,9 +1030,7 @@ def selftest() -> int:
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace(
-             ' && \\\n                 [[ -s "$candidate/result.json" && '
-             '-s "$candidate/transcript.log" ]]; then',
-             ' && \\\n                 [[ -s "$candidate/result.json" ]]; then', 1),
+             "test -s build/gdb-e2e/transcript.log", "true", 1),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace(
@@ -1048,7 +1080,7 @@ def selftest() -> int:
              "a previous stable release tag is required", "optional release base", 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace("--workflow gdb-evidence.yml",
+         lambda text: text.replace("--workflow release-evidence.yml",
                                    "--workflow ci.yml", 1),
          check_release_surface),
         (".github/workflows/release.yml",
@@ -1115,6 +1147,44 @@ def selftest() -> int:
          lambda text: text.replace("name: gdb-e2e-evidence",
                                    "name: forged-evidence", 1),
          check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace(
+             "release_catalog.py --check --verify-git --fetch", "true", 1),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace("gh workflow run ci.yml", "true", 1),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace("      actions: write\n", "", 1),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace("gh run watch", "true"),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace(
+             'test "$CANDIDATE_COMMIT" = "$GITHUB_SHA"', "true", 1),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace("select(.headBranch", "select(.databaseId", 1),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace('--host-runner "$HOST_RUNNER"', "--host-runner forged", 1),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace(
+             "ref: ${{ inputs.candidate_commit }}", "ref: ${{ github.sha }}", 1),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace("release_evidence.py collect", "true", 1),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace(
+             "subject-path: .tmp/release-evidence/release-evidence.json", "", 1),
+         check_release_surface),
+        (".github/workflows/release-evidence.yml",
+         lambda text: text.replace("name: release-evidence-bundle",
+                                   "name: forged-release-evidence", 1),
+         check_release_surface),
         ("CMakeLists.txt",
          lambda text: text.replace("VERSION 0.0.52", "VERSION 0.0.520"),
          check_docs),
@@ -1152,11 +1222,10 @@ def selftest() -> int:
          lambda text: text.replace("t2.debug", "missing-t2-debug"),
          check_docs),
         (".github/workflows/release.yml",
-         lambda text: text.replace("      - name: Wait for tag CI and ASan\n", "", 1),
+         lambda text: text.replace('git tag -a "$RELEASE_TAG"', "true", 1),
          check_release_surface),
         (".github/workflows/release.yml",
-         lambda text: text.replace("deadline=$((SECONDS + 7200))",
-                                   "deadline=$((SECONDS + 0))", 1),
+         lambda text: text.replace('git push origin "$RELEASE_TAG"', "true", 1),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace("Release $RELEASE_TAG is already published",
@@ -1164,12 +1233,37 @@ def selftest() -> int:
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace(
-             'phase_spec="docs/plans/TC-PhaseSpec-${release_version%%[-+]*}.json"',
-             'phase_spec="docs/plans/TC-PhaseSpec-0.0.50.json"', 1),
+             'train_id="$(python3 tests/tools/release_catalog.py --query-train "$RELEASE_TAG")"',
+             'train_id="R2"', 1),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace("python3 tests/tools/release_gate_evidence.py",
                                    "true", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("python3 tests/tools/release_evidence.py verify",
+                                   "true", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "--attestation-workflow .github/workflows/release-evidence.yml",
+             "--attestation-workflow .github/workflows/ci.yml", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace('--ref "$CANDIDATE_REF"',
+                                   '--ref "refs/tags/$RELEASE_TAG"', 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace("--fetch --require-release-tag", "--fetch", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "cp -R .tmp/release-evidence/gdb-e2e-evidence build/gdb-e2e", "true", 1),
+         check_release_surface),
+        (".github/workflows/release.yml",
+         lambda text: text.replace(
+             "    permissions:\n      contents: write\n      actions: read\n      attestations: read",
+             "    permissions:\n      contents: read\n      actions: read\n      attestations: read", 1),
          check_release_surface),
         (".github/workflows/release.yml",
          lambda text: text.replace('--release-commit "$RELEASE_COMMIT"', ""),
@@ -1205,16 +1299,40 @@ def selftest() -> int:
              "--host-ctest-report-dir .tmp/acceptance/ci-host",
              "--host-ctest-report-dir .tmp/missing-host", 1),
          check_release_surface),
+        (".github/workflows/ci.yml",
+         lambda text: text.replace(
+             '  push:\n    branches: [master, "tc-0.0.*"]\n',
+             '  push:\n    branches: [master, "tc-0.0.*"]\n    tags: ["v*"]\n', 1),
+         check_release_surface),
+        (".github/workflows/ci.yml",
+         lambda text: text.replace("release_evidence:", "release_evidence_disabled:", 1),
+         check_release_surface),
+        (".github/workflows/ci.yml",
+         lambda text: text.replace("vars.TC_RELEASE_MACOS_RUNNER", "macos-15", 1),
+         check_release_surface),
+        (".github/workflows/ci.yml",
+         lambda text: text.replace("inputs.release_evidence", "false"),
+         check_release_surface),
+        (".github/workflows/asan.yml",
+         lambda text: text.replace(
+             "if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'",
+             "if: github.event_name == 'push'", 1),
+         check_release_surface),
+        (".github/workflows/asan.yml",
+         lambda text: text.replace(
+             '  push:\n    branches: [master, "tc-0.0.*"]\n',
+             '  push:\n    branches: [master, "tc-0.0.*"]\n    tags: ["v*"]\n', 1),
+         check_release_surface),
         ("docs/process/TC发布流程.md",
          lambda text: text.replace("TC语言及编译器标准-0.0.50.md",
                                    "TC语言及编译器标准-0.0.46.md"),
          check_docs),
         ("docs/process/TC发布流程.md",
-         lambda text: text.replace("## 4. 快进 master", "## 5. 快进 master", 1)
-         .replace("## 5. 生成签名 G11 证据", "## 4. 生成签名 G11 证据", 1),
+          lambda text: text.replace("## 6. 快进 master", "## 7. 快进 master", 1)
+          .replace("## 7. 生成签名 G11 证据", "## 6. 生成签名 G11 证据", 1),
          check_docs),
          ("docs/process/TC发布流程.md",
-         lambda text: text.replace("G16a/G16b/G16c attestation", "G16 evidence"),
+          lambda text: text.replace("Release Evidence", "release notes"),
           check_docs),
         ("tests/README.md",
          lambda text: text.replace("扩展对抗样本", "扩展样本", 1),

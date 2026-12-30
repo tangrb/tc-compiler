@@ -56,7 +56,7 @@ review obligations at PR, candidate and release layers.
 | `adversarial.frontend_source_file` | `frontend_source_file_adversary.py` | Duplicate references, forced FNV-1a collision chains and growth, 257-file dynamic growth, four-profile first-observation order, trap/location references, cross-root and object determinism, special display-name escaping and independent order-mutation rejection | `toolchain`, `aot`, `slow` |
 | `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs, stdio mixing and AOT workspace replacement fail-closed behavior | `toolchain`, `fast` |
 | `adversarial.security_hardening` | `security_hardening.py` | Huge-layout fail-closed behavior, import/diagnostic budgets, linear name checks, binary sidecar limit, test-runner root/entry type fail-closed behavior, same-UID/GID GDB access and privileged cross-user rejection | `toolchain`, `fast` |
-| `adversarial.release_workflow` | `release_workflow_adversary.py` | Release gate structure, exact annotated gate-tag/evidence-commit binding, default read-only token permissions, isolated long-branch evidence wiring, dual G16a/G16b bundle download and attestation, direct tag lookup, manual-only draft recovery, bounded tag CI/ASan wait, macOS host dependency, duplicate-release protection, CI/ASan build-artifact reuse, correctness/evidence lane completeness, matrix shard completeness, aggregate failure closure, closeout evidence reuse, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
+| `adversarial.release_workflow` | `release_workflow_adversary.py` | Release catalog/train identity, arbitrary phase-tag rejection, annotated gate-tag/evidence-commit binding, Release Evidence-triggered tag creation, final evidence query/download/attestation, candidate ref/run identity, clean no-tags clone remote fetch, default read-only token permissions, isolated long-branch evidence wiring, dual G16a/G16b bundle download and attestation, direct tag lookup, manual-only draft recovery, no tag-matrix rerun, macOS host dependency, duplicate-release protection, CI/ASan build-artifact reuse, correctness/evidence lane completeness, matrix shard completeness, aggregate failure closure, closeout evidence reuse, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
 | `adversarial.runtime_size` | `runtime_size_adversary.py` | Fixture, ELF, archive-closure and arena-tool failure closure | `toolchain`, `fast` |
 | `adversarial.inline_asm_gate` | `inline_asm_gate_adversary.py` | 0.0.50 fixture contract/selector/profile/execution-mode/allowlist semantics, descriptor, diagnostic-position, stdout/termination and coverage failure closure | `toolchain`, `fast` |
 | `adversarial.inline_asm_m0b` | `inline_asm_m0b_adversary.py` | B0 identity/report/baseline drift, CTest WILL_FAIL registration, sidecar identity and expected rejection reasons | `toolchain`, `fast` |
@@ -83,9 +83,10 @@ publication, implementation resource limits, release-workflow and evidence integ
 runtime size/layout, inline assembly, backend efficiency, harness cleanup, acceptance
 resume and source/evidence mutation. Inline-asm coverage includes frozen raw-asm
 frontend subcases and expanded samples. Release-workflow coverage includes
-structure/mutation/shell checks for gate identity, permissions, evidence wiring,
-bundles, shards, signing and fail-closed behavior, including G16c host acceptance,
-evidence-bundle attestation and R2 cross-version gate-tag validation.
+structure/mutation/shell checks for release-catalog identity, gate identity, final
+Release Evidence, permissions, evidence wiring, bundles, shards, signing and
+fail-closed behavior, including G16c host acceptance, evidence-bundle attestation,
+R2 cross-version gate-tag validation and clean no-tags clone recovery from remote refs.
 
 The G16c entries cover local-index visibility and mapping, member/field/CT/IR/label
 identity, dynamic AOT source-file ordering and determinism, and performance-report

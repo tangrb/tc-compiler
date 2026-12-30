@@ -112,7 +112,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 173 项（fast 91），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 189 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c rollback tag 为 `gate-v0.0.53-g16c`。
+默认构建注册 175 项（fast 93），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 191 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c rollback tag 为 `gate-v0.0.53-g16c`。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/tag/`workflow_dispatch` 在 Linux Release statistics
 构建上运行完整 core/gates/closeout，push/tag 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的

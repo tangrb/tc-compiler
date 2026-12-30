@@ -1,0 +1,179 @@
+name: Release Evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      train:
+        description: Release train from docs/releases/trains.json
+        required: true
+        type: string
+      candidate_commit:
+        description: Final candidate commit SHA
+        required: true
+        type: string
+      ref:
+        description: Candidate ref used by the successful CI run
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-evidence-${{ inputs.train }}-${{ inputs.candidate_commit }}
+  cancel-in-progress: false
+
+jobs:
+  evidence:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+      attestations: write
+    env:
+      TRAIN: ${{ inputs.train }}
+      CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
+      CANDIDATE_REF: ${{ inputs.ref }}
+      HOST_RUNNER: ${{ vars.TC_RELEASE_MACOS_RUNNER || 'macos-15' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.candidate_commit }}
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm gh \
+            qemu-system-arm qemu-system-riscv gdb-multiarch
+
+      - name: Verify required tools
+        run: bash .github/scripts/required-tools.sh
+
+      - name: Verify catalog and gate tags
+        run: |
+          test "$CANDIDATE_COMMIT" = "$GITHUB_SHA"
+          if [[ "$CANDIDATE_REF" != refs/heads/* ]]; then
+            echo "release evidence requires a candidate branch ref" >&2
+            exit 1
+          fi
+          python3 tests/tools/release_catalog.py --check --verify-git --fetch
+          release_tag="$(python3 tests/tools/release_catalog.py --query-release-tag "$TRAIN")"
+          echo "RELEASE_TAG=$release_tag" >> "$GITHUB_ENV"
+
+      - name: Dispatch and wait for candidate CI and ASan
+        id: runs
+        timeout-minutes: 120
+        run: |
+          candidate_branch="${CANDIDATE_REF#refs/heads/}"
+          previous_ci="$(gh run list --workflow ci.yml \
+            --commit "$CANDIDATE_COMMIT" --event workflow_dispatch \
+            --limit 20 --json databaseId,headBranch \
+            --jq '.[] | select(.headBranch == "'"$candidate_branch"'") | .databaseId' \
+            | head -n 1)"
+          previous_asan="$(gh run list --workflow asan.yml \
+            --commit "$CANDIDATE_COMMIT" --event workflow_dispatch \
+            --limit 20 --json databaseId,headBranch \
+            --jq '.[] | select(.headBranch == "'"$candidate_branch"'") | .databaseId' \
+            | head -n 1)"
+          gh workflow run ci.yml --ref "$candidate_branch" -f release_evidence=true
+          gh workflow run asan.yml --ref "$candidate_branch"
+          ci_run_id=""
+          asan_run_id=""
+          for attempt in $(seq 1 60); do
+            if [[ -z "$ci_run_id" ]]; then
+              candidate="$(gh run list --workflow ci.yml \
+                --commit "$CANDIDATE_COMMIT" --event workflow_dispatch \
+                --limit 20 --json databaseId,headBranch \
+                --jq '.[] | select(.headBranch == "'"$candidate_branch"'") | .databaseId' \
+                | head -n 1)"
+              if [[ -n "$candidate" && "$candidate" != "$previous_ci" ]]; then
+                ci_run_id="$candidate"
+              fi
+            fi
+            if [[ -z "$asan_run_id" ]]; then
+              candidate="$(gh run list --workflow asan.yml \
+                --commit "$CANDIDATE_COMMIT" --event workflow_dispatch \
+                --limit 20 --json databaseId,headBranch \
+                --jq '.[] | select(.headBranch == "'"$candidate_branch"'") | .databaseId' \
+                | head -n 1)"
+              if [[ -n "$candidate" && "$candidate" != "$previous_asan" ]]; then
+                asan_run_id="$candidate"
+              fi
+            fi
+            if [[ -n "$ci_run_id" && -n "$asan_run_id" ]]; then
+              break
+            fi
+            sleep 2
+          done
+          test -n "$ci_run_id"
+          test -n "$asan_run_id"
+          gh run watch "$ci_run_id" --exit-status --interval 10
+          gh run watch "$asan_run_id" --exit-status --interval 10
+          g11_run_id="$(gh run list --workflow gdb-evidence.yml \
+            --commit "$CANDIDATE_COMMIT" --event workflow_dispatch --status success \
+            --limit 20 --json databaseId,headBranch \
+            --jq '.[] | select(.headBranch == "'"$candidate_branch"'") | .databaseId' \
+            | head -n 1)"
+          test -n "$ci_run_id"
+          test -n "$asan_run_id"
+          test -n "$g11_run_id"
+          printf 'ci=%s\nasan=%s\ng11=%s\n' \
+            "$ci_run_id" "$asan_run_id" "$g11_run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Build candidate binary
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DTC_ENABLE_AOT_TESTS=OFF
+          cmake --build build --target tc -j "$(nproc)"
+
+      - name: Collect and generate release evidence
+        run: |
+          python3 tests/tools/release_evidence.py collect \
+            --output-dir .tmp/release-evidence \
+            --train "$TRAIN" \
+            --release-tag "$RELEASE_TAG" \
+            --candidate-commit "$CANDIDATE_COMMIT" \
+            --candidate-binary build/src/driver/tc \
+            --repository "$GITHUB_REPOSITORY" \
+            --ci-run-id "${{ steps.runs.outputs.ci }}" \
+            --asan-run-id "${{ steps.runs.outputs.asan }}" \
+            --g11-run-id "${{ steps.runs.outputs.g11 }}" \
+            --ref "$CANDIDATE_REF" \
+            --host-os macos-15 --host-arch arm64 --host-runner "$HOST_RUNNER"
+
+      - name: Verify release evidence
+        run: |
+          python3 tests/tools/release_evidence.py verify \
+            --manifest .tmp/release-evidence/release-evidence.json \
+            --bundle-root .tmp/release-evidence \
+            --repository "$GITHUB_REPOSITORY" \
+            --candidate-commit "$CANDIDATE_COMMIT" \
+            --workflow .github/workflows/ci.yml \
+            --ref "$CANDIDATE_REF" \
+            --fetch --no-attestation
+
+      - name: Verify signed G11 evidence
+        run: |
+          python3 tests/tools/g11_evidence.py --check \
+            .tmp/release-evidence/gdb-e2e-evidence \
+            --repo "$GITHUB_REPOSITORY" \
+            --commit "$CANDIDATE_COMMIT"
+
+      - name: Attest release evidence
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: .tmp/release-evidence/release-evidence.json
+
+      - name: Upload release evidence bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-evidence-bundle
+          path: .tmp/release-evidence/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: error

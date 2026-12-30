@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:release-evidence:1",
+  "title": "TC release evidence manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "train", "release", "repository", "candidate", "gates",
+    "runs", "host_matrix", "artifacts", "created_at"
+  ],
+  "properties": {
+    "schema": { "const": "tc-release-evidence-v1" },
+    "train": { "type": "string", "pattern": "^R[0-9]+$" },
+    "release": { "$ref": "#/$defs/release" },
+    "repository": { "type": "string", "pattern": "^[^/\\s]+/[^/\\s]+$" },
+    "candidate": { "$ref": "#/$defs/candidate" },
+    "gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/gate" }
+    },
+    "runs": { "$ref": "#/$defs/runs" },
+    "host_matrix": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/host" }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/artifact" }
+    },
+    "created_at": { "type": "string", "format": "date-time" }
+  },
+  "$defs": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "tag"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "tag": { "type": "string", "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$" }
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit", "worktree_sha256", "toolchain_manifest_sha256",
+        "cmake_cache_sha256", "build_artifacts_sha256", "binary_sha256"
+      ],
+      "properties": {
+        "commit": { "$ref": "#/$defs/commit" },
+        "worktree_sha256": { "$ref": "#/$defs/sha256" },
+        "toolchain_manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "cmake_cache_sha256": { "$ref": "#/$defs/sha256" },
+        "build_artifacts_sha256": { "$ref": "#/$defs/sha256" },
+        "binary_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phase", "gate", "tag", "commit", "evidence_path", "evidence_sha256"],
+      "properties": {
+        "phase": { "$ref": "#/$defs/version" },
+        "gate": { "type": "string", "pattern": "^G[0-9]+[a-z]?$" },
+        "tag": {
+          "type": "string",
+          "pattern": "^gate-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-g[a-z0-9]+(?:-corrective-[1-9][0-9]*|-r[1-9][0-9]*)?)?$"
+        },
+        "commit": { "$ref": "#/$defs/commit" },
+        "evidence_path": { "type": "string", "minLength": 1 },
+        "evidence_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "runs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ci", "asan", "g11"],
+      "properties": {
+        "ci": { "$ref": "#/$defs/run" },
+        "asan": { "$ref": "#/$defs/run" },
+        "g11": { "$ref": "#/$defs/run" }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workflow", "run_id", "event", "ref", "bundle_path", "bundle_sha256"],
+      "properties": {
+        "workflow": { "type": "string", "minLength": 1 },
+        "run_id": { "type": "integer", "minimum": 1 },
+        "event": { "enum": ["push", "workflow_dispatch"] },
+        "ref": { "type": "string", "minLength": 1 },
+        "bundle_path": { "type": "string", "minLength": 1 },
+        "bundle_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "arch", "runner_label", "report_path", "report_sha256", "test_ids"],
+      "properties": {
+        "os": { "type": "string", "minLength": 1 },
+        "arch": { "type": "string", "minLength": 1 },
+        "runner_label": { "type": "string", "minLength": 1 },
+        "report_path": { "type": "string", "minLength": 1 },
+        "report_sha256": { "$ref": "#/$defs/sha256" },
+        "test_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "path", "sha256", "size"],
+      "properties": {
+        "role": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "size": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

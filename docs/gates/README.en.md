@@ -1,4 +1,4 @@
-# Gate status (0.0.46–0.0.53)
+# Gate status (0.0.46–0.0.54)
 
 This directory keeps only current gate conclusions and reproducible evidence entry points.
 Round-by-round audits, fix logs, historical commits and environment snapshots remain in git history.
@@ -38,9 +38,9 @@ semantic authorities.
 - G0–G16c PASS; v0.0.52 is released, and the current language/contract versions are 0.0.50/2.
 - G16a/G16b pass and are included in the v0.0.52 release; signed evidence, CI/ASan and Release acceptance are complete.
 - G16c is PASS: evidence commit `e621cff205be8a2de8d06ea7168119e97de58d0d`, annotated rollback tag `gate-v0.0.53-g16c`. G16c is a mandatory prerequisite for G17, R1/`v0.0.52` is unchanged and G16c belongs to R2.
-- The default suite registers 173 CTests (91 fast); the statistics build registers 189 CTests. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
+- The default suite registers 175 CTests (93 fast); the statistics build registers 191 CTests. Closeout runs 2 automation gates and 51 closing checks, with 48 CTest records reused and three independent audits parallelized.
 - Evidence bundle v2 validates stage tag/commit, source/binary/toolchain identity, strict JUnit, structured mutation records, typed stress/reproducible/ASan/long-branch evidence, `time_sampling`, closeout logs/JUnit and an independent pass decision.
-- Current gate contracts require rollback tags to point exactly at the evidence commit, include long-branch log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and fail closed on AOT workspace replacement. `release.layout` covers symlinked-TMPDIR path redaction.
+- Current gate contracts require rollback tags to point exactly at the evidence commit, signed Release Evidence for the final candidate binding all gates, CI/ASan/G11, host matrix and artifact hashes, release tags registered in the release catalog, read-only default CI permissions, and fail-closed AOT workspace replacement. `release.layout` covers symlinked-TMPDIR path redaction.
 - PRs run fast/impacted tests. Pushes/tags/`workflow_dispatch` run the full Linux core/gates/closeout matrix, while macOS provides parallel fast tests, AOT smoke tests and isolated long-branch evidence. CI layering, shards, platform evidence boundaries and bundle assembly are documented in [tests/README.md](../../tests/README.md).
 - Test infrastructure provides bounded parallelism, identity-bound resume, evidence reuse, candidate bundles, impact analysis, process-tree snapshots and targeted incremental mutation. Performance reports use frozen calibration and current toolchain identity only.
 - Current capabilities, implementation boundaries and reproduction commands are in the
@@ -62,6 +62,7 @@ semantic authorities.
 | 0.0.51 release orchestration | `adversarial.release_workflow`, `release.s10_audit`, macOS `test-host` dependency, annotated gate-tag identity/ancestry, direct Release lookup, manual draft recovery, bounded tag CI/ASan wait and duplicate-release protection |
 | 0.0.52 G16 | [G16 record](TC-G16门禁报告-0.0.52.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.52.json), [development test plan](../plans/TC开发计划-0.0.52.md), [PhaseSpec schema](schemas/frontend-memory-phase-spec.schema.json), [fixture manifest schema](schemas/frontend-memory-fixture-manifest.schema.json), [frontend memory report schema](schemas/frontend-memory-report.schema.json), [G16 evidence schema](schemas/g16-evidence.schema.json), `frontend.memory_*`, FM-14/FM-15 Bfa/Bfb, M4 N/A, `conformance.s10_long_branch`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, full CTest, closeout, ASan/UBSan and dual-bundle Release verification |
 | 0.0.53 G16c | [G16c record](TC-G16c门禁报告-0.0.53.md), [PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json), [fixture manifest](../../tests/fixtures/frontend_performance/manifest.json), [boundary manifest](../../tests/fixtures/frontend_performance/boundary/manifest.json), `toolchain.frontend_performance_*`, `frontend.performance_*`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_source_file`, `adversarial.frontend_performance`, `adversarial.frontend_performance_mutations` and `adversarial.mutation` |
+| 0.0.54 release catalog/evidence | [Release catalog and evidence model](../designs/TC发布目录与证据模型-0.0.54.md), [release catalog](../releases/trains.json), `toolchain.release_catalog`, `toolchain.release_evidence`, `adversarial.release_workflow`, Release Evidence-triggered tag/publication and no full-matrix tag rerun |
 
 All 0.0.50 product entry points are implemented as real suites and G14 PASS.
 Conclusions, reproduction commands and current limits are in the

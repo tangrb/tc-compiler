@@ -306,6 +306,18 @@ add_test(NAME release.audit_selftest
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/s10_release_audit.py
                  --selftest)
+add_test(NAME toolchain.release_catalog
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/release_catalog.py
+                 --selftest)
+set_tests_properties(toolchain.release_catalog PROPERTIES
+                     LABELS "toolchain;fast" TIMEOUT 120)
+add_test(NAME toolchain.release_evidence
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/release_evidence.py
+                 selftest)
+set_tests_properties(toolchain.release_evidence PROPERTIES
+                     LABELS "toolchain;fast" TIMEOUT 120)
 add_test(NAME toolchain.g11_evidence
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/g11_evidence.py

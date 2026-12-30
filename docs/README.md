@@ -10,6 +10,7 @@ English: [README.en.md](README.en.md)。
 | [`standards/`](standards/) | 语言及编译器标准 |
 | [`designs/`](designs/) | 编译器、运行时、工具链、工程模型与版本详细设计 |
 | [`plans/`](plans/) | 开发目标规划与各版本开发测试计划 |
+| [`releases/`](releases/) | 发布列车、正式版本与 gate 身份目录 |
 | [`process/`](process/) | 发布流程、对抗测试与审查方案 |
 | [`gates/`](gates/) | 门禁状态、按版本收敛的门禁报告与审查证据 schema |
 
@@ -42,6 +43,7 @@ English: [README.en.md](README.en.md)。
 | [TC 前端内存优化设计 0.0.52](designs/TC前端内存优化设计-0.0.52.md) | 前端生命周期、容器、parse、DI、retained index、IR 所有权与遥测 |
 | [TC 编译性能架构与算法复杂度设计 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、字段/CT/标签索引、确定性直接映射、遥测与 AOT 源文件定位 |
 | [TC 阶段共同契约 0.0.51–0.0.61](designs/TC阶段共同契约-0.0.51-0.0.61.md) | 跨阶段不变量、SLI、能力矩阵、确定性事件、资源记账、验收矩阵与 M0 冻结清单 |
+| [TC 发布目录与证据模型 0.0.54](designs/TC发布目录与证据模型-0.0.54.md) | Release catalog、gate tag、Release Evidence、CI 分层与跨宿主身份契约 |
 
 #### 0.0.51–0.0.61 阶段详细设计
 
@@ -92,6 +94,7 @@ English: [README.en.md](README.en.md)。
 | 文档 | 用途 |
 | --- | --- |
 | [TC 发布流程](process/TC发布流程.md) | 候选提交、签名证据、master 快进、tag、Release 与门禁关闭 |
+| [Release catalog](releases/trains.json) | R0–R4 列车、正式 Release、phase/gate tag 与 commit 的唯一机器可读目录 |
 | [对抗性测试与审查方案](process/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、审查证据与发布门禁 |
 
 ## 门禁与证据
@@ -106,6 +109,8 @@ English: [README.en.md](README.en.md)。
 | [0.0.53 G16c 记录](gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS 结论、evidence commit、rollback tag、证据入口与当前限制 |
 | [0.0.52 G16 记录](gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b 核心前端内存与规模扩展门禁、Bfa/Bfb、M4 N/A、证据 bundle 与正式发布状态 |
 | [对抗审查证据 schema](gates/schemas/adversarial-review-evidence.schema.json) | 审查证据的 commit、工具链、结果、产物摘要与发现结构 |
+| [Release catalog schema](gates/schemas/release-catalog.schema.json) | 发布列车、正式版本、phase/gate tag 与 commit 目录的机器可读形状 |
+| [Release evidence schema](gates/schemas/release-evidence.schema.json) | 最终候选、gate、CI/ASan/G11、host matrix 与 artifact 哈希的总证据形状 |
 | [候选验收 bundle manifest schema](gates/schemas/acceptance-bundle-manifest.schema.json) | candidate/ASan bundle 的内容身份、阶段汇总、证据与文件哈希 |
 | [候选验收 bundle provenance schema](gates/schemas/acceptance-bundle-provenance.schema.json) | bundle 的仓库、工作流、run、event、ref、时间与 runner 身份 |
 | [前端内存报告 schema](gates/schemas/frontend-memory-report.schema.json) | 0.0.52 确定性核心报告与完整观测报告的字段、类型和 RSS 边界 |

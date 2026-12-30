@@ -15,13 +15,12 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 import acceptance  # noqa: E402
+import release_catalog  # noqa: E402
 
 CASE_ID = "TC-RELEASE-GATE-0001"
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 RELEASE_RE = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?\Z")
-TRAINS = {
-    "R2": ("0.0.53", "0.0.54", "0.0.55", "0.0.56"),
-}
+CATALOG_PATH = release_catalog.CATALOG_PATH
 
 
 class GateEvidenceError(RuntimeError):
@@ -207,11 +206,34 @@ def verify(phase_spec_path: Path, release_tag: str, release_commit: str, *,
     return result
 
 
-def verify_train(train: str, release_tag: str, release_commit: str, *,
-                 root: Path = ROOT, fetch: bool = False) -> dict:
-    require(train in TRAINS, f"unknown release train {train!r}")
-    paths = [root / "docs" / "plans" / f"TC-PhaseSpec-{version}.json"
-             for version in TRAINS[train]]
+def validate_train_catalog_alignment(train: dict, *, root: Path) -> None:
+    for phase in train["phases"]:
+        relative = phase["phase_spec"]
+        require(relative is not None,
+                f"train {train['id']} phase {phase['version']} lacks a PhaseSpec")
+        try:
+            payload = acceptance.load_json_file(root / relative)
+        except acceptance.AcceptanceError as exc:
+            raise GateEvidenceError(str(exc)) from exc
+        gates, _ = validate_phase_spec(payload, phase["version"])
+        expected = {(gate["id"], gate["tag"]) for gate in phase["gates"]}
+        actual = {(gate["id"], gate["tag"]) for gate in gates}
+        require(actual == expected,
+                f"catalog and PhaseSpec gate identity drifted for {phase['version']}")
+
+
+def verify_train(train_id: str, release_tag: str, release_commit: str, *,
+                 root: Path = ROOT, fetch: bool = False,
+                 catalog_path: Path = CATALOG_PATH) -> dict:
+    try:
+        catalog = release_catalog.load_catalog(catalog_path, root=root)
+    except release_catalog.ReleaseCatalogError as exc:
+        raise GateEvidenceError(str(exc)) from exc
+    train = release_catalog.find_train(catalog, train_id)
+    require(train["release"]["tag"] == release_tag,
+            f"train {train_id} does not own release tag {release_tag}")
+    validate_train_catalog_alignment(train, root=root)
+    paths = [root / phase["phase_spec"] for phase in train["phases"]]
     return verify_many(paths, release_tag, release_commit, root=root, fetch=fetch)
 
 
@@ -390,7 +412,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--phase-spec", type=Path)
-    source.add_argument("--train", choices=sorted(TRAINS))
+    source.add_argument("--train")
+    parser.add_argument("--catalog", type=Path, default=CATALOG_PATH)
     parser.add_argument("--release-tag")
     parser.add_argument("--release-commit")
     parser.add_argument("--fetch", action="store_true")
@@ -403,13 +426,22 @@ def main(argv: list[str] | None = None) -> int:
                 args.release_tag is None or args.release_commit is None:
             parser.error("--phase-spec or --train, --release-tag and "
                          "--release-commit are required")
+        try:
+            catalog = release_catalog.load_catalog(args.catalog)
+        except release_catalog.ReleaseCatalogError as exc:
+            raise GateEvidenceError(str(exc)) from exc
+        release_catalog.find_release(catalog, args.release_tag)
         if args.train is not None:
+            train = release_catalog.find_train(catalog, args.train)
+            require(train["release"]["tag"] == args.release_tag,
+                    f"train {args.train} does not own release tag {args.release_tag}")
             result = verify_train(args.train, args.release_tag,
-                                  args.release_commit, fetch=args.fetch)
+                                  args.release_commit, fetch=args.fetch,
+                                  catalog_path=args.catalog)
         else:
             result = verify(args.phase_spec, args.release_tag,
                             args.release_commit, fetch=args.fetch)
-    except GateEvidenceError as exc:
+    except (GateEvidenceError, release_catalog.ReleaseCatalogError) as exc:
         print(f"{CASE_ID}: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))
