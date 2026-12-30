@@ -870,6 +870,61 @@ implementation error; allocation failure follows the common OOM path.
   operand shape, so a malformed `load`/`store` in safe code reports the unsafe
   diagnostic first.
 
+### 0.0.54 draft target internals
+
+These are internal target contracts migrated from the 0.0.54 draft standard.
+They do not assert that the 0.0.54 product behavior is implemented.
+
+- Type identity uses interned type objects (kind plus parameters). Symbols,
+  bindings, values and analysis expectation types hold stable shared type
+  pointers; kind tags are projections only and never replace a complete type.
+  `ptr` element types, `fnptr` signatures and struct ids live in the type
+  parameters. Declaration and conversion target types are interned during SEM;
+  the table is read-only to CT, VM and AOT after SEM. W-dependent sizes,
+  layouts and address attributes are computed from the bound profile and are
+  never cached in a type object. Enum nominal facts remain available to SEM
+  and CT even if lowering replaces the value representation before IR freeze.
+- Private intrinsic IR signatures use only TC core types. File byte strings
+  use `ptr<uint8>`; sizes, alignment and raw addresses use `usize`; bit
+  patterns use fixed-width integers. `noreturn` is a terminator attribute, not
+  a result type, and a no-result intrinsic has result type `void`. An intrinsic
+  has at most one `dst`: read returns a zero-extended `uint64` bit pattern and
+  traps `TC_RE_IO` on failure; write has no result and traps `TC_RE_IO` on
+  failure; platform exit/trap return `void` and are terminators. Narrow signed
+  values use their low-width two's-complement bits, bool is 0/1, and F32 uses
+  only the low 32 bits. VM and AOT share these extension rules.
+- `TC_ASM` has no `dst` result: its type is `void`, its destination is
+  `TC_OP_DISCARD`, and `tc_instr_has_result()` is false. The implicit LHS and
+  explicit `out`/`inout` operands remain in auxiliary operand order and are
+  written back by the backend after normal return. `TC_ASM` is not a
+  terminator. For `imm`, `imm_value` stores a 64-bit two's-complement bit
+  pattern: unsigned and non-negative signed values are zero-extended, while
+  negative signed values are sign-extended. `imm_type` preserves source type
+  and signedness; backends render the mathematical value, not `imm_value` as
+  an unsigned number.
+- Intrinsic state is classified: input/output failure maps to `TC_RE_IO`, actual
+  OOM remains implementation resource failure (70), and invalid id/signature/
+  argument/dispatch is `INTERNAL` (71). `TC_INTR_RT_PLATFORM_EXIT` accepts only
+  code 0; any other value is internal failure 71. Registry ids, entry layout,
+  dispatch and helper calling conventions remain private implementation details.
+- The pre-link raw-asm object audit distinguishes `U_asm`, `U_compiler`,
+  `D_compiler`, `D_runtime` and the ordered `asm_external_symbols` set `A`.
+  It requires `U_asm ⊆ A`, `RawAsmDefs = ∅`, `RawSectionRefs = ∅`,
+  `U_compiler ⊆ D_compiler ∪ D_runtime`, and `RawReservedRefs = ∅`.
+  `RawAsmDefs` excludes backend-generated `.Ltc_asm_*` managed labels;
+  `RawSectionRefs` includes `STT_SECTION`, section names and dot-symbol
+  candidates, including resolved forms without relocation; `RawReservedRefs`
+  covers raw reserved-namespace references. `U_asm` comes from raw relocation
+  provenance or equivalent lexical scanning, never from the object-level
+  undefined-symbol set, and local relocation symbols are excluded.
+- Only assembler-generated LOCAL mapping symbols are exempt. A same-named
+  GLOBAL UND introduced by raw asm belongs to `U_asm`. Entities that cannot be
+  distinguished by binding, type, section, relocation symbol index and source
+  mapping fail closed as `INTERNAL` (71). Non-source raw weak/common definitions
+  fail closed as `UNAVAILABLE` (70); undefined weak references are not retained.
+  Entity classification, literal-pool/relaxation handling and source-mapping
+  mechanisms are implementation-defined but may not relax these invariants.
+
 ### Compile-time evaluation and finalized IR conventions
 
 - Stage flags: `--syntax-only` = root-module LEX/SYN (imports are not loaded);
