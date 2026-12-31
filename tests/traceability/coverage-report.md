@@ -7,14 +7,14 @@
 
 - Language version: `0.0.54`
 - Spec: docs/standards/TC语言及编译器标准-0.0.54.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.54.md §6/§7
-- Rows: **683** total, **18** uncovered, **665** covered, **0** N/A
+- Rows: **683** total, **2** uncovered, **681** covered, **0** N/A
 
 ## Summary by category
 
 | Category | Items | Slots | Covered | Uncovered | N/A |
 |---|---:|---:|---:|---:|---:|
 | Standard chapter (`chapter`) | 16 | 32 | 30 | 2 | 0 |
-| Diagnostic code (`code`) | 91 | 388 | 372 | 16 | 0 |
+| Diagnostic code (`code`) | 91 | 388 | 388 | 0 | 0 |
 | Opcode (`opcode`) | 63 | 155 | 155 | 0 | 0 |
 | Design §12 item (`design12`) | 15 | 30 | 30 | 0 | 0 |
 | First-diagnostic rule (§13.2) (`first_diag_rule`) | 11 | 11 | 11 | 0 | 0 |
@@ -24,7 +24,7 @@
 | Device policy (`device_policy`) | 4 | 4 | 4 | 0 | 0 |
 | I/O source state (`io_source_state`) | 4 | 4 | 4 | 0 | 0 |
 | Exit strategy (`exit_strategy`) | 2 | 2 | 2 | 0 | 0 |
-| **Total** | **244** | **683** | **665** | **18** | **0** |
+| **Total** | **244** | **683** | **681** | **2** | **0** |
 
 ## Coverage rows
 
@@ -245,22 +245,22 @@
 | `code:TC_CE_EMPTY_STRUCT:no_false_positive` | TC_CE_EMPTY_STRUCT | no_false_positive | **covered** | TC-TOOL-SEM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_EMPTY_STRUCT:position` | TC_CE_EMPTY_STRUCT | position | **covered** | TC-SEM-NAME-0006 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_EMPTY_STRUCT:stage` | TC_CE_EMPTY_STRUCT | stage | **covered** | TC-SEM-NAME-0006 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_EMPTY_ENUM:trigger` | TC_CE_EMPTY_ENUM | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_EMPTY_ENUM:no_false_positive` | TC_CE_EMPTY_ENUM | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_EMPTY_ENUM:position` | TC_CE_EMPTY_ENUM | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_EMPTY_ENUM:stage` | TC_CE_EMPTY_ENUM | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_DUPLICATE_ENUMERATOR:trigger` | TC_CE_DUPLICATE_ENUMERATOR | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_DUPLICATE_ENUMERATOR:no_false_positive` | TC_CE_DUPLICATE_ENUMERATOR | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_DUPLICATE_ENUMERATOR:position` | TC_CE_DUPLICATE_ENUMERATOR | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_DUPLICATE_ENUMERATOR:stage` | TC_CE_DUPLICATE_ENUMERATOR | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_ENUM_UNDERLYING_TYPE:trigger` | TC_CE_ENUM_UNDERLYING_TYPE | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_ENUM_UNDERLYING_TYPE:no_false_positive` | TC_CE_ENUM_UNDERLYING_TYPE | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_ENUM_UNDERLYING_TYPE:position` | TC_CE_ENUM_UNDERLYING_TYPE | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_ENUM_UNDERLYING_TYPE:stage` | TC_CE_ENUM_UNDERLYING_TYPE | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_ENUM_VALUE_RANGE:trigger` | TC_CE_ENUM_VALUE_RANGE | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_ENUM_VALUE_RANGE:no_false_positive` | TC_CE_ENUM_VALUE_RANGE | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_ENUM_VALUE_RANGE:position` | TC_CE_ENUM_VALUE_RANGE | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
-| `code:TC_CE_ENUM_VALUE_RANGE:stage` | TC_CE_ENUM_VALUE_RANGE | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_EMPTY_ENUM:trigger` | TC_CE_EMPTY_ENUM | trigger | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_EMPTY_ENUM:no_false_positive` | TC_CE_EMPTY_ENUM | no_false_positive | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_EMPTY_ENUM:position` | TC_CE_EMPTY_ENUM | position | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_EMPTY_ENUM:stage` | TC_CE_EMPTY_ENUM | stage | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_DUPLICATE_ENUMERATOR:trigger` | TC_CE_DUPLICATE_ENUMERATOR | trigger | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_DUPLICATE_ENUMERATOR:no_false_positive` | TC_CE_DUPLICATE_ENUMERATOR | no_false_positive | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_DUPLICATE_ENUMERATOR:position` | TC_CE_DUPLICATE_ENUMERATOR | position | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_DUPLICATE_ENUMERATOR:stage` | TC_CE_DUPLICATE_ENUMERATOR | stage | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_UNDERLYING_TYPE:trigger` | TC_CE_ENUM_UNDERLYING_TYPE | trigger | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_UNDERLYING_TYPE:no_false_positive` | TC_CE_ENUM_UNDERLYING_TYPE | no_false_positive | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_UNDERLYING_TYPE:position` | TC_CE_ENUM_UNDERLYING_TYPE | position | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_UNDERLYING_TYPE:stage` | TC_CE_ENUM_UNDERLYING_TYPE | stage | **covered** | TC-UNIT-ENUM-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_VALUE_RANGE:trigger` | TC_CE_ENUM_VALUE_RANGE | trigger | **covered** | TC-UNIT-ENUM-0002 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_VALUE_RANGE:no_false_positive` | TC_CE_ENUM_VALUE_RANGE | no_false_positive | **covered** | TC-UNIT-ENUM-0002 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_VALUE_RANGE:position` | TC_CE_ENUM_VALUE_RANGE | position | **covered** | TC-UNIT-ENUM-0002 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_ENUM_VALUE_RANGE:stage` | TC_CE_ENUM_VALUE_RANGE | stage | **covered** | TC-UNIT-ENUM-0002 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_LAYOUT_OVERFLOW:trigger` | TC_CE_LAYOUT_OVERFLOW | trigger | **covered** | TC-SEM-LAYOUT-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_LAYOUT_OVERFLOW:no_false_positive` | TC_CE_LAYOUT_OVERFLOW | no_false_positive | **covered** | TC-TOOL-SEM-0009 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_LAYOUT_OVERFLOW:position` | TC_CE_LAYOUT_OVERFLOW | position | **covered** | TC-SEM-LAYOUT-0002 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |

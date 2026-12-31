@@ -84,7 +84,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (nineteen fast + nine slow: source, harness, backend efficiency, inline asm, layout, frontend performance, source-file and module paths)
+# Adversarial tests (nineteen fast + ten slow: source, harness, backend efficiency, inline asm, layout, frontend performance, source-file, module paths and enums)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Focused 0.0.49 backend-efficiency gates
@@ -286,13 +286,14 @@ publication.
 
 ### Verification status
 
-- The default build registers 180 CTests, including 97 fast tests; the statistics build registers 196 CTests. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- The default build registers 186 CTests, including 101 fast tests; the statistics build registers 202 CTests. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
 - PRs run fast and impacted tests, with single-batch CTest for full fallback. Pushes/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated `conformance.s10_long_branch` evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`; macOS records it as isolated acceptance evidence, and Linux validates that report against the macOS build artifact before merging it into the G16a/G16b bundles. ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. Long-branch log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release; release tags do not rerun the full matrix.
-- The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 665/683.
+- The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 681/683.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G16c PASS; v0.0.52 is released.** The current development branch uses language/contract 0.0.54/3.
 - G16c is closed: frontend indexes, dynamic AOT source-file tables, telemetry, Bfc scale/fit reports, all 16 formal mutations and the evidence bundle are delivered. The active evidence commit is `9849e3f56884e9772332f6a8f2d0571094b5acd4`, and the rollback tag is `gate-v0.0.53-g16c-corrective-4`.
 - The 0.0.54/G17 M0 v2 contract is frozen, and M1a implements source roots/packages, dotted imports, shared/longest prefixes, legacy single-import compatibility, the private `std.*` root and VM/AOT/`tc --test`/diagnostic integration. The four G17a CTests, independent Oracle and seven formal mutations pass. Expanded adversarial coverage checks hardlink/symlink identity, shared static storage, root budgets, first-match resolution, lazy v1 implicit-source binding and per-test preflight isolation. Annotated gate tag `gate-v0.0.54-g17a-r2` is created; full local CTest/closeout pass and signed CI evidence passes, and the catalog records G17a as passed. Enum `switch` uses underlying integer values; bare pointers do not promise provenance after address reuse; G17c defines explicit heap/metadata budgets, per-profile type descriptors and internal slot generations. Gate/Phase/Release Evidence are separated, the release catalog records immutable gate evidence references and supports conditional `not_applicable` gates, and the host matrix is derived from measurement host reports.
+- M1b/G17b implements enum SYN/SEM/CT/IR lowering, four enum diagnostics and W32/W64 plus four-profile AOT parity. Six focused CTests, independent Oracles and `G17-MUT-14`–`G17-MUT-18` pass. Per the current request no G17b tag is created and the catalog gate remains open.
 - 0.0.52 G16a/G16b pass and are included in the v0.0.52 release. Active rollback tags are recorded in the PhaseSpec.
 - Current gate contracts require rollback tags to point exactly at the evidence commit, separated Gate/Phase/Release Evidence, immutable catalog gate evidence references and a host matrix derived from measurement host reports. The R2 final candidate receives signed Release Evidence binding all passed train gates, N/A records for `not_applicable` gates, CI/ASan/G11, host matrix and artifact hashes. Release tags must be registered in the release catalog; default CI permissions remain read-only and AOT workspace replacement fails closed. `release.layout` covers symlinked-TMPDIR path redaction.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
@@ -334,7 +335,7 @@ Dependencies, milestones, risks and exit conditions are defined in the
 
 - **Both 32-bit and 64-bit are targets**; `usize`/`isize` are platform-word types and
   `ptr<T>`/`fnptr` are `usize` wide.
-- **Closed diagnostic set**: the 0.0.54 table now contains 91 codes (76 `TC_CE_*` + 15 `TC_RE_*`); the seven asm-specific diagnostics are emitted by the frontend, while the four enum diagnostics are registered but not yet emitted by product code.
+- **Closed diagnostic set**: the 0.0.54 table now contains 91 codes (76 `TC_CE_*` + 15 `TC_RE_*`); the seven asm-specific diagnostics and four enum diagnostics are emitted by product code.
 - The current baseline remains zero-pass; optional SSA/regalloc/inlining passes are not implemented.
 - No C host public library, embedding API or ABI is provided; private entry points are
   `tc`/`tc-vm`/`tc-aot`.

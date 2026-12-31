@@ -45,6 +45,7 @@ typedef enum {
     TC_TOK_VAR,
     TC_TOK_CONST,
     TC_TOK_STRUCT,
+    TC_TOK_ENUM,
     TC_TOK_FUNC,
     TC_TOK_IMPORT,
     TC_TOK_PUBLIC,

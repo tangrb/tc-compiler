@@ -156,7 +156,7 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.51 | Release orchestration, annotated gate-tag identity/ancestry, signed candidate/ASan bundles, bounded tag-CI/ASan waits and duplicate-release rejection | `adversarial.release_workflow`, `release.s10_audit` |
 | 0.0.52 | Frontend-memory optimization: chunked tokens, SmallVec, tagged parse unions, exact freezes, name interning, DI sparsification, lifecycle arena partitions, retained indexes, stable CT results, deep IR freeze, deterministic reports, reproducible builds, W32/W64 DI and evidence bundle v2 | `frontend.memory_*`, `toolchain.frontend_memory_*`, `adversarial.frontend_memory*`, `adversarial.release_workflow` |
 | 0.0.53 | Frozen M0–M3 compile-performance architecture plus M4 tooling: deterministic fixtures/reports, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry, shared dynamic AOT source-file tables, Bfc scale/fit reports, formal mutations and fail-closed evidence bundle validation | `frontend.performance_*`, `toolchain.frontend_performance_*`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_source_file`, `adversarial.frontend_performance`, `adversarial.frontend_performance_mutations` |
-| 0.0.54 | M1a implemented: `tc.project` v2/`--source`, ordered source-root fd resolution, canonical package identity, dotted imports, shared/longest prefixes, legacy single-import compatibility, private `std.*` root, AOT/test-runner/diagnostic integration, lazy v1 implicit-source binding and per-test preflight isolation. Expanded adversarial coverage checks identity, static storage, root budgets, first-match resolution and nested input aliases. G17b/G17c remain unimplemented. | `frontend.module_path`, `project.module_path`, `conformance.module_path`, `adversarial.module_path` |
+| 0.0.54 | M1a/G17a and M1b/G17b implemented: ordered source roots, canonical package identity, dotted imports and namespace resolution; nominal integer enums, scoped enumerators, CT values, diagnostics and underlying-integer lowering. Enum coverage spans W32/W64, all four AOT profiles, ABI, determinism and formal mutations. G17c remains unimplemented. | `frontend.module_path`, `project.module_path`, `conformance.module_path`, `adversarial.module_path`, `frontend.enum`, `ct.enum`, `ir.enum`, `vm.enum`, `conformance.enum`, `adversarial.enum` |
 
 The 0.0.52 frontend-memory gate conclusion is in
 [TC-G16门禁报告-0.0.52.md](../docs/gates/TC-G16门禁报告-0.0.52.md). G16a/G16b PASS and v0.0.52 is released.
@@ -171,13 +171,13 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 180 CTests, including 97 fast tests. The optional
-  frontend-memory statistics build registers 196 CTests.
+- The default build registers 186 CTests, including 101 fast tests. The optional
+   frontend-memory statistics build registers 202 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16c are PASS; versions 0.0.48 through 0.0.52 are released.
 - G16c is PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied.
-- G17 M0 v2 is frozen with language 0.0.54/contract 3. M1a/G17a, its four focused CTests, the full local CTest suite, closeout and the full adversarial suite pass. Annotated gate tag `gate-v0.0.54-g17a-r2` is created; signed CI evidence passes and the catalog records G17a as passed. G17b/G17c product behavior is not implemented.
+- G17 M0 v2 is frozen with language 0.0.54/contract 3. M1a/G17a is closed with signed evidence and catalog state. M1b/G17b product behavior and its six focused CTests, independent oracles and five formal mutations are implemented; no G17b tag is created and the catalog gate remains open. G17c product behavior is not implemented.
 - Wall-clock time remains observational; no universal compile-time improvement is claimed.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and
@@ -197,6 +197,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 | Frontend memory/G16 | `toolchain.frontend_memory_contract`, `toolchain.frontend_memory_fixtures`, `toolchain.frontend_memory_evidence`, `toolchain.frontend_memory_attestation`, `frontend.memory_unit`, `frontend.memory_di`, `frontend.memory_di_w32`, `frontend.memory_lifecycle`, `frontend.memory_baseline`, `frontend.memory_time`, `frontend.memory_reproducible`, `frontend.memory_stress`, `adversarial.frontend_memory`, `adversarial.frontend_memory_lifecycle` |
 | Frontend performance/G16c | `toolchain.frontend_performance_contract`, `toolchain.frontend_performance_fixtures`, `toolchain.frontend_performance_evidence`, `frontend.performance_unit`, `frontend.performance_scale`, `frontend.performance_time`, `frontend.performance_reproducible`, `frontend.performance_source_files`, `frontend.performance_final`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_source_file`, `adversarial.frontend_performance`, `adversarial.frontend_performance_mutations` |
 | G17 contract/evidence | `toolchain.g17_contract`, `toolchain.release_catalog`, `toolchain.release_evidence`, `tests/tools/g17_evidence.py`, `tests/tools/gate_evidence.py` |
+| G17 enums | `frontend.enum`, `ct.enum`, `ir.enum`, `vm.enum`, `conformance.enum`, `adversarial.enum` |
 
 ### Harness, determinism and performance
 

@@ -229,6 +229,36 @@ const TcType *tc_type_struct(TcTypeTable *table, uint32_t struct_id) {
     return register_node(table, node);
 }
 
+int tc_type_table_lower_enum(TcTypeTable *table, const TcType *enum_type,
+                             const TcType *underlying) {
+    size_t i;
+    if (table == NULL || table->frozen || enum_type == NULL ||
+        underlying == NULL) {
+        return 0;
+    }
+    switch (underlying->tag) {
+    case TC_TY_I8:
+    case TC_TY_U8:
+    case TC_TY_I16:
+    case TC_TY_U16:
+    case TC_TY_I32:
+    case TC_TY_U32:
+    case TC_TY_I64:
+    case TC_TY_U64:
+        break;
+    default:
+        return 0;
+    }
+    for (i = 0; i < table->nnodes; i++) {
+        TcType *node = table->nodes[i];
+        if (node == enum_type && node->tag == TC_TY_STRUCT) {
+            node->tag = underlying->tag;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 const TcType *tc_type_ptr_find(const TcTypeTable *table,
                               const TcType *pointee) {
     size_t i;

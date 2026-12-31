@@ -22,6 +22,8 @@ ctest --test-dir .tmp/build -R '^(contract|frontend|sem|ct|ir|vm|aot|oom)\.unit$
 
 - `contract.unit` (`tc_contract_test`): frozen contracts (L0).
 - `frontend.unit` (`tc_frontend_test`): LEX/SYN + flat parse IR (L1).
+- `frontend.enum` (`tc_enum_test frontend`): enum parse shape, nominal SEM
+  identity, visibility and the three SEM enum diagnostics (L1).
 - `frontend.memory_unit` (`tc_frontend_memory_unit`): arena mark/release across older blocks and
   nested marks, SmallVec/ChunkVec boundaries and freeze atomicity, string interning, token chunks,
   tagged-union guards and source/token/raw-asm lifetimes.
@@ -30,11 +32,15 @@ ctest --test-dir .tmp/build -R '^(contract|frontend|sem|ct|ir|vm|aot|oom)\.unit$
 - `ct.unit` (`tc_ct_test`): CT vectors for strict integer/float semantics,
   casts/bitcasts/trunc, exact `mod`, `sizeof`/layout, 32/64 results, aggregate
   const images, demand order/cache and local consts (L1).
+- `ct.enum` (`tc_enum_test ct`): enum default/explicit/previous values, range,
+  duplicate, auto-increment and CT failure attribution (L1).
 - `ir.unit` (`tc_ir_test`): finalized IR shape: module/struct/const/object
   identity, types and profile, flat operands/field paths, CFG edges, named
   arguments, const inlining, word-size layout, the deterministic printer,
   W32/W64 long basic blocks, repeated instruction/block-array growth and linear
   allocation-growth regression (L1).
+- `ir.enum` (`tc_enum_test ir`): enum fields, constants and objects are lowered
+  to underlying integer representation without changing frozen IR shape (L1).
 - `linemap.unit` (`tc_linemap_test`): deterministic shared line-map generation,
   VM synthetic addresses and JSON v3 encoding (P4a/T2).
 - `gdb_journal.unit` (`tc_gdb_journal_test`): atomic stdout journals and
@@ -134,6 +140,14 @@ the 32/64 matrix), never from compiler output.
 | `TC-UNIT-CT-0002` | `test_ct_cache` | §4.10 demand order and success cache: a diamond dependency evaluates the shared const once (`tc_ct_eval_count`) |
 | `TC-UNIT-CT-0003` | `test_ct_failure_cache` | §4.10 first failure stops CT, is attributed to the target declaration, is evaluated once, and yields no `TcIR` |
 | `TC-UNIT-CT-0004` | `test_local_const` | §5.2 function-local `const` evaluation, later-local reference and cache |
+
+### L1 enum tests (`tc_enum_test`)
+
+| Case ID | Mode | Pins |
+| --- | --- | --- |
+| `TC-UNIT-ENUM-0001` | `frontend` | §3.7.1 enum syntax, nominal identity, fixed-width underlying types, scoped variants, visibility and `TC_CE_EMPTY_ENUM`/`TC_CE_DUPLICATE_ENUMERATOR`/`TC_CE_ENUM_UNDERLYING_TYPE` |
+| `TC-UNIT-ENUM-0002` | `ct` | §3.7.1/§3.10 default and explicit values, previous-variant references, duplicate/range/auto-increment failures and `TC_CE_ENUM_VALUE_RANGE` |
+| `TC-UNIT-ENUM-0003` | `ir` | §3.7.1 enum-to-underlying lowering for fields, constants and objects while preserving the frozen IR shape |
 
 ### L1/L2 VM tests (`tc_vm_test`)
 

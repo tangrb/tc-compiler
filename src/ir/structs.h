@@ -28,4 +28,19 @@ typedef struct {
     uint64_t size; /* sizeof S under the profile W */
 } TcStructDef;
 
+typedef struct {
+    const char *name;
+    uint64_t bits; /* value represented in the underlying integer type */
+} TcEnumVariant;
+
+typedef struct {
+    uint32_t id;
+    uint32_t module; /* module instance id */
+    const char *name;
+    const TcType *type; /* nominal SEM identity; lowered before CT/IR */
+    const TcType *underlying;
+    TcEnumVariant *variants;
+    size_t nvariants;
+} TcEnumDef;
+
 #endif /* TC_IR_STRUCTS_H */

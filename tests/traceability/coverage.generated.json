@@ -135,6 +135,10 @@
       "code:TC_CE_CONST_FORM:position",
       "code:TC_CE_CONST_FORM:stage",
       "code:TC_CE_CONST_FORM:trigger",
+      "code:TC_CE_DUPLICATE_ENUMERATOR:no_false_positive",
+      "code:TC_CE_DUPLICATE_ENUMERATOR:position",
+      "code:TC_CE_DUPLICATE_ENUMERATOR:stage",
+      "code:TC_CE_DUPLICATE_ENUMERATOR:trigger",
       "code:TC_CE_DUPLICATE_FIELD:no_false_positive",
       "code:TC_CE_DUPLICATE_FIELD:position",
       "code:TC_CE_DUPLICATE_FIELD:stage",
@@ -151,10 +155,22 @@
       "code:TC_CE_DUPLICATE_PARAMETER:position",
       "code:TC_CE_DUPLICATE_PARAMETER:stage",
       "code:TC_CE_DUPLICATE_PARAMETER:trigger",
+      "code:TC_CE_EMPTY_ENUM:no_false_positive",
+      "code:TC_CE_EMPTY_ENUM:position",
+      "code:TC_CE_EMPTY_ENUM:stage",
+      "code:TC_CE_EMPTY_ENUM:trigger",
       "code:TC_CE_EMPTY_STRUCT:no_false_positive",
       "code:TC_CE_EMPTY_STRUCT:position",
       "code:TC_CE_EMPTY_STRUCT:stage",
       "code:TC_CE_EMPTY_STRUCT:trigger",
+      "code:TC_CE_ENUM_UNDERLYING_TYPE:no_false_positive",
+      "code:TC_CE_ENUM_UNDERLYING_TYPE:position",
+      "code:TC_CE_ENUM_UNDERLYING_TYPE:stage",
+      "code:TC_CE_ENUM_UNDERLYING_TYPE:trigger",
+      "code:TC_CE_ENUM_VALUE_RANGE:no_false_positive",
+      "code:TC_CE_ENUM_VALUE_RANGE:position",
+      "code:TC_CE_ENUM_VALUE_RANGE:stage",
+      "code:TC_CE_ENUM_VALUE_RANGE:trigger",
       "code:TC_CE_FIELD_ORDER:no_false_positive",
       "code:TC_CE_FIELD_ORDER:position",
       "code:TC_CE_FIELD_ORDER:stage",
@@ -810,8 +826,8 @@
   "summary": {
     "items": 244,
     "slots": 683,
-    "covered": 665,
-    "uncovered": 18,
+    "covered": 681,
+    "uncovered": 2,
     "suspended": 0
   },
   "categories": {
@@ -827,8 +843,8 @@
       "label": "Diagnostic code",
       "items": 91,
       "slots": 388,
-      "covered": 372,
-      "uncovered": 16,
+      "covered": 388,
+      "uncovered": 0,
       "suspended": 0
     },
     "opcode": {
@@ -5316,8 +5332,10 @@
       "item": "TC_CE_EMPTY_ENUM",
       "slot": "trigger",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_EMPTY_ENUM",
       "print_name": "EmptyEnum",
       "stage": "SEM",
@@ -5334,8 +5352,10 @@
       "item": "TC_CE_EMPTY_ENUM",
       "slot": "no_false_positive",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_EMPTY_ENUM",
       "print_name": "EmptyEnum",
       "stage": "SEM",
@@ -5352,8 +5372,10 @@
       "item": "TC_CE_EMPTY_ENUM",
       "slot": "position",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_EMPTY_ENUM",
       "print_name": "EmptyEnum",
       "stage": "SEM",
@@ -5370,8 +5392,10 @@
       "item": "TC_CE_EMPTY_ENUM",
       "slot": "stage",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_EMPTY_ENUM",
       "print_name": "EmptyEnum",
       "stage": "SEM",
@@ -5388,8 +5412,10 @@
       "item": "TC_CE_DUPLICATE_ENUMERATOR",
       "slot": "trigger",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_DUPLICATE_ENUMERATOR",
       "print_name": "DuplicateEnumerator",
       "stage": "SEM",
@@ -5406,8 +5432,10 @@
       "item": "TC_CE_DUPLICATE_ENUMERATOR",
       "slot": "no_false_positive",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_DUPLICATE_ENUMERATOR",
       "print_name": "DuplicateEnumerator",
       "stage": "SEM",
@@ -5424,8 +5452,10 @@
       "item": "TC_CE_DUPLICATE_ENUMERATOR",
       "slot": "position",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_DUPLICATE_ENUMERATOR",
       "print_name": "DuplicateEnumerator",
       "stage": "SEM",
@@ -5442,8 +5472,10 @@
       "item": "TC_CE_DUPLICATE_ENUMERATOR",
       "slot": "stage",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_DUPLICATE_ENUMERATOR",
       "print_name": "DuplicateEnumerator",
       "stage": "SEM",
@@ -5460,8 +5492,10 @@
       "item": "TC_CE_ENUM_UNDERLYING_TYPE",
       "slot": "trigger",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_ENUM_UNDERLYING_TYPE",
       "print_name": "EnumUnderlyingType",
       "stage": "SEM",
@@ -5478,8 +5512,10 @@
       "item": "TC_CE_ENUM_UNDERLYING_TYPE",
       "slot": "no_false_positive",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_ENUM_UNDERLYING_TYPE",
       "print_name": "EnumUnderlyingType",
       "stage": "SEM",
@@ -5496,8 +5532,10 @@
       "item": "TC_CE_ENUM_UNDERLYING_TYPE",
       "slot": "position",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_ENUM_UNDERLYING_TYPE",
       "print_name": "EnumUnderlyingType",
       "stage": "SEM",
@@ -5514,8 +5552,10 @@
       "item": "TC_CE_ENUM_UNDERLYING_TYPE",
       "slot": "stage",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0001"
+      ],
       "code": "TC_CE_ENUM_UNDERLYING_TYPE",
       "print_name": "EnumUnderlyingType",
       "stage": "SEM",
@@ -5532,8 +5572,10 @@
       "item": "TC_CE_ENUM_VALUE_RANGE",
       "slot": "trigger",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0002"
+      ],
       "code": "TC_CE_ENUM_VALUE_RANGE",
       "print_name": "EnumValueRange",
       "stage": "CT",
@@ -5550,8 +5592,10 @@
       "item": "TC_CE_ENUM_VALUE_RANGE",
       "slot": "no_false_positive",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0002"
+      ],
       "code": "TC_CE_ENUM_VALUE_RANGE",
       "print_name": "EnumValueRange",
       "stage": "CT",
@@ -5568,8 +5612,10 @@
       "item": "TC_CE_ENUM_VALUE_RANGE",
       "slot": "position",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0002"
+      ],
       "code": "TC_CE_ENUM_VALUE_RANGE",
       "print_name": "EnumValueRange",
       "stage": "CT",
@@ -5586,8 +5632,10 @@
       "item": "TC_CE_ENUM_VALUE_RANGE",
       "slot": "stage",
       "spec": "§13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6",
-      "status": "uncovered",
-      "case_ids": [],
+      "status": "covered",
+      "case_ids": [
+        "TC-UNIT-ENUM-0002"
+      ],
       "code": "TC_CE_ENUM_VALUE_RANGE",
       "print_name": "EnumValueRange",
       "stage": "CT",

@@ -936,42 +936,32 @@ MUTANTS = [
     {
         "name": "m3-diagnostic-retained-omission",
         "file": "src/frontend/sem.c",
-        "old": "        const TcDiagnostic *first = tc_diag_buffer_first(an->diags);\n"
-               "        if (first != NULL) {\n"
+               "old": "            if (!tc_type_table_freeze(an->types)) {\n"
+               "                an->impl = TC_IMPL_INTERNAL;\n"
+               "                longjmp(an->env, 1);\n"
+               "            }\n"
                "            set_result_diag(an, first);\n"
                "            if (tc_sem_publish_retained(an) != 0) {\n"
                "                an->impl = TC_IMPL_INTERNAL;\n"
                "                longjmp(an->env, 1);\n"
                "            }\n"
-               "            if (sem_only) {\n"
-               "                release_parse_arenas(an);\n"
+               "            if (sem_only) {\n",
+               "new": "            if (!tc_type_table_freeze(an->types)) {\n"
+               "                an->impl = TC_IMPL_INTERNAL;\n"
+               "                longjmp(an->env, 1);\n"
                "            }\n"
-               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n"
-               "            *out_diag = an->result_diag;\n"
-               "            return an;\n"
-               "        }\n"
-               "    }\n"
-               "    if (tc_sem_publish_retained(an) != 0) {",
-        "new": "        const TcDiagnostic *first = tc_diag_buffer_first(an->diags);\n"
-               "        if (first != NULL) {\n"
                "            set_result_diag(an, first);\n"
-               "            if (sem_only) {\n"
-               "                release_parse_arenas(an);\n"
-               "            }\n"
-               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n"
-               "            *out_diag = an->result_diag;\n"
-               "            return an;\n"
-               "        }\n"
-               "    }\n"
-               "    if (tc_sem_publish_retained(an) != 0) {",
+               "            if (sem_only) {\n",
         "target": "tc_frontend_memory_lifecycle",
         "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
     },
     {
         "name": "m3-sem-only-diagnostic-parse-retention",
         "file": "src/frontend/sem.c",
-        "old": "        const TcDiagnostic *first = tc_diag_buffer_first(an->diags);\n"
-               "        if (first != NULL) {\n"
+               "old": "            if (!tc_type_table_freeze(an->types)) {\n"
+               "                an->impl = TC_IMPL_INTERNAL;\n"
+               "                longjmp(an->env, 1);\n"
+               "            }\n"
                "            set_result_diag(an, first);\n"
                "            if (tc_sem_publish_retained(an) != 0) {\n"
                "                an->impl = TC_IMPL_INTERNAL;\n"
@@ -980,25 +970,20 @@ MUTANTS = [
                "            if (sem_only) {\n"
                "                release_parse_arenas(an);\n"
                "            }\n"
-               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n"
-               "            *out_diag = an->result_diag;\n"
-               "            return an;\n"
-               "        }\n"
-               "    }\n"
-               "    if (tc_sem_publish_retained(an) != 0) {",
-        "new": "        const TcDiagnostic *first = tc_diag_buffer_first(an->diags);\n"
-               "        if (first != NULL) {\n"
+               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n",
+               "new": "            if (!tc_type_table_freeze(an->types)) {\n"
+               "                an->impl = TC_IMPL_INTERNAL;\n"
+               "                longjmp(an->env, 1);\n"
+               "            }\n"
                "            set_result_diag(an, first);\n"
                "            if (tc_sem_publish_retained(an) != 0) {\n"
                "                an->impl = TC_IMPL_INTERNAL;\n"
                "                longjmp(an->env, 1);\n"
                "            }\n"
-               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n"
-               "            *out_diag = an->result_diag;\n"
-               "            return an;\n"
-               "        }\n"
-               "    }\n"
-               "    if (tc_sem_publish_retained(an) != 0) {",
+               "            if (sem_only) {\n"
+               "                (void)0;\n"
+               "            }\n"
+               "            *out_status = TC_ANALYSIS_DIAGNOSTIC;\n",
         "target": "tc_frontend_memory_lifecycle",
         "test": ["{build}/tests/tc_frontend_memory_lifecycle"],
     },

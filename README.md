@@ -75,7 +75,7 @@ python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# 对抗测试（19 个 fast + 9 个 slow：源码、harness、后端效率、内联汇编、布局、前端性能、正式变异、source-file 与模块路径）
+# 对抗测试（19 个 fast + 10 个 slow：源码、harness、后端效率、内联汇编、布局、前端性能、正式变异、source-file、模块路径与枚举）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # 0.0.49 后端执行效率聚焦门禁
@@ -253,13 +253,14 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- 默认构建注册 180 项 CTest，其中 fast 97；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 196 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- 默认构建注册 186 项 CTest，其中 fast 101；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 202 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
 - PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 `frontend.performance_time`；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑；Release tag 不重复完整矩阵。
-- 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 665/683。
+- 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 681/683。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16c PASS；v0.0.52 已正式发布**。当前开发分支语言/契约为 0.0.54/3。
 - 0.0.53/G16c 已关闭：前端局部/成员/字段/CT/IR/标签索引、动态 AOT source-file 表、性能遥测、Bfc 规模/拟合、16 项正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 - 0.0.54/G17 M0 v2 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧单组件 import 兼容、`std.*` 保留根及 VM/AOT/`tc --test`/诊断同步；四项 G17a CTest、独立 Oracle 与七项正式变异通过。扩展对抗覆盖硬链接/symlink 身份、静态存储共享、根预算、首匹配、v1 隐式 source root 延迟绑定和每测试预扫描隔离。annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 已通过，catalog 中 G17a 为 passed。枚举 `switch` 按底层整数映射；裸指针不承诺地址复用后的 provenance；G17c 增加显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际；Gate/Phase/Release Evidence 已分层，release catalog 记录不可变 gate evidence 引用并支持条件 gate `not_applicable`，host matrix 从 measurement host report 派生。
+- M1b/G17b 已实现枚举 SYN/SEM/CT/IR lowering、四个枚举诊断、W32/W64 与四 AOT profile 一致性；六项聚焦 CTest、独立 Oracle 和 `G17-MUT-14`–`G17-MUT-18` 正式变异通过。按当前要求仅提交验证结果，不创建 G17b tag，catalog 中 G17b 尚未关闭。
 - 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布；active rollback tag 记录在 PhaseSpec 中。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；Gate/Phase/Release Evidence 分层，catalog 记录不可变 gate evidence 引用，host matrix 从 measurement host report 派生；R2 最终候选生成签名 Release Evidence，绑定列车全部 passed gate、`not_applicable` gate 的 N/A record、CI/ASan/G11、host matrix 与 artifact 哈希；Release tag 必须登记在 release catalog；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
@@ -303,7 +304,7 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 ## 契约与限制
 
 - **32/64 位均为目标**；`usize`/`isize` 为平台字长类型，`ptr<T>`/`fnptr` 宽度为 `usize`。
-- **诊断码闭集**：0.0.54 表已落地为 91 个（76 个 `TC_CE_*` + 15 个 `TC_RE_*`）；7 个 asm 专用诊断已由前端发射，4 个枚举诊断已入表但产品发射尚未实现。
+- **诊断码闭集**：0.0.54 表已落地为 91 个（76 个 `TC_CE_*` + 15 个 `TC_RE_*`）；7 个 asm 专用诊断与 4 个枚举诊断均已由前端/CT 发射。
 - 当前保持零 pass；可选 SSA/regalloc/内联优化未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口为 `tc`/`tc-vm`/`tc-aot`。
 - 实现级错误统一映射：`OK`→0、`USAGE`→2、`IO/UNAVAILABLE/OOM`→70、`INTERNAL`→71。

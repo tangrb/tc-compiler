@@ -90,9 +90,9 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 0.0.54 冻结契约 | `toolchain.g17_contract`、`toolchain.release_catalog`、`toolchain.release_evidence`；直接校验入口 `tests/tools/g17_evidence.py`、`tests/tools/gate_evidence.py`、`tests/tools/release_gate_evidence.py` |
 
 - 0.0.54 已注册 G17a 套件 `frontend.module_path`、`project.module_path`、`conformance.module_path`、
-  `adversarial.module_path`；G17b/G17c 目标套件 `frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、
-  `conformance.enum`、`adversarial.enum`、`runtime.heap`、`vm.heap`、`conformance.std_mem` 和
-  `adversarial.g17` 已在 PhaseSpec 中冻结，尚未实现。
+  `adversarial.module_path`，以及 G17b 套件 `frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、
+  `conformance.enum`、`adversarial.enum`。G17c 目标套件 `runtime.heap`、`vm.heap`、
+  `conformance.std_mem` 和 `adversarial.g17` 已在 PhaseSpec 中冻结，尚未实现。
 - 0.0.54 冻结契约可通过 `python3 tests/tools/g17_contract.py --selftest`、
   `python3 tests/tools/g17_evidence.py --selftest`、`python3 tests/tools/gate_evidence.py --selftest`
   与 `python3 tests/tools/release_gate_evidence.py --selftest` 验证；它们覆盖失败证据、缺项、脏工作树、错误 rollback tag、contract 文件集/schema、provenance 产物哈希、artifact 漂移、未知 gate 拒绝、条件项 completed/N/A 与条件 gate N/A。G17 直接校验还验证 annotated tag 精确指向 evidence commit。
@@ -125,8 +125,18 @@ python3 tests/adversarial/module_path_adversary.py --surface-only \
   --aot .tmp/build/src/driver/tc-aot
 ```
 
-G17b/G17c 的 `frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、`conformance.enum`、
-`adversarial.enum`、`runtime.heap`、`vm.heap`、`conformance.std_mem` 和 `adversarial.g17`
+### 0.0.54 最小核心枚举（G17b）
+
+| 入口 | 覆盖 |
+| --- | --- |
+| `frontend.enum` | 枚举 SYN/SEM、名义类型、可见性与三个 SEM 诊断 |
+| `ct.enum` | 默认/显式/前向值、重复、越界、自动递增与 CT 诊断 |
+| `ir.enum` | 枚举字段、常量和对象到底层整数的冻结 IR lowering |
+| `vm.enum` | W32/W64 正负向、导入/私有、比较/cast/switch/指针与全部位模式 |
+| `conformance.enum` | 四 AOT profile 执行、ABI、汇编确定性与 VM 一致性 |
+| `adversarial.enum` | 独立值/类型/可见性/lowering/诊断顺序 Oracle 与 `G17-MUT-14`–`G17-MUT-18` 正式变异 |
+
+G17c 的 `runtime.heap`、`vm.heap`、`conformance.std_mem` 和 `adversarial.g17`
 已在 PhaseSpec 中冻结，尚未实现。
 
 ### 运行时模块化（S11）
@@ -254,11 +264,11 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 
 ### 对抗测试
 
-对抗套件注册 28 个入口：19 个 fast；`adversarial.backend_efficiency_m2`、
+对抗套件注册 29 个入口：19 个 fast；`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm`、
 `adversarial.runtime_layout`、`adversarial.frontend_performance`、
 `adversarial.frontend_performance_mutations`、`adversarial.frontend_source_file`
-与 `adversarial.module_path` 为 slow。按 `adversarial.*` 选择执行时另包含 1 个 fixture setup，因此完整运行为 29 项。
+、`adversarial.module_path` 与 `adversarial.enum` 为 slow。按 `adversarial.*` 选择执行时另包含 1 个 fixture setup，因此完整运行为 30 项。
 
 `adversarial.frontend_memory` 覆盖 PhaseSpec、fixture manifest、确定性报告与 G16 证据的缺失、
 重复、路径逃逸、弱证据集合、profile/冻结 commit 漂移、分配次数与结构体尺寸门槛失败、
@@ -277,6 +287,9 @@ RSS 混入 core、类型化 stress/可复现/ASan/长分支证据漂移、closeo
 `adversarial.module_path` 覆盖 G17a source root/package 身份、首匹配与共享预算、硬链接/symlink、
 静态存储共享、别名重复、最长前缀、`std` 保留根、悬空候选失败关闭、v1 隐式 source root 延迟绑定、
 AOT 嵌套 import 输出别名，以及 `tc --test` 预扫描的首匹配和每测试目录/include/source root 隔离。
+
+`adversarial.enum` 使用独立枚举值、名义类型、可见性、ABI/lowering 与诊断顺序模型，并执行
+`G17-MUT-14`–`G17-MUT-18` 正式源码变异；证据写入 `.tmp/g17b-mutations/`。
 
 ### 前端内存与 Parse 热点（0.0.52）
 
@@ -664,10 +677,10 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 180 项 CTest（fast 97）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 196 项。
+- 默认构建注册 186 项 CTest（fast 101）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 202 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧 import 兼容、`std.*` 保留根和 VM/AOT/`tc --test`/诊断同步；四项 G17a CTest、独立 Oracle、七项正式变异与扩展对抗覆盖通过。annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 已通过，catalog 中 G17a 为 passed。M1b/M2–M4 产品实现尚未开始。
+- 0.0.54/G17 M0 v2 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举前端、CT、诊断与底层整数 lowering，六项聚焦 CTest、独立 Oracle 和五项正式变异通过。按当前要求不创建 G17b tag，catalog 中 G17b 尚未关闭；M2–M4/G17c 产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。

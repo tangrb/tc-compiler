@@ -80,6 +80,12 @@ const TcType *tc_type_fnptr(TcTypeTable *table, const TcType *ret,
                             const TcType *const *params, size_t nparams);
 const TcType *tc_type_struct(TcTypeTable *table, uint32_t struct_id);
 
+/* Replace a nominal struct-tagged node's representation tag while preserving
+ * pointer identity.  SEM uses the node as a nominal enum; CT/IR consume the
+ * same node as its underlying integer.  The table must not be frozen yet. */
+int tc_type_table_lower_enum(TcTypeTable *table, const TcType *enum_type,
+                             const TcType *underlying);
+
 /* Analyze freezes the table after Pass2; the executor/AOT never mutates it. */
 int tc_type_table_freeze(TcTypeTable *table);
 int tc_type_table_is_frozen(const TcTypeTable *table);

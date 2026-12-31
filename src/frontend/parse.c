@@ -288,6 +288,7 @@ static int is_module_keyword(TcTokenKind kind) {
     switch (kind) {
     case TC_TOK_FUNC:
     case TC_TOK_STRUCT:
+    case TC_TOK_ENUM:
     case TC_TOK_PUBLIC:
     case TC_TOK_PRIVATE:
     case TC_TOK_STATIC:
@@ -1338,6 +1339,77 @@ static TcParseStruct parse_struct(TcParser *p, int is_public, int has_visibility
     return structure;
 }
 
+static TcParseEnum parse_enum(TcParser *p, int is_public, int has_visibility,
+                              TcSpan visibility_span) {
+    const TcToken *keyword = expect(p, TC_TOK_ENUM);
+    TcParseEnum enumeration;
+    TcInlineChunkVec variants;
+    TcArena *scratch = parse_scratch_acquire(p);
+    memset(&enumeration, 0, sizeof(enumeration));
+    parse_chunk_vec_init_inline(p, &variants, scratch, sizeof(TcParseEnumVariant));
+    enumeration.span = keyword->span;
+    enumeration.is_public = is_public;
+    enumeration.has_visibility = has_visibility;
+    enumeration.visibility_span = visibility_span;
+    push_block(p, TC_TOK_ENUM, keyword->span);
+    {
+        const TcToken *name = expect_ident(p);
+        enumeration.name = name->text;
+        enumeration.name_span = name->span;
+    }
+    expect(p, TC_TOK_COLON);
+    enumeration.underlying = *parse_type(p);
+    expect(p, TC_TOK_THEN);
+    expect_nl(p);
+    for (;;) {
+        const TcToken *token = peek(p);
+        if (token->kind == TC_TOK_END) {
+            break;
+        }
+        if (token->kind == TC_TOK_EOF) {
+            fail_missing_end(p);
+        }
+        if (token->kind != TC_TOK_IDENT) {
+            if (is_module_keyword(token->kind) || token->kind == TC_TOK_CONST ||
+                token->kind == TC_TOK_UNSAFE) {
+                fail_member_or_syntax(p, token);
+            }
+            parse_fail(p, TC_CE_SYNTAX, token);
+        }
+        {
+            TcParseEnumVariant variant;
+            memset(&variant, 0, sizeof(variant));
+            variant.name = token->text;
+            variant.name_span = token->span;
+            advance(p);
+            if (peek(p)->kind == TC_TOK_EQ) {
+                advance(p);
+                variant.has_value = 1;
+                variant.value = parse_const_init(p);
+            }
+            expect_nl(p);
+            if (tc_chunk_vec_push(&variants.vec, &variant,
+                                  TC_CHUNK_VEC_PARSE_OTHER) != 0) {
+                parse_oom(p);
+            }
+        }
+    }
+    {
+        const TcToken *end = expect(p, TC_TOK_END);
+        enumeration.end_span = end->span;
+    }
+    expect_nl(p);
+    pop_block(p);
+    enumeration.variants = (TcParseEnumVariant *)tc_chunk_vec_compact(
+        &variants.vec, p->arena);
+    if (variants.vec.count != 0 && enumeration.variants == NULL) {
+        parse_oom(p);
+    }
+    enumeration.nvariants = variants.vec.count;
+    parse_scratch_release(p);
+    return enumeration;
+}
+
 static TcParseParam parse_param(TcParser *p) {
     TcParseParam param;
     TcVec annotations = {0};
@@ -1692,21 +1764,27 @@ static void parse_const_decl(TcParser *p, int is_static, int is_public,
 }
 
 static void parse_program(TcParser *p, TcVec *imports, TcVec *structs,
-                          TcChunkVec *body) {
+                          TcVec *enums, TcChunkVec *body) {
     while (peek(p)->kind == TC_TOK_IMPORT) {
         TcParseImport import_decl = parse_import(p);
         vec_push(p, imports, &import_decl, sizeof(import_decl));
     }
-    while (peek(p)->kind == TC_TOK_STRUCT) {
-        TcParseStruct structure = parse_struct(p, 0, 0, peek(p)->span);
-        vec_push(p, structs, &structure, sizeof(structure));
+    while (peek(p)->kind == TC_TOK_STRUCT || peek(p)->kind == TC_TOK_ENUM) {
+        if (peek(p)->kind == TC_TOK_STRUCT) {
+            TcParseStruct structure = parse_struct(p, 0, 0, peek(p)->span);
+            vec_push(p, structs, &structure, sizeof(structure));
+        } else {
+            TcParseEnum enumeration = parse_enum(p, 0, 0, peek(p)->span);
+            vec_push(p, enums, &enumeration, sizeof(enumeration));
+        }
     }
     for (;;) {
         const TcToken *token = peek(p);
         if (token->kind == TC_TOK_EOF) {
             break;
         }
-        if (token->kind == TC_TOK_STRUCT || token->kind == TC_TOK_IMPORT) {
+        if (token->kind == TC_TOK_STRUCT || token->kind == TC_TOK_ENUM ||
+            token->kind == TC_TOK_IMPORT) {
             parse_fail(p, TC_CE_MODULE_LAYER, token);
         }
         if (token->kind == TC_TOK_FUNC || token->kind == TC_TOK_STATIC ||
@@ -1724,7 +1802,7 @@ static void parse_program(TcParser *p, TcVec *imports, TcVec *structs,
 }
 
 static void parse_library(TcParser *p, TcVec *imports, TcVec *structs,
-                          TcVec *consts, TcVec *funcs) {
+                          TcVec *enums, TcVec *consts, TcVec *funcs) {
     int layer = 0;
     while (peek(p)->kind == TC_TOK_IMPORT) {
         TcParseImport import_decl = parse_import(p);
@@ -1739,7 +1817,7 @@ static void parse_library(TcParser *p, TcVec *imports, TcVec *structs,
         if (token->kind == TC_TOK_IMPORT) {
             parse_fail(p, TC_CE_MODULE_LAYER, token);
         }
-        if (token->kind == TC_TOK_STRUCT) {
+        if (token->kind == TC_TOK_STRUCT || token->kind == TC_TOK_ENUM) {
             parse_fail(p, TC_CE_MISSING_VISIBILITY, token);
         }
         if (token->kind == TC_TOK_CONST || token->kind == TC_TOK_STATIC ||
@@ -1763,6 +1841,16 @@ static void parse_library(TcParser *p, TcVec *imports, TcVec *structs,
                 }
                 structure = parse_struct(p, is_public, 1, visibility->span);
                 vec_push(p, structs, &structure, sizeof(structure));
+                layer = 3;
+                continue;
+            }
+            if (member->kind == TC_TOK_ENUM) {
+                TcParseEnum enumeration;
+                if (layer > 3) {
+                    parse_fail(p, TC_CE_MODULE_LAYER, visibility);
+                }
+                enumeration = parse_enum(p, is_public, 1, visibility->span);
+                vec_push(p, enums, &enumeration, sizeof(enumeration));
                 layer = 3;
                 continue;
             }
@@ -1820,6 +1908,7 @@ static void parse_library(TcParser *p, TcVec *imports, TcVec *structs,
 static void parse_module_body(TcParser *p, TcParseModule *module) {
     TcVec imports = {0};
     TcVec structs = {0};
+    TcVec enums = {0};
     TcVec consts = {0};
     TcVec funcs = {0};
     TcInlineChunkVec body;
@@ -1828,9 +1917,9 @@ static void parse_module_body(TcParser *p, TcParseModule *module) {
 
     parse_pattern(p, module);
     if (module->is_program) {
-        parse_program(p, &imports, &structs, &body.vec);
+        parse_program(p, &imports, &structs, &enums, &body.vec);
     } else {
-        parse_library(p, &imports, &structs, &consts, &funcs);
+        parse_library(p, &imports, &structs, &enums, &consts, &funcs);
     }
     if (peek(p)->kind != TC_TOK_EOF) {
         parse_fail(p, TC_CE_SYNTAX, peek(p));
@@ -1839,6 +1928,8 @@ static void parse_module_body(TcParser *p, TcParseModule *module) {
     module->nimports = imports.count;
     module->structs = (TcParseStruct *)structs.items;
     module->nstructs = structs.count;
+    module->enums = (TcParseEnum *)enums.items;
+    module->nenums = enums.count;
     module->consts = (TcParseConstDecl *)consts.items;
     module->nconsts = consts.count;
     module->funcs = (TcParseFunc *)funcs.items;

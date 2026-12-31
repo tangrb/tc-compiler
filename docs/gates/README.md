@@ -30,15 +30,15 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 | G16a | 0.0.52 核心前端内存 | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md)、[详细设计](../designs/TC前端内存优化设计-0.0.52.md) |
 | G16b | 0.0.52 规模扩展 | **PASS** | [0.0.52 gate](TC-G16门禁报告-0.0.52.md)、[开发测试计划](../plans/TC开发计划-0.0.52.md) |
 | G16c | 0.0.53 编译性能架构与算法复杂度 | **PASS** | [G16c 记录](TC-G16c门禁报告-0.0.53.md)、[开发测试计划](../plans/TC开发计划-0.0.53.md)、[详细设计](../designs/TC编译性能架构与算法复杂度设计-0.0.53.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.53.json)、[验收方案](../plans/TC-G16c验收方案-0.0.53.md) |
-| G17a/G17b/G17c | 0.0.54 Package 模型、模块路径、枚举与动态内存 | **G17a 已通过签名 evidence，catalog 为 passed；G17b/G17c 尚未关闭** | [G17 记录](TC-G17门禁报告-0.0.54.md)、[开发计划](../plans/TC开发计划-0.0.54.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.54.json) |
+| G17a/G17b/G17c | 0.0.54 Package 模型、模块路径、枚举与动态内存 | **G17a 已通过签名 evidence，catalog 为 passed；G17b 已实现并完成本地验证，按当前要求不创建 tag；G17c 尚未关闭** | [G17 记录](TC-G17门禁报告-0.0.54.md)、[开发计划](../plans/TC开发计划-0.0.54.md)、[PhaseSpec](../plans/TC-PhaseSpec-0.0.54.json) |
 
 ## 当前结论
 
 - G0–G16c 全部通过，v0.0.52 已正式发布；已发布语言/契约为 0.0.50/2，当前开发分支为 0.0.54/3。
 - G16a/G16b 已通过并随 v0.0.52 正式发布；签名 evidence、CI/ASan 与 Release 验收已完成。
 - G16c 已 PASS：active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。G16c 是 G17 的强制前置，R1/`v0.0.52` 范围不变，G16c 纳入 R2。
-- 0.0.54/G17 M0 v2 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧 import 兼容、`std.*` 保留根和 VM/AOT/`tc --test`/诊断同步；四项 G17a CTest、独立 Oracle 与七项正式变异通过。扩展对抗覆盖硬链接/symlink 身份、静态存储共享、根预算、首匹配、v1 隐式 source root 延迟绑定和每测试预扫描隔离。annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 已通过，catalog 中 G17a 为 passed。枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。`g17_evidence.py`/`gate_evidence.py` 校验证据语义；G17b/G17c 产品行为尚未实现。
-- 默认构建注册 180 项 CTest（fast 97）；统计构建注册 196 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
+- 0.0.54/G17 M0 v2 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举前端、CT、四个诊断与底层整数 lowering，六项聚焦 CTest、独立 Oracle 和 `G17-MUT-14`–`G17-MUT-18` 正式变异通过。按当前要求不创建 G17b tag，catalog 中 G17b 尚未关闭；G17c 产品行为尚未实现。
+- 默认构建注册 186 项 CTest（fast 101）；统计构建注册 202 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
 - 证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策。
 - 当前门禁契约：rollback tag 必须精确指向 evidence commit；Gate/Phase/Release Evidence 分层，catalog 记录不可变 gate evidence 引用，host matrix 从 measurement host report 派生；R2 最终候选生成签名 Release Evidence，绑定列车全部 passed gate、`not_applicable` gate 的 N/A record、CI/ASan/G11、host matrix 与 artifact 哈希；Release tag 必须登记在 release catalog；CI 默认 token 权限为只读；AOT 工作区替换失败关闭，symlinked TMPDIR 路径脱敏由 `release.layout` 覆盖。
 - PR 运行 fast/受影响测试；push/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 提供并行 fast、AOT 冒烟与隔离长分支证据。CI 分层、分片、平台证据边界与 bundle 组装细节见 [tests/README.md](../../tests/README.md)。

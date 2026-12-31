@@ -66,6 +66,13 @@ typedef struct {
 } TcCtLocal;
 
 typedef struct {
+    TcEnumDef *def;
+    TcCtState state;
+    size_t completed;
+    TcCtDiagnostic diag;
+} TcCtEnum;
+
+typedef struct {
     TcNameIndex names;
     const char **name_keys;
     size_t name_cap;
@@ -86,6 +93,8 @@ typedef struct {
     size_t ndecls;
     TcCtLocal *locals;
     size_t nlocals;
+    TcCtEnum *enums;
+    size_t nenums;
     CtModuleMap *module_maps;
     CtUnitIndex *units;
     size_t nunits;
@@ -109,6 +118,8 @@ typedef struct {
     TcSpan decl_span;
     unsigned depth;
     int failed;
+    int enum_explicit;
+    const TcType *enum_underlying;
 } CtScope;
 
 static const char *ct_unit_name_key(const void *context, size_t index) {
@@ -589,6 +600,11 @@ static int ct_eval_decl_slot(CtScope *sc, size_t slot,
                              const TcCtValue **out);
 static int ct_eval_local_slot(CtScope *sc, size_t slot,
                               const TcCtValue **out);
+static int ct_eval_enum_slot(CtScope *sc, size_t slot);
+static int ct_enum_variant_value(CtScope *sc, TcEnumDef *def, size_t variant,
+                                 const TcCtValue **out);
+static int ct_enum_literal_bits(CtScope *sc, const TcType *underlying,
+                                const TcParseValue *value, uint64_t *out);
 
 static int ct_select_fields(CtScope *sc, const TcCtValue *base,
                             const char **fields, size_t nfields,
@@ -667,6 +683,14 @@ static int ct_eval_name(CtScope *sc, const TcParseValue *v,
         }
     }
     {
+        TcEnumDef *enum_def = NULL;
+        size_t variant = 0;
+        if (tc_sem_resolve_enum_path(sc->an, sc->module, v, &enum_def,
+                                     &variant)) {
+            return ct_enum_variant_value(sc, enum_def, variant, out);
+        }
+    }
+    {
         TcMemberRetained *member = NULL;
         uint32_t module = 0;
         const char **fields = NULL;
@@ -699,6 +723,14 @@ static int ct_eval_value(CtScope *sc, const TcParseValue *v,
             return ct_internal(sc);
         }
         width = ct_bits(sc->an, expected);
+        if (sc->enum_explicit &&
+            tc_type_equal(expected, sc->enum_underlying)) {
+            if (!ct_enum_literal_bits(sc, sc->enum_underlying, v, &bits)) {
+                return 0;
+            }
+            *out = ct_scalar(sc->ct, expected, bits);
+            return 1;
+        }
         bits = v->int_magnitude & ct_mask(width);
         if (v->int_negative && bits != 0) {
             bits = (UINT64_C(0) - bits) & ct_mask(width);
@@ -1114,6 +1146,211 @@ static int ct_eval_init(CtScope *sc, const TcParseConstInit *init,
     return ct_eval_value(sc, tc_parse_const_init_value_const(init), expected, out);
 }
 
+static int ct_enum_literal_bits(CtScope *sc, const TcType *underlying,
+                                const TcParseValue *value, uint64_t *out) {
+    unsigned width = ct_bits(sc->an, underlying);
+    uint64_t mask = ct_mask(width);
+    if (width == 0u || width > 64u) {
+        return ct_internal(sc);
+    }
+    if (value->int_unsigned_suffix &&
+        tc_type_is_signed_integer(underlying)) {
+        return ct_internal(sc);
+    }
+    if (value->int_negative &&
+        !tc_type_is_signed_integer(underlying)) {
+        return ct_internal(sc);
+    }
+    if (tc_type_is_signed_integer(underlying)) {
+        uint64_t limit = UINT64_C(1) << (width - 1u);
+        if (value->int_negative) {
+            if (value->int_magnitude > limit) {
+                return ct_fail(sc, TC_CE_ENUM_VALUE_RANGE);
+            }
+        } else if (value->int_magnitude >= limit) {
+            return ct_fail(sc, TC_CE_ENUM_VALUE_RANGE);
+        }
+    } else if (value->int_magnitude > mask) {
+        return ct_fail(sc, TC_CE_ENUM_VALUE_RANGE);
+    }
+    *out = value->int_magnitude & mask;
+    if (value->int_negative && *out != 0u) {
+        *out = (UINT64_C(0) - *out) & mask;
+    }
+    return 1;
+}
+
+static uint64_t ct_enum_value_hash(uint64_t value) {
+    value ^= value >> 30;
+    value *= UINT64_C(0xbf58476d1ce4e5b9);
+    value ^= value >> 27;
+    value *= UINT64_C(0x94d049bb133111eb);
+    value ^= value >> 31;
+    return value;
+}
+
+static int ct_enum_value_insert(uint64_t *slots, unsigned char *used,
+                                size_t capacity, uint64_t bits) {
+    size_t slot = (size_t)ct_enum_value_hash(bits) & (capacity - 1u);
+    while (used[slot] != 0u) {
+        if (slots[slot] == bits) {
+            return 0;
+        }
+        slot = (slot + 1u) & (capacity - 1u);
+    }
+    used[slot] = 1u;
+    slots[slot] = bits;
+    return 1;
+}
+
+static int ct_eval_enum_slot(CtScope *sc, size_t slot) {
+    TcCt *ct = sc->ct;
+    TcCtEnum *entry;
+    TcEnumDef *def;
+    TcParseEnum *parse;
+    uint64_t *seen = NULL;
+    unsigned char *seen_used = NULL;
+    size_t seen_capacity = 0;
+    size_t i;
+    if (slot >= ct->nenums) {
+        return ct_internal(sc);
+    }
+    entry = &ct->enums[slot];
+    if (entry->state == TC_CT_SUCCESS) {
+        return 1;
+    }
+    if (entry->state == TC_CT_FAILURE) {
+        if (!ct->has_failure) {
+            ct->has_failure = 1;
+            ct->failure = entry->diag;
+        }
+        return 0;
+    }
+    if (entry->state == TC_CT_EVALUATING || sc->depth >= 256u) {
+        return ct_internal(sc);
+    }
+    def = entry->def;
+    if (def == NULL || def->id != slot || def->underlying == NULL ||
+        def->module >= sc->an->nmodules) {
+        return ct_internal(sc);
+    }
+    parse = sc->an->enums[slot].enumeration;
+    if (parse->nvariants != def->nvariants) {
+        return ct_internal(sc);
+    }
+    if (def->nvariants > 1u) {
+        if (def->nvariants > SIZE_MAX / 2u) {
+            return ct_internal(sc);
+        }
+        seen_capacity = 16u;
+        while (seen_capacity < def->nvariants * 2u) {
+            if (seen_capacity > SIZE_MAX / 2u) {
+                return ct_internal(sc);
+            }
+            seen_capacity *= 2u;
+        }
+        if (seen_capacity > SIZE_MAX / sizeof(*seen)) {
+            return ct_internal(sc);
+        }
+        seen = (uint64_t *)ct_alloc(ct,
+                                    seen_capacity * sizeof(*seen));
+        seen_used = (unsigned char *)ct_alloc(ct, seen_capacity);
+    }
+    entry->state = TC_CT_EVALUATING;
+    entry->completed = 0;
+    for (i = 0; i < def->nvariants; i++) {
+        CtScope inner;
+        uint64_t bits = 0;
+        memset(&inner, 0, sizeof(inner));
+        inner.ct = ct;
+        inner.an = sc->an;
+        inner.module = def->module;
+        inner.decl_span = parse->variants[i].name_span;
+        inner.depth = sc->depth + 1u;
+        inner.enum_explicit = 1;
+        inner.enum_underlying = def->underlying;
+        if (parse->variants[i].has_value) {
+            if (parse->variants[i].value.kind == TC_PCONST_VALUE &&
+                tc_parse_const_init_value_const(&parse->variants[i].value)
+                        ->kind == TC_PVAL_INT) {
+                if (!ct_enum_literal_bits(
+                        &inner, def->underlying,
+                        tc_parse_const_init_value_const(&parse->variants[i].value),
+                        &bits)) {
+                    entry->state = TC_CT_FAILURE;
+                    entry->diag = ct->failure;
+                    return 0;
+                }
+            } else {
+                const TcCtValue *value = NULL;
+                if (!ct_eval_init(&inner, &parse->variants[i].value,
+                                  def->underlying, &value)) {
+                    entry->state = TC_CT_FAILURE;
+                    entry->diag = ct->failure;
+                    return 0;
+                }
+                bits = value->bits;
+            }
+        } else if (i == 0u) {
+            bits = 0;
+        } else {
+            unsigned width = ct_bits(sc->an, def->underlying);
+            uint64_t max = tc_type_is_signed_integer(def->underlying)
+                               ? ct_mask(width - 1u)
+                               : ct_mask(width);
+            if (def->variants[i - 1u].bits == max) {
+                ct_fail(&inner, TC_CE_ENUM_VALUE_RANGE);
+                entry->state = TC_CT_FAILURE;
+                entry->diag = ct->failure;
+                return 0;
+            }
+            bits = def->variants[i - 1u].bits + 1u;
+        }
+        if (seen != NULL &&
+            !ct_enum_value_insert(seen, seen_used, seen_capacity, bits)) {
+            ct_fail(&inner, TC_CE_ENUM_VALUE_RANGE);
+            entry->state = TC_CT_FAILURE;
+            entry->diag = ct->failure;
+            return 0;
+        }
+        def->variants[i].bits = bits;
+        entry->completed = i + 1u;
+        ct->eval_count++;
+    }
+    entry->state = TC_CT_SUCCESS;
+    return 1;
+}
+
+static int ct_enum_variant_value(CtScope *sc, TcEnumDef *def, size_t variant,
+                                 const TcCtValue **out) {
+    TcCtEnum *entry;
+    if (def == NULL || def->id >= sc->ct->nenums ||
+        variant >= def->nvariants) {
+        return ct_internal(sc);
+    }
+    entry = &sc->ct->enums[def->id];
+    if (entry->state == TC_CT_EMPTY) {
+        if (!ct_eval_enum_slot(sc, def->id)) {
+            return 0;
+        }
+    } else if (entry->state == TC_CT_FAILURE) {
+        if (!sc->ct->has_failure) {
+            sc->ct->has_failure = 1;
+            sc->ct->failure = entry->diag;
+        }
+        return 0;
+    } else if (entry->state == TC_CT_EVALUATING &&
+               variant >= entry->completed) {
+        return ct_internal(sc);
+    }
+    if (entry->state != TC_CT_SUCCESS &&
+        !(entry->state == TC_CT_EVALUATING && variant < entry->completed)) {
+        return ct_internal(sc);
+    }
+    *out = ct_scalar(sc->ct, def->type, def->variants[variant].bits);
+    return 1;
+}
+
 static int ct_eval_decl_slot(CtScope *sc, size_t slot,
                              const TcCtValue **out) {
     TcCt *ct = sc->ct;
@@ -1399,6 +1636,16 @@ static void build_tables(TcCt *ct) {
     ct->locals = (TcCtLocal *)ct_alloc(
         ct, (nlocals == 0 ? 1u : nlocals) * sizeof(TcCtLocal));
     ct->nlocals = nlocals;
+    ct->nenums = an->nenums;
+    if (an->nenums != 0u) {
+        ct->enums = (TcCtEnum *)ct_alloc(
+            ct, an->nenums * sizeof(TcCtEnum));
+        for (mi = 0; mi < an->nenums; mi++) {
+            ct->enums[mi].def = an->enums[mi].def;
+            ct->enums[mi].state = TC_CT_EMPTY;
+            ct->enums[mi].completed = 0;
+        }
+    }
     ct->module_maps = (CtModuleMap *)ct_index_alloc(
         an, an->nmodules, sizeof(CtModuleMap), TC_PERF_INDEX_CT_DECL);
     ct->units = (CtUnitIndex *)ct_index_alloc(
@@ -1474,6 +1721,25 @@ static void build_tables(TcCt *ct) {
     }
 }
 
+static int eval_all_enums(TcCt *ct) {
+    size_t i;
+    for (i = 0; i < ct->nenums; i++) {
+        CtScope sc;
+        if (ct->enums[i].state == TC_CT_SUCCESS ||
+            ct->enums[i].state == TC_CT_FAILURE) {
+            continue;
+        }
+        memset(&sc, 0, sizeof(sc));
+        sc.ct = ct;
+        sc.an = ct->an;
+        sc.module = ct->enums[i].def->module;
+        if (!ct_eval_enum_slot(&sc, i)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int eval_all_decls(TcCt *ct) {
     size_t i;
     for (i = 0; i < ct->ndecls; i++) {
@@ -1545,7 +1811,8 @@ int tc_ct_run(TcAnalysis *an, TcCtDiagnostic *out_diag) {
     ct->an = an;
     an->ct = ct;
     build_tables(ct);
-    if (!eval_all_decls(ct) || !eval_all_locals(ct) || ct->internal) {
+    if (!eval_all_enums(ct) || !eval_all_decls(ct) ||
+        !eval_all_locals(ct) || ct->internal) {
         if (ct->internal || !ct->has_failure) {
             if (an->impl == TC_IMPL_OK) {
                 an->impl = TC_IMPL_INTERNAL;

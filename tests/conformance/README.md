@@ -158,6 +158,9 @@ pass or a failure.
   `frontend.inline_asm`, `ir.asm_intrinsics`, `backend.inline_asm_shape`,
   `backend.asm_execution`, `runtime.intrinsics` and `determinism.s12` covering
   the full product path. Fixtures live in `tests/fixtures/inline_asm/`.
+- G17b enums: `tools/enum_cases.py` registers `vm.enum` and `conformance.enum`,
+   covering W32/W64, all four AOT profiles, ABI, determinism, diagnostics,
+   imported/private enums and all underlying bit patterns.
 
 ## Directory layout
 

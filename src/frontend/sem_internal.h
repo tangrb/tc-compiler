@@ -33,6 +33,7 @@
 
 typedef enum {
     TC_MEM_STRUCT = 0,
+    TC_MEM_ENUM,
     TC_MEM_CONST,
     TC_MEM_STATIC,
     TC_MEM_FUNC,
@@ -47,6 +48,7 @@ typedef struct TcMember {
     TcMemberKind kind;
     union {
         TcParseStruct *structure;
+        TcParseEnum *enumeration;
         TcParseConstDecl *value_decl;
         TcParseFunc *func;
         uint32_t import_target;
@@ -58,6 +60,10 @@ typedef struct TcMember {
             TcStructDef *sdef;
             const TcType *type;
         } structure;
+        struct {
+            TcEnumDef *edef;
+            const TcType *type;
+        } enumeration;
         const TcType *value_type;
     } result;
     TcFuncSig sig;
@@ -80,6 +86,10 @@ typedef struct TcMemberRetained {
             TcStructDef *sdef;
             const TcType *type;
         } structure;
+        struct {
+            TcEnumDef *edef;
+            const TcType *type;
+        } enumeration;
         const TcType *value_type;
     } result;
     TcFuncSig sig;
@@ -98,8 +108,13 @@ static inline const TcStructDef *tc_member_retained_sdef_const(
 static inline const TcType *tc_member_retained_type(
     const TcMemberRetained *member) {
     assert(member->kind != TC_MEM_IMPORT);
-    return member->kind == TC_MEM_STRUCT ? member->result.structure.type
-                                         : member->result.value_type;
+    if (member->kind == TC_MEM_STRUCT) {
+        return member->result.structure.type;
+    }
+    if (member->kind == TC_MEM_ENUM) {
+        return member->result.enumeration.type;
+    }
+    return member->result.value_type;
 }
 static inline uint32_t tc_member_retained_import_target(
     const TcMemberRetained *member) {
@@ -114,6 +129,14 @@ static inline TcParseStruct *tc_member_struct(TcMember *member) {
 static inline const TcParseStruct *tc_member_struct_const(const TcMember *member) {
     assert(member->kind == TC_MEM_STRUCT);
     return member->as.structure;
+}
+static inline TcParseEnum *tc_member_enum(TcMember *member) {
+    assert(member->kind == TC_MEM_ENUM);
+    return member->as.enumeration;
+}
+static inline const TcParseEnum *tc_member_enum_const(const TcMember *member) {
+    assert(member->kind == TC_MEM_ENUM);
+    return member->as.enumeration;
 }
 static inline TcParseConstDecl *tc_member_value(TcMember *member) {
     assert(member->kind == TC_MEM_CONST || member->kind == TC_MEM_STATIC);
@@ -143,13 +166,27 @@ static inline const TcStructDef *tc_member_sdef_const(const TcMember *member) {
     assert(member->kind == TC_MEM_STRUCT);
     return member->result.structure.sdef;
 }
+static inline TcEnumDef *tc_member_edef(TcMember *member) {
+    assert(member->kind == TC_MEM_ENUM);
+    return member->result.enumeration.edef;
+}
+static inline const TcEnumDef *tc_member_edef_const(const TcMember *member) {
+    assert(member->kind == TC_MEM_ENUM);
+    return member->result.enumeration.edef;
+}
 static inline const TcType *tc_member_type(const TcMember *member) {
     assert(member->kind != TC_MEM_IMPORT);
-    return member->kind == TC_MEM_STRUCT ? member->result.structure.type
-                                         : member->result.value_type;
+    if (member->kind == TC_MEM_STRUCT) {
+        return member->result.structure.type;
+    }
+    if (member->kind == TC_MEM_ENUM) {
+        return member->result.enumeration.type;
+    }
+    return member->result.value_type;
 }
 static inline void tc_member_set_type(TcMember *member, const TcType *type) {
-    assert(member->kind != TC_MEM_STRUCT && member->kind != TC_MEM_IMPORT);
+    assert(member->kind != TC_MEM_STRUCT && member->kind != TC_MEM_ENUM &&
+           member->kind != TC_MEM_IMPORT);
     member->result.value_type = type;
 }
 
@@ -183,6 +220,11 @@ typedef struct {
     TcNameIndex field_index;
 } TcStructSlot;
 
+typedef struct {
+    TcEnumDef *def;
+    TcParseEnum *enumeration;
+} TcEnumSlot;
+
 struct TcAnalysis {
     const TcAllocator *alloc;
     TcArena arena;
@@ -198,6 +240,9 @@ struct TcAnalysis {
     size_t nmodules;
     TcStructSlot *structs;
     size_t nstructs;
+    TcEnumSlot *enums;
+    size_t nenums;
+    size_t enum_base;
     TcDiagBuffer *diags;
     TcImplError impl;
     jmp_buf env;
@@ -248,6 +293,13 @@ void tc_sem_release_scratch(TcAnalysis *an);
 const TcField *tc_sem_find_field(TcAnalysis *an, const TcStructDef *def,
                                  const char *name);
 TcStructDef *tc_sem_struct_for_type(TcAnalysis *an, const TcType *type);
+TcEnumDef *tc_sem_enum_for_type(TcAnalysis *an, const TcType *type);
+const TcEnumDef *tc_sem_enum_for_type_const(const TcAnalysis *an,
+                                            const TcType *type);
+TcEnumDef *tc_sem_find_enum(TcAnalysis *an, uint32_t module, const char *name);
+int tc_sem_resolve_enum_path(TcAnalysis *an, uint32_t module_index,
+                             const TcParseValue *value, TcEnumDef **out_enum,
+                             size_t *out_variant);
 unsigned tc_sem_type_bits(const TcAnalysis *an, const TcType *type);
 uint64_t tc_sem_type_size(TcAnalysis *an, const TcType *type, int *ok);
 

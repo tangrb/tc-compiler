@@ -159,6 +159,11 @@ target_link_libraries(tc_module_path_test PRIVATE tc_core)
 target_include_directories(tc_module_path_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_module_path_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
+add_executable(tc_enum_test unit/enum_test.c)
+target_link_libraries(tc_enum_test PRIVATE tc_core)
+target_include_directories(tc_enum_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(tc_enum_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
+
 add_executable(tc_project_init_fault_test project/init_fault_driver.c)
 target_link_libraries(tc_project_init_fault_test PRIVATE tc_core)
 target_include_directories(tc_project_init_fault_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -179,6 +184,9 @@ target_compile_options(tc_dump_codes PRIVATE -Wall -Wextra -Werror -Wpedantic)
 add_test(NAME contract.unit COMMAND tc_contract_test)
 add_test(NAME frontend.unit COMMAND tc_frontend_test)
 add_test(NAME frontend.module_path COMMAND tc_module_path_test)
+add_test(NAME frontend.enum COMMAND tc_enum_test frontend)
+add_test(NAME ct.enum COMMAND tc_enum_test ct)
+add_test(NAME ir.enum COMMAND tc_enum_test ir)
 add_test(NAME frontend.memory_unit COMMAND tc_frontend_memory_unit)
 add_test(NAME sem.unit COMMAND tc_sem_test)
 add_test(NAME ct.unit COMMAND tc_ct_test)
@@ -245,6 +253,14 @@ add_test(NAME adversarial.module_path
                  --output-dir ${PROJECT_SOURCE_DIR}/.tmp/g17a-mutations)
 set_tests_properties(adversarial.module_path PROPERTIES
                      LABELS "adversarial;toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE)
+add_test(NAME adversarial.enum
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/enum_adversary.py
+                 --check --jobs ${TC_TEST_JOBS}
+                 --tc-vm $<TARGET_FILE:tc-vm>
+                 --output-dir ${PROJECT_SOURCE_DIR}/.tmp/g17b-mutations)
+set_tests_properties(adversarial.enum PROPERTIES
+                      LABELS "adversarial;toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE)
 add_test(NAME adversarial.security_hardening
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/security_hardening.py
@@ -629,6 +645,16 @@ add_test(NAME conformance.module_path
                  ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/module_path_cases.py
                  --check $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>)
 set_tests_properties(conformance.module_path PROPERTIES LABELS "conformance;toolchain;fast" TIMEOUT 180)
+add_test(NAME vm.enum
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/enum_cases.py
+                 --suite vm --check $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>)
+set_tests_properties(vm.enum PROPERTIES LABELS "conformance;toolchain;fast" TIMEOUT 180)
+add_test(NAME conformance.enum
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/enum_cases.py
+                 --suite conformance --check $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>)
+set_tests_properties(conformance.enum PROPERTIES LABELS "conformance;toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE)
 
 add_test(
     NAME docs.cleanup
@@ -1506,6 +1532,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^vm\\.gdb\\.e2e$" OR
        tc_test_name STREQUAL "project.paths_aot" OR
        tc_test_name MATCHES "^conformance\\.s(7|8|9|10|12)_" OR
+       tc_test_name STREQUAL "conformance.enum" OR
        tc_test_name STREQUAL "conformance.abi_reverse" OR
        tc_test_name MATCHES "^determinism\\.s(7|8|9|10|11|12)$" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
@@ -1541,7 +1568,9 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
        tc_test_name MATCHES "^determinism\\.s(11|12)$" OR
        tc_test_name STREQUAL "conformance.s12_inline_asm" OR
+       tc_test_name STREQUAL "conformance.enum" OR
         tc_test_name MATCHES "^adversarial\\.(runtime_layout|inline_asm|frontend_source_file|module_path)$" OR
+       tc_test_name STREQUAL "adversarial.enum" OR
        tc_test_name MATCHES "^adversarial\\.backend_efficiency_m(2|4)$" OR
        tc_test_name STREQUAL "harness.selftest_stress" OR
        tc_test_name STREQUAL "toolchain.arena_prototype" OR

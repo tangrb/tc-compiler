@@ -973,7 +973,8 @@ typedef enum {
     IR_REF_LOCAL_CONST,
     IR_REF_STATIC,
     IR_REF_CONST,
-    IR_REF_FUNC
+    IR_REF_FUNC,
+    IR_REF_ENUM_VARIANT
 } IrRefKind;
 
 typedef struct {
@@ -984,6 +985,7 @@ typedef struct {
     size_t nfields;
     const TcCtValue *ct;
     uint32_t func;
+    uint64_t bits;
 } IrRef;
 
 /* Resolve a value name path to its final SEM identity.  Like SEM, a bare name
@@ -1018,6 +1020,22 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
     if (member != NULL) {
         fields += consumed;
         nfields -= consumed;
+        if (member->kind == TC_MEM_ENUM) {
+            TcEnumDef *def = member->result.enumeration.edef;
+            size_t i;
+            if (nfields != 1u) {
+                return 0;
+            }
+            for (i = 0; i < def->nvariants; i++) {
+                if (strcmp(def->variants[i].name, fields[0]) == 0) {
+                    out->kind = IR_REF_ENUM_VARIANT;
+                    out->type = def->type;
+                    out->bits = def->variants[i].bits;
+                    return 1;
+                }
+            }
+            return 0;
+        }
         if (member->kind == TC_MEM_FUNC) {
             const TcParseFunc *func =
                 &u->an->modules[member_module].info->parse->funcs[
@@ -1093,6 +1111,21 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
         uint32_t *indices = NULL;
         const TcType *type = NULL;
         if (local == NULL) {
+            TcMemberRetained *member = tc_sem_find_retained_member_in(
+                u->an, u->module, v->base);
+            if (member != NULL && member->kind == TC_MEM_ENUM &&
+                nfields == 1u) {
+                TcEnumDef *def = member->result.enumeration.edef;
+                size_t i;
+                for (i = 0; i < def->nvariants; i++) {
+                    if (strcmp(def->variants[i].name, fields[0]) == 0) {
+                        out->kind = IR_REF_ENUM_VARIANT;
+                        out->type = def->type;
+                        out->bits = def->variants[i].bits;
+                        return 1;
+                    }
+                }
+            }
             return 0;
         }
         if (local->is_const) {
@@ -1142,6 +1175,7 @@ static int lower_resolve(UnitBuild *u, const TcParseValue *v, IrRef *out) {
         out->type = type;
         return 1;
     }
+    return 0;
 }
 
 static uint64_t literal_bits(const TcParseValue *v, unsigned width) {
@@ -1276,6 +1310,13 @@ static int lower_operand(UnitBuild *u, const TcParseValue *v,
         IrRef ref;
         if (!lower_resolve(u, v, &ref)) {
             return 0;
+        }
+        if (ref.kind == IR_REF_ENUM_VARIANT) {
+            memset(out, 0, sizeof(*out));
+            out->kind = TC_OP_CONST;
+            out->konst.bits = ref.bits;
+            out->konst.type = ref.type;
+            return 1;
         }
         if (ref.kind == IR_REF_LOCAL_CONST || ref.kind == IR_REF_CONST) {
             return emit_const_operand(u, ref.ct, v->span, out);

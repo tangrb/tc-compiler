@@ -61,6 +61,8 @@ typedef struct {
     size_t const_decl_index;
     int public_position;
     const char *declaring_name; /* name being initialized (self-reference) */
+    TcEnumDef *enum_context;
+    size_t enum_variant_index;
     int flow_ordered;
     size_t flow_node;
     uint32_t flow_order;
@@ -340,6 +342,25 @@ static int type_is_integer(const TcType *t) {
     return t != NULL && tc_type_is_integer(t);
 }
 
+static int type_is_fixed_integer(const TcType *t) {
+    if (t == NULL) {
+        return 0;
+    }
+    switch (t->tag) {
+    case TC_TY_I8:
+    case TC_TY_U8:
+    case TC_TY_I16:
+    case TC_TY_U16:
+    case TC_TY_I32:
+    case TC_TY_U32:
+    case TC_TY_I64:
+    case TC_TY_U64:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 static int type_is_signed_integer(const TcType *t) {
     return t != NULL && tc_type_is_signed_integer(t);
 }
@@ -356,8 +377,14 @@ static int type_is_fnptr(const TcType *t) {
     return t != NULL && t->tag == TC_TY_FNPTR;
 }
 
-static int type_is_struct(const TcType *t) {
-    return t != NULL && t->tag == TC_TY_STRUCT;
+static TcEnumDef *enum_def_for_type(TcAnalysis *an, const TcType *t);
+
+static int type_is_enum(TcAnalysis *an, const TcType *t) {
+    return enum_def_for_type(an, t) != NULL;
+}
+
+static int type_is_struct(TcAnalysis *an, const TcType *t) {
+    return t != NULL && t->tag == TC_TY_STRUCT && !type_is_enum(an, t);
 }
 
 static int type_is_void(const TcType *t) { return t != NULL && t->tag == TC_TY_VOID; }
@@ -406,6 +433,10 @@ static uint64_t signed_max(unsigned bits) {
 }
 
 static unsigned type_bits(const TcAnalysis *an, const TcType *t) {
+    TcEnumDef *def = enum_def_for_type((TcAnalysis *)an, t);
+    if (def != NULL) {
+        return tc_type_bits(def->underlying, an->W);
+    }
     return tc_type_bits(t, an->W);
 }
 
@@ -439,9 +470,20 @@ static const TcField *find_struct_field(TcAnalysis *an,
 /* Size of a value type in bytes; 0 with *ok = 0 for void/invalid. */
 static uint64_t type_size(TcAnalysis *an, const TcType *t, int *ok) {
     uint64_t bits;
+    TcEnumDef *enum_def;
     if (t == NULL) {
         *ok = 0;
         return 0;
+    }
+    enum_def = enum_def_for_type(an, t);
+    if (enum_def != NULL) {
+        bits = tc_type_bits(enum_def->underlying, an->W);
+        if (bits == 0) {
+            *ok = 0;
+            return 0;
+        }
+        *ok = 1;
+        return (uint64_t)bits / 8u;
     }
     if (t->tag == TC_TY_STRUCT) {
         TcStructSlot *slot = struct_slot(an, t->struct_.struct_id);
@@ -1076,6 +1118,47 @@ static void build_members(TcAnalysis *an) {
             an->nstructs++;
             member_push(an, &vec, &m);
         }
+        for (i = 0; i < parse->nenums; i++) {
+            TcMember m;
+            TcEnumDef *def;
+            size_t id = an->nenums;
+            size_t vi;
+            memset(&m, 0, sizeof(m));
+            m.name = parse->enums[i].name;
+            m.span = parse->enums[i].name_span;
+            m.is_public = parse->enums[i].is_public;
+            m.kind = TC_MEM_ENUM;
+            m.as.enumeration = &parse->enums[i];
+            m.parse_index = i;
+            def = (TcEnumDef *)an_alloc(an, sizeof(TcEnumDef));
+            memset(def, 0, sizeof(*def));
+            def->id = (uint32_t)id;
+            def->module = (uint32_t)mi;
+            def->name = an_strdup(an, parse->enums[i].name);
+            def->nvariants = parse->enums[i].nvariants;
+            def->variants = (TcEnumVariant *)an_alloc(
+                an, (def->nvariants == 0 ? 1u : def->nvariants) *
+                        sizeof(TcEnumVariant));
+            memset(def->variants, 0,
+                   (def->nvariants == 0 ? 1u : def->nvariants) *
+                       sizeof(TcEnumVariant));
+            for (vi = 0; vi < def->nvariants; vi++) {
+                def->variants[vi].name =
+                    an_strdup(an, parse->enums[i].variants[vi].name);
+            }
+            an->enums[id].def = def;
+            an->enums[id].enumeration = &parse->enums[i];
+            def->type = tc_type_struct(an->types,
+                                       (uint32_t)(an->enum_base + id));
+            if (def->type == NULL) {
+                an->impl = TC_IMPL_OOM;
+                longjmp(an->env, 1);
+            }
+            m.result.enumeration.edef = def;
+            m.result.enumeration.type = def->type;
+            an->nenums++;
+            member_push(an, &vec, &m);
+        }
         for (i = 0; i < parse->nconsts; i++) {
             TcMember m;
             memset(&m, 0, sizeof(m));
@@ -1293,6 +1376,9 @@ int tc_sem_publish_retained(TcAnalysis *an) {
             } else if (src->kind == TC_MEM_STRUCT) {
                 dst->result.structure.sdef = src->result.structure.sdef;
                 dst->result.structure.type = src->result.structure.type;
+            } else if (src->kind == TC_MEM_ENUM) {
+                dst->result.enumeration.edef = src->result.enumeration.edef;
+                dst->result.enumeration.type = src->result.enumeration.type;
             } else {
                 dst->result.value_type = src->result.value_type;
             }
@@ -1700,15 +1786,32 @@ static TcLocal *lookup_local(Sem *s, const char *name) {
     return &s->locals[index];
 }
 
+static size_t find_enum_variant(const TcEnumDef *def, const char *name) {
+    size_t i;
+    if (def == NULL || name == NULL) {
+        return SIZE_MAX;
+    }
+    for (i = 0; i < def->nvariants; i++) {
+        if (strcmp(def->variants[i].name, name) == 0) {
+            return i;
+        }
+    }
+    return SIZE_MAX;
+}
+
 /* Resolve a module member reference.  `base_is_self` selects the current
  * module; otherwise `module_id` is the imported instance. */
 static TcMember *lookup_module_member(Sem *s, uint32_t module_id,
                                       const char *name, TcSpan name_span,
                                       int write, int qualified,
+                                      const char **fields,
                                       TcSpan *field_spans, size_t nfields,
                                       size_t *next_field, Ref *out) {
     TcMember *m = find_member_in(s->an, module_id, name);
     int same = module_id == s->module_index;
+    if (next_field != NULL) {
+        *next_field = 0;
+    }
     if (m == NULL) {
         sem_diag_simple(s, TC_CE_UNDEFINED_NAME,
                         nfields > 0 ? name_span : name_span);
@@ -1724,8 +1827,48 @@ static TcMember *lookup_module_member(Sem *s, uint32_t module_id,
         sem_diag_simple(s, code, name_span);
         return NULL;
     }
+    if (m->kind == TC_MEM_ENUM) {
+        TcEnumDef *def = tc_member_edef(m);
+        size_t variant;
+        if (nfields != 1u) {
+            sem_diag_simple(s, TC_CE_TYPE_MISMATCH,
+                            nfields == 0 ? name_span : field_spans[0]);
+            return NULL;
+        }
+        variant = find_enum_variant(def, fields[0]);
+        if (variant == SIZE_MAX) {
+            sem_diag_simple(s, TC_CE_UNDEFINED_NAME, field_spans[0]);
+            return NULL;
+        }
+        if (write) {
+            sem_diag_simple(s, TC_CE_CONST_ASSIGNMENT, field_spans[0]);
+            return NULL;
+        }
+        out->writable = 0;
+        out->is_const = 1;
+        out->type = def->type;
+        if (s->enum_context != NULL && s->enum_context == def) {
+            if (variant >= s->enum_variant_index) {
+                sem_diag_simple(s, TC_CE_UNDEFINED_NAME, field_spans[0]);
+                return NULL;
+            }
+            out->type = def->underlying;
+        }
+        out->ok = out->type != NULL;
+        out->name = fields[0];
+        out->span = field_spans[0];
+        if (next_field != NULL) {
+            *next_field = nfields;
+        }
+        return out->ok ? m : NULL;
+    }
     if (m->kind == TC_MEM_STRUCT || m->kind == TC_MEM_IMPORT) {
         sem_diag_simple(s, TC_CE_TYPE_MISMATCH, name_span);
+        return NULL;
+    }
+    if (s->enum_context != NULL && same &&
+        (m->kind == TC_MEM_CONST || m->kind == TC_MEM_STATIC)) {
+        sem_diag_simple(s, TC_CE_UNDEFINED_NAME, name_span);
         return NULL;
     }
     if (m->kind == TC_MEM_CONST) {
@@ -1778,7 +1921,7 @@ static int resolve_fields(Sem *s, Ref *ref, const char **fields,
         if (!ref->ok || cur == NULL) {
             return 0;
         }
-        if (!type_is_struct(cur)) {
+        if (!type_is_struct(s->an, cur)) {
             sem_diag_simple(s, TC_CE_TYPE_MISMATCH, field_spans[i]);
             ref->ok = 0;
             return 0;
@@ -1836,15 +1979,21 @@ static Ref resolve_value(Sem *s, const TcParseValue *value) {
             sem_diag_simple(s, TC_CE_SYNTAX, value->base_span);
             return ref;
         }
-        lookup_module_member(s, s->module_index, value->fields[0],
-                             value->field_spans[0], 0, 1,
-                             value->field_spans + 1, value->nfields - 1, NULL,
-                             &ref);
-        if (ref.ok) {
-            resolve_fields(s, &ref, value->fields + 1,
-                           value->field_spans + 1, value->nfields - 1, 0);
+        {
+            size_t next_field = 0;
+            lookup_module_member(s, s->module_index, value->fields[0],
+                                 value->field_spans[0], 0, 1,
+                                 value->fields + 1,
+                                 value->field_spans + 1, value->nfields - 1,
+                                 &next_field, &ref);
+            if (ref.ok) {
+                resolve_fields(s, &ref,
+                               value->fields + 1u + next_field,
+                               value->field_spans + 1u + next_field,
+                               value->nfields - 1u - next_field, 0);
+            }
+            return ref;
         }
-        return ref;
     }
     {
         size_t consumed = 0u;
@@ -1859,18 +2008,24 @@ static Ref resolve_value(Sem *s, const TcParseValue *value) {
                 ref.ok = 0;
                 return ref;
             }
-            lookup_module_member(s, tc_member_import_target(import),
-                                 value->fields[consumed],
-                                 value->field_spans[consumed], 0, 1,
-                                 value->field_spans + consumed + 1,
-                                 value->nfields - consumed - 1,
-                                 NULL, &ref);
-            if (ref.ok) {
-                resolve_fields(s, &ref, value->fields + consumed + 1,
-                               value->field_spans + consumed + 1,
-                               value->nfields - consumed - 1, 0);
+            {
+                size_t next_field = 0;
+                lookup_module_member(s, tc_member_import_target(import),
+                                     value->fields[consumed],
+                                     value->field_spans[consumed], 0, 1,
+                                     value->fields + consumed + 1,
+                                     value->field_spans + consumed + 1,
+                                     value->nfields - consumed - 1,
+                                     &next_field, &ref);
+                if (ref.ok) {
+                    resolve_fields(
+                        s, &ref,
+                        value->fields + consumed + 1u + next_field,
+                        value->field_spans + consumed + 1u + next_field,
+                        value->nfields - consumed - 1u - next_field, 0);
+                }
+                return ref;
             }
-            return ref;
         }
     }
     {
@@ -1901,9 +2056,27 @@ static Ref resolve_value(Sem *s, const TcParseValue *value) {
                 sem_diag_simple(s, TC_CE_TYPE_MISMATCH, value->base_span);
                 return ref;
             }
+            if (m->kind == TC_MEM_ENUM) {
+                size_t next_field = 0;
+                lookup_module_member(s, s->module_index, value->base,
+                                     value->base_span, 0, 0,
+                                     value->fields,
+                                     value->field_spans, value->nfields,
+                                     &next_field, &ref);
+                if (ref.ok) {
+                    resolve_fields(s, &ref, value->fields + next_field,
+                                   value->field_spans + next_field,
+                                   value->nfields - next_field, 0);
+                }
+                return ref;
+            }
             if ((m->kind == TC_MEM_CONST || m->kind == TC_MEM_STATIC ||
                  m->kind == TC_MEM_FUNC) &&
                 !s->module_const_init) {
+                if (s->enum_context != NULL) {
+                    sem_diag_simple(s, TC_CE_UNDEFINED_NAME, value->base_span);
+                    return ref;
+                }
                 sem_diag_simple(s, TC_CE_FUNCTION_SCOPE_ACCESS,
                                 value->base_span);
                 return ref;
@@ -1911,6 +2084,7 @@ static Ref resolve_value(Sem *s, const TcParseValue *value) {
             if (m->kind == TC_MEM_CONST || m->kind == TC_MEM_STATIC) {
                 lookup_module_member(s, s->module_index, value->base,
                                      value->base_span, 0, 0,
+                                     value->fields,
                                      value->field_spans, value->nfields, NULL,
                                      &ref);
                 if (ref.ok) {
@@ -1937,9 +2111,14 @@ static Ref resolve_target(Sem *s, const TcParseInstr *instr) {
             sem_diag_simple(s, TC_CE_SYNTAX, instr->dst_base_span);
             return ref;
         }
-        lookup_module_member(s, s->module_index, fields[0], field_spans[0], 1,
-                             1, field_spans + 1, nfields - 1, NULL, &ref);
-        first_field = 1;
+        {
+            size_t next_field = 0;
+            lookup_module_member(s, s->module_index, fields[0], field_spans[0], 1,
+                                 1, fields + 1, field_spans + 1, nfields - 1,
+                                 &next_field,
+                                 &ref);
+            first_field = 1u + next_field;
+        }
     } else {
         size_t consumed = 0u;
         TcMember *import = tc_sem_find_import_prefix(
@@ -1952,11 +2131,15 @@ static Ref resolve_target(Sem *s, const TcParseInstr *instr) {
             if (tc_member_import_target(import) == TC_MODULE_NO_TARGET) {
                 return ref;
             }
-            lookup_module_member(s, tc_member_import_target(import),
-                                 fields[consumed], field_spans[consumed], 1, 1,
-                                 field_spans + consumed + 1,
-                                 nfields - consumed - 1, NULL, &ref);
-            first_field = consumed + 1;
+            {
+                size_t next_field = 0;
+                lookup_module_member(s, tc_member_import_target(import),
+                                     fields[consumed], field_spans[consumed], 1, 1,
+                                     fields + consumed + 1,
+                                     field_spans + consumed + 1,
+                                     nfields - consumed - 1, &next_field, &ref);
+                first_field = consumed + 1u + next_field;
+            }
         } else {
             TcLocal *local = lookup_local(s, instr->dst_base);
             if (local != NULL) {
@@ -1995,6 +2178,14 @@ static Ref resolve_target(Sem *s, const TcParseInstr *instr) {
                                     instr->dst_base_span);
                     return ref;
                 }
+                if (m->kind == TC_MEM_ENUM) {
+                    size_t next_field = 0;
+                    lookup_module_member(s, s->module_index, instr->dst_base,
+                                         instr->dst_base_span, 1, 0,
+                                         fields,
+                                         field_spans, nfields, &next_field, &ref);
+                    return ref;
+                }
                 if (m->kind == TC_MEM_STRUCT || m->kind == TC_MEM_IMPORT) {
                     sem_diag_simple(s, TC_CE_TYPE_MISMATCH,
                                     instr->dst_base_span);
@@ -2007,7 +2198,7 @@ static Ref resolve_target(Sem *s, const TcParseInstr *instr) {
                 ref.span = m->span;
             }
         }
-    }
+}
     if (ref.ok) {
         resolve_fields(s, &ref, first_field == 0 ? fields : fields + first_field,
                        first_field == 0 ? field_spans : field_spans + first_field,
@@ -2121,7 +2312,8 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
         TcMember *value = find_member(s->module, components[0]);
         int is_label = find_label_index(s, components[0]) >= 0;
         if (local != NULL || is_label ||
-            (value != NULL && value->kind != TC_MEM_STRUCT)) {
+            (value != NULL && value->kind != TC_MEM_STRUCT &&
+             value->kind != TC_MEM_ENUM)) {
             sem_diag_simple(s, TC_CE_TYPE_MISMATCH, base_span);
         } else {
             sem_diag_simple(s, TC_CE_UNDEFINED_NAME, base_span);
@@ -2129,20 +2321,24 @@ static const TcType *resolve_named_type(Sem *s, const TcParseType *type,
         return NULL;
     }
     if (!same_module && !member->is_public) {
-        if (member->kind == TC_MEM_STRUCT && ctx.public_position) {
+        if ((member->kind == TC_MEM_STRUCT || member->kind == TC_MEM_ENUM) &&
+            ctx.public_position) {
             sem_diag_related(s, TC_CE_PRIVATE_TYPE, name_span, member->span);
         } else {
             sem_diag_related(s, TC_CE_PRIVATE_ACCESS, name_span, member->span);
         }
         return NULL;
     }
-    if (member->kind != TC_MEM_STRUCT) {
+    if (member->kind != TC_MEM_STRUCT && member->kind != TC_MEM_ENUM) {
         sem_diag_simple(s, TC_CE_TYPE_MISMATCH, name_span);
         return NULL;
     }
     if (!member->is_public && ctx.public_position) {
         sem_diag_related(s, TC_CE_PRIVATE_TYPE, name_span, member->span);
         return NULL;
+    }
+    if (member->kind == TC_MEM_ENUM) {
+        return tc_member_type(member);
     }
     {
         uint32_t id = tc_member_sdef_const(member)->id;
@@ -2440,6 +2636,89 @@ static void resolve_structs(TcAnalysis *an) {
     }
 }
 
+static void check_const_init(Sem *s, const TcParseConstInit *init,
+                             const TcType *expected);
+
+static void resolve_enum_variants(TcAnalysis *an) {
+    uint32_t *order;
+    size_t norder = 0;
+    size_t oi;
+    order = layout_order(an, &norder);
+    for (oi = 0; oi < norder; oi++) {
+        uint32_t module = order[oi];
+        size_t id;
+        for (id = 0; id < an->nenums; id++) {
+            TcEnumSlot *slot = &an->enums[id];
+            TcParseEnum *enumeration = slot->enumeration;
+            TcEnumDef *def = slot->def;
+            Sem s;
+            SemNameMap first;
+            size_t i;
+            memset(&s, 0, sizeof(s));
+            memset(&first, 0, sizeof(first));
+            if (slot->def->module != module) {
+                continue;
+            }
+            s.an = an;
+            s.module_index = module;
+            s.module = &an->modules[module];
+            s.public_position = enumeration->is_public;
+            if (def->nvariants == 0u) {
+                sem_diag_simple(&s, TC_CE_EMPTY_ENUM,
+                                enumeration->name_span);
+            }
+            for (i = 0; i < def->nvariants; i++) {
+                size_t first_index = 0;
+                if (sem_name_map_find(&first, def->variants[i].name,
+                                      &first_index)) {
+                    sem_diag_related(
+                        &s, TC_CE_DUPLICATE_ENUMERATOR,
+                        enumeration->variants[i].name_span,
+                        enumeration->variants[first_index].name_span);
+                } else {
+                    sem_name_map_insert(an, &first, def->variants[i].name, i);
+                }
+                if (enumeration->variants[i].has_value &&
+                    def->underlying != NULL) {
+                    s.enum_context = def;
+                    s.enum_variant_index = i;
+                    s.skip_safety = 1;
+                    check_const_init(&s, &enumeration->variants[i].value,
+                                     def->underlying);
+                    s.enum_context = NULL;
+                    s.enum_variant_index = 0;
+                    s.skip_safety = 0;
+                }
+            }
+        }
+    }
+}
+
+static void resolve_enum_underlyings(TcAnalysis *an) {
+    size_t i;
+    for (i = 0; i < an->nenums; i++) {
+        TcEnumSlot *slot = &an->enums[i];
+        TcParseEnum *enumeration = slot->enumeration;
+        Sem s;
+        memset(&s, 0, sizeof(s));
+        s.an = an;
+        s.module_index = slot->def->module;
+        s.module = &an->modules[slot->def->module];
+        s.public_position = enumeration->is_public;
+        if (enumeration->underlying.kind == TC_PTYPE_SCALAR) {
+            slot->def->underlying = resolve_type(
+                &s, &enumeration->underlying,
+                (TypeCtx){enumeration->is_public, 0, 0, UINT32_MAX});
+        }
+        if (slot->def->underlying == NULL ||
+            !type_is_fixed_integer(slot->def->underlying)) {
+            sem_diag_simple(&s, TC_CE_ENUM_UNDERLYING_TYPE,
+                            enumeration->underlying.span);
+            slot->def->underlying = NULL;
+        }
+    }
+}
+
 static void resolve_signatures(TcAnalysis *an) {
     size_t mi;
     for (mi = 0; mi < an->nmodules; mi++) {
@@ -2509,13 +2788,17 @@ typedef enum {
     TC_CAT_PTR,
     TC_CAT_FNPTR,
     TC_CAT_STRUCT,
+    TC_CAT_ENUM,
     TC_CAT_VOID,
     TC_CAT_INVALID
 } TcTypeCat;
 
-static TcTypeCat type_cat(const TcType *t) {
+static TcTypeCat type_cat(TcAnalysis *an, const TcType *t) {
     if (t == NULL) {
         return TC_CAT_INVALID;
+    }
+    if (type_is_enum(an, t)) {
+        return TC_CAT_ENUM;
     }
     switch (t->tag) {
     case TC_TY_I8:
@@ -2582,7 +2865,9 @@ static int check_literal_expected(Sem *s, const TcParseValue *v,
             sem_diag_simple(s, TC_CE_LITERAL_TYPE, v->span);
             return 0;
         }
-        if (!int_literal_fits(s, v, expected)) {
+        if (!int_literal_fits(s, v, expected) &&
+            !(s->enum_context != NULL &&
+              tc_type_equal(expected, s->enum_context->underlying))) {
             sem_diag_simple(s, TC_CE_LITERAL_RANGE, v->span);
             return 0;
         }
@@ -2752,7 +3037,7 @@ static const TcType *check_type_arg(Sem *s, const TcParseArg *arg) {
     }
 }
 
-static int out_type_is_pointer_like(const TcType *t);
+static int out_type_is_pointer_like(TcAnalysis *an, const TcType *t);
 
 static const TcType *resolve_retained_type(TcAnalysis *an, uint32_t module_index,
                                            const TcParseType *type) {
@@ -2830,7 +3115,8 @@ static const TcType *resolve_retained_type(TcAnalysis *an, uint32_t module_index
                 return NULL;
             }
         }
-        if (member == NULL || member->kind != TC_MEM_STRUCT) {
+        if (member == NULL ||
+            (member->kind != TC_MEM_STRUCT && member->kind != TC_MEM_ENUM)) {
             return NULL;
         }
         result = tc_member_retained_type(member);
@@ -3029,7 +3315,7 @@ static const TcType *check_cast(Sem *s, const TcParseInstr *instr) {
     if (target == NULL) {
         return NULL;
     }
-    tc = type_cat(target);
+    tc = type_cat(s->an, target);
     if (tc == TC_CAT_VOID) {
         sem_diag_simple(s, TC_CE_VOID, instr->args[0].span);
         return NULL;
@@ -3066,7 +3352,7 @@ static const TcType *check_cast(Sem *s, const TcParseInstr *instr) {
             sem_diag_simple(s, TC_CE_LITERAL_TYPE, tc_parse_arg_value_const(arg)->span);
             return NULL;
         }
-        if (out_type_is_pointer_like(source)) {
+        if (out_type_is_pointer_like(s->an, source)) {
             sem_diag_simple(s, TC_CE_TYPE_MISMATCH, tc_parse_arg_value_const(arg)->span);
             return NULL;
         }
@@ -3082,19 +3368,27 @@ static const TcType *check_cast(Sem *s, const TcParseInstr *instr) {
             }
             source = ref.type;
         }
-        if (type_cat(source) != TC_CAT_INT &&
-            type_cat(source) != TC_CAT_FLOAT &&
-            type_cat(source) != TC_CAT_BOOL) {
+        if (type_cat(s->an, source) != TC_CAT_INT &&
+            type_cat(s->an, source) != TC_CAT_FLOAT &&
+            type_cat(s->an, source) != TC_CAT_BOOL &&
+            type_cat(s->an, source) != TC_CAT_ENUM) {
             sem_diag_simple(s, TC_CE_TYPE_MISMATCH, arg->span);
             return NULL;
+        }
+        if (type_cat(s->an, source) == TC_CAT_ENUM) {
+            TcEnumDef *def = enum_def_for_type(s->an, source);
+            if (def == NULL || !tc_type_equal(def->underlying, target)) {
+                sem_diag_simple(s, TC_CE_TYPE_MISMATCH, arg->span);
+                return NULL;
+            }
         }
     }
     (void)source;
     return target;
 }
 
-static int out_type_is_pointer_like(const TcType *t) {
-    return type_is_ptr(t) || type_is_fnptr(t) || type_is_struct(t);
+static int out_type_is_pointer_like(TcAnalysis *an, const TcType *t) {
+    return type_is_ptr(t) || type_is_fnptr(t) || type_is_struct(an, t);
 }
 
 static const TcType *check_trunc(Sem *s, const TcParseInstr *instr) {
@@ -3170,7 +3464,7 @@ static const TcType *check_bitcast(Sem *s, const TcParseInstr *instr,
     if (target == NULL) {
         return NULL;
     }
-    tc = type_cat(target);
+    tc = type_cat(s->an, target);
     if (tc == TC_CAT_VOID) {
         sem_diag_simple(s, TC_CE_VOID, instr->args[0].span);
         return NULL;
@@ -3241,7 +3535,7 @@ static const TcType *check_bitcast(Sem *s, const TcParseInstr *instr,
         }
         source = ref.type;
     }
-    sc = type_cat(source);
+    sc = type_cat(s->an, source);
     if (!bitcast_category_allowed(sc, tc)) {
         sem_diag_simple(s, TC_CE_TYPE_MISMATCH, arg->span);
         return NULL;
@@ -3295,7 +3589,7 @@ static TcSpan suffix_span(const TcParseInstr *instr) {
 static int check_mode(Sem *s, const TcParseInstr *instr, const TcType *type,
                       int *type_family_ok) {
     TcOpMode mode = instr->mode;
-    TcTypeCat cat = type_cat(type);
+    TcTypeCat cat = type_cat(s->an, type);
     *type_family_ok = 1;
     /* Type-family validity is decided before suffix applicability so a
      * pointer/struct/bool operand is TYPE_MISMATCH even when the suffix would
@@ -3317,7 +3611,7 @@ static int check_mode(Sem *s, const TcParseInstr *instr, const TcType *type,
             return 0;
         }
     } else if (is_compare(instr->op)) {
-        if (cat != TC_CAT_INT && cat != TC_CAT_FLOAT &&
+        if (cat != TC_CAT_INT && cat != TC_CAT_FLOAT && cat != TC_CAT_ENUM &&
             !(cat == TC_CAT_BOOL &&
               (instr->op == TC_EQ || instr->op == TC_NE))) {
             *type_family_ok = 0;
@@ -3493,7 +3787,7 @@ static const TcType *check_make(Sem *s, const TcParseInstr *instr) {
         sem_diag_simple(s, TC_CE_VOID, instr->args[0].span);
         return NULL;
     }
-    if (!type_is_struct(type)) {
+    if (!type_is_struct(s->an, type)) {
         sem_diag_simple(s, TC_CE_TYPE_MISMATCH, instr->args[0].span);
         return NULL;
     }
@@ -5183,7 +5477,8 @@ static const TcType *check_instr(Sem *s, const TcParseInstr *instr,
             if (!ref.ok) {
                 break;
             }
-            if (!type_is_integer(ref.type)) {
+            if (!type_is_integer(ref.type) &&
+                !type_is_enum(s->an, ref.type)) {
                 sem_diag_simple(s, TC_CE_SWITCH_TYPE, instr->args[0].span);
                 break;
             }
@@ -6661,6 +6956,7 @@ static TcAnalysis *analyze_impl(const char *root_path,
     TcModuleGraph *graph;
     TcPlatformProfile fallback;
     size_t total_structs = 0;
+    size_t total_enums = 0;
     size_t mi;
     int jumped;
     if (out_status == NULL || out_diag == NULL || out_impl == NULL ||
@@ -6772,11 +7068,18 @@ static TcAnalysis *analyze_impl(const char *root_path,
         an->modules[mi].analysis = an;
         an->modules[mi].index = (uint32_t)mi;
         total_structs += graph->modules[mi].parse->nstructs;
+        total_enums += graph->modules[mi].parse->nenums;
     }
     an->structs = (TcStructSlot *)an_alloc(
         an, (total_structs == 0 ? 1u : total_structs) * sizeof(TcStructSlot));
     memset(an->structs, 0,
            (total_structs == 0 ? 1u : total_structs) * sizeof(TcStructSlot));
+    an->enum_base = total_structs;
+    if (total_enums != 0u) {
+        an->enums = (TcEnumSlot *)an_alloc(
+            an, total_enums * sizeof(TcEnumSlot));
+        memset(an->enums, 0, total_enums * sizeof(TcEnumSlot));
+    }
     build_members(an);
     check_duplicate_members(an);
     check_import_name_conflicts(an);
@@ -6796,9 +7099,11 @@ static TcAnalysis *analyze_impl(const char *root_path,
             return an;
         }
     }
+    resolve_enum_underlyings(an);
     resolve_structs(an);
     resolve_signatures(an);
     resolve_module_value_types(an);
+    resolve_enum_variants(an);
     check_annotations(an);
     check_all_units(an);
     {
@@ -6811,13 +7116,13 @@ static TcAnalysis *analyze_impl(const char *root_path,
             longjmp(an->env, 1);
         }
     }
-    if (!tc_type_table_freeze(an->types)) {
-        an->impl = TC_IMPL_INTERNAL;
-        longjmp(an->env, 1);
-    }
     {
         const TcDiagnostic *first = tc_diag_buffer_first(an->diags);
         if (first != NULL) {
+            if (!tc_type_table_freeze(an->types)) {
+                an->impl = TC_IMPL_INTERNAL;
+                longjmp(an->env, 1);
+            }
             set_result_diag(an, first);
             if (tc_sem_publish_retained(an) != 0) {
                 an->impl = TC_IMPL_INTERNAL;
@@ -6831,14 +7136,37 @@ static TcAnalysis *analyze_impl(const char *root_path,
             return an;
         }
     }
-    if (tc_sem_publish_retained(an) != 0) {
-        an->impl = TC_IMPL_INTERNAL;
-        longjmp(an->env, 1);
-    }
     if (sem_only) {
+        if (!tc_type_table_freeze(an->types)) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        if (tc_sem_publish_retained(an) != 0) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
         release_parse_arenas(an);
         *out_status = TC_ANALYSIS_OK;
         return an;
+    }
+    {
+        size_t i;
+        for (i = 0; i < an->nenums; i++) {
+            if (an->enums[i].def->underlying == NULL ||
+                !tc_type_table_lower_enum(an->types, an->enums[i].def->type,
+                                          an->enums[i].def->underlying)) {
+                an->impl = TC_IMPL_INTERNAL;
+                longjmp(an->env, 1);
+            }
+        }
+    }
+    if (!tc_type_table_freeze(an->types)) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
+    }
+    if (tc_sem_publish_retained(an) != 0) {
+        an->impl = TC_IMPL_INTERNAL;
+        longjmp(an->env, 1);
     }
     {
         TcCtDiagnostic ct_diag;
@@ -7106,6 +7434,29 @@ const TcStructDef *tc_analysis_find_struct(const TcAnalysis *analysis,
             TcMemberRetained *m = find_retained_member(module, struct_name);
             if (m != NULL && m->kind == TC_MEM_STRUCT) {
                 return tc_member_retained_sdef_const(m);
+            }
+        }
+    }
+    return NULL;
+}
+
+const TcEnumDef *tc_analysis_find_enum(const TcAnalysis *analysis,
+                                       const char *module_path,
+                                       const char *enum_name) {
+    size_t mi;
+    if (analysis == NULL || enum_name == NULL) {
+        return NULL;
+    }
+    for (mi = 0; mi < analysis->nmodules; mi++) {
+        TcModuleSem *module = &analysis->modules[mi];
+        if (module_path != NULL &&
+            strcmp(module->info->path, module_path) != 0) {
+            continue;
+        }
+        {
+            TcMemberRetained *member = find_retained_member(module, enum_name);
+            if (member != NULL && member->kind == TC_MEM_ENUM) {
+                return member->result.enumeration.edef;
             }
         }
     }
@@ -7384,8 +7735,100 @@ static TcStructDef *struct_def_for_type(TcAnalysis *an,
     return an->structs[type->struct_.struct_id].def;
 }
 
+static TcEnumDef *enum_def_for_type(TcAnalysis *an, const TcType *type) {
+    uint32_t id;
+    if (an == NULL || type == NULL ||
+        (type->tag != TC_TY_STRUCT && !type_is_fixed_integer(type))) {
+        return NULL;
+    }
+    id = type->struct_.struct_id;
+    if (id < an->enum_base || id - an->enum_base >= an->nenums) {
+        return NULL;
+    }
+    {
+        TcEnumDef *def = an->enums[id - an->enum_base].def;
+        return def != NULL && def->type == type ? def : NULL;
+    }
+}
+
 TcStructDef *tc_sem_struct_for_type(TcAnalysis *an, const TcType *type) {
     return struct_def_for_type(an, type);
+}
+
+TcEnumDef *tc_sem_enum_for_type(TcAnalysis *an, const TcType *type) {
+    return enum_def_for_type(an, type);
+}
+
+const TcEnumDef *tc_sem_enum_for_type_const(const TcAnalysis *an,
+                                            const TcType *type) {
+    return enum_def_for_type((TcAnalysis *)an, type);
+}
+
+TcEnumDef *tc_sem_find_enum(TcAnalysis *an, uint32_t module, const char *name) {
+    TcMember *member;
+    if (an == NULL || module >= an->nmodules || name == NULL) {
+        return NULL;
+    }
+    member = find_member(&an->modules[module], name);
+    return member != NULL && member->kind == TC_MEM_ENUM
+               ? tc_member_edef(member)
+               : NULL;
+}
+
+int tc_sem_resolve_enum_path(TcAnalysis *an, uint32_t module_index,
+                             const TcParseValue *value, TcEnumDef **out_enum,
+                             size_t *out_variant) {
+    TcMemberRetained *member = NULL;
+    uint32_t module = module_index;
+    const char *variant_name = NULL;
+    if (an == NULL || value == NULL || value->kind != TC_PVAL_NAME ||
+        module_index >= an->nmodules) {
+        return 0;
+    }
+    if (strcmp(value->base, "Self") == 0) {
+        if (value->nfields != 2u) {
+            return 0;
+        }
+        member = tc_sem_find_retained_member_in(an, module, value->fields[0]);
+        variant_name = value->fields[1];
+    } else {
+        size_t consumed = 0;
+        TcMemberRetained *import = tc_sem_find_retained_import_prefix(
+            &an->modules[module], value->base, value->fields, value->nfields,
+            &consumed);
+        if (import != NULL && consumed < value->nfields) {
+            if (value->nfields - consumed != 2u ||
+                tc_member_retained_import_target(import) == TC_MODULE_NO_TARGET) {
+                return 0;
+            }
+            module = tc_member_retained_import_target(import);
+            member = tc_sem_find_retained_member_in(an, module,
+                                                    value->fields[consumed]);
+            variant_name = value->fields[consumed + 1u];
+        } else if (value->nfields == 1u) {
+            member = tc_sem_find_retained_member_in(an, module, value->base);
+            variant_name = value->fields[0];
+        } else {
+            return 0;
+        }
+    }
+    if (member == NULL || member->kind != TC_MEM_ENUM) {
+        return 0;
+    }
+    {
+        size_t index = find_enum_variant(member->result.enumeration.edef,
+                                         variant_name);
+        if (index == SIZE_MAX) {
+            return 0;
+        }
+        if (out_enum != NULL) {
+            *out_enum = member->result.enumeration.edef;
+        }
+        if (out_variant != NULL) {
+            *out_variant = index;
+        }
+        return 1;
+    }
 }
 
 static int resolve_const_path(Sem *s, const TcParseValue *v,

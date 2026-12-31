@@ -8,8 +8,8 @@ governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46
 [0.0.50 inline assembly/runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md).
 
 The 0.0.54 M0 contract is frozen. Version constants and the 91-code diagnostic
-tables are migrated; G17a module-path product behavior is implemented, while
-G17b/G17c product behavior is not implemented. The released
+tables are migrated; G17a module-path and G17b enum product behavior are
+implemented, while G17c product behavior is not implemented. The released
 0.0.50 raw-asm/intrinsic interfaces, four-profile B0 baseline and product suites
 remain implemented. Private intrinsic helper signatures and calling conventions
 are implementation details, not a public ABI.
@@ -801,6 +801,13 @@ and use read-only type lookups (`tc_type_ptr_find`/`tc_type_fnptr_find`/
 `tc_type_struct_find`) so a frozen table is never mutated.  VM and AOT consume
 finalized `TcIR`; SEM's CFG/DI facts are materialized as explicit `TcBlock` edges
 during IR finalization.
+
+Enum nominal identity uses a private `TcEnumDef` side table and a unique
+struct-tagged `TcType` node during SEM. After SEM succeeds and before the type
+table is frozen, `tc_type_table_lower_enum()` changes only that node's
+representation tag to the fixed-width underlying integer while preserving
+pointer identity. Pointer/fnptr types and struct fields therefore reuse the
+same lowered representation without changing frozen IR layouts.
 
 IR instruction arrays use arena-backed geometric growth (initial capacity 8).
 A private per-block capacity sidecar keeps the frozen `TcBlock` layout unchanged;

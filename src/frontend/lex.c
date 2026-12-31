@@ -44,6 +44,7 @@ const char *tc_token_kind_name(TcTokenKind kind) {
     case TC_TOK_VAR: return "var";
     case TC_TOK_CONST: return "const";
     case TC_TOK_STRUCT: return "struct";
+    case TC_TOK_ENUM: return "enum";
     case TC_TOK_FUNC: return "func";
     case TC_TOK_IMPORT: return "import";
     case TC_TOK_PUBLIC: return "public";
@@ -102,6 +103,7 @@ static const TcKeywordEntry tc_keywords[] = {
     {"var", TC_TOK_VAR},
     {"const", TC_TOK_CONST},
     {"struct", TC_TOK_STRUCT},
+    {"enum", TC_TOK_ENUM},
     {"func", TC_TOK_FUNC},
     {"import", TC_TOK_IMPORT},
     {"public", TC_TOK_PUBLIC},

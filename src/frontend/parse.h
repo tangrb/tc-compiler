@@ -261,6 +261,26 @@ typedef struct {
 typedef struct {
     const char *name;
     TcSpan name_span;
+    int has_value;
+    TcParseConstInit value;
+} TcParseEnumVariant;
+
+typedef struct {
+    const char *name;
+    TcSpan name_span;
+    TcSpan span; /* enum keyword */
+    TcSpan end_span;
+    int is_public;
+    int has_visibility;
+    TcSpan visibility_span;
+    TcParseType underlying;
+    TcParseEnumVariant *variants;
+    size_t nvariants;
+} TcParseEnum;
+
+typedef struct {
+    const char *name;
+    TcSpan name_span;
     TcParseAnnotation *annotations;
     size_t nannotations;
     TcParseType type;
@@ -303,6 +323,8 @@ typedef struct {
     size_t nimports;
     TcParseStruct *structs;
     size_t nstructs;
+    TcParseEnum *enums;
+    size_t nenums;
     TcParseConstDecl *consts; /* #lib const / static var region */
     size_t nconsts;
     TcParseFunc *funcs;

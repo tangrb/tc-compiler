@@ -146,6 +146,9 @@ const char *tc_analysis_input_path(const TcAnalysis *analysis, size_t index);
 const TcStructDef *tc_analysis_find_struct(const TcAnalysis *analysis,
                                            const char *module_path,
                                            const char *struct_name);
+const TcEnumDef *tc_analysis_find_enum(const TcAnalysis *analysis,
+                                       const char *module_path,
+                                       const char *enum_name);
 const char *tc_analysis_member_module(const TcAnalysis *analysis,
                                       const char *module_path,
                                       const char *member_name);
