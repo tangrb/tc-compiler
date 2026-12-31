@@ -793,7 +793,7 @@ diagnostic:
 | Calls | `frontend/sem.c` | signature collection first; direct/indirect; target visibility, call safety, result shape, arguments (duplicate → unknown → missing → count → order → type), receiver; recursion allowed; `call_indirect` positional only |
 | Safety | `frontend/sem.c` | lexical unsafe context (`@unsafe`/`@fast`/`unsafe` block); load/store/memmove/ptradd/ptrsub/call_indirect and ptr↔int/fnptr↔int bitcast are unsafe; `@safe` rejects any unsafe block or unsafe operation with `SAFE_VIOLATION` priority |
 | Annotations | `frontend/sem.c` | function/parameter/field positions, unknown/duplicate/conflict, `@unsafe`/`@safe`/`@fast` exclusion, `@fast_math`/promise placement, `@inline`/`@noinline`, `@align`/`@range` endpoint constants per §8.6 (`@range` `lo`/`hi` same-type integer constants; `@align` `N` a positive power of two checked by W-bit address width), resolved by the SEM const resolver (fixed binary32/64 rules), `@padding`; parameter annotation placement is decided from the syntactic type (bare `NAME` is a struct, `ptr<T>` is a pointer; unresolved names do not suppress placement); promise-content violations are not static rejections |
-| CT evaluation | `frontend/ct.h`, `ct.c`, `runtime/semantics.c` | runs only after every SEM buffer is empty and the type table is frozen; evaluates module `const`/`static var` initializers (and later local `const` initializers) on demand in `module_order`/module source order; §3.10 allowlist and the shared §6.3-§6.6 strict semantic core (one implementation with the VM, mapped to the six `TC_CE_CONST_*` codes); successes and failures cached; the first failure is attributed to its target declaration and stops CT; no cascade; local consts are evaluated after all module-level initializers |
+| CT evaluation | `frontend/ct.h`, `ct.c`, `runtime/semantics.c` | runs only after every SEM buffer is empty and the type table is frozen; starts enum explicit values, module `const`/`static var` initializers and local `const` initializers in `module_order`, using grammar source order within each module (enums, module value declarations, then function/program locals); demand dependencies may evaluate a later root early; §3.10 allowlist and the shared §6.3-§6.6 strict semantic core (one implementation with the VM, mapped to the six `TC_CE_CONST_*` codes); successes and failures cached; the first failure is attributed to its target declaration and stops CT; no cascade |
 | IR finalization | `frontend/irgen.h`, `irgen.c` | materializes `TcIR`/`TcUnit`/`TcBlock`/`TcInstr` from the frozen type table, layout, CT results and parse IR; operand field paths become base vreg + field indices; labels/switch targets carry block ids; named call/make arguments survive; aggregate const values inline as a use-site `make`; no object is created for a `const`; static/Frame object tables and per-profile offsets |
 
 The type table is frozen after SEM.  CT and IR finalization run after the freeze
@@ -807,7 +807,10 @@ struct-tagged `TcType` node during SEM. After SEM succeeds and before the type
 table is frozen, `tc_type_table_lower_enum()` changes only that node's
 representation tag to the fixed-width underlying integer while preserving
 pointer identity. Pointer/fnptr types and struct fields therefore reuse the
-same lowered representation without changing frozen IR layouts.
+same lowered representation without changing frozen IR layouts. Enum variant
+values are stored as width-masked underlying bit patterns; auto-increment is
+computed modulo the underlying width after the standard overflow check, so a
+signed `-1` advances to zero before duplicate-value detection.
 
 IR instruction arrays use arena-backed geometric growth (initial capacity 8).
 A private per-block capacity sidecar keeps the frozen `TcBlock` layout unchanged;
@@ -889,7 +892,8 @@ implementation error; allocation failure follows the common OOM path.
 ### 0.0.54 frozen target internals
 
 These are internal target contracts migrated from the frozen 0.0.54 standard.
-They do not assert that the 0.0.54 product behavior is implemented.
+Implementation status is summarized in the status table below: G17a/G17b product
+behavior is implemented, while G17c remains unimplemented.
 
 - Type identity uses interned type objects (kind plus parameters). Symbols,
   bindings, values and analysis expectation types hold stable shared type
@@ -1271,7 +1275,7 @@ Current implementation status:
 | 0.0.52 frontend-memory tooling and optimization | default-off host statistics, deterministic fixtures/reports, stdio/TTY preflight, parse/DI/lifecycle optimization, retained indexes, stable CT results, deep IR freeze, reproducible builds, W32/W64 DI and evidence bundle v2 implemented; G16a/G16b PASS and released in v0.0.52 |
 | 0.0.53 compile-performance architecture | deterministic fixtures/reports, private operation/resource counters, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry, shared dynamic AOT source-file tables, Bfc/fit reports, formal mutations and evidence-bundle tooling implemented; G16c PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied |
 | 0.0.54 release catalog and evidence | tooling for the frozen M0 v2 contract is implemented: the release-train catalog records immutable gate evidence references; Gate/Phase/Release Evidence are separated; G17 verification checks typed contract files, provenance artifact hashes, closeout state and annotated tag-to-commit binding; measurement-host report derivation is available; Release Evidence dispatches candidate CI/ASan and release tags do not rerun the full CI/ASan matrix |
-| 0.0.54 language/G17 M0 v2 | language 0.0.54/contract 3, source-root/package identity, dotted module paths with legacy single-import compatibility, deterministic ordered import-prefix indexes shared by SEM/IRGen, minimal enums, 91-code diagnostic table, G17a/G17b/G17c PhaseSpec and schemas frozen; G17a focused tests, full local CTest, closeout and the full adversarial suite pass, and annotated gate tag `gate-v0.0.54-g17a-r2` is created; signed CI evidence passes and the catalog records G17a as passed; G17b/G17c product implementation not started |
+| 0.0.54 language/G17 M0 v2 | language 0.0.54/contract 3, source-root/package identity, dotted module paths with legacy single-import compatibility, deterministic ordered import-prefix indexes shared by SEM/IRGen, minimal enums, 91-code diagnostic table, G17a/G17b/G17c PhaseSpec and schemas frozen; G17a focused tests, full local CTest, closeout and the full adversarial suite pass, annotated gate tag `gate-v0.0.54-g17a-r2` is created, signed CI evidence passes and the catalog records G17a as passed; G17b focused tests, independent Oracles, five formal mutations, expanded adversarial coverage, full local CTest, closeout and the full adversarial suite pass without a tag per the current request; G17c product implementation not started |
 | 0.0.54 G17c contracts | SLI/type-descriptor/metadata/object-handle/allocator schemas define typed alloc/free, per-profile type layouts, internal slot generations, bare-pointer no-provenance limits, checked shadow and explicit heap/metadata budgets; product implementation not started |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 

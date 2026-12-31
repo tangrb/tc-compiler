@@ -55,7 +55,7 @@ review obligations at PR, candidate and release layers.
 | `adversarial.frontend_member_index` | `frontend_member_index_adversary.py` | Member/field/CT/IR/label identity, duplicates, unknown/readonly fields, field order, cross-module access, CT shadowing, label/block identity and forced hash collision/growth | `toolchain`, `fast` |
 | `adversarial.frontend_source_file` | `frontend_source_file_adversary.py` | Duplicate references, forced FNV-1a collision chains and growth, 257-file dynamic growth, four-profile first-observation order, trap/location references, cross-root and object determinism, special display-name escaping and independent order-mutation rejection | `toolchain`, `aot`, `slow` |
 | `adversarial.module_path` | `module_path_adversary.py` | G17a source-root order/budgets, canonical and hardlink identity, shared static storage, alias duplicates, longest prefixes, reserved `std`, final-symlink fail-closed behavior, v1 lazy compatibility, AOT nested-input aliases, per-test `tc --test` isolation and first-match prescan, plus formal source mutations | `toolchain`, `slow` |
-| `adversarial.enum` | `enum_adversary.py` | Independent enum value/type/visibility/lowering/diagnostic-order models and formal `G17-MUT-14`–`G17-MUT-18` source mutations | `toolchain`, `slow` |
+| `adversarial.enum` | `enum_adversary.py` | All underlying types and sign/suffix/range boundaries, const_expr failures, forced value-hash collisions, cross-module CT start order, exact diagnostic positions, nominal/visibility rules, comparison/switch/sizeof edges, four-profile AOT ABI boundaries and formal `G17-MUT-14`–`G17-MUT-18` source mutations | `toolchain`, `aot`, `slow` |
 | `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs, stdio mixing and AOT workspace replacement fail-closed behavior | `toolchain`, `fast` |
 | `adversarial.security_hardening` | `security_hardening.py` | Huge-layout fail-closed behavior, import/diagnostic budgets, linear name checks, binary sidecar limit, test-runner root/entry type fail-closed behavior, same-UID/GID GDB access and privileged cross-user rejection | `toolchain`, `fast` |
 | `adversarial.release_workflow` | `release_workflow_adversary.py` | Release catalog/train identity, arbitrary phase-tag rejection, annotated gate-tag/evidence-commit binding, catalog gate-evidence dispatch, conditional gate/item N/A and completed records, Release Evidence-triggered tag creation, final evidence query/download/attestation, candidate ref/run identity, clean no-tags clone remote fetch, default read-only token permissions, isolated long-branch evidence wiring, direct tag lookup, manual-only draft recovery, no tag-matrix rerun, macOS host dependency and measurement identity, duplicate-release protection, CI/ASan build-artifact reuse, correctness/evidence lane completeness, matrix shard completeness, aggregate failure closure, closeout evidence reuse, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
@@ -104,15 +104,20 @@ It also exercises v1 compatibility without an implicit source root, shared root 
 reserved `std` handling, AOT nested-import output aliases, and `tc --test` preflight
 isolation between tests and include roots.
 
-The G17b enum entry checks default/explicit/previous values, duplicate/range and
-auto-increment failures, nominal operation rules, imported/private visibility,
-all underlying bit patterns, lowering and first-diagnostic order. Its five formal
-mutants must all be killed; evidence is written beneath `.tmp/g17b-mutations/`.
+The G17b enum entry checks all eight underlying types, literal sign/suffix/range
+layering, const_expr failure attribution, forced hash-collision chains, the
+signed `-1` auto-increment boundary, cross-module CT start order, exact primary
+and related diagnostic positions, nominal/visibility rules, comparison/switch/
+sizeof edges and all underlying bit patterns. Its AOT surface adds signed and
+64-bit ABI boundaries plus unnamed-value switch mapping on all four profiles,
+with repeated-assembly determinism. The five formal mutants must all be killed;
+evidence is written beneath `.tmp/g17b-mutations/`.
 
 ## Mutation build strategy
 
-`adversarial.mutation`, `adversarial.runtime_layout` and the ABI mutation audit
-reuse a private build tree. They delete the affected object, `libtc_core.a` and
+`adversarial.mutation`, `adversarial.runtime_layout`, `adversarial.enum`,
+`adversarial.module_path` and the ABI mutation audit reuse a private build tree.
+They delete the affected object, `libtc_core.a` and
 target binary, rebuild only the required target, and verify that the mutant
 binary or staged linker script changed before applying the kill criterion. A
 stale artifact is a test failure, never a killed mutant.

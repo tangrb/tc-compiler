@@ -258,9 +258,10 @@ add_test(NAME adversarial.enum
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/enum_adversary.py
                  --check --jobs ${TC_TEST_JOBS}
                  --tc-vm $<TARGET_FILE:tc-vm>
+                 --tc-aot $<TARGET_FILE:tc-aot>
                  --output-dir ${PROJECT_SOURCE_DIR}/.tmp/g17b-mutations)
 set_tests_properties(adversarial.enum PROPERTIES
-                      LABELS "adversarial;toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE)
+                      LABELS "adversarial;toolchain;aot;slow" TIMEOUT 900 RUN_SERIAL TRUE)
 add_test(NAME adversarial.security_hardening
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/security_hardening.py

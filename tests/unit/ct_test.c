@@ -685,6 +685,46 @@ static void test_ct_failure_cache(void) {
     tc_analysis_destroy(an);
 }
 
+static void test_ct_enum_start_order(void) {
+    char dir[] = TC_TEST_TMP_ROOT "/tc-ct-enum-order-XXXXXX";
+    char root[512];
+    char a[512];
+    char b[512];
+    TcAnalysisStatus status;
+    TcAnalysisDiag diag;
+    TcAnalysis *an;
+    TcImplError impl = TC_IMPL_OK;
+    if (mkdtemp(dir) == NULL) {
+        CHECK(0);
+        return;
+    }
+    snprintf(root, sizeof(root), "%s/root.tc", dir);
+    snprintf(a, sizeof(a), "%s/a.tc", dir);
+    snprintf(b, sizeof(b), "%s/b.tc", dir);
+    write_text_file(root, "#program\nimport a\nimport b\n");
+    write_text_file(a,
+                    "#lib\npublic const K: uint8 = div uint8, 1, 0\n");
+    write_text_file(b,
+                    "#lib\npublic enum E : uint8 then\n"
+                    "    A = 256\nend\n");
+    an = tc_analyze(root, 64, NULL, 0, &status, &diag, &impl);
+    unlink(root);
+    unlink(a);
+    unlink(b);
+    rmdir(dir);
+    CHECK(an != NULL);
+    if (an == NULL) {
+        return;
+    }
+    CHECK(status == TC_ANALYSIS_DIAGNOSTIC);
+    CHECK(diag.stage == TC_STAGE_CT);
+    CHECK(diag.code == TC_CE_CONST_DIV_ZERO);
+    CHECK(diag.span.file != NULL && strstr(diag.span.file, "a.tc") != NULL);
+    CHECK_EQ(diag.span.line, 2);
+    CHECK_EQ(diag.span.column, 14);
+    tc_analysis_destroy(an);
+}
+
 /* Local const evaluation and its cache (standard §5.2). */
 static void test_local_const(void) {
     char dir[] = TC_TEST_TMP_ROOT "/tc-ct-local-XXXXXX";
@@ -737,6 +777,7 @@ int main(void) {
     }
     test_ct_cache();
     test_ct_failure_cache();
+    test_ct_enum_start_order();
     test_local_const();
     if (failures != 0) {
         printf("ct.unit: %d failure(s), %d checks\n", failures, checks);

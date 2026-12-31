@@ -84,7 +84,12 @@ typedef struct {
 
 typedef struct {
     size_t *decl_to_slot;
+    size_t decl_base;
+    size_t enum_base;
+    size_t local_base;
     size_t ndecls;
+    size_t nenums;
+    size_t nlocals;
 } CtModuleMap;
 
 typedef struct {
@@ -1304,7 +1309,7 @@ static int ct_eval_enum_slot(CtScope *sc, size_t slot) {
                 entry->diag = ct->failure;
                 return 0;
             }
-            bits = def->variants[i - 1u].bits + 1u;
+            bits = (def->variants[i - 1u].bits + 1u) & ct_mask(width);
         }
         if (seen != NULL &&
             !ct_enum_value_insert(seen, seen_used, seen_capacity, bits)) {
@@ -1591,6 +1596,7 @@ static void build_tables(TcCt *ct) {
     size_t func_slots = 0;
     size_t func_base = 0;
     size_t mi;
+    size_t ei = 0;
     size_t di = 0;
     size_t li = 0;
     for (mi = 0; mi < an->nmodules; mi++) {
@@ -1663,7 +1669,16 @@ static void build_tables(TcCt *ct) {
         TcParseModule *parse = module->info->parse;
         CtModuleMap *map = &ct->module_maps[mi];
         size_t i;
+        if (parse->nenums > SIZE_MAX - ei) {
+            an->impl = TC_IMPL_INTERNAL;
+            longjmp(an->env, 1);
+        }
+        map->enum_base = ei;
+        map->nenums = parse->nenums;
+        ei += parse->nenums;
+        map->decl_base = di;
         map->ndecls = parse->nconsts;
+        map->local_base = li;
         map->decl_to_slot = (size_t *)ct_index_alloc(
             an, parse->nconsts, sizeof(size_t), TC_PERF_INDEX_CT_DECL);
         for (i = 0; i < parse->nconsts; i++) {
@@ -1713,17 +1728,19 @@ static void build_tables(TcCt *ct) {
                 }
             }
         }
+        map->nlocals = li - map->local_base;
         func_base += module->nretained + 1u;
     }
-    if (di != ndecls || li != nlocals || ct->nunits != nunits) {
+    if (ei != ct->nenums || di != ndecls || li != nlocals ||
+        ct->nunits != nunits) {
         an->impl = TC_IMPL_INTERNAL;
         longjmp(an->env, 1);
     }
 }
 
-static int eval_all_enums(TcCt *ct) {
+static int eval_enum_range(TcCt *ct, size_t begin, size_t end) {
     size_t i;
-    for (i = 0; i < ct->nenums; i++) {
+    for (i = begin; i < end; i++) {
         CtScope sc;
         if (ct->enums[i].state == TC_CT_SUCCESS ||
             ct->enums[i].state == TC_CT_FAILURE) {
@@ -1740,9 +1757,9 @@ static int eval_all_enums(TcCt *ct) {
     return 1;
 }
 
-static int eval_all_decls(TcCt *ct) {
+static int eval_decl_range(TcCt *ct, size_t begin, size_t end) {
     size_t i;
-    for (i = 0; i < ct->ndecls; i++) {
+    for (i = begin; i < end; i++) {
         CtScope sc;
         const TcCtValue *value = NULL;
         if (ct->decls[i].state == TC_CT_SUCCESS ||
@@ -1761,33 +1778,67 @@ static int eval_all_decls(TcCt *ct) {
     return 1;
 }
 
-static int eval_all_locals(TcCt *ct) {
+static int eval_local_slot(TcCt *ct, size_t i) {
+    CtScope sc;
+    const TcCtValue *value = NULL;
+    CtUnitIndex *unit;
+    size_t unit_index;
+    if (ct->locals[i].state != TC_CT_EMPTY) {
+        return 1;
+    }
+    unit_index = ct_unit_slot(ct, ct->locals[i].module,
+                              ct->locals[i].func_member);
+    if (unit_index == SIZE_MAX) {
+        ct->internal = 1;
+        return 0;
+    }
+    unit = &ct->units[unit_index];
+    memset(&sc, 0, sizeof(sc));
+    sc.ct = ct;
+    sc.an = ct->an;
+    sc.module = ct->locals[i].module;
+    sc.body = unit->body;
+    sc.nbody = unit->nbody;
+    sc.func_member = ct->locals[i].func_member;
+    sc.stmt_index = ct->locals[i].stmt_index;
+    sc.unit_index = unit_index;
+    if (!ct_eval_local_slot(&sc, i, &value)) {
+        return 0;
+    }
+    return 1;
+}
+
+static int eval_local_range(TcCt *ct, size_t begin, size_t end) {
     size_t i;
-    for (i = 0; i < ct->nlocals; i++) {
-        CtScope sc;
-        const TcCtValue *value = NULL;
-        CtUnitIndex *unit;
-        size_t unit_index;
-        if (ct->locals[i].state != TC_CT_EMPTY) {
-            continue;
+    for (i = begin; i < end; i++) {
+        if (!eval_local_slot(ct, i)) {
+            return 0;
         }
-        unit_index = ct_unit_slot(ct, ct->locals[i].module,
-                                  ct->locals[i].func_member);
-        if (unit_index == SIZE_MAX) {
+    }
+    return 1;
+}
+
+static int eval_all_roots(TcCt *ct) {
+    size_t module;
+    /* Start roots in module_order. Within a module the grammar orders enum
+     * declarations before module values and function/program bodies. */
+    for (module = 0; module < ct->an->nmodules; module++) {
+        CtModuleMap *map = &ct->module_maps[module];
+        if (map->enum_base > ct->nenums ||
+            map->decl_base > ct->ndecls ||
+            map->local_base > ct->nlocals ||
+            map->nenums > ct->nenums - map->enum_base ||
+            map->ndecls > ct->ndecls - map->decl_base ||
+            map->nlocals > ct->nlocals - map->local_base) {
             ct->internal = 1;
             return 0;
         }
-        unit = &ct->units[unit_index];
-        memset(&sc, 0, sizeof(sc));
-        sc.ct = ct;
-        sc.an = ct->an;
-        sc.module = ct->locals[i].module;
-        sc.body = unit->body;
-        sc.nbody = unit->nbody;
-        sc.func_member = ct->locals[i].func_member;
-        sc.stmt_index = ct->locals[i].stmt_index;
-        sc.unit_index = unit_index;
-        if (!ct_eval_local_slot(&sc, i, &value)) {
+        if (!eval_enum_range(ct, map->enum_base,
+                             map->enum_base + map->nenums) ||
+            !eval_decl_range(ct, map->decl_base,
+                             map->decl_base + map->ndecls) ||
+            !eval_local_range(ct, map->local_base,
+                              map->local_base + map->nlocals)) {
             return 0;
         }
     }
@@ -1811,8 +1862,7 @@ int tc_ct_run(TcAnalysis *an, TcCtDiagnostic *out_diag) {
     ct->an = an;
     an->ct = ct;
     build_tables(ct);
-    if (!eval_all_enums(ct) || !eval_all_decls(ct) ||
-        !eval_all_locals(ct) || ct->internal) {
+    if (!eval_all_roots(ct) || ct->internal) {
         if (ct->internal || !ct->has_failure) {
             if (an->impl == TC_IMPL_OK) {
                 an->impl = TC_IMPL_INTERNAL;

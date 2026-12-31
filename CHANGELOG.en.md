@@ -4,16 +4,10 @@
 
 ### Delivery
 
-- Implemented 0.0.54 M1a/G17a: `tc.project` v2 and `--source`, ordered source-root/fd resolution, canonical package identity, dotted imports, shared/longest prefixes, legacy single-import compatibility, the private `std.*` root, and SEM/IRGen, AOT pre-scan, `tc --test`, diagnostic JSON and display-path integration; added four G17a CTests, an independent Oracle and seven formal source mutations.
-- Expanded the G17a adversarial surface across hardlink/symlink identity, shared static storage, source-root budgets and first-match resolution, dangling-candidate fail-closed behavior, AOT nested-import output aliases and per-test `tc --test` isolation; fixed unused v1 implicit `src` blocking single-import programs and test pre-scan overrun/cross-test contamination.
-- G17a reopen signed evidence passes; annotated revision tag `gate-v0.0.54-g17a-r2` is bound to evidence commit `9d6aabb6`, and the release catalog records G17a as `passed`.
-- Froze the 0.0.54/G17 M0 v2 contract: language 0.0.54/contract 3 adds source roots, canonical package identity, dotted module paths and minimal enums. Enum `switch` uses underlying integer values, bare pointers do not promise provenance after address reuse, and G17c defines explicit heap/metadata budgets, per-profile type descriptors, internal slot generations and concrete `std.mem` APIs.
-- Split G17 into G17a/G17b/G17c and M1 into parallel M1a/M1b; G17c depends only on M1a. PhaseSpec, schemas, the release catalog and `toolchain.g17_contract` now use the three-gate structure, and the 91-code diagnostic table, version constants and traceability are migrated.
-- Upgraded the release model to separated Gate/Phase/Release Evidence: the catalog records immutable gate evidence references, generic semantic verification and measurement-host-report derivation are available, and single-gate/subgate revision tags are supported. Version 0.0.54 M4 does not create formal Release Evidence; the R2 endpoint does.
-- Added `tests/tools/g17_evidence.py` and `tests/tools/gate_evidence.py`, which fail closed on failed evidence, missing items, dirty worktrees, wrong tags, artifact drift and forged host identity.
-- Fixed the 0.0.54 G17 machine contracts: evidence accepts revision tags and distinguishes failed evidence, release catalog/evidence reject corrective tags from 0.0.54 onward, private contract schemas cover module paths, SLI, metadata and allocator constraints, and validators bind contract/provenance/closeout/tag identity.
-- Closed the language 0.0.54 standard for line continuation, BOM, instruction suffixes, enum CT, diagnostic priority and EBNF/Token shape, moved internal implementation contracts to `src/CONTRACTS.md`, and aligned 0.0.54–0.0.61 gate tags, conditional N/A, release evidence, host identity, safe paths and workflow ordering.
-- G16c is PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied.
+- Froze the 0.0.54/G17 M0 v2 contract, the G17a/G17b/G17c three-gate structure, the 91-code diagnostic set and the Gate/Phase/Release Evidence model.
+- Delivered M1a/G17a: source roots/packages, dotted module paths, the private `std.*` root and project/driver/diagnostic integration; the release catalog records G17a as `passed`.
+- Delivered M1b/G17b: minimal enums, nominal types, CT/IR lowering, four enum diagnostics, W32/W64 and four-profile AOT parity, expanded adversarial coverage, formal source mutations and closeout validation.
+- G17c remains unimplemented; the R2 formal release remains `v0.0.56`.
 
 ## [0.0.52]
 

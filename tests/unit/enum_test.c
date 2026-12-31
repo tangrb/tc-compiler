@@ -307,6 +307,10 @@ static void test_ct(void) {
                    NULL, TC_CE_ENUM_VALUE_RANGE,
                    "enum auto increment overflow", TC_STAGE_CT, 4, 2, 0, 0,
                    0);
+    expect_diag_at("#program\nenum E : int8 then\n A = -1\n B\n C = 0\nend\n",
+                    NULL, TC_CE_ENUM_VALUE_RANGE,
+                    "signed auto increment wraps before duplicate check",
+                    TC_STAGE_CT, 5, 2, 0, 0, 0);
     expect_diag("#program\nenum E : int8 then\n A = add int8, 127, 1\nend\n",
                 NULL, TC_CE_CONST_OVERFLOW, "enum expression overflow");
     expect_diag("#program\nenum E : int8 then\n A = cast int8, 128\nend\n",

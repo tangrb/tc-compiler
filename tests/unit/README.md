@@ -140,13 +140,14 @@ the 32/64 matrix), never from compiler output.
 | `TC-UNIT-CT-0002` | `test_ct_cache` | §4.10 demand order and success cache: a diamond dependency evaluates the shared const once (`tc_ct_eval_count`) |
 | `TC-UNIT-CT-0003` | `test_ct_failure_cache` | §4.10 first failure stops CT, is attributed to the target declaration, is evaluated once, and yields no `TcIR` |
 | `TC-UNIT-CT-0004` | `test_local_const` | §5.2 function-local `const` evaluation, later-local reference and cache |
+| `TC-UNIT-CT-0005` | `test_ct_enum_start_order` | §4.10 CT roots start in `module_order`; an earlier module declaration failure precedes a later module enum failure |
 
 ### L1 enum tests (`tc_enum_test`)
 
 | Case ID | Mode | Pins |
 | --- | --- | --- |
 | `TC-UNIT-ENUM-0001` | `frontend` | §3.7.1 enum syntax, nominal identity, fixed-width underlying types, scoped variants, visibility and `TC_CE_EMPTY_ENUM`/`TC_CE_DUPLICATE_ENUMERATOR`/`TC_CE_ENUM_UNDERLYING_TYPE` |
-| `TC-UNIT-ENUM-0002` | `ct` | §3.7.1/§3.10 default and explicit values, previous-variant references, duplicate/range/auto-increment failures and `TC_CE_ENUM_VALUE_RANGE` |
+| `TC-UNIT-ENUM-0002` | `ct` | §3.7.1/§3.10 default and explicit values, previous-variant references, duplicate/range/auto-increment failures, signed `-1` wrap-before-duplicate checking and `TC_CE_ENUM_VALUE_RANGE` |
 | `TC-UNIT-ENUM-0003` | `ir` | §3.7.1 enum-to-underlying lowering for fields, constants and objects while preserving the frozen IR shape |
 
 ### L1/L2 VM tests (`tc_vm_test`)

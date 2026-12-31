@@ -134,7 +134,7 @@ python3 tests/adversarial/module_path_adversary.py --surface-only \
 | `ir.enum` | 枚举字段、常量和对象到底层整数的冻结 IR lowering |
 | `vm.enum` | W32/W64 正负向、导入/私有、比较/cast/switch/指针与全部位模式 |
 | `conformance.enum` | 四 AOT profile 执行、ABI、汇编确定性与 VM 一致性 |
-| `adversarial.enum` | 独立值/类型/可见性/lowering/诊断顺序 Oracle 与 `G17-MUT-14`–`G17-MUT-18` 正式变异 |
+| `adversarial.enum` | 全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 顺序、精确诊断、名义/可见性、比较/switch/sizeof、四 profile AOT ABI 边界与 `G17-MUT-14`–`G17-MUT-18` 正式变异 |
 
 G17c 的 `runtime.heap`、`vm.heap`、`conformance.std_mem` 和 `adversarial.g17`
 已在 PhaseSpec 中冻结，尚未实现。
@@ -288,7 +288,8 @@ RSS 混入 core、类型化 stress/可复现/ASan/长分支证据漂移、closeo
 静态存储共享、别名重复、最长前缀、`std` 保留根、悬空候选失败关闭、v1 隐式 source root 延迟绑定、
 AOT 嵌套 import 输出别名，以及 `tc --test` 预扫描的首匹配和每测试目录/include/source root 隔离。
 
-`adversarial.enum` 使用独立枚举值、名义类型、可见性、ABI/lowering 与诊断顺序模型，并执行
+`adversarial.enum` 使用独立枚举值、字面量/const_expr、哈希碰撞、跨模块 CT 启动顺序、
+精确诊断位置、名义类型、可见性、比较/switch/sizeof 与四 profile ABI 边界模型，并执行
 `G17-MUT-14`–`G17-MUT-18` 正式源码变异；证据写入 `.tmp/g17b-mutations/`。
 
 ### 前端内存与 Parse 热点（0.0.52）
@@ -680,7 +681,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - 默认构建注册 186 项 CTest（fast 101）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 202 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举前端、CT、诊断与底层整数 lowering，六项聚焦 CTest、独立 Oracle 和五项正式变异通过。按当前要求不创建 G17b tag，catalog 中 G17b 尚未关闭；M2–M4/G17c 产品实现尚未开始。
+- 0.0.54/G17 M0 v2 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举前端、CT、诊断与底层整数 lowering，六项聚焦 CTest、独立 Oracle、五项正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。按当前要求不创建 G17b tag，catalog 中 G17b 尚未关闭；M2–M4/G17c 产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。
