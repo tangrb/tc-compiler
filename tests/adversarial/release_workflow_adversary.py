@@ -25,6 +25,7 @@ WORKFLOWS = (
     ".github/workflows/nightly.yml",
     ".github/workflows/release-evidence.yml",
     ".github/workflows/g17a-evidence.yml",
+    ".github/workflows/g17b-evidence.yml",
 )
 
 
@@ -538,6 +539,38 @@ def g17a_structure_failures(text: str) -> list[str]:
         failures.append("G17a evidence build must retain full CTest registration")
     if "continue-on-error" in text:
         failures.append("G17a evidence workflow must not fail open")
+    return failures
+
+
+def g17b_structure_failures(text: str) -> list[str]:
+    failures: list[str] = []
+    for needle in (
+            "workflow_dispatch:",
+            "permissions:\n  contents: read",
+            "id-token: write", "attestations: write",
+            "fetch-depth: 0",
+            ".github/scripts/required-tools.sh",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DTC_FRONTEND_MEMORY_STATS=ON",
+            "tests/closeout.py",
+            "--closeout-state",
+            "tests/tools/g17b_evidence.py",
+            '--repository "$GITHUB_REPOSITORY"',
+            "--workflow .github/workflows/g17b-evidence.yml",
+            '--run-id "$GITHUB_RUN_ID"',
+            '--event "$GITHUB_EVENT_NAME"',
+            '--ref "$GITHUB_REF"',
+            "--rollback-tag gate-v0.0.54-g17b",
+            "subject-path: .tmp/g17b-evidence/evidence.json",
+            "name: g17b-evidence"):
+        if needle not in text:
+            failures.append(f"G17b evidence workflow lacks {needle!r}")
+    if "pull_request:" in text or "push:" in text:
+        failures.append("G17b evidence workflow must be manual-only")
+    if "TC_ENABLE_AOT_TESTS=OFF" in text:
+        failures.append("G17b evidence build must retain full CTest registration")
+    if "continue-on-error" in text:
+        failures.append("G17b evidence workflow must not fail open")
     return failures
 
 
@@ -1263,6 +1296,29 @@ def main() -> int:
                 "permissions:\n  contents: write\n", 1))):
         check(mutated != g17a and bool(g17a_structure_failures(mutated)),
               f"G17a evidence mutation was not rejected: {name}")
+
+    g17b = (ROOT / WORKFLOWS[7]).read_text(encoding="utf-8")
+    check(not g17b_structure_failures(g17b),
+          f"G17b evidence baseline rejected: {g17b_structure_failures(g17b)}")
+    for name, mutated in (
+            ("g17b-manual-only", g17b.replace(
+                "  workflow_dispatch:\n", "  workflow_dispatch:\n  push:\n", 1)),
+            ("g17b-attestation-missing", g17b.replace(
+                "subject-path: .tmp/g17b-evidence/evidence.json", "", 1)),
+            ("g17b-artifact-drift", g17b.replace(
+                "name: g17b-evidence", "name: forged-g17b-evidence", 1)),
+            ("g17b-closeout-missing", g17b.replace(
+                "tests/closeout.py", "true", 1)),
+            ("g17b-generator-bypass", g17b.replace(
+                "tests/tools/g17b_evidence.py", "true", 1)),
+            ("g17b-aot-off", g17b.replace(
+                "-DTC_FRONTEND_MEMORY_STATS=ON",
+                "-DTC_ENABLE_AOT_TESTS=OFF -DTC_FRONTEND_MEMORY_STATS=ON", 1)),
+            ("g17b-default-write", g17b.replace(
+                "permissions:\n  contents: read\n",
+                "permissions:\n  contents: write\n", 1))):
+        check(mutated != g17b and bool(g17b_structure_failures(mutated)),
+              f"G17b evidence mutation was not rejected: {name}")
 
     catalog = release_catalog.load_catalog()
     check(release_catalog.find_release(catalog, "v0.0.56")["id"] == "R2",
