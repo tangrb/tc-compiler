@@ -20,7 +20,7 @@
     },
     {
       "id": "G17b",
-      "tag": "gate-v0.0.54-g17b",
+      "tag": "gate-v0.0.54-g17b-r1",
       "title": "最小核心枚举",
       "depends_on": ["G16c"],
       "product_outcome": "TC 程序可以声明名义整数枚举、使用限定枚举器，并在 SEM/CT 保持类型安全后降低为底层整数；switch 按底层整数值映射。",

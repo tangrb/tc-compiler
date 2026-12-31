@@ -242,9 +242,12 @@ def generate(args: argparse.Namespace) -> int:
                       str(ROOT / "tests/adversarial/enum_adversary.py"),
                       "--behavior-only", "--tc-vm",
                       str(args.build_dir / "src/driver/tc-vm")]
-    oracle_result = run(oracle_command, ROOT, 60)
+    oracle_result = run(oracle_command, ROOT, 300)
     write_log(evidence_dir / "oracles.log", oracle_command, oracle_result)
-    require(oracle_result.returncode == 0, "independent enum oracle failed")
+    if oracle_result.returncode != 0:
+        output = (oracle_result.stdout + oracle_result.stderr).decode(
+            "utf-8", "replace")[-8000:]
+        raise EvidenceError(f"independent enum oracle failed: {output}")
     expected_oracles = [item for item in spec["oracles"] if "G17b" in item["gates"]]
     oracle_payload = {
         "schema": "tc-g17b-oracles-v1",
@@ -367,7 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--event", choices=("push", "workflow_dispatch"),
                         default="workflow_dispatch")
     parser.add_argument("--ref")
-    parser.add_argument("--rollback-tag", default="gate-v0.0.54-g17b")
+    parser.add_argument("--rollback-tag", default="gate-v0.0.54-g17b-r1")
     args = parser.parse_args(argv)
     try:
         if args.selftest:

@@ -165,7 +165,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
 - 0.0.53 G16c 已 PASS：M0–M4 全部完成，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`e621cff2`/`gate-v0.0.53-g16c` 保留为历史证据。
 - 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
-- 0.0.54/G17 M0 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举 SYN/SEM/CT/IR lowering、四个枚举诊断、W32/W64 与四 AOT profile 一致性，六项聚焦 CTest、独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b` 已创建；签名 CI evidence 待生成，catalog 保持 planned。枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance；G17c 产品行为尚未实现。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact。
+- 0.0.54/G17 M0 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举 SYN/SEM/CT/IR lowering、四个枚举诊断、W32/W64 与四 AOT profile 一致性，六项聚焦 CTest、独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r1` 已创建；签名 CI evidence 待生成，catalog 保持 planned。枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance；G17c 产品行为尚未实现。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact。
 
 ### 实现边界与门禁
 

@@ -560,7 +560,7 @@ def g17b_structure_failures(text: str) -> list[str]:
             '--run-id "$GITHUB_RUN_ID"',
             '--event "$GITHUB_EVENT_NAME"',
             '--ref "$GITHUB_REF"',
-            "--rollback-tag gate-v0.0.54-g17b",
+            "--rollback-tag gate-v0.0.54-g17b-r1",
             "subject-path: .tmp/g17b-evidence/evidence.json",
             "name: g17b-evidence"):
         if needle not in text:
