@@ -70,9 +70,10 @@ def git(*args: str) -> str:
     return result.stdout.decode("utf-8", "replace").strip()
 
 
-def run(command: list[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess:
+def run(command: list[str], cwd: Path, timeout: int = 300,
+        env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(command, cwd=cwd, check=False, capture_output=True,
-                          timeout=timeout)
+                          timeout=timeout, env=env)
 
 
 def write_log(path: Path, command: list[str], result: subprocess.CompletedProcess) -> None:
@@ -242,7 +243,11 @@ def generate(args: argparse.Namespace) -> int:
                       str(ROOT / "tests/adversarial/enum_adversary.py"),
                       "--behavior-only", "--tc-vm",
                       str(args.build_dir / "src/driver/tc-vm")]
-    oracle_result = run(oracle_command, ROOT, 300)
+    oracle_env = dict(os.environ)
+    oracle_env["TC_BUILD_DIR"] = str(args.build_dir.resolve())
+    oracle_env["TC_TOOLCHAIN_JSON"] = str(
+        (args.build_dir / "tc-toolchain.json").resolve())
+    oracle_result = run(oracle_command, ROOT, 300, env=oracle_env)
     write_log(evidence_dir / "oracles.log", oracle_command, oracle_result)
     if oracle_result.returncode != 0:
         output = (oracle_result.stdout + oracle_result.stderr).decode(
@@ -370,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--event", choices=("push", "workflow_dispatch"),
                         default="workflow_dispatch")
     parser.add_argument("--ref")
-    parser.add_argument("--rollback-tag", default="gate-v0.0.54-g17b-r1")
+    parser.add_argument("--rollback-tag", default="gate-v0.0.54-g17b-r2")
     args = parser.parse_args(argv)
     try:
         if args.selftest:

@@ -16,6 +16,7 @@ jobs:
       attestations: write
     env:
       TC_TEST_JOBS: 4
+      TC_BUILD_DIR: build
 
     steps:
       - name: Checkout repository
@@ -62,7 +63,7 @@ jobs:
             --run-id "$GITHUB_RUN_ID" \
             --event "$GITHUB_EVENT_NAME" \
             --ref "$GITHUB_REF" \
-            --rollback-tag gate-v0.0.54-g17b-r1
+            --rollback-tag gate-v0.0.54-g17b-r2
 
       - name: Attest G17b evidence
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
