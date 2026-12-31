@@ -28,7 +28,7 @@
 | R3 | G20、G21、G22 | `v0.0.59` |
 | R4 | G23a、G23b（条件）、G24 | `v0.0.61` |
 
-R2 当前状态：G16c 已 PASS；0.0.54/G17 M0 已冻结，M1a/G17a baseline 已通过本地全量验证与 closeout，扩展对抗加固已通过构建、聚焦/fast/全套对抗验证，固定 evidence workflow 已就位，annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；实际 CI artifact 取得前不标记 catalog passed。G17b/G17c 尚未实现。
+R2 当前状态：G16c 已 PASS；0.0.54/G17 M0 已冻结，M1a/G17a baseline 已通过本地全量验证与 closeout，扩展对抗加固已通过构建、聚焦/fast/全套对抗验证，固定 evidence workflow 已就位，annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI artifact 已取得并验证，catalog 已标记 G17a passed。G17b/G17c 尚未实现。
 
 ## 3. Tag 规则
 

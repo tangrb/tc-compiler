@@ -702,7 +702,14 @@ def selftest() -> int:
         _git(root, "add", ".")
         _git(root, "commit", "-qm", "base")
         gate_commit = _git(root, "rev-parse", "HEAD")
-        _git(root, "tag", "-a", "gate-v0.0.54-g17a", "-m", "G17a", gate_commit)
+        spec = g17_evidence.g17_contract.validate_phase_spec(
+            g17_evidence.load_json(g17_evidence.PHASE_SPEC_PATH))
+        spec["status"] = "frozen"
+        spec["freeze"]["frozen"] = True
+        spec["freeze"]["commit"] = "a" * 40
+        gate_tag = next(gate["tag"] for gate in spec["gates"]
+                        if gate["id"] == "G17a")
+        _git(root, "tag", "-a", gate_tag, "-m", "G17a", gate_commit)
         _write(root / "candidate", "candidate\n")
         _git(root, "add", ".")
         _git(root, "commit", "-qm", "candidate")
@@ -713,11 +720,6 @@ def selftest() -> int:
         for name in ("candidate.bin", "g11.json", "host.json"):
             _write(bundle / name, name + "\n")
         _write(bundle / "proof.log", "passed\n")
-        spec = g17_evidence.g17_contract.validate_phase_spec(
-            g17_evidence.load_json(g17_evidence.PHASE_SPEC_PATH))
-        spec["status"] = "frozen"
-        spec["freeze"]["frozen"] = True
-        spec["freeze"]["commit"] = "a" * 40
         sample = g17_evidence._sample(spec, "G17a", bundle)
         sample["commit"] = gate_commit
         sample["provenance"]["run_id"] = 21
@@ -753,7 +755,7 @@ def selftest() -> int:
                     "version": "0.0.54", "status": "passed", "phase_spec": None,
                     "gates": [
                         {"id": "G17a", "status": "passed",
-                         "tag": "gate-v0.0.54-g17a", "commit": gate_commit,
+                         "tag": gate_tag, "commit": gate_commit,
                          "evidence": {
                              "schema": "tc-gate-evidence-ref-v1",
                              "workflow": ".github/workflows/ci.yml",
@@ -865,8 +867,8 @@ def selftest() -> int:
         _expect_failure(lambda: verify_manifest(verify_args),
                         "artifact content tampering was accepted")
         _write(bundle / "candidate.bin", "candidate.bin\n")
-        _git(root, "tag", "-d", "gate-v0.0.54-g17a")
-        _git(root, "tag", "gate-v0.0.54-g17a", gate_commit)
+        _git(root, "tag", "-d", gate_tag)
+        _git(root, "tag", gate_tag, gate_commit)
         _expect_failure(lambda: verify_manifest(verify_args),
                         "lightweight gate tag was accepted")
     print(f"{CASE_ID}: release evidence create/verify and negative mutations passed")

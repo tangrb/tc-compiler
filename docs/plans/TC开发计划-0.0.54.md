@@ -92,7 +92,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - AOT driver、`tc --test`、诊断 JSON 和显示路径同步；
 - 生成 G17a evidence 和 `gate-v0.0.54-g17a-r2`。
 
-当前状态：四项 G17a 产品 CTest、独立 Oracle 与七项正式变异通过；扩展对抗覆盖 source root 顺序/预算、硬链接/symlink 身份、静态存储共享、首匹配、v1 隐式 source root 延迟绑定、AOT 嵌套输入别名和 `tc --test` 每测试隔离。annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。
+当前状态：四项 G17a 产品 CTest、独立 Oracle 与七项正式变异通过；扩展对抗覆盖 source root 顺序/预算、硬链接/symlink 身份、静态存储共享、首匹配、v1 隐式 source root 延迟绑定、AOT 嵌套输入别名和 `tc --test` 每测试隔离。annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 已通过，catalog 中 G17a 为 passed。
 
 ### M1b：实现 G17b
 
