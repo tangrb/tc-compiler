@@ -79,7 +79,8 @@ def add_artifact(evidence_dir: Path, artifacts: list[dict], role: str,
     destination = evidence_dir / relative
     destination.parent.mkdir(parents=True, exist_ok=True)
     if source is not None:
-        shutil.copyfile(source, destination)
+        if source != destination:
+            shutil.copyfile(source, destination)
     elif data is not None:
         destination.write_bytes(data)
     else:
@@ -103,7 +104,7 @@ def run_test(build: Path, name: str, evidence_dir: Path,
     write_log(log, command, result)
     require(result.returncode == 0, f"{name} failed; see {log}")
     item = add_artifact(evidence_dir, artifacts, f"test:{name}",
-                        log.relative_to(evidence_dir).as_posix())
+                        log.relative_to(evidence_dir).as_posix(), source=log)
     return {"name": name, "command": " ".join(command), "result": "pass",
             "evidence": ref(item)}
 
@@ -131,7 +132,8 @@ def run_profiles(vm: Path, aot: Path, evidence_dir: Path,
                 require(result.returncode == 0 and result.stdout == b"17\n",
                         f"profile {profile} failed; see {log}")
                 item = add_artifact(evidence_dir, artifacts, f"profile:{profile}",
-                                    log.relative_to(evidence_dir).as_posix())
+                                    log.relative_to(evidence_dir).as_posix(),
+                                    source=log)
                 evidence.append(ref(item))
             else:
                 assembly = work / f"{profile}.s"
@@ -143,7 +145,8 @@ def run_profiles(vm: Path, aot: Path, evidence_dir: Path,
                         assembly.stat().st_size > 0,
                         f"profile {profile} failed; see {log}")
                 item = add_artifact(evidence_dir, artifacts, f"profile:{profile}",
-                                    log.relative_to(evidence_dir).as_posix())
+                                    log.relative_to(evidence_dir).as_posix(),
+                                    source=log)
                 evidence.append(ref(item))
                 asm_item = add_artifact(
                     evidence_dir, artifacts, f"profile-artifact:{profile}",
@@ -217,7 +220,7 @@ def generate(args: argparse.Namespace) -> int:
     write_log(evidence_dir / "oracles.log", oracle_command, oracle_result)
     require(oracle_result.returncode == 0, "independent module-path oracle failed")
     oracle_artifact = add_artifact(evidence_dir, artifacts, "oracles",
-                                   "oracles.json")
+                                   "oracles.json", source=oracle_path)
     expected_oracles = [item for item in spec["oracles"] if "G17a" in item["gates"]]
     oracles = [{"id": item["id"], "kind": item["kind"], "result": "pass",
                 "evidence": ref(oracle_artifact)} for item in expected_oracles]
@@ -290,13 +293,41 @@ def generate(args: argparse.Namespace) -> int:
     return 0
 
 
+def selftest() -> int:
+    with tempfile.TemporaryDirectory(prefix="g17a-evidence-selftest-",
+                                     dir=TMP_ROOT) as tmp:
+        evidence_dir = Path(tmp)
+        log = evidence_dir / "tests" / "sample.log"
+        log.parent.mkdir(parents=True)
+        log.write_text("passed\n", encoding="utf-8")
+        artifacts: list[dict] = []
+        item = add_artifact(evidence_dir, artifacts, "test:sample",
+                            "tests/sample.log", source=log)
+        require(item["sha256"] == digest(log) and item["size"] == log.stat().st_size,
+                "existing artifact was not hashed in place")
+        data_item = add_artifact(evidence_dir, artifacts, "data:sample",
+                                 "data/sample.txt", data=b"ok\n")
+        require(data_item["sha256"] == hashlib.sha256(b"ok\n").hexdigest(),
+                "data artifact digest drifted")
+        try:
+            add_artifact(evidence_dir, artifacts, "invalid:sample",
+                         "invalid/sample.txt")
+        except EvidenceError:
+            pass
+        else:
+            raise EvidenceError("artifact without source or data was accepted")
+    print("tc-g17a-evidence: artifact selftest passed")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build-dir", type=Path, required=True)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--mutations-dir", type=Path, required=True)
+    parser.add_argument("--selftest", action="store_true")
+    parser.add_argument("--build-dir", type=Path)
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--mutations-dir", type=Path)
     parser.add_argument("--closeout-state", type=Path)
-    parser.add_argument("--repository", required=True)
+    parser.add_argument("--repository")
     parser.add_argument("--workflow", default=".github/workflows/ci.yml")
     parser.add_argument("--run-id", type=int, default=1)
     parser.add_argument("--event", choices=("push", "workflow_dispatch"),
@@ -305,6 +336,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rollback-tag", default="gate-v0.0.54-g17a-r1")
     args = parser.parse_args(argv)
     try:
+        if args.selftest:
+            return selftest()
+        missing = [name for name, value in (
+            ("--build-dir", args.build_dir),
+            ("--output-dir", args.output_dir),
+            ("--mutations-dir", args.mutations_dir),
+            ("--repository", args.repository),
+        ) if value is None]
+        if missing:
+            parser.error("the following arguments are required: " + ", ".join(missing))
         return generate(args)
     except (EvidenceError, OSError, subprocess.SubprocessError,
             g17_evidence.G17EvidenceError) as exc:
