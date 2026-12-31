@@ -4,7 +4,7 @@
 
 本文规定 TC 编译器从 0.0.51 到 0.0.61 的产品结果、工程阶段、依赖顺序、门禁与发布列车。它是开发规划，不改变当前语言契约；任一版本涉及语法、opcode、诊断、ABI 或可观察语义变化时，必须先冻结对应版本的标准与设计，再进入实现。
 
-当前已发布基线为 0.0.52 工具链，语言与契约为 0.0.50/2，G0–G16c 全部通过，v0.0.52 已正式发布。0.0.53/G16c 已 PASS，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；0.0.54/G17 M0 v2 已冻结，M1a/G17a 已关闭，M1b/G17b 已实现并通过六项聚焦测试、独立 Oracle、五项正式变异、扩展对抗与收尾验证，覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 待生成，catalog 保持 planned，G17c 尚未进入产品实现；0.0.48–0.0.51 已交付范围、标准、设计与门禁结论不变。
+当前已发布基线为 0.0.52 工具链，语言与契约为 0.0.50/2，G0–G16c 全部通过，v0.0.52 已正式发布。0.0.53/G16c 已 PASS，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；0.0.54/G17 M0 v2 已冻结，M1a/G17a 已关闭，M1b/G17b 已实现并通过六项聚焦测试、独立 Oracle、五项正式变异、扩展对抗与收尾验证，覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed，G17c 尚未进入产品实现；0.0.48–0.0.51 已交付范围、标准、设计与门禁结论不变。
 
 目标架构以 [TC 原生编译器设计说明书 0.0.46](../designs/TC原生编译器设计说明书-0.0.46.md) 为准，验证要求以 [TC 开发测试计划 0.0.46](TC开发测试计划-0.0.46.md) 为准。各阶段共同接口、状态模型、不变量、失败语义和验收设计以 [TC 阶段共同契约 0.0.51–0.0.61](../designs/TC阶段共同契约-0.0.51-0.0.61.md) 为准。
 

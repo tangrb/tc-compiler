@@ -2,7 +2,7 @@
 
 ## 0. 文档定位
 
-- 文档状态：M0 已冻结；M1a/G17a 已关闭，M1b/G17b 已实现并通过聚焦测试、独立 Oracle、正式变异、扩展对抗与收尾验证；annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 待生成，catalog 保持 planned，G17c 尚未进入实现。
+- 文档状态：M0 已冻结；M1a/G17a 已关闭，M1b/G17b 已实现并通过聚焦测试、独立 Oracle、正式变异、扩展对抗与收尾验证；annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed，G17c 尚未进入实现。
 - 前置条件：0.0.53 工具链与 G16c 已通过，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 - 工具链版本目标：`0.0.54`；语言版本目标：`0.0.54`；契约版本目标：`3`。
 - 验收门禁：G17a（Package 模型与模块路径）、G17b（枚举）、G17c（动态内存与 `std.mem`）；发布列车：R2，正式 Release 仍为 `v0.0.56`。
@@ -103,7 +103,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - 增加 4 个诊断码并更新生成表；
 - 生成 G17b evidence 和 `gate-v0.0.54-g17b-r2`。
 
-当前状态：枚举 SYN/SEM/CT/IR lowering、四个诊断和六项聚焦 CTest 已实现；W32/W64、四 AOT profile、ABI、确定性、独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 待生成，catalog 保持 planned。
+当前状态：枚举 SYN/SEM/CT/IR lowering、四个诊断和六项聚焦 CTest 已实现；W32/W64、四 AOT profile、ABI、确定性、独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed。
 
 ### M2：G17c 基础（依赖 M1a，不依赖 M1b）
 

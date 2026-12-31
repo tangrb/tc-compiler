@@ -1,6 +1,6 @@
 {
   "schema": "tc-release-catalog-v2",
-  "catalog_revision": 5,
+  "catalog_revision": 6,
   "trains": [
     {
       "id": "R0",
@@ -105,10 +105,19 @@
             },
             {
               "id": "G17b",
-              "status": "planned",
-              "tag": "gate-v0.0.54-g17b",
-              "commit": null,
-              "evidence": null
+              "status": "passed",
+              "tag": "gate-v0.0.54-g17b-r2",
+              "commit": "574c7808cf1a2eb1705b9da9bcc280781a0ca49f",
+              "evidence": {
+                "schema": "tc-gate-evidence-ref-v1",
+                "workflow": ".github/workflows/g17b-evidence.yml",
+                "run_id": 53000142068,
+                "event": "workflow_dispatch",
+                "ref": "refs/heads/tc-0.0.54",
+                "artifact": "g17b-evidence",
+                "path": "evidence.json",
+                "sha256": "47ea818720d1aae4306bf521ac95e8f621e040d01fd49acf8086f47b96402a76"
+              }
             },
             {
               "id": "G17c",

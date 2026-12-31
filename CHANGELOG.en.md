@@ -7,6 +7,7 @@
 - Froze the 0.0.54/G17 M0 v2 contract, the G17a/G17b/G17c three-gate structure, the 91-code diagnostic set and the Gate/Phase/Release Evidence model.
 - Delivered M1a/G17a: source roots/packages, dotted module paths, the private `std.*` root and project/driver/diagnostic integration; the release catalog records G17a as `passed`.
 - Delivered M1b/G17b: minimal enums, nominal types, CT/IR lowering, four enum diagnostics, W32/W64 and four-profile AOT parity, expanded adversarial coverage, formal source mutations, closeout validation and a Gate Evidence workflow.
+- G17b signed evidence passes; annotated revision tag `gate-v0.0.54-g17b-r2` is bound to evidence commit `574c7808`, and the release catalog records G17b as `passed`.
 - G17c remains unimplemented; the R2 formal release remains `v0.0.56`.
 
 ## [0.0.52]
