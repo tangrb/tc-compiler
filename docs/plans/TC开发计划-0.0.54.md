@@ -47,7 +47,7 @@ var p: ptr<int32> = call std.mem.alloc_i32, 4
 
 | Gate | 能力 | 依赖 | Tag |
 | --- | --- | --- | --- |
-| G17a | Package 模型、点号模块路径与命名空间 | G16c | `gate-v0.0.54-g17a` |
+| G17a | Package 模型、点号模块路径与命名空间 | G16c | `gate-v0.0.54-g17a-r1` |
 | G17b | 最小核心枚举 | G16c | `gate-v0.0.54-g17b` |
 | G17c | 动态内存与 `std.mem` | G17a | `gate-v0.0.54-g17c` |
 
@@ -90,9 +90,9 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - 旧单组件 import 保持 importer directory → include roots；
 - `std.*` 私有只读 source root；
 - AOT driver、`tc --test`、诊断 JSON 和显示路径同步；
-- 生成 G17a evidence 和 `gate-v0.0.54-g17a`。
+- 生成 G17a evidence 和 `gate-v0.0.54-g17a-r1`。
 
-当前状态：四项 G17a 产品 CTest、独立 Oracle 与七项正式变异通过；扩展对抗覆盖 source root 顺序/预算、硬链接/symlink 身份、静态存储共享、首匹配、v1 隐式 source root 延迟绑定、AOT 嵌套输入别名和 `tc --test` 每测试隔离。annotated gate tag `gate-v0.0.54-g17a` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。
+当前状态：四项 G17a 产品 CTest、独立 Oracle 与七项正式变异通过；扩展对抗覆盖 source root 顺序/预算、硬链接/symlink 身份、静态存储共享、首匹配、v1 隐式 source root 延迟绑定、AOT 嵌套输入别名和 `tc --test` 每测试隔离。annotated gate tag `gate-v0.0.54-g17a-r1` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。
 
 ### M1b：实现 G17b
 

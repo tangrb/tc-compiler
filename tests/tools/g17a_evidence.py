@@ -302,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--event", choices=("push", "workflow_dispatch"),
                         default="workflow_dispatch")
     parser.add_argument("--ref")
-    parser.add_argument("--rollback-tag", default="gate-v0.0.54-g17a")
+    parser.add_argument("--rollback-tag", default="gate-v0.0.54-g17a-r1")
     args = parser.parse_args(argv)
     try:
         return generate(args)

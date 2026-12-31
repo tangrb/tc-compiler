@@ -466,12 +466,27 @@ def check_release_catalog_consistency(failures: list[str], repo: Path = REPO) ->
                 failures.append(f"{relative}: PhaseSpec version does not match release catalog")
                 continue
             if train.get("status") != "released":
-                expected = {(gate.get("id"), gate.get("tag"))
-                            for gate in phase.get("gates", [])}
-                actual = {(gate.get("id"), gate.get("tag"))
-                          for gate in spec.get("gates", [])}
-                if actual != expected:
+                catalog_gates = {gate.get("id"): gate
+                                 for gate in phase.get("gates", [])}
+                spec_gates = {gate.get("id"): gate
+                              for gate in spec.get("gates", [])}
+                if set(catalog_gates) != set(spec_gates):
                     failures.append(f"{relative}: gate identity does not match release catalog")
+                    continue
+                for gate_id, catalog_gate in catalog_gates.items():
+                    expected_tag = catalog_gate.get("tag")
+                    actual_tag = spec_gates[gate_id].get("tag")
+                    if catalog_gate.get("status") == "passed":
+                        matches = actual_tag == expected_tag
+                    elif isinstance(expected_tag, str) and isinstance(actual_tag, str):
+                        matches = actual_tag == expected_tag or re.fullmatch(
+                            re.escape(expected_tag) + r"-r[1-9][0-9]*", actual_tag) is not None
+                    else:
+                        matches = False
+                    if not matches:
+                        failures.append(
+                            f"{relative}: gate identity does not match release catalog")
+                        break
 
 
 def check_current_document_state(failures: list[str], repo: Path = REPO) -> None:
@@ -587,6 +602,26 @@ def selftest() -> int:
         if not any("gate identity does not match release catalog" in item
                    for item in failures):
             print("FAIL: release catalog selftest missed PhaseSpec drift", file=sys.stderr)
+            return 1
+        failures.clear()
+        revision = json.loads((repo / "docs" / "plans" /
+                               "TC-PhaseSpec-1.2.3.json").read_text(encoding="utf-8"))
+        revision["gates"][0]["tag"] = "gate-v1.2.3-g1-r1"
+        (repo / "docs" / "plans" / "TC-PhaseSpec-1.2.3.json").write_text(
+            json.dumps(revision), encoding="utf-8")
+        check_release_catalog_consistency(failures, repo)
+        if failures:
+            print("FAIL: release catalog selftest rejected pending revision tag",
+                  file=sys.stderr)
+            return 1
+        revision["gates"][0]["tag"] = "gate-v1.2.3-g1-r0"
+        (repo / "docs" / "plans" / "TC-PhaseSpec-1.2.3.json").write_text(
+            json.dumps(revision), encoding="utf-8")
+        check_release_catalog_consistency(failures, repo)
+        if not any("gate identity does not match release catalog" in item
+                   for item in failures):
+            print("FAIL: release catalog selftest accepted invalid revision tag",
+                  file=sys.stderr)
             return 1
     print("documentation independence selftest: OK")
     return 0

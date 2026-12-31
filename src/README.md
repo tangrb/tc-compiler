@@ -177,7 +177,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   and three independent audits run in parallel.
 - G0–G16c are PASS; versions 0.0.48 through 0.0.52 are released.
 - G16c is PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied.
-- G17 M0 v2 is frozen with language 0.0.54/contract 3. M1a/G17a, its four focused CTests, the full local CTest suite, closeout and the full adversarial suite pass. Annotated gate tag `gate-v0.0.54-g17a` is created; signed CI evidence and catalog promotion remain pending. G17b/G17c product behavior is not implemented.
+- G17 M0 v2 is frozen with language 0.0.54/contract 3. M1a/G17a, its four focused CTests, the full local CTest suite, closeout and the full adversarial suite pass. Annotated gate tag `gate-v0.0.54-g17a-r1` is created; signed CI evidence and catalog promotion remain pending. G17b/G17c product behavior is not implemented.
 - Wall-clock time remains observational; no universal compile-time improvement is claimed.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and
