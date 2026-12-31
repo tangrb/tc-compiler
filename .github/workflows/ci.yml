@@ -99,7 +99,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Download Linux statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-stats
           path: .tmp/build-artifact
@@ -173,7 +173,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Download Linux statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-stats
           path: .tmp/build-artifact
@@ -223,7 +223,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download Linux statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-stats
           path: .tmp/build-artifact
@@ -236,7 +236,7 @@ jobs:
             --destination "$GITHUB_WORKSPACE"
 
       - name: Download core acceptance shards
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: acceptance-reports-core-Linux-*
           path: .tmp/acceptance/ci-core
@@ -295,7 +295,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Download Linux statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-stats
           path: .tmp/build-artifact
@@ -361,7 +361,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download Linux statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-stats
           path: .tmp/build-artifact
@@ -374,14 +374,14 @@ jobs:
             --destination "$GITHUB_WORKSPACE"
 
       - name: Download gate acceptance shards
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: acceptance-reports-gates-Linux-*
           path: .tmp/acceptance/ci-gates
           merge-multiple: true
 
       - name: Download frontend memory mutation shards
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: frontend-memory-mutations-*
           path: .tmp/frontend-memory-mutation-shards
@@ -407,7 +407,7 @@ jobs:
           if-no-files-found: error
 
       - name: Download G16c mutation shards
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: g16c-mutations-*
           path: .tmp/g16c-mutation-shards
@@ -478,7 +478,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Download Linux statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-stats
           path: .tmp/build-artifact
@@ -537,7 +537,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Download Linux statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-stats
           path: .tmp/build-artifact
@@ -550,7 +550,7 @@ jobs:
             --destination "$GITHUB_WORKSPACE"
 
       - name: Download core acceptance evidence for reuse
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-core-Linux
           path: .tmp/acceptance/ci-closeout
@@ -594,7 +594,7 @@ jobs:
         run: bash .github/scripts/required-tools.sh
 
       - name: Download Linux statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-linux-stats
           path: .tmp/build-artifact
@@ -1026,7 +1026,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download macOS statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-macos-stats
           path: .tmp/build-artifact
@@ -1039,61 +1039,61 @@ jobs:
             --destination "$GITHUB_WORKSPACE"
 
       - name: Download macOS frontend memory time evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16-host-ctest
           path: .tmp/acceptance/ci-host
 
       - name: Download macOS G16c host acceptance
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16c-host-ctest
           path: .tmp/acceptance/ci-g16c-host
 
       - name: Download G16 long-branch evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16-long-branch
           path: .tmp/g16-long-branch
 
       - name: Download core acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-core-Linux
           path: .tmp/acceptance/ci-core
 
       - name: Download gate acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-gates-Linux
           path: .tmp/acceptance/ci-gates
 
       - name: Download closeout acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-closeout-Linux
           path: .tmp/acceptance/ci-closeout
 
       - name: Download frontend memory mutation records
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-memory-mutations
           path: .tmp/frontend-memory-mutations
 
       - name: Download prepared G16 reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16-prepared-reports
           path: .tmp
 
       - name: Download prepared G16 stress evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16-prepared-stress
           path: .tmp
 
       - name: Download prepared G16 ASan evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16-prepared-asan
           path: .tmp
@@ -1247,7 +1247,7 @@ jobs:
           echo "G16C_TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Download macOS statistics build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-macos-stats
           path: .tmp/build-artifact
@@ -1260,7 +1260,7 @@ jobs:
             --destination "$GITHUB_WORKSPACE"
 
       - name: Download macOS Stats-OFF companion build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-macos-time
           path: .tmp/build-time-artifact
@@ -1273,43 +1273,43 @@ jobs:
             --destination "$GITHUB_WORKSPACE"
 
       - name: Download G16c host acceptance
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16c-host-ctest
           path: .tmp/acceptance/ci-g16c-host
 
       - name: Download core acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-core-Linux
           path: .tmp/acceptance/ci-core
 
       - name: Download gate acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-gates-Linux
           path: .tmp/acceptance/ci-gates
 
       - name: Download closeout acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-closeout-Linux
           path: .tmp/acceptance/ci-closeout
 
       - name: Download G16c mutation records
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16c-mutations
           path: .tmp/g16c-mutations
 
       - name: Download G16c reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16c-reports
           path: .tmp/g16c-reports
 
       - name: Download G16c ASan evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16c-asan
           path: .tmp/g16c-asan
@@ -1368,37 +1368,37 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Download core acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-core-Linux
           path: .tmp/acceptance/ci-core
 
       - name: Download gate acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-gates-Linux
           path: .tmp/acceptance/ci-gates
 
       - name: Download closeout acceptance reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: acceptance-reports-closeout-Linux
           path: .tmp/acceptance/ci-closeout
 
       - name: Download macOS frontend memory time evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16-host-ctest
           path: .tmp/acceptance/ci-host
 
       - name: Download macOS G16c host acceptance
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: g16c-host-ctest
           path: .tmp/acceptance/ci-g16c-host
 
       - name: Download measurement host report
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: measurement-host-report
           path: .tmp/measurement-host
