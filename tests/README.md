@@ -667,7 +667,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - 默认构建注册 180 项 CTest（fast 97）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 196 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧 import 兼容、`std.*` 保留根和 VM/AOT/`tc --test`/诊断同步；四项 G17a CTest、独立 Oracle、七项正式变异与扩展对抗覆盖通过。annotated gate tag `gate-v0.0.54-g17a-r1` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。M1b/M2–M4 产品实现尚未开始。
+- 0.0.54/G17 M0 v2 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧 import 兼容、`std.*` 保留根和 VM/AOT/`tc --test`/诊断同步；四项 G17a CTest、独立 Oracle、七项正式变异与扩展对抗覆盖通过。annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。M1b/M2–M4 产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。

@@ -165,7 +165,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
 - 0.0.53 G16c 已 PASS：M0–M4 全部完成，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`e621cff2`/`gate-v0.0.53-g16c` 保留为历史证据。
 - 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
-- 0.0.54/G17 M0 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧 import 兼容、`std.*` 保留根和 VM/AOT/`tc --test`/诊断同步；四项 G17a 验收、独立 Oracle 与七项正式变异通过。扩展对抗覆盖硬链接/symlink 身份、静态存储共享、根预算、首匹配、v1 隐式 source root 延迟绑定和每测试预扫描隔离。annotated gate tag `gate-v0.0.54-g17a-r1` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact；G17b/G17c 产品行为尚未实现。
+- 0.0.54/G17 M0 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧 import 兼容、`std.*` 保留根和 VM/AOT/`tc --test`/诊断同步；四项 G17a 验收、独立 Oracle 与七项正式变异通过。扩展对抗覆盖硬链接/symlink 身份、静态存储共享、根预算、首匹配、v1 隐式 source root 延迟绑定和每测试预扫描隔离。annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact；G17b/G17c 产品行为尚未实现。
 
 ### 实现边界与门禁
 

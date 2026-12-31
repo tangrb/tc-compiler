@@ -11,7 +11,7 @@
   "gates": [
     {
       "id": "G17a",
-      "tag": "gate-v0.0.54-g17a-r1",
+      "tag": "gate-v0.0.54-g17a-r2",
       "title": "点号模块路径与命名空间",
       "depends_on": ["G16c"],
       "product_outcome": "TC 程序可以导入 a.b/std.mem，并以 a.b.f/a.b.S/a.b.K 访问 public 成员；模块身份、std 保留根和驱动预扫描保持一致。",
