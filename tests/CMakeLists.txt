@@ -239,6 +239,9 @@ add_test(NAME adversarial.module_path
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/module_path_adversary.py
                  --check --jobs ${TC_TEST_JOBS}
+                  --tc-vm $<TARGET_FILE:tc-vm>
+                  --tc $<TARGET_FILE:tc>
+                  --aot $<TARGET_FILE:tc-aot>
                  --output-dir ${PROJECT_SOURCE_DIR}/.tmp/g17a-mutations)
 set_tests_properties(adversarial.module_path PROPERTIES
                      LABELS "adversarial;toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE)

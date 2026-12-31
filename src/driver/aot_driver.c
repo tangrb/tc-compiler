@@ -696,6 +696,10 @@ static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
             const char *package_path = NULL;
             int status;
             if (ncomponents > 1u || strcmp(components[0], "std") == 0) {
+                if (ncomponents > 1u && strcmp(components[0], "std") != 0 &&
+                    roots != NULL && roots->implicit_source_error != TC_IMPL_OK) {
+                    return roots->implicit_source_error;
+                }
                 status = tc_module_resolve_dotted_at_fd(
                     arena, importer_parent_fd, importer_path, components,
                     ncomponents, roots != NULL ? roots->source_roots : NULL,

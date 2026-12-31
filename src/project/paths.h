@@ -25,6 +25,7 @@ typedef struct {
     size_t ninclude_roots;
     char *implicit_source;
     int implicit_source_fd;
+    TcImplError implicit_source_error;
     char *stdlib_root;
     int stdlib_fd;
 } TcProjectPaths;

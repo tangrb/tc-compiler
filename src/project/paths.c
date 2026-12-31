@@ -380,9 +380,23 @@ int tc_project_paths_prepare_with_sources(
         const char *implicit = paths->manifest->version == 1
                                    ? "src"
                                    : ".";
-        if (!prepare_root(paths->manifest->root, implicit, 1,
-                          &paths->implicit_source,
-                          &paths->implicit_source_fd, error)) {
+        /* A v1 default source root participates only after a dotted import. */
+        if (paths->manifest->version == 1) {
+            TcProjectPathError implicit_error = {0};
+            if (!prepare_root(paths->manifest->root, implicit, 1,
+                              &paths->implicit_source,
+                              &paths->implicit_source_fd, &implicit_error)) {
+                if (implicit_error.impl == TC_IMPL_OOM) {
+                    fail(error, implicit_error.impl, implicit_error.message);
+                    tc_project_path_error_destroy(&implicit_error);
+                    goto failed;
+                }
+                paths->implicit_source_error = implicit_error.impl;
+                tc_project_path_error_destroy(&implicit_error);
+            }
+        } else if (!prepare_root(paths->manifest->root, implicit, 1,
+                                 &paths->implicit_source,
+                                 &paths->implicit_source_fd, error)) {
             goto failed;
         }
     }

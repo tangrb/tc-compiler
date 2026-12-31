@@ -44,6 +44,7 @@ typedef struct {
     const char *implicit_source_root;
     int implicit_source_fd;
     int implicit_source_first;
+    TcImplError implicit_source_error;
     const char *stdlib_root;
     int stdlib_fd;
     int implicit_source_active;
@@ -1082,6 +1083,11 @@ static void loader_internal(TcLoader *loader) {
 
 static int activate_implicit_source(TcLoader *loader) {
     size_t count;
+    if (loader->implicit_source_error != TC_IMPL_OK) {
+        loader->graph->impl = loader->implicit_source_error;
+        loader->failed = 1;
+        return 0;
+    }
     if (loader->implicit_source_root == NULL || loader->implicit_source_active) {
         return 1;
     }
@@ -1847,6 +1853,7 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
         loader.implicit_source_root = source->implicit_source_root;
         loader.implicit_source_fd = source->implicit_source_fd;
         loader.implicit_source_first = source->implicit_source_first;
+        loader.implicit_source_error = source->implicit_source_error;
         loader.stdlib_root = source->stdlib_root;
         loader.stdlib_fd = source->stdlib_fd;
         owns_root_fd = 1;

@@ -53,6 +53,7 @@ typedef struct {
     const char *implicit_source_root;
     int implicit_source_fd;
     int implicit_source_first;
+    TcImplError implicit_source_error;
     const char *stdlib_root;
     int stdlib_fd;
 } TcModuleRootSource;

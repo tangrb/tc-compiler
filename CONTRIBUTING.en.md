@@ -22,7 +22,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 - Regression, evidence and documentation maintenance for the released 0.0.50 inline assembly and hidden runtime intrinsics.
 - Regression, evidence and documentation maintenance for the released 0.0.49.
 - Release-process and Release-gate maintenance.
-- M4 implementation for 0.0.53/G16c; the M0–M3 frontend indexes, performance telemetry and dynamic AOT source-file tables are complete.
+- 0.0.54/G17b/G17c product implementation, plus adversarial hardening, evidence and documentation consistency for M1a/G17a.
 - Consistency maintenance for the 0.0.50 standard, design and test plan, plus ambiguity clarifications and diagnostic/platform-profile revisions for the delivered 0.0.46 standard.
 - Native compiler design: IR, ABI, profiles, roadmap.
 - `src/` frozen contracts, module boundaries and front-end interfaces.
@@ -31,12 +31,12 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.en.md
 Not accepted:
 
 - Restoring the historical implementation or a C host public library/embedding API.
-- Compatibility patches based on old implementation behavior instead of the 0.0.46/0.0.50 standards.
+- Compatibility patches based on old implementation behavior instead of the 0.0.46/0.0.50/0.0.54 standards.
 - Large unrelated refactors.
 
 ## Documentation first
 
-Language/semantic/diagnostic changes must first update the corresponding standard. Once re-frozen, work on 0.0.50 follows the [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) as the sole normative authority; the delivered baseline remains the [0.0.46 standard](docs/standards/TC语言及编译器标准-0.0.46.md). Design documents, `src/CONTRACTS.md` and test plans must not add, relax or replace the standard. The intrinsics registry uses only TC core types; private helper signatures and calling conventions are implementation details, not ABI contracts. Architecture changes update the corresponding design document.
+Language/semantic/diagnostic changes must first update the corresponding standard. Work on 0.0.50 follows the [TC Language and Compiler Specification 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) as the sole normative authority, and work on 0.0.54 follows the [TC Language and Compiler Specification 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md); the delivered baseline remains the [0.0.46 standard](docs/standards/TC语言及编译器标准-0.0.46.md). Design documents, `src/CONTRACTS.md` and test plans must not add, relax or replace the standard. The intrinsics registry uses only TC core types; private helper signatures and calling conventions are implementation details, not ABI contracts. Architecture changes update the corresponding design document.
 The delivered 0.0.47 scope follows the two 0.0.47 designs. The 0.0.48
 [development test plan](docs/plans/TC开发计划-0.0.48.md) and
 [runtime modularization design](docs/designs/TC运行时模块化设计-0.0.48.md) are frozen; later versions
@@ -129,7 +129,7 @@ contracts and rules → validation and evidence → references”. Link capabili
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
 The default build registers 180 tests (97 fast), and the statistics build registers 196 tests. There are 2 automation gates and 51 closing checks. G0–G16c PASS and v0.0.52 is released. The active G16c rollback tag is `gate-v0.0.53-g16c-corrective-4`.
-Version 0.0.54/G17 M0 v2 is frozen, and M1a implements source roots/packages, dotted imports, shared prefixes, legacy single-import compatibility, the private `std.*` root and driver integration. The four G17a acceptance tests, seven formal mutations, full local CTest suite and closeout pass; annotated gate tag `gate-v0.0.54-g17a` is created. Signed CI evidence and catalog promotion remain pending. G17b/G17c product implementation has not started.
+Version 0.0.54/G17 M0 v2 is frozen, and M1a/G17a implements source roots/packages, dotted imports, shared/longest prefixes, legacy single-import compatibility, the private `std.*` root and driver integration. The four product CTests, independent Oracle, seven formal mutations and expanded adversarial coverage pass. Annotated gate tag `gate-v0.0.54-g17a` is created; full local CTest/closeout pass and signed CI evidence remains pending, so the catalog stays planned. `toolchain.g17_contract`, `g17_evidence.py` and `gate_evidence.py` validate the frozen contracts and evidence semantics. G17b/G17c product implementation has not started.
 PRs run fast/impacted tests with single-batch CTest for full fallback. Pushes/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated long-branch evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`, and ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. macOS build, host, long-branch evidence and G16 preparation share one job to avoid repeated hosted-runner acquisition; `frontend.memory_time` produces isolated acceptance evidence on macOS, and Linux validates it against the macOS build artifact before assembling, attesting and uploading the final bundle. `conformance.s10_long_branch` log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.
 Release-workflow changes must preserve automatic/manual tag commit/tag binding, catalog gate evidence references, candidate/ASan bundles, measurement host reports and signed G11 evidence, SHA-pinned actions, read-only default permissions, and bans on `pull_request_target` and fail-open steps, and must pass `adversarial.release_workflow` and `release.s10_audit`.
 AOT differential/toolchain tests need `clang`, `llvm-ar`, `llvm-nm`, `ld.lld`,

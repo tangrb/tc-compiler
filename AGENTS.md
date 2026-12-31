@@ -60,7 +60,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 ### 版本与权威文档
 
 - 当前已交付语言标准：`docs/standards/TC语言及编译器标准-0.0.50.md`（v0.0.50 已正式发布）。
-- 0.0.54 目标语言标准：`docs/standards/TC语言及编译器标准-0.0.54.md`（草案，待 M0 重新冻结）。
+- 0.0.54 语言标准：`docs/standards/TC语言及编译器标准-0.0.54.md`（已冻结，契约 3）。
 - clean-sheet 实现基线：`docs/standards/TC语言及编译器标准-0.0.46.md`；0.0.50 为其语言增量。
 - 原生编译器目标设计：`docs/designs/TC原生编译器设计说明书-0.0.46.md`。
 - 发布目录与证据模型：`docs/designs/TC发布目录与证据模型-0.0.54.md`；机器可读列车目录为 `docs/releases/trains.json`。
@@ -165,7 +165,7 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.52 已正式发布：G16a/G16b PASS，active rollback tag 记录在 PhaseSpec 中。
 - 0.0.53 G16c 已 PASS：M0–M4 全部完成，active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`e621cff2`/`gate-v0.0.53-g16c` 保留为历史证据。
 - 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
-- 0.0.54/G17 M0 已冻结，M1a 已实现 source root/package、点号 import、共享前缀、旧 import 兼容、`std.*` 保留根和驱动同步；G17a 四项验收与七项正式变异、本地全量 CTest 与 closeout 已通过，annotated gate tag `gate-v0.0.54-g17a` 已创建；签名 CI evidence 待生成，catalog 保持 planned。枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact；G17b/G17c 产品行为尚未实现。
+- 0.0.54/G17 M0 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧 import 兼容、`std.*` 保留根和 VM/AOT/`tc --test`/诊断同步；四项 G17a 验收、独立 Oracle 与七项正式变异通过。扩展对抗覆盖硬链接/symlink 身份、静态存储共享、根预算、首匹配、v1 隐式 source root 延迟绑定和每测试预扫描隔离。annotated gate tag `gate-v0.0.54-g17a` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance，G17c 使用显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact；G17b/G17c 产品行为尚未实现。
 
 ### 实现边界与门禁
 
@@ -224,8 +224,9 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
    性能报告只记录观测，不得把时间或 RSS 当成未约定的门禁阈值。
    对抗测试入口为 `ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure`；
    其中 `adversarial.backend_efficiency_m2`、`adversarial.backend_efficiency_m4`、
-   `adversarial.mutation`、`adversarial.inline_asm`、`adversarial.runtime_layout` 与
-   `adversarial.frontend_performance` 为 slow，其余 19 项为 fast。发布工作流变更还必须通过
+    `adversarial.mutation`、`adversarial.inline_asm`、`adversarial.runtime_layout`、
+    `adversarial.frontend_performance`、`adversarial.frontend_performance_mutations`、
+    `adversarial.frontend_source_file` 与 `adversarial.module_path` 为 slow，其余 19 项为 fast。发布工作流变更还必须通过
    `adversarial.release_workflow` 与 `release.s10_audit`，不得绕过签名证据门禁。
 8. **临时文件隔离**：所有临时测试脚本、数据、fixture、日志与编译产物必须保存在项目根目录下的
    `.tmp/` 中；不得使用系统临时目录或其它项目外位置，避免污染系统目录。

@@ -2,7 +2,7 @@
 
 ## 0. 文档定位
 
-- 文档状态：M0 已冻结；G17a/G17b 可进入实现，G17c 在 G17a 通过后进入实现。
+- 文档状态：M0 已冻结；M1a/G17a 已实现并通过本地 baseline 与扩展对抗验证，G17b 可独立进入实现，G17c 在 G17a 证据关闭后进入实现。
 - 前置条件：0.0.53 工具链与 G16c 已通过，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 - 工具链版本目标：`0.0.54`；语言版本目标：`0.0.54`；契约版本目标：`3`。
 - 验收门禁：G17a（Package 模型与模块路径）、G17b（枚举）、G17c（动态内存与 `std.mem`）；发布列车：R2，正式 Release 仍为 `v0.0.56`。
@@ -92,6 +92,8 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - AOT driver、`tc --test`、诊断 JSON 和显示路径同步；
 - 生成 G17a evidence 和 `gate-v0.0.54-g17a`。
 
+当前状态：四项 G17a 产品 CTest、独立 Oracle 与七项正式变异通过；扩展对抗覆盖 source root 顺序/预算、硬链接/symlink 身份、静态存储共享、首匹配、v1 隐式 source root 延迟绑定、AOT 嵌套输入别名和 `tc --test` 每测试隔离。annotated gate tag `gate-v0.0.54-g17a` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。
+
 ### M1b：实现 G17b
 
 - SYN 解析枚举声明和枚举器；
@@ -132,7 +134,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 | Package 单元 | source root、规范包路径、目录 fd、身份、前缀树 | `frontend.module_path` |
 | Package 项目 | `tc.project` v2、`--source`、`tc --test`、AOT 预扫描 | `project.module_path` |
 | Package 一致性 | 正负向、首匹配、旧 import、循环/重复、std 根 | `conformance.module_path` |
-| Package 对抗 | symlink 逃逸、std 伪造、同文件多包、前缀冲突 | `adversarial.module_path` |
+| Package 对抗 | source root 顺序/预算、symlink/硬链接身份、静态存储共享、std 伪造、同文件多包、前缀冲突、v1 延迟绑定、AOT 嵌套别名与 tc --test 每测试隔离 | `adversarial.module_path` |
 | 枚举前端 | SYN/SEM/CT/IR、诊断、可见性 | `frontend.enum`、`ct.enum`、`ir.enum` |
 | 枚举运行时 | VM/AOT、ABI、W32/W64 | `vm.enum`、`conformance.enum` |
 | 枚举对抗 | 名义检查跳过、值重复、私有泄露 | `adversarial.enum` |

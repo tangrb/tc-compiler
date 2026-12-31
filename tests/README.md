@@ -44,6 +44,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 | 0.0.50 inline asm/intrinsics | `ctest -R '^(frontend\.inline_asm|ir\.asm_intrinsics|backend\.(inline_asm_shape|asm_execution)|runtime\.intrinsics|conformance\.s12_inline_asm|determinism\.s12|adversarial\.inline_asm)$'` |
 | 0.0.52 前端内存 | `ctest -R '^(frontend\.memory_.*|toolchain\.frontend_memory_|adversarial\.frontend_memory)'` |
 | 0.0.53 G16c | `ctest -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_(local_index|member_index|source_file|performance))$'` |
+| 0.0.54 G17a | `ctest -R '^(frontend\.module_path|project\.module_path|conformance\.module_path|adversarial\.module_path)$'` |
 | S1 确定性分片反馈 | `python3 tests/determinism/s1_determinism.py ... --phase repeated --shard-index 0 --shard-count 8` |
 
 CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
@@ -105,6 +106,28 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
   绑定、签名证据双文件、门禁输出复用、action SHA 固定、默认只读权限、`pull_request_target`/
   失败开放禁令、commit 绑定查询与候选目录限定清理。
 - 所有临时脚本、fixture 与编译产物置于项目 `.tmp/`；版本控制测试源仍位于 `tests/`。
+
+### 0.0.54 Package 模型与模块路径（G17a）
+
+| 入口 | 覆盖 |
+| --- | --- |
+| `frontend.module_path` | source root、规范包路径、目录 fd、身份、前缀树、共享根预算 |
+| `project.module_path` | `tc.project` v2、`--source`、`tc --test`、AOT 预扫描与诊断/显示路径 |
+| `conformance.module_path` | 正负向、首匹配、旧 import、循环/重复、`std` 保留根与 VM/AOT 一致性 |
+| `adversarial.module_path` | source root 顺序/预算、硬链接/symlink 身份、静态存储共享、别名重复、最长前缀、`std` 保留根、悬空候选失败关闭、v1 延迟绑定、AOT 嵌套输入别名与 `tc --test` 每测试隔离；包含七项正式源码变异 |
+
+扩展对抗探针可直接运行：
+
+```sh
+python3 tests/adversarial/module_path_adversary.py --surface-only \
+  --tc-vm .tmp/build/src/driver/tc-vm \
+  --tc .tmp/build/src/driver/tc \
+  --aot .tmp/build/src/driver/tc-aot
+```
+
+G17b/G17c 的 `frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、`conformance.enum`、
+`adversarial.enum`、`runtime.heap`、`vm.heap`、`conformance.std_mem` 和 `adversarial.g17`
+已在 PhaseSpec 中冻结，尚未实现。
 
 ### 运行时模块化（S11）
 
@@ -250,6 +273,10 @@ RSS 混入 core、类型化 stress/可复现/ASan/长分支证据漂移、closeo
 
 `adversarial.frontend_source_file` 覆盖重复 source-file 引用、强制 FNV-1a 碰撞链与扩容、257 文件动态扩容、
 四 profile 首次观察顺序、trap/location 标签引用、跨根与对象产物确定性、特殊显示名转义，以及独立解码器拒绝顺序变异。
+
+`adversarial.module_path` 覆盖 G17a source root/package 身份、首匹配与共享预算、硬链接/symlink、
+静态存储共享、别名重复、最长前缀、`std` 保留根、悬空候选失败关闭、v1 隐式 source root 延迟绑定、
+AOT 嵌套 import 输出别名，以及 `tc --test` 预扫描的首匹配和每测试目录/include/source root 隔离。
 
 ### 前端内存与 Parse 热点（0.0.52）
 
@@ -640,7 +667,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - 默认构建注册 180 项 CTest（fast 97）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 196 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 已冻结，M1a 已实现 source root/package、点号 import、共享前缀、旧 import 兼容、`std.*` 保留根和驱动同步；G17a 四项验收与七项正式变异、本地全量 CTest 与 closeout 已通过，annotated gate tag `gate-v0.0.54-g17a` 已创建；签名 CI evidence 待生成，catalog 保持 planned。M1b/M2–M4 产品实现尚未开始。
+- 0.0.54/G17 M0 v2 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧 import 兼容、`std.*` 保留根和 VM/AOT/`tc --test`/诊断同步；四项 G17a CTest、独立 Oracle、七项正式变异与扩展对抗覆盖通过。annotated gate tag `gate-v0.0.54-g17a` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。M1b/M2–M4 产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。

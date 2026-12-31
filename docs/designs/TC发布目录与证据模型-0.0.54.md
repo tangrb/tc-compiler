@@ -2,7 +2,7 @@
 
 ## 0. 文档定位
 
-- 文档状态：已冻结；本文件规定发布目录、gate tag、Gate/Phase/Release Evidence 与 CI 分层的机器可读契约。
+- 文档状态：已冻结；本文件规定发布目录、gate tag、Gate/Phase/Release Evidence 与 CI 分层的机器可读契约，对应工具链已实现。
 - 版本顺序以 [TC 开发目标规划 0.0.51–0.0.61](../plans/TC开发目标规划-0.0.51-0.0.61.md) 为准。
 - 当前已发布语言基线为 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md)；R2 候选语言语义以 [TC 语言及编译器标准 0.0.54](../standards/TC语言及编译器标准-0.0.54.md) 为准。
 - 发布流程见 [TC 发布流程](../process/TC发布流程.md)。

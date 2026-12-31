@@ -19,7 +19,7 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 - 已发布 0.0.50 内联汇编与隐藏 runtime intrinsics 的回归、证据与文档一致性维护。
 - 已发布 0.0.49 的回归、证据与文档一致性维护。
 - 发布流程与 Release 门禁维护。
-- 0.0.53/G16c M4 实现；M0–M3 的前端索引、性能遥测与动态 AOT source-file 表已完成。
+- 0.0.54/G17b/G17c 产品实现，以及 M1a/G17a 的对抗加固、证据和文档一致性维护。
 - 0.0.50 标准、设计与测试计划的一致性维护，以及已交付 0.0.46 标准的歧义澄清与诊断/平台档案修订。
 - 原生编译器设计补全（IR、ABI、profile、路线图）。
 - `src/` 冻结契约、模块边界与前端接口。
@@ -28,12 +28,12 @@ English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
 当前**不接受**：
 
 - 恢复历史实现或 C 宿主公共库/嵌入 API。
-- 以旧实现行为为依据、绕过 0.0.46/0.0.50 标准的兼容补丁。
+- 以旧实现行为为依据、绕过 0.0.46/0.0.50/0.0.54 标准的兼容补丁。
 - 与当前文档任务无关的大规模重构。
 
 ## 文档优先
 
-语言/语义/诊断变更必须先更新对应版本的标准；0.0.50 工作以 [TC 语言及编译器标准 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) 为唯一规范权威，已交付基线见 [0.0.46 标准](docs/standards/TC语言及编译器标准-0.0.46.md)。设计文档、`src/CONTRACTS.md` 与测试计划不得增加、放宽或替代标准。intrinsics registry 只使用 TC 核心类型；私有 helper 签名与调用约定属于实现细节，不是 ABI 契约。架构变更同步对应设计文档。
+语言/语义/诊断变更必须先更新对应版本的标准；0.0.50 工作以 [TC 语言及编译器标准 0.0.50](docs/standards/TC语言及编译器标准-0.0.50.md) 为唯一规范权威，0.0.54 工作以 [TC 语言及编译器标准 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md) 为唯一规范权威，已交付基线见 [0.0.46 标准](docs/standards/TC语言及编译器标准-0.0.46.md)。设计文档、`src/CONTRACTS.md` 与测试计划不得增加、放宽或替代标准。intrinsics registry 只使用 TC 核心类型；私有 helper 签名与调用约定属于实现细节，不是 ABI 契约。架构变更同步对应设计文档。
 0.0.47 已交付范围以两份 0.0.47 设计为准；0.0.48 的
 [开发测试计划](docs/plans/TC开发计划-0.0.48.md)与[运行时模块化设计](docs/designs/TC运行时模块化设计-0.0.48.md)
 已冻结，后续版本按 [TC 开发目标规划 0.0.51–0.0.61](docs/plans/TC开发目标规划-0.0.51-0.0.61.md)
@@ -112,8 +112,8 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 176 项（fast 94），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 192 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c active rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-0.0.54/G17 M0 v2 已冻结；`toolchain.g17_contract`、`g17_evidence.py` 与 `gate_evidence.py` 校验冻结契约和证据语义，产品实现尚未开始。
+默认构建注册 180 项（fast 97），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 196 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c active rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
+0.0.54/G17 M0 v2 已冻结；M1a/G17a 已实现 source root/package、点号 import、共享/最长前缀、旧 import 兼容、`std.*` 保留根和驱动同步，四项产品 CTest、独立 Oracle、七项正式变异与扩展对抗覆盖通过。annotated gate tag `gate-v0.0.54-g17a` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 待生成，catalog 保持 planned。`toolchain.g17_contract`、`g17_evidence.py` 与 `gate_evidence.py` 校验冻结契约和证据语义；G17b/G17c 产品实现尚未开始。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics
 构建上运行完整 core/gates/closeout，push 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
 Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，ASan core 排除要求非 sanitizer Release 候选的

@@ -608,6 +608,7 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
     root_source.implicit_source_root = paths->implicit_source;
     root_source.implicit_source_fd = paths->implicit_source_fd;
     root_source.implicit_source_first = 1;
+    root_source.implicit_source_error = paths->implicit_source_error;
     root_source.stdlib_root = paths->stdlib_root;
     root_source.stdlib_fd = paths->stdlib_fd;
     if (options->sem_only) {
@@ -966,6 +967,7 @@ int tc_driver_frontend(const char *tool_name, const TcCliOptions *options) {
         roots.implicit_source_root = paths->implicit_source;
         roots.implicit_source_fd = paths->implicit_source_fd;
         roots.implicit_source_first = 1;
+        roots.implicit_source_error = paths->implicit_source_error;
         roots.stdlib_root = paths->stdlib_root;
         roots.stdlib_fd = paths->stdlib_fd;
         roots.include_roots = (const char *const *)paths->includes;

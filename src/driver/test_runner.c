@@ -78,6 +78,7 @@ typedef struct {
 typedef struct {
     struct stat stat;
     struct stat parent_stat;
+    size_t test_index;
 } TcImportVisit;
 
 typedef struct {
@@ -91,6 +92,7 @@ typedef struct {
     size_t nsources;
     char *implicit_source;
     int implicit_source_fd;
+    TcImplError implicit_source_error;
     char *stdlib_root;
     int stdlib_fd;
     char **includes;
@@ -677,6 +679,7 @@ static int refresh_stdio_identity(TcTestRunner *runner) {
 typedef struct {
     int file_fd;
     int parent_fd;
+    size_t test_index;
 } TcImportScan;
 
 static TcImplError import_scan_parent(int fd, int search_fd, const char *name,
@@ -742,6 +745,7 @@ static TcImplError import_scan_parent(int fd, int search_fd, const char *name,
 
 static int scan_add_module(TcTestRunner *runner, int fd, int parent_fd,
                            int search_fd, const char *named,
+                           size_t test_index,
                            TcImportScan **queue, size_t *count,
                            size_t *capacity, TcImportVisit **visited,
                            size_t *nvisited, size_t *visited_capacity) {
@@ -784,7 +788,8 @@ static int scan_add_module(TcTestRunner *runner, int fd, int parent_fd,
                            "cannot inspect import parent");
     }
     for (visited_index = 0u; visited_index < *nvisited; visited_index++) {
-        if (same_identity(&(*visited)[visited_index].stat, &st) &&
+        if ((*visited)[visited_index].test_index == test_index &&
+            same_identity(&(*visited)[visited_index].stat, &st) &&
             same_identity(&(*visited)[visited_index].parent_stat,
                           &parent_stat)) {
             (void)close(fd);
@@ -806,6 +811,7 @@ static int scan_add_module(TcTestRunner *runner, int fd, int parent_fd,
     }
     (*visited)[*nvisited].stat = st;
     (*visited)[*nvisited].parent_stat = parent_stat;
+    (*visited)[*nvisited].test_index = test_index;
     (*nvisited)++;
     if (*count == *capacity) {
         size_t next = *capacity == 0u ? 16u : *capacity * 2u;
@@ -821,6 +827,7 @@ static int scan_add_module(TcTestRunner *runner, int fd, int parent_fd,
     }
     (*queue)[*count].parent_fd = parent_fd;
     (*queue)[*count].file_fd = fd;
+    (*queue)[*count].test_index = test_index;
     (*count)++;
     return 1;
 }
@@ -828,6 +835,7 @@ static int scan_add_module(TcTestRunner *runner, int fd, int parent_fd,
 static int scan_source_bytes(const unsigned char *bytes, size_t size,
                              const char *path, TcTestRunner *runner,
                              int parent_fd,
+                             size_t test_index,
                              int *root_fds, size_t nroot_fds,
                              const char *const *source_paths,
                              const int *source_fds, size_t nsource_fds,
@@ -912,7 +920,14 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                 const char *resolved_identity = NULL;
                 const char *failed_candidate = NULL;
                 const char *package_path = NULL;
-                int status = tc_module_resolve_dotted_at_fd(
+                int status;
+                if (ncomponents > 1u && strcmp(components[0], "std") != 0 &&
+                    runner->implicit_source_error != TC_IMPL_OK) {
+                    ok = runner_fail(runner, runner->implicit_source_error,
+                                     "invalid implicit source root");
+                    break;
+                }
+                status = tc_module_resolve_dotted_at_fd(
                     &arena, parent_fd, path, components, ncomponents,
                     source_paths, source_fds, nsource_fds,
                     runner->implicit_source, runner->implicit_source_fd, 1,
@@ -930,6 +945,7 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                             if (parent_status == 1) {
                                 ok = scan_add_module(
                                     runner, failed_fd, failed_parent_fd, -1, NULL,
+                                    test_index,
                                     queue, count, capacity, visited, nvisited,
                                     visited_capacity);
                             } else {
@@ -962,6 +978,7 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                 if (status == 1) {
                     ok = scan_add_module(
                         runner, resolved_fd, resolved_parent_fd, -1, NULL,
+                        test_index,
                         queue, count, capacity, visited, nvisited,
                         visited_capacity);
                 }
@@ -994,8 +1011,12 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                         continue;
                     }
                     ok = scan_add_module(runner, fd, -1, search_fd, named,
+                                         test_index,
                                          queue, count, capacity, visited,
                                          nvisited, visited_capacity);
+                    if (ok) {
+                        break;
+                    }
                 }
                 free(named);
             }
@@ -1040,39 +1061,7 @@ static int read_scan_source(int fd, unsigned char **out, size_t *out_size) {
     return 1;
 }
 
-static int preflight_add_source(int fd, char *path, char ***paths, int **fds,
-                                size_t *count, size_t *capacity,
-                                TcTestRunner *runner) {
-    if (*count == *capacity) {
-        size_t next = *capacity == 0u ? 16u : *capacity * 2u;
-        char **fresh_paths = (char **)realloc(
-            *paths, next * sizeof(*fresh_paths));
-        int *fresh_fds;
-        if (fresh_paths == NULL) {
-            return runner_fail(runner, TC_IMPL_OOM, "out of memory");
-        }
-        *paths = fresh_paths;
-        fresh_fds = (int *)realloc(*fds, next * sizeof(*fresh_fds));
-        if (fresh_fds == NULL) {
-            return runner_fail(runner, TC_IMPL_OOM, "out of memory");
-        }
-        *fds = fresh_fds;
-        *capacity = next;
-    }
-    (*paths)[*count] = path;
-    (*fds)[*count] = fd;
-    (*count)++;
-    return 1;
-}
-
 static int preflight_output_aliases(TcTestRunner *runner) {
-    int *root_fds = NULL;
-    size_t nroot_fds = 0u;
-    size_t root_capacity = 0u;
-    char **source_paths = NULL;
-    int *source_fds = NULL;
-    size_t nsource_fds = 0u;
-    size_t source_capacity = 0u;
     TcImportScan *queue = NULL;
     size_t count = 0u;
     size_t capacity = 0u;
@@ -1082,33 +1071,6 @@ static int preflight_output_aliases(TcTestRunner *runner) {
     size_t visited_capacity = 0u;
     size_t i;
     int ok = 1;
-    for (i = 0u; i < runner->nsources; i++) {
-        int fd = -1;
-        char *path = strdup(runner->sources[i]);
-        if (path == NULL) {
-            ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
-            goto done;
-        }
-        if (runner->source_fds[i] >= 0) {
-            fd = tc_fd_relocate(dup(runner->source_fds[i]));
-            if (fd < 0) {
-                free(path);
-                ok = runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
-                                                           : TC_IMPL_IO,
-                                 "cannot duplicate source root");
-                goto done;
-            }
-        }
-        if (!preflight_add_source(fd, path, &source_paths, &source_fds,
-                                  &nsource_fds, &source_capacity, runner)) {
-            if (fd >= 0) {
-                (void)close(fd);
-            }
-            free(path);
-            ok = 0;
-            goto done;
-        }
-    }
     for (i = 0u; i < runner->ntests; i++) {
         int dir_fd = -1;
         int main_fd = -1;
@@ -1125,63 +1087,6 @@ static int preflight_output_aliases(TcTestRunner *runner) {
                                  ? "test directory changed before preflight"
                                  : "cannot resolve test directory");
             goto done;
-        }
-        if (nroot_fds == root_capacity) {
-            size_t next = root_capacity == 0u ? 16u : root_capacity * 2u;
-            int *fresh = (int *)realloc(root_fds, next * sizeof(*fresh));
-            if (fresh == NULL) {
-                (void)close(dir_fd);
-                ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
-                goto done;
-            }
-            root_fds = fresh;
-            root_capacity = next;
-        }
-        root_fds[nroot_fds] = tc_fd_relocate(dup(dir_fd));
-        if (root_fds[nroot_fds] < 0) {
-            int error_number = errno;
-            (void)close(dir_fd);
-            ok = runner_fail(runner, error_number == ENOMEM ? TC_IMPL_OOM
-                                                            : TC_IMPL_IO,
-                             error_number == ENOMEM ? "out of memory"
-                                                    : "cannot duplicate root fd");
-            goto done;
-        }
-        nroot_fds++;
-        {
-            struct stat source_stat;
-            char *source_path;
-            int source_fd;
-            if (fstat(dir_fd, &source_stat) != 0) {
-                (void)close(dir_fd);
-                ok = runner_fail(runner, TC_IMPL_IO,
-                                 "cannot inspect test source root");
-                goto done;
-            }
-            source_path = fd_path(dir_fd, &source_stat);
-            source_fd = tc_fd_relocate(dup(dir_fd));
-            if (source_path == NULL || source_fd < 0) {
-                free(source_path);
-                if (source_fd >= 0) {
-                    (void)close(source_fd);
-                }
-                (void)close(dir_fd);
-                ok = runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
-                                                           : TC_IMPL_IO,
-                                 "cannot duplicate test source root");
-                goto done;
-            }
-            if (!preflight_add_source(source_fd, source_path, &source_paths,
-                                      &source_fds, &nsource_fds,
-                                      &source_capacity, runner)) {
-                if (source_fd >= 0) {
-                    (void)close(source_fd);
-                }
-                free(source_path);
-                (void)close(dir_fd);
-                ok = 0;
-                goto done;
-            }
         }
         {
             unsigned sidecar;
@@ -1278,6 +1183,7 @@ static int preflight_output_aliases(TcTestRunner *runner) {
                     capacity = next;
                 }
                 queue[count].file_fd = main_fd;
+                queue[count].test_index = i;
                 TcImplError parent_error = import_scan_parent(
                     main_fd, dir_fd, "main.tc", &queue[count].parent_fd, runner);
                 if (parent_error != TC_IMPL_OK) {
@@ -1293,43 +1199,66 @@ static int preflight_output_aliases(TcTestRunner *runner) {
         }
         (void)close(dir_fd);
     }
-    for (i = 0u; i < runner->nincludes; i++) {
-        if (runner->include_fds[i] < 0) {
-            continue;
-        }
-        if (nroot_fds == root_capacity) {
-            size_t next = root_capacity == 0u ? 16u : root_capacity * 2u;
-            int *fresh = (int *)realloc(root_fds, next * sizeof(*fresh));
-            if (fresh == NULL) {
-                ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
-                goto done;
-            }
-            root_fds = fresh;
-            root_capacity = next;
-        }
-        root_fds[nroot_fds] = tc_fd_relocate(dup(runner->include_fds[i]));
-        if (root_fds[nroot_fds] < 0) {
-            int error_number = errno;
-            ok = runner_fail(runner, error_number == ENOMEM ? TC_IMPL_OOM
-                                                            : TC_IMPL_IO,
-                             error_number == ENOMEM ? "out of memory"
-                                                    : "cannot duplicate root fd");
-            goto done;
-        }
-        nroot_fds++;
-    }
     while (cursor < count && ok) {
         unsigned char *bytes = NULL;
         size_t size = 0u;
+        size_t test_index = queue[cursor].test_index;
+        int parent_fd = queue[cursor].parent_fd;
         int status = read_scan_source(queue[cursor].file_fd, &bytes, &size);
         if (status < 0) {
             ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
         } else if (status > 0) {
-            ok = scan_source_bytes(
-                bytes, size, "", runner, queue[cursor].parent_fd, root_fds,
-                nroot_fds, (const char *const *)source_paths, source_fds,
-                nsource_fds, &queue, &count, &capacity, &visited, &nvisited,
-                &visited_capacity);
+            int dir_fd = -1;
+            int missing = 0;
+            char *test_path = NULL;
+            int root_fds[TC_PROJECT_MAX_ROOTS + 1u];
+            const char *source_paths[TC_PROJECT_MAX_ROOTS + 1u];
+            int source_fds[TC_PROJECT_MAX_ROOTS + 1u];
+            size_t nroot_fds = 0u;
+            size_t nsource_fds = 0u;
+            /* Match the selected worker's test directory and root order. */
+            TcResolveStatus resolved = resolve_beneath(
+                runner->tests_fd, runner->tests_fd, runner->tests[test_index].name,
+                &dir_fd, &missing);
+            if (resolved != TC_RESOLVE_FOUND) {
+                TcImplError error = resolved == TC_RESOLVE_OOM ? TC_IMPL_OOM
+                                     : resolved == TC_RESOLVE_IO ? TC_IMPL_IO
+                                                                  : TC_IMPL_INTERNAL;
+                ok = runner_fail(runner, error,
+                                 resolved == TC_RESOLVE_MISSING
+                                     ? "test directory changed before preflight"
+                                     : "cannot resolve test directory");
+            } else {
+                struct stat test_stat;
+                test_path = fd_path(dir_fd, &test_stat);
+                if (test_path == NULL) {
+                    ok = runner_fail(runner, errno == ENOMEM ? TC_IMPL_OOM
+                                                              : TC_IMPL_IO,
+                                     "cannot determine test source root");
+                } else {
+                    root_fds[nroot_fds++] = dir_fd;
+                    for (i = 0u; i < runner->nincludes; i++) {
+                        root_fds[nroot_fds++] = runner->include_fds[i];
+                    }
+                    for (i = 0u; i < runner->nsources; i++) {
+                        source_paths[nsource_fds] = runner->sources[i];
+                        source_fds[nsource_fds] = runner->source_fds[i];
+                        nsource_fds++;
+                    }
+                    source_paths[nsource_fds] = test_path;
+                    source_fds[nsource_fds] = dir_fd;
+                    nsource_fds++;
+                    ok = scan_source_bytes(
+                        bytes, size, "", runner, parent_fd, test_index, root_fds,
+                        nroot_fds, source_paths, source_fds, nsource_fds, &queue,
+                        &count, &capacity, &visited, &nvisited,
+                        &visited_capacity);
+                }
+            }
+            free(test_path);
+            if (dir_fd >= 0) {
+                (void)close(dir_fd);
+            }
         } else {
             ok = runner_fail(runner, TC_IMPL_INTERNAL,
                              "cannot read source for alias preflight");
@@ -1351,18 +1280,6 @@ done:
     }
     free(queue);
     free(visited);
-    for (i = 0u; i < nroot_fds; i++) {
-        (void)close(root_fds[i]);
-    }
-    free(root_fds);
-    for (i = 0u; i < nsource_fds; i++) {
-        free(source_paths[i]);
-        if (source_fds[i] >= 0) {
-            (void)close(source_fds[i]);
-        }
-    }
-    free(source_paths);
-    free(source_fds);
     return ok;
 }
 
@@ -2136,6 +2053,20 @@ static int bind_root(TcTestRunner *runner, const char *include,
     return 1;
 }
 
+static int bind_implicit_source(TcTestRunner *runner) {
+    if (bind_root(runner, "src", &runner->implicit_source,
+                  &runner->implicit_source_fd)) {
+        return 1;
+    }
+    if (runner->error == TC_IMPL_OOM) {
+        return 0;
+    }
+    runner->implicit_source_error = runner->error;
+    runner->error = TC_IMPL_OK;
+    runner->detail[0] = '\0';
+    return 1;
+}
+
 static int bind_stdlib(TcTestRunner *runner) {
     char *executable = NULL;
     char *directory = NULL;
@@ -2261,9 +2192,7 @@ static int prepare_runner(TcTestRunner *runner, const char *const *filters,
         }
         runner->nincludes++;
     }
-    if (runner->manifest->version == 1 &&
-        !bind_root(runner, "src", &runner->implicit_source,
-                   &runner->implicit_source_fd)) {
+    if (runner->manifest->version == 1 && !bind_implicit_source(runner)) {
         return 0;
     }
     if (!bind_stdlib(runner)) {
@@ -2504,6 +2433,7 @@ static void worker_main(TcTestRunner *runner, const TcTestCase *test,
                          const char *const *source_paths,
                          const int *source_fds, size_t nsource_roots,
                          const char *implicit_source, int implicit_source_fd,
+                          TcImplError implicit_source_error,
                          const char *stdlib_root, int stdlib_fd) {
     TcModuleRootSource source;
     TcAnalysis *analysis;
@@ -2577,6 +2507,7 @@ static void worker_main(TcTestRunner *runner, const TcTestCase *test,
     source.implicit_source_root = implicit_source;
     source.implicit_source_fd = implicit_source_fd;
     source.implicit_source_first = 1;
+    source.implicit_source_error = implicit_source_error;
     source.stdlib_root = stdlib_root;
     source.stdlib_fd = stdlib_fd;
     analysis = tc_analyze_source_mode(
@@ -3602,7 +3533,8 @@ static int execute_test(TcTestRunner *runner, TcTestCase *test,
                     include_fds, ninclude_roots,
                     (const char *const *)source_paths, source_fds,
                     nsource_roots, runner->implicit_source,
-                    runner->implicit_source_fd, runner->stdlib_root,
+                     runner->implicit_source_fd,
+                     runner->implicit_source_error, runner->stdlib_root,
                     runner->stdlib_fd);
     }
     (void)close(stdout_pipe[1]);

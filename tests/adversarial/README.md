@@ -54,6 +54,7 @@ review obligations at PR, candidate and release layers.
 | `adversarial.frontend_local_index` | `frontend_local_index_adversary.py` | SEM/IRGen local-index visibility, duplicates, parameters, forced hash collision/growth, statement-map chains and W32/W64 IR identity | `toolchain`, `fast` |
 | `adversarial.frontend_member_index` | `frontend_member_index_adversary.py` | Member/field/CT/IR/label identity, duplicates, unknown/readonly fields, field order, cross-module access, CT shadowing, label/block identity and forced hash collision/growth | `toolchain`, `fast` |
 | `adversarial.frontend_source_file` | `frontend_source_file_adversary.py` | Duplicate references, forced FNV-1a collision chains and growth, 257-file dynamic growth, four-profile first-observation order, trap/location references, cross-root and object determinism, special display-name escaping and independent order-mutation rejection | `toolchain`, `aot`, `slow` |
+| `adversarial.module_path` | `module_path_adversary.py` | G17a source-root order/budgets, canonical and hardlink identity, shared static storage, alias duplicates, longest prefixes, reserved `std`, final-symlink fail-closed behavior, v1 lazy compatibility, AOT nested-input aliases, per-test `tc --test` isolation and first-match prescan, plus formal source mutations | `toolchain`, `slow` |
 | `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs, stdio mixing and AOT workspace replacement fail-closed behavior | `toolchain`, `fast` |
 | `adversarial.security_hardening` | `security_hardening.py` | Huge-layout fail-closed behavior, import/diagnostic budgets, linear name checks, binary sidecar limit, test-runner root/entry type fail-closed behavior, same-UID/GID GDB access and privileged cross-user rejection | `toolchain`, `fast` |
 | `adversarial.release_workflow` | `release_workflow_adversary.py` | Release catalog/train identity, arbitrary phase-tag rejection, annotated gate-tag/evidence-commit binding, catalog gate-evidence dispatch, conditional gate/item N/A and completed records, Release Evidence-triggered tag creation, final evidence query/download/attestation, candidate ref/run identity, clean no-tags clone remote fetch, default read-only token permissions, isolated long-branch evidence wiring, direct tag lookup, manual-only draft recovery, no tag-matrix rerun, macOS host dependency and measurement identity, duplicate-release protection, CI/ASan build-artifact reuse, correctness/evidence lane completeness, matrix shard completeness, aggregate failure closure, closeout evidence reuse, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
@@ -92,6 +93,15 @@ The G16c entries cover local-index visibility and mapping, member/field/CT/IR/la
 identity, dynamic AOT source-file ordering and determinism, and performance-report
 integrity. Formal `G16c-MUT-01`–`G16c-MUT-16` evidence is registered and passing; see the
 [G16c acceptance plan](../../docs/plans/TC-G16c验收方案-0.0.53.md).
+
+The G17a module-path entry combines executable VM/AOT/project attacks with formal
+source mutations. It checks that package identity is keyed by bound directory entries
+rather than import spelling, that hardlink dirents remain distinct while symlink aliases
+merge, that static storage is shared only by one module instance, and that observed
+candidates never fall back.
+It also exercises v1 compatibility without an implicit source root, shared root budgets,
+reserved `std` handling, AOT nested-import output aliases, and `tc --test` preflight
+isolation between tests and include roots.
 
 ## Mutation build strategy
 

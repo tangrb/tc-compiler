@@ -11,9 +11,9 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Language version | `0.0.54` |
 | Contract version | `3` |
 | Toolchain version | `0.0.54` |
-| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening, and 0.0.54 M1a source-root/package and dotted module paths |
-| Gates | G0–G15 PASS; G16a/G16b/G16c PASS |
-| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c on `tc-0.0.53` is PASS with rollback tag `gate-v0.0.53-g16c-corrective-4`; M1a on `tc-0.0.54` passes the full local suite and closeout, annotated gate tag `gate-v0.0.54-g17a` is created, and signed CI evidence/catalog promotion remain pending |
+| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening, and 0.0.54 M1a source roots/packages, dotted module paths and expanded adversarial hardening |
+| Gates | G0–G15 PASS; G16a/G16b/G16c PASS; G17a M1a is locally implemented and tagged, with signed CI evidence pending |
+| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c on `tc-0.0.53` is PASS with rollback tag `gate-v0.0.53-g16c-corrective-4`; M1a/G17a on `tc-0.0.54` passes full local CTest, closeout and the full adversarial suite, and annotated gate tag `gate-v0.0.54-g17a` is created; signed CI evidence remains pending, so the catalog stays planned |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -84,7 +84,7 @@ Common verification entry points:
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
 
-# Adversarial tests (nineteen fast + seven slow: source, harness, backend efficiency, inline asm, layout, frontend performance and source-file)
+# Adversarial tests (nineteen fast + nine slow: source, harness, backend efficiency, inline asm, layout, frontend performance, source-file and module paths)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 
 # Focused 0.0.49 backend-efficiency gates
@@ -292,13 +292,14 @@ publication.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G16c PASS; v0.0.52 is released.** The current development branch uses language/contract 0.0.54/3.
 - G16c is closed: frontend indexes, dynamic AOT source-file tables, telemetry, Bfc scale/fit reports, all 16 formal mutations and the evidence bundle are delivered. The active evidence commit is `9849e3f56884e9772332f6a8f2d0571094b5acd4`, and the rollback tag is `gate-v0.0.53-g16c-corrective-4`.
-- The 0.0.54/G17 M0 v2 contract is frozen, and M1a implements source roots/packages, dotted imports, shared prefixes, legacy single-import compatibility, the private `std.*` root and driver integration. The four G17a acceptance tests, seven formal mutations, full local CTest suite and closeout pass; annotated gate tag `gate-v0.0.54-g17a` is created. Signed CI evidence and catalog promotion remain pending. Enum `switch` uses underlying integer values; bare pointers do not promise provenance after address reuse; G17c defines explicit heap/metadata budgets, per-profile type descriptors and internal slot generations. Gate/Phase/Release Evidence are separated, the release catalog records immutable gate evidence references and supports conditional `not_applicable` gates, and the host matrix is derived from measurement host reports.
+- The 0.0.54/G17 M0 v2 contract is frozen, and M1a implements source roots/packages, dotted imports, shared/longest prefixes, legacy single-import compatibility, the private `std.*` root and VM/AOT/`tc --test`/diagnostic integration. The four G17a CTests, independent Oracle and seven formal mutations pass. Expanded adversarial coverage checks hardlink/symlink identity, shared static storage, root budgets, first-match resolution, lazy v1 implicit-source binding and per-test preflight isolation. Annotated gate tag `gate-v0.0.54-g17a` is created; full local CTest/closeout pass and signed CI evidence remains pending, so the catalog stays planned. Enum `switch` uses underlying integer values; bare pointers do not promise provenance after address reuse; G17c defines explicit heap/metadata budgets, per-profile type descriptors and internal slot generations. Gate/Phase/Release Evidence are separated, the release catalog records immutable gate evidence references and supports conditional `not_applicable` gates, and the host matrix is derived from measurement host reports.
 - 0.0.52 G16a/G16b pass and are included in the v0.0.52 release. Active rollback tags are recorded in the PhaseSpec.
 - Current gate contracts require rollback tags to point exactly at the evidence commit, separated Gate/Phase/Release Evidence, immutable catalog gate evidence references and a host matrix derived from measurement host reports. The R2 final candidate receives signed Release Evidence binding all passed train gates, N/A records for `not_applicable` gates, CI/ASan/G11, host matrix and artifact hashes. Release tags must be registered in the release catalog; default CI permissions remain read-only and AOT workspace replacement fails closed. `release.layout` covers symlinked-TMPDIR path redaction.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
 - CI/ASan produce signed candidate/ASan acceptance bundles for pushes. The macOS `test-host` job builds, runs host smoke, records isolated `frontend.memory_time` acceptance and long-branch evidence, prepares G16 reports, stress/reproducible and ASan evidence, and emits a measurement host report on one runner, avoiding repeated hosted macOS arm64 runner acquisition. The Linux `g16-evidence` job validates the macOS acceptance commit/worktree/toolchain/cache/build-artifact identity before bundling, attesting and uploading. Typed stress, reproducible-build and ASan/UBSan evidence is included, and `time_sampling` binds the frozen iteration count, warmup count and candidate/baseline observational report hashes. Release uses the candidate branch ref and run IDs recorded in Release Evidence to verify candidate/ASan/G11, validates every passed train gate evidence and `not_applicable` gate N/A record through immutable catalog references, then reruns long-branch, branch-diff and release-audit checks. The PR template records impact analysis and adversarial coverage instead of repeating the full suite.
 - Current evidence entry points and reproduction commands are in [gate status](docs/gates/README.en.md),
   the [0.0.53 G16c record](docs/gates/TC-G16c门禁报告-0.0.53.md),
+  the [0.0.54 G17 record](docs/gates/TC-G17门禁报告-0.0.54.md),
   the [0.0.52 G16 record](docs/gates/TC-G16门禁报告-0.0.52.md),
   the [G12 record](docs/gates/TC-G12门禁报告-0.0.48.md),
   the [G13 record](docs/gates/TC-G13门禁报告-0.0.49.md),
@@ -384,13 +385,14 @@ from `PATH`.
 | [TC Dynamic Memory and Host Objects Detailed Design 0.0.54](docs/designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17c typed allocation, slot generations, metadata budgets and `std.mem` |
 | [TC Development Test Plan 0.0.54](docs/plans/TC开发计划-0.0.54.md) | G17a/G17b/G17c scope, milestones, Oracles and acceptance |
 | [TC PhaseSpec 0.0.54](docs/plans/TC-PhaseSpec-0.0.54.json) | Machine-readable G17 scope, API, budgets, dependencies and rollback |
+| [0.0.54 G17 record](docs/gates/TC-G17门禁报告-0.0.54.md) | G17a M1a implementation, expanded adversarial coverage, evidence entry points and current limits |
 | [0.0.53 G16c record](docs/gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS conclusion, evidence commit, rollback tag, evidence entry points and limits |
 | [0.0.52 G16 record](docs/gates/TC-G16门禁报告-0.0.52.md) | G16a/G16b core frontend-memory and scale-expansion gates, Bfa/Bfb, M4 N/A, evidence bundles and release status |
 | [G12 gate record](docs/gates/TC-G12门禁报告-0.0.48.md) | 0.0.48 gate conclusion and current limits |
 | [G13 gate record](docs/gates/TC-G13门禁报告-0.0.49.md) | 0.0.49 gate conclusion and current limits |
 | [G14 gate record](docs/gates/TC-G14门禁报告-0.0.50.md) | 0.0.50 gate conclusion and current limits |
 | [G15 gate record](docs/gates/TC-G15门禁报告-0.0.51.md) | 0.0.51 release orchestration and local gate conclusion |
-| [Gate status](docs/gates/README.en.md) | G0–G16c conclusions and evidence entry points |
+| [Gate status](docs/gates/README.en.md) | G0–G16c PASS and current G17a implementation/evidence status |
 | [Adversarial testing and review plan](docs/process/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, release gates and review checklist |
 | [Testing guide](tests/README.md) | CTest entry points, labels, evidence, determinism and performance baselines |
 | [Documentation map](docs/README.en.md) | Entry point and reading order |

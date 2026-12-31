@@ -35,15 +35,22 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def write(path: Path, data: str) -> Path:
+def write(path: Path, data: str | bytes) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(data, encoding="utf-8")
+    if isinstance(data, bytes):
+        path.write_bytes(data)
+    else:
+        path.write_text(data, encoding="utf-8")
     return path
 
 
-def project(root: Path, sources: list[str] | None = None) -> Path:
-    lines = ["tc-project 2", f'name = "{root.name}"']
-    lines.extend(f'source = "{value}"' for value in (sources or ["src"]))
+def project(root: Path, sources: list[str] | None = None, version: int = 2,
+            includes: list[str] | None = None) -> Path:
+    lines = [f"tc-project {version}", f'name = "{root.name}"']
+    if sources is None and version == 2:
+        sources = ["src"]
+    lines.extend(f'source = "{value}"' for value in (sources or []))
+    lines.extend(f'include = "{value}"' for value in (includes or []))
     lines.append('profile = "aarch64-linux-user"')
     write(root / "tc.project", "\n".join(lines) + "\n")
     return root
@@ -54,6 +61,28 @@ def run_vm(vm: str, args: list[str], cwd: Path) -> subprocess.CompletedProcess:
     env.update({"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TMPDIR": str(TMP_ROOT)})
     return subprocess.run([vm, *args], cwd=cwd, env=env, capture_output=True,
                           timeout=30, check=False)
+
+
+def run_tool(tool: str, args: list[str], cwd: Path) -> subprocess.CompletedProcess:
+    env = os.environ.copy()
+    env.update({"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TMPDIR": str(TMP_ROOT)})
+    return subprocess.run([tool, *args], cwd=cwd, env=env, capture_output=True,
+                          timeout=30, check=False)
+
+
+def library(value: int) -> str:
+    return ("#lib\npublic func f() int32 then\n"
+            f"_ = return {value}\nend\n")
+
+
+def static_library() -> str:
+    return """#lib
+public static var counter: int32 = 0
+public func f() int32 then
+Self.counter = add int32, Self.counter, 1
+_ = return Self.counter
+end
+"""
 
 
 def behavior_checks(vm: str, base: Path) -> None:
@@ -111,6 +140,301 @@ def behavior_checks(vm: str, base: Path) -> None:
     result = run_vm(vm, ["--sem-only", str(missing)], base)
     require(result.returncode == 1 and b"TC_CE_IMPORT_NOT_FOUND" in result.stderr,
             f"diagnostic code drifted: {result.stderr!r}")
+
+    root = project(base / "hardlink-storage")
+    write(root / "src/a/b.tc", static_library())
+    (root / "src/c").mkdir(parents=True)
+    os.link(root / "src/a/b.tc", root / "src/c/d.tc")
+    main = write(root / "src/main.tc", """#program
+import a.b
+import c.d
+var x: int32 = call a.b.f
+var y: int32 = call c.d.f
+var z: int32 = call a.b.f
+_ = writeln int32, x
+_ = writeln int32, y
+_ = writeln int32, z
+""")
+    result = run_vm(vm, [str(main)], base)
+    require(result.returncode == 0 and result.stdout == b"1\n1\n2\n",
+             f"hardlink dirents shared static storage: {result.stderr!r}")
+
+    root = project(base / "shared-storage")
+    write(root / "src/a/b.tc", static_library())
+    write(root / "src/a/c.tc", """#lib
+import a.b
+public func f() int32 then
+var x: int32 = call a.b.f
+_ = return x
+end
+""")
+    write(root / "src/a/d.tc", """#lib
+import a.b
+public func f() int32 then
+var x: int32 = call a.b.f
+_ = return x
+end
+""")
+    main = write(root / "src/main.tc", """#program
+import a.c
+import a.d
+var x: int32 = call a.c.f
+var y: int32 = call a.d.f
+_ = writeln int32, x
+_ = writeln int32, y
+""")
+    result = run_vm(vm, [str(main)], base)
+    require(result.returncode == 0 and result.stdout == b"1\n2\n",
+             f"shared module instance lost static storage: {result.stderr!r}")
+
+    root = project(base / "nested-roots", ["src", "src/a"])
+    write(root / "src/a/b/c.tc", library(7))
+    main = write(root / "src/main.tc", "#program\nimport a.b.c\nimport b.c\n")
+    result = run_vm(vm, ["--sem-only", str(main)], base)
+    require(result.returncode == 2 and result.stdout == b"",
+             f"one instance acquired two package paths: {result.stderr!r}")
+
+    root = project(base / "alias-duplicate")
+    write(root / "src/a/b.tc", library(7))
+    (root / "src/b.tc").symlink_to(root / "src/a/b.tc")
+    main = write(root / "src/main.tc", "#program\nimport a.b\nimport b\n")
+    result = run_vm(vm, ["--sem-only", str(main)], base)
+    require(result.returncode == 1 and b"TC_CE_DUPLICATE_IMPORT" in result.stderr and
+             b"src/main.tc:3:8" in result.stderr and
+             b"src/main.tc:2:10" in result.stderr,
+             f"aliased duplicate import was not classified: {result.stderr!r}")
+
+    root = project(base / "mixed-prefix")
+    write(root / "src/a.tc", library(7))
+    write(root / "src/a/b.tc", library(8))
+    main = write(root / "src/main.tc", """#program
+import a
+import a.b
+var x: int32 = call a.f
+var y: int32 = call a.b.f
+_ = writeln int32, x
+_ = writeln int32, y
+""")
+    result = run_vm(vm, [str(main)], base)
+    require(result.returncode == 0 and result.stdout == b"7\n8\n",
+             f"single and dotted shared prefix misresolved: {result.stderr!r}")
+
+    root = project(base / "program-target")
+    write(root / "src/a/b.tc", "#program\nimport missing.child\n")
+    main = write(root / "src/main.tc", "#program\nimport a.b\n")
+    result = run_vm(vm, ["--sem-only", str(main)], base)
+    require(result.returncode == 1 and b"TC_CE_IMPORT_NOT_LIB" in result.stderr and
+             b"TC_CE_IMPORT_NOT_FOUND" not in result.stderr,
+             f"program target imports were discovered: {result.stderr!r}")
+
+    root = project(base / "final-symlink", ["first", "second"])
+    write(root / "real/b.tc", library(7))
+    (root / "first/a").mkdir(parents=True)
+    (root / "first/a/b.tc").symlink_to(root / "real/b.tc")
+    write(root / "second/a/b.tc", library(8))
+    main = write(root / "main-file.tc", """#program
+import a.b
+var x: int32 = call a.b.f
+_ = writeln int32, x
+""")
+    result = run_vm(vm, [str(main)], base)
+    require(result.returncode == 0 and result.stdout == b"7\n",
+             f"final symlink or non-identifier root failed: {result.stderr!r}")
+    (root / "first/a/b.tc").unlink()
+    (root / "first/a/b.tc").symlink_to(root / "real/missing.tc")
+    result = run_vm(vm, [str(main)], base)
+    require(result.returncode == 70 and b"first/a/b.tc" in result.stderr,
+             f"dangling observed candidate fell back: {result.stderr!r}")
+
+    root = project(base / "reserved-not-global")
+    write(root / "src/a/std/b.tc", library(9))
+    main = write(root / "src/main.tc", """#program
+import a.std.b
+var x: int32 = call a.std.b.f
+_ = writeln int32, x
+""")
+    result = run_vm(vm, [str(main)], base)
+    require(result.returncode == 0 and result.stdout == b"9\n",
+             f"std was reserved outside the first component: {result.stderr!r}")
+
+
+def surface_checks(vm: str, tc: str, aot: str, base: Path) -> None:
+    root = project(base / "v1-invalid-src", [], version=1, includes=["vendor"])
+    write(root / "src", "not a directory\n")
+    write(root / "vendor/m.tc", library(9))
+    main = write(root / "main.tc", """#program
+import m
+var x: int32 = call m.f
+_ = writeln int32, x
+""")
+    result = run_tool(vm, [str(main)], root)
+    require(result.returncode == 0 and result.stdout == b"9\n",
+             f"v1 single import was blocked by unused src: {result.stderr!r}")
+    output = root / "v1.s"
+    result = run_tool(aot, ["--emit=asm", f"--output={output}", str(main)], root)
+    require(result.returncode == 0 and output.is_file(),
+             f"AOT v1 single import was blocked by unused src: {result.stderr!r}")
+    write(root / "tests/smoke/main.tc", main.read_text())
+    write(root / "tests/smoke/stdout.bin", b"9\n")
+    result = run_tool(tc, ["--test"], root)
+    require(result.returncode == 0 and b"1 passed, 0 failed\n" in result.stdout,
+             f"tc --test v1 single import was blocked by unused src: "
+             f"{result.stderr!r}")
+    write(root / "tests/smoke/main.tc", "#program\nimport a.b\n")
+    result = run_tool(tc, ["--test"], root)
+    require(result.returncode == 2,
+             f"tc --test v1 dotted import accepted invalid src: {result.stderr!r}")
+    dotted = write(root / "dotted.tc", "#program\nimport a.b\n")
+    result = run_tool(vm, ["--sem-only", str(dotted)], root)
+    require(result.returncode == 2,
+             f"v1 dotted import accepted invalid src: {result.stderr!r}")
+    rejected = root / "rejected.s"
+    result = run_tool(aot, ["--emit=asm", f"--output={rejected}", str(dotted)], root)
+    require(result.returncode == 2 and not rejected.exists(),
+             f"AOT v1 dotted import published or misclassified invalid src: "
+             f"{result.stderr!r}")
+
+    root = project(base / "runner-first-match", [], includes=["first", "second"])
+    write(root / "first/m.tc", library(12))
+    (root / "second").mkdir(parents=True)
+    (root / "second/m.tc").symlink_to(root / "second/m.tc")
+    write(root / "tests/smoke/main.tc", """#program
+import m
+var x: int32 = call m.f
+_ = writeln int32, x
+""")
+    write(root / "tests/smoke/stdout.bin", b"12\n")
+    result = run_tool(tc, ["--test"], root)
+    require(result.returncode == 0 and b"1 passed, 0 failed\n" in result.stdout,
+             f"test preflight passed the first include match: {result.stderr!r}")
+
+    root = project(base / "runner-test-isolation", [], includes=["vendor"])
+    write(root / "vendor/m.tc", library(13))
+    write(root / "tests/a/main.tc", """#program
+import m
+var x: int32 = call m.f
+_ = writeln int32, x
+""")
+    write(root / "tests/a/stdout.bin", b"13\n")
+    write(root / "tests/b/main.tc", "#program\n")
+    write(root / "tests/b/stdout.bin", b"")
+    (root / "tests/b/m.tc").symlink_to(root / "tests/b/m.tc")
+    result = run_tool(tc, ["--test"], root)
+    require(result.returncode == 0 and b"2 passed, 0 failed\n" in result.stdout,
+             f"test preflight searched another test directory: {result.stderr!r}")
+
+    root = project(base / "runner-per-test-helpers", [], includes=["vendor"])
+    write(root / "vendor/lib.tc", """#lib
+import helper
+public func f() int32 then
+var x: int32 = call helper.f
+_ = return x
+end
+""")
+    for name, value in (("a", 21), ("b", 22)):
+        write(root / f"tests/{name}/helper.tc", library(value))
+        write(root / f"tests/{name}/main.tc", """#program
+import lib
+var x: int32 = call lib.f
+_ = writeln int32, x
+""")
+        write(root / f"tests/{name}/stdout.bin", f"{value}\n".encode())
+    result = run_tool(tc, ["--test"], root)
+    require(result.returncode == 0 and b"2 passed, 0 failed\n" in result.stdout,
+             f"per-test helper fixtures are invalid: {result.stderr!r}")
+    alias = root / "tests/b/helper.tc"
+    before = alias.read_bytes()
+    env = os.environ.copy()
+    env.update({"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TMPDIR": str(TMP_ROOT)})
+    with alias.open("ab") as sink:
+        result = subprocess.run([tc, "--test"], cwd=root, env=env, stdout=sink,
+                                stderr=subprocess.PIPE, timeout=30, check=False)
+    require(result.returncode != 0 and alias.read_bytes() == before,
+             f"per-test helper escaped stdout alias protection: "
+             f"{result.returncode} {result.stderr!r}")
+
+    root = project(base / "runner-source-order")
+    write(root / "src/pkg/util.tc", library(31))
+    write(root / "tests/smoke/pkg/util.tc", library(99))
+    write(root / "tests/smoke/main.tc", """#program
+import pkg.util
+var x: int32 = call pkg.util.f
+_ = writeln int32, x
+""")
+    write(root / "tests/smoke/stdout.bin", b"31\n")
+    result = run_tool(tc, ["--test"], root)
+    require(result.returncode == 0 and b"1 passed, 0 failed\n" in result.stdout,
+             f"test source root did not remain last: {result.stderr!r}")
+
+    root = project(base / "stdlib-budget", [f"s{i}" for i in range(32)])
+    main = write(root / "main.tc", "#program\nimport std.missing\n")
+    result = run_tool(vm, ["--sem-only", str(main)], root)
+    require(result.returncode == 2,
+             f"private stdlib root escaped shared root budget: {result.stderr!r}")
+    root = project(base / "stdlib-budget-once", [f"s{i}" for i in range(31)])
+    main = write(root / "main.tc",
+                 "#program\nimport std.missing\nimport std.missing\n")
+    result = run_tool(vm, ["--sem-only", str(main)], root)
+    require(result.returncode == 1 and b"TC_CE_IMPORT_NOT_FOUND" in result.stderr,
+             f"repeated std use double-counted the private root: {result.stderr!r}")
+
+    root = project(base / "v1-root-budget", [], version=1,
+                   includes=[f"i{i}" for i in range(32)])
+    write(root / "i0/m.tc", library(32))
+    single = write(root / "single.tc", """#program
+import m
+var x: int32 = call m.f
+_ = writeln int32, x
+""")
+    result = run_tool(vm, [str(single)], root)
+    require(result.returncode == 0 and result.stdout == b"32\n",
+             f"v1 single import counted an unused source root: {result.stderr!r}")
+    dotted = write(root / "dotted.tc", "#program\nimport a.b\n")
+    result = run_tool(vm, ["--sem-only", str(dotted)], root)
+    require(result.returncode == 2,
+             f"v1 implicit source root escaped shared budget: {result.stderr!r}")
+
+    root = project(base / "root-types", ["missing", "valid"])
+    write(root / "valid/a/b.tc", library(41))
+    main = write(root / "main.tc", """#program
+import a.b
+var x: int32 = call a.b.f
+_ = writeln int32, x
+""")
+    result = run_tool(vm, [str(main)], root)
+    require(result.returncode == 0 and result.stdout == b"41\n",
+             f"missing source root was not an empty candidate: {result.stderr!r}")
+    write(root / "file-root", "not a directory\n")
+    project(root, ["file-root", "valid"])
+    result = run_tool(vm, ["--sem-only", str(main)], root)
+    require(result.returncode == 2,
+             f"non-directory source root was skipped: {result.stderr!r}")
+    root = project(base / "duplicate-root-budget", ["same"] * 33)
+    main = write(root / "main.tc", "#program\n")
+    result = run_tool(vm, ["--sem-only", str(main)], root)
+    require(result.returncode == 2,
+             f"duplicate roots were silently deduplicated: {result.stderr!r}")
+
+    root = project(base / "source-root-symlink", ["link"])
+    write(root / "real/a/b.tc", library(42))
+    (root / "link").symlink_to(root / "real", target_is_directory=True)
+    main = write(root / "main.tc", """#program
+import a.b
+var x: int32 = call a.b.f
+_ = writeln int32, x
+""")
+    result = run_tool(vm, [str(main)], root)
+    require(result.returncode == 0 and result.stdout == b"42\n",
+             f"source root symlink was not canonicalized: {result.stderr!r}")
+
+    root = project(base / "aot-nested-alias")
+    imported = write(root / "src/a/b.tc", "#lib\nimport c.d\n")
+    write(root / "src/c/d.tc", library(43))
+    main = write(root / "src/main.tc", "#program\nimport a.b\nvar x: int32 =\n")
+    before = imported.read_bytes()
+    result = run_tool(aot, ["--emit=asm", f"--output={imported}", str(main)], root)
+    require(result.returncode == 2 and imported.read_bytes() == before,
+             f"AOT nested import output alias was not rejected: {result.stderr!r}")
 
 
 MUTANTS = [
@@ -283,6 +607,10 @@ def mutation_run(args: argparse.Namespace) -> int:
     except ValueError as exc:
         raise AdversaryError("--output-dir must remain beneath .tmp/") from exc
     output_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="g17a-surface-", dir=TMP_ROOT) as tmp:
+        surface_checks(str(Path(args.tc_vm).resolve()),
+                       str(Path(args.tc).resolve()),
+                       str(Path(args.aot).resolve()), Path(tmp))
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                      text=True).strip()
     selected = list(MUTANTS)
@@ -346,7 +674,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--behavior-only", action="store_true")
+    parser.add_argument("--surface-only", action="store_true")
     parser.add_argument("--tc-vm")
+    parser.add_argument("--tc")
+    parser.add_argument("--aot")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--only", action="append", default=[])
     parser.add_argument("--output-dir", type=Path)
@@ -359,8 +690,19 @@ def main(argv: list[str] | None = None) -> int:
                 behavior_checks(str(Path(args.tc_vm).resolve()), Path(tmp))
             print("adversarial.module_path: behavior checks passed")
             return 0
+        if args.surface_only:
+            if not args.tc_vm or not args.tc or not args.aot:
+                parser.error("--surface-only requires --tc-vm, --tc and --aot")
+            with tempfile.TemporaryDirectory(prefix="g17a-surface-", dir=TMP_ROOT) as tmp:
+                surface_checks(str(Path(args.tc_vm).resolve()),
+                               str(Path(args.tc).resolve()),
+                               str(Path(args.aot).resolve()), Path(tmp))
+            print("adversarial.module_path: expanded surface checks passed")
+            return 0
         if args.output_dir is None:
             parser.error("--output-dir is required")
+        if not args.tc_vm or not args.tc or not args.aot:
+            parser.error("mutation mode requires --tc-vm, --tc and --aot")
         if args.jobs < 1:
             parser.error("--jobs must be positive")
         return mutation_run(args)
