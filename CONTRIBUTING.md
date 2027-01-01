@@ -154,5 +154,6 @@ AOT 差分/工具链测试需要
 3. 检查文档内部链接与 `§` 引用。
 4. 用户可见变更更新 [CHANGELOG.md](CHANGELOG.md) / [CHANGELOG.en.md](CHANGELOG.en.md)。
 5. 评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，完成 `review-tc-code` 自审。
-6. 阶段/分支收尾按 [AGENTS.md](AGENTS.md) 的“收尾工作”清理文档；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项收尾检查。
+6. 阶段/分支收尾按 [AGENTS.md](AGENTS.md) 的“收尾工作”和
+   [详细收尾清单](.stepcode/constraints/closeout.md) 清理文档；`tests/closeout.py` 自动执行差异/对抗门禁与 51 项收尾检查。
 7. Agent 协作使用 [StepCode 项目资源](.stepcode/README.md) 中的技能与 `/closeout` 提示词；项目规则仍以 [AGENTS.md](AGENTS.md) 为准。

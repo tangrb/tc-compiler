@@ -22,6 +22,11 @@ proof that the described artifact or behavior exists. Require real files, an
 executable consumer, a failing negative mutation and an independent observation
 before accepting a semantic or admission claim.
 
+For long review runs, apply the
+[token-efficiency constraint](../../constraints/token-efficiency.md). Avoid
+polling, repeated full-file reads and unbounded command output; checkpoint when
+the review context grows large with `/checkpoint`, then run `/compact`.
+
 ## Correctness and contracts
 
 - [ ] The change follows the authoritative standard and design; it does not

@@ -19,6 +19,10 @@ static shape check does not prove product behavior. Record what real artifact th
 test consumes, what independent observation it makes, and which evidence level
 the result supports.
 
+Apply the [token-efficiency constraint](../../constraints/token-efficiency.md) to
+long test and debug runs. Do not poll background jobs, batch related probes, and
+keep command output bounded.
+
 ## Configure and build
 
 ```sh
@@ -104,10 +108,23 @@ undocumented pass/fail threshold.
 6. Record missing tools or environment failures explicitly; do not report a
    skipped or reduced run as a full pass.
 
+## Long-running commands
+
+- Start long builds and test runs with `run_in_background` and wait for the
+  completion notification.
+- Do not repeatedly call `bash_list`, `ps`, or `pgrep` to wait for a child
+  process. If readiness must be checked, use one bounded foreground check.
+- Batch related probes into one script or command while preserving per-probe
+  failures.
+- Print summaries, counts, and failing lines instead of complete logs.
+- Use `/checkpoint` after long test or debug phases, then `/compact` before
+  continuing with unrelated work.
+
 ## Closeout
 
 For phase or branch closeout, follow the fixed checklist in
-[AGENTS.md](../../../AGENTS.md) or invoke `/closeout`. PRs may use
+[AGENTS.md](../../../AGENTS.md) and the detailed commands in
+[.stepcode/constraints/closeout.md](../../constraints/closeout.md), or invoke `/closeout`. PRs may use
 `tests/tools/test_impact.py` for fast/impacted feedback; candidates and closeout
 require the complete suite, full adversarial suite and all 51 closing checks.
 `tests/closeout.py` reuses 48 identity-matching CTest records and runs three

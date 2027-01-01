@@ -705,7 +705,8 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - S10：31 个 RISC-V 固定用例、306 个同档案语料、32 个 C caller、14 个反向 ABI、1072 个静态源
   一致性与 154×2 个长期回归静态源。
 
-每次阶段/分支收尾还必须通过 `docs.cleanup`（见 [AGENTS.md](../AGENTS.md) 的“收尾工作”）。
+每次阶段/分支收尾还必须通过 `docs.cleanup`（见 [AGENTS.md](../AGENTS.md) 的“收尾工作”和
+[详细收尾清单](../.stepcode/constraints/closeout.md)）。
 
 ## 参考
 

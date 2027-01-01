@@ -842,7 +842,8 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
   --g11-repo="$GITHUB_REPOSITORY"
 ```
 
-此外必须执行 `AGENTS.md`“收尾工作”第 6 步列出的全部静态用例表、fuzz、golden、traceability
+此外必须执行 `AGENTS.md`“收尾工作”第 6 步所链接的
+[详细收尾清单](../../.stepcode/constraints/closeout.md) 中全部静态用例表、fuzz、golden、traceability
 与文档检查；聚焦命令不能替代完整清单。
 
 ## 10. 交付物、评审与变更控制

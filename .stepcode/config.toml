@@ -1,0 +1,16 @@
+# Project-level StepCode policy; values override ~/.stepcode/config.toml.
+repeatToolCallGuard = true
+repeatSingleTurnGuard = true
+showCacheMissNotices = true
+
+[compaction]
+enabled = true
+triggerPolicy = "v2"
+# step-5 exposes a 1,024,000-token context window.
+tokenLimit = 1024000
+triggerRatio = 0.90
+reserveTokens = 32768
+# Pin native compaction so global projection settings cannot change project behavior.
+contextProjection = "off"
+thinkingLevel = "low"
+summaryTargetTokens = 16000

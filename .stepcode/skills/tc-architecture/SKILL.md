@@ -20,7 +20,7 @@ or source area needed for the question.
 | --- | --- |
 | What is the current implementation layout? | [src/README.md](../../../src/README.md) |
 | What is frozen or implementation-specific? | [src/CONTRACTS.md](../../../src/CONTRACTS.md) |
-| What does the language require? | [TC 语言及编译器标准 0.0.50](../../../docs/standards/TC语言及编译器标准-0.0.50.md)（已交付基线见 0.0.46） |
+| What does the language require? | [TC 语言及编译器标准 0.0.54](../../../docs/standards/TC语言及编译器标准-0.0.54.md)（clean-sheet 基线见 0.0.46） |
 | What is the target compiler architecture? | [TC 原生编译器设计说明书 0.0.46](../../../docs/designs/TC原生编译器设计说明书-0.0.46.md) |
 | How do project files, paths, `tc --init-project`, and `tc --test` work? | [TC 工程模型 0.0.47](../../../docs/designs/TC工程模型-0.0.47.md) |
 | How do observation, diagnostics JSON, line maps, and GDB support work? | [TC 开发调试工具链 0.0.47](../../../docs/designs/TC开发调试工具链-0.0.47.md) |

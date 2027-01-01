@@ -8,8 +8,10 @@ check is deliberately small and deterministic; normative documents (the
 standard, design and test plan) are not scanned for process/historical wording.
 AGENTS.md defines the policy and therefore names the forbidden categories, so it
 is not scanned itself. Project-level StepCode resources are checked for valid
-skill metadata and links. All Markdown links, JSON documents/schema references
-and release-catalog bindings are checked for repository-wide consistency.
+skill metadata, policy configuration, constraint wiring, split layout and links.
+AGENTS.md has a fixed always-loaded size budget. All Markdown links, JSON
+documents/schema references and release-catalog bindings are checked for
+repository-wide consistency.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 REPO = Path(__file__).resolve().parents[2]
+AGENTS_MAX_BYTES = 12288
 STATS_ONLY_TESTS = {
     "frontend.memory_baseline", "frontend.memory_preflight",
     "frontend.memory_stats_isolation", "frontend.memory_di",
@@ -281,6 +284,167 @@ def check_stepcode_resources(failures: list[str], repo: Path = REPO) -> None:
                 continue
             if not resolved.exists():
                 failures.append(f"{relative}: broken link: {target}")
+
+    check_stepcode_policy(failures, repo)
+    check_stepcode_layout(failures, repo)
+
+
+def check_stepcode_policy(failures: list[str], repo: Path) -> None:
+    root = repo / ".stepcode"
+    config_path = root / "config.toml"
+    if not config_path.is_file():
+        failures.append("missing StepCode policy configuration: .stepcode/config.toml")
+    else:
+        try:
+            config_text = config_path.read_text(encoding="utf-8")
+        except OSError as error:
+            failures.append(f".stepcode/config.toml: cannot parse configuration: {error}")
+        else:
+            expected_top = {
+                "repeatToolCallGuard": "true",
+                "repeatSingleTurnGuard": "true",
+                "showCacheMissNotices": "true",
+            }
+            for key, expected in expected_top.items():
+                pattern = rf"(?m)^{re.escape(key)}\s*=\s*{re.escape(expected)}\s*(?:#.*)?$"
+                if not re.search(pattern, config_text):
+                    failures.append(
+                        f".stepcode/config.toml: {key} must be {expected!r}"
+                    )
+            compaction_match = re.search(
+                r"(?ms)^\[compaction\][ \t]*\n(.*?)(?=^\[|\Z)", config_text
+            )
+            if compaction_match is None:
+                failures.append(".stepcode/config.toml: missing [compaction] table")
+            else:
+                compaction_text = compaction_match.group(1)
+                expected_compaction = {
+                    "enabled": "true",
+                    "triggerPolicy": '"v2"',
+                    "tokenLimit": "1024000",
+                    "triggerRatio": "0.90",
+                    "reserveTokens": "32768",
+                    "contextProjection": '"off"',
+                    "thinkingLevel": '"low"',
+                    "summaryTargetTokens": "16000",
+                }
+                for key, expected in expected_compaction.items():
+                    pattern = rf"(?m)^{re.escape(key)}\s*=\s*{re.escape(expected)}\s*(?:#.*)?$"
+                    if not re.search(pattern, compaction_text):
+                        failures.append(
+                            f".stepcode/config.toml: compaction.{key} must be {expected!r}"
+                        )
+
+    constraint_path = root / "constraints/token-efficiency.md"
+    if not constraint_path.is_file():
+        failures.append("missing StepCode constraint: .stepcode/constraints/token-efficiency.md")
+    else:
+        constraint = constraint_path.read_text(encoding="utf-8")
+        for marker in ("禁止轮询后台任务", "合并细碎工具调用", "限制工具输出", "主动检查点"):
+            if marker not in constraint:
+                failures.append(
+                    f".stepcode/constraints/token-efficiency.md: missing rule {marker!r}"
+                )
+
+    checkpoint_path = root / "prompts/checkpoint.md"
+    if not checkpoint_path.is_file():
+        failures.append("missing StepCode checkpoint prompt: .stepcode/prompts/checkpoint.md")
+    else:
+        checkpoint = checkpoint_path.read_text(encoding="utf-8")
+        for marker in ("目标：", "验证结果：", "下一条命令：", "/compact"):
+            if marker not in checkpoint:
+                failures.append(
+                    f".stepcode/prompts/checkpoint.md: missing marker {marker!r}"
+                )
+
+    for path in (root / "README.md", constraint_path):
+        relative = path.relative_to(repo)
+        if path.is_file() and "checkpoint.md" not in path.read_text(encoding="utf-8"):
+            failures.append(f"{relative}: missing checkpoint prompt reference")
+
+    references = (
+        repo / "AGENTS.md",
+        root / "README.md",
+        root / "skills/add-compiler-feature/SKILL.md",
+        root / "skills/review-tc-code/SKILL.md",
+        root / "skills/run-tests/SKILL.md",
+        root / "prompts/closeout.md",
+    )
+    for path in references:
+        relative = path.relative_to(repo)
+        if not path.is_file():
+            failures.append(f"missing StepCode policy reference: {relative}")
+        elif "token-efficiency.md" not in path.read_text(encoding="utf-8"):
+            failures.append(f"{relative}: missing token-efficiency constraint reference")
+
+
+def check_stepcode_layout(failures: list[str], repo: Path) -> None:
+    agents_path = repo / "AGENTS.md"
+    agents_text = ""
+    if not agents_path.is_file():
+        failures.append("missing AGENTS.md")
+    else:
+        agents_size = agents_path.stat().st_size
+        if agents_size > AGENTS_MAX_BYTES:
+            failures.append(
+                f"AGENTS.md: always-loaded size {agents_size} exceeds {AGENTS_MAX_BYTES} bytes"
+            )
+        agents_text = agents_path.read_text(encoding="utf-8")
+        for marker in (
+                "始终加载上下文预算",
+                "实现证据优先硬约束",
+                ".stepcode/reference/project-state.md",
+                ".stepcode/reference/navigation.md",
+                ".stepcode/constraints/closeout.md"):
+            if marker not in agents_text:
+                failures.append(f"AGENTS.md: missing split-layout marker {marker!r}")
+        if "tests/conformance/static/*_cases.py --check" in agents_text:
+            failures.append("AGENTS.md: detailed closeout commands must stay in the split checklist")
+
+    split_files = {
+        ".stepcode/reference/project-state.md": (
+            "当前开发分支", "G17c", "CTest 191", "实现边界",
+        ),
+        ".stepcode/reference/navigation.md": (
+            "语言语义", "AArch64", "RISC-V", "release.s10_audit",
+        ),
+        ".stepcode/constraints/closeout.md": (
+            "全量验证", "tests/conformance/static/*_cases.py --check",
+            "tests/tools/docs_cleanup_check.py", "提交与洁净",
+        ),
+    }
+    for relative, markers in split_files.items():
+        path = repo / relative
+        if not path.is_file():
+            failures.append(f"missing split StepCode resource: {relative}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        for marker in markers:
+            if marker not in text:
+                failures.append(f"{relative}: missing marker {marker!r}")
+
+    references = {
+        agents_path: (
+            ".stepcode/reference/project-state.md",
+            ".stepcode/reference/navigation.md",
+            ".stepcode/constraints/closeout.md",
+        ),
+        repo / ".stepcode/README.md": (
+            "reference/project-state.md",
+            "reference/navigation.md",
+            "constraints/closeout.md",
+        ),
+        repo / ".stepcode/prompts/closeout.md": ("constraints/closeout.md",),
+    }
+    for path, needles in references.items():
+        relative = path.relative_to(repo)
+        if not path.is_file():
+            failures.append(f"missing StepCode layout reference: {relative}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        for needle in needles:
+            if needle not in text:
+                failures.append(f"{relative}: missing split resource reference {needle!r}")
 
 
 def check_external_evidence(failures: list[str], repo: Path = REPO,

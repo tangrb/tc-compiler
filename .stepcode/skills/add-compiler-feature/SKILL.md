@@ -12,11 +12,16 @@ description: >-
 # Add a TC-Compiler Feature
 
 Read [AGENTS.md](../../../AGENTS.md) first. Language semantics and diagnostics are
-owned by [TC 语言及编译器标准 0.0.50](../../../docs/standards/TC语言及编译器标准-0.0.50.md);
+owned by [TC 语言及编译器标准 0.0.54](../../../docs/standards/TC语言及编译器标准-0.0.54.md);
 architecture is owned by [TC 原生编译器设计说明书 0.0.46](../../../docs/designs/TC原生编译器设计说明书-0.0.46.md).
 Toolchain and project behavior additionally follow
 [TC 开发调试工具链 0.0.47](../../../docs/designs/TC开发调试工具链-0.0.47.md) and
 [TC 工程模型 0.0.47](../../../docs/designs/TC工程模型-0.0.47.md).
+
+For long implementation tasks, also apply the
+[token-efficiency constraint](../../constraints/token-efficiency.md): do not poll
+background jobs, batch related probes, bound tool output, and checkpoint at
+phase boundaries.
 
 ## 1. Classify the change
 
@@ -73,6 +78,8 @@ Rules:
   Implementation failures use the private implementation-error mapping, not language diagnostics.
 - Preserve strict C11/POSIX 2008 boundaries and the private `tc_core`-only build.
 - Do not reintroduce a C host public library, embedding API, or AOT embed mode.
+- Follow the token-efficiency constraint for command batching, background jobs,
+  output bounds and context checkpoints.
 - Treat 32-bit and 64-bit profiles explicitly for `usize`/`isize`, `sizeof`,
   `bitcast`, `trunc`, layout, constants, and diagnostics.
 
