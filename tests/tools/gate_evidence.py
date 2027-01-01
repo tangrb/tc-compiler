@@ -47,7 +47,7 @@ def verify(gate_id: str, evidence_dir: Path, *, expected_commit: str,
            phase_spec: dict | None = None,
            git_root: Path | None = None) -> None:
     evidence_dir = evidence_dir.resolve()
-    if gate_id in {"G17a", "G17b", "G17c"}:
+    if gate_id in {"G17a", "G17b", "G17c", "G17d"}:
         path = evidence_dir / evidence_name
         payload = g17_evidence.load_json(path)
         g17_evidence.validate(payload, expected_commit=expected_commit,

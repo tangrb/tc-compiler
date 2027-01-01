@@ -24,8 +24,11 @@ import review_evidence_check  # noqa: E402
 
 CASE_ID = "TC-G17-EVIDENCE-0001"
 SCHEMA_PATH = ROOT / "docs/gates/schemas/g17-evidence.schema.json"
+LEGACY_SCHEMA_PATH = ROOT / "docs/gates/schemas/g17-evidence-v2.schema.json"
 CONTRACTS_SCHEMA_PATH = ROOT / "docs/gates/schemas/g17-contracts.schema.json"
+LEGACY_CONTRACTS_SCHEMA_PATH = ROOT / "docs/gates/schemas/g17-contracts-v2.schema.json"
 PHASE_SPEC_PATH = ROOT / "docs/plans/TC-PhaseSpec-0.0.54.json"
+PHASE_SPEC_RELATIVE = "docs/plans/TC-PhaseSpec-0.0.54.json"
 PROFILES = ("vm-w32", "vm-w64", "aarch64-linux-user", "aarch64-baremetal",
             "arm32-baremetal", "riscv32-baremetal")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
@@ -33,7 +36,8 @@ SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 CONTRACT_SCHEMAS = {
     "module_paths": "tc-g17-module-paths-v2",
     "enum": "tc-g17-enum-descriptor-v1",
-    "sli": "tc-g17-sli-v1",
+    "conditional": "tc-g17-conditional-v1",
+    "sli": "tc-g17-sli-v2",
     "type_descriptors": "tc-g17-type-descriptors-v2",
     "metadata": "tc-g17-metadata-v1",
     "object_handle": "tc-g17-object-handle-v2",
@@ -42,7 +46,8 @@ CONTRACT_SCHEMAS = {
 REQUIRED_CONTRACTS = {
     "G17a": {"module_paths"},
     "G17b": {"enum"},
-    "G17c": {"sli", "type_descriptors", "metadata", "object_handle", "allocator"},
+    "G17c": {"conditional"},
+    "G17d": {"sli", "type_descriptors", "metadata", "object_handle", "allocator"},
 }
 PROVENANCE_ROLES = {
     "toolchain_manifest_sha256": "toolchain-manifest",
@@ -86,6 +91,34 @@ def _unique_object(pairs):
 
 def _reject_constant(value: str):
     raise G17EvidenceError(f"invalid JSON constant {value!r}")
+
+
+def canonical_spec_sha256(spec: dict) -> str:
+    encoded = json.dumps(spec, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def phase_spec_from_commit(commit: str) -> tuple[bytes, dict]:
+    require(COMMIT_RE.fullmatch(commit) is not None,
+            "evidence commit must be a full lowercase SHA")
+    try:
+        result = subprocess.run(
+            ["git", "show", f"{commit}:{PHASE_SPEC_RELATIVE}"], cwd=ROOT,
+            check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise G17EvidenceError(f"cannot read PhaseSpec from evidence commit: {exc}") from exc
+    if result.returncode != 0:
+        detail = result.stderr.decode("utf-8", "replace").strip()
+        raise G17EvidenceError(f"cannot read PhaseSpec from evidence commit: {detail}")
+    try:
+        payload = json.loads(result.stdout.decode("utf-8"),
+                             object_pairs_hook=_unique_object,
+                             parse_constant=_reject_constant)
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise G17EvidenceError(f"invalid PhaseSpec in evidence commit: {exc}") from exc
+    require(isinstance(payload, dict), "PhaseSpec in evidence commit must be an object")
+    return result.stdout, payload
 
 
 def _artifact_json(evidence_dir: Path, relative: str) -> object:
@@ -139,8 +172,11 @@ def verify_tag_binding(tag: str, commit: str, root: Path = ROOT) -> None:
 
 
 def validate_schema(payload: object) -> None:
+    require(isinstance(payload, dict), "G17 evidence must be an object")
+    schema_path = (LEGACY_SCHEMA_PATH if payload.get("schema") == "tc-g17-evidence-v2"
+                   else SCHEMA_PATH)
     try:
-        review_evidence_check.validate(payload, load_json(SCHEMA_PATH))
+        review_evidence_check.validate(payload, load_json(schema_path))
     except review_evidence_check.EvidenceError as exc:
         raise G17EvidenceError(str(exc)) from exc
 
@@ -259,8 +295,11 @@ def _validate_contracts(payload: dict, artifacts: dict[str, dict],
         if evidence_dir is None:
             continue
         value = _artifact_json(evidence_dir, ref["path"])
+        contracts_schema = (LEGACY_CONTRACTS_SCHEMA_PATH
+                            if payload.get("schema") == "tc-g17-evidence-v2"
+                            else CONTRACTS_SCHEMA_PATH)
         try:
-            review_evidence_check.validate(value, load_json(CONTRACTS_SCHEMA_PATH))
+            review_evidence_check.validate(value, load_json(contracts_schema))
         except review_evidence_check.EvidenceError as exc:
             raise G17EvidenceError(f"invalid {ref['kind']} contract: {exc}") from exc
         require(value.get("schema") == CONTRACT_SCHEMAS[ref["kind"]],
@@ -305,8 +344,13 @@ def validate(payload: object, *, phase_spec: dict | None = None,
              evidence_dir: Path | None = None) -> dict:
     validate_schema(payload)
     require(isinstance(payload, dict), "G17 evidence must be an object")
-    spec = phase_spec if phase_spec is not None else g17_contract.validate_phase_spec(
-        load_json(PHASE_SPEC_PATH))
+    if phase_spec is not None:
+        spec = g17_contract.validate_phase_spec(phase_spec)
+        expected_spec_digest = canonical_spec_sha256(phase_spec)
+    else:
+        raw_spec, spec_payload = phase_spec_from_commit(payload["commit"])
+        spec = g17_contract.validate_phase_spec(spec_payload)
+        expected_spec_digest = hashlib.sha256(raw_spec).hexdigest()
     require(spec["status"] == "frozen", "G17 evidence requires a frozen PhaseSpec")
     gate_id = payload["gate"]
     gate = next((item for item in spec["gates"] if item["id"] == gate_id), None)
@@ -319,7 +363,7 @@ def validate(payload: object, *, phase_spec: dict | None = None,
         require(payload["commit"] == expected_commit, "evidence commit drifted")
     if expected_tag is not None:
         require(payload["rollback_tag"] == expected_tag, "evidence tag drifted")
-    require(payload["phase_spec_sha256"] == file_sha256(PHASE_SPEC_PATH),
+    require(payload["phase_spec_sha256"] == expected_spec_digest,
             "PhaseSpec digest drifted")
     _timestamp(payload["generated_at"])
 
@@ -412,6 +456,8 @@ def _contract_payload(kind: str, spec: dict) -> dict:
             "name": "Color", "visibility": "public", "underlying_type_id": 1,
             "variants": [{"name": "Red", "value": 0}, {"name": "Green", "value": 1}],
         }
+    if kind == "conditional":
+        return {"schema": CONTRACT_SCHEMAS[kind], **spec["conditional_compilation"]}
     if kind == "sli":
         def function(stable_id: str, name: str, signature: str, effect: str) -> dict:
             return {
@@ -436,7 +482,7 @@ def _contract_payload(kind: str, spec: dict) -> dict:
                                       f"{api['free']}(p: ptr<stdlib_node>)", "free"))
         return {
             "schema": CONTRACT_SCHEMAS[kind], "api_version": 1, "module_id": "std.mem",
-            "content_sha256": "a" * 64,
+            "source_sha256": "a" * 64, "selected_source_sha256": "b" * 64,
             "supported_types": [
                 *[{"name": name, "kind": "scalar"} for name in sorted(g17_contract.SCALAR_TYPES)],
                 {"name": "stdlib_node", "kind": "struct"},
@@ -536,9 +582,9 @@ def _sample(spec: dict, gate_id: str, root: Path | None = None) -> dict:
 
     roles = {role: path for path, (role, _) in files.items()}
     return {
-        "schema": "tc-g17-evidence-v2", "gate": gate_id,
+        "schema": "tc-g17-evidence-v3", "gate": gate_id,
         "generated_at": "2026-12-30T00:00:00Z", "commit": "b" * 40,
-        "phase_spec_sha256": file_sha256(PHASE_SPEC_PATH),
+        "phase_spec_sha256": canonical_spec_sha256(spec),
         "contracts": [{"kind": kind, **ref(f"contracts/{kind}.json")}
                       for kind in sorted(REQUIRED_CONTRACTS[gate_id])],
         "provenance": {
@@ -586,7 +632,7 @@ def selftest() -> int:
     spec["freeze"]["commit"] = "a" * 40
     with tempfile.TemporaryDirectory(prefix="g17-evidence-", dir=ROOT / ".tmp") as temporary:
         root = Path(temporary)
-        for gate_id in ("G17a", "G17b", "G17c"):
+        for gate_id in ("G17a", "G17b", "G17c", "G17d"):
             evidence_dir = root / gate_id
             payload = _sample(spec, gate_id, evidence_dir)
             validate(payload, phase_spec=spec, expected_commit="b" * 40,
@@ -617,6 +663,9 @@ def selftest() -> int:
             value = copy.deepcopy(payload)
             value["provenance"]["source_tree_sha256"] = "0" * 64
             mutants.append(("provenance-drift", value))
+            value = copy.deepcopy(payload)
+            value["phase_spec_sha256"] = "0" * 64
+            mutants.append(("phase-spec-digest", value))
             for name, mutant in mutants:
                 try:
                     validate(mutant, phase_spec=spec, evidence_dir=evidence_dir)
@@ -690,7 +739,7 @@ def main(argv: list[str] | None = None) -> int:
                  evidence_dir=args.evidence.parent)
         if payload["rollback_tag"] is not None:
             verify_tag_binding(payload["rollback_tag"], payload["commit"])
-        print(json.dumps({"schema": "tc-g17-evidence-v2", "gate": payload["gate"],
+        print(json.dumps({"schema": payload["schema"], "gate": payload["gate"],
                           "result": "pass"}, sort_keys=True, separators=(",", ":")))
         return 0
     except (G17EvidenceError, acceptance.AcceptanceError, OSError) as exc:

@@ -32,7 +32,7 @@ Chinese: [README.md](README.md)。
 | --- | --- |
 | [TC Language and Compiler Specification 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | Clean-sheet baseline: syntax, semantics, diagnostics, compiler requirements and platform profiles (80 codes) |
 | [TC Language and Compiler Specification 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | Frozen and released 0.0.50: AOT inline assembly, 52 source opcodes, 87 diagnostics and private intrinsics boundary |
-| [TC Language and Compiler Specification 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 frozen: source-root/package model, dotted module paths, minimal enums, bare-pointer address-reuse limits, 91 diagnostics and contract 3 |
+| [TC Language and Compiler Specification 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 frozen: source-root/package model, dotted module paths, minimal enums, conditional compilation, bare-pointer address-reuse limits, 95 diagnostics and contract 3 |
 
 ### Detailed designs
 
@@ -48,7 +48,8 @@ Chinese: [README.md](README.md)。
 | [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | Front-end hot paths, field/CT/label indexes, deterministic direct mappings, telemetry and AOT source-file locations |
 | [TC Release Catalog and Evidence Model 0.0.54](designs/TC发布目录与证据模型-0.0.54.md) | Release catalog, immutable gate evidence references, Gate/Phase/Release Evidence separation, CI layering and measurement-host derivation |
 | [TC Module Paths and Enums Detailed Design 0.0.54](designs/TC模块路径与枚举设计-0.0.54.md) | G17a source roots, canonical package identity, dotted imports, legacy import compatibility, std reserved root and G17b enum lowering |
-| [TC Dynamic Memory and Host Objects Detailed Design 0.0.54](designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17c bare-pointer limits, slot generations, explicit heap/metadata budgets, per-profile type descriptors, allocator and `std.mem` |
+| [TC Conditional Compilation Detailed Design 0.0.54](designs/TC条件编译详细设计-0.0.54.md) | G17c condition environment, Token selection, conditional imports, diagnostics and determinism |
+| [TC Dynamic Memory and Host Objects Detailed Design 0.0.54](designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17d bare-pointer limits, slot generations, explicit heap/metadata budgets, per-profile type descriptors, allocator and `std.mem` |
 | [TC Shared Stage Contracts 0.0.51–0.0.61](designs/TC阶段共同契约-0.0.51-0.0.61.md) | Cross-stage invariants, SLI, capability matrices, deterministic events, resource accounting, acceptance matrix and M0 freeze checklist |
 
 #### Detailed designs for 0.0.51–0.0.61
@@ -58,7 +59,7 @@ Chinese: [README.md](README.md)。
 | 0.0.51 | [TC Release Orchestration Detailed Design 0.0.51](designs/TC发布编排详细设计-0.0.51.md) |
 | 0.0.52 | [TC Front-end Memory Optimization Design 0.0.52](designs/TC前端内存优化设计-0.0.52.md) |
 | 0.0.53 | [TC Compile-performance Architecture and Algorithmic Complexity Design 0.0.53](designs/TC编译性能架构与算法复杂度设计-0.0.53.md) |
-| 0.0.54 | [TC Module Paths and Enums Detailed Design 0.0.54](designs/TC模块路径与枚举设计-0.0.54.md), [TC Dynamic Memory and Host Objects Detailed Design 0.0.54](designs/TC动态内存与宿主对象详细设计-0.0.54.md) |
+| 0.0.54 | [TC Module Paths and Enums Detailed Design 0.0.54](designs/TC模块路径与枚举设计-0.0.54.md), [TC Conditional Compilation Detailed Design 0.0.54](designs/TC条件编译详细设计-0.0.54.md), [TC Dynamic Memory and Host Objects Detailed Design 0.0.54](designs/TC动态内存与宿主对象详细设计-0.0.54.md) |
 | 0.0.55 | [TC Frame Region Detailed Design 0.0.55](designs/TC帧内Region详细设计-0.0.55.md) |
 | 0.0.56 | [TC Standard Library I/O Detailed Design 0.0.56](designs/TC标准库IO详细设计-0.0.56.md) |
 | 0.0.57 | [TC Deterministic Interrupt Runtime Detailed Design 0.0.57](designs/TC确定性中断运行时详细设计-0.0.57.md) |
@@ -82,8 +83,8 @@ Chinese: [README.md](README.md)。
 | [TC Development Test Plan 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixtures, metrics, sampling, CTests, 16 mutations, stage exits and rollback |
 | [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
 | [TC G16c Acceptance Plan 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
-| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c frozen scope, module paths, enums, heap/metadata, API suffixes, Oracle applicability and rollback |
-| [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | Package model, dotted module paths, enums, SLI, type descriptors, metadata, typed allocator and three-gate acceptance |
+| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c/G17d frozen scope, module paths, enums, conditional compilation, heap/metadata, API suffixes, Oracle applicability and rollback |
+| [TC Development Test Plan 0.0.54](plans/TC开发计划-0.0.54.md) | Package model, dotted module paths, enums, conditional compilation, SLI, type descriptors, metadata, typed allocator and four-gate acceptance |
 | [TC Development Test Plan 0.0.55](plans/TC开发计划-0.0.55.md) | Region, fixed mark depth, SLI escape checks, budgets and G18 |
 | [TC Development Test Plan 0.0.56](plans/TC开发计划-0.0.56.md) | G19a caller-buffer I/O, G19b Region formatting and compatibility |
 | [TC Development Test Plan 0.0.57](plans/TC开发计划-0.0.57.md) | ISR event queue, safe-point dispatch, record/replay and G20 |

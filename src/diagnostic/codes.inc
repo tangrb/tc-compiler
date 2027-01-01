@@ -2,6 +2,14 @@
  * Do not edit by hand.  Normative source: standard §13.3/§13.5.1. */
 TC_DIAG_ENTRY(TC_CE_SYNTAX, TC_STAGE_MASK_LEX_SYN, TC_STAGE_MASK_LEX_SYN, TC_DIAG_GROUP_LEX_SYN, 0, 0, 0, "SyntaxError", "非法 UTF-8/文件开头 BOM/U+0000/普通 Token 区域非 ASCII/未列出字符；Token 序列不符合语法；未知 opcode/后缀；未定义的 (base, suffix) 组合；普通 Token 区域注释外的 /、// 或 ;；普通 Token 区域的 \"、{、}；asm body 非 ASCII/NUL、语句前缀 directive、;/块注释或 end 后多余 Token；DISCARD 出现在只接受 IDENT 的位置",
               "非法字节/非法标量定位到首个非法字节或标量，文件开头 BOM 定位到 BOM 首字节；非法记号定位到记号首 Token；未知 opcode/后缀定位到助记符首 Token；普通 Token 区域注释外的 /、// 或 ; 定位到首个 / 或 ;；普通 Token 区域的 \"、{、} 定位到该字符；asm body 非 ASCII/NUL、语句前缀 directive、;/块注释或 end 后多余 Token 定位到首个非法字节、.、;、/ 或 Token；DISCARD 出现在只接受 IDENT 的位置定位到 _")
+TC_DIAG_ENTRY(TC_CE_COND_DIRECTIVE, TC_STAGE_MASK_SYN, TC_STAGE_MASK_SYN, TC_DIAG_GROUP_LEX_SYN, 0, 0, 0, "ConditionalDirective", "条件 directive 位置、顺序、重复、缺失 #end、续行或行尾形态非法",
+              "触发错误的 directive Token、行尾多余 Token 或续行反斜线；缺失 #end 时定位最早未关闭条件组的 #if")
+TC_DIAG_ENTRY(TC_CE_COND_DEPTH, TC_STAGE_MASK_SYN, TC_STAGE_MASK_SYN, TC_DIAG_GROUP_LEX_SYN, 0, 0, 0, "ConditionalDepth", "条件组或条件表达式嵌套超过 64 层",
+              "第 65 层条件组的 #if，或第 65 层条件表达式中的括号/not Token")
+TC_DIAG_ENTRY(TC_CE_COND_EXPRESSION, TC_STAGE_MASK_SYN, TC_STAGE_MASK_SYN, TC_DIAG_GROUP_LEX_SYN, 0, 0, 0, "ConditionalExpression", "cond_expr 文法非法、出现禁止 Token 或缺少 then",
+              "首个非法条件 Token；空条件定位 then，缺少 then 时定位 directive Token 或行尾")
+TC_DIAG_ENTRY(TC_CE_COND_UNKNOWN_NAME, TC_STAGE_MASK_SYN, TC_STAGE_MASK_SYN, TC_DIAG_GROUP_LEX_SYN, 0, 0, 0, "ConditionalUnknownName", "已求值条件中的裸名称不属于条件环境",
+              "已求值条件中的未知裸名称 Token")
 TC_DIAG_ENTRY(TC_CE_MISSING_END, TC_STAGE_MASK_SYN, TC_STAGE_MASK_SYN, TC_DIAG_GROUP_LEX_SYN, 0, 10, 0, "MissingEnd", "func/struct/enum/unsafe/asm 缺 end",
               "未配对的 func/struct/enum/unsafe/asm 开启关键字；多个候选时取源位置最早者")
 TC_DIAG_ENTRY(TC_CE_MODULE_LAYER, TC_STAGE_MASK_SYN, TC_STAGE_MASK_SYN, TC_DIAG_GROUP_LEX_SYN, 0, 0, 0, "ModuleLayerError", "模块层序交错",
@@ -52,7 +60,7 @@ TC_DIAG_ENTRY(TC_CE_LITERAL_RANGE, TC_STAGE_MASK_SEM, TC_STAGE_MASK_SEM, TC_DIAG
               "完整字面量首 Token；负号属于字面量时定位到 -")
 TC_DIAG_ENTRY(TC_CE_MODE, TC_STAGE_MASK_SEM, TC_STAGE_MASK_SEM, TC_DIAG_GROUP_TYPE_DECL_CONTROL, 0, 0, 0, "ModeError", "已知 (base, suffix) 组合、类型族正确但符号/模式不适用（类型族本身非法 → TYPE_MISMATCH）",
               "非法的模式后缀 Token")
-TC_DIAG_ENTRY(TC_CE_ANNOTATION, TC_STAGE_MASK_SEM, TC_STAGE_MASK_SEM, TC_DIAG_GROUP_TYPE_DECL_CONTROL, 1, 0, 0, "AnnotationError", "未知注解/位置非法/重复或冲突/承诺不在 @fast；§9.6 规定的 @align/@range 参数违规；已由 TC_CE_LITERAL_TYPE/TC_CE_LITERAL_RANGE 覆盖的字面量错误除外；@padding(N) 的 SEM 形式错误归 TC_CE_CONST_FORM",
+TC_DIAG_ENTRY(TC_CE_ANNOTATION, TC_STAGE_MASK_SEM, TC_STAGE_MASK_SEM, TC_DIAG_GROUP_TYPE_DECL_CONTROL, 1, 0, 0, "AnnotationError", "未知注解/位置非法/重复或冲突/承诺不在 @fast；§9.6 规定的 @align/@range 参数违规（含 const 路径数值约束失败，不含按普通 CT 报告的求值失败）；已由 TC_CE_LITERAL_TYPE/TC_CE_LITERAL_RANGE 覆盖的字面量错误除外；@padding(N) 的 SEM 形式错误归 TC_CE_CONST_FORM",
               "未知/位置非法的注解 Token；重复或冲突的第二个/冲突注解 Token；参数不合法时对应参数 Token（@align 的 N、@range 的 lo/hi）")
 TC_DIAG_ENTRY(TC_CE_OPERAND_COUNT, TC_STAGE_MASK_SEM, TC_STAGE_MASK_SEM, TC_DIAG_GROUP_TYPE_DECL_CONTROL, 0, 15, 0, "OperandCountError", "opcode 的操作数数量/形状不符；无结果指令或 void call/call_indirect 的 LHS 不是 _；make 多余位置字段",
               "指令助记符")

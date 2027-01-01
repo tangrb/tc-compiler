@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "tests/tools"))
 import inline_asm_fixtures as intrinsic_fixtures  # noqa: E402
 import toolchain  # noqa: E402
 from diff import arm32_engine, engine  # noqa: E402
+from harness import diag_codes  # noqa: E402
 
 TRAP_RE = re.compile(r"error\[RT\]: (TC_RE_[A-Z0-9_]+)")
 DRIVER_MAGIC = b"TCIRv1\0\0"
@@ -207,7 +208,7 @@ def parse_intrinsic_vm_output(output: str) -> tuple[bytes, int, str | None, str]
     stdout = bytes.fromhex(match.group(8))
     require(impl == 0, f"intrinsic VM driver reported implementation error: {impl}")
     if trapped:
-        index = kind - 76
+        index = kind - len(diag_codes.CE_CODES)
         require(0 <= index < len(RUNTIME_TRAPS),
                 f"invalid intrinsic runtime trap code: {kind}")
         return stdout, 1, RUNTIME_TRAPS[index], span

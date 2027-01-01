@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the draft/frozen G17 PhaseSpec v2 and private contract schemas."""
+"""Validate draft/frozen G17 PhaseSpec v2/v3 and private contract schemas."""
 
 from __future__ import annotations
 
@@ -21,6 +21,11 @@ SCHEMAS = {
     "phase_spec": ROOT / "docs" / "gates" / "schemas" / "g17-phase-spec.schema.json",
     "contracts": ROOT / "docs" / "gates" / "schemas" / "g17-contracts.schema.json",
     "gate_evidence": ROOT / "docs" / "gates" / "schemas" / "g17-evidence.schema.json",
+}
+LEGACY_SCHEMAS = {
+    "phase_spec": ROOT / "docs/gates/schemas/g17-phase-spec-v2.schema.json",
+    "contracts": ROOT / "docs/gates/schemas/g17-contracts-v2.schema.json",
+    "gate_evidence": ROOT / "docs/gates/schemas/g17-evidence-v2.schema.json",
 }
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 SCALAR_TYPES = {"bool", "int8", "int16", "int32", "int64", "uint8", "uint16",
@@ -65,9 +70,9 @@ def load_json(path: Path) -> object:
 
 def validate_schemas() -> None:
     expected_ids = {
-        "phase_spec": "urn:tc-compiler:g17-phase-spec:2",
-        "contracts": "urn:tc-compiler:g17-contracts:2",
-        "gate_evidence": "urn:tc-compiler:g17-evidence:2",
+        "phase_spec": "urn:tc-compiler:g17-phase-spec:3",
+        "contracts": "urn:tc-compiler:g17-contracts:3",
+        "gate_evidence": "urn:tc-compiler:g17-evidence:3",
     }
     for name, path in SCHEMAS.items():
         payload = load_json(path)
@@ -75,25 +80,44 @@ def validate_schemas() -> None:
         require(payload.get("$schema") == "https://json-schema.org/draft/2020-12/schema",
                 f"{name} schema draft drifted")
         require(payload.get("$id") == expected_ids[name], f"{name} schema id drifted")
+    legacy_ids = {
+        "phase_spec": "urn:tc-compiler:g17-phase-spec:2",
+        "contracts": "urn:tc-compiler:g17-contracts:2",
+        "gate_evidence": "urn:tc-compiler:g17-evidence:2",
+    }
+    for name, path in LEGACY_SCHEMAS.items():
+        payload = load_json(path)
+        require(isinstance(payload, dict), f"legacy {name} schema must be an object")
+        require(payload.get("$id") == legacy_ids[name], f"legacy {name} schema id drifted")
 
 
 def validate_phase_spec_schema(payload: object) -> None:
+    require(isinstance(payload, dict), "PhaseSpec must be an object")
+    schema_path = (LEGACY_SCHEMAS["phase_spec"]
+                   if payload.get("schema") == "tc-g17-phase-spec-v2"
+                   else SCHEMAS["phase_spec"])
     try:
-        review_evidence_check.validate(payload, load_json(SCHEMAS["phase_spec"]))
+        review_evidence_check.validate(payload, load_json(schema_path))
     except review_evidence_check.EvidenceError as exc:
         raise G17ContractError(f"PhaseSpec schema validation failed: {exc}") from exc
 
 
 def validate_phase_spec(payload: object) -> dict:
-    spec = exact_fields(payload, {
+    require(isinstance(payload, dict), "G17 PhaseSpec must be an object")
+    schema_version = payload.get("schema")
+    require(schema_version in {"tc-g17-phase-spec-v2", "tc-g17-phase-spec-v3"},
+            "G17 PhaseSpec schema drifted")
+    expected_fields = {
         "schema", "version", "status", "freeze", "gates", "product_outcome",
         "minimal_vertical_slice", "scope", "non_goals", "capability_matrix",
         "inputs", "outputs", "evidence_schemas", "acceptance_commands", "milestones",
         "module_paths", "enums", "diagnostics", "api", "registry", "metadata", "heap",
         "objects", "allocator", "compatibility",
         "rollback", "conditional_items", "oracles", "adversarial_mutations",
-    }, "G17 PhaseSpec")
-    require(spec["schema"] == "tc-g17-phase-spec-v2", "G17 PhaseSpec schema drifted")
+    }
+    if schema_version == "tc-g17-phase-spec-v3":
+        expected_fields.add("conditional_compilation")
+    spec = exact_fields(payload, expected_fields, "G17 PhaseSpec")
     require(spec["version"] == "0.0.54", "G17 PhaseSpec version drifted")
     require(spec["status"] in {"draft", "frozen"}, "G17 PhaseSpec status is invalid")
     freeze = exact_fields(spec["freeze"], {"frozen", "required_before_implementation",
@@ -109,13 +133,24 @@ def validate_phase_spec(payload: object) -> dict:
     require(isinstance(freeze["note"], str) and freeze["note"], "G17 freeze note is empty")
 
     gates = spec["gates"]
-    require(isinstance(gates, list) and len(gates) == 3, "G17 must declare three gates")
-    expected_gates = {
-        "G17a": ("gate-v0.0.54-g17a", ["G16c"]),
-        "G17b": ("gate-v0.0.54-g17b", ["G16c"]),
-        "G17c": ("gate-v0.0.54-g17c", ["G17a"]),
-    }
-    require([gate.get("id") for gate in gates] == ["G17a", "G17b", "G17c"],
+    if schema_version == "tc-g17-phase-spec-v3":
+        require(isinstance(gates, list) and len(gates) == 4, "G17 must declare four gates")
+        expected_gates = {
+            "G17a": ("gate-v0.0.54-g17a", ["G16c"]),
+            "G17b": ("gate-v0.0.54-g17b", ["G16c"]),
+            "G17c": ("gate-v0.0.54-g17c", ["G17a"]),
+            "G17d": ("gate-v0.0.54-g17d", ["G17a", "G17c"]),
+        }
+        expected_order = ["G17a", "G17b", "G17c", "G17d"]
+    else:
+        require(isinstance(gates, list) and len(gates) == 3, "G17 must declare three gates")
+        expected_gates = {
+            "G17a": ("gate-v0.0.54-g17a", ["G16c"]),
+            "G17b": ("gate-v0.0.54-g17b", ["G16c"]),
+            "G17c": ("gate-v0.0.54-g17c", ["G17a"]),
+        }
+        expected_order = ["G17a", "G17b", "G17c"]
+    require([gate.get("id") for gate in gates] == expected_order,
             "G17 gate order drifted")
     for gate in gates:
         exact_fields(gate, {"id", "tag", "title", "depends_on", "product_outcome",
@@ -141,14 +176,20 @@ def validate_phase_spec(payload: object) -> dict:
     require(isinstance(spec["minimal_vertical_slice"], str) and spec["minimal_vertical_slice"],
             "minimal_vertical_slice is empty")
 
-    capabilities = exact_fields(spec["capability_matrix"], {
+    capability_fields = {
         "module_paths", "enums", "typed_alloc_free", "generational_objects",
         "metadata_region", "checked_shadow",
         "VM W32", "VM W64", "aarch64-linux-user", "aarch64-baremetal",
         "arm32-baremetal", "riscv32-baremetal", "user_struct_generation", "realloc",
-    }, "capability_matrix")
-    for key in ("module_paths", "enums", "typed_alloc_free", "generational_objects",
-                "metadata_region", "checked_shadow"):
+    }
+    required_capabilities = {"module_paths", "enums", "typed_alloc_free",
+                             "generational_objects", "metadata_region", "checked_shadow"}
+    if schema_version == "tc-g17-phase-spec-v3":
+        capability_fields.add("conditional_compilation")
+        required_capabilities.add("conditional_compilation")
+    capabilities = exact_fields(spec["capability_matrix"], capability_fields,
+                                "capability_matrix")
+    for key in required_capabilities:
         require(capabilities[key] == "required", f"{key} must be required")
     for profile in ("VM W32", "VM W64", "aarch64-linux-user", "aarch64-baremetal",
                     "arm32-baremetal", "riscv32-baremetal"):
@@ -168,20 +209,27 @@ def validate_phase_spec(payload: object) -> dict:
         require(evidence[key] == value, f"{key} schema path drifted")
         require((ROOT / value).is_file(), f"{key} schema is missing")
 
-    commands = exact_fields(spec["acceptance_commands"], {
-        "contract", "g17a", "g17b", "g17c", "full_regression", "adversarial",
-        "closeout", "docs_cleanup",
-    }, "acceptance_commands")
+    command_fields = {"contract", "g17a", "g17b", "g17c", "full_regression",
+                      "adversarial", "closeout", "docs_cleanup"}
+    if schema_version == "tc-g17-phase-spec-v3":
+        command_fields.add("g17d")
+    commands = exact_fields(spec["acceptance_commands"], command_fields,
+                            "acceptance_commands")
     for key, value in commands.items():
         require(isinstance(value, str) and value, f"acceptance command {key} is empty")
     require("toolchain" in commands["contract"] and "g17_contract" in commands["contract"],
             "contract command does not select toolchain.g17_contract")
 
     milestones = spec["milestones"]
-    require(isinstance(milestones, list) and len(milestones) == 6,
-            "G17 must declare M0, M1a, M1b and M2-M4")
-    require([item.get("id") for item in milestones] ==
-            ["M0", "M1a", "M1b", "M2", "M3", "M4"],
+    if schema_version == "tc-g17-phase-spec-v3":
+        require(isinstance(milestones, list) and len(milestones) == 7,
+                "G17 must declare M0, M1a, M1b and M2-M5")
+        expected_milestones = ["M0", "M1a", "M1b", "M2", "M3", "M4", "M5"]
+    else:
+        require(isinstance(milestones, list) and len(milestones) == 6,
+                "G17 must declare M0, M1a, M1b and M2-M4")
+        expected_milestones = ["M0", "M1a", "M1b", "M2", "M3", "M4"]
+    require([item.get("id") for item in milestones] == expected_milestones,
             "G17 milestone order drifted")
     for item in milestones:
         exact_fields(item, {"id", "title", "depends_on", "product_behavior_change", "outputs"},
@@ -197,6 +245,13 @@ def validate_phase_spec(payload: object) -> dict:
     require(dependencies["M1a"] == ["M0"] and dependencies["M1b"] == ["M0"] and
             dependencies["M2"] == ["M1a"],
             "G17 milestone dependencies drifted")
+    if schema_version == "tc-g17-phase-spec-v3":
+        require(dependencies["M3"] == ["M2"] and dependencies["M4"] == ["M3"] and
+                dependencies["M5"] == ["M4"],
+                "G17d milestone dependencies drifted")
+    else:
+        require(dependencies["M3"] == ["M2"] and dependencies["M4"] == ["M3"],
+                "G17c milestone dependencies drifted")
 
     module_paths = exact_fields(spec["module_paths"], {
         "grammar", "file_mapping", "package_identity", "source_roots",
@@ -296,13 +351,21 @@ def validate_phase_spec(payload: object) -> dict:
         "previous_total", "added", "ce_count", "re_count", "total",
         "enum_value_range_stage",
     }, "diagnostics")
-    require(diagnostics == {
+    expected_diagnostics = {
         "previous_total": 87,
         "added": ["TC_CE_EMPTY_ENUM", "TC_CE_DUPLICATE_ENUMERATOR",
                   "TC_CE_ENUM_UNDERLYING_TYPE", "TC_CE_ENUM_VALUE_RANGE"],
         "ce_count": 76, "re_count": 15, "total": 91,
         "enum_value_range_stage": "CT",
-    }, "diagnostic set drifted")
+    }
+    if schema_version == "tc-g17-phase-spec-v3":
+        expected_diagnostics["added"].extend([
+            "TC_CE_COND_DIRECTIVE", "TC_CE_COND_EXPRESSION",
+            "TC_CE_COND_UNKNOWN_NAME", "TC_CE_COND_DEPTH",
+        ])
+        expected_diagnostics["ce_count"] = 80
+        expected_diagnostics["total"] = 95
+    require(diagnostics == expected_diagnostics, "diagnostic set drifted")
 
     api = exact_fields(spec["api"], {
         "module", "api_version", "supported_scalar_types", "api_suffixes", "function_template",
@@ -436,35 +499,84 @@ def validate_phase_spec(payload: object) -> dict:
                               "frozen_ir_shape_changed": False},
             "G17 compatibility boundary drifted")
 
-    rollback = exact_fields(spec["rollback"], {
-        "unit", "g17a", "g17b", "g17c", "release_train", "release_tag",
-    },
-                            "rollback")
+    rollback_fields = {"unit", "g17a", "g17b", "g17c", "release_train", "release_tag"}
+    if schema_version == "tc-g17-phase-spec-v3":
+        rollback_fields.add("g17d")
+    rollback = exact_fields(spec["rollback"], rollback_fields, "rollback")
     require(rollback["release_train"] == "R2" and rollback["release_tag"] == "v0.0.56",
             "G17 release train drifted")
     require(spec["conditional_items"] == [], "G17 conditional items must be empty")
 
+    gate_ids = {"G17a", "G17b", "G17c"}
+    oracle_count = 12
+    mutation_count = 18
+    if schema_version == "tc-g17-phase-spec-v3":
+        gate_ids.add("G17d")
+        oracle_count = 16
+        mutation_count = 24
     oracles = spec["oracles"]
-    require(isinstance(oracles, list) and len(oracles) == 12,
-            "G17 must declare twelve Oracles")
+    require(isinstance(oracles, list) and len(oracles) == oracle_count,
+            f"G17 must declare {oracle_count} Oracles")
     require([item.get("id") for item in oracles] ==
-            [f"G17-OR-{index:02d}" for index in range(1, 13)],
+            [f"G17-OR-{index:02d}" for index in range(1, oracle_count + 1)],
             "G17 Oracle set drifted")
     for item in oracles:
         exact_fields(item, {"id", "kind", "description", "gates"}, f"Oracle {item['id']}")
-        require(set(item["gates"]) <= {"G17a", "G17b", "G17c"} and item["gates"],
+        require(set(item["gates"]) <= gate_ids and item["gates"],
                 f"Oracle {item['id']} gate applicability is invalid")
     mutations = spec["adversarial_mutations"]
-    require(isinstance(mutations, list) and len(mutations) == 18,
-            "G17 must declare eighteen mutations")
+    require(isinstance(mutations, list) and len(mutations) == mutation_count,
+            f"G17 must declare {mutation_count} mutations")
     require([item.get("id") for item in mutations] ==
-            [f"G17-MUT-{index:02d}" for index in range(1, 19)],
+            [f"G17-MUT-{index:02d}" for index in range(1, mutation_count + 1)],
             "G17 mutation set drifted")
     for item in mutations:
         exact_fields(item, {"id", "target", "expected_failure", "gates"},
                      f"mutation {item['id']}")
-        require(set(item["gates"]) <= {"G17a", "G17b", "G17c"} and item["gates"],
+        require(set(item["gates"]) <= gate_ids and item["gates"],
                 f"mutation {item['id']} gate applicability is invalid")
+    if schema_version == "tc-g17-phase-spec-v3":
+        conditional = exact_fields(spec["conditional_compilation"], {
+            "schema_version", "directives", "condition_grammar", "operators",
+            "defined_form", "environment", "selection", "limits", "diagnostics",
+        }, "conditional_compilation")
+        require(conditional["schema_version"] == 1 and
+                conditional["directives"] == ["#if", "#else-if", "#else", "#end"] and
+                conditional["operators"] == ["not", "and", "or"] and
+                conditional["defined_form"] == "defined(IDENT)",
+                "conditional compilation grammar drifted")
+        environment = exact_fields(conditional["environment"], {
+            "model", "builtin_names", "external_names", "external_order",
+            "external_duplicates", "reserved_prefix", "scope", "host_state",
+        }, "conditional environment")
+        require(environment == {
+            "model": "set_membership",
+            "builtin_names": ["TC_W32", "TC_W64", "TC_STATIC", "TC_VM", "TC_AOT", "TC_AARCH64",
+                              "TC_ARM32", "TC_RISCV32", "TC_LINUX_USER", "TC_BAREMETAL",
+                              "TC_CHECKED", "TC_UNCHECKED"],
+            "external_names": "explicit_compilation_request_set",
+            "external_order": "irrelevant", "external_duplicates": "idempotent",
+            "reserved_prefix": "TC_", "scope": "whole_compilation", "host_state": False,
+        }, "conditional environment drifted")
+        selection = exact_fields(conditional["selection"], {
+            "stage", "mode", "before_module_discovery", "conditional_imports",
+            "inactive_branch", "condition_name_resolution", "condition_evaluation",
+            "raw_asm_body", "preserve_source_spans",
+        }, "conditional selection")
+        require(selection == {
+            "stage": "LEX/SYN", "mode": "token_mask",
+            "before_module_discovery": True, "conditional_imports": "selected_only",
+            "inactive_branch": "structure_and_condition_syntax_only",
+            "condition_name_resolution": "evaluated_conditions_only",
+            "condition_evaluation": "source_order_until_first_true",
+            "raw_asm_body": "opaque", "preserve_source_spans": True,
+        }, "conditional selection drifted")
+        require(conditional["limits"] == {"max_group_depth": 64,
+                                           "max_expression_depth": 64} and
+                conditional["diagnostics"] == [
+                    "TC_CE_COND_DIRECTIVE", "TC_CE_COND_EXPRESSION",
+                    "TC_CE_COND_UNKNOWN_NAME", "TC_CE_COND_DEPTH",
+                ], "conditional limits or diagnostics drifted")
     return spec
 
 

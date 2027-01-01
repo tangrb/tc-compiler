@@ -33,7 +33,7 @@ compiler itself; the caller supplies an adapter.
 | File | Purpose |
 | ---- | ------- |
 | `yaml_subset.py` | Appendix C YAML subset parser |
-| `diag_codes.py` | Frozen 91-code table (76 `TC_CE_*` + 15 `TC_RE_*`) |
+| `diag_codes.py` | Frozen 95-code table (80 `TC_CE_*` + 15 `TC_RE_*`) |
 | `case_schema.py` | Strict metadata validation, kind inference, hex parsing |
 | `deciders.py` | compile / run / diff / unit / platform / tool / property |
 | `runner.py` | Discovery, fork worker, case/cleanup deadlines, cached native process snapshots, environment and CLI |
@@ -509,6 +509,6 @@ same per-case records and summary, sorted by id, with no timestamps.
 ## Source references
 
 - Test plan section 3.4 (seven deciders), section 5 S0, Appendix C.
-- Standard section 13.1/13.2 (first diagnosis), 13.3 (91 codes), 13.5.1
+- Standard section 13.1/13.2 (first diagnosis), 13.3 (95 codes), 13.5.1
   (positions), 1.3/1.7 (observable behaviour and phases).
 - Design section 12 (verification strategy) and section 8 (profile fields).

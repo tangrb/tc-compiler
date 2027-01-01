@@ -2,10 +2,11 @@
 
 ## 0. 文档定位
 
-- 文档状态：已冻结；与语言标准 0.0.54、G17a/G17b PhaseSpec 同步维护。G17a/M1a 与 G17b/M1b 产品行为已实现；G17b tag 按当前要求不创建。
+- 文档状态：已冻结；与语言标准 0.0.54、G17a/G17b PhaseSpec 同步维护。G17a/M1a 与 G17b/M1b 产品行为已实现，annotated gate tag `gate-v0.0.54-g17b-r2` 已创建。
 - 语言语义以 [TC 语言及编译器标准 0.0.54](../standards/TC语言及编译器标准-0.0.54.md) 为准。
 - 本文只规定工程输入绑定、前端数据流、lowering、诊断落地与验收设计；不得新增、放宽或改写标准的语义、诊断、静态接受集或可观察行为。标准与本文冲突时以标准为准。
 - 动态内存与标准库基础以 [TC 动态内存与宿主对象详细设计 0.0.54](TC动态内存与宿主对象详细设计-0.0.54.md) 为准。
+- 条件编译以 [TC 条件编译详细设计 0.0.54](TC条件编译详细设计-0.0.54.md) 为准。
 - 发布身份以 [TC 发布目录与证据模型 0.0.54](TC发布目录与证据模型-0.0.54.md) 为准。
 - 本文规定设计义务，不构成实现证据。
 
@@ -32,7 +33,7 @@
 - 不支持枚举关联数据、方法、运算符重载、泛型枚举或隐式整数转换。
 - 不开放整数 → 枚举转换、枚举算术、枚举位运算、枚举核心 I/O。
 - 不引入公共 C ABI、公共运行时符号或源码级 C FFI。
-- 不在 G17a/G17b 中实现 SLI、分配器或 `std.mem` 产品行为；这些属于 G17c。
+- 不在 G17a/G17b 中实现 SLI、分配器或 `std.mem` 产品行为；这些属于 G17d。
 - 不把 manifest、CLI 或测试 runner 的具体输入封装变成语言语义；它们只负责产生标准 §4.1 要求的有序、已绑定 source/include root 序列。
 
 ## 3. G17a：Package 模型与点号导入
@@ -383,7 +384,8 @@ G17b 新增：
 
 - G17a 通过后生成 `gate-v0.0.54-g17a`。
 - G17b 通过后生成 `gate-v0.0.54-g17b`。
-- G17c 依赖 G17a，完成动态内存与 `std.mem` 后生成 `gate-v0.0.54-g17c`。
+- G17c 依赖 G17a，完成条件编译后生成 `gate-v0.0.54-g17c`。
+- G17d 依赖 G17a/G17c，完成动态内存与 `std.mem` 后生成 `gate-v0.0.54-g17d`。
 - 每个 gate 独立 evidence bundle、独立回滚；不得移动旧 tag。
 - 0.0.54 只生成 Gate Evidence；Phase Evidence 仅在 schema/verifier 冻结后可选生成。R2 最终候选的 Release Evidence 绑定列车全部 passed gate 与 `not_applicable` gate 的 N/A record，并继续以 `v0.0.56` 发布。
 - 标准 §14.4 第 10、11 项是本设计的强制验收基线；Gate/Phase/Release Evidence 的目录与 tag 规则以 [TC 发布目录与证据模型 0.0.54](TC发布目录与证据模型-0.0.54.md) 和 release catalog 为准。

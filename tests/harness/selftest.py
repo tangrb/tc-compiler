@@ -2016,9 +2016,9 @@ def missing_include_and_link_paths_are_rejected():
 
 @scenario
 def frozen_diagnostic_table_counts():
-    if len(diag_codes.DIAGNOSTIC_CODES) != 91:
-        raise AssertionError("diagnostic table is not 91 codes")
-    if len(diag_codes.CE_CODES) != 76 or len(diag_codes.RE_CODES) != 15:
+    if len(diag_codes.DIAGNOSTIC_CODES) != 95:
+        raise AssertionError("diagnostic table is not 95 codes")
+    if len(diag_codes.CE_CODES) != 80 or len(diag_codes.RE_CODES) != 15:
         raise AssertionError("diagnostic table is not 76 CE + 15 RE")
     if len(diag_codes.IMPORT_CODES) != 5:
         raise AssertionError("IMPORT code set is not 5 codes")

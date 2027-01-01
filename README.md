@@ -12,7 +12,7 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 工具链版本 | `0.0.54` |
 | 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a/G16b 证据/安全加固、0.0.54 M1a source root/package 与点号模块路径、M1b 最小枚举与扩展对抗加固 |
 | 门禁 | G0–G15 PASS；G16a/G16b/G16c PASS；G17a M1a 已通过签名 evidence，catalog 为 passed；G17b M1b 已实现并完成本地验证，annotated gate tag `gate-v0.0.54-g17b-r2` 已创建，签名 CI evidence 已通过，catalog 为 passed |
-| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；`tc-0.0.53` 的 G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`tc-0.0.54` 的 M1a/G17a 已通过签名 evidence 与 catalog 验收，M1b/G17b 已实现枚举前端、CT、诊断、lowering、扩展对抗与收尾验证，annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed；G17c 尚未实现 |
+| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；`tc-0.0.53` 的 G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`tc-0.0.54` 的 M1a/G17a 已通过签名 evidence 与 catalog 验收，M1b/G17b 已实现枚举前端、CT、诊断、lowering、扩展对抗与收尾验证，annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed；M2/G17c 条件编译与 M3–M5/G17d 动态内存契约已冻结，尚未实现 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -259,8 +259,9 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
 - **G0–G16c PASS；v0.0.52 已正式发布**。当前开发分支语言/契约为 0.0.54/3。
 - 0.0.53/G16c 已关闭：前端局部/成员/字段/CT/IR/标签索引、动态 AOT source-file 表、性能遥测、Bfc 规模/拟合、16 项正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 已冻结，M1a 已实现 source root/package、点号 import、共享/最长前缀、旧单组件 import 兼容、`std.*` 保留根及 VM/AOT/`tc --test`/诊断同步；四项 G17a CTest、独立 Oracle 与七项正式变异通过。扩展对抗覆盖硬链接/symlink 身份、静态存储共享、根预算、首匹配、v1 隐式 source root 延迟绑定和每测试预扫描隔离。annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 已通过，catalog 中 G17a 为 passed。枚举 `switch` 按底层整数映射；裸指针不承诺地址复用后的 provenance；G17c 增加显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际；Gate/Phase/Release Evidence 已分层，release catalog 记录不可变 gate evidence 引用并支持条件 gate `not_applicable`，host matrix 从 measurement host report 派生。
+- 0.0.54/G17 M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a 已实现 source root/package、点号 import、共享/最长前缀、旧单组件 import 兼容、`std.*` 保留根及 VM/AOT/`tc --test`/诊断同步；四项 G17a CTest、独立 Oracle 与七项正式变异通过。扩展对抗覆盖硬链接/symlink 身份、静态存储共享、根预算、首匹配、v1 隐式 source root 延迟绑定和每测试预扫描隔离。annotated gate tag `gate-v0.0.54-g17a-r2` 已创建；本地全量 CTest/closeout 已通过；签名 CI evidence 已通过，catalog 中 G17a 为 passed。枚举 `switch` 按底层整数映射；裸指针不承诺地址复用后的 provenance；G17d 增加显式堆/metadata 预算、per-profile 类型描述符和内部槽位代际；Gate/Phase/Release Evidence 已分层，release catalog 记录不可变 gate evidence 引用并支持条件 gate `not_applicable`，host matrix 从 measurement host report 派生。
 - M1b/G17b 已实现枚举 SYN/SEM/CT/IR lowering、四个枚举诊断、W32/W64 与四 AOT profile 一致性；六项聚焦 CTest、独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed。
+- M2/G17c 条件编译与 M3–M5/G17d 动态内存已重新冻结为四个子 gate；条件编译使用封闭布尔条件环境与 Token 选择，不改变 opcode/IR/ABI。0.0.54 C/harness/traceability 诊断表已迁移为 95 码，当前产品已发射 91 码，条件编译四码尚未实现发射行为。
 - 0.0.52 G16a/G16b 已通过并随 v0.0.52 正式发布；active rollback tag 记录在 PhaseSpec 中。
 - 当前门禁契约：rollback tag 精确绑定 evidence commit；Gate/Phase/Release Evidence 分层，catalog 记录不可变 gate evidence 引用，host matrix 从 measurement host report 派生；R2 最终候选生成签名 Release Evidence，绑定列车全部 passed gate、`not_applicable` gate 的 N/A record、CI/ASan/G11、host matrix 与 artifact 哈希；Release tag 必须登记在 release catalog；CI 默认 token 权限为只读；AOT 工作区记录父目录 fd、叶子名和目录身份，替换时失败关闭。`release.layout` 覆盖 symlinked TMPDIR 路径脱敏。
 - 默认开发流程自动评估并补齐对抗覆盖：PR 运行 fast/受影响对抗，候选与分支收尾运行全套对抗测试，并执行 `review-tc-code` 自审；审查以 `src/**/*.c` 与 `src/**/*.h` 实现代码为主，Python 脚本仅作为测试、证据与工具链支撑。
@@ -284,7 +285,7 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 | 0.0.51 | 发布编排、gate tag 与发布安全加固 | G15 |
 | 0.0.52 | 编译器前端内存与编译性能优化 | G16a/G16b |
 | 0.0.53 | 前端算法复杂度、编译性能架构与 AOT 源文件定位 | G16c |
-| 0.0.54 | Package 模型、点号模块路径、枚举、SLI、per-profile 类型描述符、metadata、内部槽位代际与 typed allocator | G17a/G17b/G17c |
+| 0.0.54 | Package 模型、点号模块路径、枚举、条件编译、SLI、per-profile 类型描述符、metadata、内部槽位代际与 typed allocator | G17a/G17b/G17c/G17d |
 | 0.0.55 | 帧内 scratch 与固定深度 Region Allocator | G18 |
 | 0.0.56 | G19a 调用方缓冲 I/O 与 G19b Region 格式化 | G19a/G19b |
 | 0.0.57 | ISR 事件队列、安全点分发与确定性中断 | G20 |
@@ -304,7 +305,7 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 ## 契约与限制
 
 - **32/64 位均为目标**；`usize`/`isize` 为平台字长类型，`ptr<T>`/`fnptr` 宽度为 `usize`。
-- **诊断码闭集**：0.0.54 表已落地为 91 个（76 个 `TC_CE_*` + 15 个 `TC_RE_*`）；7 个 asm 专用诊断与 4 个枚举诊断均已由前端/CT 发射。
+- **诊断码闭集**：0.0.54 表为 95 个（80 个 `TC_CE_*` + 15 个 `TC_RE_*`）；7 个 asm 专用诊断与 4 个枚举诊断已由前端/CT 发射，条件编译四码已注册但待 G17c 实现发射。
 - 当前保持零 pass；可选 SSA/regalloc/内联优化未实现。
 - 不提供 C 宿主公共库、嵌入 API/ABI；私有入口为 `tc`/`tc-vm`/`tc-aot`。
 - 实现级错误统一映射：`OK`→0、`USAGE`→2、`IO/UNAVAILABLE/OOM`→70、`INTERNAL`→71。
@@ -342,10 +343,11 @@ A1–A10 设计准入约束；固定缓冲区标准库、字符串标准库、�
 | [TC 开发计划 0.0.52](docs/plans/TC开发计划-0.0.52.md) | M0–M5、内存基线、专项测试、对抗与 G16a/G16b 门禁 |
 | [TC 编译性能架构与算法复杂度设计 0.0.53](docs/designs/TC编译性能架构与算法复杂度设计-0.0.53.md) | 前端热路径、字段/CT/标签索引、确定性直接映射、遥测与 AOT 源文件定位 |
 | [TC 发布目录与证据模型 0.0.54](docs/designs/TC发布目录与证据模型-0.0.54.md) | Release catalog、gate tag、Release Evidence、CI 分层与跨宿主身份 |
-| [TC 语言及编译器标准 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 已冻结：source root/package 模型、点号模块路径、最小枚举、91 诊断与契约 3 |
+| [TC 语言及编译器标准 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 已冻结：source root/package 模型、点号模块路径、最小枚举、条件编译、95 诊断与契约 3 |
 | [TC 模块路径与枚举详细设计 0.0.54](docs/designs/TC模块路径与枚举设计-0.0.54.md) | G17a source root、规范包身份、点号 import、旧 import 兼容、命名空间与 G17b 枚举 lowering |
-| [TC 动态内存与宿主对象详细设计 0.0.54](docs/designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17c typed allocator、内部槽位代际、metadata 预算与 `std.mem` |
-| [TC 开发计划 0.0.54](docs/plans/TC开发计划-0.0.54.md) | G17a/G17b/G17c 范围、里程碑、Oracle 与验收 |
+| [TC 条件编译详细设计 0.0.54](docs/designs/TC条件编译详细设计-0.0.54.md) | G17c 条件环境、Token 选择、条件导入、诊断与确定性 |
+| [TC 动态内存与宿主对象详细设计 0.0.54](docs/designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17d typed allocator、内部槽位代际、metadata 预算与 `std.mem` |
+| [TC 开发计划 0.0.54](docs/plans/TC开发计划-0.0.54.md) | G17a/G17b/G17c/G17d 范围、里程碑、Oracle 与验收 |
 | [TC PhaseSpec 0.0.54](docs/plans/TC-PhaseSpec-0.0.54.json) | G17 机器可读范围、API、预算、依赖与回滚契约 |
 | [0.0.54 G17 记录](docs/gates/TC-G17门禁报告-0.0.54.md) | G17a/G17b M1a/M1b 实现、扩展对抗覆盖、证据入口与当前限制 |
 | [TC 开发计划 0.0.53](docs/plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
@@ -369,7 +371,7 @@ docs/                 standards/、designs/、plans/、process/、gates/
 src/
   base/               断言、版本、canonical/显示路径上下文
   contract/           契约检查与零 pass 策略
-  diagnostic/         91 码闭集、生成表与首诊选择
+  diagnostic/         95 码闭集、生成表与首诊选择
   frontend/           input num lex parse module sem ct irgen mem_stats vec string_pool
   ir/                 type type_width instr operand block span region object address structs
                       pointer_state asm intrinsic print linemap

@@ -13,7 +13,7 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Toolchain version | `0.0.54` |
 | Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening, 0.0.54 M1a source roots/packages and dotted module paths, and M1b minimal enums with expanded adversarial hardening |
 | Gates | G0–G15 PASS; G16a/G16b/G16c PASS; G17a M1a has signed evidence and is passed in the catalog; G17b M1b is implemented and locally validated, annotated gate tag `gate-v0.0.54-g17b-r2` is created, and signed CI evidence passes and the catalog records G17b as passed |
-| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c on `tc-0.0.53` is PASS with rollback tag `gate-v0.0.53-g16c-corrective-4`; M1a/G17a on `tc-0.0.54` has signed evidence and catalog acceptance, and M1b/G17b has enum frontend, CT, diagnostics, lowering, expanded adversarial and closeout validation; annotated gate tag `gate-v0.0.54-g17b-r2` is created, signed CI evidence passes, and the catalog records G17b as passed; G17c remains unimplemented |
+| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c on `tc-0.0.53` is PASS with rollback tag `gate-v0.0.53-g16c-corrective-4`; M1a/G17a on `tc-0.0.54` has signed evidence and catalog acceptance, and M1b/G17b has enum frontend, CT, diagnostics, lowering, expanded adversarial and closeout validation; annotated gate tag `gate-v0.0.54-g17b-r2` is created, signed CI evidence passes, and the catalog records G17b as passed; M2/G17c conditional compilation and M3–M5/G17d dynamic memory are frozen but unimplemented |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -292,8 +292,9 @@ publication.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
 - **G0–G16c PASS; v0.0.52 is released.** The current development branch uses language/contract 0.0.54/3.
 - G16c is closed: frontend indexes, dynamic AOT source-file tables, telemetry, Bfc scale/fit reports, all 16 formal mutations and the evidence bundle are delivered. The active evidence commit is `9849e3f56884e9772332f6a8f2d0571094b5acd4`, and the rollback tag is `gate-v0.0.53-g16c-corrective-4`.
-- The 0.0.54/G17 M0 v2 contract is frozen, and M1a implements source roots/packages, dotted imports, shared/longest prefixes, legacy single-import compatibility, the private `std.*` root and VM/AOT/`tc --test`/diagnostic integration. The four G17a CTests, independent Oracle and seven formal mutations pass. Expanded adversarial coverage checks hardlink/symlink identity, shared static storage, root budgets, first-match resolution, lazy v1 implicit-source binding and per-test preflight isolation. Annotated gate tag `gate-v0.0.54-g17a-r2` is created; full local CTest/closeout pass and signed CI evidence passes, and the catalog records G17a as passed. Enum `switch` uses underlying integer values; bare pointers do not promise provenance after address reuse; G17c defines explicit heap/metadata budgets, per-profile type descriptors and internal slot generations. Gate/Phase/Release Evidence are separated, the release catalog records immutable gate evidence references and supports conditional `not_applicable` gates, and the host matrix is derived from measurement host reports.
+- The 0.0.54/G17 M0 v2 contract is frozen, and M0 v3 adds conditional compilation and is frozen again. M1a implements source roots/packages, dotted imports, shared/longest prefixes, legacy single-import compatibility, the private `std.*` root and VM/AOT/`tc --test`/diagnostic integration. The four G17a CTests, independent Oracle and seven formal mutations pass. Expanded adversarial coverage checks hardlink/symlink identity, shared static storage, root budgets, first-match resolution, lazy v1 implicit-source binding and per-test preflight isolation. Annotated gate tag `gate-v0.0.54-g17a-r2` is created; full local CTest/closeout pass and signed CI evidence passes, and the catalog records G17a as passed. Enum `switch` uses underlying integer values; bare pointers do not promise provenance after address reuse; G17d defines explicit heap/metadata budgets, per-profile type descriptors and internal slot generations. Gate/Phase/Release Evidence are separated, the release catalog records immutable gate evidence references and supports conditional `not_applicable` gates, and the host matrix is derived from measurement host reports.
 - M1b/G17b implements enum SYN/SEM/CT/IR lowering, four enum diagnostics and W32/W64 plus four-profile AOT parity. Six focused CTests, independent Oracles, `G17-MUT-14`–`G17-MUT-18`, full local CTest, closeout and the full adversarial suite pass. Expanded adversarial coverage includes all underlying types, literal/const_expr boundaries, forced hash collisions, the signed `-1` auto-increment boundary, cross-module CT start order, exact diagnostics, comparison/switch/sizeof edges and four-profile AOT ABI boundaries. Annotated gate tag `gate-v0.0.54-g17b-r2` is created; signed CI evidence passes and the catalog records G17b as passed.
+- M2/G17c conditional compilation and M3–M5/G17d dynamic memory are frozen as four subgates. Conditional compilation uses a closed Boolean condition environment and Token selection without changing opcodes, IR or ABI. The 0.0.54 diagnostic target is 95 codes; 91 are currently implemented and the four conditional-compilation codes are pending G17c.
 - 0.0.52 G16a/G16b pass and are included in the v0.0.52 release. Active rollback tags are recorded in the PhaseSpec.
 - Current gate contracts require rollback tags to point exactly at the evidence commit, separated Gate/Phase/Release Evidence, immutable catalog gate evidence references and a host matrix derived from measurement host reports. The R2 final candidate receives signed Release Evidence binding all passed train gates, N/A records for `not_applicable` gates, CI/ASan/G11, host matrix and artifact hashes. Release tags must be registered in the release catalog; default CI permissions remain read-only and AOT workspace replacement fails closed. `release.layout` covers symlinked-TMPDIR path redaction.
 - The default development flow assesses adversarial coverage: PRs run fast/impacted adversarial tests, while candidates and branch closeout run the full adversarial suite and a `review-tc-code` self-review. Review primarily targets `src/**/*.c` and `src/**/*.h`; Python files are supporting test, evidence and toolchain code.
@@ -317,7 +318,7 @@ publication.
 | 0.0.51 | Release orchestration, gate tags and release-safety hardening | G15 |
 | 0.0.52 | Compiler front-end memory and compile-time performance | G16a/G16b |
 | 0.0.53 | Front-end algorithmic complexity, compile-performance architecture and AOT source-file locations | G16c |
-| 0.0.54 | Dotted module paths, enums, SLI, per-profile type descriptors, metadata, internal slot generations and typed allocator | G17a/G17b/G17c |
+| 0.0.54 | Dotted module paths, enums, conditional compilation, SLI, per-profile type descriptors, metadata, internal slot generations and typed allocator | G17a/G17b/G17c/G17d |
 | 0.0.55 | Frame-local scratch and fixed-depth Region Allocator | G18 |
 | 0.0.56 | G19a caller-buffer I/O and G19b Region formatting | G19a/G19b |
 | 0.0.57 | ISR event queue, safe-point dispatch and deterministic interrupts | G20 |
@@ -335,7 +336,7 @@ Dependencies, milestones, risks and exit conditions are defined in the
 
 - **Both 32-bit and 64-bit are targets**; `usize`/`isize` are platform-word types and
   `ptr<T>`/`fnptr` are `usize` wide.
-- **Closed diagnostic set**: the 0.0.54 table now contains 91 codes (76 `TC_CE_*` + 15 `TC_RE_*`); the seven asm-specific diagnostics and four enum diagnostics are emitted by product code.
+- **Closed diagnostic set**: the 0.0.54 table contains 95 codes (80 `TC_CE_*` + 15 `TC_RE_*`); the seven asm-specific and four enum diagnostics are emitted by product code. The four conditional-compilation diagnostics are registered but pending G17c emission.
 - The current baseline remains zero-pass; optional SSA/regalloc/inlining passes are not implemented.
 - No C host public library, embedding API or ABI is provided; private entry points are
   `tc`/`tc-vm`/`tc-aot`.
@@ -381,10 +382,11 @@ from `PATH`.
 | [TC PhaseSpec 0.0.53](docs/plans/TC-PhaseSpec-0.0.53.json) | Machine-readable G16c scope, metrics, fixtures, AC/Oracle/mutation mappings, conditional items and rollback |
 | [TC G16c Acceptance Plan 0.0.53](docs/plans/TC-G16c验收方案-0.0.53.md) | G16c evidence levels, independent Oracles, hard gates, evidence validator and sign-off checklist |
 | [TC Release Catalog and Evidence Model 0.0.54](docs/designs/TC发布目录与证据模型-0.0.54.md) | Release catalog, immutable gate evidence, Gate/Phase/Release Evidence and host identity |
-| [TC Language and Compiler Specification 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 frozen: source roots/packages, dotted module paths, enums, 91 diagnostics and contract 3 |
+| [TC Language and Compiler Specification 0.0.54](docs/standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 frozen: source roots/packages, dotted module paths, enums, conditional compilation, 95 diagnostics and contract 3 |
 | [TC Module Paths and Enums Detailed Design 0.0.54](docs/designs/TC模块路径与枚举设计-0.0.54.md) | G17a source roots/package identity and G17b enum lowering |
-| [TC Dynamic Memory and Host Objects Detailed Design 0.0.54](docs/designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17c typed allocation, slot generations, metadata budgets and `std.mem` |
-| [TC Development Test Plan 0.0.54](docs/plans/TC开发计划-0.0.54.md) | G17a/G17b/G17c scope, milestones, Oracles and acceptance |
+| [TC Conditional Compilation Detailed Design 0.0.54](docs/designs/TC条件编译详细设计-0.0.54.md) | G17c condition environment, Token selection, conditional imports, diagnostics and determinism |
+| [TC Dynamic Memory and Host Objects Detailed Design 0.0.54](docs/designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17d typed allocation, slot generations, metadata budgets and `std.mem` |
+| [TC Development Test Plan 0.0.54](docs/plans/TC开发计划-0.0.54.md) | G17a/G17b/G17c/G17d scope, milestones, Oracles and acceptance |
 | [TC PhaseSpec 0.0.54](docs/plans/TC-PhaseSpec-0.0.54.json) | Machine-readable G17 scope, API, budgets, dependencies and rollback |
 | [0.0.54 G17 record](docs/gates/TC-G17门禁报告-0.0.54.md) | G17a/G17b M1a/M1b implementation, expanded adversarial coverage, evidence entry points and current limits |
 | [0.0.53 G16c record](docs/gates/TC-G16c门禁报告-0.0.53.md) | G16c PASS conclusion, evidence commit, rollback tag, evidence entry points and limits |
@@ -405,7 +407,7 @@ docs/                 standards/, designs/, plans/, process/, gates/
 src/
   base/               assertions, version, canonical/display path context
   contract/           contract checks and zero-pass policy
-  diagnostic/         closed 91-code set, generated table and first diagnostic
+  diagnostic/         closed 95-code set, generated table and first diagnostic
   frontend/           input num lex parse module sem ct irgen mem_stats vec string_pool
   ir/                 type type_width instr operand block span region object address structs
                        pointer_state asm intrinsic print linemap

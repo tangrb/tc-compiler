@@ -2,12 +2,13 @@
 
 ## 0. 文档定位
 
-- 文档状态：M0 已冻结；M1a/G17a 已关闭，M1b/G17b 已实现并通过聚焦测试、独立 Oracle、正式变异、扩展对抗与收尾验证；annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed，G17c 尚未进入实现。
+- 文档状态：M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a/G17a 与 M1b/G17b 已通过签名 evidence 并在 catalog 中记为 passed。M2/G17c 条件编译的语义、诊断和机器可读契约已冻结，产品实现尚未开始；原 G17c 动态内存与 `std.mem` 顺延为 G17d。
 - 前置条件：0.0.53 工具链与 G16c 已通过，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 - 工具链版本目标：`0.0.54`；语言版本目标：`0.0.54`；契约版本目标：`3`。
-- 验收门禁：G17a（Package 模型与模块路径）、G17b（枚举）、G17c（动态内存与 `std.mem`）；发布列车：R2，正式 Release 仍为 `v0.0.56`。
+- 验收门禁：G17a（Package 模型与模块路径）、G17b（枚举）、G17c（条件编译）、G17d（动态内存与 `std.mem`）；发布列车：R2，正式 Release 仍为 `v0.0.56`。
 - 语言语义以 [TC 语言及编译器标准 0.0.54](../standards/TC语言及编译器标准-0.0.54.md) 为准。
 - 模块路径与枚举设计以 [TC 模块路径与枚举详细设计 0.0.54](../designs/TC模块路径与枚举设计-0.0.54.md) 为准。
+- 条件编译设计以 [TC 条件编译详细设计 0.0.54](../designs/TC条件编译详细设计-0.0.54.md) 为准。
 - 动态内存设计以 [TC 动态内存与宿主对象详细设计 0.0.54](../designs/TC动态内存与宿主对象详细设计-0.0.54.md) 为准。
 - 机器可读契约见 [TC PhaseSpec 0.0.54](TC-PhaseSpec-0.0.54.json)。
 - 共同契约以 [TC 阶段共同契约 0.0.51–0.0.61](../designs/TC阶段共同契约-0.0.51-0.0.61.md) 为准。
@@ -18,30 +19,37 @@
 
 - G17a：source root、规范包身份、`import a.b`、共享前缀、旧单组件 import 兼容、v1 manifest 条件默认 `src`、`std.*` 保留根和驱动预扫描。
 - G17b：最小核心枚举、名义类型、限定枚举器、CT、诊断和底层整数 lowering。
-- G17c：SLI manifest、per-profile 类型描述符 side table、metadata 区、内部槽位代际、checked shadow、typed allocator 和 `std.mem`；v1 标准库结构体固定为 `stdlib_node`。
+- G17c：封闭条件环境、`cond_expr`、`#if`/`#else-if`/`#else`/`#end`、LEX/SYN 内 Token 选择、条件导入、调用入口条件输入、诊断与确定性。
+- G17d：SLI manifest、per-profile 类型描述符 side table、metadata 区、内部槽位代际、checked shadow、typed allocator 和 `std.mem`；v1 标准库结构体固定为 `stdlib_node`。
 
 ### 1.2 产品结果
 
-TC 程序可以：
+TC 程序可以按档案与显式条件选择源码，例如：
 
 ```tc
-import std.mem
+#program
 
+#if TC_AARCH64 then
 var p: ptr<int32> = call std.mem.alloc_i32, 4
+#else
+var p: ptr<int32> = nullptr
+#end
 ```
 
-并在 VM/AOT 上获得一致的零初始化、store/load、free、当前 LIVE 对象身份和 checked 行为；裸指针不承诺地址复用后的 provenance。标准库获得后续 Region 和 I/O 可复用的模块路径、枚举、SLI、类型描述符和 metadata 基础。
+并在 VM/AOT 上获得一致的零初始化、store/load、free、当前 LIVE 对象身份和 checked 行为；裸指针不承诺地址复用后的 provenance。条件编译不改变核心指令集、IR、ABI 或运行时语义，只改变进入后续阶段的 Token 流。
 
 ### 1.3 非目标
 
-- import 别名、选择性导入、通配符、重导出和传递依赖自动可见；
+- import 别名、选择性导入、通配符导入、重导出和传递依赖自动可见；
 - `package` 关键字、包级可见性和 Java 式类型导入；
 - 枚举关联数据、方法、运算符重载、泛型枚举和隐式整数转换；
 - 整数 → 枚举、枚举算术/位运算/`trunc`/`bitcast`/核心 I/O；
+- 宏、`#define`、`#undef`、`#include`、文本替换、源码泛型、`void*`、`ptr<void>`；
+- 基于源码 `const`、任意 CT、调用、`sizeof`、宿主环境、时间或路径的条件；
+- per-module 条件环境、条件性模式声明、条件性 raw asm 片段；
 - GC、引用计数、finalizer、自动回收和 `realloc`；
-- 源码泛型、`void*`、`ptr<void>`、公共 C ABI、公共运行时符号和源码级 C FFI；
 - 首版开放任意用户结构体分配；
-- 无界 size-class 缓存或隐式堆元数据。
+- 公共 C ABI、公共运行时符号和源码级 C FFI。
 
 ## 2. Gate 结构
 
@@ -49,9 +57,10 @@ var p: ptr<int32> = call std.mem.alloc_i32, 4
 | --- | --- | --- | --- |
 | G17a | Package 模型、点号模块路径与命名空间 | G16c | `gate-v0.0.54-g17a-r2` |
 | G17b | 最小核心枚举 | G16c | `gate-v0.0.54-g17b-r2` |
-| G17c | 动态内存与 `std.mem` | G17a | `gate-v0.0.54-g17c` |
+| G17c | 条件编译 | G17a | `gate-v0.0.54-g17c` |
+| G17d | 动态内存与 `std.mem` | G17a、G17c | `gate-v0.0.54-g17d` |
 
-G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必须先成为可解析模块，但不依赖 G17b。三个 gate 全部通过，0.0.54 阶段才能关闭。
+G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为条件导入必须与既有模块发现闭包共用选择结果。G17d 必须等 G17a 与 G17c：`std.mem` 必须先成为可解析模块，并且标准库源码需要条件编译基础。四个 gate 全部通过，0.0.54 阶段才能关闭。
 
 ## 3. 能力矩阵
 
@@ -59,6 +68,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 | --- | --- | --- | --- | --- |
 | Package 模型与点号模块路径 | 必选 | 必选 | 必选 | source root、规范包身份、旧 import 兼容、`std.*` 和驱动预扫描 |
 | 枚举 | 必选 | 必选 | 必选 | SEM 名义类型，IR 底层整数 |
+| 条件编译 | 必选 | 必选 | 必选 | 封闭条件环境、Token 选择、条件导入、原始行列保持 |
 | typed alloc/free | 必选 | 必选 | 必选 | 标量和标准库结构体 |
 | 内部槽位代际 | 必选 | 必选 | 必选 | 槽位 generation 不静默回绕；不构成裸指针 provenance |
 | metadata 区 | 必选 | 必选 | 必选 | 独立于语言堆 |
@@ -71,12 +81,13 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 ### M0：重新冻结完整契约
 
 - 冻结语言 0.0.54/契约 3；
-- 冻结 source root/package 模型、点号模块路径、枚举、91 诊断码和 EBNF；
-- 冻结 G17a/G17b/G17c PhaseSpec、schema、验收命令和回滚计划；
+- 冻结 source root/package 模型、点号模块路径、枚举、条件编译、95 诊断码和 EBNF；
+- 冻结 G17a/G17b/G17c/G17d PhaseSpec、schema、验收命令和回滚计划；
 - 更新 release catalog、版本断言、traceability 和文档地图；
-- 保留旧 M0 提交在 git 历史中，不创建或移动 gate tag。
+- 保留旧 M0 提交与 G17a/G17b evidence 在 git 历史中，不创建或移动 gate tag；
+- Gate Evidence 验证必须绑定 evidence 提交中的 PhaseSpec 字节，不得用后续工作树版本反向改写历史 evidence。
 
-出口：`toolchain.g17_contract`、`toolchain.release_catalog`、`docs.cleanup` 通过；PhaseSpec 状态变为 `frozen` 并绑定 M0 提交。
+出口：`toolchain.g17_contract`、`toolchain.release_catalog`、`docs.cleanup` 通过；PhaseSpec 状态变为 `frozen` 并绑定新的 M0 提交。
 
 ### M1a：实现 G17a
 
@@ -105,15 +116,27 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 
 当前状态：枚举 SYN/SEM/CT/IR lowering、四个诊断和六项聚焦 CTest 已实现；W32/W64、四 AOT profile、ABI、确定性、独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed。
 
-### M2：G17c 基础（依赖 M1a，不依赖 M1b）
+### M2：实现 G17c 条件编译（依赖 M1a）
+
+- 按标准 §2.8 实现封闭条件环境和 `cond_expr`；
+- 在 LEX/SYN 闭包内实现 directive 扫描、嵌套、分支选择和 Token 屏蔽；
+- 保留原始文件身份、物理行列、linemap、DWARF 与 AOT source-file 表；
+- 仅让选中分支的 `import` 进入模块发现；AOT driver、`tc --test` 与前端共用选择结果；
+- 增加 `tc.project` v2 的 `conditions` 数组与 CLI `--condition NAME`；名称无序、重复幂等，`TC_` 前缀保留；
+- 新增 `TC_CE_COND_DIRECTIVE`、`TC_CE_COND_EXPRESSION`、`TC_CE_COND_UNKNOWN_NAME`、`TC_CE_COND_DEPTH`；
+- 完成条件环境、选择、模块图、诊断顺序与确定性 Oracle；
+- 生成 G17c evidence 和 `gate-v0.0.54-g17c`。
+
+### M3：G17d 动态内存基础（依赖 M2）
 
 - 实现保留 `std` 身份、私有只读 source root 和 SLI manifest 校验；
 - 实现由冻结 `TcType`/`TcStructDef` 和当前 profile 生成 per-profile side table；
 - 实现 metadata 区初始化、预算、耗尽和重置；
 - 实现对象描述符、内部槽位代际、对象表和 checked shadow；
-- 实现字段子对象派生。
+- 实现字段子对象派生；
+- SLI 同时绑定原始源文件哈希与当前 profile 选择后源码哈希。
 
-### M3：G17c 分配器与 intrinsics
+### M4：G17d 分配器与 intrinsics（依赖 M3）
 
 - 实现地址有序边界标签 first-fit allocator；
 - 实现对齐、拆分、合并；普通 allocator OOM 返回 `nullptr`，资源耗尽触发 `TC_RE_TRAP`；
@@ -121,12 +144,13 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - VM/AOT 接入堆区对象查询，移除“堆区一律拒绝”旧路径；
 - 保持设备区、代码区和堆区策略分离。
 
-### M4：G17c 标准库与验证
+### M5：G17d 标准库与验证（依赖 M4）
 
 - 发布 `std.mem` 具体 API 和独立 stdlib 版本；
-- 完成分配器、指针、schema、枚举、模块路径和诊断顺序 Oracle；
+- 完成分配器、指针、schema、枚举、模块路径、条件编译和诊断顺序 Oracle；
 - 完成四 profile、W32/W64、差分、确定性和对抗；
-- 生成 G17c evidence 和 `gate-v0.0.54-g17c`；Phase Evidence 仅在 schema/verifier 冻结后可选生成；
+- 生成 G17d evidence 和 `gate-v0.0.54-g17d`；
+- Phase Evidence 仅在 schema/verifier 冻结后可选生成；
 - 不生成正式 Release Evidence；R2 正式 Release Evidence 在 G19b 通过后绑定列车全部 passed gate 与 `not_applicable` gate 的 N/A record。
 
 ## 5. 测试体系
@@ -140,11 +164,14 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 | 枚举前端 | SYN/SEM/CT/IR、诊断、可见性 | `frontend.enum`、`ct.enum`、`ir.enum` |
 | 枚举运行时 | VM/AOT、ABI、W32/W64 | `vm.enum`、`conformance.enum` |
 | 枚举对抗 | 全部底层类型、const_expr、哈希碰撞、CT 顺序、精确诊断、名义/可见性、switch/ABI 边界 | `adversarial.enum` |
-| G17c 运行时 | allocator、对象、metadata、shadow | `runtime.heap`、`vm.heap` |
-| G17c 标准库 | `std.mem` API、四 profile、差分 | `conformance.std_mem` |
-| G17c 对抗 | 元数据、伪对象、ID 回绕、SLI 伪造 | `adversarial.g17` |
-| 契约 | PhaseSpec/schema/catalog | `toolchain.g17_contract` |
-| 发布 | Release Evidence | `toolchain.release_catalog`、`toolchain.release_evidence` |
+| 条件编译前端 | directive、`cond_expr`、嵌套、Token 选择、raw asm/注释边界、诊断 | `frontend.conditional` |
+| 条件编译项目 | `conditions`、`--condition`、AOT/`tc --test` 预扫描、确定性 | `project.conditional` |
+| 条件编译一致性 | 分支、条件导入、层序、W32/W64、四 profile、linemap/DWARF | `conformance.conditional` |
+| 条件编译对抗 | 指令伪装、未选中分支泄漏、宿主环境漂移、预扫描漂移、深度/名称/首诊 | `adversarial.conditional` |
+| G17d 运行时 | allocator、对象、metadata、shadow | `runtime.heap`、`vm.heap` |
+| G17d 标准库 | `std.mem` API、四 profile、差分 | `conformance.std_mem` |
+| G17d 对抗 | 元数据、伪对象、ID 回绕、SLI 伪造、profile 源码哈希 | `adversarial.g17` |
+| 契约 | PhaseSpec/schema/catalog/evidence | `toolchain.g17_contract`、`toolchain.release_catalog`、`toolchain.release_evidence` |
 
 新入口在 M0 冻结后注册；未实现前不计入当前 CTest 计数。
 
@@ -155,30 +182,35 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 - `std.*` 保留根与 SLI 身份模型；
 - 枚举值、名义类型、可见性和 ABI 模型；
 - 枚举 → 整数 IR 降低模型；
+- 条件环境集合模型、`cond_expr` 真值表与 directive 配对状态机；
+- 条件选择后的 Token/import 序列和原始行列映射；
 - 分配器状态机；
 - 指针 live/one-past/dangling 模型；
 - SLI/side table/metadata/对象句柄 schema 解码器；
 - VM/AOT 同 profile 确定性差分；
 - 诊断首诊顺序和位置模型。
 
-正式变异至少覆盖 PhaseSpec 的 18 项，包括点号 import 平铺、source root 顺序错误、中间目录 symlink 逃逸、同文件多包路径漏报、std 根覆盖、共享前缀误报、前缀冲突漏报、枚举名义检查跳过、枚举值重复、私有枚举器泄露、CT 漂移和诊断顺序漂移。
+正式变异至少覆盖 PhaseSpec 的 24 项。G17c 必须覆盖：注释/raw asm 中的 directive 伪装、未选中分支被 Token 化、宿主环境进入条件、条件导入预扫描漂移、未求值条件名称解析错误、64/65 深度边界。G17d 必须覆盖：ID/slot generation 回绕、metadata 借用语言堆、SLI 伪造、checked shadow 遗漏、allocator 拆分/合并漂移、double-free、类型描述符漂移和 profile 选择后源码哈希漂移。
 
 ## 7. 验收标准
 
 0.0.54 通过必须同时满足：
 
-1. 语言 0.0.54、契约 3、91 诊断码和 EBNF 已冻结；
-2. G17a/G17b/G17c 的 PhaseSpec、schema、验收命令和回滚点完整；
+1. 语言 0.0.54、契约 3、95 诊断码和 EBNF 已冻结；
+2. G17a/G17b/G17c/G17d 的 PhaseSpec、schema、验收命令和回滚点完整；
 3. source root、规范包身份、点号 import、旧单组件 import、共享前缀、std 保留根和模块身份在 VM/AOT/项目工具中一致；
 4. 枚举名义类型、可见性、CT、ABI 和 lowering 在 W32/W64 与四 AOT profile 一致；
-5. `std.mem` 仅使用具体函数，无源码泛型、`void*`、公共 C ABI 或公共运行时符号；
-6. 分配零初始化；普通 allocator OOM 返回 `nullptr`，`n=0`、大小溢出、资源耗尽、double-free 和 ID/generation 耗尽按库契约触发 `TC_RE_TRAP`；
-7. checked 覆盖悬垂、越界、one-past、类型不匹配和未初始化/已释放 shadow；
-8. metadata 区独立记账，不借用语言堆、帧或设备区；
-9. 独立 Oracle、正式变异、完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过；
-10. 三个 annotated gate tag 精确指向各自 evidence commit，并均为最终候选祖先；
-11. 0.0.54 只生成 Gate Evidence；R2 最终 Release Evidence 绑定列车全部 passed gate、`not_applicable` gate 的 N/A record、CI/ASan/G11、host matrix 和 artifact 哈希；
-12. 无 SKIP；R2/`v0.0.56` 目录和发布流程保持一致。
+5. 条件环境只由封闭内建事实与显式调用方名称组成，不读取宿主状态；相同输入重复编译的 Token 流和首诊完全一致；
+6. directive 结构、`cond_expr`、64 层深度、未选中分支诊断抑制、raw asm/注释边界和原始行列保持符合标准 §2.8；
+7. 条件导入只影响选中分支；模块发现、IMPORT、AOT driver、`tc --test` 和诊断 JSON 使用同一选择结果；
+8. `std.mem` 仅使用具体函数，无源码泛型、`void*`、公共 C ABI 或公共运行时符号；
+9. 分配零初始化；普通 allocator OOM 返回 `nullptr`，`n=0`、大小溢出、资源耗尽、double-free 和 ID/generation 耗尽按库契约触发 `TC_RE_TRAP`；
+10. checked 覆盖悬垂、越界、one-past、类型不匹配和未初始化/已释放 shadow；
+11. metadata 区独立记账，不借用语言堆、帧或设备区；SLI 同时绑定原始源码与 profile 选择后源码哈希；
+12. 独立 Oracle、正式变异、完整 CTest、全套对抗、ASan/UBSan、closeout、release audit 和 `docs.cleanup` 通过；
+13. 四个 annotated gate tag 精确指向各自 evidence commit，并均为最终候选祖先；历史 G17a/G17b evidence 必须按各自提交中的 PhaseSpec 验证；
+14. 0.0.54 只生成 Gate Evidence；R2 最终 Release Evidence 绑定列车全部 passed gate、`not_applicable` gate 的 N/A record、CI/ASan/G11、host matrix 和 artifact 哈希；
+15. 无 SKIP；R2/`v0.0.56` 目录和发布流程保持一致。
 
 ## 8. 复现入口
 
@@ -186,6 +218,7 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为 `std.mem` 必�
 ctest --test-dir .tmp/build --output-on-failure -R '^toolchain\.g17_contract$'
 ctest --test-dir .tmp/build --output-on-failure -R '^(frontend\.module_path|project\.module_path|conformance\.module_path|adversarial\.module_path)$'
 ctest --test-dir .tmp/build --output-on-failure -R '^(frontend\.enum|ct\.enum|ir\.enum|vm\.enum|conformance\.enum|adversarial\.enum)$'
+ctest --test-dir .tmp/build --output-on-failure -R '^(frontend\.conditional|project\.conditional|conformance\.conditional|adversarial\.conditional)$'
 ctest --test-dir .tmp/build --output-on-failure -R '^(runtime\.heap|vm\.heap|conformance\.std_mem|adversarial\.g17)$'
 ctest --test-dir .tmp/build --output-on-failure
 ctest --test-dir .tmp/build --output-on-failure -R '^adversarial\.'
@@ -195,9 +228,10 @@ python3 tests/tools/docs_cleanup_check.py
 
 ## 9. 交付
 
-- 语言标准 0.0.54、Package 模型与枚举详细设计；
-- G17a/G17b/G17c PhaseSpec、schema、evidence 和 gate tag；
+- 语言标准 0.0.54、Package 模型、枚举与条件编译详细设计；
+- G17a/G17b/G17c/G17d PhaseSpec、schema、evidence 和 gate tag；
+- 条件环境、Token 选择、条件导入与调用入口同步；
 - `std.mem`、SLI、类型描述符、metadata manifest、对象模型和 allocator；
-- 91 诊断码、版本常量、traceability 和测试入口；
+- 95 诊断码、版本常量、traceability 和测试入口；
 - README、AGENTS、CHANGELOG、文档地图和测试 README 同步；
 - R2 最终候选的签名 Release Evidence 与 `v0.0.56` 发布。

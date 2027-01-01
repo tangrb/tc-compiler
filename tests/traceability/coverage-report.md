@@ -7,24 +7,24 @@
 
 - Language version: `0.0.54`
 - Spec: docs/standards/TC语言及编译器标准-0.0.54.md §13.3; §13.5.1; docs/plans/TC开发计划-0.0.54.md §6/§7
-- Rows: **683** total, **2** uncovered, **681** covered, **0** N/A
+- Rows: **700** total, **19** uncovered, **681** covered, **0** N/A
 
 ## Summary by category
 
 | Category | Items | Slots | Covered | Uncovered | N/A |
 |---|---:|---:|---:|---:|---:|
 | Standard chapter (`chapter`) | 16 | 32 | 30 | 2 | 0 |
-| Diagnostic code (`code`) | 91 | 388 | 388 | 0 | 0 |
+| Diagnostic code (`code`) | 95 | 404 | 388 | 16 | 0 |
 | Opcode (`opcode`) | 63 | 155 | 155 | 0 | 0 |
 | Design §12 item (`design12`) | 15 | 30 | 30 | 0 | 0 |
-| First-diagnostic rule (§13.2) (`first_diag_rule`) | 11 | 11 | 11 | 0 | 0 |
+| First-diagnostic rule (§13.2) (`first_diag_rule`) | 12 | 12 | 11 | 1 | 0 |
 | Same-position code priority (`same_site_priority`) | 5 | 5 | 5 | 0 | 0 |
 | 32/64 flip (`flip32_64`) | 17 | 34 | 34 | 0 | 0 |
 | Annotation (`annotation`) | 16 | 18 | 18 | 0 | 0 |
 | Device policy (`device_policy`) | 4 | 4 | 4 | 0 | 0 |
 | I/O source state (`io_source_state`) | 4 | 4 | 4 | 0 | 0 |
 | Exit strategy (`exit_strategy`) | 2 | 2 | 2 | 0 | 0 |
-| **Total** | **244** | **683** | **681** | **2** | **0** |
+| **Total** | **249** | **700** | **681** | **19** | **0** |
 
 ## Coverage rows
 
@@ -58,8 +58,8 @@
 | `chapter:§11:negative` | §11 优化契约 | negative | **covered** | TC-SEM-ANN-0206, TC-SEM-ANN-0224 | test plan §3.6/§8.1 |
 | `chapter:§12:positive` | §12 标准 I/O 与运行时 | positive | **covered** | TC-RT-IO-0001, TC-RT-IO-0002, TC-RT-IO-0006 | test plan §3.6/§8.1 |
 | `chapter:§12:negative` | §12 标准 I/O 与运行时 | negative | **covered** | TC-RT-IO-0003, TC-RT-IO-0004, TC-RT-IO-0005 | test plan §3.6/§8.1 |
-| `chapter:§13:positive` | §13 诊断/首诊/位置/91 码 | positive | **covered** | TC-RT-CTRL-0002, TC-RT-MEM-0005, TC-RT-INT-0001 | test plan §3.6/§8.1 |
-| `chapter:§13:negative` | §13 诊断/首诊/位置/91 码 | negative | **covered** | TC-SEM-CFG-0016, TC-SEM-CFG-0017, TC-CT-ORDER-0001, TC-CT-ORDER-0002, TC-CT-STAGE-0001 | test plan §3.6/§8.1 |
+| `chapter:§13:positive` | §13 诊断/首诊/位置/95 码 | positive | **covered** | TC-RT-CTRL-0002, TC-RT-MEM-0005, TC-RT-INT-0001 | test plan §3.6/§8.1 |
+| `chapter:§13:negative` | §13 诊断/首诊/位置/95 码 | negative | **covered** | TC-SEM-CFG-0016, TC-SEM-CFG-0017, TC-CT-ORDER-0001, TC-CT-ORDER-0002, TC-CT-STAGE-0001 | test plan §3.6/§8.1 |
 | `chapter:§14:positive` | §14 平台档案与实现验证 | positive | **covered** | TC-TOOL-SEM-0009, TC-TOOL-SEM-0010 | test plan §3.6/§8.1 |
 | `chapter:§14:negative` | §14 平台档案与实现验证 | negative | **covered** | TC-SEM-LAYOUT-0001, TC-SEM-CONV-0003 | test plan §3.6/§8.1 |
 | `chapter:§15:positive` | §15 形式化语法（EBNF） | positive | **covered** | TC-TOOL-SYN-0001, TC-TOOL-SYN-0009 | test plan §3.6/§8.1 |
@@ -73,6 +73,22 @@
 | `code:TC_CE_SYNTAX:no_false_positive` | TC_CE_SYNTAX | no_false_positive | **covered** | TC-TOOL-SYN-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_SYNTAX:position` | TC_CE_SYNTAX | position | **covered** | TC-LEX-SYN-0001, TC-SYN-END-0006, TC-SYN-OP-0010, TC-LEX-SYN-0031, TC-LEX-SYN-0032 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_SYNTAX:stage` | TC_CE_SYNTAX | stage | **covered** | TC-LEX-SYN-0001, TC-SYN-OP-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_DIRECTIVE:trigger` | TC_CE_COND_DIRECTIVE | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_DIRECTIVE:no_false_positive` | TC_CE_COND_DIRECTIVE | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_DIRECTIVE:position` | TC_CE_COND_DIRECTIVE | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_DIRECTIVE:stage` | TC_CE_COND_DIRECTIVE | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_DEPTH:trigger` | TC_CE_COND_DEPTH | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_DEPTH:no_false_positive` | TC_CE_COND_DEPTH | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_DEPTH:position` | TC_CE_COND_DEPTH | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_DEPTH:stage` | TC_CE_COND_DEPTH | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_EXPRESSION:trigger` | TC_CE_COND_EXPRESSION | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_EXPRESSION:no_false_positive` | TC_CE_COND_EXPRESSION | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_EXPRESSION:position` | TC_CE_COND_EXPRESSION | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_EXPRESSION:stage` | TC_CE_COND_EXPRESSION | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_UNKNOWN_NAME:trigger` | TC_CE_COND_UNKNOWN_NAME | trigger | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_UNKNOWN_NAME:no_false_positive` | TC_CE_COND_UNKNOWN_NAME | no_false_positive | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_UNKNOWN_NAME:position` | TC_CE_COND_UNKNOWN_NAME | position | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
+| `code:TC_CE_COND_UNKNOWN_NAME:stage` | TC_CE_COND_UNKNOWN_NAME | stage | **uncovered** | — | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_MISSING_END:trigger` | TC_CE_MISSING_END | trigger | **covered** | TC-SYN-END-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_MISSING_END:no_false_positive` | TC_CE_MISSING_END | no_false_positive | **covered** | TC-TOOL-SYN-0001 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
 | `code:TC_CE_MISSING_END:position` | TC_CE_MISSING_END | position | **covered** | TC-SYN-END-0004, TC-SYN-END-0008 | §13.3 trigger/print name/stage; §13.5.1 position; test plan §3.6 |
@@ -664,10 +680,11 @@
 | `first_diag_rule:05:combination_case` | 5. 条款内顺序优先 | combination_case | **covered** | TC-L0-DIAG-0006 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:06:combination_case` | 6. 布局诊断归属 SEM | combination_case | **covered** | TC-SEM-LAYOUT-0001 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:07:combination_case` | 7. 遍历无关 | combination_case | **covered** | TC-UNIT-MODULE-0001, TC-TOOL-SEM-0006, TC-SEM-CFG-0003, TC-SEM-DI-0002, TC-SEM-CFG-0024 | standard §13.2, test plan §3.6/§6.1 |
-| `first_diag_rule:08:combination_case` | 8. 档案字长 | combination_case | **covered** | TC-SEM-CONV-0010, TC-SEM-CONV-0011 | standard §13.2, test plan §3.6/§6.1 |
+| `first_diag_rule:08:combination_case` | 8. 编译输入身份 | combination_case | **covered** | TC-SEM-CONV-0010, TC-SEM-CONV-0011 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:09:combination_case` | 9. 操作数内部优先 | combination_case | **covered** | TC-L0-DIAG-0001, TC-SEM-CFG-0016, TC-SEM-CFG-0017 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:10:combination_case` | 10. call/make 参数顺序 | combination_case | **covered** | TC-L0-DIAG-0003, TC-L0-DIAG-0004, TC-L0-DIAG-0007, TC-SEM-CALL-0101, TC-SEM-CALL-0105, TC-SEM-CALL-0106, TC-SEM-CALL-0107 | standard §13.2, test plan §3.6/§6.1 |
 | `first_diag_rule:11:combination_case` | 11. asm 构造内顺序 | combination_case | **covered** | TC-ASM-0042, TC-ASM-0050 | standard §13.2, test plan §3.6/§6.1 |
+| `first_diag_rule:12:combination_case` | 12. 条件编译构造内顺序 | combination_case | **uncovered** | — | standard §13.2, test plan §3.6/§6.1 |
 
 ### Same-position code priority (`same_site_priority`)
 

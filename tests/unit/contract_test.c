@@ -56,12 +56,12 @@ static void test_contract_and_code_table(void) {
     CHECK(strcmp(TC_LANGUAGE_VERSION, "0.0.54") == 0);
     CHECK(strcmp(TC_TOOLCHAIN_VERSION, "0.0.54") == 0);
     CHECK_EQ_INT(TC_CONTRACT_VERSION, 3);
-    CHECK_EQ_INT(91, TC_DIAG_CODE_COUNT);
-    CHECK_EQ_INT(76, TC_DIAG_CE_COUNT);
+    CHECK_EQ_INT(95, TC_DIAG_CODE_COUNT);
+    CHECK_EQ_INT(80, TC_DIAG_CE_COUNT);
     CHECK_EQ_INT(15, TC_DIAG_RE_COUNT);
     CHECK_EQ_INT(TC_CE_SYNTAX, 0);
-    CHECK_EQ_INT(TC_RE_INTEGER_OVERFLOW, 76);
-    CHECK_EQ_INT(TC_RE_TRAP, 90);
+    CHECK_EQ_INT(TC_RE_INTEGER_OVERFLOW, 80);
+    CHECK_EQ_INT(TC_RE_TRAP, 94);
     for (i = 0; i < TC_DIAG_CODE_COUNT; i++) {
         const TcDiagInfo *info = &tc_diag_table[i];
         CHECK(info->symbol != NULL);
@@ -84,7 +84,7 @@ static void test_contract_and_code_table(void) {
             CHECK(info->stage == TC_STAGE_MASK_SEM);
         }
     }
-    CHECK_EQ_INT(76, ce);
+    CHECK_EQ_INT(80, ce);
     CHECK_EQ_INT(15, re);
     CHECK_EQ_INT(12, w_sensitive);
     CHECK_EQ_INT(5, import_codes);

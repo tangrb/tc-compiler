@@ -296,7 +296,7 @@ def generate(args: argparse.Namespace) -> int:
             "closeout state is not a passed 51-item state")
 
     payload = {
-        "schema": "tc-g17-evidence-v2", "gate": "G17b",
+        "schema": "tc-g17-evidence-v3", "gate": "G17b",
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "commit": commit,
         "phase_spec_sha256": digest(ROOT / "docs/plans/TC-PhaseSpec-0.0.54.json"),
@@ -329,7 +329,7 @@ def generate(args: argparse.Namespace) -> int:
     g17_evidence.validate(payload, expected_commit=commit,
                           expected_tag=args.rollback_tag, evidence_dir=evidence_dir)
     g17_evidence.verify_tag_binding(args.rollback_tag, commit)
-    print(json.dumps({"schema": "tc-g17-evidence-v2", "gate": "G17b",
+    print(json.dumps({"schema": "tc-g17-evidence-v3", "gate": "G17b",
                       "commit": commit, "result": "pass"},
                      sort_keys=True, separators=(",", ":")))
     return 0

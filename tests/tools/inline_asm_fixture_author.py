@@ -5,13 +5,17 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import inline_asm_fixture_spec as spec
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from harness import diag_codes
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAN = ROOT / "docs/plans/TC开发计划-0.0.50.md"
 FIXTURES = ROOT / "tests/fixtures/inline_asm"
+TC_RE_TRAP_VALUE = list(diag_codes.DIAGNOSTIC_CODES).index("TC_RE_TRAP")
 
 
 def indent(text: str, spaces: int) -> str:
@@ -425,11 +429,11 @@ def case_specs() -> dict[str, list[dict]]:
         intrinsic_sub("TC-ASM-0023", 1, "vm.json", "TC_INTR_RT_PLATFORM_TRAP",
                       execution_mode="vm", profiles=spec.VM_PROFILES,
                       expected={"terminator": True, "trap": "TC_RE_TRAP"},
-                      param_values=[86, 2, 5, None], file_name="trap.tc"),
+                      param_values=[TC_RE_TRAP_VALUE, 2, 5, None], file_name="trap.tc"),
         intrinsic_sub("TC-ASM-0023", 2, "aot.json", "TC_INTR_RT_PLATFORM_TRAP",
                       execution_mode="aot", profiles=spec.AOT_PROFILES,
                       expected={"terminator": True, "trap": "TC_RE_TRAP"},
-                      param_values=[86, 2, 5, None], file_name="trap.tc"),
+                      param_values=[TC_RE_TRAP_VALUE, 2, 5, None], file_name="trap.tc"),
         intrinsic_sub("TC-ASM-0023", 3, "exit_vm.json", "TC_INTR_RT_PLATFORM_EXIT",
                       execution_mode="vm", profiles=spec.VM_PROFILES,
                       expected={"terminator": True, "exit_code": 0}),
@@ -589,7 +593,7 @@ def case_specs() -> dict[str, list[dict]]:
                       expected={"result": "void", "terminator": True, "exit_code": 0}),
         intrinsic_sub("TC-ASM-0044", 4, "trap.json", "TC_INTR_RT_PLATFORM_TRAP",
                       expected={"result": "void", "terminator": True, "trap": "TC_RE_TRAP"},
-                      param_values=[86, 2, 5, None], file_name="trap.tc"),
+                      param_values=[TC_RE_TRAP_VALUE, 2, 5, None], file_name="trap.tc"),
     ]
     cases["TC-ASM-0045"] = [intrinsic_sub("TC-ASM-0045", 1, "main.json",
         "TC_INTR_RT_IO_WRITE_INT", expected={"types": ["uint32", "uint32", "uint64"],

@@ -4,11 +4,11 @@
 
 ### 交付
 
-- 冻结 0.0.54/G17 M0 v2 契约、G17a/G17b/G17c 三 gate 结构、91 码诊断与 Gate/Phase/Release Evidence 模型。
+- 冻结 0.0.54/G17 M0 v2 契约，并以 M0 v3 增补条件编译、G17a/G17b/G17c/G17d 四 gate 结构、95 码诊断表与 Gate/Phase/Release Evidence 模型。
 - 交付 M1a/G17a：source root/package、点号模块路径、`std.*` 保留根及工程、驱动、诊断同步；release catalog 已记为 `passed`。
 - 交付 M1b/G17b：最小枚举、名义类型、CT/IR lowering、四个枚举诊断、W32/W64 与四 AOT profile 一致性，以及扩展对抗覆盖、正式源码变异、收尾验证和 Gate Evidence 工作流。
 - G17b 签名 evidence 已通过，annotated revision tag `gate-v0.0.54-g17b-r2` 已绑定 evidence commit `574c7808`，release catalog 已将 G17b 标记为 `passed`。
-- G17c 尚未实现；R2 正式 Release 保持 `v0.0.56`。
+- 冻结 M2/G17c 条件编译与 M3–M5/G17d 动态内存契约；产品实现尚未开始，R2 正式 Release 保持 `v0.0.56`。
 
 ## [0.0.52]
 

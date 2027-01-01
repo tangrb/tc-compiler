@@ -58,7 +58,7 @@ def release_version(release_tag: str) -> str:
 def validate_phase_spec(payload: object, version: str) -> tuple[list[dict], list[dict]]:
     require(isinstance(payload, dict), "PhaseSpec root must be an object")
     schema = payload.get("schema")
-    if schema == "tc-g17-phase-spec-v2":
+    if schema in {"tc-g17-phase-spec-v2", "tc-g17-phase-spec-v3"}:
         try:
             spec = g17_contract.validate_phase_spec(payload)
         except g17_contract.G17ContractError as exc:

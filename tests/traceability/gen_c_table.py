@@ -64,8 +64,8 @@ def cstr(s: str) -> str:
 def load() -> list[dict]:
     payload = json.loads(CODES.read_text(encoding="utf-8"))
     codes = payload["codes"]
-    if len(codes) != 91:
-        raise SystemExit(f"codes.json has {len(codes)} codes, expected 91")
+    if len(codes) != 95:
+        raise SystemExit(f"codes.json has {len(codes)} codes, expected 95")
     return codes
 
 

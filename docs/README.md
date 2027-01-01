@@ -29,7 +29,7 @@ English: [README.en.md](README.en.md)。
 | --- | --- |
 | [TC 语言及编译器标准 0.0.46](standards/TC语言及编译器标准-0.0.46.md) | clean-sheet 实现基线：语法、语义、诊断、编译器实现要求与平台档案（80 码） |
 | [TC 语言及编译器标准 0.0.50](standards/TC语言及编译器标准-0.0.50.md) | 0.0.50 已冻结并发布：AOT 内联汇编、52 源码 opcode、87 诊断与私有 intrinsics 边界 |
-| [TC 语言及编译器标准 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 已冻结：source root/package 模型、点号模块路径、最小枚举、裸指针地址复用限制、91 诊断与契约 3 |
+| [TC 语言及编译器标准 0.0.54](standards/TC语言及编译器标准-0.0.54.md) | 0.0.54 已冻结：source root/package 模型、点号模块路径、最小枚举、条件编译、裸指针地址复用限制、95 诊断与契约 3 |
 
 ### 详细设计
 
@@ -46,7 +46,8 @@ English: [README.en.md](README.en.md)。
 | [TC 阶段共同契约 0.0.51–0.0.61](designs/TC阶段共同契约-0.0.51-0.0.61.md) | 跨阶段不变量、SLI、能力矩阵、确定性事件、资源记账、验收矩阵与 M0 冻结清单 |
 | [TC 发布目录与证据模型 0.0.54](designs/TC发布目录与证据模型-0.0.54.md) | Release catalog、gate evidence 引用、Gate/Phase/Release Evidence 分层、CI 分层与测量宿主派生契约 |
 | [TC 模块路径与枚举详细设计 0.0.54](designs/TC模块路径与枚举设计-0.0.54.md) | G17a source root、规范包身份、点号 import、旧 import 兼容、std 保留根与 G17b 枚举 lowering |
-| [TC 动态内存与宿主对象详细设计 0.0.54](designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17c 裸指针限制、槽位代际、显式堆/metadata 预算、per-profile 类型描述符、allocator 与 `std.mem` |
+| [TC 条件编译详细设计 0.0.54](designs/TC条件编译详细设计-0.0.54.md) | G17c 条件环境、Token 选择、条件导入、诊断与确定性 |
+| [TC 动态内存与宿主对象详细设计 0.0.54](designs/TC动态内存与宿主对象详细设计-0.0.54.md) | G17d 裸指针限制、槽位代际、显式堆/metadata 预算、per-profile 类型描述符、allocator 与 `std.mem` |
 
 #### 0.0.51–0.0.61 阶段详细设计
 
@@ -79,8 +80,8 @@ English: [README.en.md](README.en.md)。
 | [TC 开发计划 0.0.53](plans/TC开发计划-0.0.53.md) | G16c fixture、指标、采样、CTest、16 项变异、阶段出口与回滚 |
 | [TC PhaseSpec 0.0.53](plans/TC-PhaseSpec-0.0.53.json) | G16c 机器可读范围、指标、fixture、AC/Oracle/变异、条件项与回滚契约 |
 | [TC G16c 验收方案 0.0.53](plans/TC-G16c验收方案-0.0.53.md) | G16c 证据等级、独立 Oracle、硬门槛、证据验证器与签署清单 |
-| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c 已冻结范围、模块路径、枚举、heap/metadata、API suffix、Oracle 适用性与回滚契约 |
-| [TC 开发计划 0.0.54](plans/TC开发计划-0.0.54.md) | Package 模型、点号模块路径、枚举、SLI、类型描述符、metadata、typed allocator 与三 gate 验收 |
+| [TC PhaseSpec 0.0.54](plans/TC-PhaseSpec-0.0.54.json) | G17a/G17b/G17c/G17d 已冻结范围、模块路径、枚举、条件编译、heap/metadata、API suffix、Oracle 适用性与回滚契约 |
+| [TC 开发计划 0.0.54](plans/TC开发计划-0.0.54.md) | Package 模型、点号模块路径、枚举、条件编译、SLI、类型描述符、metadata、typed allocator 与四 gate 验收 |
 | [TC 开发计划 0.0.55](plans/TC开发计划-0.0.55.md) | Region、固定 mark 深度、SLI 逃逸、预算与 G18 验收 |
 | [TC 开发计划 0.0.56](plans/TC开发计划-0.0.56.md) | G19a 调用方缓冲 I/O、G19b Region 格式化与兼容性验收 |
 | [TC 开发计划 0.0.57](plans/TC开发计划-0.0.57.md) | ISR 事件队列、安全点分发、录制/回放与 G20 验收 |

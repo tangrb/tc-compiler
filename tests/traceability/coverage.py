@@ -9,7 +9,7 @@ an implementation:
   * every opcode in the normative §6.2 tables (cross-checked against the
     TcOpcode enum in design §3.2) with normal/static-error/trap slots,
   * the 15 design §12 verification items with suite-mapping/gate slots,
-  * the eleven first-diagnostic ordering rules in standard §13.2,
+  * the twelve first-diagnostic ordering rules in standard §13.2,
   * the S10 RISC-V target/long-term/release cases,
   * explicit same-position code priorities (SAFE_VIOLATION over UNSAFE_*/FAST_CALL,
     call argument order, make field order, call safety first),
@@ -411,8 +411,8 @@ def parse_first_diag_rules(standard: str):
                 current["detail"] = (current["detail"] + " " + stripped).strip()
     if current is not None:
         items.append(current)
-    if [item["number"] for item in items] != list(range(1, 12)):
-        raise CoverageError("standard §13.2 must contain numbered rules 1..11")
+    if [item["number"] for item in items] != list(range(1, 13)):
+        raise CoverageError("standard §13.2 must contain numbered rules 1..12")
     return items
 
 
@@ -680,8 +680,8 @@ def parse_standard_codes(standard: str):
             if code in order:
                 raise CoverageError(f"duplicate code in standard §13.3: {code}")
             order.append(code)
-    if len(order) != 91:
-        raise CoverageError(f"expected 91 codes in standard §13.3, found {len(order)}")
+    if len(order) != 95:
+        raise CoverageError(f"expected 95 codes in standard §13.3, found {len(order)}")
     return order
 
 

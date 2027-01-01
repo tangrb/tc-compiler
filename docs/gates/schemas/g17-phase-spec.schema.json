@@ -1,346 +1,1591 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:tc-compiler:g17-phase-spec:2",
-  "title": "TC G17 PhaseSpec v2",
+  "$id": "urn:tc-compiler:g17-phase-spec:3",
+  "title": "TC G17 PhaseSpec v3",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema", "version", "status", "freeze", "gates", "product_outcome",
-    "minimal_vertical_slice", "scope", "non_goals", "capability_matrix",
-    "inputs", "outputs", "evidence_schemas", "acceptance_commands", "milestones",
-    "module_paths", "enums", "diagnostics", "api", "registry", "metadata", "heap",
-    "objects", "allocator", "compatibility", "rollback", "conditional_items",
-    "oracles", "adversarial_mutations"
+    "schema",
+    "version",
+    "status",
+    "freeze",
+    "gates",
+    "product_outcome",
+    "minimal_vertical_slice",
+    "scope",
+    "non_goals",
+    "capability_matrix",
+    "inputs",
+    "outputs",
+    "evidence_schemas",
+    "acceptance_commands",
+    "milestones",
+    "module_paths",
+    "conditional_compilation",
+    "enums",
+    "diagnostics",
+    "api",
+    "registry",
+    "metadata",
+    "heap",
+    "objects",
+    "allocator",
+    "compatibility",
+    "rollback",
+    "conditional_items",
+    "oracles",
+    "adversarial_mutations"
   ],
   "properties": {
-    "schema": { "const": "tc-g17-phase-spec-v2" },
-    "version": { "const": "0.0.54" },
-    "status": { "enum": ["draft", "frozen"] },
-    "freeze": { "$ref": "#/$defs/freeze" },
-    "gates": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/$defs/gate" } },
-    "product_outcome": { "type": "string", "minLength": 1 },
-    "minimal_vertical_slice": { "type": "string", "minLength": 1 },
-    "scope": { "$ref": "#/$defs/stringArray" },
-    "non_goals": { "$ref": "#/$defs/stringArray" },
-    "capability_matrix": { "$ref": "#/$defs/capabilityMatrix" },
-    "inputs": { "$ref": "#/$defs/stringArray" },
-    "outputs": { "$ref": "#/$defs/stringArray" },
-    "evidence_schemas": { "$ref": "#/$defs/evidenceSchemas" },
-    "acceptance_commands": { "$ref": "#/$defs/acceptanceCommands" },
-    "milestones": { "type": "array", "minItems": 6, "maxItems": 6, "items": { "$ref": "#/$defs/milestone" } },
-    "module_paths": { "$ref": "#/$defs/modulePaths" },
-    "enums": { "$ref": "#/$defs/enums" },
-    "diagnostics": { "$ref": "#/$defs/diagnostics" },
-    "api": { "$ref": "#/$defs/api" },
-    "registry": { "$ref": "#/$defs/registry" },
-    "metadata": { "$ref": "#/$defs/metadata" },
-    "heap": { "$ref": "#/$defs/heap" },
-    "objects": { "$ref": "#/$defs/objects" },
-    "allocator": { "$ref": "#/$defs/allocator" },
-    "compatibility": { "$ref": "#/$defs/compatibility" },
-    "rollback": { "$ref": "#/$defs/rollback" },
-    "conditional_items": { "type": "array", "maxItems": 0 },
-    "oracles": { "type": "array", "minItems": 12, "maxItems": 12, "items": { "$ref": "#/$defs/oracle" } },
-    "adversarial_mutations": { "type": "array", "minItems": 18, "maxItems": 18, "items": { "$ref": "#/$defs/mutation" } }
+    "schema": {
+      "const": "tc-g17-phase-spec-v3"
+    },
+    "version": {
+      "const": "0.0.54"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "frozen"
+      ]
+    },
+    "freeze": {
+      "$ref": "#/$defs/freeze"
+    },
+    "gates": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/gate"
+      }
+    },
+    "product_outcome": {
+      "type": "string",
+      "minLength": 1
+    },
+    "minimal_vertical_slice": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "$ref": "#/$defs/stringArray"
+    },
+    "non_goals": {
+      "$ref": "#/$defs/stringArray"
+    },
+    "capability_matrix": {
+      "$ref": "#/$defs/capabilityMatrix"
+    },
+    "inputs": {
+      "$ref": "#/$defs/stringArray"
+    },
+    "outputs": {
+      "$ref": "#/$defs/stringArray"
+    },
+    "evidence_schemas": {
+      "$ref": "#/$defs/evidenceSchemas"
+    },
+    "acceptance_commands": {
+      "$ref": "#/$defs/acceptanceCommands"
+    },
+    "milestones": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "$ref": "#/$defs/milestone"
+      }
+    },
+    "module_paths": {
+      "$ref": "#/$defs/modulePaths"
+    },
+    "enums": {
+      "$ref": "#/$defs/enums"
+    },
+    "diagnostics": {
+      "$ref": "#/$defs/diagnostics"
+    },
+    "api": {
+      "$ref": "#/$defs/api"
+    },
+    "registry": {
+      "$ref": "#/$defs/registry"
+    },
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+    "heap": {
+      "$ref": "#/$defs/heap"
+    },
+    "objects": {
+      "$ref": "#/$defs/objects"
+    },
+    "allocator": {
+      "$ref": "#/$defs/allocator"
+    },
+    "compatibility": {
+      "$ref": "#/$defs/compatibility"
+    },
+    "rollback": {
+      "$ref": "#/$defs/rollback"
+    },
+    "conditional_items": {
+      "type": "array",
+      "maxItems": 0
+    },
+    "oracles": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/oracle"
+      }
+    },
+    "adversarial_mutations": {
+      "type": "array",
+      "minItems": 24,
+      "maxItems": 24,
+      "items": {
+        "$ref": "#/$defs/mutation"
+      }
+    },
+    "conditional_compilation": {
+      "$ref": "#/$defs/conditionalCompilation"
+    }
   },
   "allOf": [
     {
-      "if": { "properties": { "status": { "const": "draft" } } },
-      "then": { "properties": { "freeze": { "properties": { "frozen": { "const": false }, "commit": { "type": "null" } } } } }
+      "if": {
+        "properties": {
+          "status": {
+            "const": "draft"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "freeze": {
+            "properties": {
+              "frozen": {
+                "const": false
+              },
+              "commit": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
     },
     {
-      "if": { "properties": { "status": { "const": "frozen" } } },
-      "then": { "properties": { "freeze": { "properties": { "frozen": { "const": true }, "commit": { "$ref": "#/$defs/commit" } } } } }
+      "if": {
+        "properties": {
+          "status": {
+            "const": "frozen"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "freeze": {
+            "properties": {
+              "frozen": {
+                "const": true
+              },
+              "commit": {
+                "$ref": "#/$defs/commit"
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
-    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
-    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "stringArray": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
-    "dependencyArray": { "type": "array", "minItems": 0, "items": { "type": "string", "minLength": 1 } },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "stringArray": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "dependencyArray": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "freeze": {
-      "type": "object", "additionalProperties": false,
-      "required": ["frozen", "required_before_implementation", "commit", "note"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frozen",
+        "required_before_implementation",
+        "commit",
+        "note"
+      ],
       "properties": {
-        "frozen": { "type": "boolean" },
-        "required_before_implementation": { "const": true },
-        "commit": { "anyOf": [{ "$ref": "#/$defs/commit" }, { "type": "null" }] },
-        "note": { "type": "string", "minLength": 1 }
+        "frozen": {
+          "type": "boolean"
+        },
+        "required_before_implementation": {
+          "const": true
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/commit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "gate": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "tag", "title", "depends_on", "product_outcome", "required_test_ids", "closeout_required"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tag",
+        "title",
+        "depends_on",
+        "product_outcome",
+        "required_test_ids",
+        "closeout_required"
+      ],
       "properties": {
-        "id": { "enum": ["G17a", "G17b", "G17c"] },
-        "tag": { "type": "string", "pattern": "^gate-v0\\.0\\.54-g17[abc](?:-r[1-9][0-9]*)?$" },
-        "title": { "type": "string", "minLength": 1 },
-        "depends_on": { "$ref": "#/$defs/stringArray" },
-        "product_outcome": { "type": "string", "minLength": 1 },
-        "required_test_ids": { "$ref": "#/$defs/stringArray" },
-        "closeout_required": { "type": "integer", "minimum": 1 }
+        "id": {
+          "enum": [
+            "G17a",
+            "G17b",
+            "G17c",
+            "G17d"
+          ]
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^gate-v0\\.0\\.54-g17[abcd](?:-r[1-9][0-9]*)?$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "depends_on": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "product_outcome": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required_test_ids": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "closeout_required": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "capabilityMatrix": {
-      "type": "object", "additionalProperties": false,
-      "required": ["module_paths", "enums", "typed_alloc_free", "generational_objects", "metadata_region", "checked_shadow", "VM W32", "VM W64", "aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal", "user_struct_generation", "realloc"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module_paths",
+        "enums",
+        "conditional_compilation",
+        "typed_alloc_free",
+        "generational_objects",
+        "metadata_region",
+        "checked_shadow",
+        "VM W32",
+        "VM W64",
+        "aarch64-linux-user",
+        "aarch64-baremetal",
+        "arm32-baremetal",
+        "riscv32-baremetal",
+        "user_struct_generation",
+        "realloc"
+      ],
       "properties": {
-        "module_paths": { "const": "required" }, "enums": { "const": "required" },
-        "typed_alloc_free": { "const": "required" }, "generational_objects": { "const": "required" },
-        "metadata_region": { "const": "required" }, "checked_shadow": { "const": "required" },
-        "VM W32": { "const": "required" }, "VM W64": { "const": "required" },
-        "aarch64-linux-user": { "const": "required" }, "aarch64-baremetal": { "const": "required" },
-        "arm32-baremetal": { "const": "required" }, "riscv32-baremetal": { "const": "required" },
-        "user_struct_generation": { "const": "unsupported" }, "realloc": { "const": "unsupported" }
+        "module_paths": {
+          "const": "required"
+        },
+        "enums": {
+          "const": "required"
+        },
+        "typed_alloc_free": {
+          "const": "required"
+        },
+        "generational_objects": {
+          "const": "required"
+        },
+        "metadata_region": {
+          "const": "required"
+        },
+        "checked_shadow": {
+          "const": "required"
+        },
+        "VM W32": {
+          "const": "required"
+        },
+        "VM W64": {
+          "const": "required"
+        },
+        "aarch64-linux-user": {
+          "const": "required"
+        },
+        "aarch64-baremetal": {
+          "const": "required"
+        },
+        "arm32-baremetal": {
+          "const": "required"
+        },
+        "riscv32-baremetal": {
+          "const": "required"
+        },
+        "user_struct_generation": {
+          "const": "unsupported"
+        },
+        "realloc": {
+          "const": "unsupported"
+        },
+        "conditional_compilation": {
+          "const": "required"
+        }
       }
     },
     "evidenceSchemas": {
-      "type": "object", "additionalProperties": false,
-      "required": ["phase_spec", "contracts", "gate_evidence"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phase_spec",
+        "contracts",
+        "gate_evidence"
+      ],
       "properties": {
-        "phase_spec": { "const": "docs/gates/schemas/g17-phase-spec.schema.json" },
-        "contracts": { "const": "docs/gates/schemas/g17-contracts.schema.json" },
-        "gate_evidence": { "const": "docs/gates/schemas/g17-evidence.schema.json" }
+        "phase_spec": {
+          "const": "docs/gates/schemas/g17-phase-spec.schema.json"
+        },
+        "contracts": {
+          "const": "docs/gates/schemas/g17-contracts.schema.json"
+        },
+        "gate_evidence": {
+          "const": "docs/gates/schemas/g17-evidence.schema.json"
+        }
       }
     },
     "acceptanceCommands": {
-      "type": "object", "additionalProperties": false,
-      "required": ["contract", "g17a", "g17b", "g17c", "full_regression", "adversarial", "closeout", "docs_cleanup"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "g17a",
+        "g17b",
+        "g17c",
+        "g17d",
+        "full_regression",
+        "adversarial",
+        "closeout",
+        "docs_cleanup"
+      ],
       "properties": {
-        "contract": { "type": "string", "minLength": 1 },
-        "g17a": { "type": "string", "minLength": 1 },
-        "g17b": { "type": "string", "minLength": 1 },
-        "g17c": { "type": "string", "minLength": 1 },
-        "full_regression": { "type": "string", "minLength": 1 },
-        "adversarial": { "type": "string", "minLength": 1 },
-        "closeout": { "type": "string", "minLength": 1 },
-        "docs_cleanup": { "type": "string", "minLength": 1 }
+        "contract": {
+          "type": "string",
+          "minLength": 1
+        },
+        "g17a": {
+          "type": "string",
+          "minLength": 1
+        },
+        "g17b": {
+          "type": "string",
+          "minLength": 1
+        },
+        "g17c": {
+          "type": "string",
+          "minLength": 1
+        },
+        "full_regression": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adversarial": {
+          "type": "string",
+          "minLength": 1
+        },
+        "closeout": {
+          "type": "string",
+          "minLength": 1
+        },
+        "docs_cleanup": {
+          "type": "string",
+          "minLength": 1
+        },
+        "g17d": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "milestone": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "title", "depends_on", "product_behavior_change", "outputs"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "depends_on",
+        "product_behavior_change",
+        "outputs"
+      ],
       "properties": {
-        "id": { "enum": ["M0", "M1a", "M1b", "M2", "M3", "M4"] },
-        "title": { "type": "string", "minLength": 1 },
-        "depends_on": { "$ref": "#/$defs/dependencyArray" },
-        "product_behavior_change": { "type": "boolean" },
-        "outputs": { "$ref": "#/$defs/stringArray" }
+        "id": {
+          "enum": [
+            "M0",
+            "M1a",
+            "M1b",
+            "M2",
+            "M3",
+            "M4",
+            "M5"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "depends_on": {
+          "$ref": "#/$defs/dependencyArray"
+        },
+        "product_behavior_change": {
+          "type": "boolean"
+        },
+        "outputs": {
+          "$ref": "#/$defs/stringArray"
+        }
       }
     },
     "modulePaths": {
-      "type": "object", "additionalProperties": false,
-      "required": ["grammar", "file_mapping", "package_identity", "source_roots", "dotted_import_search", "legacy_single_import_search", "single_component_std", "module_instance_identity", "prefix_resolution", "cli_relative_to", "observed_candidate_failure", "stdlib_root_failure", "namespace", "shared_prefix", "max_components", "reserved_roots", "stdlib_root", "root_filename_policy", "same_module_multiple_packages", "duplicate_package_path", "aliases", "selective_import", "wildcard_import", "reexport", "transitive_visibility"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grammar",
+        "file_mapping",
+        "package_identity",
+        "source_roots",
+        "dotted_import_search",
+        "legacy_single_import_search",
+        "single_component_std",
+        "module_instance_identity",
+        "prefix_resolution",
+        "cli_relative_to",
+        "observed_candidate_failure",
+        "stdlib_root_failure",
+        "namespace",
+        "shared_prefix",
+        "max_components",
+        "reserved_roots",
+        "stdlib_root",
+        "root_filename_policy",
+        "same_module_multiple_packages",
+        "duplicate_package_path",
+        "aliases",
+        "selective_import",
+        "wildcard_import",
+        "reexport",
+        "transitive_visibility"
+      ],
       "properties": {
-        "grammar": { "const": "import IDENT { . IDENT }" },
-        "file_mapping": { "const": "a.b -> <source-root>/a/b.tc" },
-        "package_identity": { "const": "source_root_relative_path" },
-        "source_roots": { "$ref": "#/$defs/sourceRoots" },
-        "dotted_import_search": { "const": "source_roots_only" },
-        "legacy_single_import_search": { "const": ["importer_directory", "include_roots_in_order", "first_match"] },
-        "single_component_std": { "const": "private_stdlib_root_only" },
-        "module_instance_identity": { "const": "canonical_parent_fd_plus_final_dirent" },
-        "prefix_resolution": { "const": "longest_import_prefix" },
-        "cli_relative_to": { "const": "caller_cwd_at_root_binding" },
-        "observed_candidate_failure": { "const": "fail_closed_no_fallback" },
-        "stdlib_root_failure": { "const": "toolchain_error" },
-        "namespace": { "const": "full_dotted_path" },
-        "shared_prefix": { "const": true },
-        "max_components": { "const": 256 },
-        "reserved_roots": { "const": ["std"] },
-        "stdlib_root": { "const": "private_read_only" },
-        "root_filename_policy": { "const": "non_ident_root_allowed_without_package_path" },
-        "same_module_multiple_packages": { "const": "usage_error" },
-        "duplicate_package_path": { "const": "first_source_root_wins" },
-        "aliases": { "const": false }, "selective_import": { "const": false },
-        "wildcard_import": { "const": false }, "reexport": { "const": false },
-        "transitive_visibility": { "const": false }
+        "grammar": {
+          "const": "import IDENT { . IDENT }"
+        },
+        "file_mapping": {
+          "const": "a.b -> <source-root>/a/b.tc"
+        },
+        "package_identity": {
+          "const": "source_root_relative_path"
+        },
+        "source_roots": {
+          "$ref": "#/$defs/sourceRoots"
+        },
+        "dotted_import_search": {
+          "const": "source_roots_only"
+        },
+        "legacy_single_import_search": {
+          "const": [
+            "importer_directory",
+            "include_roots_in_order",
+            "first_match"
+          ]
+        },
+        "single_component_std": {
+          "const": "private_stdlib_root_only"
+        },
+        "module_instance_identity": {
+          "const": "canonical_parent_fd_plus_final_dirent"
+        },
+        "prefix_resolution": {
+          "const": "longest_import_prefix"
+        },
+        "cli_relative_to": {
+          "const": "caller_cwd_at_root_binding"
+        },
+        "observed_candidate_failure": {
+          "const": "fail_closed_no_fallback"
+        },
+        "stdlib_root_failure": {
+          "const": "toolchain_error"
+        },
+        "namespace": {
+          "const": "full_dotted_path"
+        },
+        "shared_prefix": {
+          "const": true
+        },
+        "max_components": {
+          "const": 256
+        },
+        "reserved_roots": {
+          "const": [
+            "std"
+          ]
+        },
+        "stdlib_root": {
+          "const": "private_read_only"
+        },
+        "root_filename_policy": {
+          "const": "non_ident_root_allowed_without_package_path"
+        },
+        "same_module_multiple_packages": {
+          "const": "usage_error"
+        },
+        "duplicate_package_path": {
+          "const": "first_source_root_wins"
+        },
+        "aliases": {
+          "const": false
+        },
+        "selective_import": {
+          "const": false
+        },
+        "wildcard_import": {
+          "const": false
+        },
+        "reexport": {
+          "const": false
+        },
+        "transitive_visibility": {
+          "const": false
+        }
       }
     },
     "sourceRoots": {
-      "type": "object", "additionalProperties": false,
-      "required": ["manifest_version", "manifest_field", "repeatable", "ordered", "default", "max_roots", "shared_budget_with_include", "cli_option", "missing_root", "non_directory", "no_manifest", "test_runner", "v1_manifest_default_source", "duplicate_default_roots"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_version",
+        "manifest_field",
+        "repeatable",
+        "ordered",
+        "default",
+        "max_roots",
+        "shared_budget_with_include",
+        "cli_option",
+        "missing_root",
+        "non_directory",
+        "no_manifest",
+        "test_runner",
+        "v1_manifest_default_source",
+        "duplicate_default_roots"
+      ],
       "properties": {
-        "manifest_version": { "const": 2 },
-        "manifest_field": { "const": "source" },
-        "repeatable": { "const": true },
-        "ordered": { "const": true },
-        "default": { "const": "src" },
-        "max_roots": { "const": 32 },
-        "shared_budget_with_include": { "const": true },
-        "cli_option": { "const": "--source" },
-        "missing_root": { "const": "empty_candidate" },
-        "non_directory": { "const": "usage_error" },
-        "no_manifest": { "const": "root_parent_unless_cli_sources" },
-        "test_runner": { "const": "test_directory_last" },
-        "v1_manifest_default_source": { "const": "only_when_dotted_import" },
-        "duplicate_default_roots": { "const": "counted_separately" }
+        "manifest_version": {
+          "const": 2
+        },
+        "manifest_field": {
+          "const": "source"
+        },
+        "repeatable": {
+          "const": true
+        },
+        "ordered": {
+          "const": true
+        },
+        "default": {
+          "const": "src"
+        },
+        "max_roots": {
+          "const": 32
+        },
+        "shared_budget_with_include": {
+          "const": true
+        },
+        "cli_option": {
+          "const": "--source"
+        },
+        "missing_root": {
+          "const": "empty_candidate"
+        },
+        "non_directory": {
+          "const": "usage_error"
+        },
+        "no_manifest": {
+          "const": "root_parent_unless_cli_sources"
+        },
+        "test_runner": {
+          "const": "test_directory_last"
+        },
+        "v1_manifest_default_source": {
+          "const": "only_when_dotted_import"
+        },
+        "duplicate_default_roots": {
+          "const": "counted_separately"
+        }
       }
     },
     "enums": {
-      "type": "object", "additionalProperties": false,
-      "required": ["syntax", "underlying_types", "min_variants", "unique_variant_names", "unique_values", "default_start", "scoped_variants", "representation", "explicit_value_visibility", "explicit_value_evaluation", "explicit_value_literal_typing", "explicit_value_evaluation_failure", "explicit_value_range_failure", "implicit_conversion", "integer_to_enum", "enum_to_integer_cast", "arithmetic", "bit_operations", "trunc", "bitcast", "core_io", "switch", "switch_semantics", "exhaustive_switch_required", "lowering", "abi"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "syntax",
+        "underlying_types",
+        "min_variants",
+        "unique_variant_names",
+        "unique_values",
+        "default_start",
+        "scoped_variants",
+        "representation",
+        "explicit_value_visibility",
+        "explicit_value_evaluation",
+        "explicit_value_literal_typing",
+        "explicit_value_evaluation_failure",
+        "explicit_value_range_failure",
+        "implicit_conversion",
+        "integer_to_enum",
+        "enum_to_integer_cast",
+        "arithmetic",
+        "bit_operations",
+        "trunc",
+        "bitcast",
+        "core_io",
+        "switch",
+        "switch_semantics",
+        "exhaustive_switch_required",
+        "lowering",
+        "abi"
+      ],
       "properties": {
-        "syntax": { "const": "enum Name : integer_type then Variant [ = const_expr ] ... end" },
-        "underlying_types": { "const": ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"] },
-        "min_variants": { "const": 1 }, "unique_variant_names": { "const": true },
-        "unique_values": { "const": true }, "default_start": { "const": 0 },
-        "scoped_variants": { "const": true }, "implicit_conversion": { "const": false },
-        "representation": { "const": "all_underlying_bit_patterns" },
-        "explicit_value_visibility": { "const": "previous_same_enum_variants_and_imported_public_consts" },
-        "explicit_value_evaluation": { "const": "ct_source_order" },
-        "explicit_value_literal_typing": { "const": "underlying_type_category_and_sign_then_ct_range_check" },
-        "explicit_value_evaluation_failure": { "const": "TC_CE_CONST_*" },
-        "explicit_value_range_failure": { "const": "TC_CE_ENUM_VALUE_RANGE" },
-        "integer_to_enum": { "const": false }, "enum_to_integer_cast": { "const": true },
-        "arithmetic": { "const": false }, "bit_operations": { "const": false },
-        "trunc": { "const": false }, "bitcast": { "const": false }, "core_io": { "const": false },
-        "switch": { "const": true }, "switch_semantics": { "const": "underlying_integer_value" },
-        "exhaustive_switch_required": { "const": false },
-        "lowering": { "const": "semantic_nominal_ir_underlying_integer" },
-        "abi": { "const": "underlying_integer" }
+        "syntax": {
+          "const": "enum Name : integer_type then Variant [ = const_expr ] ... end"
+        },
+        "underlying_types": {
+          "const": [
+            "int8",
+            "uint8",
+            "int16",
+            "uint16",
+            "int32",
+            "uint32",
+            "int64",
+            "uint64"
+          ]
+        },
+        "min_variants": {
+          "const": 1
+        },
+        "unique_variant_names": {
+          "const": true
+        },
+        "unique_values": {
+          "const": true
+        },
+        "default_start": {
+          "const": 0
+        },
+        "scoped_variants": {
+          "const": true
+        },
+        "implicit_conversion": {
+          "const": false
+        },
+        "representation": {
+          "const": "all_underlying_bit_patterns"
+        },
+        "explicit_value_visibility": {
+          "const": "previous_same_enum_variants_and_imported_public_consts"
+        },
+        "explicit_value_evaluation": {
+          "const": "ct_source_order"
+        },
+        "explicit_value_literal_typing": {
+          "const": "underlying_type_category_and_sign_then_ct_range_check"
+        },
+        "explicit_value_evaluation_failure": {
+          "const": "TC_CE_CONST_*"
+        },
+        "explicit_value_range_failure": {
+          "const": "TC_CE_ENUM_VALUE_RANGE"
+        },
+        "integer_to_enum": {
+          "const": false
+        },
+        "enum_to_integer_cast": {
+          "const": true
+        },
+        "arithmetic": {
+          "const": false
+        },
+        "bit_operations": {
+          "const": false
+        },
+        "trunc": {
+          "const": false
+        },
+        "bitcast": {
+          "const": false
+        },
+        "core_io": {
+          "const": false
+        },
+        "switch": {
+          "const": true
+        },
+        "switch_semantics": {
+          "const": "underlying_integer_value"
+        },
+        "exhaustive_switch_required": {
+          "const": false
+        },
+        "lowering": {
+          "const": "semantic_nominal_ir_underlying_integer"
+        },
+        "abi": {
+          "const": "underlying_integer"
+        }
       }
     },
     "diagnostics": {
-      "type": "object", "additionalProperties": false,
-      "required": ["previous_total", "added", "ce_count", "re_count", "total", "enum_value_range_stage"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "previous_total",
+        "added",
+        "ce_count",
+        "re_count",
+        "total",
+        "enum_value_range_stage"
+      ],
       "properties": {
-        "previous_total": { "const": 87 },
-        "added": { "const": ["TC_CE_EMPTY_ENUM", "TC_CE_DUPLICATE_ENUMERATOR", "TC_CE_ENUM_UNDERLYING_TYPE", "TC_CE_ENUM_VALUE_RANGE"] },
-        "ce_count": { "const": 76 }, "re_count": { "const": 15 }, "total": { "const": 91 },
-        "enum_value_range_stage": { "const": "CT" }
+        "previous_total": {
+          "const": 87
+        },
+        "added": {
+          "const": [
+            "TC_CE_EMPTY_ENUM",
+            "TC_CE_DUPLICATE_ENUMERATOR",
+            "TC_CE_ENUM_UNDERLYING_TYPE",
+            "TC_CE_ENUM_VALUE_RANGE",
+            "TC_CE_COND_DIRECTIVE",
+            "TC_CE_COND_EXPRESSION",
+            "TC_CE_COND_UNKNOWN_NAME",
+            "TC_CE_COND_DEPTH"
+          ]
+        },
+        "ce_count": {
+          "const": 80
+        },
+        "re_count": {
+          "const": 15
+        },
+        "total": {
+          "const": 95
+        },
+        "enum_value_range_stage": {
+          "const": "CT"
+        }
       }
     },
     "api": {
-      "type": "object", "additionalProperties": false,
-      "required": ["module", "api_version", "supported_scalar_types", "api_suffixes", "function_template", "stdlib_structs", "user_structs", "zero_initialize", "oom_result", "free_nullptr", "invalid_free", "double_free", "zero_count", "size_overflow", "trap_source_location"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module",
+        "api_version",
+        "supported_scalar_types",
+        "api_suffixes",
+        "function_template",
+        "stdlib_structs",
+        "user_structs",
+        "zero_initialize",
+        "oom_result",
+        "free_nullptr",
+        "invalid_free",
+        "double_free",
+        "zero_count",
+        "size_overflow",
+        "trap_source_location"
+      ],
       "properties": {
-        "module": { "const": "std.mem" }, "api_version": { "const": 1 },
-        "supported_scalar_types": { "const": ["bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "usize", "isize", "float32", "float64"] },
-        "api_suffixes": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^[a-z0-9_]+$" } },
-        "function_template": { "type": "object", "additionalProperties": false, "required": ["alloc", "free"], "properties": { "alloc": { "type": "string", "minLength": 1 }, "free": { "type": "string", "minLength": 1 } } },
-        "stdlib_structs": { "type": "object", "additionalProperties": false, "required": ["stdlib_node"], "properties": { "stdlib_node": { "$ref": "#/$defs/stdlibStructApi" } } },
-        "user_structs": { "const": "unsupported" }, "zero_initialize": { "const": true },
-        "oom_result": { "const": "nullptr" }, "free_nullptr": { "const": "no-op" },
-        "invalid_free": { "const": "TC_RE_TRAP" }, "double_free": { "$ref": "#/$defs/doubleFreePolicy" },
-        "zero_count": { "const": "TC_RE_TRAP" }, "size_overflow": { "const": "TC_RE_TRAP" },
-        "trap_source_location": { "const": "library_call_site" }
+        "module": {
+          "const": "std.mem"
+        },
+        "api_version": {
+          "const": 1
+        },
+        "supported_scalar_types": {
+          "const": [
+            "bool",
+            "int8",
+            "int16",
+            "int32",
+            "int64",
+            "uint8",
+            "uint16",
+            "uint32",
+            "uint64",
+            "usize",
+            "isize",
+            "float32",
+            "float64"
+          ]
+        },
+        "api_suffixes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          }
+        },
+        "function_template": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alloc",
+            "free"
+          ],
+          "properties": {
+            "alloc": {
+              "type": "string",
+              "minLength": 1
+            },
+            "free": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "stdlib_structs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "stdlib_node"
+          ],
+          "properties": {
+            "stdlib_node": {
+              "$ref": "#/$defs/stdlibStructApi"
+            }
+          }
+        },
+        "user_structs": {
+          "const": "unsupported"
+        },
+        "zero_initialize": {
+          "const": true
+        },
+        "oom_result": {
+          "const": "nullptr"
+        },
+        "free_nullptr": {
+          "const": "no-op"
+        },
+        "invalid_free": {
+          "const": "TC_RE_TRAP"
+        },
+        "double_free": {
+          "$ref": "#/$defs/doubleFreePolicy"
+        },
+        "zero_count": {
+          "const": "TC_RE_TRAP"
+        },
+        "size_overflow": {
+          "const": "TC_RE_TRAP"
+        },
+        "trap_source_location": {
+          "const": "library_call_site"
+        }
       }
     },
     "stdlibStructApi": {
-      "type": "object", "additionalProperties": false,
-      "required": ["alloc", "free"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alloc",
+        "free"
+      ],
       "properties": {
-        "alloc": { "const": "alloc_stdlib_node" },
-        "free": { "const": "free_stdlib_node" }
+        "alloc": {
+          "const": "alloc_stdlib_node"
+        },
+        "free": {
+          "const": "free_stdlib_node"
+        }
       }
     },
     "doubleFreePolicy": {
-      "type": "object", "additionalProperties": false,
-      "required": ["address_not_reused", "address_reused"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "address_not_reused",
+        "address_reused"
+      ],
       "properties": {
-        "address_not_reused": { "const": "TC_RE_TRAP" },
-        "address_reused": { "const": "current_occupant" }
+        "address_not_reused": {
+          "const": "TC_RE_TRAP"
+        },
+        "address_reused": {
+          "const": "current_occupant"
+        }
       }
     },
     "registry": {
-      "type": "object", "additionalProperties": false,
-      "required": ["revision", "typed_intrinsic", "reserved"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "typed_intrinsic",
+        "reserved"
+      ],
       "properties": {
-        "revision": { "const": 1 },
-        "typed_intrinsic": { "type": "object", "additionalProperties": false, "required": ["name", "params", "result"], "properties": { "name": { "const": "TC_INTR_RT_HEAP_ALLOC_TYPED" }, "params": { "const": ["usize", "usize", "uint32"] }, "result": { "const": "usize" } } },
-        "reserved": { "const": ["TC_INTR_RT_HEAP_ALLOC", "TC_INTR_RT_HEAP_FREE"] }
+        "revision": {
+          "const": 1
+        },
+        "typed_intrinsic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "params",
+            "result"
+          ],
+          "properties": {
+            "name": {
+              "const": "TC_INTR_RT_HEAP_ALLOC_TYPED"
+            },
+            "params": {
+              "const": [
+                "usize",
+                "usize",
+                "uint32"
+              ]
+            },
+            "result": {
+              "const": "usize"
+            }
+          }
+        },
+        "reserved": {
+          "const": [
+            "TC_INTR_RT_HEAP_ALLOC",
+            "TC_INTR_RT_HEAP_FREE"
+          ]
+        }
       }
     },
     "metadata": {
-      "type": "object", "additionalProperties": false,
-      "required": ["schema_version", "alignment", "shadow_bits_per_byte", "profiles", "reset"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "alignment",
+        "shadow_bits_per_byte",
+        "profiles",
+        "reset"
+      ],
       "properties": {
-        "schema_version": { "const": 1 }, "alignment": { "const": 16 }, "shadow_bits_per_byte": { "const": 2 },
-        "profiles": { "type": "object", "required": ["aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal", "vm-w32", "vm-w64"], "additionalProperties": { "$ref": "#/$defs/profileBudget" } },
-        "reset": { "type": "string", "minLength": 1 }
+        "schema_version": {
+          "const": 1
+        },
+        "alignment": {
+          "const": 16
+        },
+        "shadow_bits_per_byte": {
+          "const": 2
+        },
+        "profiles": {
+          "type": "object",
+          "required": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal",
+            "vm-w32",
+            "vm-w64"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/profileBudget"
+          }
+        },
+        "reset": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "heap": {
-      "type": "object", "additionalProperties": false,
-      "required": ["alignment", "min_block_bytes", "boundary_tag_location", "profiles", "oom_result", "resource_exhaustion"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alignment",
+        "min_block_bytes",
+        "boundary_tag_location",
+        "profiles",
+        "oom_result",
+        "resource_exhaustion"
+      ],
       "properties": {
-        "alignment": { "const": 16 }, "min_block_bytes": { "const": 16 },
-        "boundary_tag_location": { "const": "metadata" },
-        "profiles": { "type": "object", "required": ["aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal", "vm-w32", "vm-w64"], "additionalProperties": { "$ref": "#/$defs/heapProfileBudget" } },
-        "oom_result": { "const": "nullptr" }, "resource_exhaustion": { "const": "TC_RE_TRAP" }
+        "alignment": {
+          "const": 16
+        },
+        "min_block_bytes": {
+          "const": 16
+        },
+        "boundary_tag_location": {
+          "const": "metadata"
+        },
+        "profiles": {
+          "type": "object",
+          "required": [
+            "aarch64-linux-user",
+            "aarch64-baremetal",
+            "arm32-baremetal",
+            "riscv32-baremetal",
+            "vm-w32",
+            "vm-w64"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/heapProfileBudget"
+          }
+        },
+        "oom_result": {
+          "const": "nullptr"
+        },
+        "resource_exhaustion": {
+          "const": "TC_RE_TRAP"
+        }
       }
     },
     "profileBudget": {
-      "type": "object", "additionalProperties": false,
-      "required": ["capacity_bytes", "max_objects", "max_free_blocks"],
-      "properties": { "capacity_bytes": { "type": "integer", "minimum": 1 }, "max_objects": { "type": "integer", "minimum": 1 }, "max_free_blocks": { "type": "integer", "minimum": 3 } }
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capacity_bytes",
+        "max_objects",
+        "max_free_blocks"
+      ],
+      "properties": {
+        "capacity_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_objects": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_free_blocks": {
+          "type": "integer",
+          "minimum": 3
+        }
+      }
     },
     "heapProfileBudget": {
-      "type": "object", "additionalProperties": false,
-      "required": ["capacity_bytes", "metadata_capacity_bytes", "max_objects", "max_free_blocks", "object_table_hash_slots", "shadow_bytes"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capacity_bytes",
+        "metadata_capacity_bytes",
+        "max_objects",
+        "max_free_blocks",
+        "object_table_hash_slots",
+        "shadow_bytes"
+      ],
       "properties": {
-        "capacity_bytes": { "type": "integer", "minimum": 16 },
-        "metadata_capacity_bytes": { "type": "integer", "minimum": 1 },
-        "max_objects": { "type": "integer", "minimum": 1 },
-        "max_free_blocks": { "type": "integer", "minimum": 3 },
-        "object_table_hash_slots": { "type": "integer", "minimum": 1 },
-        "shadow_bytes": { "type": "integer", "minimum": 1 }
+        "capacity_bytes": {
+          "type": "integer",
+          "minimum": 16
+        },
+        "metadata_capacity_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_objects": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_free_blocks": {
+          "type": "integer",
+          "minimum": 3
+        },
+        "object_table_hash_slots": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "shadow_bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "objects": {
-      "type": "object", "additionalProperties": false,
-      "required": ["object_id_bits", "slot_id_bits", "generation_bits", "initial_id", "initial_slot_id", "initial_generation", "slot_allocation", "slot_reset", "exhaustion", "lookup", "field_subobjects", "access_type_match", "type_matched_operations", "checked_access_failure", "public_pointer_provenance"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "object_id_bits",
+        "slot_id_bits",
+        "generation_bits",
+        "initial_id",
+        "initial_slot_id",
+        "initial_generation",
+        "slot_allocation",
+        "slot_reset",
+        "exhaustion",
+        "lookup",
+        "field_subobjects",
+        "access_type_match",
+        "type_matched_operations",
+        "checked_access_failure",
+        "public_pointer_provenance"
+      ],
       "properties": {
-        "object_id_bits": { "const": 32 }, "slot_id_bits": { "const": 16 }, "generation_bits": { "const": 16 },
-        "initial_id": { "const": 1 }, "initial_slot_id": { "const": 1 }, "initial_generation": { "const": 1 },
-        "slot_allocation": { "const": "lowest_free_slot" }, "slot_reset": { "const": "restart_at_1" },
-        "exhaustion": { "const": "TC_RE_TRAP" }, "lookup": { "type": "string", "minLength": 1 },
-        "field_subobjects": { "type": "string", "minLength": 1 },
-        "access_type_match": { "const": true },
-        "type_matched_operations": { "const": ["load", "store", "memmove", "ptradd", "ptrsub"] },
-        "checked_access_failure": { "const": "TC_RE_ADDR_UNAVAILABLE" },
-        "public_pointer_provenance": { "const": false }
+        "object_id_bits": {
+          "const": 32
+        },
+        "slot_id_bits": {
+          "const": 16
+        },
+        "generation_bits": {
+          "const": 16
+        },
+        "initial_id": {
+          "const": 1
+        },
+        "initial_slot_id": {
+          "const": 1
+        },
+        "initial_generation": {
+          "const": 1
+        },
+        "slot_allocation": {
+          "const": "lowest_free_slot"
+        },
+        "slot_reset": {
+          "const": "restart_at_1"
+        },
+        "exhaustion": {
+          "const": "TC_RE_TRAP"
+        },
+        "lookup": {
+          "type": "string",
+          "minLength": 1
+        },
+        "field_subobjects": {
+          "type": "string",
+          "minLength": 1
+        },
+        "access_type_match": {
+          "const": true
+        },
+        "type_matched_operations": {
+          "const": [
+            "load",
+            "store",
+            "memmove",
+            "ptradd",
+            "ptrsub"
+          ]
+        },
+        "checked_access_failure": {
+          "const": "TC_RE_ADDR_UNAVAILABLE"
+        },
+        "public_pointer_provenance": {
+          "const": false
+        }
       }
     },
     "allocator": {
-      "type": "object", "additionalProperties": false,
-      "required": ["policy", "split", "coalesce", "alignment", "min_block_bytes", "boundary_tag_location", "address_observability"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy",
+        "split",
+        "coalesce",
+        "alignment",
+        "min_block_bytes",
+        "boundary_tag_location",
+        "address_observability"
+      ],
       "properties": {
-        "policy": { "const": "address-ordered boundary-tag first-fit" }, "split": { "const": true },
-        "coalesce": { "type": "string", "minLength": 1 }, "alignment": { "const": 16 },
-        "min_block_bytes": { "const": 16 }, "boundary_tag_location": { "const": "metadata" },
-        "address_observability": { "type": "string", "minLength": 1 }
+        "policy": {
+          "const": "address-ordered boundary-tag first-fit"
+        },
+        "split": {
+          "const": true
+        },
+        "coalesce": {
+          "type": "string",
+          "minLength": 1
+        },
+        "alignment": {
+          "const": 16
+        },
+        "min_block_bytes": {
+          "const": 16
+        },
+        "boundary_tag_location": {
+          "const": "metadata"
+        },
+        "address_observability": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "compatibility": {
-      "type": "object", "additionalProperties": false,
-      "required": ["language_version", "contract_version", "core_syntax_changed", "source_opcodes_changed", "diagnostics_changed", "public_abi_changed", "frozen_ir_shape_changed"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "language_version",
+        "contract_version",
+        "core_syntax_changed",
+        "source_opcodes_changed",
+        "diagnostics_changed",
+        "public_abi_changed",
+        "frozen_ir_shape_changed"
+      ],
       "properties": {
-        "language_version": { "const": "0.0.54" }, "contract_version": { "const": 3 },
-        "core_syntax_changed": { "const": true }, "source_opcodes_changed": { "const": false },
-        "diagnostics_changed": { "const": true }, "public_abi_changed": { "const": false },
-        "frozen_ir_shape_changed": { "const": false }
+        "language_version": {
+          "const": "0.0.54"
+        },
+        "contract_version": {
+          "const": 3
+        },
+        "core_syntax_changed": {
+          "const": true
+        },
+        "source_opcodes_changed": {
+          "const": false
+        },
+        "diagnostics_changed": {
+          "const": true
+        },
+        "public_abi_changed": {
+          "const": false
+        },
+        "frozen_ir_shape_changed": {
+          "const": false
+        }
       }
     },
     "rollback": {
-      "type": "object", "additionalProperties": false,
-      "required": ["unit", "g17a", "g17b", "g17c", "release_train", "release_tag"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "g17a",
+        "g17b",
+        "g17c",
+        "g17d",
+        "release_train",
+        "release_tag"
+      ],
       "properties": {
-        "unit": { "type": "string", "minLength": 1 }, "g17a": { "type": "string", "minLength": 1 },
-        "g17b": { "type": "string", "minLength": 1 }, "g17c": { "type": "string", "minLength": 1 },
-        "release_train": { "const": "R2" }, "release_tag": { "const": "v0.0.56" }
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "g17a": {
+          "type": "string",
+          "minLength": 1
+        },
+        "g17b": {
+          "type": "string",
+          "minLength": 1
+        },
+        "g17c": {
+          "type": "string",
+          "minLength": 1
+        },
+        "release_train": {
+          "const": "R2"
+        },
+        "release_tag": {
+          "const": "v0.0.56"
+        },
+        "g17d": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "oracle": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "kind", "description", "gates"],
-      "properties": { "id": { "type": "string", "pattern": "^G17-OR-[0-9]{2}$" }, "kind": { "type": "string", "minLength": 1 }, "description": { "type": "string", "minLength": 1 }, "gates": { "type": "array", "minItems": 1, "items": { "enum": ["G17a", "G17b", "G17c"] } } }
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "description",
+        "gates"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^G17-OR-[0-9]{2}$"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gates": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "G17a",
+              "G17b",
+              "G17c",
+              "G17d"
+            ]
+          }
+        }
+      }
     },
     "mutation": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "target", "expected_failure", "gates"],
-      "properties": { "id": { "type": "string", "pattern": "^G17-MUT-[0-9]{2}$" }, "target": { "type": "string", "minLength": 1 }, "expected_failure": { "type": "string", "minLength": 1 }, "gates": { "type": "array", "minItems": 1, "items": { "enum": ["G17a", "G17b", "G17c"] } } }
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "target",
+        "expected_failure",
+        "gates"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^G17-MUT-[0-9]{2}$"
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_failure": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gates": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "G17a",
+              "G17b",
+              "G17c",
+              "G17d"
+            ]
+          }
+        }
+      }
+    },
+    "conditionalCompilation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "directives",
+        "condition_grammar",
+        "operators",
+        "defined_form",
+        "environment",
+        "selection",
+        "limits",
+        "diagnostics"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "directives": {
+          "const": [
+            "#if",
+            "#else-if",
+            "#else",
+            "#end"
+          ]
+        },
+        "condition_grammar": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operators": {
+          "const": [
+            "not",
+            "and",
+            "or"
+          ]
+        },
+        "defined_form": {
+          "const": "defined(IDENT)"
+        },
+        "environment": {
+          "$ref": "#/$defs/conditionalEnvironment"
+        },
+        "selection": {
+          "$ref": "#/$defs/conditionalSelection"
+        },
+        "limits": {
+          "$ref": "#/$defs/conditionalLimits"
+        },
+        "diagnostics": {
+          "const": [
+            "TC_CE_COND_DIRECTIVE",
+            "TC_CE_COND_EXPRESSION",
+            "TC_CE_COND_UNKNOWN_NAME",
+            "TC_CE_COND_DEPTH"
+          ]
+        }
+      }
+    },
+    "conditionalEnvironment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "builtin_names",
+        "external_names",
+        "external_order",
+        "external_duplicates",
+        "reserved_prefix",
+        "scope",
+        "host_state"
+      ],
+      "properties": {
+        "model": {
+          "const": "set_membership"
+        },
+        "builtin_names": {
+          "const": [
+            "TC_W32",
+            "TC_W64",
+            "TC_STATIC",
+            "TC_VM",
+            "TC_AOT",
+            "TC_AARCH64",
+            "TC_ARM32",
+            "TC_RISCV32",
+            "TC_LINUX_USER",
+            "TC_BAREMETAL",
+            "TC_CHECKED",
+            "TC_UNCHECKED"
+          ]
+        },
+        "external_names": {
+          "const": "explicit_compilation_request_set"
+        },
+        "external_order": {
+          "const": "irrelevant"
+        },
+        "external_duplicates": {
+          "const": "idempotent"
+        },
+        "reserved_prefix": {
+          "const": "TC_"
+        },
+        "scope": {
+          "const": "whole_compilation"
+        },
+        "host_state": {
+          "const": false
+        }
+      }
+    },
+    "conditionalSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "mode",
+        "before_module_discovery",
+        "conditional_imports",
+        "inactive_branch",
+        "condition_name_resolution",
+        "condition_evaluation",
+        "raw_asm_body",
+        "preserve_source_spans"
+      ],
+      "properties": {
+        "stage": {
+          "const": "LEX/SYN"
+        },
+        "mode": {
+          "const": "token_mask"
+        },
+        "before_module_discovery": {
+          "const": true
+        },
+        "conditional_imports": {
+          "const": "selected_only"
+        },
+        "inactive_branch": {
+          "const": "structure_and_condition_syntax_only"
+        },
+        "condition_name_resolution": {
+          "const": "evaluated_conditions_only"
+        },
+        "condition_evaluation": {
+          "const": "source_order_until_first_true"
+        },
+        "raw_asm_body": {
+          "const": "opaque"
+        },
+        "preserve_source_spans": {
+          "const": true
+        }
+      }
+    },
+    "conditionalLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_group_depth",
+        "max_expression_depth"
+      ],
+      "properties": {
+        "max_group_depth": {
+          "const": 64
+        },
+        "max_expression_depth": {
+          "const": 64
+        }
+      }
     }
   }
 }

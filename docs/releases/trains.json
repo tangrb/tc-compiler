@@ -1,6 +1,6 @@
 {
   "schema": "tc-release-catalog-v2",
-  "catalog_revision": 6,
+  "catalog_revision": 7,
   "trains": [
     {
       "id": "R0",
@@ -123,6 +123,13 @@
               "id": "G17c",
               "status": "planned",
               "tag": "gate-v0.0.54-g17c",
+              "commit": null,
+              "evidence": null
+            },
+            {
+              "id": "G17d",
+              "status": "planned",
+              "tag": "gate-v0.0.54-g17d",
               "commit": null,
               "evidence": null
             }

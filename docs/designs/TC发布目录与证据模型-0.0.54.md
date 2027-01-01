@@ -21,7 +21,7 @@
 
 新模型将版本、gate、证据和发布拆开，并保持失败关闭。
 
-候选必须满足语言标准 0.0.54 的完整静态与运行时可观察契约，包括 91 个诊断码、52 个源码 opcode、53 个内部 IR opcode、W32/W64、四个正式 AOT profile 以及标准 §14.4 的全部验证项。Release Evidence 必须绑定该标准版本与契约版本，但不得把流程文档反向变成语言语义。
+候选必须满足语言标准 0.0.54 的完整静态与运行时可观察契约，包括 95 个诊断码、52 个源码 opcode、53 个内部 IR opcode、W32/W64、四个正式 AOT profile 以及标准 §14.4 的全部验证项。Release Evidence 必须绑定该标准版本与契约版本，但不得把流程文档反向变成语言语义。
 
 ## 2. 唯一发布目录
 
@@ -73,6 +73,8 @@ Gate Evidence 在 gate 通过提交上生成，包含：
 - 测量宿主、工具链、二进制和源码树身份。
 
 Gate tag 永久指向该 evidence commit，不随最终 Release 候选移动。
+
+Gate Evidence 的 PhaseSpec 哈希必须绑定 evidence 提交中的 `docs/plans/TC-PhaseSpec-0.0.54.json` 精确字节。验证历史 evidence 时从该 evidence commit 读取 PhaseSpec，不得使用后续工作树中的新版 PhaseSpec；当前 PhaseSpec 只用于生成新 evidence 和校验当前契约。PhaseSpec schema 演进必须保留历史 schema，或由验证器按 evidence schema 版本选择对应历史 schema。
 
 release catalog 的 passed gate 同时记录不可变 `tc-gate-evidence-ref-v1` 引用，字段为 `schema`、`workflow`、`run_id`、`event`、`ref`、`artifact`、`path`、`sha256`。`event` 只允许 `push` 或 `workflow_dispatch`；`run_id` 为正整数；`sha256` 必须匹配 artifact 内容的精确 SHA-256。
 
@@ -169,5 +171,5 @@ mutation 被信号杀死属于有效 kill，不得归类为基础设施失败。
 - measurement host report 的 `test_ids` 必须从 acceptance state 派生，并与 candidate bundle 的 host 记录集合完全一致。
 - Release Evidence 验证前必须存在保留完整 CTest 注册的候选 build；G16a/G16b 验证必须绑定该 build。
 - candidate 的 worktree、toolchain、CMake cache、build artifacts 与二进制哈希必须与 Release Evidence 一致。
-- 标准 0.0.54/契约 3 的 91 码、52/53 opcode、W32/W64、四 profile 与 §14.4 验证项必须全部纳入候选证据。
+- 标准 0.0.54/契约 3 的 95 码、52/53 opcode、W32/W64、四 profile 与 §14.4 验证项必须全部纳入候选证据。
 - clean clone `--no-tags` 后，远程证据验证必须成功；重复 Release、已存在但指向错误的 tag、draft/prerelease 状态和资产缺失均不得发布。

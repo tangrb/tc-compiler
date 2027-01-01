@@ -243,6 +243,13 @@ ENUM_FIRST_TEST = {
     "TC_CE_ENUM_VALUE_RANGE": "S5",
 }
 
+CONDITIONAL_FIRST_TEST = {
+    "TC_CE_COND_DIRECTIVE": "S1",
+    "TC_CE_COND_EXPRESSION": "S1",
+    "TC_CE_COND_UNKNOWN_NAME": "S1",
+    "TC_CE_COND_DEPTH": "S1",
+}
+
 
 def build() -> dict:
     text = STANDARD.read_text(encoding="utf-8")
@@ -257,6 +264,7 @@ def build() -> dict:
         raise SystemExit(f"no §13.5.1 position rule for: {', '.join(missing)}")
     missing = [c["code"] for c in codes if c["code"] not in first_test and
                c["code"] not in ENUM_FIRST_TEST and
+               c["code"] not in CONDITIONAL_FIRST_TEST and
                not c["code"].startswith("TC_CE_ASM_")]
     if missing:
         raise SystemExit(f"no 附录 A first-test stage for: {', '.join(missing)}")
@@ -267,7 +275,7 @@ def build() -> dict:
         c["position"] = positions[code]
         c["w_sensitive"] = code in w_sensitive
         c["first_test_stage"] = first_test.get(
-            code, ENUM_FIRST_TEST.get(code, "S12"))
+            code, ENUM_FIRST_TEST.get(code, CONDITIONAL_FIRST_TEST.get(code, "S12")))
         c["same_site_rank"] = SAME_SITE_RANK.get(code, 0)
         c["clause_rank"] = CLAUSE_RANK.get(code, 0)
 

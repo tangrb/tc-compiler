@@ -8,7 +8,7 @@ The authoritative source is docs/standards/TC语言及编译器标准-0.0.54.md:
   * section 13.2 / the IMPORT paragraph (the five IMPORT-report codes).
 
 All tables and code sets are parsed from the Markdown.  Nothing about the
-91-code set is hardcoded here except the shapes needed to validate it.
+    95-code set is hardcoded here except the shapes needed to validate it.
 
 Exit code 0 = codes.json is consistent; 1 = any mismatch or missing input.
 """
@@ -123,8 +123,8 @@ def parse_standard_codes(text: str):
         }
         order.append(code)
 
-    if len(order) != 91:
-        raise ValueError(f"13.3 table must contain 91 codes, parsed {len(order)}")
+    if len(order) != 95:
+        raise ValueError(f"13.3 table must contain 95 codes, parsed {len(order)}")
     return rows, order, import_codes, w_sensitive  # type: ignore[return-value]
 
 
@@ -191,10 +191,10 @@ def check_codes(data: dict, standard_rows: dict[str, dict[str, str]],
 
     ce_count = sum(1 for code in actual if code.startswith("TC_CE_"))
     re_count = sum(1 for code in actual if code.startswith("TC_RE_"))
-    if ce_count != 76 or re_count != 15:
-        errors.append(f"code counts must be 76 TC_CE_* + 15 TC_RE_*, found {ce_count}+{re_count}")
-    if len(entries) != 91:
-        errors.append(f"codes.json must contain 91 entries, found {len(entries)}")
+    if ce_count != 80 or re_count != 15:
+        errors.append(f"code counts must be 80 TC_CE_* + 15 TC_RE_*, found {ce_count}+{re_count}")
+    if len(entries) != 95:
+        errors.append(f"codes.json must contain 95 entries, found {len(entries)}")
 
     for code in standard_order:
         entry = seen.get(code)
@@ -393,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         "OK: codes.json matches standard 13.3 "
-        f"({len(standard_order)} codes: 76 TC_CE_* + 15 TC_RE_*; "
+        f"({len(standard_order)} codes: 80 TC_CE_* + 15 TC_RE_*; "
         f"{len(w_sensitive)} W-sensitive; {len(import_codes)} IMPORT-report)"
     )
     if args.c_table_dump is not None:

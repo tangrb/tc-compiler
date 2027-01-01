@@ -1,44 +1,84 @@
 {
-  "schema": "tc-g17-phase-spec-v2",
+  "schema": "tc-g17-phase-spec-v3",
   "version": "0.0.54",
   "status": "frozen",
   "freeze": {
     "frozen": true,
     "required_before_implementation": true,
-    "commit": "820b1ef9cab018be37a4875f66c4ee0dc2107ecd",
-    "note": "M0 baseline contract is bound to this commit; the commit containing this PhaseSpec records the completed freeze."
+    "commit": "74685fd6b93b55a0cf50f73404363ac7bbee216a",
+    "note": "M0 v3 baseline contract is bound to this commit; the commit containing this PhaseSpec records the completed freeze. Historical G17a/G17b evidence remains bound to the PhaseSpec bytes in its own evidence commit."
   },
   "gates": [
     {
       "id": "G17a",
       "tag": "gate-v0.0.54-g17a-r2",
       "title": "点号模块路径与命名空间",
-      "depends_on": ["G16c"],
+      "depends_on": [
+        "G16c"
+      ],
       "product_outcome": "TC 程序可以导入 a.b/std.mem，并以 a.b.f/a.b.S/a.b.K 访问 public 成员；模块身份、std 保留根和驱动预扫描保持一致。",
-      "required_test_ids": ["frontend.module_path", "project.module_path", "conformance.module_path", "adversarial.module_path"],
+      "required_test_ids": [
+        "frontend.module_path",
+        "project.module_path",
+        "conformance.module_path",
+        "adversarial.module_path"
+      ],
       "closeout_required": 51
     },
     {
       "id": "G17b",
       "tag": "gate-v0.0.54-g17b-r2",
       "title": "最小核心枚举",
-      "depends_on": ["G16c"],
+      "depends_on": [
+        "G16c"
+      ],
       "product_outcome": "TC 程序可以声明名义整数枚举、使用限定枚举器，并在 SEM/CT 保持类型安全后降低为底层整数；switch 按底层整数值映射。",
-      "required_test_ids": ["frontend.enum", "ct.enum", "ir.enum", "vm.enum", "conformance.enum", "adversarial.enum"],
+      "required_test_ids": [
+        "frontend.enum",
+        "ct.enum",
+        "ir.enum",
+        "vm.enum",
+        "conformance.enum",
+        "adversarial.enum"
+      ],
       "closeout_required": 51
     },
     {
       "id": "G17c",
       "tag": "gate-v0.0.54-g17c",
+      "title": "条件编译",
+      "depends_on": [
+        "G17a"
+      ],
+      "product_outcome": "TC 程序可以使用封闭条件环境与 #if/#else-if/#else/#end 选择源码；条件导入、模块发现、调用入口和原始行列保持一致。",
+      "required_test_ids": [
+        "frontend.conditional",
+        "project.conditional",
+        "conformance.conditional",
+        "adversarial.conditional"
+      ],
+      "closeout_required": 51
+    },
+    {
+      "id": "G17d",
+      "tag": "gate-v0.0.54-g17d",
       "title": "动态内存与 std.mem",
-      "depends_on": ["G17a"],
+      "depends_on": [
+        "G17a",
+        "G17c"
+      ],
       "product_outcome": "TC 程序可以通过 std.mem 显式分配、释放具体类型堆对象，并获得当前 LIVE 对象的确定表身份、边界、生命期和 checked 行为；裸指针不承诺地址复用后的 provenance。",
-      "required_test_ids": ["runtime.heap", "vm.heap", "conformance.std_mem", "adversarial.g17"],
+      "required_test_ids": [
+        "runtime.heap",
+        "vm.heap",
+        "conformance.std_mem",
+        "adversarial.g17"
+      ],
       "closeout_required": 51
     }
   ],
-  "product_outcome": "在 0.0.54 内交付模块路径、枚举和动态内存标准库基础，三个子 gate 独立证据、独立回滚，并共同纳入 R2/v0.0.56。",
-  "minimal_vertical_slice": "import std.mem 后调用 std.mem.alloc_i32/free_i32，在 VM W64 与 aarch64-linux-user 上完成零初始化分配、store/load、free 和 checked dangling 拒绝。",
+  "product_outcome": "在 0.0.54 内交付模块路径、枚举、条件编译和动态内存标准库基础，四个子 gate 独立证据、独立回滚，并共同纳入 R2/v0.0.56。",
+  "minimal_vertical_slice": "import std.mem 后在 #if TC_W64 then 分支调用 std.mem.alloc_i32/free_i32，在 VM W64 与 aarch64-linux-user 上完成零初始化分配、store/load、free 和 checked dangling 拒绝。",
   "scope": [
     "import a.b 多组件模块路径、共享前缀和 std.* 保留根",
     "枚举声明、名义类型、限定枚举器、CT 和底层整数 lowering",
@@ -47,7 +87,9 @@
     "保留 runtime metadata 区及统一资源账单",
     "内部槽位代际、堆对象描述符、checked shadow 和地址有序 free-list allocator",
     "typed allocation/free intrinsic 与具体 API 生成器",
-    "std.mem 标量和标准库结构体具体 API"
+    "std.mem 标量和标准库结构体具体 API",
+    "封闭条件环境、cond_expr 与 #if/#else-if/#else/#end",
+    "LEX/SYN 内 Token 选择、条件导入和调用入口一致性"
   ],
   "non_goals": [
     "import 别名、选择性导入、通配符、重导出或传递依赖自动可见",
@@ -57,7 +99,11 @@
     "源码泛型、void*、ptr<void>、方法或运算符重载",
     "公共 C ABI、公共运行时符号或源码级 C FFI",
     "首版开放任意用户结构体分配",
-    "无界 size-class 缓存或隐式堆元数据"
+    "无界 size-class 缓存或隐式堆元数据",
+    "宏、#define、#undef、#include 或文本替换",
+    "源码 const、任意 CT、调用、sizeof、比较或算术条件",
+    "per-module 条件环境、条件性模式声明或条件性 raw asm 片段",
+    "基于宿主环境、时间、随机数或未绑定路径的条件"
   ],
   "capability_matrix": {
     "module_paths": "required",
@@ -73,7 +119,8 @@
     "arm32-baremetal": "required",
     "riscv32-baremetal": "required",
     "user_struct_generation": "unsupported",
-    "realloc": "unsupported"
+    "realloc": "unsupported",
+    "conditional_compilation": "required"
   },
   "inputs": [
     "语言标准 0.0.54 与契约 3",
@@ -81,7 +128,9 @@
     "现有五区对象模型、指针状态和 checked shadow",
     "0.0.50 私有 intrinsics registry 与目标运行时 ABI",
     "G16a/G16b/G16c 前端内存与复杂度预算",
-    "独立模块路径、枚举、分配器、指针和 schema Oracle"
+    "独立模块路径、枚举、分配器、指针和 schema Oracle",
+    "封闭内建条件事实与显式调用方条件名称集合",
+    "条件环境、选择、模块图与诊断顺序独立 Oracle"
   ],
   "outputs": [
     "点号模块路径与 std 保留根",
@@ -92,7 +141,9 @@
     "内部槽位代际、对象表和 checked shadow",
     "地址有序边界标签 free-list allocator",
     "typed alloc intrinsic 与 VM/AOT 运行时接入",
-    "G17a/G17b/G17c evidence bundle 与对应 gate tag"
+    "G17a/G17b evidence bundle 与对应 gate tag",
+    "条件编译 Token 选择与条件导入",
+    "G17c/G17d evidence bundle 与对应 gate tag"
   ],
   "evidence_schemas": {
     "phase_spec": "docs/gates/schemas/g17-phase-spec.schema.json",
@@ -103,7 +154,8 @@
     "contract": "ctest --test-dir .tmp/build --output-on-failure -R '^toolchain\\.g17_contract$'",
     "g17a": "ctest --test-dir .tmp/build --output-on-failure -R '^(frontend\\.module_path|project\\.module_path|conformance\\.module_path|adversarial\\.module_path)$'",
     "g17b": "ctest --test-dir .tmp/build --output-on-failure -R '^(frontend\\.enum|ct\\.enum|ir\\.enum|vm\\.enum|conformance\\.enum|adversarial\\.enum)$'",
-    "g17c": "ctest --test-dir .tmp/build --output-on-failure -R '^(runtime\\.heap|vm\\.heap|conformance\\.std_mem|adversarial\\.g17)$'",
+    "g17c": "ctest --test-dir .tmp/build --output-on-failure -R '^(frontend\\.conditional|project\\.conditional|conformance\\.conditional|adversarial\\.conditional)$'",
+    "g17d": "ctest --test-dir .tmp/build --output-on-failure -R '^(runtime\\.heap|vm\\.heap|conformance\\.std_mem|adversarial\\.g17)$'",
     "full_regression": "ctest --test-dir .tmp/build --output-on-failure",
     "adversarial": "ctest --test-dir .tmp/build --output-on-failure -R '^adversarial\\.'",
     "closeout": "python3 tests/closeout.py --build-dir .tmp/build",
@@ -112,45 +164,103 @@
   "milestones": [
     {
       "id": "M0",
-      "title": "重新冻结语言 0.0.54、三 gate 与机器可读契约",
+      "title": "重新冻结语言 0.0.54、四 gate 与机器可读契约",
       "depends_on": [],
       "product_behavior_change": false,
-      "outputs": ["语言标准 0.0.54", "模块路径与枚举设计", "PhaseSpec v2", "schema", "release catalog", "诊断集", "验收命令", "回滚计划"]
+      "outputs": [
+        "语言标准 0.0.54",
+        "模块路径、枚举与条件编译设计",
+        "PhaseSpec v3",
+        "schema",
+        "release catalog",
+        "诊断集",
+        "验收命令",
+        "回滚计划"
+      ]
     },
     {
       "id": "M1a",
       "title": "实现 G17a 模块路径",
-      "depends_on": ["M0"],
+      "depends_on": [
+        "M0"
+      ],
       "product_behavior_change": true,
-      "outputs": ["点号 import 与 std 保留根", "G17a evidence"]
+      "outputs": [
+        "点号 import 与 std 保留根",
+        "G17a evidence"
+      ]
     },
     {
       "id": "M1b",
       "title": "实现 G17b 枚举",
-      "depends_on": ["M0"],
+      "depends_on": [
+        "M0"
+      ],
       "product_behavior_change": true,
-      "outputs": ["枚举前端/CT/lowering", "4 个新诊断码", "G17b evidence"]
+      "outputs": [
+        "枚举前端/CT/lowering",
+        "4 个枚举诊断码",
+        "G17b evidence"
+      ]
     },
     {
       "id": "M2",
-      "title": "G17c 标准库基础、类型描述符、metadata 与对象模型",
-      "depends_on": ["M1a"],
+      "title": "实现 G17c 条件编译",
+      "depends_on": [
+        "M1a"
+      ],
       "product_behavior_change": true,
-      "outputs": ["SLI manifest 校验", "类型描述符 side table", "metadata 区", "对象描述符", "内部槽位代际", "checked shadow"]
+      "outputs": [
+        "封闭条件环境",
+        "cond_expr 与 directive 选择",
+        "条件导入",
+        "4 个条件诊断码",
+        "G17c evidence"
+      ]
     },
     {
       "id": "M3",
-      "title": "G17c 分配器、typed intrinsic 与 VM/AOT 接入",
-      "depends_on": ["M2"],
+      "title": "实现 G17d 标准库基础、类型描述符、metadata 与对象模型",
+      "depends_on": [
+        "M2"
+      ],
       "product_behavior_change": true,
-      "outputs": ["first-fit allocator", "typed alloc intrinsic", "VM/AOT 堆对象查询", "raw heap ID 保留"]
+      "outputs": [
+        "SLI manifest 校验",
+        "类型描述符 side table",
+        "metadata 区",
+        "对象描述符",
+        "内部槽位代际",
+        "checked shadow"
+      ]
     },
     {
       "id": "M4",
-      "title": "G17c std.mem、Oracle、全套验证与 Phase Evidence",
-      "depends_on": ["M3"],
+      "title": "实现 G17d 分配器、typed intrinsic 与 VM/AOT 接入",
+      "depends_on": [
+        "M3"
+      ],
       "product_behavior_change": true,
-      "outputs": ["std.mem v1", "分配器/指针/schema Oracle", "四 profile 差分与确定性", "G17c evidence"]
+      "outputs": [
+        "first-fit allocator",
+        "typed alloc intrinsic",
+        "VM/AOT 堆对象查询",
+        "raw heap ID 保留"
+      ]
+    },
+    {
+      "id": "M5",
+      "title": "实现 G17d std.mem、Oracle 与全套验证",
+      "depends_on": [
+        "M4"
+      ],
+      "product_behavior_change": true,
+      "outputs": [
+        "std.mem v1",
+        "分配器/指针/schema Oracle",
+        "四 profile 差分与确定性",
+        "G17d evidence"
+      ]
     }
   ],
   "module_paths": {
@@ -174,7 +284,11 @@
       "duplicate_default_roots": "counted_separately"
     },
     "dotted_import_search": "source_roots_only",
-    "legacy_single_import_search": ["importer_directory", "include_roots_in_order", "first_match"],
+    "legacy_single_import_search": [
+      "importer_directory",
+      "include_roots_in_order",
+      "first_match"
+    ],
     "single_component_std": "private_stdlib_root_only",
     "module_instance_identity": "canonical_parent_fd_plus_final_dirent",
     "prefix_resolution": "longest_import_prefix",
@@ -184,7 +298,9 @@
     "namespace": "full_dotted_path",
     "shared_prefix": true,
     "max_components": 256,
-    "reserved_roots": ["std"],
+    "reserved_roots": [
+      "std"
+    ],
     "stdlib_root": "private_read_only",
     "root_filename_policy": "non_ident_root_allowed_without_package_path",
     "same_module_multiple_packages": "usage_error",
@@ -197,7 +313,16 @@
   },
   "enums": {
     "syntax": "enum Name : integer_type then Variant [ = const_expr ] ... end",
-    "underlying_types": ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"],
+    "underlying_types": [
+      "int8",
+      "uint8",
+      "int16",
+      "uint16",
+      "int32",
+      "uint32",
+      "int64",
+      "uint64"
+    ],
     "min_variants": 1,
     "unique_variant_names": true,
     "unique_values": true,
@@ -225,16 +350,39 @@
   },
   "diagnostics": {
     "previous_total": 87,
-    "added": ["TC_CE_EMPTY_ENUM", "TC_CE_DUPLICATE_ENUMERATOR", "TC_CE_ENUM_UNDERLYING_TYPE", "TC_CE_ENUM_VALUE_RANGE"],
-    "ce_count": 76,
+    "added": [
+      "TC_CE_EMPTY_ENUM",
+      "TC_CE_DUPLICATE_ENUMERATOR",
+      "TC_CE_ENUM_UNDERLYING_TYPE",
+      "TC_CE_ENUM_VALUE_RANGE",
+      "TC_CE_COND_DIRECTIVE",
+      "TC_CE_COND_EXPRESSION",
+      "TC_CE_COND_UNKNOWN_NAME",
+      "TC_CE_COND_DEPTH"
+    ],
+    "ce_count": 80,
     "re_count": 15,
-    "total": 91,
+    "total": 95,
     "enum_value_range_stage": "CT"
   },
   "api": {
     "module": "std.mem",
     "api_version": 1,
-    "supported_scalar_types": ["bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "usize", "isize", "float32", "float64"],
+    "supported_scalar_types": [
+      "bool",
+      "int8",
+      "int16",
+      "int32",
+      "int64",
+      "uint8",
+      "uint16",
+      "uint32",
+      "uint64",
+      "usize",
+      "isize",
+      "float32",
+      "float64"
+    ],
     "api_suffixes": {
       "bool": "bool",
       "int8": "i8",
@@ -277,22 +425,53 @@
     "revision": 1,
     "typed_intrinsic": {
       "name": "TC_INTR_RT_HEAP_ALLOC_TYPED",
-      "params": ["usize", "usize", "uint32"],
+      "params": [
+        "usize",
+        "usize",
+        "uint32"
+      ],
       "result": "usize"
     },
-    "reserved": ["TC_INTR_RT_HEAP_ALLOC", "TC_INTR_RT_HEAP_FREE"]
+    "reserved": [
+      "TC_INTR_RT_HEAP_ALLOC",
+      "TC_INTR_RT_HEAP_FREE"
+    ]
   },
   "metadata": {
     "schema_version": 1,
     "alignment": 16,
     "shadow_bits_per_byte": 2,
     "profiles": {
-      "aarch64-linux-user": {"capacity_bytes": 8388608, "max_objects": 4096, "max_free_blocks": 8193},
-      "aarch64-baremetal": {"capacity_bytes": 8388608, "max_objects": 4096, "max_free_blocks": 8193},
-      "arm32-baremetal": {"capacity_bytes": 524288, "max_objects": 1024, "max_free_blocks": 2049},
-      "riscv32-baremetal": {"capacity_bytes": 524288, "max_objects": 1024, "max_free_blocks": 2049},
-      "vm-w32": {"capacity_bytes": 524288, "max_objects": 1024, "max_free_blocks": 2049},
-      "vm-w64": {"capacity_bytes": 8388608, "max_objects": 4096, "max_free_blocks": 8193}
+      "aarch64-linux-user": {
+        "capacity_bytes": 8388608,
+        "max_objects": 4096,
+        "max_free_blocks": 8193
+      },
+      "aarch64-baremetal": {
+        "capacity_bytes": 8388608,
+        "max_objects": 4096,
+        "max_free_blocks": 8193
+      },
+      "arm32-baremetal": {
+        "capacity_bytes": 524288,
+        "max_objects": 1024,
+        "max_free_blocks": 2049
+      },
+      "riscv32-baremetal": {
+        "capacity_bytes": 524288,
+        "max_objects": 1024,
+        "max_free_blocks": 2049
+      },
+      "vm-w32": {
+        "capacity_bytes": 524288,
+        "max_objects": 1024,
+        "max_free_blocks": 2049
+      },
+      "vm-w64": {
+        "capacity_bytes": 8388608,
+        "max_objects": 4096,
+        "max_free_blocks": 8193
+      }
     },
     "reset": "metadata zeroed; object_id, slot_id and generation restart at 1"
   },
@@ -301,12 +480,54 @@
     "min_block_bytes": 16,
     "boundary_tag_location": "metadata",
     "profiles": {
-      "aarch64-linux-user": {"capacity_bytes": 16777216, "metadata_capacity_bytes": 8388608, "max_objects": 4096, "max_free_blocks": 8193, "object_table_hash_slots": 8192, "shadow_bytes": 4194304},
-      "aarch64-baremetal": {"capacity_bytes": 16777216, "metadata_capacity_bytes": 8388608, "max_objects": 4096, "max_free_blocks": 8193, "object_table_hash_slots": 8192, "shadow_bytes": 4194304},
-      "arm32-baremetal": {"capacity_bytes": 131072, "metadata_capacity_bytes": 524288, "max_objects": 1024, "max_free_blocks": 2049, "object_table_hash_slots": 2048, "shadow_bytes": 32768},
-      "riscv32-baremetal": {"capacity_bytes": 131072, "metadata_capacity_bytes": 524288, "max_objects": 1024, "max_free_blocks": 2049, "object_table_hash_slots": 2048, "shadow_bytes": 32768},
-      "vm-w32": {"capacity_bytes": 131072, "metadata_capacity_bytes": 524288, "max_objects": 1024, "max_free_blocks": 2049, "object_table_hash_slots": 2048, "shadow_bytes": 32768},
-      "vm-w64": {"capacity_bytes": 16777216, "metadata_capacity_bytes": 8388608, "max_objects": 4096, "max_free_blocks": 8193, "object_table_hash_slots": 8192, "shadow_bytes": 4194304}
+      "aarch64-linux-user": {
+        "capacity_bytes": 16777216,
+        "metadata_capacity_bytes": 8388608,
+        "max_objects": 4096,
+        "max_free_blocks": 8193,
+        "object_table_hash_slots": 8192,
+        "shadow_bytes": 4194304
+      },
+      "aarch64-baremetal": {
+        "capacity_bytes": 16777216,
+        "metadata_capacity_bytes": 8388608,
+        "max_objects": 4096,
+        "max_free_blocks": 8193,
+        "object_table_hash_slots": 8192,
+        "shadow_bytes": 4194304
+      },
+      "arm32-baremetal": {
+        "capacity_bytes": 131072,
+        "metadata_capacity_bytes": 524288,
+        "max_objects": 1024,
+        "max_free_blocks": 2049,
+        "object_table_hash_slots": 2048,
+        "shadow_bytes": 32768
+      },
+      "riscv32-baremetal": {
+        "capacity_bytes": 131072,
+        "metadata_capacity_bytes": 524288,
+        "max_objects": 1024,
+        "max_free_blocks": 2049,
+        "object_table_hash_slots": 2048,
+        "shadow_bytes": 32768
+      },
+      "vm-w32": {
+        "capacity_bytes": 131072,
+        "metadata_capacity_bytes": 524288,
+        "max_objects": 1024,
+        "max_free_blocks": 2049,
+        "object_table_hash_slots": 2048,
+        "shadow_bytes": 32768
+      },
+      "vm-w64": {
+        "capacity_bytes": 16777216,
+        "metadata_capacity_bytes": 8388608,
+        "max_objects": 4096,
+        "max_free_blocks": 8193,
+        "object_table_hash_slots": 8192,
+        "shadow_bytes": 4194304
+      }
     },
     "oom_result": "nullptr",
     "resource_exhaustion": "TC_RE_TRAP"
@@ -324,7 +545,13 @@
     "lookup": "stable hash with deterministic probing",
     "field_subobjects": "derived from frozen struct layout",
     "access_type_match": true,
-    "type_matched_operations": ["load", "store", "memmove", "ptradd", "ptrsub"],
+    "type_matched_operations": [
+      "load",
+      "store",
+      "memmove",
+      "ptradd",
+      "ptrsub"
+    ],
     "checked_access_failure": "TC_RE_ADDR_UNAVAILABLE",
     "public_pointer_provenance": false
   },
@@ -350,43 +577,397 @@
     "unit": "gate commit and immutable annotated tag",
     "g17a": "on failure revert module-path and std-root changes while preserving G16c",
     "g17b": "on failure revert enum changes while preserving G17a and G16c",
-    "g17c": "on failure revert SLI/side-table/metadata/object/allocator changes while preserving G17a/G17b and G16c",
+    "g17c": "on failure revert conditional-environment, directive, Token-selection and conditional-import changes while preserving G17a/G17b and G16c",
+    "g17d": "on failure revert SLI/side-table/metadata/object/allocator changes while preserving G17a/G17b/G17c and G16c",
     "release_train": "R2",
     "release_tag": "v0.0.56"
   },
   "conditional_items": [],
   "oracles": [
-    {"id": "G17-OR-01", "kind": "module_path_resolution", "description": "独立推导点号路径、搜索根和首个匹配。", "gates": ["G17a"]},
-    {"id": "G17-OR-02", "kind": "module_identity", "description": "独立推导目录 fd、symlink/硬链接和模块实例身份。", "gates": ["G17a"]},
-    {"id": "G17-OR-03", "kind": "namespace_prefix", "description": "独立推导共享前缀、冲突和成员解析。", "gates": ["G17a"]},
-    {"id": "G17-OR-04", "kind": "stdlib_root_identity", "description": "独立验证 std.* 保留根和 SLI 身份不可伪造。", "gates": ["G17a"]},
-    {"id": "G17-OR-05", "kind": "enum_value_model", "description": "独立推导默认值、显式值、重复和越界。", "gates": ["G17b"]},
-    {"id": "G17-OR-06", "kind": "enum_visibility_type", "description": "独立推导枚举名义类型、可见性和私有类型规则。", "gates": ["G17b"]},
-    {"id": "G17-OR-07", "kind": "enum_abi_lowering", "description": "独立验证枚举 ABI、底层整数 switch 映射和 IR 降低。", "gates": ["G17b"]},
-    {"id": "G17-OR-08", "kind": "allocator_state_machine", "description": "独立推导 first-fit、拆分、合并、对齐和 OOM。", "gates": ["G17c"]},
-    {"id": "G17-OR-09", "kind": "pointer_model", "description": "独立推导 live/one-past/dangling、地址复用限制、字段边界和类型匹配。", "gates": ["G17c"]},
-    {"id": "G17-OR-10", "kind": "schema_decoder", "description": "独立解码 SLI、side table、metadata 和对象句柄 schema。", "gates": ["G17c"]},
-    {"id": "G17-OR-11", "kind": "deterministic_profile_diff", "description": "比较 VM/AOT 在同 profile 的分配序列、trap 和输出。", "gates": ["G17c"]},
-    {"id": "G17-OR-12", "kind": "diagnostic_order", "description": "独立验证模块路径和枚举诊断的首诊顺序与位置。", "gates": ["G17a", "G17b"]}
+    {
+      "id": "G17-OR-01",
+      "kind": "module_path_resolution",
+      "description": "独立推导点号路径、搜索根和首个匹配。",
+      "gates": [
+        "G17a"
+      ]
+    },
+    {
+      "id": "G17-OR-02",
+      "kind": "module_identity",
+      "description": "独立推导目录 fd、symlink/硬链接和模块实例身份。",
+      "gates": [
+        "G17a"
+      ]
+    },
+    {
+      "id": "G17-OR-03",
+      "kind": "namespace_prefix",
+      "description": "独立推导共享前缀、冲突和成员解析。",
+      "gates": [
+        "G17a"
+      ]
+    },
+    {
+      "id": "G17-OR-04",
+      "kind": "stdlib_root_identity",
+      "description": "独立验证 std.* 保留根和 SLI 身份不可伪造。",
+      "gates": [
+        "G17a"
+      ]
+    },
+    {
+      "id": "G17-OR-05",
+      "kind": "enum_value_model",
+      "description": "独立推导默认值、显式值、重复和越界。",
+      "gates": [
+        "G17b"
+      ]
+    },
+    {
+      "id": "G17-OR-06",
+      "kind": "enum_visibility_type",
+      "description": "独立推导枚举名义类型、可见性和私有类型规则。",
+      "gates": [
+        "G17b"
+      ]
+    },
+    {
+      "id": "G17-OR-07",
+      "kind": "enum_abi_lowering",
+      "description": "独立验证枚举 ABI、底层整数 switch 映射和 IR 降低。",
+      "gates": [
+        "G17b"
+      ]
+    },
+    {
+      "id": "G17-OR-08",
+      "kind": "allocator_state_machine",
+      "description": "独立推导 first-fit、拆分、合并、对齐和 OOM。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-OR-09",
+      "kind": "pointer_model",
+      "description": "独立推导 live/one-past/dangling、地址复用限制、字段边界和类型匹配。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-OR-10",
+      "kind": "schema_decoder",
+      "description": "独立解码 SLI、side table、metadata 和对象句柄 schema。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-OR-11",
+      "kind": "deterministic_profile_diff",
+      "description": "比较 VM/AOT 在同 profile 的分配序列、trap 和输出。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-OR-12",
+      "kind": "diagnostic_order",
+      "description": "独立验证模块路径和枚举诊断的首诊顺序与位置。",
+      "gates": [
+        "G17a",
+        "G17b"
+      ]
+    },
+    {
+      "id": "G17-OR-13",
+      "kind": "conditional_environment",
+      "description": "独立推导内建条件、显式名称集合与 defined 语义。",
+      "gates": [
+        "G17c"
+      ]
+    },
+    {
+      "id": "G17-OR-14",
+      "kind": "conditional_selection",
+      "description": "独立推导 directive 配对、cond_expr 真值表和分支选择。",
+      "gates": [
+        "G17c"
+      ]
+    },
+    {
+      "id": "G17-OR-15",
+      "kind": "conditional_module_graph",
+      "description": "独立推导选择后 import 序列、模块顺序和原始行列映射。",
+      "gates": [
+        "G17c"
+      ]
+    },
+    {
+      "id": "G17-OR-16",
+      "kind": "conditional_diagnostic_order",
+      "description": "独立验证条件编译诊断的首诊顺序、位置和未求值抑制。",
+      "gates": [
+        "G17c"
+      ]
+    }
   ],
   "adversarial_mutations": [
-    {"id": "G17-MUT-01", "target": "object_id wrap", "expected_failure": "ID 耗尽必须 TC_RE_TRAP，不得静默复用。", "gates": ["G17c"]},
-    {"id": "G17-MUT-02", "target": "slot generation reuse", "expected_failure": "槽位 generation 耗尽必须 TC_RE_TRAP；不得把槽代际冒充裸指针 provenance。", "gates": ["G17c"]},
-    {"id": "G17-MUT-03", "target": "metadata borrows language heap", "expected_failure": "metadata 区不得借用语言堆、帧或设备区。", "gates": ["G17c"]},
-    {"id": "G17-MUT-04", "target": "SLI identity forgery", "expected_failure": "用户同名模块/路径不得启用 SLI。", "gates": ["G17a", "G17c"]},
-    {"id": "G17-MUT-05", "target": "checked shadow omission", "expected_failure": "地址未复用的 freed/undefined 访问必须在 checked build 失败关闭。", "gates": ["G17c"]},
-    {"id": "G17-MUT-06", "target": "allocator split/coalesce drift", "expected_failure": "块序列必须与独立 Oracle 一致。", "gates": ["G17c"]},
-    {"id": "G17-MUT-07", "target": "double-free acceptance", "expected_failure": "地址未复用的 immediate double-free 在所有构建中必须 TC_RE_TRAP；地址复用后不得声称 provenance 检测。", "gates": ["G17c"]},
-    {"id": "G17-MUT-08", "target": "type descriptor drift", "expected_failure": "type_id/布局漂移必须在编译前失败关闭。", "gates": ["G17c"]},
-    {"id": "G17-MUT-09", "target": "dotted import flattened", "expected_failure": "a.b 不得被错误映射为平铺文件名。", "gates": ["G17a"]},
-    {"id": "G17-MUT-10", "target": "intermediate symlink escape", "expected_failure": "中间目录 symlink 不得逃逸已绑定根。", "gates": ["G17a"]},
-    {"id": "G17-MUT-11", "target": "stdlib root shadow", "expected_failure": "用户路径不得覆盖 std.* 私有根。", "gates": ["G17a"]},
-    {"id": "G17-MUT-12", "target": "shared prefix duplicate", "expected_failure": "a.b 与 a.c 不得被误报重复导入。", "gates": ["G17a"]},
-    {"id": "G17-MUT-13", "target": "prefix conflict missed", "expected_failure": "导入首组件与本地成员冲突必须失败关闭。", "gates": ["G17a"]},
-    {"id": "G17-MUT-14", "target": "enum nominal check skipped", "expected_failure": "枚举不得在 SEM 前降为裸整数而跳过类型检查。", "gates": ["G17b"]},
-    {"id": "G17-MUT-15", "target": "duplicate enum value accepted", "expected_failure": "重复枚举值必须 TC_CE_ENUM_VALUE_RANGE。", "gates": ["G17b"]},
-    {"id": "G17-MUT-16", "target": "private enumerator leak", "expected_failure": "私有枚举器不得通过导入路径访问。", "gates": ["G17b"]},
-    {"id": "G17-MUT-17", "target": "CT enum drift", "expected_failure": "CT 枚举值必须与独立模型一致。", "gates": ["G17b"]},
-    {"id": "G17-MUT-18", "target": "diagnostic code or order drift", "expected_failure": "新诊断码、位置和首诊顺序必须稳定。", "gates": ["G17a", "G17b"]}
-  ]
+    {
+      "id": "G17-MUT-01",
+      "target": "object_id wrap",
+      "expected_failure": "ID 耗尽必须 TC_RE_TRAP，不得静默复用。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-MUT-02",
+      "target": "slot generation reuse",
+      "expected_failure": "槽位 generation 耗尽必须 TC_RE_TRAP；不得把槽代际冒充裸指针 provenance。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-MUT-03",
+      "target": "metadata borrows language heap",
+      "expected_failure": "metadata 区不得借用语言堆、帧或设备区。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-MUT-04",
+      "target": "SLI identity forgery",
+      "expected_failure": "用户同名模块/路径不得启用 SLI。",
+      "gates": [
+        "G17a",
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-MUT-05",
+      "target": "checked shadow omission",
+      "expected_failure": "地址未复用的 freed/undefined 访问必须在 checked build 失败关闭。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-MUT-06",
+      "target": "allocator split/coalesce drift",
+      "expected_failure": "块序列必须与独立 Oracle 一致。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-MUT-07",
+      "target": "double-free acceptance",
+      "expected_failure": "地址未复用的 immediate double-free 在所有构建中必须 TC_RE_TRAP；地址复用后不得声称 provenance 检测。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-MUT-08",
+      "target": "type descriptor or selected-source hash drift",
+      "expected_failure": "type_id、布局或 profile 选择后源码哈希漂移必须在编译前失败关闭。",
+      "gates": [
+        "G17d"
+      ]
+    },
+    {
+      "id": "G17-MUT-09",
+      "target": "dotted import flattened",
+      "expected_failure": "a.b 不得被错误映射为平铺文件名。",
+      "gates": [
+        "G17a"
+      ]
+    },
+    {
+      "id": "G17-MUT-10",
+      "target": "intermediate symlink escape",
+      "expected_failure": "中间目录 symlink 不得逃逸已绑定根。",
+      "gates": [
+        "G17a"
+      ]
+    },
+    {
+      "id": "G17-MUT-11",
+      "target": "stdlib root shadow",
+      "expected_failure": "用户路径不得覆盖 std.* 私有根。",
+      "gates": [
+        "G17a"
+      ]
+    },
+    {
+      "id": "G17-MUT-12",
+      "target": "shared prefix duplicate",
+      "expected_failure": "a.b 与 a.c 不得被误报重复导入。",
+      "gates": [
+        "G17a"
+      ]
+    },
+    {
+      "id": "G17-MUT-13",
+      "target": "prefix conflict missed",
+      "expected_failure": "导入首组件与本地成员冲突必须失败关闭。",
+      "gates": [
+        "G17a"
+      ]
+    },
+    {
+      "id": "G17-MUT-14",
+      "target": "enum nominal check skipped",
+      "expected_failure": "枚举不得在 SEM 前降为裸整数而跳过类型检查。",
+      "gates": [
+        "G17b"
+      ]
+    },
+    {
+      "id": "G17-MUT-15",
+      "target": "duplicate enum value accepted",
+      "expected_failure": "重复枚举值必须 TC_CE_ENUM_VALUE_RANGE。",
+      "gates": [
+        "G17b"
+      ]
+    },
+    {
+      "id": "G17-MUT-16",
+      "target": "private enumerator leak",
+      "expected_failure": "私有枚举器不得通过导入路径访问。",
+      "gates": [
+        "G17b"
+      ]
+    },
+    {
+      "id": "G17-MUT-17",
+      "target": "CT enum drift",
+      "expected_failure": "CT 枚举值必须与独立模型一致。",
+      "gates": [
+        "G17b"
+      ]
+    },
+    {
+      "id": "G17-MUT-18",
+      "target": "diagnostic code or order drift",
+      "expected_failure": "新诊断码、位置和首诊顺序必须稳定。",
+      "gates": [
+        "G17a",
+        "G17b"
+      ]
+    },
+    {
+      "id": "G17-MUT-19",
+      "target": "directive camouflage in comment or raw asm",
+      "expected_failure": "注释或 raw asm body 中的 #if/#end 不得改变 TC 条件状态。",
+      "gates": [
+        "G17c"
+      ]
+    },
+    {
+      "id": "G17-MUT-20",
+      "target": "inactive branch tokenized",
+      "expected_failure": "未选中分支不得产生普通 Token、导入或 SEM 诊断。",
+      "gates": [
+        "G17c"
+      ]
+    },
+    {
+      "id": "G17-MUT-21",
+      "target": "host environment leakage",
+      "expected_failure": "宿主环境、时间、随机数或未绑定路径不得进入条件环境。",
+      "gates": [
+        "G17c"
+      ]
+    },
+    {
+      "id": "G17-MUT-22",
+      "target": "conditional import pre-scan drift",
+      "expected_failure": "AOT/tc --test 预扫描与前端必须看到同一选中 import 序列。",
+      "gates": [
+        "G17c"
+      ]
+    },
+    {
+      "id": "G17-MUT-23",
+      "target": "unevaluated condition name resolution",
+      "expected_failure": "未求值条件中的未知裸名称不得触发 TC_CE_COND_UNKNOWN_NAME。",
+      "gates": [
+        "G17c"
+      ]
+    },
+    {
+      "id": "G17-MUT-24",
+      "target": "conditional depth off-by-one",
+      "expected_failure": "64 层必须接受，第 65 层必须报告 TC_CE_COND_DEPTH。",
+      "gates": [
+        "G17c"
+      ]
+    }
+  ],
+  "conditional_compilation": {
+    "schema_version": 1,
+    "directives": [
+      "#if",
+      "#else-if",
+      "#else",
+      "#end"
+    ],
+    "condition_grammar": "cond_expr = cond_or; cond_or = cond_and { or cond_and }; cond_and = cond_unary { and cond_unary }; cond_unary = not cond_unary | cond_atom; cond_atom = true | false | IDENT | defined ( IDENT ) | ( cond_expr )",
+    "operators": [
+      "not",
+      "and",
+      "or"
+    ],
+    "defined_form": "defined(IDENT)",
+    "environment": {
+      "model": "set_membership",
+      "builtin_names": [
+        "TC_W32",
+        "TC_W64",
+        "TC_STATIC",
+        "TC_VM",
+        "TC_AOT",
+        "TC_AARCH64",
+        "TC_ARM32",
+        "TC_RISCV32",
+        "TC_LINUX_USER",
+        "TC_BAREMETAL",
+        "TC_CHECKED",
+        "TC_UNCHECKED"
+      ],
+      "external_names": "explicit_compilation_request_set",
+      "external_order": "irrelevant",
+      "external_duplicates": "idempotent",
+      "reserved_prefix": "TC_",
+      "scope": "whole_compilation",
+      "host_state": false
+    },
+    "selection": {
+      "stage": "LEX/SYN",
+      "mode": "token_mask",
+      "before_module_discovery": true,
+      "conditional_imports": "selected_only",
+      "inactive_branch": "structure_and_condition_syntax_only",
+      "condition_name_resolution": "evaluated_conditions_only",
+      "condition_evaluation": "source_order_until_first_true",
+      "raw_asm_body": "opaque",
+      "preserve_source_spans": true
+    },
+    "limits": {
+      "max_group_depth": 64,
+      "max_expression_depth": 64
+    },
+    "diagnostics": [
+      "TC_CE_COND_DIRECTIVE",
+      "TC_CE_COND_EXPRESSION",
+      "TC_CE_COND_UNKNOWN_NAME",
+      "TC_CE_COND_DEPTH"
+    ]
+  }
 }

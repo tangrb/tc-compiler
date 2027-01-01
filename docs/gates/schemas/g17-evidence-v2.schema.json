@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tc-compiler:g17-evidence:2",
+  "title": "TC G17 gate evidence v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "gate", "generated_at", "commit", "phase_spec_sha256",
+    "contracts", "provenance", "profiles", "tests", "oracles",
+    "adversarial_mutations", "closeout", "conditional_items", "artifacts",
+    "rollback_tag", "decision"
+  ],
+  "properties": {
+    "schema": {"const": "tc-g17-evidence-v2"},
+    "gate": {"enum": ["G17a", "G17b", "G17c"]},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "commit": {"$ref": "#/$defs/commit"},
+    "phase_spec_sha256": {"$ref": "#/$defs/sha256"},
+    "contracts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/contractRef"}},
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["repository", "workflow", "run_id", "event", "ref", "toolchain_manifest_sha256", "source_tree_sha256", "candidate_binary_sha256", "validator_sha256", "worktree_dirty"],
+      "properties": {
+        "repository": {"type": "string", "pattern": "^[^/\\s]+/[^/\\s]+$"},
+        "workflow": {"type": "string", "minLength": 1}, "run_id": {"type": "integer", "minimum": 1},
+        "event": {"enum": ["push", "workflow_dispatch"]}, "ref": {"type": "string", "minLength": 1},
+        "toolchain_manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "source_tree_sha256": {"$ref": "#/$defs/sha256"},
+        "candidate_binary_sha256": {"$ref": "#/$defs/sha256"},
+        "validator_sha256": {"$ref": "#/$defs/sha256"}, "worktree_dirty": {"type": "boolean"}
+      }
+    },
+    "profiles": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"$ref": "#/$defs/profileResult"}},
+    "tests": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/testResult"}},
+    "oracles": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"$ref": "#/$defs/oracleResult"}},
+    "adversarial_mutations": {"type": "array", "minItems": 1, "maxItems": 18, "items": {"$ref": "#/$defs/mutationResult"}},
+    "closeout": {"$ref": "#/$defs/closeout"},
+    "conditional_items": {"type": "array", "maxItems": 0},
+    "artifacts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/artifact"}},
+    "rollback_tag": {
+      "anyOf": [
+        {"type": "string", "pattern": "^gate-v0\\.0\\.54-g17[abc](?:-r[1-9][0-9]*)?$"},
+        {"type": "null"}
+      ]
+    },
+    "decision": {
+      "type": "object", "additionalProperties": false, "required": ["result", "reason"],
+      "properties": {"result": {"enum": ["pass", "fail"]}, "reason": {"type": "string", "minLength": 1}}
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "decision": { "properties": { "result": { "const": "pass" } } } } },
+      "then": { "properties": { "rollback_tag": { "type": "string", "pattern": "^gate-v0\\.0\\.54-g17[abc](?:-r[1-9][0-9]*)?$" } } }
+    },
+    {
+      "if": { "properties": { "decision": { "properties": { "result": { "const": "fail" } } } } },
+      "then": { "properties": { "rollback_tag": { "type": "null" } } }
+    }
+  ],
+  "$defs": {
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "profile": {"enum": ["vm-w32", "vm-w64", "aarch64-linux-user", "aarch64-baremetal", "arm32-baremetal", "riscv32-baremetal"]},
+    "profileResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["profile", "result", "evidence"],
+      "properties": {
+        "profile": {"$ref": "#/$defs/profile"}, "result": {"enum": ["pass", "fail"]},
+        "evidence": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/artifactRef"}}
+      }
+    },
+    "testResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "command", "result", "evidence"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1}, "command": {"type": "string", "minLength": 1},
+        "result": {"enum": ["pass", "fail"]}, "evidence": {"$ref": "#/$defs/artifactRef"}
+      }
+    },
+    "oracleResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "result", "evidence"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^G17-OR-[0-9]{2}$"},
+        "kind": {"type": "string", "minLength": 1}, "result": {"enum": ["pass", "fail"]},
+        "evidence": {"$ref": "#/$defs/artifactRef"}
+      }
+    },
+    "mutationResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "target", "expected_failure", "killed", "evidence"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^G17-MUT-[0-9]{2}$"},
+        "target": {"type": "string", "minLength": 1}, "expected_failure": {"type": "string", "minLength": 1},
+        "killed": {"type": "boolean"}, "evidence": {"$ref": "#/$defs/artifactRef"}
+      }
+    },
+    "closeout": {
+      "type": "object", "additionalProperties": false,
+      "required": ["passed", "failed", "evidence"],
+      "properties": {
+        "passed": {"type": "integer", "minimum": 51}, "failed": {"const": 0},
+        "evidence": {"$ref": "#/$defs/artifactRef"}
+      }
+    },
+    "artifactRef": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "contractRef": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "path", "sha256"],
+      "properties": {
+        "kind": {"enum": ["module_paths", "enum", "sli", "type_descriptors", "metadata", "object_handle", "allocator"]},
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "artifact": {
+      "type": "object", "additionalProperties": false,
+      "required": ["role", "path", "sha256", "size"],
+      "properties": {
+        "role": {"type": "string", "minLength": 1}, "path": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"}, "size": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}

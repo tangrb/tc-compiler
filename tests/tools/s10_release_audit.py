@@ -4,7 +4,7 @@
 Checks the release surface of the 0.0.54 toolchain with frozen 0.0.54
 language contracts:
 
-  * closed diagnostic set (76 TC_CE_* + 15 TC_RE_*), no extra codes;
+  * closed diagnostic set (80 TC_CE_* + 15 TC_RE_*), no extra codes;
   * private tc_core static library, no install/export rule, hidden symbols;
   * exactly three private tool entry points (tc, tc-vm, tc-aot), no C host
     public library or embedding API;
@@ -133,8 +133,8 @@ def check_codes(failures: list[str]) -> None:
     ce = re.findall(r"\bTC_CE_[A-Z0-9_]+\b", codes)
     re_codes = re.findall(r"\bTC_RE_[A-Z0-9_]+\b", codes)
     implementation_codes = set(ce) | set(re_codes)
-    if len(set(ce)) != 76:
-        failures.append(f"{CASE_ID}: {len(set(ce))} TC_CE_* codes, expected 76")
+    if len(set(ce)) != 80:
+        failures.append(f"{CASE_ID}: {len(set(ce))} TC_CE_* codes, expected 80")
     if len(set(re_codes)) != 15:
         failures.append(
             f"{CASE_ID}: {len(set(re_codes))} TC_RE_* codes, expected 15")

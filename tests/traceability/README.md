@@ -2,7 +2,7 @@
 
 This directory implements the traceability skeleton required by the 0.0.46 test
 plan §3.6, §7.5, §8 and §10.1, extended by the 0.0.54 development test plan.
-It owns the closed 91-code table, generated C diagnostic table and structural
+It owns the closed 95-code table, generated C diagnostic table and structural
 coverage matrix.
 
 ## Quick start
@@ -26,7 +26,7 @@ the network and locate the repository from `__file__`.
 
 | File | Responsibility |
 | --- | --- |
-| `codes.json` | Closed 91-code table: 76 `TC_CE_*` and 15 `TC_RE_*`, generated from standard §13.3/§13.5.1 and test-plan appendix A |
+| `codes.json` | Closed 95-code table: 80 `TC_CE_*` and 15 `TC_RE_*`, generated from standard §13.3/§13.5.1 and test-plan appendix A |
 | `gen_codes.py` | Regenerate `codes.json`; `--check` detects stale output |
 | `gen_c_table.py` | Regenerate the C X-macro table and `src/diagnostic/table.c` |
 | `check_codes.py` | Validate `codes.json` against the standard and optionally a C table dump |

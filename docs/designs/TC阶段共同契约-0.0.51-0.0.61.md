@@ -2,7 +2,7 @@
 
 ## 0. 文档定位与权威层级
 
-- 文档状态：基础契约、0.0.54 证据模型与 G17c 增量已冻结。
+- 文档状态：基础契约、0.0.54 证据模型、G17c 条件编译与 G17d 动态内存增量已冻结。
 - 当前已发布基线：0.0.52 工具链，语言/契约为 0.0.50/2，G0–G16c 已通过，v0.0.52 已发布。
 - 当前已发布语言语义、诊断、opcode、ABI 和可观察行为以 [TC 语言及编译器标准 0.0.50](../standards/TC语言及编译器标准-0.0.50.md) 为准；0.0.54 目标契约以 [TC 语言及编译器标准 0.0.54](../standards/TC语言及编译器标准-0.0.54.md) 为准。
 - 目标架构以 [TC 原生编译器设计说明书 0.0.46](TC原生编译器设计说明书-0.0.46.md) 为准。
@@ -49,7 +49,7 @@
 
 ### 1.4 错误与资源模型
 
-- 源级错误使用按版本冻结的封闭诊断码：0.0.50 为 87 码；0.0.54 起为 91 码。后续版本新增诊断必须先修订对应标准与 PhaseSpec。
+- 源级错误使用按版本冻结的封闭诊断码：0.0.50 为 87 码；0.0.54 表为 95 码（C/harness/traceability 已迁移，产品当前发射 91 码，条件编译四码待 G17c 交付）。后续版本新增诊断必须先修订对应标准与 PhaseSpec。
 - 库级可预期失败使用显式结果值或既有 `TC_RE_TRAP`，具体 API 在对应版本 M0 冻结。
 - 实际 OOM 保持实现级 `TC_IMPL_OOM`（0.0.54 诊断打印 `TC_ERR_OUT_OF_MEMORY`）/退出 70；非法 ID、签名、状态或分发保持 `TC_IMPL_INTERNAL`/退出 71。
 - 源/输出 I/O、工具不可用和能力不支持保持退出 70；用法错误保持退出 2。
@@ -124,7 +124,7 @@ PhaseSpec {
 - Release Evidence 在列车最终候选上生成，绑定列车全部必需 passed gate、`not_applicable` gate 的 N/A record、candidate CI/ASan/G11、host matrix 与 artifact，是正式 Release 的唯一总证据。
 - release catalog 的 passed gate 记录不可变 evidence 引用：workflow、run、event、ref、artifact、path 与预期 SHA-256；新 gate 不得用候选 CI run 重新生成的 evidence 替代。
 - host matrix 必须从实际测量 host 生成的 `tc-measurement-host-v1` 报告派生；组装端不得推断或改写测量 OS、arch、runner 和工具链身份。报告中的 `test_ids` 必须从该 host 的 acceptance state 派生，并与 candidate bundle 的 host 记录集合完全一致。
-- 0.0.54 M4 只生成 G17c Gate Evidence；Phase Evidence 仅在 schema 和 verifier 冻结后可选生成。R2 正式 Release Evidence 在 G19b 通过后生成。
+- 0.0.54 M2 生成 G17c Gate Evidence，M5 生成 G17d Gate Evidence；Phase Evidence 仅在 schema 和 verifier 冻结后可选生成。R2 正式 Release Evidence 在 G19b 通过后生成。
 
 ## 3. 标准库私有 lowering 契约（SLI）
 
@@ -145,7 +145,7 @@ SLI manifest 是私有实现契约，不进入语言标准，也不构成公共 
 
 - 标准库根模块使用保留身份 `std`，子模块按 `std.mem`、`std.io`、`std.platform` 组织。
 - 0.0.54/G17a 交付 source root/规范包身份、`import a.b` 与 `std.*` 私有只读 source root；点号 import 只从 source roots 解析，旧单组件 import 保持兼容。
-- G17b 交付最小核心枚举，G17c 的 `std.mem` 依赖 G17a。
+- G17b 交付最小核心枚举，G17c 交付条件编译，G17d 的 `std.mem` 依赖 G17a/G17c。
 - 标准库由工具链一起发布，使用私有只读 source root；用户 source/include root 不得覆盖。
 - 标准库 API 版本与工具链版本分开记录；不匹配时失败关闭。
 - 标准库源码必须是普通 TC 模块；私有能力来自 SLI manifest，而不是源码注解或公共语法。

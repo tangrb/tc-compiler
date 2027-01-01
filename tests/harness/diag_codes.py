@@ -1,13 +1,17 @@
 """Machine-checkable 0.0.54 diagnostic code table.
 
-The 91 codes are copied from standard section 13.3.  There is no runtime
+The 95 codes are copied from standard section 13.3.  There is no runtime
 dependency on the documentation: the selftest checks the frozen counts
-(76 TC_CE_* + 15 TC_RE_*) and the runner uses this table to reject unknown
+(80 TC_CE_* + 15 TC_RE_*) and the runner uses this table to reject unknown
 codes and inconsistent expected stages.
 """
 
 DIAGNOSTIC_CODES = {
     "TC_CE_SYNTAX": ("SyntaxError", "LEX/SYN"),
+    "TC_CE_COND_DIRECTIVE": ("ConditionalDirective", "SYN"),
+    "TC_CE_COND_DEPTH": ("ConditionalDepth", "SYN"),
+    "TC_CE_COND_EXPRESSION": ("ConditionalExpression", "SYN"),
+    "TC_CE_COND_UNKNOWN_NAME": ("ConditionalUnknownName", "SYN"),
     "TC_CE_MISSING_END": ("MissingEnd", "SYN"),
     "TC_CE_MODULE_LAYER": ("ModuleLayerError", "SYN"),
     "TC_CE_MISSING_VISIBILITY": ("MissingVisibility", "SYN"),
