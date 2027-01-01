@@ -30,7 +30,8 @@ static void clear_error(TcProjectError *error) {
 
 static const char *stable_key(const char *key) {
     static const char *const names[] = {
-        "tc-project", "name", "entry", "source", "include", "profile"
+        "tc-project", "name", "entry", "source", "include", "profile",
+        "condition"
     };
     size_t i;
     if (key == NULL) {
@@ -438,6 +439,48 @@ static int store_field(TcProjectManifest *manifest, const char *key, char *value
             return set_error(error, TC_IMPL_USAGE, "unknown profile", key, line);
         }
         manifest->profile = value;
+        return 1;
+    }
+    if (strcmp(key, "condition") == 0) {
+        size_t i;
+        if (manifest->version != 2) {
+            return set_error(error, TC_IMPL_USAGE,
+                             "condition requires tc-project 2", key, line);
+        }
+        for (i = 0u; value[i] != '\0'; i++) {
+            unsigned char c = (unsigned char)value[i];
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_')) {
+                return set_error(error, TC_IMPL_USAGE,
+                                 "invalid condition name", key, line);
+            }
+        }
+        if (value[0] == '_' &&
+            (value[1] == '\0' || !((value[1] >= 'a' && value[1] <= 'z') ||
+                                   (value[1] >= 'A' && value[1] <= 'Z') ||
+                                   (value[1] >= '0' && value[1] <= '9') ||
+                                   value[1] == '_'))) {
+            return set_error(error, TC_IMPL_USAGE,
+                             "invalid condition name", key, line);
+        }
+        if (!((value[0] >= 'a' && value[0] <= 'z') ||
+              (value[0] >= 'A' && value[0] <= 'Z') ||
+              (value[0] == '_' && value[1] != '\0')) ||
+            strncmp(value, "TC_", 3u) == 0 || strlen(value) > 16384u) {
+            return set_error(error, TC_IMPL_USAGE,
+                             "invalid condition name", key, line);
+        }
+        for (i = 0u; i < manifest->nconditions; i++) {
+            if (strcmp(manifest->conditions[i], value) == 0) {
+                free(value);
+                return 1;
+            }
+        }
+        if (manifest->nconditions >= TC_PROJECT_MAX_CONDITIONS) {
+            return set_error(error, TC_IMPL_USAGE,
+                             "more than 256 conditions", key, line);
+        }
+        manifest->conditions[manifest->nconditions++] = value;
         return 1;
     }
     return set_error(error, TC_IMPL_USAGE, "unknown key", key, line);
@@ -925,6 +968,9 @@ void tc_project_manifest_destroy(TcProjectManifest *manifest) {
     }
     for (i = 0u; i < manifest->nsource_roots; i++) {
         free(manifest->sources[i]);
+    }
+    for (i = 0u; i < manifest->nconditions; i++) {
+        free(manifest->conditions[i]);
     }
     free(manifest);
 }

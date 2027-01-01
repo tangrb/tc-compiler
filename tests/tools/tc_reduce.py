@@ -28,7 +28,7 @@ EXIT_INTERNAL = 71
 MAX_SOURCE = 4 * 1024 * 1024
 MAX_DIAG = 4 * 1024 * 1024
 IMPORT_RE = re.compile(
-    rb"\bimport(?:[ \t]|\\\r?\n)+([A-Za-z_][A-Za-z0-9_]*)"
+    rb"\bimport(?:[ \t]|\\\r?\n)+([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)"
 )
 INTEGER_RE = re.compile(rb"(?<![A-Za-z0-9_])[0-9]+(?![A-Za-z0-9_])")
 FLOAT_RE = re.compile(
@@ -92,6 +92,7 @@ class Reducer:
         self.manifest_identity: Optional[tuple[int, int]] = None
         self.project_root = os.path.dirname(self.source)
         self.include_roots: list[str] = []
+        self.source_roots: list[str] = []
         self.protected_ids: set[tuple[int, int]] = set()
         self.protected_paths: set[str] = set()
         self.case_sensitive_directories: dict[str, bool] = {}
@@ -224,11 +225,11 @@ class Reducer:
         return line
 
     @staticmethod
-    def parse_manifest_include(line: str) -> Optional[str]:
+    def parse_manifest_path(line: str, key: str) -> Optional[str]:
         if "=" not in line:
             return None
-        key, value = line.split("=", 1)
-        if key.strip(" \t") != "include":
+        actual_key, value = line.split("=", 1)
+        if actual_key.strip(" \t") != key:
             return None
         value = value.strip(" \t")
         if not value.startswith('"'):
@@ -276,20 +277,36 @@ class Reducer:
                 if text.startswith("\ufeff"):
                     text = text[1:]
                 header_seen = False
+                version = 0
+                source_seen = False
+                include_seen = False
                 for raw_line in text.splitlines():
                     line = self.strip_manifest_comment(raw_line).strip(" \t")
                     if not line or line.startswith("#"):
                         continue
                     if not header_seen:
-                        if re.fullmatch(r"tc-project[ \t]+1[ \t]*", line) is None:
+                        header = re.fullmatch(r"tc-project[ \t]+([12])[ \t]*", line)
+                        if header is None:
                             return
+                        version = int(header.group(1))
                         header_seen = True
                         continue
-                    value = self.parse_manifest_include(line)
+                    value = self.parse_manifest_path(line, "source")
+                    if value:
+                        if version != 2:
+                            return
+                        root = value if os.path.isabs(value) else os.path.join(directory, value)
+                        self.source_roots.append(os.path.realpath(root))
+                        source_seen = True
+                        continue
+                    value = self.parse_manifest_path(line, "include")
                     if value:
                         root = value if os.path.isabs(value) else os.path.join(directory, value)
                         self.include_roots.append(os.path.realpath(root))
-                if not self.include_roots:
+                        include_seen = True
+                if version == 2 and not source_seen:
+                    self.source_roots.append(os.path.realpath(os.path.join(directory, "src")))
+                if version == 1 and not include_seen:
                     self.include_roots.append(os.path.realpath(os.path.join(directory, "src")))
                 return
             parent = os.path.dirname(directory)
@@ -302,6 +319,9 @@ class Reducer:
             if arg.startswith("--include=") and len(arg) > len("--include="):
                 value = arg[len("--include="):]
                 self.include_roots.append(os.path.realpath(value))
+            elif arg.startswith("--source=") and len(arg) > len("--source="):
+                value = arg[len("--source="):]
+                self.source_roots.append(os.path.realpath(value))
 
     def scan_imports(self, data: bytes) -> list[str]:
         names: list[str] = []
@@ -334,8 +354,9 @@ class Reducer:
             self.protected_paths.add(canonical)
             for name in self.scan_imports(content):
                 self.import_names.add(name)
-                filename = name + ".tc"
-                for root in [os.path.dirname(canonical), *self.include_roots]:
+                filename = name.replace(".", "/") + ".tc"
+                for root in [os.path.dirname(canonical), *self.include_roots,
+                             *self.source_roots]:
                     candidate = os.path.join(root, filename)
                     self.protected_paths.add(os.path.realpath(candidate))
                     self.protected_paths.add(self.path_name_key(candidate))

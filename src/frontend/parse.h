@@ -334,6 +334,7 @@ typedef struct {
     TcArena arena;
     TcArena token_arena;
     TcStringPool strings;
+    uint64_t selected_token_hash;
 } TcParseModule;
 
 static inline TcParseValue *tc_parse_arg_value(TcParseArg *arg) {
@@ -420,6 +421,12 @@ int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
                                    TcParseModule **out_module,
                                    TcFrontendDiag *out_diag,
                                    TcImplError *out_impl);
+int tc_parse_source_conditional(const char *path, const uint8_t *bytes,
+                                size_t size, const TcAllocator *alloc,
+                                const TcConditionEnv *conditions,
+                                TcParseModule **out_module,
+                                TcFrontendDiag *out_diag,
+                                TcImplError *out_impl);
 
 void tc_parse_module_destroy(TcParseModule *module);
 

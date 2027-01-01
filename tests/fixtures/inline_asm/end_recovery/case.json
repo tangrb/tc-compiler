@@ -1,7 +1,7 @@
 {
   "case_id": "TC-ASM-0037",
   "directory": "end_recovery/",
-  "expectation": "`end` 尾随空白/TC 注释合法，多余 Token 报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`",
+  "expectation": "`end` 尾随空白合法；行尾注释使该行成为 raw line 并报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`",
   "subcases": [
     {
       "id": "TC-ASM-0037.01",
@@ -26,13 +26,13 @@
       ],
       "stdin": "",
       "stdout": "0\n",
-      "exit_code": 0,
+      "exit_code": 1,
       "trap": null,
-      "diagnostic": null,
+      "diagnostic": "TC_CE_SYNTAX",
       "assertions": [
         "cover:end.comment"
       ],
-      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.50.md",
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.54.md §2.2/§7.2",
       "contract_ids": [
         "ASM-C-010"
       ],
@@ -72,7 +72,7 @@
       "assertions": [
         "cover:end.extra_token"
       ],
-      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.50.md",
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.54.md §2.2/§7.2",
       "contract_ids": [
         "ASM-C-010"
       ],
@@ -112,7 +112,7 @@
       "assertions": [
         "cover:end.missing"
       ],
-      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.50.md",
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.54.md §2.2/§7.2",
       "contract_ids": [
         "ASM-C-010"
       ],
@@ -152,7 +152,7 @@
       "assertions": [
         "cover:end.trailing_whitespace"
       ],
-      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.50.md",
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.54.md §2.2/§7.2",
       "contract_ids": [
         "ASM-C-010"
       ],
@@ -190,9 +190,9 @@
       "trap": null,
       "diagnostic": "TC_CE_SYNTAX",
       "assertions": [
-        "`end` 尾随空白/TC 注释合法，多余 Token 报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`"
+        "`end` 尾随空白合法；行尾注释使该行成为 raw line 并报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`"
       ],
-      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.50.md",
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.54.md §2.2/§7.2",
       "contract_ids": [
         "ASM-C-010"
       ],
@@ -230,9 +230,9 @@
       "trap": null,
       "diagnostic": "TC_CE_SYNTAX",
       "assertions": [
-        "`end` 尾随空白/TC 注释合法，多余 Token 报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`"
+        "`end` 尾随空白合法；行尾注释使该行成为 raw line 并报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`"
       ],
-      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.50.md",
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.54.md §2.2/§7.2",
       "contract_ids": [
         "ASM-C-010"
       ],
@@ -270,9 +270,9 @@
       "trap": null,
       "diagnostic": "TC_CE_SYNTAX",
       "assertions": [
-        "`end` 尾随空白/TC 注释合法，多余 Token 报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`"
+        "`end` 尾随空白合法；行尾注释使该行成为 raw line 并报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`"
       ],
-      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.50.md",
+      "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.54.md §2.2/§7.2",
       "contract_ids": [
         "ASM-C-010"
       ],

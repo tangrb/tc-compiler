@@ -21,6 +21,7 @@
 
 #define TC_CLI_MAX_INCLUDE_ROOTS 32
 #define TC_CLI_MAX_SOURCE_ROOTS 32
+#define TC_CLI_MAX_CONDITIONS 256
 
 #define TC_CLI_TRACE_IR (1u << 0)
 #define TC_CLI_TRACE_CALL (1u << 1)
@@ -70,6 +71,8 @@ typedef struct {
     size_t nsource_roots;
     const char *include_roots[TC_CLI_MAX_INCLUDE_ROOTS];
     size_t ninclude_roots;
+    const char *conditions[TC_CLI_MAX_CONDITIONS];
+    size_t nconditions;
     TcOptLevel opt;
     int checked;
     int debug;

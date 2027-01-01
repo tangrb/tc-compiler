@@ -22,6 +22,7 @@
 #include "driver/aot_driver.h"
 #include "driver/cli.h"
 #include "driver/test_runner.h"
+#include "frontend/conditional.h"
 #include "project/init.h"
 #include "project/manifest.h"
 
@@ -348,7 +349,7 @@ static TcImplError guard_usage_output(void) {
 static int print_usage(FILE *stream) {
     return tc_cli_write(stream,
             "usage: tc --init-project [--] project_name\n"
-            "       tc --test [--test-timeout=<seconds>] [--] [test_name...]\n"
+            "       tc --test [--test-timeout=<seconds>] [--condition=<name>]... [--] [test_name...]\n"
             "       tc --help\n"
             "       tc --version\n");
 }
@@ -401,6 +402,8 @@ static int run(int argc, char **argv) {
     const char *timeout_text = NULL;
     uint64_t timeout_seconds = 0;
     size_t ntest_names = 0;
+    const char *conditions[TC_COND_MAX_NAMES];
+    size_t nconditions = 0;
     int timeout_seen = 0;
     int terminated = 0;
     int i;
@@ -492,6 +495,30 @@ static int run(int argc, char **argv) {
             timeout_text = arg + sizeof("--test-timeout=") - 1;
             continue;
         }
+        if (!terminated &&
+            strncmp(arg, "--condition=", sizeof("--condition=") - 1) == 0) {
+            const char *value = arg + sizeof("--condition=") - 1;
+            size_t index;
+            if (operation != TC_PROJECT_TEST) {
+                return usage_error("--condition requires --test");
+            }
+            for (index = 0u; index < nconditions; index++) {
+                if (strcmp(conditions[index], value) == 0) {
+                    break;
+                }
+            }
+            if (index != nconditions) {
+                continue;
+            }
+            if (nconditions >= TC_COND_MAX_NAMES) {
+                return usage_error("too many conditions");
+            }
+            if (!tc_condition_name_valid(value)) {
+                return usage_error("invalid condition name");
+            }
+            conditions[nconditions++] = value;
+            continue;
+        }
         if (!terminated && arg[0] == '-' && arg[1] != '\0') {
             return usage_error("unknown option");
         }
@@ -512,7 +539,8 @@ static int run(int argc, char **argv) {
         return tc_impl_error_exit(tc_project_init(project_name, stdout, stderr));
     }
     return tc_test_runner_run((const char *const *)(argv + 2), ntest_names,
-                              timeout_seconds, timeout_text);
+                              timeout_seconds, timeout_text,
+                              (const char *const *)conditions, nconditions);
 }
 
 int main(int argc, char **argv) {

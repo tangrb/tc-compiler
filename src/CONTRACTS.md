@@ -8,9 +8,9 @@ governed by [the design](../docs/designs/TC原生编译器设计说明书-0.0.46
 [0.0.50 inline assembly/runtime intrinsics design](../docs/designs/TC内联汇编与运行时Intrinsics设计-0.0.50.md).
 
 The 0.0.54 M0 contract is frozen. Version constants and the current 95-code
-diagnostic tables are migrated; G17a module-path and G17b enum product behavior
-are implemented, while G17c conditional-compilation and G17d dynamic-memory
-product behavior are not implemented. The released
+diagnostic tables are migrated; G17a module-path, G17b enum and G17c
+conditional-compilation product behavior are implemented, while G17d
+dynamic-memory product behavior is not implemented. The released
 0.0.50 raw-asm/intrinsic interfaces, four-profile B0 baseline and product suites
 remain implemented. Private intrinsic helper signatures and calling conventions
 are implementation details, not a public ABI.
@@ -41,7 +41,8 @@ runtime trap seam).  `frontend/` owns the LEX/SYN/IMPORT/SEM pipeline.
 | IR finalization/print | `frontend/irgen.h`, `frontend/sem_internal.h`, `ir/print.h`, `ir/print.c` | frontend/IR | flat `TcInstr`/`TcUnit`/`TcIR` materialization from parse IR + SEM + CT; deterministic text dump | VM/AOT, L1 tests |
 | Platform profile | `runtime/profile.h`, `runtime/profile.c` | runtime/driver | W∈{32,64}; five non-overlapping regions excluding address 0; `D≥1`; `disable_icf == 1`; stack/pointer alignment from `TcTargetDesc`; checked build only adds UB checks | VM, AOT, tests |
 | Runtime seams | `runtime/io.h`, `runtime/alloc.h`, `runtime/trap.h`, `runtime/module_loader.h` | runtime | all-or-nothing sink; short-read/EOF/error source; allocator sizes are target-W; trap gets first error + line; device runtime resolves no imports | VM, AOT, freestanding |
-| Diagnostics | `diagnostic/codes.h`, `diagnostic/diagnostic.h`, `diagnostic/diagnostic.c`, generated `diagnostic/table.c` | diagnostic (cross-cutting) | closed 95 codes (80 `TC_CE_*` + 15 `TC_RE_*`); conditional-compilation codes are registered but not yet emitted pending G17c; stage and report stage; 1-based positions; first-diagnostic comparator; `TC_ERR_OUT_OF_MEMORY` separate | all phases, VM |
+| Diagnostics | `diagnostic/codes.h`, `diagnostic/diagnostic.h`, `diagnostic/diagnostic.c`, generated `diagnostic/table.c` | diagnostic (cross-cutting) | closed 95 codes (80 `TC_CE_*` + 15 `TC_RE_*`); conditional-compilation codes are emitted by the selector; stage and report stage; 1-based positions; first-diagnostic comparator; `TC_ERR_OUT_OF_MEMORY` separate | all phases, VM |
+| Conditional compilation | `frontend/conditional.h`, `frontend/conditional.c`, `frontend/lex.*`, `frontend/parse.*`, `frontend/module.*`, `project/manifest.*`, `driver/cli.*`, `driver/frontend_driver.c`, `driver/aot_driver.c`, `driver/test_runner.c` | frontend/driver/project | closed `E = B ∪ X`; 256 caller names, 16384 bytes per name, 64 group/expression depth; directive state machine and raw-asm opacity; byte mask preserves original spans; selected Token hash is deterministic; conditional imports only; AOT pre-scan/frontend hash drift maps to 71 | LEX/SYN, module discovery, VM/AOT, `tc --test`, `tc-reduce` |
 | Zero pass | `contract/optimizer.h`, `contract/optimizer.c` | contract (frontend/backend consumers) | O0 and O2 run zero IR passes; `@fast`/`@fast_math` recorded only; `@inline`/`@noinline` stored only | VM, AOT |
 | Build/CLI | `driver/cli.h`, `driver/cli.c`, `driver/tc.c`, `driver/profile_select.h`, `src/CMakeLists.txt` | build | private static `tc_core`; exactly `tc`/`tc-vm`/`tc-aot`; no install/public C ABI; one implementation-error exit mapping | tools, tests |
 | AOT workspace | `driver/aot_workspace.h`, `driver/aot_workspace.c` | driver | private per-invocation workspace and temporary-file lifecycle; directory-fd-relative nofollow creation; identity-checked cleanup; no artifact publication | AOT driver, output/temp-file tests |
@@ -378,6 +379,25 @@ contract check.
   OOM map to 70, malformed/field/path input maps to 2, and size/growth limit
   failures map to 71. A bad nearest manifest is an error, not a reason to search
   outward again.
+- `tc.project` v2 accepts repeatable `condition = "NAME"` fields. The compiler
+  CLI accepts repeatable `--condition=NAME`; `tc --test` accepts the same form
+  after `--test`. Names use the ASCII `IDENT` shape, reject `_` and the `TC_`
+  prefix, are at most 16384 bytes, and form an order-independent set of at most
+  256 entries after deduplication. Invalid input is usage exit 2.
+- The condition environment is computed once from the bound profile, execution
+  mode, checked state and caller set. It never reads host environment, time,
+  random values, cwd or optimization level. `TC_STATIC`/`TC_VM`/`TC_AOT` and
+  `TC_CHECKED`/`TC_UNCHECKED` each have exactly one true member.
+- Conditional selection runs before ordinary tokenization and import discovery.
+  Inactive branches retain directive/condition syntax checks and whole-file
+  encoding checks, but suppress ordinary tokens, imports and later diagnostics.
+  Raw asm bodies are opaque to directive scanning. The selector preserves file
+  identity and physical line/column spans and records a deterministic selected
+  Token hash.
+- AOT pre-scan and frontend selection use the same environment and selected
+  Token hash. A missing input or hash mismatch fails closed with implementation
+  exit 71. `tc --test` passes the same environment to pre-scan and workers, and
+  `tc-reduce` forwards caller condition options to every candidate.
 - Init canonicalizes cwd and never creates a child directory named after the
   project. Its fixed order is name validation, `tc.project` precheck, `tests`
   precheck, joint fd1/fd2/target identity checks, directory creation, six target
@@ -893,8 +913,8 @@ implementation error; allocation failure follows the common OOM path.
 ### 0.0.54 frozen target internals
 
 These are internal target contracts migrated from the frozen 0.0.54 standard.
-Implementation status is summarized in the status table below: G17a/G17b product
-behavior is implemented, while G17c/G17d remain unimplemented.
+Implementation status is summarized in the status table below: G17a/G17b/G17c
+product behavior is implemented, while G17d remains unimplemented.
 
 - Type identity uses interned type objects (kind plus parameters). Symbols,
   bindings, values and analysis expectation types hold stable shared type
@@ -1276,8 +1296,8 @@ Current implementation status:
 | 0.0.52 frontend-memory tooling and optimization | default-off host statistics, deterministic fixtures/reports, stdio/TTY preflight, parse/DI/lifecycle optimization, retained indexes, stable CT results, deep IR freeze, reproducible builds, W32/W64 DI and evidence bundle v2 implemented; G16a/G16b PASS and released in v0.0.52 |
 | 0.0.53 compile-performance architecture | deterministic fixtures/reports, private operation/resource counters, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry, shared dynamic AOT source-file tables, Bfc/fit reports, formal mutations and evidence-bundle tooling implemented; G16c PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied |
 | 0.0.54 release catalog and evidence | tooling for the frozen M0 v2 contract is implemented: the release-train catalog records immutable gate evidence references; Gate/Phase/Release Evidence are separated; G17 verification checks typed contract files, provenance artifact hashes, closeout state and annotated tag-to-commit binding; measurement-host report derivation is available; Release Evidence dispatches candidate CI/ASan and release tags do not rerun the full CI/ASan matrix |
-| 0.0.54 language/G17 M0 v2 | language 0.0.54/contract 3, source-root/package identity, dotted module paths with legacy single-import compatibility, deterministic ordered import-prefix indexes shared by SEM/IRGen, minimal enums, conditional compilation, 95-code diagnostic table and G17a/G17b/G17c/G17d PhaseSpec/schemas frozen; G17a/G17b product behavior and signed evidence are complete; G17c/G17d product implementation not started |
-| 0.0.54 G17c contracts | closed condition environment, `cond_expr`, directive/Token selection, conditional imports, source-span preservation and four conditional diagnostics are frozen; product implementation not started |
+| 0.0.54 language/G17 M0 v2 | language 0.0.54/contract 3, source-root/package identity, dotted module paths with legacy single-import compatibility, deterministic ordered import-prefix indexes shared by SEM/IRGen, minimal enums, conditional compilation, 95-code diagnostic table and G17a/G17b/G17c/G17d PhaseSpec/schemas frozen; G17a/G17b product behavior and signed evidence are complete; G17c product behavior is implemented without a gate tag; G17d product implementation not started |
+| 0.0.54 G17c contracts | closed condition environment, `cond_expr`, directive/Token selection, conditional imports, source-span preservation, deterministic selected-Token identity and four conditional diagnostics are implemented; focused tests, independent oracle and six formal mutations pass; gate evidence/tag not generated |
 | 0.0.54 G17d contracts | SLI/type-descriptor/metadata/object-handle/allocator schemas define typed alloc/free, per-profile type layouts, internal slot generations, bare-pointer no-provenance limits, checked shadow and explicit heap/metadata budgets; product implementation not started |
 | resource-aware acceptance and closeout reuse | `TC_TEST_JOBS`/CTest resource groups, deterministic acceptance sharding/resume, JSON/JUnit evidence, timing reports and identity-matched closeout gate reuse implemented as test infrastructure |
 

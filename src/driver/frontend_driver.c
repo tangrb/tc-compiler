@@ -13,6 +13,7 @@
 #include "driver/aot_driver.h"
 #include "driver/observe.h"
 #include "driver/profile_select.h"
+#include "frontend/conditional.h"
 #include "frontend/input.h"
 #include "frontend/module.h"
 #include "frontend/parse.h"
@@ -442,8 +443,55 @@ static int print_vm_trap(const char *tool_name, const TcCliOptions *options,
     return TC_EXIT_DIAGNOSTIC;
 }
 
+static TcImplError build_condition_env(const TcCliOptions *options,
+                                       const TcProjectManifest *manifest,
+                                       const TcPlatformProfile *profile, int aot,
+                                       TcArena *arena, TcConditionEnv *out) {
+    const char **names = NULL;
+    size_t nnames = 0u;
+    TcImplError impl;
+    memset(out, 0, sizeof(*out));
+    impl = tc_condition_set_merge(
+        arena, (const char *const *)manifest->conditions,
+        manifest->nconditions, options->conditions, options->nconditions,
+        &names, &nnames);
+    if (impl != TC_IMPL_OK) {
+        return impl;
+    }
+    out->names = names;
+    out->nnames = nnames;
+    out->word_size = profile->addr_width;
+    out->checked = profile->checked_build;
+    if (options->syntax_only || options->sem_only || options->static_only) {
+        out->mode = TC_COND_STATIC;
+        out->target = TC_COND_TARGET_NONE;
+        out->platform = TC_COND_PLATFORM_NONE;
+    } else if (aot) {
+        const char *target = profile->target->name;
+        out->mode = TC_COND_AOT;
+        if (strncmp(target, "aarch64-", 8u) == 0) {
+            out->target = TC_COND_TARGET_AARCH64;
+        } else if (strncmp(target, "arm32-", 6u) == 0) {
+            out->target = TC_COND_TARGET_ARM32;
+        } else if (strncmp(target, "riscv32-", 8u) == 0) {
+            out->target = TC_COND_TARGET_RISCV32;
+        }
+        if (strstr(target, "linux-user") != NULL) {
+            out->platform = TC_COND_PLATFORM_LINUX_USER;
+        } else if (strstr(target, "baremetal") != NULL) {
+            out->platform = TC_COND_PLATFORM_BAREMETAL;
+        }
+    } else {
+        out->mode = TC_COND_VM;
+        out->target = TC_COND_TARGET_NONE;
+        out->platform = TC_COND_PLATFORM_NONE;
+    }
+    return TC_IMPL_OK;
+}
+
 static int run_syntax_only(const char *tool_name, const TcCliOptions *options,
-                           const TcProjectPaths *paths) {
+                           const TcProjectPaths *paths,
+                           const TcConditionEnv *conditions) {
     TcSourceBytes source;
     TcParseModule *module = NULL;
     TcFrontendDiag diag;
@@ -479,8 +527,9 @@ static int run_syntax_only(const char *tool_name, const TcCliOptions *options,
         free(bound_path);
         return print_impl_error(tool_name, read_error, display);
     }
-    parsed = tc_parse_source(display, source.bytes, source.size,
-                             &module, &diag, &impl);
+    parsed = tc_parse_source_conditional(display, source.bytes, source.size,
+                                         tc_allocator_libc(), conditions,
+                                         &module, &diag, &impl);
     tc_source_free(&source);
     free(bound_path);
     if (parsed != 0) {
@@ -499,7 +548,7 @@ static int run_syntax_only(const char *tool_name, const TcCliOptions *options,
 }
 
 static int run_prepared(const char *tool_name, const TcCliOptions *options,
-                        const TcProjectPaths *paths, const TcAotStdio *stdio) {
+                        const TcProjectPaths *paths, TcAotStdio *stdio) {
     TcPlatformProfile profile;
     TcAnalysis *analysis = NULL;
     TcAotOutputs outputs;
@@ -518,6 +567,8 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
                strcmp(options->diag_format, "json") == 0;
     int result = TC_EXIT_OK;
     TcModuleRootSource root_source;
+    TcConditionEnv conditions;
+    TcArena condition_arena;
     int root_fd = -1;
     int root_parent_fd = -1;
     char *root_bound = NULL;
@@ -531,6 +582,7 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
     if (options == NULL || options->source == NULL) {
         return print_impl_error(tool_name, TC_IMPL_USAGE, NULL);
     }
+    tc_arena_init(&condition_arena, NULL);
     if (!tc_driver_select_profile(options->profile_seen ? options->profile_name
                                                         : paths->manifest->profile,
                                   &profile)) {
@@ -553,6 +605,13 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
                    : result;
     }
     profile.checked_build = options->checked ? 1 : 0;
+    impl = build_condition_env(options, paths->manifest, &profile, aot,
+                               &condition_arena, &conditions);
+    if (impl != TC_IMPL_OK) {
+        result = print_impl_error(tool_name, impl, NULL);
+        goto done;
+    }
+    stdio->roots.conditions = &conditions;
     impl = tc_aot_outputs_preflight(stdio, NULL, TC_ANALYSIS_IMPL, options,
                                     extra_inputs, nextra_inputs, paths->source,
                                     (const char *const *)paths->includes,
@@ -570,7 +629,7 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
                                     : print_impl_error(tool_name, impl, NULL);
     }
     if (options->syntax_only) {
-        result = run_syntax_only(tool_name, options, paths);
+        result = run_syntax_only(tool_name, options, paths, &conditions);
         goto done;
     }
     {
@@ -611,6 +670,7 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
     root_source.implicit_source_error = paths->implicit_source_error;
     root_source.stdlib_root = paths->stdlib_root;
     root_source.stdlib_fd = paths->stdlib_fd;
+    root_source.conditions = &conditions;
     if (options->sem_only) {
         analysis = tc_analyze_sem_only_source_mode(
             &root_source, &profile, profile.addr_width,
@@ -885,6 +945,7 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
     result = tc_aot_driver_run_prepared(stdio, analysis, &profile, options,
                                         extra_inputs, nextra_inputs, &outputs);
 done:
+    tc_arena_destroy(&condition_arena);
     tc_analysis_destroy(analysis);
     if (root_fd >= 0) {
         (void)close(root_fd);

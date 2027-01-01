@@ -47,6 +47,7 @@ typedef struct {
     TcImplError implicit_source_error;
     const char *stdlib_root;
     int stdlib_fd;
+    const TcConditionEnv *conditions;
     int implicit_source_active;
     int stdlib_active;
     uint32_t *stack;
@@ -1356,8 +1357,9 @@ static int parse_module_file(TcLoader *loader, const char *display_path,
             return 0;
         }
     }
-    parsed = tc_parse_source(display_path, source.bytes, source.size, &parse,
-                             &diag, &impl);
+    parsed = tc_parse_source_conditional(display_path, source.bytes, source.size,
+                                         tc_allocator_libc(), loader->conditions,
+                                         &parse, &diag, &impl);
     tc_source_free(&source);
     if (parsed != 0) {
         loader->graph->impl = impl != TC_IMPL_OK ? impl : TC_IMPL_INTERNAL;
@@ -1504,6 +1506,7 @@ static int load_module_one(TcLoader *loader, const char *path,
         return 0;
     }
     info.parse = parse;
+    info.selected_token_hash = parse->selected_token_hash;
     if (!graph_push_module(loader, &info, &id)) {
         tc_parse_module_destroy(parse);
         loader_oom(loader);
@@ -1800,11 +1803,16 @@ static int load_module_graph(TcLoader *loader, const char *path,
 static TcModuleGraph *graph_load_impl(const char *root_path,
                                       const char *const *include_roots,
                                       size_t ninclude_roots, TcPathContext *paths,
-                                      const TcModuleRootSource *source) {
+                                      const TcModuleRootSource *source,
+                                      const TcConditionEnv *conditions) {
     const TcAllocator *alloc = module_alloc();
     TcModuleGraph *graph =
         (TcModuleGraph *)alloc->alloc(alloc->ctx, sizeof(TcModuleGraph));
     TcLoader loader;
+    static const TcConditionEnv default_conditions = {
+        NULL, 0u, 64u, TC_COND_STATIC, TC_COND_TARGET_NONE,
+        TC_COND_PLATFORM_NONE, 0
+    };
     char *root_bound = NULL;
     char *root_identity = NULL;
     int root_fd = -1;
@@ -1835,6 +1843,10 @@ static TcModuleGraph *graph_load_impl(const char *root_path,
     memset(&loader, 0, sizeof(loader));
     loader.arena = &graph->arena;
     loader.graph = graph;
+    loader.conditions = source != NULL && source->conditions != NULL
+                            ? source->conditions
+                            : (conditions != NULL ? conditions
+                                                  : &default_conditions);
     loader.roots = include_roots;
     loader.nroots = ninclude_roots;
     loader.implicit_source_fd = -1;
@@ -1919,7 +1931,7 @@ static TcModuleGraph *graph_load(const char *root_path,
                                  const char *const *include_roots,
                                  size_t ninclude_roots, TcPathContext *paths) {
     return graph_load_impl(root_path, include_roots, ninclude_roots, paths,
-                           NULL);
+                           NULL, NULL);
 }
 
 TcModuleGraph *tc_module_graph_load_source(
@@ -1927,13 +1939,22 @@ TcModuleGraph *tc_module_graph_load_source(
     size_t ninclude_roots, TcPathContext *paths) {
     return source == NULL ? NULL
                           : graph_load_impl(source->path, include_roots,
-                                            ninclude_roots, paths, source);
+                                            ninclude_roots, paths, source,
+                                            NULL);
 }
 
 TcModuleGraph *tc_module_graph_load_with_paths(
     const char *root_path, const char *const *include_roots,
     size_t ninclude_roots, TcPathContext *paths) {
     return graph_load(root_path, include_roots, ninclude_roots, paths);
+}
+
+TcModuleGraph *tc_module_graph_load_with_paths_conditions(
+    const char *root_path, const char *const *include_roots,
+    size_t ninclude_roots, TcPathContext *paths,
+    const TcConditionEnv *conditions) {
+    return graph_load_impl(root_path, include_roots, ninclude_roots, paths,
+                           NULL, conditions);
 }
 
 TcModuleGraph *tc_module_graph_load(const char *root_path,

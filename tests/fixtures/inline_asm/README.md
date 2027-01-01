@@ -29,6 +29,7 @@
 - `diagnostic_positions.json` 冻结 7 个 asm 专用码的位置样本；loader 直接从源码校验 token 行列，产品首诊由前端测试验证。
 - `assertions` 中的 `cover:<id>` 是机器可读结构覆盖标记；fixture 与外部探针共同覆盖计划 §3.5 的 100 个要求。
 - CRLF、bare CR 与 `end` 尾随空格使用受控 LF 模板；loader 通过 `materialize_source()` 在 `.tmp/` 物化真实字节变体，避免在版本库中保留故意空白。
+- 当前 0.0.54 语料对 `TC-ASM-0037` 使用显式标准增量：raw body 行注释不透明，`end /// comment` 报告 `TC_CE_SYNTAX`；已发布的 0.0.50 计划保持历史原文。
 - 期望来源必须引用标准或计划，不得从当前编译器输出反填；正例 stdout、终止性、导入闭包、外部符号 stub 与诊断位置均由 loader 校验。
 
 ## 校验命令

@@ -6982,11 +6982,28 @@ static TcAnalysis *analyze_impl(const char *root_path,
     }
     memset(out_diag, 0, sizeof(*out_diag));
     *out_impl = TC_IMPL_OK;
-    graph = source != NULL
-                ? tc_module_graph_load_source(source, include_roots,
-                                              ninclude_roots, paths)
-                : tc_module_graph_load_with_paths(root_path, include_roots,
-                                                  ninclude_roots, paths);
+    {
+        TcConditionEnv conditions;
+        TcModuleRootSource source_copy;
+        const TcModuleRootSource *load_source = source;
+        memset(&conditions, 0, sizeof(conditions));
+        conditions.word_size = addr_width;
+        conditions.mode = TC_COND_STATIC;
+        conditions.target = TC_COND_TARGET_NONE;
+        conditions.platform = TC_COND_PLATFORM_NONE;
+        conditions.checked = profile->checked_build;
+        if (source != NULL && source->conditions == NULL) {
+            source_copy = *source;
+            source_copy.conditions = &conditions;
+            load_source = &source_copy;
+        }
+        graph = load_source != NULL
+                    ? tc_module_graph_load_source(load_source, include_roots,
+                                                  ninclude_roots, paths)
+                    : tc_module_graph_load_with_paths_conditions(
+                          root_path, include_roots, ninclude_roots, paths,
+                          &conditions);
+    }
     if (graph == NULL) {
         *out_status = TC_ANALYSIS_IMPL;
         *out_impl = TC_IMPL_OOM;
@@ -7415,6 +7432,17 @@ const char *tc_analysis_input_path(const TcAnalysis *analysis, size_t index) {
         return analysis->graph->failed_path;
     }
     return NULL;
+}
+
+uint64_t tc_analysis_input_selected_hash(const TcAnalysis *analysis, size_t index) {
+    if (analysis == NULL || analysis->graph == NULL ||
+        index >= tc_analysis_input_count(analysis)) {
+        return 0u;
+    }
+    if (index < analysis->graph->nmodules) {
+        return analysis->graph->modules[index].selected_token_hash;
+    }
+    return 0u;
 }
 
 const TcStructDef *tc_analysis_find_struct(const TcAnalysis *analysis,

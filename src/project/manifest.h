@@ -10,6 +10,7 @@
 #define TC_PROJECT_MAX_INCLUDE_ROOTS 32u
 #define TC_PROJECT_MAX_SOURCE_ROOTS 32u
 #define TC_PROJECT_MAX_ROOTS 32u
+#define TC_PROJECT_MAX_CONDITIONS 256u
 
 typedef struct {
     TcImplError impl;       /* map exits through tc_impl_error_exit */
@@ -30,6 +31,8 @@ typedef struct {
     size_t nsource_roots;
     char *includes[TC_PROJECT_MAX_INCLUDE_ROOTS];
     size_t ninclude_roots;  /* manifest roots, or the manifest's default src */
+    char *conditions[TC_PROJECT_MAX_CONDITIONS];
+    size_t nconditions;
 } TcProjectManifest;
 
 /* project_root must be the canonical directory that owns the manifest entry.

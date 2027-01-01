@@ -395,10 +395,10 @@ MUTANTS = [
         "name": "token-string-early-release",
         "file": "src/frontend/parse.c",
         "old": "    parse_module_body(parser, module);\n"
-               "    if (parser->nscratch != 0u) {",
+               "    if (lex.has_diag) {",
         "new": "    tc_arena_destroy(&module->token_arena);\n"
                "    parse_module_body(parser, module);\n"
-               "    if (parser->nscratch != 0u) {",
+               "    if (lex.has_diag) {",
         "target": "tc_frontend_memory_unit",
         "test": ["{build}/tests/tc_frontend_memory_unit", "parse-lifetimes"],
     },
@@ -468,10 +468,12 @@ MUTANTS = [
         "file": "src/driver/aot_driver.c",
         "old": "    queue->paths[queue->count] = canonical;\n"
                "    queue->identities[queue->count] = st;\n"
+               "    queue->selected_hashes[queue->count] = 0u;\n"
                "    close(fd);\n"
                "    queue->count++;",
         "new": "    queue->paths[queue->count] = canonical;\n"
                "    queue->identities[queue->count] = st;\n"
+               "    queue->selected_hashes[queue->count] = 0u;\n"
                "    queue->count++;",
         "target": "tc-aot",
         "test": [sys.executable, "tests/tools/frontend_memory_preflight_fd.py",

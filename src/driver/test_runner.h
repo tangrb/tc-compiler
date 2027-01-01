@@ -24,6 +24,7 @@ TcTestResolveStatus tc_test_runner_resolve_beneath(int anchor_fd,
 char *tc_test_runner_fd_path(int fd, struct stat *expected);
 
 int tc_test_runner_run(const char *const *test_names, size_t ntest_names,
-                       uint64_t timeout_seconds, const char *timeout_text);
+                       uint64_t timeout_seconds, const char *timeout_text,
+                       const char *const *conditions, size_t nconditions);
 
 #endif

@@ -2,6 +2,7 @@
 
 /* Shared compiler CLI parsing and implementation-error exit mapping. */
 #include "driver/cli.h"
+#include "frontend/conditional.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -161,6 +162,7 @@ int tc_cli_print_usage(FILE *stream, const char *tool_name) {
             "  --profile=<name>    platform profile (default aarch64-linux-user)\n"
             "  --source=<dir>      dotted-import source root (repeatable, order significant)\n"
             "  --include=<dir>     import search root (repeatable, order significant)\n"
+            "  --condition=<name>  caller condition name (repeatable, set semantics)\n"
             "  --opt=O0|O2         optimization level (zero-pass baseline; default O0)\n"
             "  --checked           enable checked-build UB access checks\n"
             "  --syntax-only       run LEX/SYN on the root module only; imports\n"
@@ -364,6 +366,34 @@ TcCliParseResult tc_cli_parse(int argc, char **argv, TcCliOptions *options,
                 continue;
             }
             options->include_roots[options->ninclude_roots++] = arg + 10;
+            continue;
+        }
+        if (!only_positional && strncmp(arg, "--condition=", 12) == 0) {
+            size_t index;
+            if (arg[12] == '\0') {
+                parse_error(options, "%s: missing value for --condition\n",
+                            tool_name);
+                continue;
+            }
+            for (index = 0u; index < options->nconditions; index++) {
+                if (strcmp(options->conditions[index], arg + 12) == 0) {
+                    break;
+                }
+            }
+            if (index != options->nconditions) {
+                continue;
+            }
+            if (options->nconditions >= TC_CLI_MAX_CONDITIONS) {
+                parse_error(options, "%s: too many conditions (max %d)\n",
+                            tool_name, TC_CLI_MAX_CONDITIONS);
+                continue;
+            }
+            if (!tc_condition_name_valid(arg + 12)) {
+                parse_error(options, "%s: invalid condition name '%s'\n",
+                            tool_name, arg + 12);
+                continue;
+            }
+            options->conditions[options->nconditions++] = arg + 12;
             continue;
         }
         if (!only_positional && strncmp(arg, "--opt=", 6) == 0) {

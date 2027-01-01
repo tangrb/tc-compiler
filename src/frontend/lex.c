@@ -21,6 +21,10 @@ typedef struct {
     TcArena *arena;
     TcStringPool *strings;
     TcLexResult *out;
+    const uint8_t *active;
+    const TcFrontendDiag *conditional_diag;
+    size_t conditional_diag_offset;
+    int conditional_stop;
 } TcLexer;
 
 /* ------------------------------------------------------------------------- */
@@ -1261,7 +1265,6 @@ static int lex_raw_asm(TcLexer *lx) {
         size_t next;
         size_t trim_start;
         size_t trim_end;
-        size_t comment = SIZE_MAX;
         while (content_end < size && bytes[content_end] != '\n' &&
                bytes[content_end] != '\r') {
             content_end++;
@@ -1275,15 +1278,8 @@ static int lex_raw_asm(TcLexer *lx) {
                 next++;
             }
         }
-        for (i = content_start; i + 2u < content_end; i++) {
-            if (bytes[i] == '/' && bytes[i + 1u] == '/' &&
-                bytes[i + 2u] == '/') {
-                comment = i;
-                break;
-            }
-        }
         trim_start = content_start;
-        trim_end = comment == SIZE_MAX ? content_end : comment;
+        trim_end = content_end;
         while (trim_start < trim_end &&
                (bytes[trim_start] == ' ' || bytes[trim_start] == '\t')) {
             trim_start++;
@@ -1427,8 +1423,122 @@ const TcToken *tc_lex_token_at(const TcLexResult *result, size_t index) {
     return (const TcToken *)tc_chunk_vec_at(&result->tokens, index);
 }
 
+static uint64_t lex_hash_bytes(uint64_t hash, const void *data, size_t size) {
+    const uint8_t *bytes = (const uint8_t *)data;
+    size_t i;
+    for (i = 0u; i < size; i++) {
+        hash ^= bytes[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+static uint64_t lex_hash_u32(uint64_t hash, uint32_t value) {
+    unsigned shift;
+    for (shift = 0u; shift < 32u; shift += 8u) {
+        hash ^= (uint8_t)(value >> shift);
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+static uint64_t lex_hash_u64(uint64_t hash, uint64_t value) {
+    unsigned shift;
+    for (shift = 0u; shift < 64u; shift += 8u) {
+        hash ^= (uint8_t)(value >> shift);
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+static uint64_t lex_selected_token_hash(const TcLexResult *result) {
+    uint64_t hash = UINT64_C(1469598103934665603);
+    size_t i;
+    for (i = 0u; i < result->count; i++) {
+        const TcToken *token = tc_lex_token_at(result, i);
+        hash = lex_hash_u32(hash, (uint32_t)token->kind);
+        hash = lex_hash_u32(hash, token->span.line);
+        hash = lex_hash_u32(hash, token->span.column);
+        if (token->kind == TC_TOK_IDENT || token->kind == TC_TOK_ANNOTATION) {
+            hash = lex_hash_bytes(hash, token->text, token->text_len);
+        } else if (token->kind == TC_TOK_MNEMONIC) {
+            hash = lex_hash_u32(hash, (uint32_t)token->u.mnemonic.op);
+            hash = lex_hash_u32(hash, (uint32_t)token->u.mnemonic.mode);
+            hash = lex_hash_u32(hash, (uint32_t)token->u.mnemonic.has_suffix);
+            hash = lex_hash_u32(hash, (uint32_t)token->u.mnemonic.combo_valid);
+        } else if (token->kind == TC_TOK_INT) {
+            hash = lex_hash_u32(hash, (uint32_t)token->u.integer.negative);
+            hash = lex_hash_u64(hash, token->u.integer.magnitude);
+            hash = lex_hash_u32(hash, (uint32_t)token->u.integer.has_unsigned_suffix);
+            hash = lex_hash_u32(hash, token->u.integer.radix);
+        } else if (token->kind == TC_TOK_FLOAT) {
+            hash = lex_hash_u32(hash, (uint32_t)token->u.flt.negative);
+            hash = lex_hash_u64(hash, token->u.flt.bits);
+            hash = lex_hash_u32(hash, token->u.flt.width);
+        } else if (token->kind == TC_TOK_INF) {
+            hash = lex_hash_u32(hash, (uint32_t)token->u.inf.negative);
+        } else if (token->kind == TC_TOK_ASM_BODY) {
+            size_t line;
+            hash = lex_hash_bytes(hash, token->u.asm_body.text,
+                                  token->u.asm_body.text_size);
+            hash = lex_hash_u32(hash, (uint32_t)token->u.asm_body.line_count);
+            for (line = 0u; line < token->u.asm_body.line_count; line++) {
+                hash = lex_hash_u32(hash,
+                                    token->u.asm_body.line_spans[line].span.line);
+                hash = lex_hash_u32(hash,
+                                    token->u.asm_body.line_spans[line].span.column);
+            }
+        }
+    }
+    return hash == 0u ? 1u : hash;
+}
+
 int tc_lex_intern(const char *file, const uint8_t *bytes, size_t size,
                   TcArena *arena, TcStringPool *strings, TcLexResult *out) {
+    return tc_lex_intern_conditional(file, bytes, size, arena, strings,
+                                     NULL, out);
+}
+
+static int lex_skip_inactive(TcLexer *lx) {
+    while (lx->offset < lx->size && lx->active != NULL &&
+           !lx->active[lx->offset]) {
+        if (lx->conditional_diag != NULL &&
+            lx->offset >= lx->conditional_diag_offset) {
+            return 1;
+        }
+        uint8_t c = lx->bytes[lx->offset];
+        if (c >= 0x80u) {
+            lx->offset++;
+            lx->column++;
+            while (lx->offset < lx->size && !lx->active[lx->offset] &&
+                   (lx->bytes[lx->offset] & 0xc0u) == 0x80u) {
+                lx->offset++;
+            }
+        } else {
+            lx->offset++;
+            lx->column++;
+        }
+    }
+    return 0;
+}
+
+static void lex_conditional_diagnostic(TcLexer *lx) {
+    lx->out->has_diag = 1;
+    lx->out->diag = *lx->conditional_diag;
+    lx->out->defer_diag = 1;
+    lx->out->diag_offset = lx->conditional_diag_offset;
+    lx->out->impl = TC_IMPL_OK;
+    lx->conditional_stop = 1;
+}
+
+int tc_lex_intern_conditional(const char *file, const uint8_t *bytes,
+                              size_t size, TcArena *arena,
+                              TcStringPool *strings,
+                              const TcConditionEnv *conditions,
+                              TcLexResult *out) {
+    TcConditionalResult selected;
+    int selected_result;
+    int track_hash = 0;
     TcLexer lx;
     if (out == NULL || arena == NULL || strings == NULL ||
         (bytes == NULL && size != 0)) {
@@ -1455,14 +1565,50 @@ int tc_lex_intern(const char *file, const uint8_t *bytes, size_t size,
     lx.arena = arena;
     lx.strings = strings;
     lx.out = out;
+    lx.active = NULL;
 
     if (tc_source_limit_violation(size) != NULL) {
         lex_impl_fail(&lx, TC_IMPL_INTERNAL);
         return -1;
     }
+    memset(&selected, 0, sizeof(selected));
+    if (conditions != NULL) {
+        selected_result = tc_conditional_select(file, bytes, size, conditions,
+                                                arena, &selected);
+        if (selected_result != 0) {
+            out->impl = selected.impl != TC_IMPL_OK ? selected.impl
+                                                    : TC_IMPL_INTERNAL;
+            return -1;
+        }
+        lx.active = selected.active;
+        track_hash = selected.has_conditional;
+        if (selected.has_diag) {
+            if (selected.defer_diag) {
+                lx.conditional_diag = &selected.diag;
+                lx.conditional_diag_offset = selected.diag_offset;
+            } else {
+                out->has_diag = 1;
+                out->diag = selected.diag;
+                out->impl = selected.impl;
+                return 0;
+            }
+        }
+    }
 
     while (lx.offset < lx.size) {
+        if (lx.conditional_diag != NULL &&
+            lx.offset >= lx.conditional_diag_offset) {
+            lex_conditional_diagnostic(&lx);
+            break;
+        }
         uint8_t c = lx.bytes[lx.offset];
+        if (lx.active != NULL && !lx.active[lx.offset]) {
+            if (lex_skip_inactive(&lx)) {
+                lex_conditional_diagnostic(&lx);
+                break;
+            }
+            continue;
+        }
         if (lx.asm_raw_active) {
             if (lex_raw_asm(&lx) != 0) {
                 return failure_exit(&lx);
@@ -1615,6 +1761,10 @@ int tc_lex_intern(const char *file, const uint8_t *bytes, size_t size,
         return 0;
     }
 
+    if (lx.conditional_diag != NULL && !lx.conditional_stop) {
+        lex_conditional_diagnostic(&lx);
+    }
+
     {
         TcToken token = token_at(&lx, TC_TOK_EOF, lx.line, lx.column);
         if (push_token(&lx, &token) != 0) {
@@ -1622,6 +1772,7 @@ int tc_lex_intern(const char *file, const uint8_t *bytes, size_t size,
         }
     }
     out->impl = TC_IMPL_OK;
+    out->selected_token_hash = track_hash ? lex_selected_token_hash(out) : 0u;
     return 0;
 }
 

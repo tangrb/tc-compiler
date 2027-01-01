@@ -143,6 +143,7 @@ def validate_manifest(value: dict, plan_text: str, known_codes: set[str]) -> dic
         "target_mismatch_subcases": 0,
     }
     for case, (case_id, directory, expectation) in zip(cases, expected_cases):
+        expectation = fixture_spec.current_case_expectation(case_id, expectation)
         require(set(case) == {"id", "directory", "expectation", "subcases"},
                 f"{case_id} case fields")
         require((case["id"], case["directory"], case["expectation"]) ==

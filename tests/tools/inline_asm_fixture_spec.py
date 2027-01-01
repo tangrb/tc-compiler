@@ -14,6 +14,24 @@ AOT_PROFILES = (
 VM_PROFILES = ("w32", "w64")
 ALL_PROFILES = AOT_PROFILES + VM_PROFILES
 SELECTORS = ("aarch64", "arm32", "riscv32")
+# The released 0.0.50 plan stays immutable; 0.0.54 makes raw-body line
+# comments opaque, so the current corpus carries this explicit delta.
+CURRENT_STANDARD_CASE_OVERRIDES = {
+    "TC-ASM-0037": {
+        "expectation": "`end` 尾随空白合法；行尾注释使该行成为 raw line 并报告 `TC_CE_SYNTAX`，缺 `end` 报告 `TC_CE_MISSING_END`",
+        "expectation_source": "TC开发计划-0.0.50.md 附录 A TC-ASM-0037；TC语言及编译器标准-0.0.54.md §2.2/§7.2",
+    },
+}
+
+
+def current_case_expectation(case_id: str, default: str) -> str:
+    return CURRENT_STANDARD_CASE_OVERRIDES.get(case_id, {}).get("expectation", default)
+
+
+def current_expectation_source(case_id: str, default: str) -> str:
+    return CURRENT_STANDARD_CASE_OVERRIDES.get(case_id, {}).get("expectation_source", default)
+
+
 TARGET_COMBOS = (
     ("aarch64", ("aarch64-linux-user", "aarch64-baremetal")),
     ("arm32", ("arm32-baremetal",)),

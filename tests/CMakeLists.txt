@@ -164,6 +164,11 @@ target_link_libraries(tc_enum_test PRIVATE tc_core)
 target_include_directories(tc_enum_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(tc_enum_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
 
+add_executable(tc_conditional_test unit/conditional_test.c)
+target_link_libraries(tc_conditional_test PRIVATE tc_core)
+target_include_directories(tc_conditional_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(tc_conditional_test PRIVATE -Wall -Wextra -Werror -Wpedantic)
+
 add_executable(tc_project_init_fault_test project/init_fault_driver.c)
 target_link_libraries(tc_project_init_fault_test PRIVATE tc_core)
 target_include_directories(tc_project_init_fault_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -187,6 +192,7 @@ add_test(NAME frontend.module_path COMMAND tc_module_path_test)
 add_test(NAME frontend.enum COMMAND tc_enum_test frontend)
 add_test(NAME ct.enum COMMAND tc_enum_test ct)
 add_test(NAME ir.enum COMMAND tc_enum_test ir)
+add_test(NAME frontend.conditional COMMAND tc_conditional_test)
 add_test(NAME frontend.memory_unit COMMAND tc_frontend_memory_unit)
 add_test(NAME sem.unit COMMAND tc_sem_test)
 add_test(NAME ct.unit COMMAND tc_ct_test)
@@ -262,6 +268,15 @@ add_test(NAME adversarial.enum
                  --output-dir ${PROJECT_SOURCE_DIR}/.tmp/g17b-mutations)
 set_tests_properties(adversarial.enum PROPERTIES
                       LABELS "adversarial;toolchain;aot;slow" TIMEOUT 900 RUN_SERIAL TRUE)
+add_test(NAME adversarial.conditional
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/conditional_adversary.py
+                 --check --jobs ${TC_TEST_JOBS}
+                 --tc-vm $<TARGET_FILE:tc-vm>
+                 --tc-aot $<TARGET_FILE:tc-aot>
+                 --output-dir ${PROJECT_SOURCE_DIR}/.tmp/g17c-mutations)
+set_tests_properties(adversarial.conditional PROPERTIES
+                      LABELS "adversarial;toolchain;aot;slow" TIMEOUT 900 RUN_SERIAL TRUE)
 add_test(NAME adversarial.security_hardening
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/security_hardening.py
@@ -336,6 +351,11 @@ add_test(NAME project.module_path
                  ${CMAKE_CURRENT_SOURCE_DIR}/project/module_path_test.py --check
                  $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot> $<TARGET_FILE:tc>)
 set_tests_properties(project.module_path PROPERTIES LABELS "project;toolchain;fast" TIMEOUT 180)
+add_test(NAME project.conditional
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/project/conditional_test.py --check
+                 $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot> $<TARGET_FILE:tc>)
+set_tests_properties(project.conditional PROPERTIES LABELS "project;toolchain;fast" TIMEOUT 180)
 add_test(NAME project.init_fault
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/project/init_fault_test.py
@@ -361,6 +381,11 @@ add_test(NAME toolchain.g17_contract
                  ${CMAKE_CURRENT_SOURCE_DIR}/tools/g17_contract.py
                  --selftest)
 set_tests_properties(toolchain.g17_contract PROPERTIES
+                     LABELS "toolchain;fast" TIMEOUT 120)
+add_test(NAME toolchain.conditional_oracle
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/conditional_oracle.py)
+set_tests_properties(toolchain.conditional_oracle PROPERTIES
                      LABELS "toolchain;fast" TIMEOUT 120)
 add_test(NAME toolchain.g11_evidence
          COMMAND ${Python3_EXECUTABLE}
@@ -656,6 +681,11 @@ add_test(NAME conformance.enum
                  ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/enum_cases.py
                  --suite conformance --check $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>)
 set_tests_properties(conformance.enum PROPERTIES LABELS "conformance;toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE)
+add_test(NAME conformance.conditional
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/conformance/tools/conditional_cases.py
+                 --check $<TARGET_FILE:tc-vm> $<TARGET_FILE:tc-aot>)
+set_tests_properties(conformance.conditional PROPERTIES LABELS "conformance;toolchain;slow" TIMEOUT 900 RUN_SERIAL TRUE)
 
 add_test(
     NAME docs.cleanup
@@ -1534,6 +1564,7 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name STREQUAL "project.paths_aot" OR
        tc_test_name MATCHES "^conformance\\.s(7|8|9|10|12)_" OR
        tc_test_name STREQUAL "conformance.enum" OR
+       tc_test_name STREQUAL "conformance.conditional" OR
        tc_test_name STREQUAL "conformance.abi_reverse" OR
        tc_test_name MATCHES "^determinism\\.s(7|8|9|10|11|12)$" OR
        tc_test_name MATCHES "^conformance\\.s11_(artifact|runtime_alloc)$" OR
@@ -1570,8 +1601,10 @@ foreach(tc_test_name IN LISTS tc_test_names)
        tc_test_name MATCHES "^determinism\\.s(11|12)$" OR
        tc_test_name STREQUAL "conformance.s12_inline_asm" OR
        tc_test_name STREQUAL "conformance.enum" OR
+       tc_test_name STREQUAL "conformance.conditional" OR
         tc_test_name MATCHES "^adversarial\\.(runtime_layout|inline_asm|frontend_source_file|module_path)$" OR
        tc_test_name STREQUAL "adversarial.enum" OR
+       tc_test_name STREQUAL "adversarial.conditional" OR
        tc_test_name MATCHES "^adversarial\\.backend_efficiency_m(2|4)$" OR
        tc_test_name STREQUAL "harness.selftest_stress" OR
        tc_test_name STREQUAL "toolchain.arena_prototype" OR

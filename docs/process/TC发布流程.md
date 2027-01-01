@@ -28,7 +28,7 @@
 | R3 | G20、G21、G22 | `v0.0.59` |
 | R4 | G23a、G23b（条件）、G24 | `v0.0.61` |
 
-R2 当前状态：G16c 已 PASS；0.0.54/G17 M0 已冻结，M1a/G17a 已关闭。M1b/G17b 已实现并通过六项聚焦测试、独立 Oracle、五项正式变异、扩展对抗与收尾验证，覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed。M2/G17c 条件编译与 M3–M5/G17d 动态内存契约已冻结，尚未实现。
+R2 当前状态：G16c 已 PASS；0.0.54/G17 M0 已冻结，M1a/G17a 已关闭。M1b/G17b 已实现并通过六项聚焦测试、独立 Oracle、五项正式变异、扩展对抗与收尾验证，覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed。M2/G17c 条件编译产品、独立 Oracle 与六项正式变异已完成，未创建 gate tag；M3–M5/G17d 动态内存契约已冻结，尚未实现。
 
 ## 3. Tag 规则
 

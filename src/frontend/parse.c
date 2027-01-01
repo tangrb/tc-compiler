@@ -1977,6 +1977,21 @@ int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
                                    TcParseModule **out_module,
                                    TcFrontendDiag *out_diag,
                                    TcImplError *out_impl) {
+    static const TcConditionEnv default_conditions = {
+        NULL, 0u, 64u, TC_COND_STATIC, TC_COND_TARGET_NONE,
+        TC_COND_PLATFORM_NONE, 0
+    };
+    return tc_parse_source_conditional(path, bytes, size, alloc,
+                                       &default_conditions, out_module,
+                                       out_diag, out_impl);
+}
+
+int tc_parse_source_conditional(const char *path, const uint8_t *bytes,
+                                size_t size, const TcAllocator *alloc,
+                                const TcConditionEnv *conditions,
+                                TcParseModule **out_module,
+                                TcFrontendDiag *out_diag,
+                                TcImplError *out_impl) {
     TcParseModule *module;
     TcLexResult lex;
     TcParser *parser;
@@ -2007,8 +2022,9 @@ int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
         tc_parse_module_destroy(module);
         return -1;
     }
-    if (tc_lex_intern(module->path, bytes, size, &module->token_arena,
-                      &module->strings, &lex) != 0) {
+    if (tc_lex_intern_conditional(module->path, bytes, size,
+                                  &module->token_arena, &module->strings,
+                                  conditions, &lex) != 0) {
         *out_impl = lex.impl != TC_IMPL_OK ? lex.impl : TC_IMPL_INTERNAL;
         tc_parse_module_destroy(module);
         return -1;
@@ -2016,7 +2032,7 @@ int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
 #ifdef TC_FRONTEND_MEMORY_STATS
     tc_mem_stats_set_stage(TC_MEM_STAGE_PARSE);
 #endif
-    if (lex.has_diag) {
+    if (lex.has_diag && !lex.defer_diag) {
         *out_diag = lex.diag;
         out_diag->span.file = path;
         if (lex.impl != TC_IMPL_OK) {
@@ -2027,6 +2043,7 @@ int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
         tc_parse_module_destroy(module);
         return 0;
     }
+    module->selected_token_hash = lex.selected_token_hash;
 
     parser = (TcParser *)alloc->alloc(alloc->ctx, sizeof(*parser));
     if (parser == NULL) {
@@ -2048,10 +2065,18 @@ int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
         TcImplError failure_impl = parser->impl;
         *out_impl = failure_impl;
         if (parser->has_diag) {
-            *out_diag = parser->diag;
-            out_diag->span.file = path;
-            if (parser->diag.has_related) {
-                out_diag->related.file = path;
+            if (lex.has_diag &&
+                (lex.diag.span.line < parser->diag.span.line ||
+                 (lex.diag.span.line == parser->diag.span.line &&
+                  lex.diag.span.column <= parser->diag.span.column))) {
+                *out_diag = lex.diag;
+                out_diag->span.file = path;
+            } else {
+                *out_diag = parser->diag;
+                out_diag->span.file = path;
+                if (parser->diag.has_related) {
+                    out_diag->related.file = path;
+                }
             }
         }
         parse_scratch_release_all(parser);
@@ -2060,6 +2085,14 @@ int tc_parse_source_with_allocator(const char *path, const uint8_t *bytes,
         return failure_impl == TC_IMPL_OK ? 0 : -1;
     }
     parse_module_body(parser, module);
+    if (lex.has_diag) {
+        *out_diag = lex.diag;
+        out_diag->span.file = path;
+        parse_scratch_release_all(parser);
+        alloc->free(alloc->ctx, parser);
+        tc_parse_module_destroy(module);
+        return 0;
+    }
     if (parser->nscratch != 0u) {
         parse_scratch_release_all(parser);
         alloc->free(alloc->ctx, parser);

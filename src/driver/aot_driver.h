@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 
 #include "driver/cli.h"
+#include "frontend/conditional.h"
 #include "frontend/sem.h"
 #include "runtime/profile.h"
 
@@ -90,6 +91,7 @@ typedef struct {
     const char *const *include_roots;
     const int *include_fds;
     size_t ninclude_roots;
+    const TcConditionEnv *conditions;
 } TcAotRoots;
 
 struct TcAotStdio {

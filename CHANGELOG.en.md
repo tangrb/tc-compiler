@@ -8,7 +8,8 @@
 - Delivered M1a/G17a: source roots/packages, dotted module paths, the private `std.*` root and project/driver/diagnostic integration; the release catalog records G17a as `passed`.
 - Delivered M1b/G17b: minimal enums, nominal types, CT/IR lowering, four enum diagnostics, W32/W64 and four-profile AOT parity, expanded adversarial coverage, formal source mutations, closeout validation and a Gate Evidence workflow.
 - G17b signed evidence passes; annotated revision tag `gate-v0.0.54-g17b-r2` is bound to evidence commit `574c7808`, and the release catalog records G17b as `passed`.
-- M2/G17c conditional compilation and M3–M5/G17d dynamic memory are frozen but unimplemented; the R2 formal release remains `v0.0.56`.
+- Delivered M2/G17c conditional compilation: closed condition environment, `cond_expr`, directive/Token selection, conditional imports, manifest/CLI condition inputs, AOT/`tc --test`/`tc-reduce` integration, original spans and four conditional diagnostics. The independent Oracle and `G17-MUT-19`–`G17-MUT-24` pass; no gate tag is created.
+- M3–M5/G17d dynamic memory is frozen but unimplemented; the R2 formal release remains `v0.0.56`.
 
 ## [0.0.52]
 

@@ -20,6 +20,7 @@
 #include <stdint.h>
 
 #include "frontend/diag.h"
+#include "frontend/conditional.h"
 #include "frontend/input.h"
 #include "frontend/string_pool.h"
 #include "frontend/vec.h"
@@ -143,7 +144,10 @@ typedef struct {
     size_t capacity;
     TcFrontendDiag diag;
     int has_diag;
+    int defer_diag;
+    size_t diag_offset;
     TcImplError impl; /* TC_IMPL_OK on success; OOM/INTERNAL otherwise */
+    uint64_t selected_token_hash;
 } TcLexResult;
 
 /* Tokenize source bytes for `file`.  All returned memory is arena owned.
@@ -154,6 +158,11 @@ int tc_lex(const char *file, const uint8_t *bytes, size_t size, TcArena *arena,
            TcLexResult *out);
 int tc_lex_intern(const char *file, const uint8_t *bytes, size_t size,
                   TcArena *arena, TcStringPool *strings, TcLexResult *out);
+int tc_lex_intern_conditional(const char *file, const uint8_t *bytes,
+                              size_t size, TcArena *arena,
+                              TcStringPool *strings,
+                              const TcConditionEnv *conditions,
+                              TcLexResult *out);
 const TcToken *tc_lex_token_at(const TcLexResult *result, size_t index);
 
 const char *tc_token_kind_name(TcTokenKind kind);

@@ -2,7 +2,7 @@
 
 ## 0. 文档定位
 
-- 文档状态：M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a/G17a 与 M1b/G17b 已通过签名 evidence 并在 catalog 中记为 passed。M2/G17c 条件编译的语义、诊断和机器可读契约已冻结，产品实现尚未开始；原 G17c 动态内存与 `std.mem` 顺延为 G17d。
+- 文档状态：M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a/G17a 与 M1b/G17b 已通过签名 evidence 并在 catalog 中记为 passed。M2/G17c 条件编译产品、测试与正式变异已实现，未创建 gate tag，gate 尚未关闭；原 G17c 动态内存与 `std.mem` 顺延为 G17d。
 - 前置条件：0.0.53 工具链与 G16c 已通过，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 - 工具链版本目标：`0.0.54`；语言版本目标：`0.0.54`；契约版本目标：`3`。
 - 验收门禁：G17a（Package 模型与模块路径）、G17b（枚举）、G17c（条件编译）、G17d（动态内存与 `std.mem`）；发布列车：R2，正式 Release 仍为 `v0.0.56`。
@@ -122,10 +122,32 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为条件导入必�
 - 在 LEX/SYN 闭包内实现 directive 扫描、嵌套、分支选择和 Token 屏蔽；
 - 保留原始文件身份、物理行列、linemap、DWARF 与 AOT source-file 表；
 - 仅让选中分支的 `import` 进入模块发现；AOT driver、`tc --test` 与前端共用选择结果；
-- 增加 `tc.project` v2 的 `conditions` 数组与 CLI `--condition NAME`；名称无序、重复幂等，`TC_` 前缀保留；
+- 增加 `tc.project` v2 的可重复 `condition = "NAME"` 与 CLI `--condition=NAME`；名称无序、重复幂等，`TC_` 前缀保留；
 - 新增 `TC_CE_COND_DIRECTIVE`、`TC_CE_COND_EXPRESSION`、`TC_CE_COND_UNKNOWN_NAME`、`TC_CE_COND_DEPTH`；
 - 完成条件环境、选择、模块图、诊断顺序与确定性 Oracle；
 - 生成 G17c evidence 和 `gate-v0.0.54-g17c`。
+
+#### M2 前置条件
+
+| 前置项 | 当前状态 | 证据或后续消费者 |
+|---|---|---|
+| G17a 模块路径与 source root | 已满足 | release catalog 为 passed，tag `gate-v0.0.54-g17a-r2` |
+| 标准 §2.8、95 码诊断与 PhaseSpec v3 | 已冻结 | 语言标准、PhaseSpec、schema 与 `toolchain.g17_contract` |
+| 条件输入语法与资源边界 | 已明确 | 条件编译设计 §2.2：`condition`、`--condition=NAME`、256 名称与 16384 字节单名上限 |
+| 调用入口模式位与预扫描一致性 | 已明确 | 条件编译设计 §2.4、§4.1 |
+| 测试矩阵、Oracle 与正式变异 | 已明确 | 条件编译设计 §8；`G17-OR-13`–`G17-OR-16`、`G17-MUT-19`–`G17-MUT-24` |
+| 产品测试与 Oracle 实现 | 已完成 | M2 四个计划 CTest 与独立 Oracle |
+| Gate Evidence 与 annotated tag | 未生成 | 未生成 tag；gate 保持未关闭 |
+
+当前状态为本地 E2–E3：条件编译产品行为、独立 Oracle 与正式变异已验证；未生成签名 Gate Evidence 或 annotated tag，不能宣称 G17c 已通过。
+
+#### M2 实施顺序
+
+1. 先绑定 `X`、profile、模式与 checked 状态，完成 manifest/CLI 用法错误和确定性身份测试；
+2. 实现私有条件选择器、`cond_expr`、directive 状态机、Token mask 与四个诊断；
+3. 接入 LEX/SYN、模块发现、AOT driver、`tc --test` 与 `tc-reduce`，验证预扫描一致；
+4. 验证原始行列、linemap、DWARF、source-file 表和诊断 JSON；
+5. 完成独立 Oracle、正式变异、四 profile/双字长/checked 矩阵与 Gate Evidence。
 
 ### M3：G17d 动态内存基础（依赖 M2）
 
@@ -174,6 +196,20 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为条件导入必�
 | 契约 | PhaseSpec/schema/catalog/evidence | `toolchain.g17_contract`、`toolchain.release_catalog`、`toolchain.release_evidence` |
 
 新入口在 M0 冻结后注册；未实现前不计入当前 CTest 计数。
+
+### 5.1 M2/G17c 测试与验收矩阵
+
+| 验收面 | 计划入口 | 必需证据 |
+|---|---|---|
+| 条件环境与输入 | `frontend.conditional`、`project.conditional` | 内建真值表、`X` 并集/去重/规范序、manifest v1/v2、CLI 用法错误、256/257 与单名长度边界 |
+| Token 选择与诊断 | `frontend.conditional` | directive 状态机、`cond_expr` 优先级、未选中分支抑制、raw asm/注释边界、四码精确位置与首诊 |
+| 条件导入与调用入口 | `project.conditional`、`conformance.conditional` | 选中 import 闭包、未选中缺失/循环/重复抑制、AOT/`tc --test` 预扫描一致、模块实例只选择一次 |
+| 调试信息与确定性 | `conformance.conditional` | 原文件身份、物理行列、linemap/DWARF/source-file 表、相同 `E` 的 Token/IR/产物确定 |
+| 独立 Oracle | 计划 `tests/tools/conditional_oracle.py` | `G17-OR-13`–`G17-OR-16` 独立推导，不调用产品选择器 |
+| 正式对抗 | `adversarial.conditional` | `G17-MUT-19`–`G17-MUT-24` 全部杀死，另覆盖宿主环境、预扫描漂移和首诊攻击 |
+| Gate 出口 | 完整 CTest、全套对抗、ASan/UBSan、closeout、release audit | 签名 G17c Gate Evidence 与 annotated tag `gate-v0.0.54-g17c` |
+
+计划产物已创建、注册并由实际消费者执行；各产物的消费者与失败信号见条件编译设计 §8.1。
 
 ## 6. 独立 Oracle 与对抗
 

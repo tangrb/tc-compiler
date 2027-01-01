@@ -8,7 +8,7 @@
 回滚与身份检查；`tc --test` 已实现一层发现/筛选、fd 锚定 beneath 解析、严格侧车、
 私有只读快照、fork worker、超时、有界流捕获（实际 stdout 至多 1 MiB，完整比较不变）、
   结构化结果、报告与退出映射；空 `tests/` 目录安全报告 `0 tests`。
-编译器已消费 `tc.project` v1/v2、canonical 根、有序 source/include 根与工程根相对显示路径。
+编译器已消费 `tc.project` v1/v2、canonical 根、有序 source/include 根、工程根相对显示路径与 v2 `condition` 条件集合。
 后续 0.0.51–0.0.61 开发顺序见 `docs/plans/TC开发目标规划-0.0.51-0.0.61.md`；
 每个必需 gate 生成不可变回滚 tag：R0/G15 历史单 gate 使用 `gate-vX.Y.Z`，0.0.54 起所有 gate 统一使用 `gate-vX.Y.Z-g<gate>`；条件子 gate 未启动时 catalog 记为 `not_applicable` 并记录显式 N/A。正式 Release 按 R0–R4 列车批量执行，列车成员与 tag/commit 由 `docs/releases/trains.json` 统一登记，并验证所有 passed gate tag 为最终候选提交的祖先、N/A record 已绑定及最终候选的签名 Release Evidence。0.0.52 分为
 G16a/G16b；0.0.53 新增 G16c 编译性能架构与算法复杂度门禁，并作为 G17 的强制前置；0.0.54 分为 G17a source root/package 模型与点号模块路径、G17b 最小枚举、G17c 条件编译与 G17d SLI/类型描述符/metadata/内部槽位代际；0.0.55 建设固定深度 Region；
@@ -167,17 +167,19 @@ StepCode 始终加载本文件；按需工作流位于 `.stepcode/`，入口见
 - 0.0.54 发布重构已接入 Release Evidence 自动创建 tag/发布；Release Evidence 模式通过 `TC_RELEASE_MACOS_RUNNER` 选择专用 macOS runner，未设置时回退 `macos-15`。
 - 0.0.54/G17 M0 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举 SYN/SEM/CT/IR lowering、四个枚举诊断、W32/W64 与四 AOT profile 一致性，六项聚焦 CTest、独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed。枚举 `switch` 按底层整数映射，裸指针不承诺地址复用后的 provenance；M2/G17c 条件编译与 M3–M5/G17d 动态内存契约已冻结，产品行为尚未实现。Gate/Phase/Release Evidence 已分层，`g17_evidence.py`/`gate_evidence.py`/`release_gate_evidence.py` 提供语义校验，catalog 支持条件 gate `not_applicable` 与 N/A artifact。
 
+- 0.0.54/M2 G17c 产品行为已实现：封闭条件环境、`cond_expr`、directive/Token 选择、条件导入、manifest/CLI 条件输入、AOT/`tc --test`/`tc-reduce` 同步、原始 span 与四个条件诊断均已落地；独立 Oracle 与 `G17-MUT-19`–`G17-MUT-24` 正式变异通过。未创建 G17c gate tag，gate 尚未关闭。
+
 ### 实现边界与门禁
 
-- 版本：0.0.54 工具链、0.0.54 语言与契约 3 已落地；G17a/G17b 产品行为已实现，G17c/G17d 尚未实现。工具链版本不参与语言契约检查。
+- 版本：0.0.54 工具链、0.0.54 语言与契约 3 已落地；G17a/G17b/G17c 产品行为已实现，G17d 尚未实现。工具链版本不参与语言契约检查。
 - 实现语言：严格 C11（`CMAKE_C_EXTENSIONS=OFF`）；宿主构建要求 Clang，工具要求 POSIX 2008。
   编译器扩展与平台接口见 `src/CONTRACTS.md`。
 - 未实现：可选优化管线（SSA/regalloc/内联）；0.0.46 基线保持零 pass。
 - 门禁：G0–G15 PASS；G16a/G16b/G16c PASS；
   0.0.48、0.0.49、0.0.50、0.0.51、0.0.52 均已正式发布。
-   默认构建注册 CTest 总数 186（fast 101）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 202 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
-   PR 运行 fast/受影响测试；push/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟、隔离长分支与 G16c host-bound 性能证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑；Release tag 不重复完整矩阵。对抗套件注册 29 项（19 fast、10 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，共 30 项，见 `docs/gates/README.md`。
-- 诊断码：0.0.54 表为 95 个（80 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断与四个枚举诊断已实现，条件编译四码已注册但待 G17c 交付发射行为。
+   默认构建注册 CTest 总数 191（fast 104）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 207 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+   PR 运行 fast/受影响测试；push/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 运行并行 fast、代表性 AOT 冒烟、隔离长分支与 G16c host-bound 性能证据；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑；Release tag 不重复完整矩阵。默认对抗套件注册 29 项（19 fast、10 slow），统计构建注册 30 项（19 fast、11 slow）；按 `adversarial.*` 选择执行时另含 1 个 fixture setup，默认共 30 项、统计共 31 项，见 `docs/gates/README.md`。
+- 诊断码：0.0.54 表为 95 个（80 `TC_CE_*` + 15 `TC_RE_*`）；asm 专用诊断、四个枚举诊断与四个条件编译诊断均已实现发射。
 - 32/64 位均为目标；`usize`/`isize` 为平台字长类型。
 - 不提供 C 宿主公共库、嵌入 API/ABI；不要重新引入。三个入口只链接私有静态 `tc_core`。
 - 实现级退出码只由 `tc_impl_error_exit` 映射：OK→0、USAGE→2、IO/UNAVAILABLE/OOM→70、

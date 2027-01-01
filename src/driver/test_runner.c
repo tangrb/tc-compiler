@@ -27,6 +27,7 @@
 #include "driver/cli.h"
 #include "driver/profile_select.h"
 #include "frontend/input.h"
+#include "frontend/conditional.h"
 #include "frontend/module.h"
 #include "frontend/sem.h"
 #include "project/manifest.h"
@@ -113,6 +114,10 @@ typedef struct {
     int stderr_alias;
     int preflight_done;
     TcIdentity stdio_identity[3];
+    const char *const *conditions_input;
+    size_t nconditions_input;
+    TcArena condition_arena;
+    TcConditionEnv conditions;
 } TcTestRunner;
 
 typedef struct {
@@ -832,6 +837,18 @@ static int scan_add_module(TcTestRunner *runner, int fd, int parent_fd,
     return 1;
 }
 
+static int scan_raw_line_ends(const unsigned char *bytes, size_t size) {
+    size_t start = 0u;
+    size_t end = size;
+    while (start < end && (bytes[start] == ' ' || bytes[start] == '\t')) {
+        start++;
+    }
+    while (end > start && (bytes[end - 1u] == ' ' || bytes[end - 1u] == '\t')) {
+        end--;
+    }
+    return end - start == 3u && memcmp(bytes + start, "end", 3u) == 0;
+}
+
 static int scan_source_bytes(const unsigned char *bytes, size_t size,
                              const char *path, TcTestRunner *runner,
                              int parent_fd,
@@ -843,15 +860,35 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                              size_t *count, size_t *capacity,
                              TcImportVisit **visited, size_t *nvisited,
                              size_t *visited_capacity) {
+    TcArena arena;
+    TcConditionalResult selected;
+    TcLexResult lex;
+    size_t i;
     size_t offset = 0u;
+    int raw_asm = 0;
     int ok = 1;
-    while (ok && offset < size) {
-        TcArena arena;
-        TcLexResult lex;
+    memset(&lex, 0, sizeof(lex));
+    memset(&selected, 0, sizeof(selected));
+    tc_arena_init(&arena, NULL);
+    if (tc_conditional_select("", bytes, size, &runner->conditions, &arena,
+                              &selected) != 0) {
+        ok = runner_fail(runner,
+                         selected.impl == TC_IMPL_OOM ? TC_IMPL_OOM
+                                                      : TC_IMPL_INTERNAL,
+                         selected.impl == TC_IMPL_OOM ? "out of memory"
+                                                      : "conditional scan failed");
+        goto done;
+    }
+    if (selected.has_diag) {
+        memset(selected.active + selected.diag_offset, 1,
+               size - selected.diag_offset);
+    }
+    while (offset < size) {
         size_t chunk_start = offset;
         size_t end = offset;
         size_t chunk_end;
-        size_t i;
+        size_t content_end;
+        int active = 0;
         for (;;) {
             while (end < size && bytes[end] != '\n' && bytes[end] != '\r') {
                 end++;
@@ -867,24 +904,41 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
             }
             break;
         }
+        content_end = end;
         chunk_end = end;
         if (end < size) {
             if (bytes[end] == '\r' && end + 1u < size &&
                 bytes[end + 1u] == '\n') {
-                chunk_end = end + 2u;
+                chunk_end += 2u;
             } else {
-                chunk_end = end + 1u;
+                chunk_end++;
             }
         }
+        if (raw_asm) {
+            if (scan_raw_line_ends(bytes + chunk_start, content_end - chunk_start)) {
+                raw_asm = 0;
+            }
+            offset = chunk_end;
+            continue;
+        }
+        for (i = chunk_start; i < content_end; i++) {
+            if (selected.active[i]) {
+                active = 1;
+                break;
+            }
+        }
+        if (!active) {
+            offset = chunk_end;
+            continue;
+        }
         memset(&lex, 0, sizeof(lex));
-        tc_arena_init(&arena, NULL);
         (void)tc_lex("", bytes + chunk_start, chunk_end - chunk_start,
                      &arena, &lex);
         if (lex.impl == TC_IMPL_OOM) {
             ok = runner_fail(runner, TC_IMPL_OOM, "out of memory");
             goto done;
         }
-        for (i = 0u; ok && i + 1u < lex.count; i++) {
+    for (i = 0u; ok && i + 1u < lex.count; i++) {
             const TcToken *keyword = tc_lex_token_at(&lex, i);
             const TcToken *name = tc_lex_token_at(&lex, i + 1u);
             const char *components[TC_FRONTEND_MAX_MODULE_COMPONENTS];
@@ -1021,10 +1075,28 @@ static int scan_source_bytes(const unsigned char *bytes, size_t size,
                 free(named);
             }
         }
-done:
-        tc_arena_destroy(&arena);
+        if (!lex.has_diag) {
+            int candidate = 0;
+            for (i = 0u; i < lex.count; i++) {
+                const TcToken *token = tc_lex_token_at(&lex, i);
+                if (token->kind == TC_TOK_IDENT && token->text != NULL &&
+                    strcmp(token->text, "asm") == 0 && i > 0u &&
+                    i + 2u < lex.count &&
+                    tc_lex_token_at(&lex, i - 1u)->kind == TC_TOK_EQ &&
+                    tc_lex_token_at(&lex, i + 1u)->kind == TC_TOK_DOT &&
+                    tc_lex_token_at(&lex, i + 2u)->kind == TC_TOK_IDENT) {
+                    candidate = 1;
+                }
+                if (token->kind == TC_TOK_THEN && candidate) {
+                    raw_asm = 1;
+                    break;
+                }
+            }
+        }
         offset = chunk_end;
     }
+done:
+    tc_arena_destroy(&arena);
     return ok;
 }
 
@@ -2154,6 +2226,28 @@ static int prepare_runner(TcTestRunner *runner, const char *const *filters,
         return runner_fail(runner, TC_IMPL_USAGE,
                            "project profile is not executable");
     }
+    {
+        const char **names = NULL;
+        size_t nnames = 0u;
+        TcImplError impl = tc_condition_set_merge(
+            &runner->condition_arena,
+            (const char *const *)runner->manifest->conditions,
+            runner->manifest->nconditions, runner->conditions_input,
+            runner->nconditions_input, &names, &nnames);
+        if (impl != TC_IMPL_OK) {
+            return runner_fail(runner, impl,
+                               impl == TC_IMPL_USAGE
+                                   ? "invalid condition name set"
+                                   : "out of memory");
+        }
+        runner->conditions.names = names;
+        runner->conditions.nnames = nnames;
+        runner->conditions.word_size = runner->profile.addr_width;
+        runner->conditions.mode = TC_COND_VM;
+        runner->conditions.target = TC_COND_TARGET_NONE;
+        runner->conditions.platform = TC_COND_PLATFORM_NONE;
+        runner->conditions.checked = runner->profile.checked_build;
+    }
     if (runner->manifest->nsource_roots + runner->manifest->ninclude_roots +
             1u > TC_PROJECT_MAX_ROOTS) {
         return runner_fail(runner, TC_IMPL_USAGE, "too many roots");
@@ -2248,6 +2342,7 @@ static void destroy_runner(TcTestRunner *runner) {
     free(runner->include_fds);
     free(runner->identities);
     tc_path_context_destroy(runner->paths);
+    tc_arena_destroy(&runner->condition_arena);
     tc_project_manifest_destroy(runner->manifest);
     if (runner->root_fd >= 0) {
         (void)close(runner->root_fd);
@@ -2510,6 +2605,7 @@ static void worker_main(TcTestRunner *runner, const TcTestCase *test,
     source.implicit_source_error = implicit_source_error;
     source.stdlib_root = stdlib_root;
     source.stdlib_fd = stdlib_fd;
+    source.conditions = &runner->conditions;
     analysis = tc_analyze_source_mode(
         &source, &runner->profile, runner->profile.addr_width, include_paths,
         ninclude_roots, runner->paths, 0, &status, &diag, &impl);
@@ -3881,7 +3977,8 @@ static int ensure_standard_fds(TcTestRunner *runner) {
 }
 
 int tc_test_runner_run(const char *const *test_names, size_t ntest_names,
-                       uint64_t timeout_seconds, const char *timeout_text) {
+                       uint64_t timeout_seconds, const char *timeout_text,
+                       const char *const *conditions, size_t nconditions) {
     TcTestRunner runner;
     size_t passed = 0u;
     size_t failed = 0u;
@@ -3893,6 +3990,9 @@ int tc_test_runner_run(const char *const *test_names, size_t ntest_names,
     runner.tests_fd = -1;
     runner.implicit_source_fd = -1;
     runner.stdlib_fd = -1;
+    runner.conditions_input = conditions;
+    runner.nconditions_input = nconditions;
+    tc_arena_init(&runner.condition_arena, NULL);
     ok = ensure_standard_fds(&runner);
     if (ok) {
         ok = prepare_runner(&runner, test_names, ntest_names, timeout_seconds,

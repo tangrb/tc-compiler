@@ -210,7 +210,8 @@ def subcase(case_id: str, index: int, source: str, content: str, *,
         "trap": trap,
         "diagnostic": diagnostic,
         "assertions": assertions or [],
-        "expectation_source": f"TC开发计划-0.0.50.md 附录 A {case_id}；TC语言及编译器标准-0.0.50.md",
+        "expectation_source": spec.current_expectation_source(
+            case_id, f"TC开发计划-0.0.50.md 附录 A {case_id}；TC语言及编译器标准-0.0.50.md"),
         "contract_ids": list(spec.CASE_CONTRACTS[case_id]),
         "test_ids": spec.tests_for(case_id),
         "asm_external_symbols": list(external or []),
@@ -507,7 +508,8 @@ def case_specs() -> dict[str, list[dict]]:
     cases["TC-ASM-0036"] = [subcase("TC-ASM-0036", 1, "main.tc",
         program_asm("aarch64", "nop", "in()"), diagnostic="TC_CE_ASM_OPERAND", exit_code=1)]
     cases["TC-ASM-0037"] = [
-        subcase("TC-ASM-0037", 1, "valid.tc", program_asm("aarch64", "nop").replace("    end\n", "    end /// done\n")),
+        subcase("TC-ASM-0037", 1, "valid.tc", program_asm("aarch64", "nop").replace("    end\n", "    end /// done\n"),
+                diagnostic="TC_CE_SYNTAX", exit_code=1),
         subcase("TC-ASM-0037", 2, "extra_token.tc", program_asm("aarch64", "nop").replace("    end\n", "    end extra\n"),
                 diagnostic="TC_CE_SYNTAX", exit_code=1),
         subcase("TC-ASM-0037", 3, "missing_end.tc", "#program\nunsafe then\n    var y: int32 = asm.aarch64 then\n        mov %0, #1\n",
@@ -683,6 +685,7 @@ def main() -> None:
     if set(specs) != set(expected):
         raise SystemExit(f"fixture authoring cases differ: {sorted(set(expected) ^ set(specs))}")
     for case_id, (directory, expectation) in expected.items():
+        expectation = spec.current_case_expectation(case_id, expectation)
         case_dir = FIXTURES / directory
         case_dir.mkdir(parents=True, exist_ok=True)
         subcases = []

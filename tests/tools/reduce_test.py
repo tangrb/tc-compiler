@@ -329,6 +329,16 @@ def main() -> int:
         check(result.returncode == 0 and result.stdout == aot_seed.read_bytes(),
               "tc-aot is authenticated and accepted")
 
+        conditional_seed = root / "conditional.tc"
+        write(conditional_seed,
+              b"#program\n#if defined(FOO) then\n"
+              b"const BAD: int32 = div int32, 1, 0\n"
+              b"#else\nconst OK: int32 = 1\n#end\n")
+        result = run(reducer, [str(conditional_seed), "--", vm, "--static-only",
+                               "--condition=FOO", "{}"], root)
+        check(result.returncode == 0 and b"const BAD" in result.stdout,
+              "tc-reduce forwards caller conditions to every candidate")
+
         mode = os.stat(output).st_mode & 0o777
         check(mode == 0o600, "result files are created with private permissions")
 

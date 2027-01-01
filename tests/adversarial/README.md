@@ -56,6 +56,7 @@ review obligations at PR, candidate and release layers.
 | `adversarial.frontend_source_file` | `frontend_source_file_adversary.py` | Duplicate references, forced FNV-1a collision chains and growth, 257-file dynamic growth, four-profile first-observation order, trap/location references, cross-root and object determinism, special display-name escaping and independent order-mutation rejection | `toolchain`, `aot`, `slow` |
 | `adversarial.module_path` | `module_path_adversary.py` | G17a source-root order/budgets, canonical and hardlink identity, shared static storage, alias duplicates, longest prefixes, reserved `std`, final-symlink fail-closed behavior, v1 lazy compatibility, AOT nested-input aliases, per-test `tc --test` isolation and first-match prescan, plus formal source mutations | `toolchain`, `slow` |
 | `adversarial.enum` | `enum_adversary.py` | All underlying types and sign/suffix/range boundaries, const_expr failures, forced value-hash collisions, cross-module CT start order, exact diagnostic positions, nominal/visibility rules, comparison/switch/sizeof edges, four-profile AOT ABI boundaries and formal `G17-MUT-14`–`G17-MUT-18` source mutations | `toolchain`, `aot`, `slow` |
+| `adversarial.conditional` | `conditional_adversary.py` | G17c directive/raw-asm boundaries, inactive charset and first-diagnostic ordering, expression/group depth, condition-set limits, host/cwd/optimization isolation, SEM/CT suppression, module-order propagation, nested AOT prescan aliases and formal `G17-MUT-19`–`G17-MUT-24` source mutations | `toolchain`, `aot`, `slow` |
 | `adversarial.filesystem` | `filesystem_adversary.py` | Output aliases, hardlinks, symlinks, FIFOs, stdio mixing and AOT workspace replacement fail-closed behavior | `toolchain`, `fast` |
 | `adversarial.security_hardening` | `security_hardening.py` | Huge-layout fail-closed behavior, import/diagnostic budgets, linear name checks, binary sidecar limit, test-runner root/entry type fail-closed behavior, same-UID/GID GDB access and privileged cross-user rejection | `toolchain`, `fast` |
 | `adversarial.release_workflow` | `release_workflow_adversary.py` | Release catalog/train identity, arbitrary phase-tag rejection, annotated gate-tag/evidence-commit binding, catalog gate-evidence dispatch, G17a/G17b evidence workflow structure and negative mutations, conditional gate/item N/A and completed records, Release Evidence-triggered tag creation, final evidence query/download/attestation, candidate ref/run identity, clean no-tags clone remote fetch, default read-only token permissions, isolated long-branch evidence wiring, direct tag lookup, manual-only draft recovery, no tag-matrix rerun, macOS host dependency and measurement identity, duplicate-release protection, CI/ASan build-artifact reuse, correctness/evidence lane completeness, matrix shard completeness, aggregate failure closure, closeout evidence reuse, shell syntax, review-evidence JSON/JUnit/worktree/output-identity integrity, toolchain fail-closed behavior and negative mutations | `toolchain`, `fast` |
@@ -113,10 +114,19 @@ sizeof edges and all underlying bit patterns. Its AOT surface adds signed and
 with repeated-assembly determinism. The five formal mutants must all be killed;
 evidence is written beneath `.tmp/g17b-mutations/`.
 
+The G17c conditional entry checks exact raw-asm termination (`end /// comment` is
+not a terminator), inactive-branch charset versus directive diagnostic ordering,
+64/65 expression and group depth, 256/257 condition-set boundaries, long names,
+host/cwd/optimization isolation, inactive SEM/CT suppression, selected duplicate
+declarations, condition propagation through imports, root/import diagnostic order
+and nested AOT pre-scan alias protection. The six formal mutants must all be
+killed; evidence is written beneath `.tmp/g17c-mutations/`.
+
 ## Mutation build strategy
 
 `adversarial.mutation`, `adversarial.runtime_layout`, `adversarial.enum`,
-`adversarial.module_path` and the ABI mutation audit reuse a private build tree.
+`adversarial.module_path`, `adversarial.conditional` and the ABI mutation audit
+reuse a private build tree.
 They delete the affected object, `libtc_core.a` and
 target binary, rebuild only the required target, and verify that the mutant
 binary or staged linker script changed before applying the kill criterion. A

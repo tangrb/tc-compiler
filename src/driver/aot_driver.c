@@ -501,6 +501,7 @@ static TcImplError check_stdio(const TcAotStdio *stdio,
 typedef struct {
     char **paths;
     struct stat *identities;
+    uint64_t *selected_hashes;
     size_t count;
     size_t capacity;
 } TcInputQueue;
@@ -512,6 +513,7 @@ static void input_queue_destroy(TcInputQueue *queue) {
     }
     free(queue->paths);
     free(queue->identities);
+    free(queue->selected_hashes);
     memset(queue, 0, sizeof(*queue));
 }
 
@@ -525,6 +527,16 @@ static int input_queue_seen(const TcInputQueue *queue, const char *canonical) {
     return 0;
 }
 
+static size_t input_queue_index(const TcInputQueue *queue, const char *path) {
+    size_t i;
+    for (i = 0u; i < queue->count; i++) {
+        if (strcmp(queue->paths[i], path) == 0) {
+            return i;
+        }
+    }
+    return SIZE_MAX;
+}
+
 static TcImplError input_queue_add_mode(TcInputQueue *queue, const char *path,
                                         const struct stat *identity,
                                         const char *resolved_path, int *found) {
@@ -534,6 +546,7 @@ static TcImplError input_queue_add_mode(TcInputQueue *queue, const char *path,
     TcImplError impl;
     char **fresh_paths;
     struct stat *fresh_identities;
+    uint64_t *fresh_hashes;
     size_t capacity;
 
     if (path == NULL) {
@@ -606,7 +619,8 @@ static TcImplError input_queue_add_mode(TcInputQueue *queue, const char *path,
         capacity = queue->capacity == 0u ? 8u : queue->capacity * 2u;
         if (capacity < queue->capacity ||
             capacity > SIZE_MAX / sizeof(*fresh_paths) ||
-            capacity > SIZE_MAX / sizeof(*fresh_identities)) {
+            capacity > SIZE_MAX / sizeof(*fresh_identities) ||
+            capacity > SIZE_MAX / sizeof(*fresh_hashes)) {
             free(canonical);
             close(fd);
             return TC_IMPL_OOM;
@@ -627,10 +641,19 @@ static TcImplError input_queue_add_mode(TcInputQueue *queue, const char *path,
             return TC_IMPL_OOM;
         }
         queue->identities = fresh_identities;
+        fresh_hashes = (uint64_t *)realloc(
+            queue->selected_hashes, capacity * sizeof(*fresh_hashes));
+        if (fresh_hashes == NULL) {
+            free(canonical);
+            close(fd);
+            return TC_IMPL_OOM;
+        }
+        queue->selected_hashes = fresh_hashes;
         queue->capacity = capacity;
     }
     queue->paths[queue->count] = canonical;
     queue->identities[queue->count] = st;
+    queue->selected_hashes[queue->count] = 0u;
     close(fd);
     queue->count++;
     return TC_IMPL_OK;
@@ -646,33 +669,24 @@ static TcImplError input_queue_add_checked(TcInputQueue *queue, const char *path
     return input_queue_add_mode(queue, path, identity, resolved_path, found);
 }
 
-static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
-                                    const char *display, TcArena *arena,
-                                     int importer_parent_fd,
-                                     const char *importer_path,
-                                     const TcAotRoots *roots,
-                                    const struct stat *identity,
-                                    const char *output_path,
-                                    TcInputQueue *queue,
-                                    int *starts_raw_asm) {
-    TcLexResult lexed;
+static TcImplError scan_import_tokens(const TcLexResult *lexed, size_t import_index,
+                                      TcArena *arena,
+                                      int importer_parent_fd,
+                                      const char *importer_path,
+                                      const TcAotRoots *roots,
+                                      const struct stat *identity,
+                                      const char *output_path,
+                                      TcInputQueue *queue) {
     TcImplError impl = TC_IMPL_OK;
-    size_t i;
-    int parsed;
-    memset(&lexed, 0, sizeof(lexed));
-    *starts_raw_asm = 0;
-    parsed = tc_lex(display, bytes, size, arena, &lexed);
-    if (parsed != 0) {
-        return lexed.impl;
-    }
-    if (lexed.count >= 2u && tc_lex_token_at(&lexed, 0)->kind == TC_TOK_IMPORT &&
-        tc_lex_token_at(&lexed, 1)->kind == TC_TOK_IDENT) {
+    if (import_index + 1u < lexed->count &&
+        tc_lex_token_at(lexed, import_index)->kind == TC_TOK_IMPORT &&
+        tc_lex_token_at(lexed, import_index + 1u)->kind == TC_TOK_IDENT) {
         const char *components[TC_FRONTEND_MAX_MODULE_COMPONENTS];
         size_t ncomponents = 0u;
-        size_t token_index = 1u;
+        size_t token_index = import_index + 1u;
         int valid = 1;
-        while (token_index < lexed.count) {
-            const TcToken *component = tc_lex_token_at(&lexed, token_index);
+        while (token_index < lexed->count) {
+            const TcToken *component = tc_lex_token_at(lexed, token_index);
             if (component->kind != TC_TOK_IDENT ||
                 ncomponents >= TC_FRONTEND_MAX_MODULE_COMPONENTS) {
                 valid = 0;
@@ -680,8 +694,8 @@ static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
             }
             components[ncomponents++] = component->text;
             token_index++;
-            if (token_index < lexed.count &&
-                tc_lex_token_at(&lexed, token_index)->kind == TC_TOK_DOT) {
+            if (token_index < lexed->count &&
+                tc_lex_token_at(lexed, token_index)->kind == TC_TOK_DOT) {
                 token_index++;
                 continue;
             }
@@ -747,40 +761,12 @@ static TcImplError scan_import_line(const uint8_t *bytes, size_t size,
             }
         }
     }
-    if (!lexed.has_diag) {
-        int candidate = 0;
-        for (i = 0; i < lexed.count; i++) {
-            const TcToken *token = tc_lex_token_at(&lexed, i);
-            if (token->kind == TC_TOK_IDENT && strcmp(token->text, "asm") == 0 &&
-                i > 0u && i + 2u < lexed.count &&
-                tc_lex_token_at(&lexed, i - 1u)->kind == TC_TOK_EQ &&
-                tc_lex_token_at(&lexed, i + 1u)->kind == TC_TOK_DOT &&
-                tc_lex_token_at(&lexed, i + 2u)->kind == TC_TOK_IDENT) {
-                candidate = 1;
-            }
-            if (token->kind == TC_TOK_THEN && candidate) {
-                *starts_raw_asm = 1;
-                break;
-            }
-        }
-    }
     return impl;
 }
 
-static int raw_asm_line_ends(const uint8_t *bytes, size_t size) {
-    size_t content_end = size;
-    size_t comment = SIZE_MAX;
-    size_t start;
-    size_t end;
-    size_t i;
-    for (i = 0; i + 2u < content_end; i++) {
-        if (bytes[i] == '/' && bytes[i + 1u] == '/' && bytes[i + 2u] == '/') {
-            comment = i;
-            break;
-        }
-    }
-    start = 0u;
-    end = comment == SIZE_MAX ? content_end : comment;
+static int aot_raw_line_ends(const uint8_t *bytes, size_t size) {
+    size_t start = 0u;
+    size_t end = size;
     while (start < end && (bytes[start] == ' ' || bytes[start] == '\t')) {
         start++;
     }
@@ -790,6 +776,95 @@ static int raw_asm_line_ends(const uint8_t *bytes, size_t size) {
     return end - start == 3u && memcmp(bytes + start, "end", 3u) == 0;
 }
 
+static TcImplError scan_imports_fallback(const uint8_t *bytes, size_t size,
+                                         TcArena *arena, int importer_parent_fd,
+                                         const char *importer_path,
+                                         const TcAotRoots *roots,
+                                         const struct stat *identity,
+                                         const char *output_path,
+                                         TcInputQueue *queue) {
+    size_t offset = 0u;
+    int raw_asm = 0;
+    while (offset < size) {
+        size_t chunk_start = offset;
+        size_t end = offset;
+        size_t chunk_end;
+        size_t content_end;
+        TcLexResult lexed;
+        size_t i;
+        TcImplError impl = TC_IMPL_OK;
+        for (;;) {
+            while (end < size && bytes[end] != '\n' && bytes[end] != '\r') {
+                end++;
+            }
+            if (end < size && end > chunk_start && bytes[end - 1u] == '\\') {
+                if (bytes[end] == '\r' && end + 1u < size &&
+                    bytes[end + 1u] == '\n') {
+                    end += 2u;
+                } else {
+                    end++;
+                }
+                continue;
+            }
+            break;
+        }
+        content_end = end;
+        chunk_end = end;
+        if (end < size) {
+            if (bytes[end] == '\r' && end + 1u < size &&
+                bytes[end + 1u] == '\n') {
+                chunk_end += 2u;
+            } else {
+                chunk_end++;
+            }
+        }
+        if (raw_asm) {
+            if (aot_raw_line_ends(bytes + chunk_start, content_end - chunk_start)) {
+                raw_asm = 0;
+            }
+            offset = chunk_end;
+            continue;
+        }
+        memset(&lexed, 0, sizeof(lexed));
+        if (tc_lex("", bytes + chunk_start, chunk_end - chunk_start,
+                   arena, &lexed) != 0) {
+            return lexed.impl != TC_IMPL_OK ? lexed.impl : TC_IMPL_INTERNAL;
+        }
+        for (i = 0u; i + 1u < lexed.count; i++) {
+            const TcToken *token = tc_lex_token_at(&lexed, i);
+            if (token->kind == TC_TOK_IMPORT &&
+                (i == 0u || tc_lex_token_at(&lexed, i - 1u)->kind == TC_TOK_NL)) {
+                impl = scan_import_tokens(&lexed, i, arena, importer_parent_fd,
+                                          importer_path, roots, identity,
+                                          output_path, queue);
+                if (impl != TC_IMPL_OK) {
+                    return impl;
+                }
+            }
+        }
+        if (!lexed.has_diag) {
+            int candidate = 0;
+            for (i = 0u; i < lexed.count; i++) {
+                const TcToken *token = tc_lex_token_at(&lexed, i);
+                if (token->kind == TC_TOK_IDENT && token->text != NULL &&
+                    strcmp(token->text, "asm") == 0 && i > 0u &&
+                    i + 2u < lexed.count &&
+                    tc_lex_token_at(&lexed, i - 1u)->kind == TC_TOK_EQ &&
+                    tc_lex_token_at(&lexed, i + 1u)->kind == TC_TOK_DOT &&
+                    tc_lex_token_at(&lexed, i + 2u)->kind == TC_TOK_IDENT) {
+                    candidate = 1;
+                }
+                if (token->kind == TC_TOK_THEN && candidate) {
+                    raw_asm = 1;
+                    break;
+                }
+            }
+        }
+        offset = chunk_end;
+    }
+    return TC_IMPL_OK;
+}
+
 static TcImplError scan_imports_fd(int fd, const char *path,
                                    const TcAotRoots *roots,
                                    const struct stat *identity,
@@ -797,11 +872,13 @@ static TcImplError scan_imports_fd(int fd, const char *path,
                                    TcInputQueue *queue) {
     TcSourceBytes source;
     TcArena arena;
+    TcLexResult lexed;
+    TcStringPool strings;
     int parent_fd = -1;
-    size_t start = 0u;
-    int raw_asm = 0;
+    size_t i;
     TcImplError impl;
     memset(&source, 0, sizeof(source));
+    memset(&lexed, 0, sizeof(lexed));
     tc_arena_init(&arena, NULL);
     {
         int status = tc_module_bound_parent(fd, path, &parent_fd);
@@ -831,56 +908,52 @@ static TcImplError scan_imports_fd(int fd, const char *path,
         tc_arena_destroy(&arena);
         return impl;
     }
-    while (start < source.size) {
 #ifdef TC_FRONTEND_MEMORY_STATS
-        tc_mem_stats_preflight_line();
-#endif
-        size_t end = start;
-        size_t length;
-        int starts_raw_asm = 0;
-        while (end < source.size) {
-            uint8_t c = source.bytes[end];
-            if (!raw_asm && c == '\\' && end + 1u < source.size &&
-                (source.bytes[end + 1u] == '\n' ||
-                 source.bytes[end + 1u] == '\r')) {
-                end += source.bytes[end + 1u] == '\r' &&
-                               end + 2u < source.size &&
-                               source.bytes[end + 2u] == '\n'
-                           ? 3u
-                           : 2u;
-                continue;
+    {
+        size_t line;
+        for (line = 0u; line < source.size; line++) {
+            if (source.bytes[line] == '\n' || source.bytes[line] == '\r') {
+                tc_mem_stats_preflight_line();
             }
-            if (c == '\n' || c == '\r') {
-                break;
-            }
-            end++;
-        }
-        length = end - start;
-        if (raw_asm) {
-            if (raw_asm_line_ends(source.bytes + start, length)) {
-                raw_asm = 0;
-            }
-        } else if (length != 0u) {
-            impl = scan_import_line(source.bytes + start, length, path, &arena,
-                                    parent_fd, path, roots,
-                                    identity, output_path, queue,
-                                    &starts_raw_asm);
-            raw_asm = starts_raw_asm;
-            tc_arena_destroy(&arena);
-            tc_arena_init(&arena, NULL);
-        }
-        if (impl != TC_IMPL_OK) {
-            break;
-        }
-        start = end;
-        if (start < source.size) {
-            start += source.bytes[start] == '\r' &&
-                             start + 1u < source.size &&
-                             source.bytes[start + 1u] == '\n'
-                         ? 2u
-                         : 1u;
         }
     }
+#endif
+    tc_string_pool_init(&strings, &arena);
+    if (tc_lex_intern_conditional(path, source.bytes, source.size, &arena,
+                                  &strings,
+                                  roots != NULL ? roots->conditions : NULL,
+                                  &lexed) != 0 || lexed.has_diag) {
+        if (lexed.impl == TC_IMPL_OOM) {
+            impl = TC_IMPL_OOM;
+            goto done;
+        }
+        tc_arena_destroy(&arena);
+        tc_arena_init(&arena, NULL);
+        impl = scan_imports_fallback(source.bytes, source.size, &arena,
+                                     parent_fd, path, roots, identity,
+                                     output_path, queue);
+        goto done;
+    }
+    {
+        size_t index = input_queue_index(queue, path);
+        if (index == SIZE_MAX) {
+            impl = TC_IMPL_INTERNAL;
+            goto done;
+        }
+        queue->selected_hashes[index] = lexed.selected_token_hash;
+    }
+    for (i = 0u; i + 1u < lexed.count; i++) {
+        const TcToken *token = tc_lex_token_at(&lexed, i);
+        if (token->kind == TC_TOK_IMPORT &&
+            (i == 0u || tc_lex_token_at(&lexed, i - 1u)->kind == TC_TOK_NL)) {
+            impl = scan_import_tokens(&lexed, i, &arena, parent_fd, path,
+                                      roots, identity, output_path, queue);
+            if (impl != TC_IMPL_OK) {
+                break;
+            }
+        }
+    }
+done:
     if (parent_fd >= 0) {
         (void)close(parent_fd);
     }
@@ -895,7 +968,8 @@ static TcImplError check_potential_inputs(const struct stat *identity,
                                           const char *source,
                                           const char *const *include_roots,
                                           size_t ninclude_roots,
-                                          const TcAotRoots *roots) {
+                                          const TcAotRoots *roots,
+                                          int follow_imports) {
     TcInputQueue queue;
     TcAotRoots effective_roots;
     size_t i;
@@ -944,8 +1018,27 @@ static TcImplError check_potential_inputs(const struct stat *identity,
             impl = TC_IMPL_USAGE;
             break;
         }
-        impl = scan_imports_fd(input_fd, queue.paths[i], roots, identity,
-                               resolved_path, &queue);
+        if (follow_imports) {
+            impl = scan_imports_fd(input_fd, queue.paths[i], roots, identity,
+                                   resolved_path, &queue);
+        } else {
+            close(input_fd);
+        }
+    }
+    if (impl == TC_IMPL_OK && analysis != NULL && follow_imports) {
+        for (i = 0u; i < tc_analysis_input_count(analysis); i++) {
+            const char *path = tc_analysis_input_path(analysis, i);
+            size_t index = path == NULL ? SIZE_MAX : input_queue_index(&queue, path);
+            uint64_t expected = tc_analysis_input_selected_hash(analysis, i);
+            if (expected == 0u) {
+                continue;
+            }
+            if (index == SIZE_MAX ||
+                queue.selected_hashes[index] != expected) {
+                impl = TC_IMPL_INTERNAL;
+                break;
+            }
+        }
     }
     input_queue_destroy(&queue);
 #ifdef TC_FRONTEND_MEMORY_STATS
@@ -964,7 +1057,7 @@ TcImplError tc_aot_mem_probe_preflight(const char *source,
     }
     memset(&identity, 0, sizeof(identity));
     return check_potential_inputs(&identity, NULL, NULL, source, include_roots,
-                                  ninclude_roots, NULL);
+                                  ninclude_roots, NULL, 1);
 }
 #endif
 
@@ -1015,7 +1108,7 @@ static TcImplError check_output_identity(const TcAotStdio *stdio,
     if (analysis_status != TC_ANALYSIS_OK) {
         impl = check_potential_inputs(identity, resolved_path, analysis, source,
                                       include_roots, ninclude_roots,
-                                      &stdio->roots);
+                                      &stdio->roots, 1);
         if (impl != TC_IMPL_OK) {
             return impl;
         }
@@ -1326,7 +1419,7 @@ static TcImplError preflight_one_output(const TcAotStdio *stdio,
     if (analysis_status != TC_ANALYSIS_OK && stdio->descriptors[2].open) {
         impl = check_potential_inputs(&stdio->descriptors[2].identity, NULL,
                                       analysis, source, include_roots,
-                                      ninclude_roots, &stdio->roots);
+                                      ninclude_roots, &stdio->roots, 1);
         if (impl != TC_IMPL_OK) {
             return impl;
         }
@@ -1470,7 +1563,7 @@ TcImplError tc_aot_driver_stderr_guard(const TcAotStdio *stdio,
     }
     return check_potential_inputs(&stdio->descriptors[2].identity, NULL, analysis,
                                   source, include_roots, ninclude_roots,
-                                  &stdio->roots);
+                                  &stdio->roots, 1);
 }
 
 TcImplError tc_aot_driver_guard_source(const TcAotStdio *stdio,
@@ -1485,7 +1578,7 @@ TcImplError tc_aot_driver_guard_source(const TcAotStdio *stdio,
         if (stdio->descriptors[descriptor].open) {
             TcImplError impl = check_potential_inputs(
                 &stdio->descriptors[descriptor].identity, NULL, NULL, source,
-                include_roots, ninclude_roots, &stdio->roots);
+                include_roots, ninclude_roots, &stdio->roots, 1);
             if (impl != TC_IMPL_OK) {
                 return impl;
             }
@@ -1516,7 +1609,7 @@ TcImplError tc_aot_driver_guard(const TcAotStdio *stdio,
             if (stdio->descriptors[descriptor].open) {
                 impl = check_potential_inputs(
                     &stdio->descriptors[descriptor].identity, NULL, analysis,
-                    source, include_roots, ninclude_roots, &stdio->roots);
+                    source, include_roots, ninclude_roots, &stdio->roots, 1);
                 if (impl != TC_IMPL_OK) {
                     return impl;
                 }
@@ -1828,7 +1921,8 @@ TcImplError tc_aot_outputs_preflight(const TcAotStdio *stdio,
     if (analysis_status != TC_ANALYSIS_OK && stdio->descriptors[2].open) {
         impl = check_potential_inputs(&stdio->descriptors[2].identity, NULL,
                                       analysis, source, include_roots,
-                                      ninclude_roots, &stdio->roots);
+                                      ninclude_roots, &stdio->roots,
+                                      !options->syntax_only);
         if (impl != TC_IMPL_OK) {
             TcImplError cleanup = tc_aot_outputs_discard(outputs);
             return cleanup != TC_IMPL_OK ? cleanup : impl;

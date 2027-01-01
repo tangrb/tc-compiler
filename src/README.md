@@ -22,7 +22,7 @@ src/
   base/         assertions, version, canonical/display path context
   contract/     frozen-contract checks and zero-pass policy
   diagnostic/   closed 95-code set, generated table, first-diagnostic selection
-  frontend/     input arena num lex parse module sem ct irgen mem_stats perf_stats name_hash vec string_pool
+  frontend/     input arena num conditional lex parse module sem ct irgen mem_stats perf_stats name_hash vec string_pool
   ir/           type type_width instr operand block span region object address
                 structs pointer_state asm intrinsic print linemap
   runtime/      alloc io trap profile module_loader rt_config rt_memory rt_status wide
@@ -156,7 +156,7 @@ implementation-error mapping: OK→0, USAGE→2, IO/UNAVAILABLE/OOM→70, INTERN
 | 0.0.51 | Release orchestration, annotated gate-tag identity/ancestry, signed candidate/ASan bundles, bounded tag-CI/ASan waits and duplicate-release rejection | `adversarial.release_workflow`, `release.s10_audit` |
 | 0.0.52 | Frontend-memory optimization: chunked tokens, SmallVec, tagged parse unions, exact freezes, name interning, DI sparsification, lifecycle arena partitions, retained indexes, stable CT results, deep IR freeze, deterministic reports, reproducible builds, W32/W64 DI and evidence bundle v2 | `frontend.memory_*`, `toolchain.frontend_memory_*`, `adversarial.frontend_memory*`, `adversarial.release_workflow` |
 | 0.0.53 | Frozen M0–M3 compile-performance architecture plus M4 tooling: deterministic fixtures/reports, frontend local/member/field/CT/IR/label indexes, direct mappings, telemetry, shared dynamic AOT source-file tables, Bfc scale/fit reports, formal mutations and fail-closed evidence bundle validation | `frontend.performance_*`, `toolchain.frontend_performance_*`, `adversarial.frontend_local_index`, `adversarial.frontend_member_index`, `adversarial.frontend_source_file`, `adversarial.frontend_performance`, `adversarial.frontend_performance_mutations` |
-| 0.0.54 | M1a/G17a and M1b/G17b implemented: ordered source roots, canonical package identity, dotted imports and namespace resolution; nominal integer enums, scoped enumerators, CT values, diagnostics and underlying-integer lowering. Enum coverage spans W32/W64, all four AOT profiles, ABI, determinism, formal mutations, literal/const_expr boundaries, forced hash collisions, cross-module CT start order, exact diagnostics, comparison/switch/sizeof edges and four-profile AOT ABI boundaries. M2/G17c conditional compilation and M3–M5/G17d dynamic memory are frozen but unimplemented. | `frontend.module_path`, `project.module_path`, `conformance.module_path`, `adversarial.module_path`, `frontend.enum`, `ct.enum`, `ir.enum`, `vm.enum`, `conformance.enum`, `adversarial.enum` |
+| 0.0.54 | M1a/G17a, M1b/G17b and M2/G17c implemented: ordered source roots, canonical package identity, dotted imports, nominal integer enums, closed condition environment, `cond_expr`, directive/Token selection, conditional imports, caller condition inputs, source-span preservation and four conditional diagnostics. Coverage spans W32/W64, all four AOT profiles, ABI, determinism, independent oracles and formal mutations. M3–M5/G17d dynamic memory remains frozen but unimplemented. | `frontend.module_path`, `project.module_path`, `conformance.module_path`, `adversarial.module_path`, `frontend.enum`, `ct.enum`, `ir.enum`, `vm.enum`, `conformance.enum`, `adversarial.enum`, `frontend.conditional`, `project.conditional`, `conformance.conditional`, `adversarial.conditional`, `toolchain.conditional_oracle` |
 
 The 0.0.52 frontend-memory gate conclusion is in
 [TC-G16门禁报告-0.0.52.md](../docs/gates/TC-G16门禁报告-0.0.52.md). G16a/G16b PASS and v0.0.52 is released.
@@ -171,13 +171,13 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 186 CTests, including 101 fast tests. The optional
-   frontend-memory statistics build registers 202 CTests.
+- The default build registers 191 CTests, including 104 fast tests. The optional
+   frontend-memory statistics build registers 207 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16c are PASS; versions 0.0.48 through 0.0.52 are released.
 - G16c is PASS with active evidence commit `9849e3f56884e9772332f6a8f2d0571094b5acd4` and annotated rollback tag `gate-v0.0.53-g16c-corrective-4`; the G17 prerequisite is satisfied.
-- G17 M0 v2 is frozen with language 0.0.54/contract 3. M1a/G17a is closed with signed evidence and catalog state. M1b/G17b product behavior and its six focused CTests, independent oracles and five formal mutations are implemented; expanded adversarial coverage includes all underlying types, literal/const_expr boundaries, hash collisions, cross-module CT start order, exact diagnostics, comparison/switch/sizeof edges and four-profile AOT ABI boundaries. Full local CTest, closeout and the full adversarial suite pass. Annotated gate tag `gate-v0.0.54-g17b-r2` is created; signed CI evidence passes and the catalog records G17b as passed. M2/G17c conditional compilation and M3–M5/G17d dynamic memory are frozen but not implemented; the 0.0.54 diagnostic target is 95 codes, with 91 currently implemented.
+- G17 M0 v2 is frozen with language 0.0.54/contract 3. M1a/G17a is closed with signed evidence and catalog state. M1b/G17b product behavior and its six focused CTests, independent oracles and five formal mutations are implemented; expanded adversarial coverage includes all underlying types, literal/const_expr boundaries, hash collisions, cross-module CT start order, exact diagnostics, comparison/switch/sizeof edges and four-profile AOT ABI boundaries. Full local CTest, closeout and the full adversarial suite pass. Annotated gate tag `gate-v0.0.54-g17b-r2` is created; signed CI evidence passes and the catalog records G17b as passed. M2/G17c product behavior, focused tests, independent oracle and six formal mutations are implemented; no gate tag is created and the gate remains open. M3–M5/G17d dynamic memory is frozen but not implemented; all 95 diagnostic codes are now emitted by the relevant frontend/CT paths.
 - Wall-clock time remains observational; no universal compile-time improvement is claimed.
 - Current gate contracts require exact rollback-tag/evidence-commit binding, include long-branch
   log/JUnit evidence in the signed G16a/G16b bundles, default CI token permissions to read-only, and

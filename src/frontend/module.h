@@ -36,6 +36,7 @@ typedef struct {
     const char *display_path; /* project-root-relative output path */
     const char *package_path; /* unique source-root-relative package path */
     TcParseModule *parse;
+    uint64_t selected_token_hash;
     uint32_t *import_targets; /* per import; TC_MODULE_NO_TARGET if unresolved */
     size_t nimports;
 } TcModuleInfo;
@@ -56,6 +57,7 @@ typedef struct {
     TcImplError implicit_source_error;
     const char *stdlib_root;
     int stdlib_fd;
+    const TcConditionEnv *conditions;
 } TcModuleRootSource;
 
 typedef struct {
@@ -83,6 +85,10 @@ TcModuleGraph *tc_module_graph_load(const char *root_path,
 TcModuleGraph *tc_module_graph_load_with_paths(
     const char *root_path, const char *const *include_roots,
     size_t ninclude_roots, TcPathContext *paths);
+TcModuleGraph *tc_module_graph_load_with_paths_conditions(
+    const char *root_path, const char *const *include_roots,
+    size_t ninclude_roots, TcPathContext *paths,
+    const TcConditionEnv *conditions);
 TcModuleGraph *tc_module_graph_load_source(
     const TcModuleRootSource *source, const char *const *include_roots,
     size_t ninclude_roots, TcPathContext *paths);

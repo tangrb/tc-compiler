@@ -35,6 +35,7 @@ def build_manifest() -> dict:
         sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
         case_id = sidecar["case_id"]
         directory, expectation = expected[case_id]
+        expectation = spec.current_case_expectation(case_id, expectation)
         if sidecar["directory"].rstrip("/") != directory.rstrip("/"):
             raise ValueError(f"{case_id}: sidecar directory differs from plan")
         if sidecar["expectation"] != expectation:

@@ -45,6 +45,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 | 0.0.52 前端内存 | `ctest -R '^(frontend\.memory_.*|toolchain\.frontend_memory_|adversarial\.frontend_memory)'` |
 | 0.0.53 G16c | `ctest -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_(local_index|member_index|source_file|performance))$'` |
 | 0.0.54 G17a | `ctest -R '^(frontend\.module_path|project\.module_path|conformance\.module_path|adversarial\.module_path)$'` |
+| 0.0.54 G17b/G17c | `ctest -R '^(frontend\.(enum|conditional)|ct\.enum|ir\.enum|vm\.enum|project\.conditional|conformance\.(enum|conditional)|adversarial\.(enum|conditional)|toolchain\.conditional_oracle)$'` |
 | S1 确定性分片反馈 | `python3 tests/determinism/s1_determinism.py ... --phase repeated --shard-index 0 --shard-count 8` |
 
 CTest 标签使用 CTest 正则表达式语法；筛选表达式应加引号。
@@ -90,10 +91,11 @@ VM/AOT 观测、诊断 JSONL、GDB RSP、调试 ELF、测试基建与可复现�
 | 0.0.54 冻结契约 | `toolchain.g17_contract`、`toolchain.release_catalog`、`toolchain.release_evidence`；直接校验入口 `tests/tools/g17_evidence.py`、`tests/tools/gate_evidence.py`、`tests/tools/release_gate_evidence.py` |
 
 - 0.0.54 已注册 G17a 套件 `frontend.module_path`、`project.module_path`、`conformance.module_path`、
-  `adversarial.module_path`，以及 G17b 套件 `frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、
-   `conformance.enum`、`adversarial.enum`。G17c 目标套件 `frontend.conditional`、
-   `project.conditional`、`conformance.conditional` 和 `adversarial.conditional`，以及 G17d 目标套件
-   `runtime.heap`、`vm.heap`、`conformance.std_mem` 和 `adversarial.g17` 已在 PhaseSpec 中冻结，尚未实现。
+  `adversarial.module_path`，G17b 套件 `frontend.enum`、`ct.enum`、`ir.enum`、`vm.enum`、
+  `conformance.enum`、`adversarial.enum`，以及 G17c 套件 `frontend.conditional`、
+  `project.conditional`、`conformance.conditional`、`adversarial.conditional` 与独立
+  `toolchain.conditional_oracle`。G17d 目标套件 `runtime.heap`、`vm.heap`、
+  `conformance.std_mem` 和 `adversarial.g17` 已在 PhaseSpec 中冻结，尚未实现。
 - 0.0.54 冻结契约可通过 `python3 tests/tools/g17_contract.py --selftest`、
   `python3 tests/tools/g17_evidence.py --selftest`、`python3 tests/tools/gate_evidence.py --selftest`
   与 `python3 tests/tools/release_gate_evidence.py --selftest` 验证；它们覆盖失败证据、缺项、脏工作树、错误 rollback tag、contract 文件集/schema、provenance 产物哈希、artifact 漂移、未知 gate 拒绝、条件项 completed/N/A 与条件 gate N/A。G17 直接校验还验证 annotated tag 精确指向 evidence commit。
@@ -137,9 +139,16 @@ python3 tests/adversarial/module_path_adversary.py --surface-only \
 | `conformance.enum` | 四 AOT profile 执行、ABI、汇编确定性与 VM 一致性 |
 | `adversarial.enum` | 全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 顺序、精确诊断、名义/可见性、比较/switch/sizeof、四 profile AOT ABI 边界与 `G17-MUT-14`–`G17-MUT-18` 正式变异 |
 
-G17c 的 `frontend.conditional`、`project.conditional`、`conformance.conditional` 和
-`adversarial.conditional`，以及 G17d 的 `runtime.heap`、`vm.heap`、`conformance.std_mem` 和
-`adversarial.g17` 已在 PhaseSpec 中冻结，尚未实现。
+| 入口 | 覆盖 |
+| --- | --- |
+| `frontend.conditional` | 条件集合、`cond_expr`、directive 状态机、64/65 深度、Token mask、raw asm/注释边界、位置与首诊 |
+| `project.conditional` | manifest/CLI 条件输入、内建真值表、条件导入、AOT 预扫描、`tc --test`、诊断 JSON 与确定性 |
+| `conformance.conditional` | W32/W64、四 AOT profile、checked、static/VM/AOT 模式、条件导入、linemap/DWARF/source-file 与产物确定 |
+| `adversarial.conditional` | raw asm 结束边界、未选中字符集/首诊顺序、表达式与条件组深度、256/257 条件集合、宿主/cwd/优化隔离、SEM/CT 抑制、模块传播、嵌套 AOT 预扫描与 `G17-MUT-19`–`G17-MUT-24` 正式变异 |
+| `toolchain.conditional_oracle` | `G17-OR-13`–`G17-OR-16` 独立条件环境、选择、模块图与诊断顺序模型 |
+
+G17d 的 `runtime.heap`、`vm.heap`、`conformance.std_mem` 和 `adversarial.g17` 已在
+PhaseSpec 中冻结，尚未实现。
 
 ### 运行时模块化（S11）
 
@@ -269,8 +278,9 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 对抗套件注册 29 个入口：19 个 fast；`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm`、
 `adversarial.runtime_layout`、`adversarial.frontend_performance`、
-`adversarial.frontend_performance_mutations`、`adversarial.frontend_source_file`
-、`adversarial.module_path` 与 `adversarial.enum` 为 slow。按 `adversarial.*` 选择执行时另包含 1 个 fixture setup，因此完整运行为 30 项。
+`adversarial.frontend_performance_mutations`、`adversarial.frontend_source_file`、
+`adversarial.module_path`、`adversarial.enum` 与 `adversarial.conditional` 为 slow。按
+`adversarial.*` 选择执行时另包含 1 个 fixture setup，因此默认完整运行为 30 项，统计构建为 31 项。
 
 `adversarial.frontend_memory` 覆盖 PhaseSpec、fixture manifest、确定性报告与 G16 证据的缺失、
 重复、路径逃逸、弱证据集合、profile/冻结 commit 漂移、分配次数与结构体尺寸门槛失败、
@@ -293,6 +303,11 @@ AOT 嵌套 import 输出别名，以及 `tc --test` 预扫描的首匹配和每�
 `adversarial.enum` 使用独立枚举值、字面量/const_expr、哈希碰撞、跨模块 CT 启动顺序、
 精确诊断位置、名义类型、可见性、比较/switch/sizeof 与四 profile ABI 边界模型，并执行
 `G17-MUT-14`–`G17-MUT-18` 正式源码变异；证据写入 `.tmp/g17b-mutations/`。
+
+`adversarial.conditional` 使用独立条件环境与选择模型，覆盖 raw asm 精确结束边界、
+未选中分支字符集与首诊顺序、表达式/条件组 64/65 深度、256/257 条件集合与长名称、
+宿主/cwd/优化隔离、SEM/CT 抑制、条件跨模块传播、根/导入诊断顺序及嵌套 AOT 预扫描，
+并执行 `G17-MUT-19`–`G17-MUT-24` 正式源码变异；证据写入 `.tmp/g17c-mutations/`。
 
 ### 前端内存与 Parse 热点（0.0.52）
 
@@ -680,10 +695,10 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 186 项 CTest（fast 101）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 202 项。
+- 默认构建注册 191 项 CTest（fast 104）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 207 项。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举前端、CT、诊断与底层整数 lowering，六项聚焦 CTest、独立 Oracle、五项正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed；M2/G17c 条件编译与 M3–M5/G17d 动态内存产品实现尚未开始。
+- 0.0.54/G17 M0 v2 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举前端、CT、诊断与底层整数 lowering，六项聚焦 CTest、独立 Oracle、五项正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed；M2/G17c 条件编译产品、五项聚焦测试、独立 Oracle 与六项正式变异已实现，未创建 gate tag；M3–M5/G17d 动态内存产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。

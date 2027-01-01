@@ -14,6 +14,7 @@ add_library(tc_core STATIC
     frontend/input.c
     frontend/arena.c
     frontend/num.c
+    frontend/conditional.c
     frontend/lex.c
     frontend/vec.c
     frontend/string_pool.c
