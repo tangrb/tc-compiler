@@ -231,6 +231,10 @@ def _validate_contract_semantics(kind: str, value: object, spec: dict) -> None:
         values = [item["value"] for item in value["variants"]]
         require(len(names) == len(set(names)), "duplicate enum variant name")
         require(len(values) == len(set(values)), "duplicate enum variant value")
+    elif kind == "conditional":
+        observed = {key: item for key, item in value.items() if key != "schema"}
+        require(observed == spec["conditional_compilation"],
+                "conditional compilation contract does not match PhaseSpec")
     elif kind == "sli":
         stable_ids = [item["stable_id"] for item in value["functions"]]
         names = [item["name"] for item in value["functions"]]
