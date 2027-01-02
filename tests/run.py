@@ -62,7 +62,8 @@ def _query_only_argument(arguments: list[str]) -> str | None:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="tests/run.py")
     parser.add_argument("--preset",
-                        choices=("fast", "ci", "release", "macos-dev", "macos-dev-full"),
+                        choices=("fast", "ci", "release", "macos-dev", "macos-dev-full",
+                                 "macos-dev-cache"),
                         help="preset for preset-managed builds; defaults to fast, "
                              "or all tests with --build-dir")
     parser.add_argument("--build-dir")

@@ -10,10 +10,12 @@
 # 快速回归
 python3 tests/run.py --preset fast
 python3 tests/run.py --preset ci
-ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+ctest --test-dir .tmp/build -L '^fast$' -j 4 --output-on-failure
 
 # macOS 日常验证：Release statistics，最多 4 个 CTest 并行
 python3 tests/run.py --preset macos-dev --parallel
+# 可选：Ninja + 自动发现 ccache/sccache（需要本机安装 Ninja）
+python3 tests/run.py --preset macos-dev-cache --parallel
 # macOS 完整验证；独立构建使用内部 2 并发，CTest 默认 2 路并行
 python3 tests/run.py --preset macos-dev-full --parallel
 # 该 preset 同时构建 <build-dir>-time（Stats OFF），供 frontend.performance_time 使用
@@ -22,6 +24,8 @@ python3 tests/run.py --build-dir .tmp/build-macos-ci --no-build --parallel -L '^
 
 # PR 影响分析；共享契约、CMake、测试基建或工作流变更自动回退全量
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
+# 本地未提交改动：合并 base...head、staged、unstaged 与 untracked 文件
+python3 tests/tools/test_impact.py --worktree --build-dir .tmp/build
 
 # 全套对抗测试
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
@@ -41,6 +45,7 @@ python3 tests/closeout.py --build-dir .tmp/build
 | 观测与诊断 | `ctest -R '^(t1\.observe|t4\.diag|toolchain\.diag_json)$'` |
 | 调试与 GDB | `ctest -R '^(linemap\.unit|p4a\.debug|t2\.|toolchain\.debug_elf|gdb_|vm\.gdb\.)'` |
 | 0.0.49 后端效率 | `ctest -R '^(backend\.|toolchain\.backend_efficiency_)'` |
+| 测试提速基建 | `ctest -R '^(adversarial\.mutation.*|adversarial\.test_speedup|toolchain\.backend_efficiency_stage|toolchain\.frontend_memory_gate_reports)$'` |
 | 0.0.50 inline asm/intrinsics | `ctest -R '^(frontend\.inline_asm|ir\.asm_intrinsics|backend\.(inline_asm_shape|asm_execution)|runtime\.intrinsics|conformance\.s12_inline_asm|determinism\.s12|adversarial\.inline_asm)$'` |
 | 0.0.52 前端内存 | `ctest -R '^(frontend\.memory_.*|toolchain\.frontend_memory_|adversarial\.frontend_memory)'` |
 | 0.0.53 G16c | `ctest -R '^(toolchain\.frontend_performance_.*|frontend\.performance_.*|adversarial\.frontend_(local_index|member_index|source_file|performance))$'` |
@@ -179,6 +184,10 @@ fixture 根目录为 `fixtures/backend_efficiency/`，对应
 | `backend.execution`、`backend.asm_shape`、`backend.frame_abi` | 字段/复制、发射形态与调用 ABI |
 | `backend.float_fuzz`、`backend.report_cli`、`backend.perf` | 四 profile 浮点、`--opt-report` 与动态指令/ELF 测量 |
 
+`backend.perf` 保留为证据父项，`backend.perf.environment` 先生成共享同环境基线，4 个
+`backend.perf.<profile>` fixture 子项再并行测量，父项聚合并验证完整四 profile 报告；
+可直接运行父项，CTest 会自动包含所需子项。
+
 聚焦回归：
 
 ```sh
@@ -275,12 +284,13 @@ AAPCS64/AAPCS32/RISC-V ABI 的参考版本、规则矩阵与明确不支持形�
 
 ### 对抗测试
 
-对抗套件注册 29 个入口：19 个 fast；`adversarial.backend_efficiency_m2`、
+对抗套件默认注册 35 个入口：21 个 fast；`adversarial.backend_efficiency_m2`、
 `adversarial.backend_efficiency_m4`、`adversarial.mutation`、`adversarial.inline_asm`、
 `adversarial.runtime_layout`、`adversarial.frontend_performance`、
 `adversarial.frontend_performance_mutations`、`adversarial.frontend_source_file`、
-`adversarial.module_path`、`adversarial.enum` 与 `adversarial.conditional` 为 slow。按
-`adversarial.*` 选择执行时另包含 1 个 fixture setup，因此默认完整运行为 30 项，统计构建为 31 项。
+`adversarial.module_path`、`adversarial.enum` 与 `adversarial.conditional` 为 slow。
+统计构建注册 36 项（fast 21、slow 15）。`adversarial.mutation` 保留父级聚合，4 个 mutant
+shard 作为 fixture setup；按 `adversarial.*` 选择时 CTest 还会自动包含所需 fixture setup。
 
 `adversarial.frontend_memory` 覆盖 PhaseSpec、fixture manifest、确定性报告与 G16 证据的缺失、
 重复、路径逃逸、弱证据集合、profile/冻结 commit 漂移、分配次数与结构体尺寸门槛失败、
@@ -326,8 +336,10 @@ ctest --test-dir .tmp/build-0.0.52 --output-on-failure \
 ```
 
 `TC_FRONTEND_MEMORY_STATS` 默认关闭；启用后只构建宿主私有探针统计，不改变产品 CLI 或目标运行时。
-`frontend.memory_baseline` 仅在统计构建中注册，验证 FM-00/FM-SMALL Bfa 与 FM-14/FM-15 Bfa/Bfb
-deterministic_core/observational_full 冻结门槛；B1/B2/B3 由 `frontend_memory_stage_reports.py` 从对应 annotated
+`frontend.memory_baseline` 仅在统计构建中注册，保留为证据父项，12 个 report fixture 子项覆盖
+FM-00/FM-SMALL Bfa 与 FM-14/FM-15 Bfa/Bfb。deterministic report 可并行，observational report
+继续独占执行；父项聚合并验证全部报告，可直接运行父项由 CTest 自动包含子项。B1/B2/B3 由
+`frontend_memory_stage_reports.py` 从对应 annotated
 stage tag 重建。`frontend.memory_time` 仅在非 sanitizer 的 `--time-only` 模式执行严格时间双阈值，
 并校验冻结 5 次迭代与 B0 工具链身份；`frontend.memory_reproducible` 读取 CMake 实际编译器和参数，
 比较候选与两次独立 Release 统计构建的探针二进制及确定性报告，并保留两份报告文件；G16b 使用
@@ -472,6 +484,31 @@ AOT 测试默认要求 `clang`、`llvm-ar`（或对应 target ar）、`llvm-nm`�
 `qemu-system-aarch64`、`qemu-system-arm` 与 `qemu-system-riscv32`；DWARF 校验另需
 `llvm-dwarfdump`，真实 gdb 冒烟另需 `gdb`（或 `gdb-multiarch`）。缺失时配置失败。
 `-DTC_ENABLE_AOT_TESTS=OFF` 只关闭 lld/qemu 测试项；运行时构建仍需 clang 与 llvm-ar。
+
+可选构建加速依赖：
+
+```sh
+# macOS
+brew install ninja ccache
+# 或：brew install ninja sccache
+
+# Debian/Ubuntu
+sudo apt-get install ninja-build ccache
+
+# 验证
+ninja --version
+ccache --version        # 或 sccache --version
+python3 tests/run.py --preset macos-dev-cache --parallel
+ccache --show-stats     # 或 sccache --show-stats
+```
+
+`macos-dev-cache` 需要 Ninja，并通过 `TC_COMPILER_CACHE=AUTO` 优先发现 ccache，其次发现
+sccache。若 preset 目录已用其他生成器配置，使用新的构建目录或按 CMake 提示重新配置。
+编译器 launcher 记录在 `CMakeCache.txt`，不进入 `tc-toolchain.json`，避免改变冻结工具链身份。
+前端内存可复现检查会继承候选构建的 CMake generator 与 compiler launcher，确保独立构建使用
+等价的链接命令和产物身份。
+正式证据构建默认 `TC_COMPILER_CACHE=OFF`；缓存只加速 C 编译，不缓存 QEMU、CTest 或 mutation
+测试执行。未安装这些可选依赖时，普通 `macos-dev`/`macos-dev-full` 与手动 CMake 构建不受影响。
 - ASan 本地运行使用 `ASAN_OPTIONS="$(sh .github/scripts/asan-options.sh)"`；脚本在 Linux 启用
   leak detection，在 macOS 自动关闭，其他平台失败关闭。
 
@@ -579,29 +616,68 @@ arena 原型只要求几何增长满足 64 KiB/384 KiB；时间和 RSS 不作为
   `s10_riscv32_cases.py`、`s10_abi_fuzz.py --jobs N`：并行独立 case/profile，结果保持原顺序。
 - mutation 脚本删除受影响 object、`libtc_core.a` 与目标二进制做定向增量构建，并验证目标二进制
   或暂存 linker script 确实更新。
+- `adversarial.mutation` 的 96 个 mutant 按 target 确定性分为 4 个独立仓库/构建 shard，父级校验
+  精确覆盖、重复、提交身份与 kill 记录后聚合 JSONL；shard 之间可并行。
+- 时间测量继续使用 `RUN_SERIAL`；重建、长跳转等重负载项共享 `tc-heavy` `RESOURCE_LOCKS`，
+  其余测试使用独立 workdir 与 CTest CPU 资源规格。
+- `TC_COMPILER_CACHE=OFF|AUTO|CCACHE|SCCACHE` 可为开发构建接入编译器缓存；正式证据构建默认 `OFF`。
 
 设置 `TC_TEST_METRICS=1` 后，size baseline 与 runtime layout 输出观测性的 `TEST-METRICS`
 （耗时与子进程数）；时间和 RSS 仍不作为门禁阈值。
+
+### 耗时统计与缓存观测
+
+`tests/tools/acceptance_report.py` 为每个 acceptance 项输出耗时与慢项排名：
+
+```sh
+python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance \
+  --phase ctest --shard-count 4 --top 20 --check
+```
+
+状态与报告字段的含义：
+
+| 字段 | 含义 |
+| --- | --- |
+| `duration_s` | 测试项自身的 JUnit 耗时 |
+| `fixture_duration_s` | 归属到该父项的 fixture setup 耗时 |
+| `effective_duration_s` | `duration_s + fixture_duration_s`，用于观察长尾和调度权重 |
+| `shard_duration_s` | 整个 CTest 批次的墙钟耗时；`--mode single` 下同一批次记录共享该值 |
+
+阶段墙钟时间应读取状态 JSON 中 `shard_duration_s` 的唯一值，而不是把各项
+`effective_duration_s` 相加；后者可能重复计入共享 fixture，且不等于端到端墙钟时间。
+当前尚未提供覆盖“构建 → core → gates → closeout → 静态清单”的单命令总计时器，干净构建
+与独立静态清单的总耗时也不会自动汇总到 acceptance 报告。
+
+编译器缓存统计独立观察：
+
+```sh
+ccache --show-stats
+# 或：sccache --show-stats
+```
+
+缓存命中率、阶段耗时与慢项排名都只作观测，不改变 PASS/FAIL、语义超时或覆盖集合。
 
 ## 验收、续跑与 CI
 
 ### 分阶段验收
 
 `tests/acceptance.py` 将验收拆为 `ctest`、`gates`、`closeout` 三个阶段，按稳定 ID 和 CTest
-元数据做确定性分片。`--weight-mode auto` 优先使用报告目录中已通过项的历史最大耗时，无历史时
-回退到 CTest `TIMEOUT`；也可用 `--duration-model` 指定固定模型。历史估计只影响分片内执行顺序和
-软预算延后判断，不改变分片成员、语义 deadline、PASS/FAIL 或证据复用身份。
+元数据做确定性分片。`--weight-mode auto` 使用版本化的 `tests/acceptance_durations.json`，
+也可用 `--duration-model` 指定固定模型或 `--weight-mode history` 使用历史记录。耗时模型同时
+参与分片权重、执行顺序和软预算判断，其 SHA-256 纳入证据身份；`--weight-mode timeout` 可显式
+回退到 CTest `TIMEOUT`。模型不改变测试语义、deadline、PASS/FAIL 或覆盖集合。
 
 `--mode auto` 在全量运行中使用 `itemized`：每个 CTest 项单独执行，完成后立即原子写入 JSON
 状态与日志/JUnit 证据；分片内按耗时权重降序执行，长项优先获得完整预算。外部超时或中断最多
 损失当前项，`--resume` 会复用此前已通过项，只重跑未完成项。显式 `--mode single` 保留单次批量
 CTest，`--mode sharded` 保留按分片批量执行。
-CTest fixture setup 由 `--show-only=json-v1` 声明；itemized 证据只允许这些附带 testcase，
-且 setup 必须通过，未声明的额外 testcase 仍失败关闭。
+CTest fixture setup 由 `--show-only=json-v1` 声明；当父项被选中时，setup 不再作为独立 acceptance
+项重复调度，而是随父项执行并计入有效耗时。itemized 证据只允许这些附带 testcase，且 setup
+必须通过，未声明的额外 testcase 仍失败关闭。
 `--max-seconds` 提供软时间预算，在项与项之间检查，并把剩余预算传给当前子进程；预算耗尽时
-终止当前项、返回 124；若剩余预算小于下一项的历史耗时估计，则在本轮开始前延后该项，避免长项
+终止当前项、返回 124；若剩余预算小于下一项的耗时模型估计，则在本轮开始前延后该项，避免长项
 反复启动后被预算切断。同一命令加 `--resume` 即可继续。证据身份绑定 HEAD、工作区差异、
-构建目录、工具链清单、选择条件与分片数。
+构建目录、工具链清单、选择条件、分片数与耗时模型摘要。
 
 ```sh
 # 核心 CTest：默认逐项执行、逐项 checkpoint；可用软预算避免外层硬超时
@@ -639,7 +715,7 @@ python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
 
 # 遥测报告：只观察，不自动修改超时；--check 才要求全部通过
 python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance \
-  --phase ctest --shard-count 4 --check
+  --phase ctest --shard-count 4 --top 20 --check
 ```
 
 ### Closeout
@@ -648,6 +724,15 @@ python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance \
 增加已提交分支差异检查。51 项义务保持不变，其中 48 项在身份匹配时复用已完成的 CTest 证据，
 3 项独立审计有界并行。gates 与收尾检查均通过 `tests/acceptance.py` 写入身份绑定的逐项证据；
 单次调用被中断后，使用同一命令即可复用已完成项并续跑。
+
+为让 48 项 CTest 证据可复用，先运行 core acceptance，再运行 closeout：
+
+```sh
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --resume
+python3 tests/closeout.py --build-dir .tmp/build
+```
 
 ```sh
 python3 tests/closeout.py --build-dir .tmp/build
@@ -676,7 +761,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
    G16a/G16b/G16c bundle。ASan core 同时排除 `frontend.memory_reproducible` 与 host-only 性能测试集合。
 - evidence lane 使用显式固定归属：`backend.perf`、`frontend.memory_stress`、`frontend.memory_preflight`
   各占一个分片，`toolchain.backend_efficiency_perf` 与其余慢速前端内存门禁共享第四个分片；
-  `backend.perf` 按 profile 并行，`frontend.memory_stress` 按 fixture 并行，`frontend.memory_preflight`
+  `backend.perf` 由 4 个 profile fixture 子项并行、父级聚合，`frontend.memory_stress` 按 fixture 并行，`frontend.memory_preflight`
   按 125 个 stdio case 并行，报告仍按固定顺序聚合。
 - closeout job 下载 core acceptance 证据并复用 48 项 CTest 检查，只执行 3 项独立审计；macOS 构建与 host
    冒烟合并为单个 macOS job，host CTest 使用 `-j2`，并在同一 runner 上完成 G16 reports、stress/reproducible、
@@ -696,7 +781,9 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 
 ## 当前验证状态
 
-- 默认构建注册 192 项 CTest（fast 105）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 208 项。
+- 默认构建注册 204 项 CTest（fast 108）；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 233 项。
+- 测试提速改造已通过 core acceptance 177/177、gates 33/33、closeout 51/51 与独立静态清单 51/51；core 与 gates 合并覆盖 209 个有效 CTest 项，无缺失、重复或额外项。
+- Ninja + ccache 缓存构建已通过同一套完整验证；缓存统计与耗时报告只作观测。
 - 源码模块化拆分已完成：SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 均按职责拆分；`toolchain.source_size` 无硬门禁违规。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。

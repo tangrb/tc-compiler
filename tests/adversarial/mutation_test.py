@@ -1254,25 +1254,187 @@ def focused_test_id(mutant: dict) -> str:
     return mutant["target"] or "source-mutation"
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--only", action="append", default=[],
-                        help="run only named mutants (repeatable)")
-    parser.add_argument("--jsonl", type=Path,
-                        help="write structured kill records beneath .tmp/")
-    args = parser.parse_args()
-    if args.jobs < 1:
-        parser.error("--jobs must be positive")
-    TMP_ROOT.mkdir(parents=True, exist_ok=True)
-    jsonl_path = None
-    if args.jsonl is not None:
-        jsonl_path = args.jsonl.resolve()
+TARGET_ORDER = {
+    "tc_contract_test": 0, "tc_vm_test": 1, "tc_aot_test": 2,
+    "tc_backend_efficiency_test": 3, "tc-aot": 4, "tc-vm": 5, None: 6,
+    "tc_frontend_memory_probe": 7, "tc_oom_test": 8,
+    "tc_frontend_memory_lifecycle": 9, "tc_frontend_memory_unit": 10,
+    "tc_sem_test": 11, "tc_ir_test": 12,
+}
+
+
+def ordered_mutants() -> list[dict]:
+    return sorted(MUTANTS, key=lambda item: (
+        TARGET_ORDER.get(item["target"], 99), item["name"]))
+
+
+def partition_mutants(mutants: list[dict], shard_count: int) -> list[list[dict]]:
+    if shard_count < 1:
+        raise ValueError("shard count must be positive")
+    groups: dict[object, list[dict]] = {}
+    for mutant in mutants:
+        groups.setdefault(mutant["target"], []).append(mutant)
+    weighted = []
+    for target, group in groups.items():
+        weight = len(group) * 10 + (0 if target is None else 5)
+        weighted.append((target, group, weight))
+    weighted.sort(key=lambda item: (-item[2], TARGET_ORDER.get(item[0], 99)))
+    buckets: list[list[dict]] = [[] for _ in range(shard_count)]
+    loads = [0] * shard_count
+    for target, group, weight in weighted:
+        index = min(range(shard_count), key=lambda value: (loads[value], value))
+        buckets[index].extend(group)
+        loads[index] += weight
+    for bucket in buckets:
+        bucket.sort(key=lambda item: (TARGET_ORDER.get(item["target"], 99), item["name"]))
+    expected = sorted(mutant["name"] for mutant in mutants)
+    observed = sorted(mutant["name"] for bucket in buckets for mutant in bucket)
+    if observed != expected:
+        raise ValueError("mutant shards do not form an exact partition")
+    return buckets
+
+
+def select_mutants(only: list[str], shard_index: int | None,
+                   shard_count: int | None) -> list[dict]:
+    ordered = ordered_mutants()
+    if only:
+        selected = set(only)
+        unknown = selected - {item["name"] for item in MUTANTS}
+        if unknown:
+            raise ValueError(f"unknown mutant(s): {sorted(unknown)}")
+        ordered = [item for item in ordered if item["name"] in selected]
+        if not ordered:
+            raise ValueError("no mutants selected")
+    if shard_index is None and shard_count is None:
+        return ordered
+    if shard_index is None or shard_count is None:
+        raise ValueError("shard index and shard count must be supplied together")
+    if shard_count < 1 or not 0 <= shard_index < shard_count:
+        raise ValueError("invalid mutation shard selector")
+    return partition_mutants(ordered, shard_count)[shard_index]
+
+
+def baseline_targets(mutants: list[dict]) -> list[str]:
+    targets = {mutant["target"] for mutant in mutants if mutant["target"] is not None}
+    return sorted(targets, key=lambda value: (TARGET_ORDER.get(value, 99), value))
+
+
+def validate_record(record: object, mutant: dict, commit: str) -> dict:
+    if not isinstance(record, dict):
+        raise ValueError("mutation record must be an object")
+    expected = {
+        "schema": "tc-g16-mutation-v1",
+        "mutant": mutant["name"],
+        "killed": True,
+        "expected_failure": True,
+        "commit": commit,
+        "file": mutant["file"],
+        "target": mutant["target"],
+    }
+    for key, value in expected.items():
+        if record.get(key) != value:
+            raise ValueError(f"{mutant['name']}: invalid {key}")
+    if record.get("kill_kind") not in {"build", "test"}:
+        raise ValueError(f"{mutant['name']}: invalid kill kind")
+    exit_code = record.get("exit_code")
+    if isinstance(exit_code, bool) or not isinstance(exit_code, int) or exit_code == 0:
+        raise ValueError(f"{mutant['name']}: invalid exit code")
+    if not isinstance(record.get("test_id"), str) or not record["test_id"]:
+        raise ValueError(f"{mutant['name']}: invalid test id")
+    return record
+
+
+def validate_records(records: list[object], mutants: list[dict], commit: str) -> list[dict]:
+    by_name = {mutant["name"]: mutant for mutant in mutants}
+    validated: dict[str, dict] = {}
+    for record in records:
+        if not isinstance(record, dict) or not isinstance(record.get("mutant"), str):
+            raise ValueError("mutation record has no mutant name")
+        name = record["mutant"]
+        if name not in by_name:
+            raise ValueError(f"unknown mutant record: {name}")
+        if name in validated:
+            raise ValueError(f"duplicate mutant record: {name}")
+        validated[name] = validate_record(record, by_name[name], commit)
+    missing = sorted(set(by_name) - set(validated))
+    if missing:
+        raise ValueError(f"missing mutant record(s): {missing}")
+    return [validated[mutant["name"]] for mutant in mutants]
+
+
+def read_jsonl(path: Path) -> list[object]:
+    records = []
+    with path.open("r", encoding="utf-8") as stream:
+        for number, line in enumerate(stream, 1):
+            if not line.strip():
+                raise ValueError(f"{path}:{number}: blank mutation record")
+            try:
+                records.append(json.loads(line))
+            except ValueError as exc:
+                raise ValueError(f"{path}:{number}: invalid JSON") from exc
+    return records
+
+
+def aggregate_shards(args: argparse.Namespace) -> int:
+    if args.shard_count is None or args.shard_count < 1 or \
+            args.shard_dir is None or args.jsonl is None:
+        raise ValueError("aggregate requires --shard-count, --shard-dir and --jsonl")
+    shard_dir = args.shard_dir.resolve()
+    jsonl_path = args.jsonl.resolve()
+    for path in (shard_dir, jsonl_path):
         try:
-            jsonl_path.relative_to(TMP_ROOT.resolve())
+            path.relative_to(TMP_ROOT.resolve())
+        except ValueError as exc:
+            raise ValueError("mutation evidence must remain beneath .tmp/") from exc
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                                     text=True).strip()
+    mutants = ordered_mutants()
+    records: list[object] = []
+    for index in range(args.shard_count):
+        path = shard_dir / f"shard-{index}.jsonl"
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"missing mutation shard: {path}")
+        records.extend(read_jsonl(path))
+    validated = validate_records(records, mutants, commit)
+    if jsonl_path.is_symlink():
+        raise ValueError(f"refusing symlink mutation output: {jsonl_path}")
+    jsonl_path.parent.mkdir(parents=True, exist_ok=True)
+    with jsonl_path.open("w", encoding="utf-8") as stream:
+        for record in validated:
+            stream.write(json.dumps(record, sort_keys=True) + "\n")
+    print(f"adversarial mutation: aggregated {len(validated)} mutants from "
+          f"{args.shard_count} shard(s)")
+    return 0
+
+
+def selftest() -> int:
+    mutants = ordered_mutants()
+    for count in (1, 2, 3, 4, 7):
+        buckets = partition_mutants(mutants, count)
+        if sorted(item["name"] for bucket in buckets for item in bucket) != \
+                sorted(item["name"] for item in mutants):
+            raise AssertionError(f"invalid partition for {count} shards")
+    commit = "0" * 40
+    records = [{
+        "schema": "tc-g16-mutation-v1", "mutant": mutant["name"],
+        "killed": True, "kill_kind": "test", "test_id": "selftest",
+        "exit_code": 1, "expected_failure": True, "commit": commit,
+        "file": mutant["file"], "target": mutant["target"],
+    } for mutant in mutants]
+    validate_records(records, mutants, commit)
+    for invalid in (records[:-1], [*records, records[0]]):
+        try:
+            validate_records(invalid, mutants, commit)
         except ValueError:
-            parser.error("--jsonl must remain beneath .tmp/")
-        jsonl_path.parent.mkdir(parents=True, exist_ok=True)
+            pass
+        else:
+            raise AssertionError("invalid mutation aggregate was accepted")
+    print("mutation sharding: partition and fail-closed checks passed")
+    return 0
+
+
+def run_mutants(args: argparse.Namespace, ordered: list[dict],
+                jsonl_path: Path | None) -> int:
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                      text=True).strip()
     failures: list[str] = []
@@ -1300,36 +1462,14 @@ def main() -> int:
         if configure.returncode != 0:
             print("mutation test: configure failed\n" + failure_tail(configure), file=sys.stderr)
             return 1
-        baseline_targets = ["tc-vm", "tc-aot", "tc_contract_test", "tc_vm_test",
-                            "tc_aot_test", "tc_backend_efficiency_test",
-                             "tc_frontend_memory_probe", "tc_oom_test",
-                             "tc_sem_test", "tc_ir_test"]
-        baseline = run([cmake, "--build", str(build), "--target", *baseline_targets,
-                        "-j", str(args.jobs)], repo, 900)
-        if baseline.returncode != 0:
-            print("mutation test: baseline build failed\n" + failure_tail(baseline), file=sys.stderr)
-            return 1
-        target_order = {
-            "tc_contract_test": 0, "tc_vm_test": 1, "tc_aot_test": 2,
-            "tc_backend_efficiency_test": 3, "tc-aot": 4, "tc-vm": 5, None: 6,
-            "tc_frontend_memory_probe": 7, "tc_oom_test": 8,
-            "tc_frontend_memory_lifecycle": 9, "tc_frontend_memory_unit": 10,
-            "tc_sem_test": 11, "tc_ir_test": 12,
-        }
-        ordered = sorted(MUTANTS, key=lambda item: (
-            target_order.get(item["target"], 99), item["name"]))
-        if args.only:
-            selected = set(args.only)
-            known = {item["name"] for item in MUTANTS}
-            unknown = selected - known
-            if unknown:
-                print(f"mutation test: unknown mutant(s): {sorted(unknown)}",
+        targets = baseline_targets(ordered)
+        if targets:
+            baseline = run([cmake, "--build", str(build), "--target", *targets,
+                            "-j", str(args.jobs)], repo, 900)
+            if baseline.returncode != 0:
+                print("mutation test: baseline build failed\n" + failure_tail(baseline),
                       file=sys.stderr)
-                return 2
-            ordered = [item for item in ordered if item["name"] in selected]
-            if not ordered:
-                print("mutation test: no mutants selected", file=sys.stderr)
-                return 2
+                return 1
         previous_target = None
         for mutant in ordered:
             if previous_target is not None and previous_target != mutant["target"]:
@@ -1423,6 +1563,49 @@ def main() -> int:
         return 1
     print(f"adversarial mutation: {len(ordered)} mutants killed")
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--only", action="append", default=[],
+                        help="run only named mutants (repeatable)")
+    parser.add_argument("--jsonl", type=Path,
+                        help="write structured kill records beneath .tmp/")
+    parser.add_argument("--shard-index", type=int)
+    parser.add_argument("--shard-count", type=int)
+    parser.add_argument("--shard-dir", type=Path,
+                        help="directory containing shard-N.jsonl records")
+    parser.add_argument("--aggregate", action="store_true")
+    parser.add_argument("--selftest", action="store_true")
+    args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    if args.selftest:
+        return selftest()
+    TMP_ROOT.mkdir(parents=True, exist_ok=True)
+    jsonl_path = None
+    if args.jsonl is not None:
+        jsonl_path = args.jsonl.resolve()
+        try:
+            jsonl_path.relative_to(TMP_ROOT.resolve())
+        except ValueError:
+            parser.error("--jsonl must remain beneath .tmp/")
+        jsonl_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if args.aggregate:
+            if args.only or args.shard_index is not None:
+                parser.error("--aggregate cannot be combined with --only or --shard-index")
+            try:
+                return aggregate_shards(args)
+            except ValueError as exc:
+                print(f"mutation test: {exc}", file=sys.stderr)
+                return 1
+        ordered = select_mutants(args.only, args.shard_index, args.shard_count)
+    except ValueError as exc:
+        print(f"mutation test: {exc}", file=sys.stderr)
+        return 2
+    return run_mutants(args, ordered, jsonl_path)
 
 
 if __name__ == "__main__":

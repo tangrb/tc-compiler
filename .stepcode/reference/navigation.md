@@ -27,7 +27,7 @@
 | 0.0.54–0.0.61 详细设计 / 开发测试计划 | `docs/designs/` 与 `docs/plans/` 中对应版本文件；统一索引见路线图 §0 |
 | 0.0.48 G12 / 当前证据 | `docs/gates/TC-G12门禁报告-0.0.48.md`、`docs/gates/schemas/adversarial-review-evidence.schema.json` |
 | 正式发布 / master 快进 / tag / Release | `docs/process/TC发布流程.md` |
-| 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`/`--parallel`、`macos-dev`/`macos-dev-full`、`tests/closeout.py`、`toolchain.source_size`；清单由 CMake 生成为构建树 `tc-toolchain.json` |
+| 测试工具链环境 / 手工执行 / 收尾 | `tests/toolchain.py`、`tests/run.py --exec`/`--parallel`、`macos-dev`/`macos-dev-cache`/`macos-dev-full`、`tests/closeout.py`、`toolchain.source_size`；Ninja/ccache/sccache 安装、缓存接线与耗时字段见 `tests/README.md`，清单由 CMake 生成为构建树 `tc-toolchain.json` |
 | 工程名称 / manifest / 初始化 / 路径 | `src/project/name.h`、`manifest.h`、`init.h`、`paths.h`；P1 测试入口 `project.manifest`/`project.init`/`project.init_fault`，P2 入口 `project.paths_unit`/`project.paths`/`project.paths_aot` |
 | 工程测试 runner / `tc --test` | `src/driver/test_runner.h`、`test_runner_internal.h`、`test_runner*.c`；P3 入口 `project.test_runner` |
 | 共享行表 / AOT 调试信息 | `src/ir/linemap.h`、`linemap.c`、`src/driver/aot_*.c`；P4a 入口 `linemap.unit`/`p4a.debug`，T2 入口 `t2.debug`/`t2.gdb` |
@@ -50,7 +50,7 @@
 | freestanding 运行时核 / 平台缝 | `src/backend/common/runtime_core.c`、`runtime_memory.c`、`runtime_input.c`、`runtime_scalar.c`、`io_*.c`、`rt_abi.h`、`rt_platform.h`；`src/backend/{aarch64,arm32,riscv32}/platform_*.c` |
 | AOT 工具链驱动 | `src/driver/aot_driver.h`、`aot_driver_internal.h`、`aot_*.c`；私有临时工作区 `src/driver/aot_workspace.h`、`aot_workspace.c`；`src/driver/cli.h` |
 | VM 接口 / 内存对象 / 解释器 | `src/vm/vm.h`、`internal.h`、`memory.c`、`interp.c` |
-| 测试基建 | `tests/README.md` |
+| 测试基建 | `tests/README.md`；提速入口 `tests/acceptance.py`、`tests/tools/test_impact.py`、`tests/tools/acceptance_report.py`、`tests/adversarial/test_speedup_adversary.py`；耗时报告 `--top N` 与 `ccache/sccache --show-stats` 只作观测 |
 | Harness 超时、清理与压力回归 | `tests/harness/README.md`、`tests/harness/selftest_stress.py`、`tests/adversarial/harness_timeout_adversary.py` |
 | S1 确定性分片 / 性能基线 | `tests/determinism/s1_determinism.py`、`s1_determinism_unit.py`；`tests/tools/performance_baseline.py`；入口 `determinism.s1_runner`/`toolchain.performance_baseline`；`--jobs` 与 `TC_TEST_METRICS=1` 见 tests README |
 | 对抗测试 / 变异测试 | `tests/adversarial/README.md`；入口 `adversarial.semantics_oracle`/`adversarial.diagnostics`/`adversarial.pointer_state`/`adversarial.filesystem`/`adversarial.release_workflow`/`adversarial.runtime_size`/`adversarial.mutation`/`adversarial.runtime_layout` |

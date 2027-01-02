@@ -343,7 +343,8 @@ def cache_value(build_dir: Path, name: str) -> str | None:
 
 def build_identity(build_dir: Path, phase: str, shard_count: int,
                    test_jobs: int, selection: dict, base: str | None,
-                   evidence_shards: int = 0) -> tuple[dict, str]:
+                   evidence_shards: int = 0,
+                   duration_model_sha256: str | None = None) -> tuple[dict, str]:
     manifest = build_dir / "tc-toolchain.json"
     cache = build_dir / "CMakeCache.txt"
     identity = {
@@ -360,6 +361,7 @@ def build_identity(build_dir: Path, phase: str, shard_count: int,
         "test_jobs": test_jobs,
         "selection": selection,
         "base": base,
+        "duration_model_sha256": duration_model_sha256,
     }
     return identity, sha256_bytes(canonical_json(identity))
 
@@ -410,6 +412,12 @@ def history_duration_model(report_dir: Path, phase: str) -> dict[str, float]:
             if isinstance(value, bool) or not isinstance(value, (int, float)) or \
                     not math.isfinite(value) or value < 0:
                 continue
+            fixture_duration = record.get("fixture_duration_s", 0.0)
+            if isinstance(fixture_duration, bool) or \
+                    not isinstance(fixture_duration, (int, float)) or \
+                    not math.isfinite(fixture_duration) or fixture_duration < 0:
+                continue
+            value = float(value) + float(fixture_duration)
             item_id = record.get("id")
             if isinstance(item_id, str) and item_id:
                 durations[item_id] = max(durations.get(item_id, 0.0), float(value))
@@ -445,6 +453,9 @@ def resolve_duration_model(report_dir: Path, phase: str, mode: str,
         return {}
     if path is not None:
         return load_duration_model(path)
+    recorded = ROOT / "tests/acceptance_durations.json"
+    if mode == "auto" and recorded.is_file():
+        return load_duration_model(recorded)
     return history_duration_model(report_dir, phase)
 
 
@@ -477,8 +488,17 @@ def select_ctest_items(build_dir: Path, include: list[str],
                        duration_model: dict[str, float] | None = None) -> list[Item]:
     include_re = compile_filters(include)
     exclude_re = compile_filters(exclude)
+    tests = ctest_metadata(build_dir)
+    fixture_setups: dict[str, set[str]] = {}
+    required: dict[str, set[str]] = {}
+    for test in tests:
+        name = test.get("name", "")
+        properties = test_properties(test)
+        for fixture in properties.get("FIXTURES_SETUP", []):
+            fixture_setups.setdefault(fixture, set()).add(name)
+        required[name] = set(properties.get("FIXTURES_REQUIRED", []))
     selected = []
-    for test in ctest_metadata(build_dir):
+    for test in tests:
         name = test.get("name", "")
         properties = test_properties(test)
         test_labels = properties.get("LABELS", []) or []
@@ -493,12 +513,19 @@ def select_ctest_items(build_dir: Path, include: list[str],
         if labels and not set(labels).intersection(test_labels):
             continue
         selected.append(Item(id=name, kind="ctest",
-                              weight=ctest_weight(properties, name, None),
+                              weight=ctest_weight(properties, name, duration_model),
                              timeout_s=properties.get("TIMEOUT"),
                               estimated_duration_s=duration_model.get(name)
                                   if duration_model else None,
                              metadata={"labels": test_labels,
                                        "run_serial": properties.get("RUN_SERIAL")}))
+    selected_names = {item.id for item in selected}
+    nested_setups = set().union(*(
+        fixture_setups[fixture]
+        for name in selected_names
+        for fixture in required.get(name, set())
+    )) if selected_names else set()
+    selected = [item for item in selected if item.id not in nested_setups]
     if not selected:
         raise AcceptanceError("no CTest tests selected")
     return sorted(selected, key=lambda item: item.id)
@@ -801,6 +828,12 @@ def validate_record_shape(record: object) -> None:
                                  not isinstance(duration, (int, float)) or
                                  not math.isfinite(duration) or duration < 0):
         raise AcceptanceError(f"invalid state item duration {duration!r}")
+    fixture_duration = record.get("fixture_duration_s")
+    if fixture_duration is not None and (
+            isinstance(fixture_duration, bool) or
+            not isinstance(fixture_duration, (int, float)) or
+            not math.isfinite(fixture_duration) or fixture_duration < 0):
+        raise AcceptanceError(f"invalid fixture duration {fixture_duration!r}")
     returncode = record.get("returncode")
     if returncode is not None and (isinstance(returncode, bool) or
                                    not isinstance(returncode, int)):
@@ -1132,15 +1165,24 @@ def ctest_fixture_setups(build_dir: Path) -> dict[str, frozenset[str]]:
         for fixture in properties.get("FIXTURES_SETUP", []):
             fixture_setups.setdefault(fixture, set()).add(name)
         required[name] = set(properties.get("FIXTURES_REQUIRED", []))
-    return {
-        name: frozenset().union(*(fixture_setups[fixture]
-                                  for fixture in fixtures))
-        for name, fixtures in required.items()
-    }
+
+    def collect(name: str, seen: set[str]) -> set[str]:
+        if name in seen:
+            return set()
+        seen.add(name)
+        setups: set[str] = set()
+        for fixture in required.get(name, set()):
+            for setup in fixture_setups[fixture]:
+                setups.add(setup)
+                setups.update(collect(setup, seen))
+        return setups
+
+    return {name: frozenset(collect(name, set())) for name in required}
 
 
 def parse_junit(path: Path, expected: list[Item],
-                allowed_extra: set[str] | frozenset[str] = frozenset()) -> dict[str, dict]:
+                allowed_extra: set[str] | frozenset[str] = frozenset()
+                ) -> tuple[dict[str, dict], dict[str, dict]]:
     try:
         descriptor = _open_regular_file(path)
         with os.fdopen(descriptor, "rb") as stream:
@@ -1208,7 +1250,11 @@ def parse_junit(path: Path, expected: list[Item],
             raise AcceptanceError(f"invalid JUnit test count {raw_count!r}") from exc
         if count != len(cases):
             raise AcceptanceError("JUnit test count does not match testcases")
-    return cases
+    return {name: cases[name] for name in expected_ids}, cases
+
+
+def fixture_duration(cases: dict[str, dict], setups: set[str] | frozenset[str]) -> float:
+    return sum(cases[name]["duration_s"] for name in setups)
 
 
 def execute_ctest_batch(items: list[Item], build_dir: Path,
@@ -1229,7 +1275,7 @@ def execute_ctest_batch(items: list[Item], build_dir: Path,
     print(f"[acceptance] ctest {len(items)} item(s), jobs={test_jobs}", flush=True)
     try:
         returncode, duration = run_logged(command, environment, log_path, remaining)
-        observed = parse_junit(junit_temporary, items, allowed_extra)
+        observed, cases = parse_junit(junit_temporary, items, allowed_extra)
         parent_fd = _open_directory(report_dir)
         try:
             os.replace(junit_temporary.name, junit_path.name,
@@ -1250,6 +1296,8 @@ def execute_ctest_batch(items: list[Item], build_dir: Path,
         record["evidence"] = evidence
         record["shard_returncode"] = returncode
         record["shard_duration_s"] = duration
+        record["fixture_duration_s"] = fixture_duration(
+            cases, fixture_setups.get(item.id, frozenset()))
         records[item.id] = record
     if returncode != 0 and all(record["status"] == PASSED
                                for record in records.values()):
@@ -1533,8 +1581,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--base", help="base revision for gates branch-diff check")
     parser.add_argument("--weight-mode", choices=("auto", "history", "timeout"),
                         default="auto",
-                        help="duration estimate source for ordering/budget "
-                             "(default: history when available)")
+                        help="duration estimate source for sharding/ordering/budget "
+                             "(default: tests/acceptance_durations.json)")
     parser.add_argument("--duration-model", type=Path,
                         help="explicit duration model JSON")
     parser.add_argument("--max-seconds", type=float,
@@ -1725,7 +1773,7 @@ def main(argv: list[str] | None = None) -> int:
     shards = weighted_shards(items, args.shard_count, args.evidence_shards)
     identity, identity_hash = build_identity(
         build_dir, phase, args.shard_count, test_jobs, selection, base,
-        args.evidence_shards)
+        args.evidence_shards, duration_model_hash(duration_model))
     if args.list:
         listing = {"identity_sha256": identity_hash, "phase": phase,
                    "shard_count": args.shard_count,

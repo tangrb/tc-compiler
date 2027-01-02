@@ -171,8 +171,8 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 192 CTests, including 105 fast tests. The optional
-   frontend-memory statistics build registers 208 CTests.
+- The default build registers 204 CTests, including 108 fast tests. The optional
+   frontend-memory statistics build registers 233 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16c are PASS; versions 0.0.48 through 0.0.52 are released.
@@ -208,9 +208,18 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   snapshot failure.
 - Harness, determinism, size/layout, S9/S10 and ABI-fuzz scripts support ordered bounded `--jobs`
   parallelism. Mutation audits use targeted incremental builds and verify that the mutant artifact changed.
+- `adversarial.mutation` partitions 96 mutants across four isolated repository/build shards with a
+  strict parent aggregate. `backend.perf` shares one environment baseline across four profile
+  fixtures, and `frontend.memory_baseline` uses twelve report fixtures; observational timing stays exclusive.
 - `TC_TEST_METRICS=1` enables observational timing/subprocess counters. Time and RSS are not gate thresholds.
-- `tests/acceptance.py` provides deterministic sharding, identity-bound resume and JSON/JUnit evidence.
+- `tests/acceptance.py` provides versioned-duration weighted sharding, identity-bound resume and JSON/JUnit evidence.
   `tests/closeout.py` reuses matching gates/closeout evidence and supports interruption-safe resume.
+- `tests/tools/acceptance_report.py` reports per-item, fixture-attributed effective and batch-wall-clock
+  durations with a slowest-items ranking. `ccache --show-stats`/`sccache --show-stats` observe cache hits;
+  neither timing nor cache statistics are gate thresholds.
+- Development builds may use `macos-dev-cache` with Ninja and `TC_COMPILER_CACHE=AUTO`; formal evidence
+  builds keep compiler caching off by default. Cache launchers stay out of the semantic toolchain manifest,
+  and reproducible checks inherit the candidate generator/launcher configuration.
 - `tests/tools/performance_baseline.py` records compilation, artifact size, VM/QEMU execution and
   child-process RSS high-water marks without imposing timing or memory thresholds.
 - `tests/tools/runtime_size_baseline.py` and `tests/tools/arena_capacity_check.py` provide the

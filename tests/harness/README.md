@@ -455,8 +455,9 @@ add_test(
             ${CMAKE_CURRENT_SOURCE_DIR}/adversarial/harness_timeout_adversary.py)
 ```
 
-`harness.selftest_stress` is slow and serialized against other CTests while its
-own repeats run concurrently. `adversarial.harness_timeout` is fast and covers
+`harness.selftest_stress` is slow and requests all CTest CPU slots while its own
+repeats run concurrently, so the resource scheduler keeps it exclusive without
+using the global `RUN_SERIAL` flag. `adversarial.harness_timeout` is fast and covers
 deadline clamping, cleanup-result precedence, snapshot failure, PID reuse and
 macOS libproc cache concurrency.
 

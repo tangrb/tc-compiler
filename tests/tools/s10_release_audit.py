@@ -529,7 +529,6 @@ def check_release_surface(failures: list[str]) -> None:
         failures.append(
             f"{CASE_ID}: frontend-memory mutation records must remain beneath .tmp/")
     for needle in (
-            "--output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-gate",
             "--output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-time",
             "--output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-reproducible",
             "--output-dir ${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-stress",
@@ -541,6 +540,12 @@ def check_release_surface(failures: list[str]) -> None:
             "FIXTURES_REQUIRED inline-asm-m0a"):
         if needle not in tests:
             failures.append(f"{CASE_ID}: tests/CMakeLists.txt lacks {needle!r}")
+    if not re.search(
+            r"set\(TC_FRONTEND_MEMORY_BASELINE_DIR\s+"
+            r"\$\{PROJECT_SOURCE_DIR\}/\.tmp/frontend-memory-gate\)",
+            tests) or "--output-dir ${TC_FRONTEND_MEMORY_BASELINE_DIR}" not in tests:
+        failures.append(
+            f"{CASE_ID}: frontend-memory baseline output must remain beneath .tmp/")
     workflow = read(".github/workflows/release.yml")
     check_release_workflow(failures, workflow)
     check_release_gate_surface(failures)
@@ -992,6 +997,11 @@ def selftest() -> int:
          lambda text: text.replace(
              "${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-reproducible",
              "${CMAKE_BINARY_DIR}/frontend-memory-reproducible", 1),
+         check_release_surface),
+        ("tests/CMakeLists.txt",
+         lambda text: text.replace(
+             "${PROJECT_SOURCE_DIR}/.tmp/frontend-memory-gate",
+             "${CMAKE_BINARY_DIR}/frontend-memory-gate", 1),
          check_release_surface),
         ("tests/CMakeLists.txt",
          lambda text: text.replace(

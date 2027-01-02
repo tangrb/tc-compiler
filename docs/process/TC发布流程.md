@@ -66,13 +66,20 @@ CANDIDATE="$(git rev-parse HEAD)"
 cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
 python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
-  --shard-count 4 --all-shards --report-dir .tmp/acceptance/release-local
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --report-dir .tmp/acceptance/release-local
 python3 tests/closeout.py --build-dir .tmp/build --base "$BASE_TAG" \
   --acceptance-report-dir .tmp/acceptance/release-local
 python3 tests/tools/release_catalog.py --check --verify-git --fetch
 python3 tests/tools/s10_release_audit.py --check
 git diff --check "$BASE_TAG..HEAD"
 ```
+
+正式证据构建保持 `TC_COMPILER_CACHE=OFF`。Ninja/ccache/sccache 仅用于开发加速，不得改变候选
+构建 identity、测试选择或证据内容。
+验收耗时可用 `tests/tools/acceptance_report.py --top N` 观察；`shard_duration_s` 表示阶段批次
+墙钟时间，`effective_duration_s` 包含归属 fixture。当前没有端到端总计时器，耗时与缓存统计
+不得替代签名证据或完整覆盖。
 
 ## 5. 候选分支 CI
 

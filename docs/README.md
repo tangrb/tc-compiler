@@ -102,6 +102,14 @@ English: [README.en.md](README.en.md)。
 | [Release catalog](releases/trains.json) | R0–R4 列车、正式 Release、phase/gate tag 与 commit 的唯一机器可读目录 |
 | [对抗性测试与审查方案](process/对抗性测试与审查方案.md) | 独立 Oracle、变异、文件身份、审查证据与发布门禁 |
 
+### 当前实现与测试入口
+
+| 文档 | 用途 |
+| --- | --- |
+| [项目 README](../README.md) | 当前能力、构建测试命令、可选 Ninja/ccache/sccache 加速与验证状态 |
+| [实现契约](../src/CONTRACTS.md) | 当前实现约定、测试调度、证据身份与工具链边界 |
+| [测试指南](../tests/README.md) | CTest 入口、依赖安装、preset、分片、资源锁、耗时/缓存观测、验收与收尾命令 |
+
 ## 门禁与证据
 
 | 文档 | 用途 |

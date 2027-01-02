@@ -122,8 +122,10 @@ Start with the narrowest relevant CTest or script, then run:
 ```sh
 cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
-ctest --test-dir .tmp/build --output-on-failure
-ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --resume
+python3 tests/closeout.py --build-dir .tmp/build
 ```
 
 Use the `run-tests` skill for focused commands. Before declaring the change

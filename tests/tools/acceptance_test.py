@@ -186,11 +186,20 @@ def main() -> int:
               for item in closeout_items) == 48,
           "closeout must map 48 duplicate checks to CTest evidence")
     gate_items = acceptance.select_gate_items(build_dir, None)
-    adversarial_count = sum(
-        test.get("name", "").startswith("adversarial.")
-        for test in acceptance.ctest_metadata(build_dir))
-    check(sum(item.kind == "ctest" for item in gate_items) == adversarial_count,
-          "gates phase must contain all adversarial CTests")
+    adversarial_names = {
+        test.get("name", "") for test in acceptance.ctest_metadata(build_dir)
+        if test.get("name", "").startswith("adversarial.")}
+    gate_names = {item.id for item in gate_items if item.kind == "ctest"}
+    fixture_setups = acceptance.ctest_fixture_setups(build_dir)
+    if any(test.get("name") == "frontend.memory_baseline"
+           for test in acceptance.ctest_metadata(build_dir)):
+        check("toolchain.frontend_memory_fixtures" in
+              fixture_setups["frontend.memory_baseline"],
+              "fixture setup closure must include transitive toolchain setup")
+    nested = set().union(*(fixture_setups.get(name, frozenset())
+                           for name in gate_names))
+    check(gate_names == adversarial_names - nested,
+          "gates phase must contain all effective adversarial CTests")
     check(sum(item.kind == "command" for item in gate_items) == 1,
           "gates phase must contain the HEAD diff check")
 
@@ -203,6 +212,14 @@ def main() -> int:
         check(acceptance.load_duration_model(model_path) == {
             "ir.unit": 0.2, "backend.perf": 431.9},
             "explicit duration model must load deterministically")
+        model_hash = acceptance.duration_model_hash({"ir.unit": 0.2})
+        identity_with_model, _ = acceptance.build_identity(
+            build_dir, "ctest", 1, int(test_jobs), {}, None, 0, model_hash)
+        identity_without_model, _ = acceptance.build_identity(
+            build_dir, "ctest", 1, int(test_jobs), {}, None)
+        check(identity_with_model["duration_model_sha256"] == model_hash and
+              identity_with_model != identity_without_model,
+              "duration model must be part of acceptance evidence identity")
         model_path.write_text('{"schema":1,"durations":{"bad":-1}}',
                               encoding="utf-8")
         try:
@@ -228,7 +245,7 @@ def main() -> int:
             encoding="utf-8")
         expected = [acceptance.Item(id=name, kind="ctest")
                     for name in ("pass", "timeout", "skip")]
-        observed = acceptance.parse_junit(junit, expected)
+        observed, _ = acceptance.parse_junit(junit, expected)
         check(observed["pass"]["status"] == acceptance.PASSED,
               "passing JUnit case must pass")
         check(observed["timeout"]["status"] == acceptance.TIMEOUT,
@@ -241,12 +258,13 @@ def main() -> int:
             '<testsuite tests="2"><testcase name="selected" time="0.1"/>'
             '<testcase name="fixture-setup" time="0.2"/></testsuite>',
             encoding="utf-8")
-        fixture_observed = acceptance.parse_junit(
+        fixture_observed, fixture_cases = acceptance.parse_junit(
             fixture_junit, [acceptance.Item(id="selected", kind="ctest")],
             {"fixture-setup"})
         check(fixture_observed["selected"]["status"] == acceptance.PASSED and
-              fixture_observed["fixture-setup"]["status"] == acceptance.PASSED,
-              "declared CTest fixture setups must be accepted")
+              abs(acceptance.fixture_duration(
+                  fixture_cases, {"fixture-setup"}) - 0.2) < 1e-9,
+              "declared CTest fixture setups must be accepted and measured")
         fixture_junit.write_text(
             '<testsuite tests="2"><testcase name="selected" time="0.1"/>'
             '<testcase name="fixture-setup"><failure message="setup failed"/>'
@@ -361,10 +379,15 @@ def main() -> int:
         reported = subprocess.run(
             [sys.executable, str(report_script), "--report-dir", str(telemetry),
              "--phase", "ctest", "--shard-count", "1", "--check",
+             "--top", "1",
              "--output", str(report_output)],
             cwd=ROOT, check=False, capture_output=True, text=True)
         check(reported.returncode == 0 and report_output.is_file(),
               "report CLI must write a checked timing report")
+        reported_payload = json.loads(report_output.read_text(encoding="utf-8"))
+        check(len(reported_payload["top_items"]) == 1 and
+              reported_payload["top_items"][0]["id"] == "backend.perf",
+              "report CLI must expose the slowest effective-duration items")
         timed_out = acceptance.item_record(
             telemetry_item, acceptance.TIMEOUT, duration_s=100.0,
             reason="Timeout")
@@ -401,11 +424,14 @@ def main() -> int:
             check(False, "soft budget must terminate the active child process")
 
         closeout_report = root / "closeout-gates"
-        gate_items = acceptance.select_gate_items(build_dir, None)
+        gate_model = acceptance.resolve_duration_model(
+            ROOT / ".tmp/acceptance", "gates", "auto", None)
+        gate_items = acceptance.select_gate_items(build_dir, None, gate_model)
         gate_shards = acceptance.weighted_shards(gate_items, 2)
         gate_identity, gate_hash = acceptance.build_identity(
             build_dir, "gates", 2, int(test_jobs),
-            {"adversarial_only": True}, None)
+            {"adversarial_only": True}, None, 0,
+            acceptance.duration_model_hash(gate_model))
         for shard in gate_shards:
             records = []
             for item in shard.items:

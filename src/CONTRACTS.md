@@ -274,14 +274,20 @@ contract check.
   names never add the current directory to PATH. Invalid explicit overrides and
   missing configured product binaries fail closed instead of falling back to a
   different executable. `tests/run.py --exec` runs arbitrary commands in that
-  environment. `tests/acceptance.py` runs one CTest process with virtual shards by
-  default, or explicit process shards for resume; historical durations affect
-  scheduling only. `tests/closeout.py` keeps 51 closing obligations, reuses 48
+  environment. `tests/acceptance.py` uses the versioned duration model for shard
+  weights, execution order and soft budgets, and binds the model digest into
+  evidence identity. Aggregate parents own their fixture children, including
+  transitive setup closure; fixture time is attributed to the consuming item.
+   Acceptance records distinguish `duration_s`, `fixture_duration_s`,
+   `effective_duration_s` and batch-wall-clock `shard_duration_s`; only the last
+   represents phase wall time, and none is a semantic threshold.
+  `tests/closeout.py` keeps 51 closing obligations, reuses 48
   identity-matching CTest records and runs three independent audits in parallel.
   Gates and closing checks publish per-item evidence so interrupted invocations
-  resume without rerunning completed work. `tests/tools/test_impact.py` selects
-  conservative PR coverage and fails closed to the full suite for shared
-  contracts, CMake, test infrastructure or workflows. `tc-aot` itself continues
+  resume without rerunning completed work. `tests/tools/test_impact.py` maps
+  frontend/runtime/VM/IR/backend modules to focused suites, supports staged,
+  unstaged and untracked worktree paths, and fails closed to the full suite for
+  shared contracts, CMake, test infrastructure or workflows. `tc-aot` itself continues
   to resolve tools from PATH so relocated release
   bundles remain relocatable.
 - Backend-efficiency stage reports validate the frozen calibration and record the
@@ -294,6 +300,14 @@ contract check.
   instruction target and the 1% startup limit, records the adjusted counts, and
   uses the same counts for B0 and Bf. Stage and measurement script digests are
   bound to the report, which is written before final validation.
+  `backend.perf.environment` prepares one shared baseline for the four profile
+  fixture children; the `backend.perf` parent validates and aggregates them.
+Reproducible frontend-memory checks inherit the candidate CMake generator and
+compiler-launcher configuration so independent builds compare equivalent link
+commands and artifact identities.
+Compiler-cache launchers are recorded in `CMakeCache.txt` but excluded from the
+semantic `tc-toolchain.json` manifest, so enabling ccache/sccache does not alter
+frozen toolchain identity.
 - Property cases may declare paired `shard_index`/`shard_count` values. The
   `lex_random` adapter preserves the unsharded random sequence across shards and
   reports global trial numbers in counterexamples.

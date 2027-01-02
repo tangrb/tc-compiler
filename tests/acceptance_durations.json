@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "durations": {
+    "adversarial.mutation": 560.0,
+    "adversarial.frontend_performance_mutations": 112.0,
+    "adversarial.frontend_source_file": 99.0,
+    "adversarial.runtime_layout": 69.0,
+    "backend.perf": 532.0,
+    "frontend.memory_baseline": 505.0,
+    "frontend.memory_stress": 126.0,
+    "frontend.memory_reproducible": 21.0,
+    "frontend.memory_preflight": 13.0,
+    "frontend.performance_final": 16.0,
+    "toolchain.backend_efficiency_perf": 61.0,
+    "conformance.s10_riscv32": 41.0,
+    "determinism.s1": 38.0
+  }
+}

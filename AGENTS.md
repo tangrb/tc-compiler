@@ -12,7 +12,7 @@
 - 当前语言契约以 `docs/standards/TC语言及编译器标准-0.0.54.md` 为准；0.0.50 为已交付语言增量，
   clean-sheet 实现基线见 `docs/standards/TC语言及编译器标准-0.0.46.md`。
 - G17a/G17b 已关闭；G17c 产品行为已实现但 gate 尚未关闭；G17d 尚未实现。未关闭当前 gate 不得启动其依赖的下一 gate。
-- 默认构建注册 CTest 192 项（fast 105）；统计构建注册 208 项。默认对抗套件 29 项，统计构建 30 项。
+- 默认构建注册 CTest 204 项（fast 108）；统计构建注册 233 项。默认对抗套件 35 项，统计构建 36 项。
 - 源码模块化已完成；`toolchain.source_size` 管理 C/H 文件规模，当前 0 个 allowlist、0 个硬门禁违规。
 - 当前跨架构与调试验证入口包括 `riscv32`、S10、`t2.debug`、`t2.gdb`、`vm.gdb.protocol` 与 `--gdb-stdout-journal`；完整入口见项目状态参考。
 - 不提供 C 宿主公共库、嵌入 API/ABI；三个入口只链接私有静态 `tc_core`。实现上限、退出码和平台边界见项目状态参考与 `src/CONTRACTS.md`。
@@ -45,8 +45,9 @@
 5. **每版本单一 gate 文档**：`docs/gates/` 下每个版本只能保留一份 gate 文档；子 gate、子阶段和条件项作为文档内章节。
    多 gate 版本使用父 gate 名称命名，例如 `TC-G0-G10门禁报告-0.0.46.md` 与 `TC-G16门禁报告-0.0.52.md`。
 6. **32/64 同时考虑**：`usize`/`isize`、`sizeof`、`bitcast`/`trunc`、布局与诊断的字长差异必须显式处理。
-7. **构建与测试**：完整命令为
-   `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && ctest --test-dir .tmp/build --output-on-failure`。
+7. **构建与测试**：完整验证先生成 core acceptance 证据，再运行 closeout：
+   `cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang && cmake --build .tmp/build && python3 tests/acceptance.py --build-dir .tmp/build --phase ctest --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single --test-jobs 4 --resume && python3 tests/closeout.py --build-dir .tmp/build`。
+   fast/impacted 分片不能替代该完整覆盖；原始 `ctest` 仍可用于诊断，但不生成 closeout 复用证据。
    `--syntax-only`/`--sem-only`/`--static-only` 都是部分检查，退出 0 不表示程序有效；`--static-only` 含 CT 与 IR 最终化。
    普通 `tc-vm` 执行参考 VM；普通 `tc-aot` 发射目标汇编，`--emit=asm|obj|elf|flat` 经 clang/lld 生成产物。
    无后端/工具链映射的档案显式退出 70 且不发布错误产物。S1 分片只作反馈，不得替代完整 `determinism.s1`；

@@ -8,6 +8,49 @@ cmake_minimum_required(VERSION 3.16)
 # Target architecture: docs/designs/TC原生编译器设计说明书-0.0.46.md §14.
 project(TC-Compiler VERSION 0.0.54 LANGUAGES C)
 
+set(TC_COMPILER_CACHE "OFF" CACHE STRING
+    "Optional C compiler launcher: OFF, AUTO, CCACHE or SCCACHE")
+set_property(CACHE TC_COMPILER_CACHE PROPERTY STRINGS OFF AUTO CCACHE SCCACHE)
+set(tc_cache_candidate "")
+if(NOT TC_COMPILER_CACHE STREQUAL "OFF")
+    if(TC_COMPILER_CACHE STREQUAL "AUTO")
+        find_program(TC_CCACHE_EXECUTABLE NAMES ccache)
+        find_program(TC_SCCACHE_EXECUTABLE NAMES sccache)
+        if(TC_CCACHE_EXECUTABLE)
+            set(tc_cache_candidate "${TC_CCACHE_EXECUTABLE}")
+        elseif(TC_SCCACHE_EXECUTABLE)
+            set(tc_cache_candidate "${TC_SCCACHE_EXECUTABLE}")
+        else()
+            message(WARNING "TC_COMPILER_CACHE=AUTO but no ccache/sccache was found")
+        endif()
+    else()
+        find_program(TC_REQUESTED_COMPILER_CACHE NAMES ${TC_COMPILER_CACHE})
+        if(NOT TC_REQUESTED_COMPILER_CACHE)
+            message(FATAL_ERROR
+                "TC_COMPILER_CACHE=${TC_COMPILER_CACHE} was not found")
+        endif()
+        set(tc_cache_candidate "${TC_REQUESTED_COMPILER_CACHE}")
+    endif()
+endif()
+if(tc_cache_candidate)
+    set(TC_COMPILER_CACHE_EXECUTABLE "${tc_cache_candidate}"
+        CACHE FILEPATH "Resolved C compiler cache" FORCE)
+    set(CMAKE_C_COMPILER_LAUNCHER "${tc_cache_candidate}"
+        CACHE FILEPATH "C compiler launcher" FORCE)
+    set(TC_COMPILER_CACHE_MANAGED_LAUNCHER ON CACHE BOOL
+        "Whether TC_COMPILER_CACHE manages CMAKE_C_COMPILER_LAUNCHER" FORCE)
+    message(STATUS "C compiler cache: ${tc_cache_candidate}")
+else()
+    set(TC_COMPILER_CACHE_EXECUTABLE "" CACHE FILEPATH
+        "Resolved C compiler cache" FORCE)
+    if(TC_COMPILER_CACHE_MANAGED_LAUNCHER)
+        set(CMAKE_C_COMPILER_LAUNCHER "" CACHE FILEPATH
+            "C compiler launcher" FORCE)
+        set(TC_COMPILER_CACHE_MANAGED_LAUNCHER OFF CACHE BOOL
+            "Whether TC_COMPILER_CACHE manages CMAKE_C_COMPILER_LAUNCHER" FORCE)
+    endif()
+endif()
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)

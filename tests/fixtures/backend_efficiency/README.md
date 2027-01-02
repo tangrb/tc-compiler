@@ -10,6 +10,7 @@ manifest 字段、子用例 ID 和期望来源见 `docs/plans/TC开发计划-0.0
 删除或修改 fixture 时，必须同步 manifest、侧车、traceability、calibration 与附录 A。
 
 `calibration.json` 的 tools 字段保留原始校准环境身份，不要求其他开发机使用相同绝对路径。
-协议检查可在任意满足结构约束的工具链上重复；当工具版本与冻结环境不同时，`backend.perf`
-会在 `.tmp/` 下用当前工具链重新构建冻结基线源码并采集同环境基线，避免混用不同工具链的
-动态指令或 ELF 指标。
+协议检查可在任意满足结构约束的工具链上重复；当工具版本与冻结环境不同时，
+`backend.perf.environment` 会在 `.tmp/` 下用当前工具链重新构建冻结基线源码并采集一份共享
+同环境基线，4 个 `backend.perf.<profile>` fixture 子项统一消费该基线，父项聚合并验证完整报告，
+避免混用不同工具链的动态指令或 ELF 指标。

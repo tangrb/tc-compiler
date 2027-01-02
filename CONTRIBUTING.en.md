@@ -56,8 +56,15 @@ python3 tests/run.py --preset fast
 python3 tests/run.py --preset ci
 # Full local verification
 python3 tests/run.py --build-dir .tmp/build
+# Evidence-producing full verification (core + gates + closeout)
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --resume
+python3 tests/closeout.py --build-dir .tmp/build
 # macOS daily fast / full verification
 python3 tests/run.py --preset macos-dev --parallel
+# Optional Ninja + automatically discovered ccache/sccache
+python3 tests/run.py --preset macos-dev-cache --parallel
 python3 tests/run.py --preset macos-dev-full --parallel
 ```
 
@@ -65,6 +72,10 @@ Build requirements: Clang with strict C11 and GNU language extensions disabled,
 CMake 3.16+, Python 3 and a POSIX 2008 environment. Before full validation, run
 `bash .github/scripts/required-tools.sh`; it checks LLVM/QEMU/GDB tools and confirms
 that inline-asm external-symbol stubs are tracked by git, failing immediately on omissions.
+Optional acceleration dependencies: run `brew install ninja ccache` on macOS (or
+`brew install ninja sccache`), or `sudo apt-get install ninja-build ccache` on Debian/Ubuntu.
+`macos-dev-cache` uses Ninja and `TC_COMPILER_CACHE=AUTO`; formal evidence builds default to `OFF`,
+and the cache accelerates compilation only, not test execution.
 Host feature-test macros must stay
 translation-unit local; `realpath` users define `_XOPEN_SOURCE=700`. The only
 allowed compiler extensions are format attributes, frozen runtime section attributes and target-seam inline assembly;
@@ -90,15 +101,34 @@ product-tool discovery, root-aware permission tests and deterministic LEX-fuzz s
 permission-negative children drop to `nobody`; a missing account or non-traversable fixture fails
 closed instead of skipping. Common commands:
 
+Test scheduling uses a versioned duration model, aggregate fixture children and identity-bound
+resume. `adversarial.mutation` uses four isolated shards, `backend.perf` shares one environment
+baseline, and `frontend.memory_baseline` uses twelve report entries. CPU-heavy tests request all
+CPU slots; rebuild/long-branch tests share the `tc-heavy` lock.
+
+Timing and cache observations:
+
+```sh
+python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance \
+  --phase ctest --shard-count 4 --top 20 --check
+ccache --show-stats   # or sccache --show-stats
+```
+
+`duration_s` is testcase time, `effective_duration_s` includes attributed fixtures, and
+`shard_duration_s` is batch wall time. There is no end-to-end timer covering build, core, gates,
+closeout and the static checklist; timing and cache-hit statistics remain observational.
+
 `tests/run.py --parallel` defaults builds and fast CTest runs to at most four jobs.
 `macos-dev-full` uses a separate build with two internal and two CTest jobs to avoid QEMU
 contention. Override with `--jobs`/`--test-jobs` when needed.
 
 ```sh
 # Fast regressions
-ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+ctest --test-dir .tmp/build -L '^fast$' -j 4 --output-on-failure
 # PR impact analysis (infrastructure or shared-contract changes select the full suite)
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
+# Local staged, unstaged and untracked changes
+python3 tests/tools/test_impact.py --worktree --build-dir .tmp/build
 # Adversarial tests (fast and slow entries)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # Harness concurrent stress regression
@@ -128,7 +158,7 @@ Subdirectory READMEs follow “purpose and scope → quick start → layout and 
 contracts and rules → validation and evidence → references”. Link capability lists and test
 counts to the root README, `src/CONTRACTS.md` and `tests/README.md` instead of duplicating them.
 
-The default build registers 192 tests (105 fast), and the statistics build registers 208 tests. There are 2 automation gates and 51 closing checks. G0–G16c PASS and v0.0.52 is released. The active G16c rollback tag is `gate-v0.0.53-g16c-corrective-4`.
+The default build registers 204 tests (108 fast), and the statistics build registers 233 tests. There are 2 automation gates and 51 closing checks. G0–G16c PASS and v0.0.52 is released. The active G16c rollback tag is `gate-v0.0.53-g16c-corrective-4`.
 Source size is managed by `toolchain.source_size`: new C/H files above 2,500 lines or 120 KiB fail, and files above 1,500 lines or 80 KiB warn. The allowlist is empty. SEM, IRGen, the project test runner, AOT driver, three backend emitters and the GDBstub are split by responsibility.
 Version 0.0.54/G17 M0 v2 is frozen, and M0 v3 adds conditional compilation and is frozen again. M1a/G17a is closed. M1b/G17b implements enum SYN/SEM/CT/IR lowering, four diagnostics and six focused suites; independent Oracles, `G17-MUT-14`–`G17-MUT-18`, full local CTest, closeout and the full adversarial suite pass. Expanded adversarial coverage includes all underlying types, literal/const_expr boundaries, hash collisions, cross-module CT start order, exact diagnostics, comparison/switch/sizeof edges and four-profile AOT ABI boundaries. Annotated gate tag `gate-v0.0.54-g17b-r2` is created; signed CI evidence passes and the catalog records G17b as passed. M2/G17c implements the condition environment, Token selection, conditional imports, entry points and four diagnostics; the independent Oracle and `G17-MUT-19`–`G17-MUT-24` pass, and no gate tag is created. `toolchain.g17_contract`, `g17_evidence.py` and `gate_evidence.py` validate the frozen contracts and evidence semantics. M3–M5/G17d dynamic memory is frozen but not implemented; the 0.0.54 diagnostic table contains 95 codes.
 PRs run fast/impacted tests with single-batch CTest for full fallback. Pushes/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated long-branch evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`, and ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. macOS build, host, long-branch evidence and G16 preparation share one job to avoid repeated hosted-runner acquisition; `frontend.memory_time` produces isolated acceptance evidence on macOS, and Linux validates it against the macOS build artifact before assembling, attesting and uploading the final bundle. `conformance.s10_long_branch` log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release.

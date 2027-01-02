@@ -50,10 +50,13 @@ Current entry points are `frontend.inline_asm`, `ir.asm_intrinsics`,
 ```sh
 cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
-ctest --test-dir .tmp/build --output-on-failure
+# Raw full CTest for diagnosis; evidence-producing validation uses acceptance + closeout below
+ctest --test-dir .tmp/build --output-on-failure -j 4
 
 # macOS daily fast verification (Release statistics, up to four CTest jobs)
 python3 tests/run.py --preset macos-dev --parallel
+# Optional Ninja + automatically discovered ccache/sccache
+python3 tests/run.py --preset macos-dev-cache --parallel
 # macOS full verification (separate build, two internal and two CTest jobs)
 python3 tests/run.py --preset macos-dev-full --parallel
 
@@ -63,6 +66,12 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 
 # PR impact analysis (shared contracts, CMake, test infrastructure or workflows select the full suite)
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
+# Local staged, unstaged and untracked changes
+python3 tests/tools/test_impact.py --worktree --build-dir .tmp/build
+# Full verification: create core evidence, then run/reuse gates and 51 closeout checks
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --resume
 # Complete closeout gates (2 automation gates + 51 closing checks; 48 reuse CTest evidence)
 python3 tests/closeout.py --build-dir .tmp/build
 # Run only the 51 closing checks after gates have completed
@@ -78,17 +87,36 @@ and a POSIX 2008 environment. Host feature-test macros, portable arithmetic and 
 interface conventions are listed in
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary).
 
+Optional build acceleration uses Ninja and ccache/sccache. These tools affect development builds
+only and do not change test semantics:
+
+```sh
+# macOS (Homebrew)
+brew install ninja ccache
+# or: brew install ninja sccache
+
+# Debian/Ubuntu
+sudo apt-get install ninja-build ccache
+```
+
+`macos-dev-cache` uses Ninja and sets `TC_COMPILER_CACHE=AUTO`, preferring ccache and then sccache.
+Formal evidence builds default to `TC_COMPILER_CACHE=OFF`. The cache accelerates C compilation only;
+it does not cache QEMU or CTest execution.
+Compiler launchers stay in `CMakeCache.txt` and out of the semantic `tc-toolchain.json` manifest.
+Reproducible checks inherit the candidate generator and launcher. Use `ccache --show-stats` or
+`sccache --show-stats` for observational cache-hit statistics.
+
 Common verification entry points:
 
 ```sh
 # Fast unit, toolchain and consistency regressions
-ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+ctest --test-dir .tmp/build -L '^fast$' -j 4 --output-on-failure
 
 # Source-size budget (new C/H files fail above 2,500 lines or 120 KiB)
 ctest --test-dir .tmp/build -R '^toolchain\.source_size$' --output-on-failure
 
-# Adversarial tests (nineteen fast + ten slow: source, harness, backend efficiency, inline asm, layout, frontend performance, source-file, module paths and enums)
-ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+# Adversarial tests (default labels: fast=21, slow=14; statistics builds use slow=15)
+ctest --test-dir .tmp/build -R '^adversarial\.' -j 4 --output-on-failure
 
 # Focused 0.0.49 backend-efficiency gates
 ctest --test-dir .tmp/build --output-on-failure \
@@ -254,18 +282,27 @@ publication.
 - Atomic initialization, rollback, private snapshots, timeouts and bounded stream capture for
   `tc --init-project` and `tc --test`.
 - CMake presets, unified `tests/run.py` (including `--exec`), `tests/acceptance.py` single-process/
-  sharded scheduling with historical timing weights, `tests/closeout.py` 51-obligation reuse,
+  sharded scheduling with a versioned duration model, `tests/closeout.py` 51-obligation reuse,
   `tests/tools/acceptance_bundle.py` candidate evidence packaging/verification,
   `tests/tools/test_impact.py` PR impact analysis, `tests/tools/acceptance_report.py` telemetry,
   build-tree toolchain manifests, `tc-reduce`, deterministic shards and performance/scale baselines.
   CI/ASan/Release share candidate evidence, while nightly runs performance and long-scale suites independently.
-  macOS daily verification uses the `macos-dev`/`macos-dev-full` presets and `tests/run.py --parallel`.
+   macOS daily verification uses the `macos-dev`/`macos-dev-cache`/`macos-dev-full` presets and
+   `tests/run.py --parallel`.
    CI uses fixed correctness/evidence lanes, verified build-artifact reuse, one macOS
    build/host/G16-preparation job and soft wall-clock budgets; aggregate jobs emit `timing.json`.
 - Test infrastructure supports bounded `--jobs` parallelism, Linux procfs/cached macOS libproc
   process snapshots, targeted incremental mutation builds, and observational `TC_TEST_METRICS=1`
   timing/subprocess counters. Harness case/cleanup deadlines are independent, process/watcher
   joins are bounded, and concurrent stress plus process-identity adversarial entries are available.
+- Test scheduling now shards the 96 `adversarial.mutation` mutants across four isolated builds,
+  measures `backend.perf` through one shared environment baseline plus four profile entries, and
+  splits `frontend.memory_baseline` into twelve report entries. `RUN_SERIAL` dropped from 40 to 7;
+  heavy jobs use CPU resource groups and the shared `tc-heavy` lock.
+- `tests/tools/acceptance_report.py --top N` reports slow items. `duration_s` is testcase time,
+  `effective_duration_s` includes attributed fixtures, and `shard_duration_s` is batch wall time.
+  There is no end-to-end timer covering build, core, gates, closeout and the static checklist;
+  timing and cache-hit statistics remain observational.
 - Independent arithmetic/diagnostic/pointer oracles, filesystem identity attacks, release-workflow
   negative mutations, tool/module/runtime-buffer failure closure, harness deadline/cleanup/
    process-identity checks, 44 layout mutants and 96 critical source/evidence mutants.
@@ -289,7 +326,9 @@ publication.
 
 ### Verification status
 
-- The default build registers 192 CTests, including 105 fast tests; the statistics build registers 208 CTests. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- The default build registers 204 CTests, including 108 fast tests; the statistics build registers 233 CTests. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- The test-flow acceleration passes core acceptance 177/177, gates 33/33, closeout 51/51 and the independent static checklist 51/51. Core plus gates cover all 209 effective CTest items with no missing, duplicate or extra entries.
+- The Ninja + ccache build passes the same core/gates/closeout/static-checklist validation. Cache-hit rates and phase timings remain observational and do not change evidence identity or gate conclusions.
 - Source modularization is complete: SEM, IRGen, the project test runner, AOT driver, three backend emitters and the GDBstub are split by responsibility. `toolchain.source_size` currently scans 233 C/H files with zero hard violations, an empty allowlist and 13 soft warnings.
 - PRs run fast and impacted tests, with single-batch CTest for full fallback. Pushes/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated `conformance.s10_long_branch` evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`; macOS records it as isolated acceptance evidence, and Linux validates that report against the macOS build artifact before merging it into the G16a/G16b bundles. ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. Long-branch log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release; release tags do not rerun the full matrix.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 681/683.

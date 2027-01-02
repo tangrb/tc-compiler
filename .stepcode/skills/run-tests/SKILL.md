@@ -35,12 +35,21 @@ See the dependency list in [tests/README.md](../../../tests/README.md) before
 changing configuration. `-DTC_ENABLE_AOT_TESTS=OFF` is a reduced developer
 configuration, not a full gate run.
 
+Optional development acceleration uses Ninja and ccache/sccache. Install them
+with the platform commands in [tests/README.md](../../../tests/README.md), then
+use `python3 tests/run.py --preset macos-dev-cache --parallel`. Formal evidence
+builds keep `TC_COMPILER_CACHE=OFF`; caching does not change test semantics.
+
 ## Choose the smallest useful run
 
 | Goal | Command |
 | --- | --- |
 | Fast regression | `ctest --test-dir .tmp/build -L '^fast$' --output-on-failure` |
+| macOS cached development build | `python3 tests/run.py --preset macos-dev-cache --parallel` |
 | PR impact selection | `python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build` |
+| Local worktree impact selection | `python3 tests/tools/test_impact.py --worktree --build-dir .tmp/build` |
+| Timing report / slowest items | `python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance --phase ctest --shard-count 4 --top 20 --check` |
+| Compiler-cache statistics | `ccache --show-stats` or `sccache --show-stats` |
 | One entry by name | `ctest --test-dir .tmp/build -R '^frontend\.unit$' --output-on-failure` |
 | Related entries | `ctest --test-dir .tmp/build -R '^(frontend|sem|ct|ir)\.unit$' --output-on-failure` |
 | Project and path behavior | `ctest --test-dir .tmp/build -R '^project\.' --output-on-failure` |
@@ -52,6 +61,22 @@ configuration, not a full gate run.
 
 CTest labels use CTest regular-expression syntax. Quote the expression so the
 shell does not interpret it.
+
+For evidence-producing full validation, run core acceptance first and then
+closeout so the 48 duplicate CTest obligations can be reused:
+
+```sh
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --resume
+python3 tests/closeout.py --build-dir .tmp/build
+```
+
+Timing fields are distinct: `duration_s` is testcase time, `fixture_duration_s`
+is attributed setup time, `effective_duration_s` is their sum, and
+`shard_duration_s` is batch wall time. There is no end-to-end timer covering
+build, core, gates, closeout and the static checklist. Timing and cache-hit
+statistics are observational and must not become undocumented thresholds.
 
 ## Direct tool checks
 

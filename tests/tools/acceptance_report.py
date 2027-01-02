@@ -130,8 +130,11 @@ def load_run(report_dir: Path, phase: str, shard_count: int,
 
 
 def duration_stats(records: list[dict]) -> dict:
-    durations = [float(record["duration_s"]) for record in records
-                 if isinstance(record.get("duration_s"), (int, float))]
+    durations = []
+    for record in records:
+        effective = record.get("effective_duration_s", record.get("duration_s"))
+        if not isinstance(effective, bool) and isinstance(effective, (int, float)):
+            durations.append(float(effective))
     if not durations:
         return {"count": 0, "p50": 0.0, "p95": 0.0, "p99": 0.0,
                 "max": 0.0, "total": 0.0}
@@ -171,6 +174,10 @@ def build_report(identity: dict, records: list[dict], failures: list[str],
         items.append({"id": record["id"], "kind": record.get("kind"),
                       "status": record.get("status"),
                       "duration_s": record.get("duration_s"),
+                       "fixture_duration_s": record.get("fixture_duration_s"),
+                       "effective_duration_s": (
+                           (record.get("duration_s") or 0.0) +
+                           (record.get("fixture_duration_s") or 0.0)),
                       "timeout_s": record.get("timeout_s"),
                       "weight": record.get("weight"),
                       "reused": bool(record.get("reused_from")),
@@ -206,7 +213,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--check", action="store_true",
                         help="fail when any item is not passed or evidence is invalid")
+    parser.add_argument("--top", type=int, default=10,
+                        help="number of slowest effective-duration items to include")
     args = parser.parse_args(argv)
+    if args.top < 0:
+        print("acceptance report: --top must be non-negative", file=sys.stderr)
+        return 2
     if args.identity_hash is not None and \
             re.fullmatch(r"[0-9a-f]{64}", args.identity_hash) is None:
         print("acceptance report: invalid identity hash", file=sys.stderr)
@@ -227,6 +239,9 @@ def main(argv: list[str] | None = None) -> int:
         return 70
     report = build_report(identity, records, failures, args.phase,
                           args.shard_count, identity_hash)
+    report["top_items"] = sorted(
+        report["items"], key=lambda item: item["effective_duration_s"],
+        reverse=True)[:args.top]
     if args.output is not None:
         output = (ROOT / args.output).resolve()
         acceptance.atomic_write_json(output, report)

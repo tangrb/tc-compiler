@@ -114,8 +114,13 @@ behavior:
 ```sh
 cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
-ctest --test-dir .tmp/build --output-on-failure
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --resume
+python3 tests/closeout.py --build-dir .tmp/build
 ```
 
 Report exact commands and results. Distinguish passed, failed, skipped, and not
-run. Do not commit or push unless the user explicitly requests it.
+run. For performance-sensitive changes, include `acceptance_report.py --top N`
+and compiler-cache statistics when available; keep them observational. Do not
+commit or push unless the user explicitly requests it.

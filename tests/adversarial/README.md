@@ -9,7 +9,7 @@ never copied from compiler output.
 
 ```sh
 # All registered adversarial entries
-ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+ctest --test-dir .tmp/build -R '^adversarial\.' -j 4 --output-on-failure
 
 # Run one script with the CMake-configured toolchain environment
 python3 tests/run.py --build-dir .tmp/build --exec -- \
@@ -17,9 +17,10 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 ```
 
 Entries are labeled `fast` or `slow`; mutation and layout entries build private
-repository copies under `.tmp/`. The `adversarial.*` selection also runs
-`toolchain.frontend_performance_fixtures` as fixture setup. Current registration
-counts are maintained in [tests/README.md](../README.md).
+repository copies under `.tmp/`. `adversarial.mutation` keeps a parent aggregate
+and four deterministic mutant shards registered as fixture setup. The
+`adversarial.*` selection also runs required toolchain fixture setup. Current
+registration counts are maintained in [tests/README.md](../README.md).
 
 ## Mandatory development flow
 
@@ -76,6 +77,8 @@ review obligations at PR, candidate and release layers.
 | `adversarial.frontend_memory_lifecycle` | `frontend_memory_lifecycle_adversary.py` | Retained lookup, CT/IR ownership, raw-asm aux, field/switch graphs, diamond imports, scratch release, diagnostics and W32/W64/four-profile determinism | `toolchain`, `fast` |
 | `adversarial.frontend_performance` | `frontend_performance_adversary.py` | G16c report totals/profile, saturated counters, fixture hash drift, missing fixtures, empty/over-limit thresholds, reproducible baseline drift, observational aggregate drift, threshold identity drift, boundary sentinel drift and wrong fixture identity | `toolchain`, `slow` |
 | `adversarial.mutation` | `mutation_test.py` | Source mutation kills for diagnostics, semantics, ABI, pointers, input, frame/call priority, three-backend FP-state save/restore, frontend scratch/vector/string contracts, cross-block DI order, statistics aliases/atomic publication, raw-asm preflight state, retained index, SEM/IRGen local indexes, statement-to-local mapping, CT/IR ownership, scratch/ParseArena release, arena older-block preservation, strict time mode/iteration drift, candidate-bound reproducibility, copy/vector telemetry, evidence time sampling, report contracts and stage evidence | `toolchain`, `slow` |
+| `adversarial.mutation_sharding` | `mutation_test.py --selftest` | Exact mutant partition, missing/duplicate aggregate rejection and shard selector validation | `toolchain`, `fast` |
+| `adversarial.test_speedup` | `test_speedup_adversary.py` | Mutation/profile/report sharding, fixture de-duplication, duration-model identity, worktree impact selection, resource policy, compiler-cache fail-closed behavior and exclusion of cache launchers from the semantic toolchain manifest | `toolchain`, `fast` |
 | `adversarial.runtime_layout` | `runtime_layout_adversary.py` | 4 KiB/GC/root/ICF/no-relax, module/helper/section/BSS/arena contracts, final size gates, malformed evidence, internal-error channel and negative mutants | `toolchain`, `aot`, `slow` |
 
 ## Coverage
@@ -131,6 +134,19 @@ They delete the affected object, `libtc_core.a` and
 target binary, rebuild only the required target, and verify that the mutant
 binary or staged linker script changed before applying the kill criterion. A
 stale artifact is a test failure, never a killed mutant.
+`adversarial.mutation` partitions its 96 mutants by target across four private
+repositories/build trees. The parent aggregate requires every shard and rejects
+missing, duplicate, mismatched or non-killing records before publishing the JSONL.
+
+## Scheduling and isolation
+
+- CPU-heavy adversarial entries request all CTest CPU slots, preventing nested
+  over-subscription without globally serializing unrelated tests.
+- Rebuild and long-branch entries share the `tc-heavy` resource lock.
+- Observational timing entries remain `RUN_SERIAL`; functional entries use
+  isolated work directories and may run concurrently.
+- Acceptance treats aggregate parents and their fixture children as one logical
+  obligation, so shard setup is not scheduled twice.
 
 ## Oracle and failure policy
 

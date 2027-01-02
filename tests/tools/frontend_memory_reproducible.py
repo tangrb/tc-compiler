@@ -56,6 +56,10 @@ def cmake_c_compiler(build_dir: Path) -> str:
     return match.group(1)
 
 
+def cmake_generator(build_dir: Path) -> str:
+    return cmake_value(build_dir, "CMAKE_GENERATOR")
+
+
 def candidate_build_config(build_dir: Path) -> dict[str, str]:
     manifest_path = build_dir / "tc-toolchain.json"
     require(manifest_path.is_file(), f"candidate toolchain manifest is missing: {manifest_path}")
@@ -68,6 +72,8 @@ def candidate_build_config(build_dir: Path) -> dict[str, str]:
     config = {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_C_COMPILER": compiler,
+        "CMAKE_C_COMPILER_LAUNCHER": cmake_value(
+            build_dir, "CMAKE_C_COMPILER_LAUNCHER"),
         "CMAKE_C_FLAGS": cmake_value(build_dir, "CMAKE_C_FLAGS"),
         "CMAKE_C_FLAGS_RELEASE": cmake_value(build_dir, "CMAKE_C_FLAGS_RELEASE"),
         "CMAKE_EXE_LINKER_FLAGS": cmake_value(build_dir, "CMAKE_EXE_LINKER_FLAGS"),
@@ -75,6 +81,7 @@ def candidate_build_config(build_dir: Path) -> dict[str, str]:
             build_dir, "CMAKE_EXE_LINKER_FLAGS_RELEASE"),
         "TC_ENABLE_AOT_TESTS": cmake_value(build_dir, "TC_ENABLE_AOT_TESTS") or "ON",
         "TC_FRONTEND_MEMORY_STATS": "ON",
+        "TC_COMPILER_CACHE": cmake_value(build_dir, "TC_COMPILER_CACHE") or "OFF",
     }
     for key in ("CMAKE_C_FLAGS", "CMAKE_C_FLAGS_RELEASE",
                 "CMAKE_EXE_LINKER_FLAGS", "CMAKE_EXE_LINKER_FLAGS_RELEASE"):
@@ -127,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         build_dir = args.build_dir.resolve()
         config = candidate_build_config(build_dir)
+        generator = cmake_generator(build_dir)
         candidate_binary = build_dir / "tests/tc_frontend_memory_probe"
         require(candidate_binary.is_file(), f"candidate probe is missing: {candidate_binary}")
         with tempfile.TemporaryDirectory(prefix="run-", dir=output) as temporary:
@@ -143,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
             for name in ("a", "b"):
                 build = work / f"build-{name}"
                 command = ["cmake", "-S", str(ROOT), "-B", str(build)]
+                if generator:
+                    command[1:1] = ["-G", generator]
                 command.extend(f"-D{key}={value}" for key, value in config.items())
                 run(command, ROOT, 600)
                 run(["cmake", "--build", str(build), "--target",

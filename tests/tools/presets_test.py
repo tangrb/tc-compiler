@@ -78,7 +78,7 @@ FIXED_LABELS = {
     "frontend.memory_di": {"unit", "toolchain", "fast"},
     "frontend.memory_di_w32": {"unit", "toolchain", "fast"},
     "frontend.memory_lifecycle": {"unit", "toolchain", "fast"},
-    "frontend.memory_baseline": {"unit", "slow", "evidence", "evidence-lane-3"},
+    "frontend.memory_baseline": {"toolchain", "slow", "evidence", "evidence-lane-3"},
     "frontend.memory_stress": {"toolchain", "slow", "evidence", "evidence-lane-1"},
     "frontend.memory_time": {"toolchain", "slow", "evidence", "evidence-lane-3"},
     "frontend.memory_reproducible": {"toolchain", "slow", "evidence", "evidence-lane-3"},
@@ -96,17 +96,24 @@ FIXED_LABELS = {
     "adversarial.frontend_performance": {"toolchain", "slow"},
     "adversarial.frontend_performance_mutations": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 192
-FAST_CTESTS = 105
+TOTAL_CTESTS = 204
+FAST_CTESTS = 108
 INTERNAL_PARALLEL_TESTS = {
-    "adversarial.mutation",
+    "adversarial.module_path",
+    "adversarial.enum",
+    "adversarial.conditional",
     "adversarial.frontend_performance_mutations",
     "harness.selftest_stress",
-    "backend.perf",
+    "frontend.performance_scale",
+    "frontend.performance_time",
+    "frontend.performance_final",
+    "frontend.performance_reproducible",
+    "frontend.memory_reproducible",
     "frontend.memory_stress",
     "frontend.memory_preflight",
     "toolchain.size_baseline",
     "toolchain.runtime_layout",
+    "toolchain.backend_efficiency_perf",
     "conformance.s11_artifact",
     "conformance.s11_runtime_alloc",
     "conformance.s9_arm32",
@@ -146,7 +153,8 @@ def main() -> int:
     configure = {item.get("name"): item for item in presets.get("configurePresets", [])}
     build = {item.get("name"): item for item in presets.get("buildPresets", [])}
     test = {item.get("name"): item for item in presets.get("testPresets", [])}
-    for name in ("fast", "ci", "release", "macos-dev", "macos-dev-full"):
+    for name in ("fast", "ci", "release", "macos-dev", "macos-dev-full",
+                 "macos-dev-cache"):
         check(name in configure, f"missing configure preset {name}")
         check(name in build, f"missing build preset {name}")
         check(name in test, f"missing test preset {name}")
@@ -155,7 +163,7 @@ def main() -> int:
                   f"preset {name} builds beneath .tmp")
     check(test.get("fast", {}).get("filter", {}).get("include", {}).get("label") == "^fast$",
           "fast test preset selects the fast label")
-    for name in ("macos-dev", "macos-dev-full"):
+    for name in ("macos-dev", "macos-dev-full", "macos-dev-cache"):
         variables = configure[name].get("cacheVariables", {})
         check(variables.get("CMAKE_BUILD_TYPE") == "Release",
               f"{name} uses Release builds")
@@ -171,8 +179,15 @@ def main() -> int:
             check(variables.get("TC_FRONTEND_PERFORMANCE_TIME_BUILD") ==
                   "${sourceDir}/.tmp/build-macos-dev-full-time",
                   "macOS full preset binds the Stats-OFF companion build")
+        if name == "macos-dev-cache":
+            check(configure[name].get("generator") == "Ninja",
+                  "cached macOS preset uses Ninja")
+            check(variables.get("TC_COMPILER_CACHE") == "AUTO",
+                  "cached macOS preset enables automatic compiler cache discovery")
     check(test["macos-dev"].get("filter", {}).get("include", {}).get("label") == "^fast$",
           "macOS dev preset selects the fast label")
+    check(test["macos-dev-cache"].get("filter", {}).get("include", {}).get("label") ==
+          "^fast$", "cached macOS dev preset selects the fast label")
     check("filter" not in test["macos-dev-full"],
           "macOS full dev preset retains the complete selection")
     ci_execution = test.get("ci", {}).get("execution", {})
@@ -645,7 +660,7 @@ def main() -> int:
         stats_enabled = (cache_path.is_file() and
                          "TC_FRONTEND_MEMORY_STATS:BOOL=ON" in
                          cache_path.read_text(encoding="utf-8", errors="replace"))
-        expected_tests = TOTAL_CTESTS + (16 if stats_enabled else 0)
+        expected_tests = TOTAL_CTESTS + (29 if stats_enabled else 0)
         check(len(tests) == expected_tests,
               f"CTest registers {expected_tests} tests, got {len(tests)}")
     fast_count = 0
@@ -679,8 +694,8 @@ def main() -> int:
         if name == "conformance.s11_runtime_alloc":
             check(properties.get("TIMEOUT") == 600.0,
                   "conformance.s11_runtime_alloc keeps its 600 second timeout")
-            check(properties.get("RUN_SERIAL") is True,
-                  "conformance.s11_runtime_alloc runs serially")
+            check(properties.get("RUN_SERIAL") is not True,
+                  "conformance.s11_runtime_alloc uses resource scheduling")
         check(not ("fast" in labels and "slow" in labels),
               f"{name} fast and slow are mutually exclusive")
         raw_environment = properties.get("ENVIRONMENT", [])
@@ -696,7 +711,7 @@ def main() -> int:
             fast_count += 1
             check("aot" not in labels, f"{name} fast does not require AOT tooling")
             check(not FAST_FORBIDDEN.search(name), f"{name} fast excludes slow/tooling cases")
-    expected_fast = FAST_CTESTS + (5 if stats_enabled else 0)
+    expected_fast = FAST_CTESTS + (6 if stats_enabled else 0)
     check(fast_count == expected_fast,
           f"fast label selects {expected_fast} tests, got {fast_count}")
     runner = subprocess.run(

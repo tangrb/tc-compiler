@@ -15,19 +15,62 @@ SCHEMA = 1
 FULL_PREFIXES = (
     "CMakeLists.txt", "cmake/", "tests/", ".github/", ".stepcode/",
     "AGENTS.md", "src/CONTRACTS.md", "src/base/", "src/contract/",
-    "src/diagnostic/", "docs/standards/", "docs/designs/", "docs/plans/",
+    "docs/standards/", "docs/designs/", "docs/plans/",
     "docs/process/", "docs/gates/schemas/",
 )
 DOCS_ONLY = re.compile(
     r"^(?:README(?:\.[^/]+)?|CHANGELOG(?:\.[^/]+)?|CONTRIBUTING(?:\.[^/]+)?|"
     r"SECURITY(?:\.[^/]+)?|docs/(?!standards/|designs/|plans/|process/|gates/schemas/).*)$")
 CATEGORY_PATTERNS = {
-    "frontend-runtime-vm": (
+    "frontend-lexer": (
+        r"^(?:frontend|sem|ct|ir)\.unit$"
+        r"|^conformance\.s(?:1|2s3|4|5|6|7|8|9|10|11|12)_"
+        r"|^determinism\.s(?:1|2s3|4|5|6|7|8|9|10|11|12)$"
+        r"|^adversarial\.(?:semantics_oracle|diagnostics)$"),
+    "frontend-parser": (
+        r"^(?:frontend|sem|ct|ir)\.unit$"
+        r"|^conformance\.s(?:1|2s3|4|5|6|7|8|9|10|11|12)_"
+        r"|^determinism\.s(?:1|2s3|4|5|6|7|8|9|10|11|12)$"
+        r"|^adversarial\.(?:semantics_oracle|diagnostics)$"),
+    "frontend-sem": (
+        r"^(?:contract|frontend|sem|ct|ir|linemap)\.unit$"
+        r"|^conformance\.s(?:1|2s3|4|5|6|7|8|9|10|11|12)_"
+        r"|^determinism\.s(?:1|2s3|4|5|6|7|8|9|10|11|12)$"
+        r"|^adversarial\.(?:semantics_oracle|diagnostics|pointer_state)$"),
+    "frontend-irgen": (
+        r"^(?:ir|aot|backend)\.(?:unit|opt_facts|frame_analysis|report)$"
+        r"|^conformance\.s(?:7|8|9|10|11|12)_"
+        r"|^determinism\.s(?:7|8|9|10|11|12)$"
+        r"|^backend\.|^toolchain\.backend_efficiency_"
+        r"|^adversarial\.(?:semantics_oracle|pointer_state|inline_asm)$"),
+    "frontend-core": (
         r"^(?:contract|frontend|sem|ct|ir|linemap|vm|aot|oom|runtime)\."
-        r"|^conformance\.s(?:1|2|3|4|5|6|7|8|9|10|11|12)_"
-        r"|^determinism\.s(?:1|2|3|4|5|6|7|8|9|10|11|12)$"
+        r"|^conformance\.s(?:1|2s3|3|4|5|6|7|8|9|10|11|12)_"
+        r"|^determinism\.s(?:1|2s3|3|4|5|6|7|8|9|10|11|12)$"
         r"|^harness\.|^trace\.|^golden\.|^adapter\."
         r"|^adversarial\.(?:semantics_oracle|diagnostics|pointer_state|acceptance)$"),
+    "runtime": (
+        r"^(?:runtime|vm|aot|oom)\.(?:unit|allocator)$"
+        r"|^conformance\.s(?:6|7|8|9|10|11|12)_"
+        r"|^determinism\.s(?:6|7|8|9|10|11|12)$"
+        r"|^adversarial\.(?:semantics_oracle|pointer_state|runtime_size)$"),
+    "vm": (
+        r"^(?:runtime|vm|gdb_journal|gdb_rsp)\.unit$"
+        r"|^vm\.gdb\.|^conformance\.s(?:6|7|8)_"
+        r"|^determinism\.s(?:6|7|8)$|^t2\.debug$"
+        r"|^adversarial\.(?:semantics_oracle|pointer_state)$"),
+    "ir": (
+        r"^(?:ir|linemap|aot)\.unit$"
+        r"|^conformance\.s(?:7|8|9|10|11|12)_"
+        r"|^determinism\.s(?:7|8|9|10|11|12)$"
+        r"|^backend\.|^toolchain\.(?:debug_elf|backend_efficiency_)"
+        r"|^p4a\.debug$|^t2\."),
+    "diagnostic": (
+        r"^(?:frontend|sem)\.unit$"
+        r"|^conformance\.s(?:1|2s3|4|5|6|7|8|9|10|11|12)_"
+        r"|^determinism\.s(?:1|2s3|4|5|6|7|8|9|10|11|12)$"
+        r"|^t4\.diag$|^toolchain\.diag_json$"
+        r"|^adversarial\.(?:semantics_oracle|diagnostics)$"),
     "aarch64": (
         r"^conformance\.s(?:7|8)_|^conformance\.s9_baremetal$"
         r"|^conformance\.s11_|^conformance\.s12_"
@@ -52,33 +95,82 @@ class ImpactError(RuntimeError):
     pass
 
 
-def changed_files(base: str, head: str) -> list[str]:
+def git_paths(arguments: list[str], repo_root: Path = ROOT) -> list[str]:
     try:
         proc = subprocess.run(
-            ["git", "diff", "--name-only", "-z", f"{base}...{head}"],
-            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            check=False, timeout=30)
+            ["git", *arguments], cwd=repo_root, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False, timeout=30)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise ImpactError(f"cannot run git diff: {exc}") from exc
+        raise ImpactError(f"cannot run git {' '.join(arguments)}: {exc}") from exc
     if proc.returncode != 0:
         raise ImpactError(proc.stderr.decode("utf-8", "replace").strip())
     return [item for item in proc.stdout.decode("utf-8", "surrogateescape").split("\0")
             if item]
 
 
+def merge_paths(*groups: list[str]) -> list[str]:
+    observed: set[str] = set()
+    merged = []
+    for group in groups:
+        for path in group:
+            if path not in observed:
+                observed.add(path)
+                merged.append(path)
+    return merged
+
+
+def changed_files(base: str | None, head: str, include_worktree: bool = False,
+                  repo_root: Path = ROOT) -> list[str]:
+    groups = []
+    if base is not None:
+        groups.append(git_paths(["diff", "--name-only", "-z", f"{base}...{head}"],
+                                repo_root))
+    elif not include_worktree:
+        raise ImpactError("--base is required unless --worktree is used")
+    if include_worktree:
+        groups.append(git_paths(["diff", "--name-only", "-z", "HEAD"], repo_root))
+        groups.append(git_paths(["ls-files", "--others", "--exclude-standard", "-z"],
+                                repo_root))
+    return merge_paths(*groups)
+
+
 def categories_for(path: str) -> set[str]:
-    if path.startswith("src/frontend/") or path.startswith("src/ir/") or \
-            path.startswith("src/runtime/") or path.startswith("src/vm/"):
-        return {"frontend-runtime-vm"}
+    if path.startswith("src/frontend/"):
+        name = Path(path).name
+        if name in {"input.c", "input.h", "lex.c", "lex.h", "num.c", "num.h"}:
+            return {"frontend-lexer"}
+        if name == "diag.h":
+            return {"diagnostic"}
+        if name in {"parse.c", "parse.h"}:
+            return {"frontend-parser"}
+        if name.startswith("sem") or name in {"module.c", "module.h", "conditional.c",
+                                               "conditional.h", "ct.c", "ct.h"}:
+            return {"frontend-sem"}
+        if name.startswith("irgen"):
+            return {"frontend-irgen"}
+        if name in {"arena.c", "vec.c", "vec.h", "string_pool.c", "string_pool.h",
+                    "mem_stats.c", "mem_stats.h", "perf_stats.c", "perf_stats.h"}:
+            return {"frontend-core"}
+        return set()
+    if path.startswith("src/ir/"):
+        return {"ir"}
+    if path.startswith("src/runtime/"):
+        return {"runtime"}
+    if path.startswith("src/vm/"):
+        return {"vm"}
+    if path.startswith("src/diagnostic/"):
+        return {"diagnostic"}
     if path.startswith("src/backend/common/"):
-        return {"frontend-runtime-vm", "aarch64", "arm32", "riscv32"}
+        return {"frontend-core", "aarch64", "arm32", "riscv32"}
     if path.startswith("src/backend/aarch64/"):
         return {"aarch64"}
     if path.startswith("src/backend/arm32/"):
         return {"arm32"}
     if path.startswith("src/backend/riscv32/"):
         return {"riscv32"}
-    if path.startswith("src/driver/") or path.startswith("src/project/"):
+    if path.startswith("src/driver/"):
+        return {"driver-project"}
+    if path.startswith("src/project/"):
         return {"driver-project"}
     return set()
 
@@ -165,7 +257,7 @@ def selftest() -> int:
     infrastructure = classify(["tests/acceptance.py"])
     unknown = classify(["src/unknown/new.c"])
     empty = classify([])
-    if frontend["full"] or "frontend-runtime-vm" not in frontend["categories"]:
+    if frontend["full"] or frontend["categories"] != ["frontend-lexer"]:
         raise AssertionError("frontend impact mapping is invalid")
     if arm32["full"] or arm32["categories"] != ["arm32"]:
         raise AssertionError("ARM32 impact mapping is invalid")
@@ -183,8 +275,13 @@ def selftest() -> int:
     if selected["full"] or selected["selected_count"] == 0 or \
             "frontend.unit" not in selected["selected"]:
         raise AssertionError("frontend selection did not include frontend.unit")
+    if "conformance.s11_artifact" in selected["selected"] or \
+            "backend.perf" in selected["selected"]:
+        raise AssertionError("lexer impact selection leaked into backend suites")
     if "conformance.s9_arm32" not in select(names, arm32)["selected"]:
         raise AssertionError("ARM32 selection did not include conformance.s9_arm32")
+    if merge_paths(["a", "b"], ["b", "c"]) != ["a", "b", "c"]:
+        raise AssertionError("changed-path merge is not stable")
     print("test impact: positive and fail-closed checks passed")
     return 0
 
@@ -197,16 +294,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--print-include", action="store_true")
     parser.add_argument("--selftest", action="store_true")
+    parser.add_argument("--worktree", action="store_true",
+                        help="also include staged, unstaged and untracked worktree files")
     args = parser.parse_args(argv)
     try:
         if args.selftest:
             return selftest()
-        if not args.base:
-            parser.error("--base is required")
-        paths = changed_files(args.base, args.head)
+        if not args.base and not args.worktree:
+            parser.error("--base is required unless --worktree is used")
+        paths = changed_files(args.base, args.head, args.worktree)
         plan = classify(paths)
         plan["base"] = args.base
         plan["head"] = args.head
+        plan["worktree"] = args.worktree
         plan["changed"] = paths
         plan = select(ctest_names(args.build_dir.resolve()), plan)
         if args.output is not None:

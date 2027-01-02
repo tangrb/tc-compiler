@@ -52,13 +52,23 @@ python3 tests/run.py --preset fast
 python3 tests/run.py --preset ci
 # 完整本地验证
 python3 tests/run.py --build-dir .tmp/build
+# 生成可复用证据的完整验证（core + gates + closeout）
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --resume
+python3 tests/closeout.py --build-dir .tmp/build
 # macOS 日常 fast / 完整验证
 python3 tests/run.py --preset macos-dev --parallel
+# 可选：Ninja + ccache/sccache 自动发现
+python3 tests/run.py --preset macos-dev-cache --parallel
 python3 tests/run.py --preset macos-dev-full --parallel
 ```
 
 构建依赖：Clang（严格 C11，禁用 GNU 语言扩展）、CMake 3.16+、Python 3、POSIX 2008 环境。
 完整验证前可运行 `bash .github/scripts/required-tools.sh`；它检查 LLVM/QEMU/GDB 等必需工具，并确认 inline asm 外部符号 stub 已被 git 跟踪，缺失时立即失败。
+可选加速依赖：macOS 执行 `brew install ninja ccache`（或 `brew install ninja sccache`），
+Debian/Ubuntu 执行 `sudo apt-get install ninja-build ccache`。`macos-dev-cache` 使用 Ninja 与
+`TC_COMPILER_CACHE=AUTO`；正式证据构建默认 `OFF`，缓存只加速编译，不缓存测试执行。
 宿主特性测试宏必须按翻译单元收窄；使用 `realpath` 时定义 `_XOPEN_SOURCE=700`。
 当前仅允许 format attribute、冻结运行时 section attribute 与目标平台受限内联汇编，溢出检查、CLZ、宽整数、
 临时文件发布与断连处理采用可移植 C11/POSIX 实现。新增编译器扩展或平台接口前，请更新
@@ -76,15 +86,33 @@ python3 tests/run.py --preset macos-dev-full --parallel
 与 LEX fuzz 确定性分片。root 执行时，权限负向子进程会切换到 `nobody`，缺少账户或 fixture
 不可遍历均失败关闭，不以 SKIP 跳过。常用命令：
 
+测试调度使用版本化耗时模型、父级聚合 fixture 子项与身份绑定续跑；`adversarial.mutation`
+分为 4 个独立 shard，`backend.perf` 共享环境基线，`frontend.memory_baseline` 分为 12 个 report
+子项。重 CPU 测试申请全部 CPU 槽，重建/长跳转测试共享 `tc-heavy` 资源锁。
+
+耗时与缓存观测命令：
+
+```sh
+python3 tests/tools/acceptance_report.py --report-dir .tmp/acceptance \
+  --phase ctest --shard-count 4 --top 20 --check
+ccache --show-stats   # 或 sccache --show-stats
+```
+
+`duration_s` 是测试项自身耗时，`effective_duration_s` 包含归属 fixture，`shard_duration_s`
+才是阶段批次墙钟时间。当前没有覆盖构建、core、gates、closeout 与静态清单的端到端总计时器；
+耗时和缓存命中率只作观测，不改变门禁。
+
 `tests/run.py --parallel` 默认将构建与 fast CTest 并行度上限设为 4；`macos-dev-full`
 使用独立构建、内部 2 并发与 CTest 2 路并行，避免 QEMU 高并发争用。可用 `--jobs`/
 `--test-jobs` 显式覆盖。
 
 ```sh
 # 快速回归
-ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+ctest --test-dir .tmp/build -L '^fast$' -j 4 --output-on-failure
 # PR 影响分析（基础设施或共享契约变更自动回退全量）
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
+# 本地 staged、unstaged 与 untracked 改动
+python3 tests/tools/test_impact.py --worktree --build-dir .tmp/build
 # 对抗测试（fast 与 slow 入口）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
 # harness 高负载压力回归
@@ -112,7 +140,7 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 192 项（fast 105），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 208 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c active rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
+默认构建注册 204 项（fast 108），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 233 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c active rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 源码规模由 `toolchain.source_size` 管理：新增 C/H 文件超过 2,500 行或 120 KiB 会失败，超过 1,500 行或 80 KiB 会提醒；当前无 allowlist。SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 已按职责拆分。
 0.0.54/G17 M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a/G17a 已关闭。M1b/G17b 已实现枚举 SYN/SEM/CT/IR lowering、四个诊断和六项聚焦套件，独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过；扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed。M2/G17c 已实现条件环境、Token 选择、条件导入、调用入口与四个诊断，独立 Oracle 和 `G17-MUT-19`–`G17-MUT-24` 正式变异通过；未创建 gate tag。`toolchain.g17_contract`、`g17_evidence.py` 与 `gate_evidence.py` 校验冻结契约和证据语义；M3–M5/G17d 动态内存契约已冻结，尚未实现，0.0.54 诊断表为 95 码。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics

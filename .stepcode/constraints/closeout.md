@@ -42,10 +42,12 @@ CHANGELOG 按发布版本收敛为当前条目。
 ```sh
 cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang &&
 cmake --build .tmp/build &&
-ctest --test-dir .tmp/build --output-on-failure
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --resume
 ```
 
-再运行：
+再运行 closeout；它会执行/复用全套 adversarial gates，并复用身份匹配的 48 项 core CTest 证据：
 
 ```sh
 python3 tests/closeout.py --build-dir .tmp/build

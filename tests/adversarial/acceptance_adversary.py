@@ -124,7 +124,7 @@ def main() -> int:
             encoding="utf-8")
         expected = [acceptance.Item(id=name, kind="ctest")
                     for name in ("timeout", "skip", "disabled")]
-        observed = acceptance.parse_junit(junit, expected)
+        observed, _ = acceptance.parse_junit(junit, expected)
         check(observed["timeout"]["status"] == acceptance.TIMEOUT,
               "timeout classification must remain distinct")
         check(observed["skip"]["status"] == acceptance.FAILED and

@@ -42,6 +42,19 @@
       }
     },
     {
+      "name": "macos-dev-cache",
+      "displayName": "macOS development fast verification with Ninja and compiler cache",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/.tmp/build-macos-dev-cache",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_BUILD_TYPE": "Release",
+        "TC_FRONTEND_MEMORY_STATS": "ON",
+        "TC_TEST_JOBS": "4",
+        "TC_COMPILER_CACHE": "AUTO"
+      }
+    },
+    {
       "name": "macos-dev-full",
       "displayName": "macOS development full verification",
       "binaryDir": "${sourceDir}/.tmp/build-macos-dev-full",
@@ -69,6 +82,10 @@
     {
       "name": "macos-dev",
       "configurePreset": "macos-dev"
+    },
+    {
+      "name": "macos-dev-cache",
+      "configurePreset": "macos-dev-cache"
     },
     {
       "name": "macos-dev-full",
@@ -119,6 +136,22 @@
     {
       "name": "macos-dev",
       "configurePreset": "macos-dev",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 4,
+        "noTestsAction": "error"
+      },
+      "filter": {
+        "include": {
+          "label": "^fast$"
+        }
+      }
+    },
+    {
+      "name": "macos-dev-cache",
+      "configurePreset": "macos-dev-cache",
       "output": {
         "outputOnFailure": true
       },

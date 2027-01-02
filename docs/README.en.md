@@ -101,6 +101,14 @@ Chinese: [README.md](README.md)。
 | [Release catalog](releases/trains.json) | Single machine-readable catalog for R0–R4 trains, formal releases, phase/gate tags and commits |
 | [Adversarial testing and review plan](process/对抗性测试与审查方案.md) | Independent oracles, mutation, filesystem identity, review evidence and release gates |
 
+### Current implementation and test entry points
+
+| Document | Purpose |
+| --- | --- |
+| [Project README](../README.en.md) | Current capabilities, build/test commands, optional Ninja/ccache/sccache acceleration and verification status |
+| [Implementation contracts](../src/CONTRACTS.md) | Current implementation conventions, test scheduling, evidence identity and toolchain boundaries |
+| [Testing guide](../tests/README.md) | CTest entry points, dependency installation, presets, shards, resource locks, timing/cache observations, acceptance and closeout commands |
+
 ## Gates and evidence
 
 | Document | Purpose |

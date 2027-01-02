@@ -34,7 +34,9 @@ STATS_ONLY_TESTS = {
     "frontend.memory_stress", "frontend.memory_time",
     "frontend.memory_reproducible", "frontend.performance_unit",
     "frontend.performance_scale", "frontend.performance_time",
-    "frontend.performance_reproducible", "adversarial.frontend_performance",
+    "frontend.performance_reproducible", "frontend.performance_source_files",
+    "frontend.performance_final", "adversarial.frontend_performance",
+    "toolchain.frontend_memory_gate_reports",
 }
 
 SCANNED = [
@@ -99,7 +101,41 @@ EXTERNAL_EVIDENCE_PATTERNS = [
 
 MAX_GATE_LINES = 120
 CLOSING_CHECKS = 51
-FAST_CTESTS = 105
+FAST_CTESTS = 108
+
+
+def is_stats_only(name: str) -> bool:
+    return name in STATS_ONLY_TESTS or name.startswith("frontend.memory_baseline.")
+
+
+def expanded_ctest_names(cmake: str) -> list[str]:
+    names = re.findall(r"\badd_test\s*\(\s*NAME\s+([^\s)]+)", cmake)
+    expanded = []
+    for name in names:
+        if name == "adversarial.mutation.${tc_mutation_index}":
+            match = re.search(r"set\(TC_MUTATION_SHARDS\s+(\d+)\)", cmake)
+            if match is None:
+                raise ValueError("mutation shard count is missing")
+            expanded.extend(f"adversarial.mutation.{index}"
+                            for index in range(int(match.group(1))))
+        elif name == "backend.perf.${tc_perf_profile}":
+            match = re.search(r"set\(TC_BACKEND_PERF_PROFILES\s+(.*?)\)", cmake, re.S)
+            if match is None:
+                raise ValueError("backend perf profile list is missing")
+            expanded.extend(f"backend.perf.{profile}"
+                            for profile in match.group(1).split())
+        elif name == "frontend.memory_baseline.${tc_memory_report_name}":
+            match = re.search(r"set\(TC_FRONTEND_MEMORY_REPORTS\s+(.*?)\)", cmake, re.S)
+            if match is None:
+                raise ValueError("frontend memory report list is missing")
+            reports = re.findall(r'"([^"]+)"', match.group(1))
+            expanded.extend(f"frontend.memory_baseline.{report.replace(':', '.')}"
+                            for report in reports)
+        else:
+            expanded.append(name)
+    if not expanded or len(expanded) != len(set(expanded)):
+        raise ValueError("CTest registration names are missing or duplicated")
+    return expanded
 
 
 def strip_cmake_comments(text: str) -> str:
@@ -137,10 +173,8 @@ def strip_cmake_comments(text: str) -> str:
 def registered_ctest_count() -> int:
     cmake = strip_cmake_comments(
         (REPO / "tests" / "CMakeLists.txt").read_text(encoding="utf-8"))
-    names = re.findall(r"\badd_test\s*\(\s*NAME\s+([^\s)]+)", cmake)
-    if not names or len(names) != len(set(names)):
-        raise ValueError("CTest registration names are missing or duplicated")
-    return len(names) - sum(name in names for name in STATS_ONLY_TESTS)
+    names = expanded_ctest_names(cmake)
+    return sum(not is_stats_only(name) for name in names)
 
 
 def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
@@ -150,7 +184,7 @@ def configured_ctest_counts(build_dir: Path) -> tuple[int, int]:
     if result.returncode != 0:
         raise ValueError(result.stderr.decode("utf-8", "replace").strip())
     tests = json.loads(result.stdout.decode("utf-8")).get("tests", [])
-    tests = [test for test in tests if test.get("name") not in STATS_ONLY_TESTS]
+    tests = [test for test in tests if not is_stats_only(test.get("name"))]
     fast = 0
     for test in tests:
         properties = {item["name"]: item["value"]
@@ -180,6 +214,7 @@ def check_current_counts(text: str, relative: str, ctest_count: int,
                          fast_ctests: int, failures: list[str]) -> None:
     patterns = (
         (r"CTest 注册总数(?:为)?\s*(\d+)", "CTest"),
+        (r"默认构建注册\s*(\d+)\s*项", "CTest"),
         (r"当前注册\s*(\d+)\s*项(?:\s*CTest)?", "CTest"),
         (r"(\d+)\s+registered\s+(?:0\.0\.47\s+)?(?:CTests?|tests)\b",
          "CTest"),
@@ -403,7 +438,7 @@ def check_stepcode_layout(failures: list[str], repo: Path) -> None:
 
     split_files = {
         ".stepcode/reference/project-state.md": (
-            "当前开发分支", "G17c", "CTest 192", "实现边界",
+            "当前开发分支", "G17c", "默认构建注册 CTest", "实现边界",
         ),
         ".stepcode/reference/navigation.md": (
             "语言语义", "AArch64", "RISC-V", "release.s10_audit",

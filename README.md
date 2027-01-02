@@ -42,10 +42,13 @@ raw asm literal pool/mapping symbol 来源审计、ELF REL addend、raw-line/lab
 ```sh
 cmake -S . -B .tmp/build -DCMAKE_C_COMPILER=clang
 cmake --build .tmp/build
-ctest --test-dir .tmp/build --output-on-failure
+# 直接运行全套 CTest（诊断用；证据化完整验证见下方 acceptance + closeout）
+ctest --test-dir .tmp/build --output-on-failure -j 4
 
 # macOS 日常 fast 验证（Release statistics，最多 4 路 CTest 并行）
 python3 tests/run.py --preset macos-dev --parallel
+# 可选：Ninja + 自动发现 ccache/sccache（先安装下方可选依赖）
+python3 tests/run.py --preset macos-dev-cache --parallel
 # macOS 完整验证（独立构建，内部 2 并发，CTest 2 路并行）
 python3 tests/run.py --preset macos-dev-full --parallel
 
@@ -55,6 +58,12 @@ python3 tests/run.py --build-dir .tmp/build --exec -- \
 
 # PR 影响分析（共享契约、CMake、测试基建或工作流变更自动回退全量）
 python3 tests/tools/test_impact.py --base <base-sha> --head HEAD --build-dir .tmp/build
+# 本地 staged、unstaged 与 untracked 改动
+python3 tests/tools/test_impact.py --worktree --build-dir .tmp/build
+# 完整验证：先生成 core 证据，再由 closeout 执行/复用 gates 与 51 项检查
+python3 tests/acceptance.py --build-dir .tmp/build --phase ctest \
+  --exclude '^adversarial\.' --shard-count 4 --all-shards --mode single \
+  --test-jobs 4 --resume
 # 完整收尾门禁（2 项自动门禁 + 51 项收尾检查；48 项复用 CTest 证据）
 python3 tests/closeout.py --build-dir .tmp/build
 # 仅运行 51 项收尾检查（已完成 gates 时使用）
@@ -69,17 +78,34 @@ python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 宿主特性宏、可移植算术与文件/进程接口约定见
 [`src/CONTRACTS.md`](src/CONTRACTS.md#implementation-language-and-host-boundary)。
 
+可选构建加速依赖为 Ninja 与 ccache/sccache，只影响开发构建，不改变测试语义：
+
+```sh
+# macOS（Homebrew）
+brew install ninja ccache
+# 或：brew install ninja sccache
+
+# Debian/Ubuntu
+sudo apt-get install ninja-build ccache
+```
+
+`macos-dev-cache` 使用 Ninja，并通过 `TC_COMPILER_CACHE=AUTO` 优先发现 ccache，其次发现
+sccache。正式证据构建默认 `TC_COMPILER_CACHE=OFF`。缓存只加速 C 编译，不缓存 QEMU 或 CTest 执行。
+编译器 launcher 记录在 `CMakeCache.txt`，不进入语义 `tc-toolchain.json`；可复现检查继承候选
+generator 与 launcher。可用 `ccache --show-stats` 或 `sccache --show-stats` 观察命中率，缓存统计
+不参与门禁判定。
+
 常用验证入口：
 
 ```sh
 # 快速单元、工具链与一致性回归
-ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+ctest --test-dir .tmp/build -L '^fast$' -j 4 --output-on-failure
 
 # 源码规模预算（新 C/H 文件硬阈值 2,500 行或 120 KiB）
 ctest --test-dir .tmp/build -R '^toolchain\.source_size$' --output-on-failure
 
-# 对抗测试（19 个 fast + 10 个 slow：源码、harness、后端效率、内联汇编、布局、前端性能、正式变异、source-file、模块路径与枚举）
-ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
+# 对抗测试（默认 21 个 fast + 14 个 slow；统计构建 slow 为 15）
+ctest --test-dir .tmp/build -R '^adversarial\.' -j 4 --output-on-failure
 
 # 0.0.49 后端执行效率聚焦门禁
 ctest --test-dir .tmp/build --output-on-failure \
@@ -228,15 +254,21 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 - VM GDBstub：断点、单步、继续、monitor、extended restart、原子 stdout journal 与可恢复 stdin。
 - `tc.project` v1、canonical 根、有序 include 根、工程根相对显示路径与 fd 锚定模块身份。
 - `tc --init-project` 与 `tc --test` 的原子写入、回滚、私有快照、超时与有界流捕获。
-- CMake presets、统一 `tests/run.py`（含 `--exec`）、`tests/acceptance.py` 单进程/分片调度与历史耗时加权、
+- CMake presets、统一 `tests/run.py`（含 `--exec`）、`tests/acceptance.py` 单进程/分片调度与版本化耗时模型、
   `tests/closeout.py` 51 项收尾义务复用、`tests/tools/acceptance_bundle.py` 候选证据打包/验证、
   `tests/tools/test_impact.py` PR 影响分析、`tests/tools/acceptance_report.py` 遥测、构建树工具链清单、
   `tc-reduce`、确定性分片与性能/规模基线；CI/ASan/Release 共享候选证据，nightly 独立运行性能与长规模套件。
-  macOS 日常验证使用 `macos-dev`/`macos-dev-full` preset 与 `tests/run.py --parallel`；CI 使用固定
+   macOS 日常验证使用 `macos-dev`/`macos-dev-cache`/`macos-dev-full` preset 与 `tests/run.py --parallel`；CI 使用固定
   correctness/evidence lane、构建归档复用、单 macOS build/host/G16 准备 job 与软墙钟预算，aggregate 输出 `timing.json`。
 - 测试基建支持有界 `--jobs` 并行、Linux procfs/缓存 macOS libproc 进程快照、mutation 定向增量构建，
   以及 `TC_TEST_METRICS=1` 的观测性耗时/子进程计数；harness case/清理 deadline 分离，
   进程/watcher join 有界，并提供并发压力与进程身份对抗入口。
+- 测试提速基建已落地：`adversarial.mutation` 的 96 个 mutant 分为 4 个独立 shard；`backend.perf`
+  使用共享环境基线加 4 个 profile 子项；`frontend.memory_baseline` 使用 12 个 report 子项；
+  `RUN_SERIAL` 从 40 项降至 7 项，重负载测试使用 CPU resource groups 与 `tc-heavy` 资源锁。
+- 耗时统计使用 `tests/tools/acceptance_report.py --top N` 输出慢项；`duration_s` 是测试项自身耗时，
+  `effective_duration_s` 包含归属 fixture，`shard_duration_s` 才是阶段批次墙钟时间。当前没有覆盖
+  构建、core、gates、closeout 与静态清单的端到端总计时器，时间和缓存命中率都只作观测。
 - 独立算术/诊断/指针 Oracle、文件身份攻击、发布工作流负向变异、工具/模块/运行时缓冲失败关闭、
    harness deadline/清理/进程身份检查、44 个布局变异与 96 个关键源码/证据变异测试。
 - 真实运行时分配器统一 16 字节 header/payload 对齐；`runtime.allocator` 覆盖对齐、拆分、复用、realloc
@@ -256,7 +288,9 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- 默认构建注册 192 项 CTest，其中 fast 105；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 208 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- 默认构建注册 204 项 CTest，其中 fast 108；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 233 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- 测试提速改造已通过 core acceptance 177/177、gates 33/33、closeout 51/51 与独立静态清单 51/51；core 与 gates 合并覆盖 209 个有效 CTest 项，无缺失、重复或额外项。
+- Ninja + ccache 缓存构建已通过同一套 core/gates/closeout/静态清单验证；缓存命中率与阶段耗时只作观测，不改变证据身份或门禁结论。
 - 源码模块化已完成：SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 均按职责拆分；`toolchain.source_size` 当前扫描 233 个 C/H 文件，0 个硬门禁违规、0 个 allowlist、13 个软阈值提醒。
 - PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 `frontend.performance_time`；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑；Release tag 不重复完整矩阵。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 681/683。

@@ -43,13 +43,15 @@
 
 ## 5. 测试与自动化
 
-- 默认构建注册 CTest 192 项（fast 105）；统计构建注册 208 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+- 默认构建注册 CTest 204 项（fast 108）；统计构建注册 233 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
 - `toolchain.source_size` 扫描工作树 C/H 文件：硬阈值 2,500 行/120 KiB，软阈值 1,500 行/80 KiB；当前 233 个文件、0 个硬违规、0 个 allowlist、13 个软提醒。
-- 默认对抗套件注册 29 项，其中 fast 19 项、slow 10 项；统计构建注册 30 项，其中 fast 19 项、slow 11 项。按 `adversarial.*` 选择时另含 1 个 fixture setup。
+- 默认对抗套件注册 35 项，其中 fast 21 项、slow 14 项；统计构建注册 36 项，其中 fast 21 项、slow 15 项。`adversarial.mutation` 保留父级聚合，4 个 mutant shard 作为 fixture setup。
 - harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，并保留 `ps` 回退；case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭。
 - PR 运行 fast/受影响测试；共享契约、CMake、测试基建或工作流变更自动回退全量。push/`workflow_dispatch` 运行 Linux core/gates/closeout 与 macOS host-bound 证据。
-- macOS 日常验证使用 `macos-dev`；完整验证使用 `macos-dev-full`，不为 QEMU 盲目提高 CTest 并发。
-- `tests/acceptance.py` 提供确定性分片、身份绑定续跑、JUnit/JSON 证据与聚合；性能、longterm 和扩展 fuzz 由 nightly 工作流运行。
+- macOS 日常验证使用 `macos-dev` 或可选的 `macos-dev-cache`（Ninja + ccache/sccache 自动发现）；可选依赖安装命令见 `tests/README.md`。完整验证使用 `macos-dev-full`，不为 QEMU 盲目提高 CTest 并发。
+- `tests/acceptance.py` 提供确定性分片、版本化耗时模型、身份绑定续跑、JUnit/JSON 证据与聚合；`backend.perf` 与 `frontend.memory_baseline` 使用父级聚合加并行 fixture 子项，时间测量继续独占。性能、longterm 和扩展 fuzz 由 nightly 工作流运行。
+- 测试提速改造已通过 core acceptance 177/177、gates 33/33、closeout 51/51 与独立静态清单 51/51；core/gates 合并覆盖 209 个有效 CTest 项，无缺失、重复或额外项。
+- `tests/tools/acceptance_report.py` 区分测试项耗时、fixture 有效耗时与阶段批次墙钟；当前无端到端总计时器。ccache/sccache 命中率只作观测，缓存 launcher 不进入语义工具链清单。
 
 ## 6. 发布与证据契约
 
