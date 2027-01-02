@@ -600,9 +600,10 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
         result = preflight_before_error(
             tool_name, options, stdio, extra_inputs, nextra_inputs, paths->source,
             (const char *const *)paths->includes, paths->ninclude_roots);
-        return result == TC_EXIT_OK
-                   ? print_impl_error(tool_name, TC_IMPL_USAGE, usage_detail)
-                   : result;
+        if (result == TC_EXIT_OK) {
+            result = print_impl_error(tool_name, TC_IMPL_USAGE, usage_detail);
+        }
+        goto done;
     }
     profile.checked_build = options->checked ? 1 : 0;
     impl = build_condition_env(options, paths->manifest, &profile, aot,
@@ -623,10 +624,13 @@ static int run_prepared(const char *tool_name, const TcCliOptions *options,
             paths->source, (const char *const *)paths->includes,
             paths->ninclude_roots);
         if (guard_impl != TC_IMPL_OK) {
-            return tc_impl_error_exit(guard_impl);
+            result = tc_impl_error_exit(guard_impl);
+            goto done;
         }
-        return impl == TC_IMPL_USAGE ? TC_EXIT_USAGE
-                                    : print_impl_error(tool_name, impl, NULL);
+        result = impl == TC_IMPL_USAGE
+                     ? TC_EXIT_USAGE
+                     : print_impl_error(tool_name, impl, NULL);
+        goto done;
     }
     if (options->syntax_only) {
         result = run_syntax_only(tool_name, options, paths, &conditions);
