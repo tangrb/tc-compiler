@@ -787,7 +787,7 @@ python3 tests/closeout.py --build-dir .tmp/build --no-reuse-gates
 - 源码模块化拆分已完成：SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 均按职责拆分；`toolchain.source_size` 无硬门禁违规。
 - 收尾包含 2 项自动门禁与 51 项收尾检查；G0–G16c 全部通过，v0.0.52 已正式发布。
 - 0.0.53/G16c 已 PASS：前端索引、性能遥测、三后端动态 source-file 表、Bfc、正式变异与 evidence bundle 均已交付；active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
-- 0.0.54/G17 M0 v2 已冻结，M1a/G17a 已关闭；M1b/G17b 已实现枚举前端、CT、诊断与底层整数 lowering，六项聚焦 CTest、独立 Oracle、五项正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed；M2/G17c 条件编译产品、四项聚焦 CTest、独立 Oracle 与六项正式变异已实现，未创建 gate tag；M3–M5/G17d 动态内存产品实现尚未开始。
+- 0.0.54/G17 M0 v2 已冻结，M1a/G17a、M1b/G17b 与 M2/G17c 已关闭。M1b/G17b 已实现枚举前端、CT、诊断与底层整数 lowering，六项聚焦 CTest、独立 Oracle、五项正式变异、本地全量 CTest、closeout 与全套对抗验证通过；annotated gate tag `gate-v0.0.54-g17b-r2` 已创建，签名 CI evidence 已通过，catalog 中 G17b 为 passed。M2/G17c 条件编译产品、四项聚焦 CTest、独立 Oracle 与六项正式变异已实现；annotated gate tag `gate-v0.0.54-g17c` 已创建，签名 CI evidence 已通过，catalog 中 G17c 为 passed。M3–M5/G17d 动态内存产品实现尚未开始。
 - 墙钟时间只作观测，不声明全场景编译时间提升；Bfc 报告保留配对时间、内存、原始样本与规模拟合。
 - S9：31 个 ARM32 固定用例、306 个 S6/S8 语料、14 个 AAPCS32 C caller、33 个 AAPCS64 C caller、
   19 个反向 ABI 与 1072×2 个静态源一致性。

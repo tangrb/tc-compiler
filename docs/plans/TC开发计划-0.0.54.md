@@ -2,7 +2,7 @@
 
 ## 0. 文档定位
 
-- 文档状态：M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a/G17a 与 M1b/G17b 已通过签名 evidence 并在 catalog 中记为 passed。M2/G17c 条件编译产品、测试与正式变异已实现，未创建 gate tag，gate 尚未关闭；原 G17c 动态内存与 `std.mem` 顺延为 G17d。
+- 文档状态：M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a/G17a、M1b/G17b 与 M2/G17c 已通过签名 evidence 并在 catalog 中记为 passed。原 G17c 动态内存与 `std.mem` 顺延为 G17d。
 - 源码模块化已完成：SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 按职责拆分，`toolchain.source_size` 已纳入默认 CTest。
 - 前置条件：0.0.53 工具链与 G16c 已通过，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 - 工具链版本目标：`0.0.54`；语言版本目标：`0.0.54`；契约版本目标：`3`。
@@ -138,9 +138,9 @@ G17a 与 G17b 可在 M0 后并行；G17c 必须等 G17a，因为条件导入必�
 | 调用入口模式位与预扫描一致性 | 已明确 | 条件编译设计 §2.4、§4.1 |
 | 测试矩阵、Oracle 与正式变异 | 已明确 | 条件编译设计 §8；`G17-OR-13`–`G17-OR-16`、`G17-MUT-19`–`G17-MUT-24` |
 | 产品测试与 Oracle 实现 | 已完成 | M2 四个计划 CTest 与独立 Oracle |
-| Gate Evidence 与 annotated tag | 未生成 | 未生成 tag；gate 保持未关闭 |
+| Gate Evidence 与 annotated tag | 已生成 | 签名 G17c Gate Evidence 与 annotated tag `gate-v0.0.54-g17c` |
 
-当前状态为本地 E2–E3：条件编译产品行为、独立 Oracle 与正式变异已验证；未生成签名 Gate Evidence 或 annotated tag，不能宣称 G17c 已通过。
+当前状态为 E4：条件编译产品行为、独立 Oracle、正式变异、全量 CTest、全套对抗、ASan/UBSan、closeout、release audit 与签名 Gate Evidence 均已通过，G17c 已关闭。
 
 #### M2 实施顺序
 

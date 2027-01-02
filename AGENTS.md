@@ -11,7 +11,7 @@
 - 版本：0.0.54 工具链、0.0.54 语言与契约 3 已落地；工具链版本不参与语言契约检查。
 - 当前语言契约以 `docs/standards/TC语言及编译器标准-0.0.54.md` 为准；0.0.50 为已交付语言增量，
   clean-sheet 实现基线见 `docs/standards/TC语言及编译器标准-0.0.46.md`。
-- G17a/G17b 已关闭；G17c 产品行为已实现但 gate 尚未关闭；G17d 尚未实现。未关闭当前 gate 不得启动其依赖的下一 gate。
+- G17a/G17b/G17c 已关闭；G17d 尚未实现。未关闭当前 gate 不得启动其依赖的下一 gate。
 - 默认构建注册 CTest 204 项（fast 108）；统计构建注册 233 项。默认对抗套件 35 项，统计构建 36 项。
 - 源码模块化已完成；`toolchain.source_size` 管理 C/H 文件规模，当前 0 个 allowlist、0 个硬门禁违规。
 - 当前跨架构与调试验证入口包括 `riscv32`、S10、`t2.debug`、`t2.gdb`、`vm.gdb.protocol` 与 `--gdb-stdout-journal`；完整入口见项目状态参考。

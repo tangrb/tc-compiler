@@ -16,7 +16,7 @@
 
 - 当前开发分支为 `tc-0.0.54`；0.0.54/G17 M0 已冻结。
 - G16c M0–M4 已 PASS，G17 前置条件满足。
-- G17a/G17b 已关闭；G17c 产品行为已实现但 gate 尚未关闭；G17d 尚未实现。
+- G17a/G17b/G17c 已关闭；G17d 尚未实现。
 - SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 已按职责拆分；`toolchain.source_size` 当前无 allowlist、无硬门禁违规。
 - 0.0.54 起使用 release catalog、Release Evidence 和远程 tag 校验，不再创建 milestone/corrective tag。
 - 正式发布必须遵循 `docs/process/TC发布流程.md`；未关闭当前 gate 不得启动其依赖的下一 gate。
