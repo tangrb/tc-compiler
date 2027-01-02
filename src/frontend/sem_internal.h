@@ -6,11 +6,11 @@
  * included outside `src/frontend/`.
  *
  * Ownership:
- *   - `sem.c` owns the analysis object, member tables, type interning, layout,
+ *   - `sem*.c` owns the analysis object, member tables, type interning, layout,
  *     SEM diagnostics and the final freeze;
  *   - `ct.c` owns the CT evaluation table (`analysis->ct`) and const/env
  *     values;
- *   - `irgen.c` owns the finalized `TcIR` (`analysis->ir`) built from the
+ *   - `irgen*.c` owns the finalized `TcIR` (`analysis->ir`) built from the
  *     frozen type table, layout, CT results and the parse IR.
  */
 #ifndef TC_FRONTEND_SEM_INTERNAL_H

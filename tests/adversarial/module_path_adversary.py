@@ -485,7 +485,7 @@ MUTANTS = [
     {
         "id": "G17-MUT-12", "target": "shared prefix duplicate",
         "expected_failure": "a.b 与 a.c 不得被误报重复导入。",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_import.c',
         "old": "        import_index_build(an, parse, &indexes);\n"
                "        for (i = 0; i < parse->nimports; i++) {\n"
                "            const char *name = parse->imports[i].components[0];",
@@ -508,9 +508,9 @@ MUTANTS = [
     {
         "id": "G17-MUT-13", "target": "prefix conflict missed",
         "expected_failure": "导入首组件与本地成员冲突必须失败关闭。",
-        "file": "src/frontend/sem.c",
-        "old": "static void check_import_name_conflicts(TcAnalysis *an) {\n",
-        "new": "static void check_import_name_conflicts(TcAnalysis *an) {\n"
+        "file": "src/frontend/sem_import.c",
+        "old": "void check_import_name_conflicts(TcAnalysis *an) {\n",
+        "new": "void check_import_name_conflicts(TcAnalysis *an) {\n"
                "    return;\n",
     },
     {

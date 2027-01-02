@@ -22,7 +22,7 @@ src/
   base/         assertions, version, canonical/display path context
   contract/     frozen-contract checks and zero-pass policy
   diagnostic/   closed 95-code set, generated table, first-diagnostic selection
-  frontend/     input arena num conditional lex parse module sem ct irgen mem_stats perf_stats name_hash vec string_pool
+  frontend/     input arena num conditional lex parse module sem* ct irgen* mem_stats perf_stats name_hash vec string_pool
   ir/           type type_width instr operand block span region object address
                 structs pointer_state asm intrinsic print linemap
   runtime/      alloc io trap profile module_loader rt_config rt_memory rt_status wide
@@ -118,13 +118,13 @@ src/
 - Project paths keep canonical identity separate from display text. `tc.project` v1, ordered include
   roots, default profiles and project-root-relative display paths are consumed by both compiler drivers.
 - `project/manifest.c`, `project/paths.c` and `base/path.c` own manifest/root discovery and path
-  binding; `driver/test_runner.c` owns project test discovery and execution.
+  binding; `driver/test_runner*.c` owns project test discovery, snapshots, workers and reports.
 - Observation includes IR/linemap dumps, VM traces, statistics, structured trap context, diagnostic
   JSONL and output identity/reservation guards.
 - Source-level debugging includes shared JSON v3 line maps, AOT `.loc`/source comments/minimal DWARF v4,
   VM synthetic addresses, a private GDBstub and a private debug ELF writer for AArch64/ARM32/RISC-V32.
   AOT emission uses `.file`/`.asciz`/`.loc` and clang-generated `.debug_line`; static data uses `.data`.
-- `vm/gdb.c`, `gdb_peer.c`, `gdb_rsp.c` and `gdb_journal.c` implement the GDBstub; `vm/debug_elf.c`
+- `vm/gdb*.c`, `gdb_peer.c`, `gdb_rsp.c` and `gdb_journal.c` implement the GDBstub; `vm/debug_elf.c`
   writes the private debug ELF. GDB uses a `0700` private Unix socket, `SO_PEERCRED` on Linux,
   `getpeereid` on macOS, same-UID/GID peer authentication, `target.xml`, mandatory stdout journals,
   restricted writes, breakpoints/step/continue, monitor, extended restart and resumable stdin.
@@ -171,8 +171,8 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 ### Current suite
 
-- The default build registers 191 CTests, including 104 fast tests. The optional
-   frontend-memory statistics build registers 207 CTests.
+- The default build registers 192 CTests, including 105 fast tests. The optional
+   frontend-memory statistics build registers 208 CTests.
 - Closeout runs 2 automation gates and 51 closing checks: 48 reuse identity-matching CTest evidence
   and three independent audits run in parallel.
 - G0–G16c are PASS; versions 0.0.48 through 0.0.52 are released.
@@ -234,6 +234,8 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 
 - Keep target-independent `frontend/`, `ir/`, `runtime/` and `vm/` separate from target-specific backends.
 - Each source file has one owner. Do not create a second diagnostic table, profile instance or opcode set.
+- SEM, IRGen, the project test runner, AOT driver, three backend emitters and the GDBstub are split
+  by responsibility. Private `*_internal.h`/`*_private.h` headers share facts only inside each module.
 - The private `tc_core` target is not installed and exposes no public API/ABI. Do not reintroduce a C
   host public library, embedding API, host ABI or AOT embed mode.
 - Source comments explain code, cite standard/design clauses or state self-contained facts. Do not
@@ -242,7 +244,7 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
 ### IR and CT
 
 - Parse IR is not frozen final IR. SEM resolves source names/type syntax and field paths, owns the
-  frozen type table and passes frozen facts plus CT results to `frontend/irgen.c`.
+  frozen type table and passes frozen facts plus CT results to `frontend/irgen*.c`.
 - `frontend/parse.h` keeps the parse-only `TcFieldRef` shape; SEM replaces it with final IR field paths.
 - Do not add source names to frozen `TcOperand`/`TcInstr`. Final-IR growth invalidates retained
   instruction pointers; `TcBlock.n` remains the logical count.
@@ -270,7 +272,9 @@ comments, and object-symbol audits distinguish raw-asm and compiler origins.
   use portable C11/POSIX code. Compiler extensions are limited to format attributes, frozen runtime
   section attributes and target-seam inline assembly.
 - `driver/aot_workspace.c` owns private AOT temporary-directory/file lifecycle and identity-checked
-  cleanup; `aot_driver.c` owns tool execution and artifact publication.
+  cleanup; `driver/aot_*.c` owns input preflight, output identity, tool execution and artifact publication.
+- `toolchain.source_size` enforces the agent-context source budget: 1,500 lines/80 KiB is the soft
+  threshold and 2,500 lines/120 KiB is the hard threshold for new files.
 - Platform seam files own console/termination policy; the shared runtime core owns object checks,
   device-policy mapping and deterministic I/O.
 

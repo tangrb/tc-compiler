@@ -120,12 +120,12 @@ G17c 在 LEX/SYN 闭包内实现源码条件选择，为 G17d 的 `std.mem` 与�
 
 | 区域 | 计划落点 | 必须消费/产出的契约 |
 |---|---|---|
-| 条件输入 | `src/project/manifest.*`、`src/driver/cli.*`、`src/driver/test_runner.c` | 解析并校验 `condition`/`--condition=NAME`，形成不可变 `X` |
+| 条件输入 | `src/project/manifest.*`、`src/driver/cli.*`、`src/driver/test_runner_*.c` | 解析并校验 `condition`/`--condition=NAME`，形成不可变 `X` |
 | 条件选择 | 建议新增 `src/frontend/conditional.*` | 输入原始字节与完整 `E`，输出选中 Token mask、选中 import 序列、条件诊断和规范 Token 流摘要 |
 | LEX/SYN | `src/frontend/lex.*`、`parse.*` | 保留原始 span；未选中分支不进入普通 Token/SYN |
 | 模块发现 | `src/frontend/module.*` | 只消费选中 import；同一模块实例按同一 `E` 选择一次 |
-| AOT 预扫描 | `src/driver/aot_driver.c` | 与正常 AOT 前端共用选择入口和模式位 |
-| 工程测试 | `src/driver/test_runner.c` | 预扫描与 worker 共用 `X`、`TC_VM` 模式和选中 import 序列 |
+| AOT 预扫描 | `src/driver/aot_*.c` | 与正常 AOT 前端共用选择入口和模式位 |
+| 工程测试 | `src/driver/test_runner_*.c` | 预扫描与 worker 共用 `X`、`TC_VM` 模式和选中 import 序列 |
 | 归约工具 | `tests/tools/tc_reduce.py` | 转发原调用的条件环境与模式，不重新推断 |
 | 诊断与调试 | `src/diagnostic/*`、`src/ir/linemap.*`、`src/backend/common/source_files.*` | 原始文件身份、物理行列、诊断 JSON、DWARF 与 source-file 表一致 |
 

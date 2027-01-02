@@ -406,12 +406,12 @@ def check_runtime_section_sources(source_root: Path) -> None:
         if section not in aeabi:
             fail(f"{src / 'backend/arm32/aeabi_glue.S'}: missing {section}")
     for arch in ("aarch64", "arm32", "riscv32"):
-        path = src / "backend" / arch / "emit.c"
-        text = path.read_text(encoding="utf-8")
+        paths = sorted((src / "backend" / arch).glob("emit*.c"))
+        text = "\n".join(path.read_text(encoding="utf-8") for path in paths)
         for section in (".text.tc_main", ".text.tc_function_",
                         ".rodata.tc_unit_", ".rodata.tc_static_objects"):
             if section not in text:
-                fail(f"{path}: missing generated section contract {section}")
+                fail(f"{paths[0]}: missing generated section contract {section}")
 
 
 def emit_layout(case: dict, profile: str, args: argparse.Namespace,

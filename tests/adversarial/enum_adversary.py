@@ -846,7 +846,7 @@ MUTANTS = [
     {
         "id": "G17-MUT-14", "target": "enum nominal check skipped",
         "expected_failure": "枚举不得在 SEM 前降为裸整数而跳过类型检查。",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_type.c',
         "old": "    if (tc != TC_CAT_INT && tc != TC_CAT_FLOAT && tc != TC_CAT_BOOL) {\n",
         "new": "    if (tc != TC_CAT_INT && tc != TC_CAT_FLOAT && tc != TC_CAT_BOOL &&\n"
                "        tc != TC_CAT_ENUM) {\n",
@@ -861,7 +861,7 @@ MUTANTS = [
     {
         "id": "G17-MUT-16", "target": "private enumerator leak",
         "expected_failure": "私有枚举器不得通过导入路径访问。",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_import.c',
         "old": "    if (!same && !m->is_public) {\n"
                "        sem_diag_related(s, TC_CE_PRIVATE_ACCESS, name_span, m->span);\n",
         "new": "    if (!same && !m->is_public && m->kind != TC_MEM_ENUM) {\n"

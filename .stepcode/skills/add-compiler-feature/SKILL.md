@@ -28,15 +28,15 @@ phase boundaries.
 | Change | Owning area | Required checks |
 | --- | --- | --- |
 | Lexing, syntax, parse IR | `src/frontend/input.c`, `num.c`, `lex.c`, `parse.c` | Standard §2/§15; frontend and static conformance tests |
-| Modules, names, types, layout, conversions | `src/frontend/module.c`, `sem.c`, `src/ir/type.*`, `structs.h` | Standard §3–§5/§14; SEM/IR tests; W32 and W64 |
-| CFG, definite initialization, returns, calls, safety, annotations | `src/frontend/sem.c` | Standard §5/§9/§10/§13; SEM and diagnostic-order tests |
+| Modules, names, types, layout, conversions | `src/frontend/module.c`, `sem*.c`, `src/ir/type.*`, `structs.h` | Standard §3–§5/§14; SEM/IR tests; W32 and W64 |
+| CFG, definite initialization, returns, calls, safety, annotations | `src/frontend/sem*.c` | Standard §5/§9/§10/§13; SEM and diagnostic-order tests |
 | Compile-time evaluation | `src/frontend/ct.c`, `src/runtime/semantics.c` | Standard §3.10/§4.10/§6; CT tests and static cases |
-| Final IR or printing | `src/frontend/irgen.c`, `src/ir/` | Frozen contracts in `src/CONTRACTS.md`; IR tests |
+| Final IR or printing | `src/frontend/irgen*.c`, `src/ir/` | Frozen contracts in `src/CONTRACTS.md`; IR tests |
 | Runtime arithmetic, formatting, input, traps | `src/runtime/`, `src/vm/` | Standard §6/§12/§13; VM tests and golden/runtime cases |
 | AArch64, ARM32, or RISC-V lowering | `src/backend/<target>/` | Design §9–§11; ABI, differential, platform, and determinism tests |
 | CLI, observation, diagnostics JSON, AOT artifacts | `src/driver/` | Toolchain design; CLI, observation, artifact, and output-safety tests |
-| Project model, initialization, project test runner | `src/project/`, `src/driver/test_runner.c` | Project model design; project and filesystem-identity tests |
-| Line maps, DWARF, GDB | `src/ir/linemap.*`, `src/vm/`, `src/driver/aot_driver.c` | Toolchain design; debug ELF, GDB, and reproducibility tests |
+| Project model, initialization, project test runner | `src/project/`, `src/driver/test_runner*.c` | Project model design; project and filesystem-identity tests |
+| Line maps, DWARF, GDB | `src/ir/linemap.*`, `src/vm/gdb*.c`, `src/driver/aot_*.c` | Toolchain design; debug ELF, GDB, and reproducibility tests |
 
 If the change alters a frozen opcode set, diagnostic set, ABI contract, public
 surface, or language version, stop and identify the required standards change.
@@ -80,6 +80,8 @@ Rules:
 - Do not reintroduce a C host public library, embedding API, or AOT embed mode.
 - Follow the token-efficiency constraint for command batching, background jobs,
   output bounds and context checkpoints.
+- Keep new C/H files within the `toolchain.source_size` budget; split by
+  responsibility before crossing the hard threshold.
 - Treat 32-bit and 64-bit profiles explicitly for `usize`/`isize`, `sizeof`,
   `bitcast`, `trunc`, layout, constants, and diagnostics.
 

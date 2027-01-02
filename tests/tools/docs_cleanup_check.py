@@ -99,7 +99,7 @@ EXTERNAL_EVIDENCE_PATTERNS = [
 
 MAX_GATE_LINES = 120
 CLOSING_CHECKS = 51
-FAST_CTESTS = 104
+FAST_CTESTS = 105
 
 
 def strip_cmake_comments(text: str) -> str:
@@ -403,7 +403,7 @@ def check_stepcode_layout(failures: list[str], repo: Path) -> None:
 
     split_files = {
         ".stepcode/reference/project-state.md": (
-            "当前开发分支", "G17c", "CTest 191", "实现边界",
+            "当前开发分支", "G17c", "CTest 192", "实现边界",
         ),
         ".stepcode/reference/navigation.md": (
             "语言语义", "AArch64", "RISC-V", "release.s10_audit",

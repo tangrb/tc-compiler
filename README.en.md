@@ -11,9 +11,9 @@ explicit observable behavior, 32/64-bit profiles, and native AArch64, ARM32 and 
 | Language version | `0.0.54` |
 | Contract version | `3` |
 | Toolchain version | `0.0.54` |
-| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening, 0.0.54 M1a source roots/packages and dotted module paths, M1b minimal enums, and M2 conditional compilation with expanded adversarial hardening |
+| Delivered scope | Compiler, reference VM, three AOT backends, project model, development/debugging toolchain, modular runtime, backend efficiency fast paths, 0.0.50 AOT-only raw asm and private runtime intrinsics, 0.0.51 release orchestration and safety hardening, 0.0.52 core frontend-memory optimization with G16a/G16b evidence/security hardening, 0.0.54 M1a source roots/packages and dotted module paths, M1b minimal enums, M2 conditional compilation with expanded adversarial hardening, source modularization and the source-size gate |
 | Gates | G0–G15 PASS; G16a/G16b/G16c PASS; G17a M1a has signed evidence and is passed in the catalog; G17b M1b is implemented and locally validated, annotated gate tag `gate-v0.0.54-g17b-r2` is created, and signed CI evidence passes and the catalog records G17b as passed; G17c M2 product and local validation are complete, but the gate remains open |
-| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c on `tc-0.0.53` is PASS with rollback tag `gate-v0.0.53-g16c-corrective-4`; M1a/G17a and M1b/G17b on `tc-0.0.54` have signed evidence and catalog acceptance; M2/G17c implements the condition environment, Token selection, conditional imports, entry points and four diagnostics, with local validation complete and no gate tag created; M3–M5/G17d dynamic memory is frozen but unimplemented |
+| Current stage | v0.0.52 is released with G16a/G16b PASS; G16c on `tc-0.0.53` is PASS with rollback tag `gate-v0.0.53-g16c-corrective-4`; M1a/G17a and M1b/G17b on `tc-0.0.54` have signed evidence and catalog acceptance; M2/G17c implements the condition environment, Token selection, conditional imports, entry points and four diagnostics, with local validation complete and no gate tag created; M3–M5/G17d dynamic memory is frozen but unimplemented; giant-source modularization and the source-size gate are complete |
 
 The 0.0.47 delivery keeps language semantics, all 51 opcodes, the 80-code diagnostic set and the ABI
 unchanged while adding the project model and development/debugging toolchain. Version 0.0.48 delivers
@@ -83,6 +83,9 @@ Common verification entry points:
 ```sh
 # Fast unit, toolchain and consistency regressions
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+
+# Source-size budget (new C/H files fail above 2,500 lines or 120 KiB)
+ctest --test-dir .tmp/build -R '^toolchain\.source_size$' --output-on-failure
 
 # Adversarial tests (nineteen fast + ten slow: source, harness, backend efficiency, inline asm, layout, frontend performance, source-file, module paths and enums)
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
@@ -286,7 +289,8 @@ publication.
 
 ### Verification status
 
-- The default build registers 191 CTests, including 104 fast tests; the statistics build registers 207 CTests. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- The default build registers 192 CTests, including 105 fast tests; the statistics build registers 208 CTests. Closeout runs 2 automation gates and 51 closing checks. Forty-eight checks reuse identity-matching CTest evidence and three independent audits run in parallel.
+- Source modularization is complete: SEM, IRGen, the project test runner, AOT driver, three backend emitters and the GDBstub are split by responsibility. `toolchain.source_size` currently scans 233 C/H files with zero hard violations, an empty allowlist and 13 soft warnings.
 - PRs run fast and impacted tests, with single-batch CTest for full fallback. Pushes/`workflow_dispatch` run the complete Linux core/gates/closeout matrix on a Release statistics build; pushes also run the privileged GDB peer gate, while macOS runs parallel fast tests, representative AOT smoke tests and isolated `conformance.s10_long_branch` evidence. Linux core excludes the macOS-B0-toolchain-bound `frontend.memory_time`; macOS records it as isolated acceptance evidence, and Linux validates that report against the macOS build artifact before merging it into the G16a/G16b bundles. ASan core excludes `frontend.memory_reproducible` and `frontend.performance_time`, which require non-sanitizer companion/candidate builds. Long-branch log/JUnit evidence is included in the signed G16a/G16b bundles and rerun independently by Release; release tags do not rerun the full matrix.
 - The 0.0.46 baseline remains harness 880/880 (608 compile, 131 tool, 133 run, 8 property); the current coverage matrix is 681/683.
 - The independent `GDB Evidence` workflow produces real-gdb signed evidence for all four profiles and passes the release audit.
@@ -408,17 +412,17 @@ src/
   base/               assertions, version, canonical/display path context
   contract/           contract checks and zero-pass policy
   diagnostic/         closed 95-code set, generated table and first diagnostic
-  frontend/           input num lex parse module sem ct irgen mem_stats vec string_pool
+  frontend/           input num lex parse module sem* ct irgen* mem_stats vec string_pool
   ir/                 type type_width instr operand block span region object address structs
                        pointer_state asm intrinsic print linemap
   runtime/            alloc io trap profile module_loader rt_config rt_memory rt_status wide;
                        semantics semantics_float32 format input
-  vm/                 interpreter, memory, observation, GDBstub and debug ELF
+  vm/                 interpreter, memory, observation, gdb* protocol/monitor/execution modules and debug ELF
   backend/common      target-neutral freestanding runtime, ABI/frame/opt-report/asm-audit/source-file modules and target description
   backend/aarch64     AArch64 backend and semihosting/PL011 platform instances
   backend/arm32       Cortex-M7 backend and MPS2 platform instance
   backend/riscv32     RISC-V32 backend and QEMU virt platform instance
-  driver/             tc/tc-vm/tc-aot, profile selection, AOT driver, temporary workspace and test runner
+  driver/             tc/tc-vm/tc-aot, profile selection, aot_* driver modules, temporary workspace and test_runner_*
   project/            name validation, manifest/root discovery, path binding and atomic init
 tests/                unit, conformance, differential/ABI/platform, harness, golden,
                       determinism and adversarial suites

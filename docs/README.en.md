@@ -144,6 +144,10 @@ Current versions, gate conclusions, verification scope and limits are maintained
 [gate status](gates/README.en.md). This page is navigation only and does not duplicate
 capability lists, stage status or test counts.
 
+Evidence quick reference: RISC-V/`riscv32` uses the S10 suites; source-level debugging uses
+`t2.debug`/`t2.gdb`; VM protocol regressions use `vm.gdb.protocol`; source-size governance uses
+`toolchain.source_size`. Full entry points and reproduction commands are maintained in tests README.
+
 ## README organization
 
 Subdirectory READMEs use a consistent reading order:

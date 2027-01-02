@@ -787,7 +787,7 @@ MUTANTS = [
     {
         "id": "G17-MUT-22", "target": "conditional import pre-scan drift",
         "expected_failure": "AOT/tc --test 预扫描与前端必须看到同一选中 import 序列。",
-        "file": "src/driver/aot_driver.c",
+        "file": 'src/driver/aot_input.c',
         "old": "        queue->selected_hashes[index] = lexed.selected_token_hash;\n"
                "    }\n"
                "    for (i = 0u; i + 1u < lexed.count; i++) {",

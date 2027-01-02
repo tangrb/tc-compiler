@@ -260,4 +260,43 @@ void tc_riscv32_function_signature(TcRiscv32Emitter *emitter,
                                    size_t *out_count,
                                    const TcType **out_ret);
 
+#define TC_RISCV32_ARG_REGS 8u
+#define TC_RISCV32_SAVED_AREA 16u
+
+typedef struct {
+    TcRtObjectDesc *items;
+    size_t count;
+    size_t capacity;
+} riscv32_TcRiscv32DescList;
+
+unsigned riscv32_pick_scratch(unsigned a, unsigned b, unsigned c);
+size_t riscv32_source_file_index(TcRiscv32Emitter *emitter, const char *file);
+const TcType *tc_riscv32_operand_type(const TcUnit *unit, const TcOperand *operand);
+const TcType *riscv32_field_operand_type(TcRiscv32Emitter *emitter, const TcOperand *operand);
+void riscv32_load_operand_high32(TcRiscv32Emitter *emitter, const TcOperand *operand, unsigned dst_reg);
+int riscv32_operand_is_tracked_object(TcRiscv32Emitter *emitter, const TcOperand *operand);
+void riscv32_store_at_operand(TcRiscv32Emitter *emitter, const TcOperand *operand, unsigned src_lo, unsigned src_hi);
+const TcType *riscv32_value_type(TcRiscv32Emitter *emitter, const TcOperand *operand);
+int riscv32_checked_add(TcRiscv32Emitter *emitter, uint64_t left, uint64_t right, uint64_t *out);
+int riscv32_checked_align(TcRiscv32Emitter *emitter, uint64_t value, uint64_t alignment, uint64_t *out);
+int riscv32_reserve(TcRiscv32Emitter *emitter, uint64_t *cursor, uint64_t alignment, uint64_t size, uint64_t *out_offset);
+uint64_t riscv32_call_ref_copy_size(TcRiscv32Emitter *emitter, const TcType **params, size_t count);
+int riscv32_build_layout(TcRiscv32Emitter *emitter, const TcUnit *unit);
+void riscv32_free_layout(TcRiscv32Emitter *emitter);
+void riscv32_copy_from_pointer(TcRiscv32Emitter *emitter, unsigned src_reg, uint64_t slot_offset, uint64_t size);
+void riscv32_emit_parameter_setup(TcRiscv32Emitter *emitter, const TcFunc *func);
+void riscv32_emit_epilogue(TcRiscv32Emitter *emitter, size_t unit_index);
+void riscv32_emit_frame_enter(TcRiscv32Emitter *emitter, size_t unit_index);
+void riscv32_emit_unit(TcRiscv32Emitter *emitter, const TcUnit *unit, size_t unit_index);
+int riscv32_desc_push(TcRiscv32Emitter *emitter, riscv32_TcRiscv32DescList *list, TcRtObjectDesc desc);
+int riscv32_add_field_descs(TcRiscv32Emitter *emitter, riscv32_TcRiscv32DescList *list, uint64_t offset, const TcType *type, int writable);
+void riscv32_emit_unit_descriptors(TcRiscv32Emitter *emitter, const TcUnit *unit, size_t unit_index);
+int riscv32_emit_static_region(TcRiscv32Emitter *emitter);
+void riscv32_emit_platform_constants(TcRiscv32Emitter *emitter);
+void riscv32_emit_static_shadow(TcRiscv32Emitter *emitter);
+void riscv32_emit_source_file_strings(TcRiscv32Emitter *emitter);
+int riscv32_preflight_ir(TcRiscv32Emitter *emitter);
+int riscv32_abi_matches_classifier(const TcABIDesc *abi);
+TcRiscv32EmitStatus tc_riscv32_emit_asm(FILE *out, const TcIR *ir, const TcPlatformProfile *profile, const TcTargetDesc *target, const TcLineMap *linemap, char *error_message, size_t error_capacity, TcTargetStats *target_stats, TcBeOptCollector *opt_collector);
+
 #endif /* TC_BACKEND_RISCV32_EMIT_INTERNAL_H */

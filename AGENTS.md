@@ -12,7 +12,8 @@
 - 当前语言契约以 `docs/standards/TC语言及编译器标准-0.0.54.md` 为准；0.0.50 为已交付语言增量，
   clean-sheet 实现基线见 `docs/standards/TC语言及编译器标准-0.0.46.md`。
 - G17a/G17b 已关闭；G17c 产品行为已实现但 gate 尚未关闭；G17d 尚未实现。未关闭当前 gate 不得启动其依赖的下一 gate。
-- 默认构建注册 CTest 191 项（fast 104）；统计构建注册 207 项。默认对抗套件 29 项，统计构建 30 项。
+- 默认构建注册 CTest 192 项（fast 105）；统计构建注册 208 项。默认对抗套件 29 项，统计构建 30 项。
+- 源码模块化已完成；`toolchain.source_size` 管理 C/H 文件规模，当前 0 个 allowlist、0 个硬门禁违规。
 - 当前跨架构与调试验证入口包括 `riscv32`、S10、`t2.debug`、`t2.gdb`、`vm.gdb.protocol` 与 `--gdb-stdout-journal`；完整入口见项目状态参考。
 - 不提供 C 宿主公共库、嵌入 API/ABI；三个入口只链接私有静态 `tc_core`。实现上限、退出码和平台边界见项目状态参考与 `src/CONTRACTS.md`。
 
@@ -69,7 +70,8 @@
     [.stepcode/constraints/token-efficiency.md](.stepcode/constraints/token-efficiency.md)。禁止轮询后台任务，合并细碎命令并
     限制工具输出；长任务在上下文约 300k token 或连续工具调用约 200 次时使用 `/checkpoint`，然后 `/compact`。
 16. **始终加载上下文预算**：`AGENTS.md` 只保留当前基线、非协商规则和路由。详细状态、导航、清单和流程必须放入
-    `.stepcode/reference/` 或 `.stepcode/constraints/`；`docs.cleanup` 会检查文件大小和拆分接线，禁止把长清单重新塞回本文件。
+    `.stepcode/reference/` 或 `.stepcode/constraints/`；`docs.cleanup` 会检查文件大小和拆分接线，
+    `toolchain.source_size` 会检查 C/H 文件规模，禁止把长清单或巨型实现文件重新塞回核心模块。
 
 ## 收尾工作
 

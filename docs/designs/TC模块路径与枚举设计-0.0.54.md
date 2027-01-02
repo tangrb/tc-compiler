@@ -171,10 +171,10 @@ SEM 使用确定性的前缀树或有序索引解析最长导入前缀，并按�
 - `project/manifest.*`：`tc-project = 2`、`source` 字段和根预算；
 - `driver/cli.*`：`--source` 参数与 include 根顺序；
 - `frontend/module.c`：source root 解析、规范包路径和 IMPORT；
-- `frontend/sem.c`：名称、类型、可见性和冲突；
-- `frontend/irgen.c`：函数、静态对象、类型和枚举器 lowering；
-- `driver/aot_driver.c`：失败路径 import 预扫描；
-- `driver/test_runner.c`：测试 source root 和身份联合检查；
+- `frontend/sem*.c`：名称、类型、可见性和冲突；
+- `frontend/irgen*.c`：函数、静态对象、类型和枚举器 lowering；
+- `driver/aot_*.c`：失败路径 import 预扫描；
+- `driver/test_runner_*.c`：测试 source root 和身份联合检查；
 - 诊断 JSON、行表、显示路径和 AOT source-file 表。
 
 ### 3.10 兼容性
@@ -300,11 +300,11 @@ G17b 新增：
 | LEX | `src/frontend/lex.h`、`lex.c` | 新增 `enum` 关键字 Token；`.` 复用 |
 | SYN | `src/frontend/parse.h`、`parse.c` | 点号 import、枚举声明、枚举器路径 |
 | 模块图 | `src/frontend/module.h`、`module.c` | source root 绑定、规范包路径、多组件 fd 解析、前缀命名空间、std 保留根 |
-| SEM | `src/frontend/sem.c`、`sem_internal.h` | 导入前缀解析、枚举事实、名义类型、可见性和诊断 |
+| SEM | `src/frontend/sem*.c`、`sem_internal.h` | 导入前缀解析、枚举事实、名义类型、可见性和诊断 |
 | CT | `src/frontend/ct.c` | 枚举器常量和跨模块 CT |
-| IRGen | `src/frontend/irgen.c` | 枚举 lowering、点号成员解析 |
+| IRGen | `src/frontend/irgen*.c` | 枚举 lowering、点号成员解析 |
 | IR/类型 | `src/ir/type.*`、`src/ir/structs.h` | 私有枚举描述符；冻结 IR 形状不变 |
-| 驱动 | `src/driver/aot_driver.c`、`test_runner.c` | import 预扫描和身份检查 |
+| 驱动 | `src/driver/aot_*.c`、`test_runner_*.c` | import 预扫描和身份检查 |
 | 诊断 | `src/diagnostic/*`、`tests/traceability/codes.json` | 4 个新诊断码和生成表 |
 | 标准库 | 私有 stdlib 根与 SLI 工具 | `std.mem` 可解析；SLI 身份不可伪造 |
 

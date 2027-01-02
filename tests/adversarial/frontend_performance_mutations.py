@@ -52,7 +52,7 @@ def mutant(identifier: str, file: str, old: str, new: str,
 
 MUTANTS = [
     mutant(
-        "G16c-MUT-01", "src/frontend/sem.c",
+        "G16c-MUT-01", 'src/frontend/sem_import.c',
         "        for (i = 0; i < module->nmembers; i++) {\n"
         "            sem_index_status(\n"
         "                an, tc_name_index_insert(\n"
@@ -63,7 +63,7 @@ MUTANTS = [
         "        (void)i;",
         "lookup miss or operation-count regression", [UNIT]),
     mutant(
-        "G16c-MUT-02", "src/frontend/sem.c",
+        "G16c-MUT-02", 'src/frontend/sem_import.c',
         "        if (strcmp(module->retained[module->name_slots[slot] - 1u].name,\n"
         "                   module->retained[index].name) == 0) {\n"
         "            return;\n"
@@ -77,7 +77,7 @@ MUTANTS = [
         [UNIT, sys.executable, MEMBER_ADVERSARY, "--tc-vm", VM,
          "--work-dir", "{build}/mutation-member"]),
     mutant(
-        "G16c-MUT-03", "src/frontend/sem.c",
+        "G16c-MUT-03", 'src/frontend/sem_type.c',
         "            sem_index_status(\n"
         "                an, tc_name_index_insert(\n"
         "                        &an->arena, TC_PERF_INDEX_SEM_FIELD,\n"
@@ -88,7 +88,7 @@ MUTANTS = [
         [UNIT, sys.executable, MEMBER_ADVERSARY, "--tc-vm", VM,
          "--work-dir", "{build}/mutation-member"]),
     mutant(
-        "G16c-MUT-04", "src/frontend/sem.c",
+        "G16c-MUT-04", 'src/frontend/sem_import.c',
         "    if (s->locals[index].visible_from >= s->stmt_index) {\n"
         "        return NULL;\n"
         "    }",
@@ -97,21 +97,21 @@ MUTANTS = [
         [UNIT, sys.executable, LOCAL_ADVERSARY, "--tc-vm", VM,
          "--work-dir", "{build}/mutation-local"]),
     mutant(
-        "G16c-MUT-05", "src/frontend/sem.c",
+        "G16c-MUT-05", 'src/frontend/sem_flow.c',
         "        s->stmt_to_local[i] = s->nlocals - 1u;",
         "        s->stmt_to_local[i] = s->nlocals;",
         "wrong local slot or internal error",
         [UNIT, sys.executable, LOCAL_ADVERSARY, "--tc-vm", VM,
          "--work-dir", "{build}/mutation-local"]),
     mutant(
-        "G16c-MUT-06", "src/frontend/irgen.c",
+        "G16c-MUT-06", 'src/frontend/irgen_lower.c',
         "            if (local->is_param || local->stmt_index < stmt_index) {",
         "            if (local->is_param || local->stmt_index <= stmt_index) {",
         "IR identity or initialization mismatch",
         [UNIT, sys.executable, LOCAL_ADVERSARY, "--tc-vm", VM,
          "--work-dir", "{build}/mutation-local"]),
     mutant(
-        "G16c-MUT-07", "src/frontend/sem.c",
+        "G16c-MUT-07", 'src/frontend/sem_import.c',
         "                module->parse_to_retained_func[src->parse_index] = (uint32_t)i;",
         "                module->parse_to_retained_func[src->parse_index] = (uint32_t)(i + 1u);",
         "CT function identity mismatch",
@@ -164,7 +164,7 @@ MUTANTS = [
         [UNIT, sys.executable, MEMBER_ADVERSARY, "--tc-vm", VM,
          "--work-dir", "{build}/mutation-member"]),
     mutant(
-        "G16c-MUT-12", "src/frontend/irgen.c",
+        "G16c-MUT-12", 'src/frontend/irgen_lower.c',
         "    out->kind = TC_OP_LABEL;\n"
         "    out->label = (uint32_t)index;",
         "    out->kind = TC_OP_LABEL;\n"

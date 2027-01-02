@@ -71,6 +71,7 @@ FIXED_LABELS = {
     "determinism.s12": {"conformance", "aot", "slow"},
     "adversarial.inline_asm": {"toolchain", "aot", "slow"},
     "toolchain.implementation_evidence": {"toolchain", "fast"},
+    "toolchain.source_size": {"toolchain", "fast"},
     "toolchain.frontend_memory_evidence": {"toolchain", "fast"},
     "toolchain.frontend_memory_attestation": {"toolchain", "fast"},
     "frontend.memory_preflight_fd": {"toolchain", "fast"},
@@ -95,8 +96,8 @@ FIXED_LABELS = {
     "adversarial.frontend_performance": {"toolchain", "slow"},
     "adversarial.frontend_performance_mutations": {"toolchain", "slow"},
 }
-TOTAL_CTESTS = 191
-FAST_CTESTS = 104
+TOTAL_CTESTS = 192
+FAST_CTESTS = 105
 INTERNAL_PARALLEL_TESTS = {
     "adversarial.mutation",
     "adversarial.frontend_performance_mutations",
@@ -616,7 +617,7 @@ def main() -> int:
                 if attribute == "section" and relative in section_attribute_sources:
                     continue
                 non_format_attributes.append(f"{relative}: {attribute}")
-    check(gnu_sources == ["src/driver/aot_driver.c", "src/vm/gdb_peer.c"],
+    check(gnu_sources == ["src/driver/aot_build.c", "src/vm/gdb_peer.c"],
           "GNU feature exposure is limited to the Linux executable-path fallback and GDB peer credentials")
     check(default_sources == [],
           "translation units do not enable the broad glibc default feature set")

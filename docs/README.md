@@ -143,7 +143,7 @@ English: [README.en.md](README.en.md)。
 本页只保留文档导航，不重复维护能力清单、阶段状态或测试计数。
 
 证据速查：RISC-V/`riscv32` 平台见 S10 套件；源级调试见 `t2.debug`、`t2.gdb`；
-VM 协议回归见 `vm.gdb.protocol`。完整入口与复现命令统一在 tests README。
+VM 协议回归见 `vm.gdb.protocol`；源码规模门禁见 `toolchain.source_size`。完整入口与复现命令统一在 tests README。
 
 ## README 组织约定
 

@@ -62,7 +62,7 @@ MUTANTS = [
     },
     {
         "name": "optional-trap-null-deref",
-        "file": "src/runtime/semantics.c",
+        "file": 'src/runtime/semantics.c',
         "old": "#if __STDC_HOSTED__\n"
                "    TcErrorKind local_trap;\n"
                "    if (trap == NULL) {\n"
@@ -137,10 +137,10 @@ MUTANTS = [
     {
         "name": "output-identity-check",
         "file": "src/driver/aot_driver.c",
-        "old": "static int same_identity(const struct stat *left, const struct stat *right) {\n"
+        "old": "int tc_aot_same_identity(const struct stat *left, const struct stat *right) {\n"
                "    return left->st_dev == right->st_dev && left->st_ino == right->st_ino;\n"
                "}",
-        "new": "static int same_identity(const struct stat *left, const struct stat *right) {\n"
+        "new": "int tc_aot_same_identity(const struct stat *left, const struct stat *right) {\n"
                "    (void)left;\n    (void)right;\n    return 1;\n"
                "}",
         "target": "tc-aot",
@@ -196,7 +196,7 @@ MUTANTS = [
     },
     {
         "name": "arm32-frame-leave",
-        "file": "src/backend/arm32/emit.c",
+        "file": 'src/backend/arm32/emit_unit.c',
         "old": "                       \"  sub r4, r4, #1\\n\"\n",
         "new": "                       \"  sub r4, r4, #0\\n\"\n",
         "target": "tc-aot",
@@ -235,7 +235,7 @@ MUTANTS = [
     },
     {
         "name": "aarch64-frame-table-stride",
-        "file": "src/backend/aarch64/emit.c",
+        "file": 'src/backend/aarch64/emit_unit.c',
         "old": "\"  madd x9, x7, x11, x9\\n\"",
         "new": "\"  add x9, x9, x7, lsl #6\\n\"",
         "target": "tc-aot",
@@ -262,7 +262,7 @@ MUTANTS = [
     },
     {
         "name": "aarch64-fp-state-restore",
-        "file": "src/backend/aarch64/emit.c",
+        "file": 'src/backend/aarch64/emit_unit.c',
         "old": "        tc_a64_write(emitter, \"  msr fpsr, x9\\n\");",
         "new": "        tc_a64_write(emitter, \"  msr fpsr, xzr\\n\");",
         "target": "tc-aot",
@@ -270,7 +270,7 @@ MUTANTS = [
     },
     {
         "name": "arm32-fp-state-restore",
-        "file": "src/backend/arm32/emit.c",
+        "file": 'src/backend/arm32/emit_unit.c',
         "old": "        tc_arm32_write(emitter, \"  vmsr fpscr, r12\\n\");",
         "new": "        tc_arm32_write(emitter, \"  movs r12, #0\\n\"\n"
                "                                  \"  vmsr fpscr, r12\\n\");",
@@ -279,7 +279,7 @@ MUTANTS = [
     },
     {
         "name": "riscv32-fp-state-save-clobber",
-        "file": "src/backend/riscv32/emit.c",
+        "file": 'src/backend/riscv32/emit_unit.c',
         "old": "\"  csrr t1, mstatus\\n\"",
         "new": "\"  csrr t1, fcsr\\n\"",
         "target": "tc-aot",
@@ -287,7 +287,7 @@ MUTANTS = [
     },
     {
         "name": "riscv32-fp-state-restore-order",
-        "file": "src/backend/riscv32/emit.c",
+        "file": 'src/backend/riscv32/emit_unit.c',
         "old": "\"  lw t0, %llu(s0)\\n\"\n"
                "                             \"  csrw fcsr, t0\\n\"\n"
                "                             \"  lw t0, %llu(s0)\\n\"\n"
@@ -465,7 +465,7 @@ MUTANTS = [
     },
     {
         "name": "preflight-queued-fd-retention",
-        "file": "src/driver/aot_driver.c",
+        "file": 'src/driver/aot_input.c',
         "old": "    queue->paths[queue->count] = canonical;\n"
                "    queue->identities[queue->count] = st;\n"
                "    queue->selected_hashes[queue->count] = 0u;\n"
@@ -492,7 +492,7 @@ MUTANTS = [
     },
     {
         "name": "di-candidate-omission",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "        flow->local_bit[(size_t)(local - s->locals)] = 0;",
         "new": "        flow->local_bit[(size_t)(local - s->locals)] = -1;",
         "target": "tc_frontend_memory_probe",
@@ -502,7 +502,7 @@ MUTANTS = [
     },
     {
         "name": "di-addr-escape-omission",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "    case TC_ADDR:\n"
                "        if (instr->nargs >= 2u && instr->args[1].kind == TC_PARG_VALUE) {\n"
                "            flow_mark_value(flow, s, tc_parse_arg_value_const(&instr->args[1]));\n"
@@ -517,7 +517,7 @@ MUTANTS = [
     },
     {
         "name": "di-field-base-omission",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "static void flow_mark_value(TcFlow *flow, Sem *s, const TcParseValue *value) {\n"
                "    TcLocal *local;\n"
                "    if (value->kind != TC_PVAL_NAME || strcmp(value->base, \"Self\") == 0) {",
@@ -532,7 +532,7 @@ MUTANTS = [
     },
     {
         "name": "di-unreachable-candidate",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "        if (node == SIZE_MAX || !flow.reachable[node]) {",
         "new": "        if (node == SIZE_MAX) {",
         "target": "tc_frontend_memory_probe",
@@ -542,7 +542,7 @@ MUTANTS = [
     },
     {
         "name": "di-linear-force",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "    linear = flow_is_linear(&flow, body);",
         "new": "    linear = 1;\n    (void)flow_is_linear;",
         "target": "tc-vm",
@@ -552,7 +552,7 @@ MUTANTS = [
     },
     {
         "name": "di-block-base-reset",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "            flow.bit_base = start;",
         "new": "            flow.bit_base = 0;",
         "target": "tc-vm",
@@ -562,7 +562,7 @@ MUTANTS = [
     },
     {
         "name": "di-pool-residency",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "        uint64_t *in_pool = (uint64_t *)function_alloc(s, (size_t)(pool_bytes / 2u));\n"
                "        uint64_t *out_pool = (uint64_t *)function_alloc(s, (size_t)(pool_bytes / 2u));\n"
                "        size_t start;\n"
@@ -619,7 +619,7 @@ MUTANTS = [
     },
     {
         "name": "di-unit-ordinal-reset",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "                fs.diag_unit = an->next_diag_unit++;",
         "new": "                fs.diag_unit = 0;",
         "target": "tc_frontend_memory_probe",
@@ -687,7 +687,7 @@ MUTANTS = [
     },
     {
         "name": "di-cross-block-target-order",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "    if (!bits_get(flow->nodes[node].in, (size_t)bit - flow->bit_base)) {\n"
                "        s->flow_order = 0;\n"
                "        sem_diag_flow(s, TC_CE_UNINITIALIZED, instr->dst_base_span);\n"
@@ -734,7 +734,7 @@ MUTANTS = [
     },
     {
         "name": "frontend-parse-other-telemetry",
-        "file": "src/frontend/mem_stats.c",
+        "file": 'src/frontend/mem_stats.c',
         "old": "    if ((unsigned)kind >= (unsigned)TC_MEM_VECTOR_COUNT) {",
         "new": "    if ((unsigned)kind < (unsigned)TC_MEM_VECTOR_TOKENS ||\n"
                "        (unsigned)kind >= (unsigned)TC_MEM_VECTOR_COUNT) {",
@@ -743,7 +743,7 @@ MUTANTS = [
     },
     {
         "name": "frontend-ir-freeze-copy-underflow",
-        "file": "src/frontend/irgen.c",
+        "file": 'src/frontend/irgen_freeze.c',
         "old": "        if (bytes != 0u) {\n"
                "            tc_mem_stats_copy(bytes);\n"
                "        }",
@@ -764,7 +764,7 @@ MUTANTS = [
     },
     {
         "name": "frontend-preflight-raw-state",
-        "file": "src/driver/aot_driver.c",
+        "file": "src/driver/aot_input.c",
         "old": "        if (raw_asm) {",
         "new": "        if (0) {",
         "target": "tc-aot",
@@ -774,10 +774,10 @@ MUTANTS = [
     {
         "name": "frontend-preflight-identity-bypass",
         "file": "src/driver/aot_driver.c",
-        "old": "static int same_identity(const struct stat *left, const struct stat *right) {\n"
+        "old": "int tc_aot_same_identity(const struct stat *left, const struct stat *right) {\n"
                "    return left->st_dev == right->st_dev && left->st_ino == right->st_ino;\n"
                "}",
-        "new": "static int same_identity(const struct stat *left, const struct stat *right) {\n"
+        "new": "int tc_aot_same_identity(const struct stat *left, const struct stat *right) {\n"
                "    (void)left;\n    (void)right;\n    return 0;\n"
                "}",
         "target": "tc-aot",
@@ -835,7 +835,7 @@ MUTANTS = [
     },
     {
         "name": "m3-retained-index-omission",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_import.c',
         "old": "    module->name_slots[slot] = (uint32_t)(index + 1u);",
         "new": "    module->name_slots[slot] = 0u;",
         "target": "tc_frontend_memory_lifecycle",
@@ -843,7 +843,7 @@ MUTANTS = [
     },
     {
         "name": "m3-sem-scratch-retention",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_import.c',
         "old": "    tc_arena_destroy(&an->sem_scratch);",
         "new": "    (void)0;",
         "target": "tc_frontend_memory_lifecycle",
@@ -851,7 +851,7 @@ MUTANTS = [
     },
     {
         "name": "m3-function-scratch-retention",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "    s->nlocals = 0;\n"
                "    s->nlabels = 0;\n"
                " #ifdef TC_FRONTEND_MEMORY_STATS\n"
@@ -870,7 +870,7 @@ MUTANTS = [
     },
     {
         "name": "m3-ct-image-borrow",
-        "file": "src/frontend/irgen.c",
+        "file": 'src/frontend/irgen_freeze.c',
         "old": "    if (source == NULL) {\n"
                "        return NULL;\n"
                "    }\n"
@@ -885,7 +885,7 @@ MUTANTS = [
     },
     {
         "name": "m3-ir-shallow-args",
-        "file": "src/frontend/irgen.c",
+        "file": 'src/frontend/irgen_freeze.c',
         "old": "        copy[i].args = (TcArg *)freeze_array(an, source[i].nargs, sizeof(TcArg));",
         "new": "        copy[i].args = source[i].args;",
         "target": "tc_frontend_memory_lifecycle",
@@ -919,7 +919,7 @@ MUTANTS = [
     },
     {
         "name": "m3-retained-void-fnptr",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_type.c',
         "old": "    case TC_PTYPE_VOID:\n"
                "        return tc_type_scalar(an->types, TC_TY_VOID);",
         "new": "    case TC_PTYPE_VOID:\n"
@@ -929,7 +929,7 @@ MUTANTS = [
     },
     {
         "name": "m3-span-file-identity",
-        "file": "src/frontend/irgen.c",
+        "file": 'src/frontend/irgen_freeze.c',
         "old": "        if (an->freeze_file_keys[i] == span.file) {",
         "new": "        if (0) {",
         "target": "tc_frontend_memory_lifecycle",
@@ -991,7 +991,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m1-sem-local-visibility",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_import.c',
         "old": "    if (s->locals[index].visible_from >= s->stmt_index) {\n"
                "        return NULL;\n"
                "    }",
@@ -1004,7 +1004,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m1-sem-statement-map-offset",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_flow.c',
         "old": "        s->stmt_to_local[i] = s->nlocals - 1u;",
         "new": "        s->stmt_to_local[i] = s->nlocals;",
         "target": "tc-vm",
@@ -1015,7 +1015,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m1-irgen-local-index-omission",
-        "file": "src/frontend/irgen.c",
+        "file": 'src/frontend/irgen_instr.c',
         "old": "        ir_local_index_insert(&u, u.nlocals - 1u);",
         "new": "        (void)u.nlocals;",
         "target": "tc-vm",
@@ -1026,7 +1026,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m2-sem-member-index-omission",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_import.c',
         "old": "        for (i = 0; i < module->nmembers; i++) {\n"
                "            sem_index_status(\n"
                "                an, tc_name_index_insert(\n"
@@ -1043,7 +1043,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m2-sem-field-index-omission",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_type.c',
         "old": "            sem_index_status(\n"
                "                an, tc_name_index_insert(\n"
                "                        &an->arena, TC_PERF_INDEX_SEM_FIELD,\n"
@@ -1080,7 +1080,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m2-irgen-label-index-omission",
-        "file": "src/frontend/irgen.c",
+        "file": 'src/frontend/irgen_instr.c',
         "old": "        int status = tc_name_index_insert(\n"
                "            &b->an->ir_builder, TC_PERF_INDEX_IR_LABEL, &u.label_index,\n"
                "            ir_label_key, &u, u.nlabels, i);",
@@ -1105,7 +1105,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m2-retained-decl-map-offset",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_import.c',
         "old": "                module->retained_decl_to_member[src->decl_index] = i;",
         "new": "                module->retained_decl_to_member[src->decl_index] = i + 1u;",
         "target": "tc-vm",
@@ -1116,7 +1116,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m2-ct-function-map-omission",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_import.c',
         "old": "                module->parse_to_retained_func[src->parse_index] = (uint32_t)i;",
         "new": "                module->parse_to_retained_func[src->parse_index] = UINT32_MAX;",
         "target": "tc-vm",
@@ -1177,7 +1177,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m2-irgen-label-operand-offset",
-        "file": "src/frontend/irgen.c",
+        "file": 'src/frontend/irgen_lower.c',
         "old": "    out->kind = TC_OP_LABEL;\n"
                "    out->label = (uint32_t)index;",
         "new": "    out->kind = TC_OP_LABEL;\n"
@@ -1190,7 +1190,7 @@ MUTANTS = [
     },
     {
         "name": "g16c-m2-import-local-index-omission",
-        "file": "src/frontend/sem.c",
+        "file": 'src/frontend/sem_import.c',
         "old": "    indexes->local_names[indexes->nlocals] = name;\n"
                "    indexes->local_spans[indexes->nlocals] = span;\n"
                "    sem_index_status(\n"

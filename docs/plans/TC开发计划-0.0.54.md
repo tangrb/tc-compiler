@@ -3,6 +3,7 @@
 ## 0. 文档定位
 
 - 文档状态：M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a/G17a 与 M1b/G17b 已通过签名 evidence 并在 catalog 中记为 passed。M2/G17c 条件编译产品、测试与正式变异已实现，未创建 gate tag，gate 尚未关闭；原 G17c 动态内存与 `std.mem` 顺延为 G17d。
+- 源码模块化已完成：SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 按职责拆分，`toolchain.source_size` 已纳入默认 CTest。
 - 前置条件：0.0.53 工具链与 G16c 已通过，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
 - 工具链版本目标：`0.0.54`；语言版本目标：`0.0.54`；契约版本目标：`3`。
 - 验收门禁：G17a（Package 模型与模块路径）、G17b（枚举）、G17c（条件编译）、G17d（动态内存与 `std.mem`）；发布列车：R2，正式 Release 仍为 `v0.0.56`。

@@ -10,9 +10,9 @@ TC 编译器将 TC 源码编译为参考 VM 指令或目标架构机器码。语
 | 语言版本 | `0.0.54` |
 | 契约版本 | `3` |
 | 工具链版本 | `0.0.54` |
-| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a/G16b 证据/安全加固、0.0.54 M1a source root/package 与点号模块路径、M1b 最小枚举、M2 条件编译与扩展对抗加固 |
+| 已交付范围 | 编译器、参考 VM、三个 AOT 后端、工程模型、开发调试工具链、运行时模块化、后端执行效率快速路径、0.0.50 AOT-only raw asm 与私有运行时 intrinsics、0.0.51 发布编排与发布安全加固、0.0.52 核心前端内存优化与 G16a/G16b 证据/安全加固、0.0.54 M1a source root/package 与点号模块路径、M1b 最小枚举、M2 条件编译与扩展对抗加固、源码模块化与 source-size 门禁 |
 | 门禁 | G0–G15 PASS；G16a/G16b/G16c PASS；G17a M1a 已通过签名 evidence，catalog 为 passed；G17b M1b 已实现并完成本地验证，annotated gate tag `gate-v0.0.54-g17b-r2` 已创建，签名 CI evidence 已通过，catalog 为 passed；G17c M2 产品与本地验证完成，尚未关闭 gate |
-| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；`tc-0.0.53` 的 G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`tc-0.0.54` 的 M1a/G17a 已通过签名 evidence 与 catalog 验收，M1b/G17b 已通过签名 evidence 与 catalog 验收；M2/G17c 已实现条件环境、Token 选择、条件导入、调用入口与四个诊断，本地测试完成，未创建 gate tag；M3–M5/G17d 动态内存契约已冻结，尚未实现 |
+| 当前阶段 | v0.0.52 已正式发布，G16a/G16b PASS；`tc-0.0.53` 的 G16c 已 PASS，rollback tag 为 `gate-v0.0.53-g16c-corrective-4`；`tc-0.0.54` 的 M1a/G17a 已通过签名 evidence 与 catalog 验收，M1b/G17b 已通过签名 evidence 与 catalog 验收；M2/G17c 已实现条件环境、Token 选择、条件导入、调用入口与四个诊断，本地测试完成，未创建 gate tag；M3–M5/G17d 动态内存契约已冻结，尚未实现；巨型源码文件拆分与 source-size 门禁已完成 |
 
 0.0.47 在语言语义、51 个 opcode、80 个诊断码与 ABI 不变的前提下交付了工程模型和开发调试
 工具链。0.0.48 交付四 profile 4 KiB 对齐、运行时模块化、section GC、`D+1` 帧表、双 arena 与
@@ -74,6 +74,9 @@ python3 tests/closeout.py --build-dir .tmp/build --gates-only --no-reuse-gates
 ```sh
 # 快速单元、工具链与一致性回归
 ctest --test-dir .tmp/build -L '^fast$' --output-on-failure
+
+# 源码规模预算（新 C/H 文件硬阈值 2,500 行或 120 KiB）
+ctest --test-dir .tmp/build -R '^toolchain\.source_size$' --output-on-failure
 
 # 对抗测试（19 个 fast + 10 个 slow：源码、harness、后端效率、内联汇编、布局、前端性能、正式变异、source-file、模块路径与枚举）
 ctest --test-dir .tmp/build -R '^adversarial\.' --output-on-failure
@@ -253,7 +256,8 @@ ARM32 F64 保持软件 helper，`mod`、float↔整数 cast 和未证明场景�
 
 ### 验证状态
 
-- 默认构建注册 191 项 CTest，其中 fast 104；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 207 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- 默认构建注册 192 项 CTest，其中 fast 105；`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 208 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项在身份匹配时复用 CTest 证据、3 项独立审计并行执行。
+- 源码模块化已完成：SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 均按职责拆分；`toolchain.source_size` 当前扫描 233 个 C/H 文件，0 个硬门禁违规、0 个 allowlist、13 个软阈值提醒。
 - PR 运行 fast 与受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics 构建上运行完整 core/gates/closeout，push 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离的 `conformance.s10_long_branch`；Linux core 排除绑定 macOS B0 工具链的 `frontend.memory_time`，macOS 以独立 acceptance 记录该测试，Linux 按 macOS build artifact 身份校验后合入 G16a/G16b bundle；ASan core 排除要求非 sanitizer Release 候选的 `frontend.memory_reproducible` 与 `frontend.performance_time`；长分支日志/JUnit 纳入签名 G16a/G16b bundle，Release 仍独立复跑；Release tag 不重复完整矩阵。
 - 0.0.46 baseline harness 880/880（608 编译、131 工具、133 运行、8 属性），当前覆盖矩阵 681/683。
 - 独立 `GDB Evidence` 工作流为四种 profile 生成真实 gdb 签名证据，并通过发布审计。
@@ -372,17 +376,17 @@ src/
   base/               断言、版本、canonical/显示路径上下文
   contract/           契约检查与零 pass 策略
   diagnostic/         95 码闭集、生成表与首诊选择
-  frontend/           input num lex parse module sem ct irgen mem_stats vec string_pool
+  frontend/           input num lex parse module sem* ct irgen* mem_stats vec string_pool
   ir/                 type type_width instr operand block span region object address structs
                       pointer_state asm intrinsic print linemap
   runtime/            alloc io trap profile module_loader rt_config rt_memory rt_status wide；
                       semantics semantics_float32 format input
-  vm/                 解释器、内存、观测、GDBstub 与调试 ELF
+  vm/                 解释器、内存、观测、gdb* 协议/监控/执行模块与调试 ELF
   backend/common      目标无关 freestanding 运行时、ABI/帧/优化报告/asm 审计、source-file 表与 target 描述
   backend/aarch64     AArch64 后端与 semihosting/PL011 平台实例
   backend/arm32       Cortex-M7 后端与 MPS2 平台实例
   backend/riscv32     RISC-V32 后端与 QEMU virt 平台实例
-  driver/             tc/tc-vm/tc-aot、profile 选择、AOT 驱动、临时工作区与测试 runner
+  driver/             tc/tc-vm/tc-aot、profile 选择、aot_* 驱动模块、临时工作区与 test_runner_*
   project/            名称校验、manifest/根发现、路径绑定与原子初始化
 tests/                单元、一致性、差分/ABI/平台、harness、golden、确定性、adversarial
 ```

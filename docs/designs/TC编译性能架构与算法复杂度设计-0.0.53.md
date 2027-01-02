@@ -25,10 +25,10 @@
 
 | 输入 | 用途 | 当前证据等级 |
 | --- | --- | --- |
-| `sem.c` 的 `find_member`、`find_struct_field`、`lookup_local`、`local_slot`、`value_member_at` | 确认 SEM 线性热路径与既有顺序语义 | E1 源码 |
+| `sem*.c` 的 `find_member`、`find_struct_field`、`lookup_local`、`local_slot`、`value_member_at` | 确认 SEM 线性热路径与既有顺序语义 | E1 源码 |
 | `ct.c` 的 `func_member_index`、`value_member`、`ct_find_local_entry`、CT 结果访问器 | 确认 CT 线性热路径与缓存身份 | E1 源码 |
-| `irgen.c` 的 `find_local`、`func_id_for`、`static_object_for`、`label_index_of` | 确认 IRGen 线性热路径与冻结 IR 身份 | E1 源码 |
-| 三后端 `source_file_index`/`tc_a64_span_arguments` 与固定 `MAX_SOURCE_FILES=256` | 确认 AOT 隐藏容量和线性查找 | E1 源码 |
+| `irgen*.c` 的 `find_local`、`func_id_for`、`static_object_for`、`label_index_of` | 确认 IRGen 线性热路径与冻结 IR 身份 | E1 源码 |
+| 三后端 `a64_source_file_index`/`arm32_source_file_index`/`riscv32_source_file_index` 与 `tc_a64_span_arguments` | 确认 AOT 隐藏容量和线性查找 | E1 源码 |
 | 既有 retained member `name_slots` | 作为可复用索引基线，不重建第二套成员事实 | E1 源码 |
 | 独立作用域模型、操作计数模型、asm/ELF 解码器 | 提供不依赖被测实现回填的期望 | M0 必须建立 E2/E3 |
 

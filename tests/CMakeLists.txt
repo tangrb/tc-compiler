@@ -697,6 +697,13 @@ add_test(
     COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/implementation_evidence_check.py
             --selftest)
+add_test(
+    NAME toolchain.source_size
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/source_size_check.py
+            --selftest)
+set_tests_properties(toolchain.source_size PROPERTIES
+    LABELS "toolchain;fast" TIMEOUT 120)
 
 add_test(
     NAME cli.contract

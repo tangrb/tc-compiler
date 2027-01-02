@@ -230,4 +230,44 @@ void tc_arm32_function_signature(TcArm32Emitter *emitter,
                                  size_t *out_count,
                                  const TcType **out_ret);
 
+typedef struct {
+    TcRtObjectDesc *items;
+    size_t count;
+    size_t capacity;
+} arm32_TcArm32DescList;
+
+size_t arm32_source_file_index(TcArm32Emitter *emitter, const char *file);
+const TcType *tc_arm32_operand_type(const TcUnit *unit, const TcOperand *operand);
+const TcType *arm32_field_operand_type(TcArm32Emitter *emitter, const TcOperand *operand);
+void arm32_operand_location(TcArm32Emitter *emitter, const TcOperand *operand, unsigned *base_reg, uint64_t *offset);
+void arm32_load_operand_high32(TcArm32Emitter *emitter, const TcOperand *operand, unsigned dst_reg);
+int arm32_operand_is_tracked_object(TcArm32Emitter *emitter, const TcOperand *operand);
+void arm32_store_at_operand(TcArm32Emitter *emitter, const TcOperand *operand, unsigned src_lo, unsigned src_hi);
+const TcType *arm32_value_type(TcArm32Emitter *emitter, const TcOperand *operand);
+uint64_t arm32_unit_saved_mask(TcArm32Emitter *emitter, const TcUnit *unit);
+int arm32_checked_add(TcArm32Emitter *emitter, uint64_t left, uint64_t right, uint64_t *out);
+int arm32_checked_align(TcArm32Emitter *emitter, uint64_t value, uint64_t alignment, uint64_t *out);
+int arm32_reserve(TcArm32Emitter *emitter, uint64_t *cursor, uint64_t alignment, uint64_t size, uint64_t *out_offset);
+int arm32_build_layout(TcArm32Emitter *emitter, const TcUnit *unit);
+void arm32_free_layout(TcArm32Emitter *emitter);
+void arm32_emit_parameter_setup(TcArm32Emitter *emitter, const TcFunc *func);
+unsigned arm32_mask_popcount(uint64_t mask);
+uint64_t arm32_saved_bytes(const TcArm32Emitter *emitter);
+uint64_t arm32_frame_padding(const TcArm32Emitter *emitter);
+uint64_t arm32_frame_total(const TcArm32Emitter *emitter);
+void arm32_write_saved_list(TcArm32Emitter *emitter, int return_value);
+void arm32_emit_epilogue(TcArm32Emitter *emitter, size_t unit_index);
+void arm32_emit_frame_enter(TcArm32Emitter *emitter, size_t unit_index);
+void arm32_emit_unit(TcArm32Emitter *emitter, const TcUnit *unit, size_t unit_index);
+int arm32_desc_push(TcArm32Emitter *emitter, arm32_TcArm32DescList *list, TcRtObjectDesc desc);
+int arm32_add_field_descs(TcArm32Emitter *emitter, arm32_TcArm32DescList *list, uint64_t offset, const TcType *type, int writable);
+void arm32_emit_unit_descriptors(TcArm32Emitter *emitter, const TcUnit *unit, size_t unit_index);
+int arm32_emit_static_region(TcArm32Emitter *emitter);
+void arm32_emit_platform_constants(TcArm32Emitter *emitter);
+void arm32_emit_static_shadow(TcArm32Emitter *emitter);
+void arm32_emit_source_file_strings(TcArm32Emitter *emitter);
+int arm32_preflight_ir(TcArm32Emitter *emitter);
+int arm32_abi_matches_classifier(const TcABIDesc *abi);
+TcArm32EmitStatus tc_arm32_emit_asm(FILE *out, const TcIR *ir, const TcPlatformProfile *profile, const TcTargetDesc *target, const TcLineMap *linemap, char *error_message, size_t error_capacity, TcTargetStats *target_stats, TcBeOptCollector *opt_collector);
+
 #endif /* TC_BACKEND_ARM32_EMIT_INTERNAL_H */

@@ -353,16 +353,19 @@ def unit_checks(root: Path) -> int:
         "src/runtime/rt_config.h",
         "src/frontend/num.c",
         "src/backend/aarch64/start.S",
-        "src/backend/aarch64/emit.c",
         "src/backend/arm32/start.S",
         "src/backend/arm32/aeabi_glue.S",
-        "src/backend/arm32/emit.c",
         "src/backend/riscv32/semi.S",
-        "src/backend/riscv32/emit.c",
     ):
         destination = section_root / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / relative, destination)
+    for arch in ("aarch64", "arm32", "riscv32"):
+        for source in sorted((ROOT / "src/backend" / arch).glob("emit*.c")):
+            relative = source.relative_to(ROOT)
+            destination = section_root / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
     checks += 1
     layout.check_runtime_section_sources(section_root)
     start = section_root / "src/backend/aarch64/start.S"
@@ -813,7 +816,7 @@ MUTANTS = [
     },
     {
         "name": "merge-tc-function-text",
-        "file": "src/backend/aarch64/emit.c",
+        "file": "src/backend/aarch64/emit_unit.c",
         "old": ".section .text.tc_function_%u",
         "new": ".section .text",
         "target": "tc-aot",
@@ -822,7 +825,7 @@ MUTANTS = [
     },
     {
         "name": "merge-unit-descriptor-rodata",
-        "file": "src/backend/aarch64/emit.c",
+        "file": "src/backend/aarch64/emit_unit.c",
         "old": ".section .rodata.tc_unit_%zu",
         "new": ".section .rodata",
         "target": "tc-aot",

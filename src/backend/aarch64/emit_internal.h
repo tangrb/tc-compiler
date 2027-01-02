@@ -209,4 +209,35 @@ void tc_a64_free_argument_plan(TcA64ArgPlan *plan);
 
 void tc_a64_emit_instruction(TcA64Emitter *emitter, const TcInstr *instr);
 
+typedef struct {
+    TcRtObjectDesc *items;
+    size_t count;
+    size_t capacity;
+} a64_TcA64DescList;
+
+size_t a64_source_file_index(TcA64Emitter *emitter, const char *file);
+const TcType *a64_field_operand_type(TcA64Emitter *emitter, const TcOperand *operand);
+int a64_operand_is_tracked_object(TcA64Emitter *emitter, const TcOperand *operand);
+int a64_unit_returns_indirect(TcA64RetPlan *plan);
+int a64_checked_add(TcA64Emitter *emitter, uint64_t left, uint64_t right, uint64_t *out);
+int a64_checked_align(TcA64Emitter *emitter, uint64_t value, uint64_t alignment, uint64_t *out);
+int a64_reserve(TcA64Emitter *emitter, uint64_t *cursor, uint64_t alignment, uint64_t size, uint64_t *out_offset);
+int a64_build_layout(TcA64Emitter *emitter, const TcUnit *unit);
+void a64_free_layout(TcA64Emitter *emitter);
+void a64_emit_store_chunk(TcA64Emitter *emitter, uint64_t offset, uint64_t remaining, unsigned reg);
+void a64_emit_parameter_setup(TcA64Emitter *emitter, const TcFunc *func);
+void a64_emit_epilogue(TcA64Emitter *emitter, size_t unit_index);
+void a64_emit_frame_enter(TcA64Emitter *emitter, size_t unit_index);
+void a64_emit_unit(TcA64Emitter *emitter, const TcUnit *unit, size_t unit_index);
+int a64_desc_push(TcA64Emitter *emitter, a64_TcA64DescList *list, TcRtObjectDesc desc);
+int a64_add_field_descs(TcA64Emitter *emitter, a64_TcA64DescList *list, uint64_t offset, const TcType *type, int writable);
+void a64_emit_unit_descriptors(TcA64Emitter *emitter, const TcUnit *unit, size_t unit_index);
+int a64_emit_static_region(TcA64Emitter *emitter);
+void a64_emit_platform_constants(TcA64Emitter *emitter);
+void a64_emit_static_shadow(TcA64Emitter *emitter);
+void a64_emit_source_file_strings(TcA64Emitter *emitter);
+int a64_preflight_ir(TcA64Emitter *emitter);
+int a64_abi_matches_classifier(const TcABIDesc *abi);
+TcAArch64EmitStatus tc_aarch64_emit_asm(FILE *out, const TcIR *ir, const TcPlatformProfile *profile, const TcTargetDesc *target, const TcLineMap *linemap, char *error_message, size_t error_capacity, TcTargetStats *target_stats, TcBeOptCollector *opt_collector);
+
 #endif /* TC_BACKEND_AARCH64_EMIT_INTERNAL_H */

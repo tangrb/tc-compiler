@@ -23,16 +23,41 @@ add_library(tc_core STATIC
     frontend/perf_stats.c
     frontend/module.c
     frontend/sem.c
+    frontend/sem_import.c
+    frontend/sem_type.c
+    frontend/sem_check.c
+    frontend/sem_flow.c
+    frontend/sem_const.c
+    frontend/sem_annotations.c
     frontend/ct.c
     frontend/irgen.c
+    frontend/irgen_lower.c
+    frontend/irgen_operand.c
+    frontend/irgen_asm.c
+    frontend/irgen_instr.c
+    frontend/irgen_freeze.c
     # AArch64 backend (assembly emission; toolchain driver below).
     backend/aarch64/emit.c
+    backend/aarch64/emit_slots.c
+    backend/aarch64/emit_frame.c
+    backend/aarch64/emit_unit.c
+    backend/aarch64/emit_platform.c
     backend/aarch64/emit_abi.c
     backend/aarch64/emit_ops.c
     backend/arm32/emit.c
+    backend/arm32/emit_slots.c
+    backend/arm32/emit_frame.c
+    backend/arm32/emit_unit.c
+    backend/arm32/emit_data.c
+    backend/arm32/emit_entry.c
     backend/arm32/emit_abi.c
     backend/arm32/emit_ops.c
     backend/riscv32/emit.c
+    backend/riscv32/emit_slots.c
+    backend/riscv32/emit_frame.c
+    backend/riscv32/emit_unit.c
+    backend/riscv32/emit_data.c
+    backend/riscv32/emit_entry.c
     backend/riscv32/emit_abi.c
     backend/riscv32/emit_ops.c
     backend/common/toolchain.c
@@ -69,6 +94,10 @@ add_library(tc_core STATIC
     vm/observe.c
     vm/debug_elf.c
     vm/gdb.c
+    vm/gdb_packet.c
+    vm/gdb_monitor.c
+    vm/gdb_execute.c
+    vm/gdb_dispatch.c
     vm/gdb_peer.c
     vm/gdb_journal.c
     vm/gdb_rsp.c
@@ -82,10 +111,17 @@ add_library(tc_core STATIC
     driver/cli.c
     driver/frontend_driver.c
     driver/aot_driver.c
+    driver/aot_input.c
+    driver/aot_output.c
+    driver/aot_build.c
     driver/aot_workspace.c
     driver/observe.c
     driver/profile_select.c
     driver/test_runner.c
+    driver/test_runner_fs.c
+    driver/test_runner_discover.c
+    driver/test_runner_worker.c
+    driver/test_runner_report.c
 )
 
 target_include_directories(tc_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

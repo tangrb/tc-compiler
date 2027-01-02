@@ -16,7 +16,7 @@
 
 #include "base/fd.h"
 
-static int same_identity(const struct stat *left, const struct stat *right) {
+static int tc_aot_same_identity(const struct stat *left, const struct stat *right) {
     return left->st_dev == right->st_dev && left->st_ino == right->st_ino;
 }
 
@@ -33,7 +33,7 @@ static TcImplError remove_workspace(TcAotWorkspace *workspace) {
                 AT_SYMLINK_NOFOLLOW) != 0) {
         return open_error();
     }
-    if (!S_ISDIR(current.st_mode) || !same_identity(&current, &workspace->identity)) {
+    if (!S_ISDIR(current.st_mode) || !tc_aot_same_identity(&current, &workspace->identity)) {
         return TC_IMPL_IO;
     }
     if (unlinkat(workspace->parent_fd, workspace->leaf, AT_REMOVEDIR) != 0) {
@@ -225,7 +225,7 @@ TcImplError tc_aot_temp_unlink(TcAotTemp *temporary,
                 AT_SYMLINK_NOFOLLOW) != 0) {
         return errno == ENOENT ? TC_IMPL_OK : open_error();
     }
-    if (!same_identity(&current, &temporary->identity)) {
+    if (!tc_aot_same_identity(&current, &temporary->identity)) {
         /* The workspace is private; remove only the replaced directory entry. */
         if (unlinkat(workspace->fd, temporary->name, 0) != 0 &&
             errno != ENOENT) {
@@ -269,7 +269,7 @@ TcImplError tc_aot_workspace_cleanup(TcAotWorkspace *workspace, int keep) {
         struct stat current;
         if (fstat(workspace->fd, &current) != 0) {
             impl = open_error();
-        } else if (!same_identity(&current, &workspace->identity)) {
+        } else if (!tc_aot_same_identity(&current, &workspace->identity)) {
             impl = TC_IMPL_IO;
         }
         if (close(workspace->fd) != 0) {

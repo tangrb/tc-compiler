@@ -17,6 +17,7 @@
 - 当前开发分支为 `tc-0.0.54`；0.0.54/G17 M0 已冻结。
 - G16c M0–M4 已 PASS，G17 前置条件满足。
 - G17a/G17b 已关闭；G17c 产品行为已实现但 gate 尚未关闭；G17d 尚未实现。
+- SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 已按职责拆分；`toolchain.source_size` 当前无 allowlist、无硬门禁违规。
 - 0.0.54 起使用 release catalog、Release Evidence 和远程 tag 校验，不再创建 milestone/corrective tag。
 - 正式发布必须遵循 `docs/process/TC发布流程.md`；未关闭当前 gate 不得启动其依赖的下一 gate。
 
@@ -42,7 +43,8 @@
 
 ## 5. 测试与自动化
 
-- 默认构建注册 CTest 191 项（fast 104）；统计构建注册 207 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+- 默认构建注册 CTest 192 项（fast 105）；统计构建注册 208 项。收尾包含 2 项自动门禁与 51 项收尾检查（48 项复用 CTest 证据、3 项独立审计并行）。
+- `toolchain.source_size` 扫描工作树 C/H 文件：硬阈值 2,500 行/120 KiB，软阈值 1,500 行/80 KiB；当前 233 个文件、0 个硬违规、0 个 allowlist、13 个软提醒。
 - 默认对抗套件注册 29 项，其中 fast 19 项、slow 10 项；统计构建注册 30 项，其中 fast 19 项、slow 11 项。按 `adversarial.*` 选择时另含 1 个 fixture setup。
 - harness 在 Linux 使用 procfs、macOS 使用缓存 libproc 绑定读取进程树，并保留 `ps` 回退；case 与清理 deadline 分离，进程/watcher join 有界，清理失败失败关闭。
 - PR 运行 fast/受影响测试；共享契约、CMake、测试基建或工作流变更自动回退全量。push/`workflow_dispatch` 运行 Linux core/gates/closeout 与 macOS host-bound 证据。

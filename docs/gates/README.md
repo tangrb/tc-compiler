@@ -38,7 +38,8 @@ git 历史中；GitHub Release、CI、Issue 与在线页面只用于发布溯源
 - G16a/G16b 已通过并随 v0.0.52 正式发布；签名 evidence、CI/ASan 与 Release 验收已完成。
 - G16c 已 PASS：active evidence commit 为 `9849e3f56884e9772332f6a8f2d0571094b5acd4`，annotated rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。G16c 是 G17 的强制前置，R1/`v0.0.52` 范围不变，G16c 纳入 R2。
 - 0.0.54/G17 M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a/G17a 已关闭；M1b/G17b 已实现枚举前端、CT、四个诊断与底层整数 lowering，六项聚焦 CTest、独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过。扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed；M2/G17c 条件编译产品、独立 Oracle 与六项正式变异已完成，未创建 gate tag；M3–M5/G17d 动态内存尚未实现。
-- 默认构建注册 191 项 CTest（fast 104）；统计构建注册 207 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
+- 默认构建注册 192 项 CTest（fast 105）；统计构建注册 208 项。收尾包含 2 项自动门禁与 51 项收尾检查，其中 48 项复用 CTest 证据、3 项独立审计并行。
+- 源码模块化已完成：SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 均按职责拆分；`toolchain.source_size` 当前 233 个 C/H 文件、0 个硬违规、0 个 allowlist、13 个软提醒。
 - 证据 bundle v2 校验阶段 tag/commit、源码/二进制/工具链身份、严格 JUnit、结构化变异记录、类型化 stress/可复现/ASan/长分支证据、`time_sampling`、closeout 日志/JUnit 与独立通过决策。
 - 当前门禁契约：rollback tag 必须精确指向 evidence commit；Gate/Phase/Release Evidence 分层，catalog 记录不可变 gate evidence 引用，host matrix 从 measurement host report 派生；R2 最终候选生成签名 Release Evidence，绑定列车全部 passed gate、`not_applicable` gate 的 N/A record、CI/ASan/G11、host matrix 与 artifact 哈希；Release tag 必须登记在 release catalog；CI 默认 token 权限为只读；AOT 工作区替换失败关闭，symlinked TMPDIR 路径脱敏由 `release.layout` 覆盖。
 - PR 运行 fast/受影响测试；push/`workflow_dispatch` 在 Linux 运行完整 core/gates/closeout，macOS 提供并行 fast、AOT 冒烟与隔离长分支证据。CI 分层、分片、平台证据边界与 bundle 组装细节见 [tests/README.md](../../tests/README.md)。

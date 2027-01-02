@@ -112,7 +112,8 @@ Python 脚本仅作为测试、证据与工具链支撑。候选/收尾自动执
 组织。新增目录时先提供可运行的最小命令，再说明入口与失败策略；能力清单和测试计数链接到
 根 README、`src/CONTRACTS.md` 与 `tests/README.md`，不在多处复制。
 
-默认构建注册 191 项（fast 104），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 207 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c active rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
+默认构建注册 192 项（fast 105），`TC_FRONTEND_MEMORY_STATS=ON` 统计构建注册 208 项；收尾包含 2 项自动门禁与 51 项收尾检查。G0–G16c 全部通过，v0.0.52 已正式发布；G16c active rollback tag 为 `gate-v0.0.53-g16c-corrective-4`。
+源码规模由 `toolchain.source_size` 管理：新增 C/H 文件超过 2,500 行或 120 KiB 会失败，超过 1,500 行或 80 KiB 会提醒；当前无 allowlist。SEM、IRGen、工程测试 runner、AOT 驱动、三后端 emitter 与 GDBstub 已按职责拆分。
 0.0.54/G17 M0 v2 已冻结，M0 v3 已增补条件编译并重新冻结；M1a/G17a 已关闭。M1b/G17b 已实现枚举 SYN/SEM/CT/IR lowering、四个诊断和六项聚焦套件，独立 Oracle、`G17-MUT-14`–`G17-MUT-18` 正式变异、本地全量 CTest、closeout 与全套对抗验证通过；扩展对抗覆盖全部底层类型、符号/后缀/范围、const_expr、哈希碰撞、跨模块 CT 启动顺序、精确诊断位置、比较/switch/sizeof 与四 profile AOT ABI 边界。annotated gate tag `gate-v0.0.54-g17b-r2` 已创建；签名 CI evidence 已通过，catalog 中 G17b 为 passed。M2/G17c 已实现条件环境、Token 选择、条件导入、调用入口与四个诊断，独立 Oracle 和 `G17-MUT-19`–`G17-MUT-24` 正式变异通过；未创建 gate tag。`toolchain.g17_contract`、`g17_evidence.py` 与 `gate_evidence.py` 校验冻结契约和证据语义；M3–M5/G17d 动态内存契约已冻结，尚未实现，0.0.54 诊断表为 95 码。
 PR 运行 fast/受影响测试，全量回退使用单批 CTest；push/`workflow_dispatch` 在 Linux Release statistics
 构建上运行完整 core/gates/closeout，push 另跑特权 GDB peer 门禁，macOS 运行并行 fast、代表性 AOT 冒烟与隔离长分支证据；
